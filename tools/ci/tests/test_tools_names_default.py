@@ -67,18 +67,18 @@ class NamesDefaultTest(unittest.TestCase):
 
     def test_saved_choice_is_returned_as_it_is(self):
         # a saved true or false is the user's: only empty is settled
-        self.assertRegex(self.names, r'put revIDEGetPreference\("revTools_modernNames"\) into tNames')
+        self.assertRegex(self.names, r'put oxtIDEGetPreference\("revTools_modernNames"\) into tNames')
         self.assertRegex(self.names, r'if tNames is empty then')
         self.assertRegex(self.names, r'return tNames is true')
-        self.assertEqual(self.names.count('revIDESetPreference'), 1)
+        self.assertEqual(self.names.count('oxtIDESetPreference'), 1)
         inner = self.names.split('if tNames is empty then', 1)[1].split('end if', 1)[0]
-        self.assertIn('revIDESetPreference "revTools_modernNames", tNames', inner)
+        self.assertIn('oxtIDESetPreference "revTools_modernNames", tNames', inner)
 
     def test_unset_is_on_only_where_no_size_was_kept(self):
-        self.assertRegex(self.names, r'put revIDEGetPreference\("revTools_modernSize"\) is empty into tNames')
+        self.assertRegex(self.names, r'put oxtIDEGetPreference\("revTools_modernSize"\) is empty into tNames')
 
     def test_only_the_menu_and_the_default_write_it(self):
-        writes = re.findall(r'revIDESetPreference "revTools_modernNames", ([^\n]+)', code(self.text))
+        writes = re.findall(r'oxtIDESetPreference "revTools_modernNames", ([^\n]+)', code(self.text))
         self.assertEqual(sorted(w.strip() for w in writes), ['not tmShowNames()', 'tNames'])
 
     def test_first_width_is_one_column_of_names(self):

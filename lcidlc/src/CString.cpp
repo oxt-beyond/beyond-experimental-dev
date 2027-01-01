@@ -245,11 +245,7 @@ bool OXTCStringSplit(const char *p_string, char p_split_char, char**& r_elements
 		r_element_count = t_element_count;
 	}
 	else
-	{
-		for(uint32_t i = 0; i < t_element_count; i++)
-			OXTCStringFree(t_elements[i]);
-		OXTMemoryDeleteArray(t_elements);
-	}
+		OXTCStringArrayFree(t_elements, t_element_count);
 	
 	return t_success;
 }
@@ -574,11 +570,7 @@ bool OXTCStringTokenize(const char *p_string, char**& r_elements, uint32_t& r_el
 		r_element_count = t_element_count;
 	}
 	else
-	{
-		for(uint32_t i = 0; i < t_element_count; i++)
-			OXTCStringFree(t_elements[i]);
-		OXTMemoryDeleteArray(t_elements);
-	}
+		OXTCStringArrayFree(t_elements, t_element_count);
 	
 	return t_success;
 }

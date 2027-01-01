@@ -160,9 +160,9 @@ You would end up with
     &lt;/table&gt;&lt;/body&gt;
     &lt;/html&gt;
 
-References: revXMLEvaluateXpath (function), xsltLoadStylesheet (function),
+References: oxtXMLEvaluateXPath (function), xsltLoadStylesheet (function),
 xsltLoadStylesheetFromFile (function),
-revXMLCreateTreeFromFile (function), revXMLCreateTree (function),
+oxtXMLCreateTreeFromFile (function), oxtXMLCreateTree (function),
 xsltApplyStylesheetFromFile (function)
 
 Tags: xml

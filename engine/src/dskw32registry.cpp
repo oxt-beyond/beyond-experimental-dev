@@ -163,7 +163,7 @@ bool OXTS_registry_type_to_string(uint32_t p_type, OXTStringRef& r_string)
 	return false;
 }
 
-OXTSRegistryValueType OXTS_registry_type_from_string(OXTStringRef p_string)
+OXTSRegistryValueType OXTWindowsRegistry::RegistryTypeFromString(OXTStringRef p_string)
 {
 	if (p_string != nil)
 	{

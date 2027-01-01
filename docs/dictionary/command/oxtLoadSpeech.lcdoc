@@ -1,0 +1,50 @@
+Name: oxtLoadSpeech
+
+Synonyms: revLoadSpeech
+
+Type: command
+
+Syntax: oxtLoadSpeech
+
+Summary:
+Loads the operating system's text-to-speech software from memory.
+
+Associations: speech library
+
+Introduced: 2.0
+
+OS: mac, windows
+
+Platforms: desktop, server
+
+Example:
+oxtLoadSpeech
+
+Example:
+if field "Speak Next" is not empty then oxtLoadSpeech
+
+Description:
+Load the text-to-speech software into memory when its needed by any of 
+the commands and functions in the <Speech library>.  The software
+should be removed from memory when it is no longer needed by using the
+<oxtUnloadSpeech>.
+
+>*Important:*  The <oxtLoadSpeech> <command> is part of the 
+> <Speech library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "Speech" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtLoadSpeech> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtUnloadSpeech (command), oxtUnloadSpeech (command),
+Standalone Application Settings (glossary),
+standalone application (glossary), command (glossary),
+OpenXTalk custom library (glossary), Speech library (library)
+

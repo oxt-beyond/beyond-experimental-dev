@@ -38,7 +38,7 @@ numbers are those of 1 January 2027.
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
 | Functions longer than 400 lines | 17, the longest 876 | 0 |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
-| Lines that the tests run | 73% (28 December) | 85% |
+| Lines that the tests run | 78.7% (1 January 2027; 73% on 28 December) | 85% |
 
 To count some of them again:
 
@@ -59,15 +59,18 @@ names, because it has those commits in it or changes the same lines.
 | A | [85](https://github.com/oxt-beyond/beyond-experimental-dev/pull/85) | The layers are the same on every system, Android too, and are checked on each | Its checks |
 | A | [95](https://github.com/oxt-beyond/beyond-experimental-dev/pull/95) | Stage 4: old calls of the Mac and of Java | Its checks |
 | A | [93](https://github.com/oxt-beyond/beyond-experimental-dev/pull/93), [96](https://github.com/oxt-beyond/beyond-experimental-dev/pull/96) | More of the engine's lines are tested | Their checks |
-| A | Not open yet | Tests of files, commands and picture formats | Its checks |
-| A | Not open yet, one or more each | Faults that the new tests found: older ones, the canvas and painting, menus and the keyboard, RTF and server pages | Their checks, and 96 or 91 where they stand on it |
+| A | [102](https://github.com/oxt-beyond/beyond-experimental-dev/pull/102) | Tests of wrong and failing statements, visual effects, numbers in files, ports and secure sockets | Its checks |
+| A | [101](https://github.com/oxt-beyond/beyond-experimental-dev/pull/101) | Crashes and memory faults that the tests found: externals, widgets, apps for the Mac and Windows | 96, whose commits it has |
+| A | [98](https://github.com/oxt-beyond/beyond-experimental-dev/pull/98), [99](https://github.com/oxt-beyond/beyond-experimental-dev/pull/99) | Other faults that the tests found: RTF, HTML and server pages (98); the canvas, the paint tools, images and HyperCard pictures (99) | Their checks |
+| A | [104](https://github.com/oxt-beyond/beyond-experimental-dev/pull/104) | The same for menus, scrollbars and the arrow keys | Its checks |
 | A | [97](https://github.com/oxt-beyond/beyond-experimental-dev/pull/97) | What a script gets when Windows has no VBScript: tests and words, no code | Its checks |
 | A | [100](https://github.com/oxt-beyond/beyond-experimental-dev/pull/100) | GTK 3: a window that a user made smaller follows at once | Its checks |
 | A | Not open yet | How fast the engine is beside Experimental 4 | Its checks |
 | B | [91](https://github.com/oxt-beyond/beyond-experimental-dev/pull/91) | Stage 1: no compiler warnings, the fault finder, and the faults that both showed. It has 85 and 95 in it | Its checks |
 | B | [94](https://github.com/oxt-beyond/beyond-experimental-dev/pull/94) | Stage 4: encryption and signing use the calls of OpenSSL 3 | 91 |
 | B | Not open yet | Stage 3: memory and failures. One for the engine, one for the files that talk to the system, one for printing, players, externals and the builders | 91 |
-| B | Not open yet | The fault finder's results outside `engine/`, and a run of everything under the sanitizer for undefined behavior | 91 |
+| B | [103](https://github.com/oxt-beyond/beyond-experimental-dev/pull/103) | The fault finder's results outside `engine/`: 99 of the 101 are gone | 91 |
+| B | Not open yet | A run of everything under the sanitizer for undefined behavior | 91 |
 | C | [90](https://github.com/oxt-beyond/beyond-experimental-dev/pull/90) | The commands and functions of the libraries get OXT names | 91 |
 | C | Written, not open yet | Stage 2: the window of a stack, what was there twice, code for one system in shared files, and what nothing uses | 91, and 90 if that is green in time |
 | D | Not open yet | Stage 5: the longest functions | Stage 2 |
@@ -118,7 +121,9 @@ average, from opened to merged.
   the other systems', there is one. Where they differ in a few lines, those lines stay apart
   and the rest is there once.
 * **Code for one system** that stood in shared files is in that system's files. The guide has
-  [a table of them](engine-guide.md).
+  [a table of them](engine-guide.md), and the plan what was moved. Of the pieces of 20 lines or more there were 74 after the
+  first half of this, and 53 are left. Most are in `buttondraw.cpp`, `object.cpp`, the sockets
+  and `async.cpp`; those of `sysdefs.h` stay, as it is the place for them.
 * **What nothing uses** is gone: 210 functions and the files that had nothing else in them.
 
 ### 3. Memory and failures (about 8, one part of the engine at a time)
@@ -131,8 +136,12 @@ average, from opened to merged.
 
 ### 4. Old system calls (about 3)
 
-* **OpenSSL's old calls** (`RSA_*` in `oxtssl.cpp` and `deploy_sign.cpp`) give way to those
-  of OpenSSL 3, with tests of old keys first (pull request 94).
+* **OpenSSL's old calls are gone.** `encrypt`, `decrypt` and the signing of an app for
+  Windows use the calls of OpenSSL 3. The results of some 50,000 cases are those of the
+  release before, bar ciphers that had stopped working at other sizes of key than 128 bits
+  and work again. The engine is compiled without the old calls (`OPENSSL_API_COMPAT` and
+  `OPENSSL_NO_DEPRECATED` in the kernel `.gyp` files), so a new one is an error on every
+  system. Only the code of MariaDB and PostgreSQL still has them.
 * **The Mac's old calls and Android's: done.** Where a new call gives the same answer, it
   has the old one's place. The Mac's are in `dskmacfiles.cpp` and `dskmacprograms.mm`, and
   `test_mac_files.cpp` and `test_mac_programs.cpp` ask both on every build. What has no
@@ -148,9 +157,10 @@ average, from opened to merged.
   * `AuthorizationExecuteWithPrivileges` (`open elevated process`).
 * GTK 3 becomes Linux's default. Experimental 3 and 4 offered both. The GTK 2 download
   stays.
-* Two dates come from outside: Android 17 for every app by August 2027 (the constant
-  `kDeployAndroidDefaultTargetSDK`), and Windows 11 turning VBScript off in 2027. More of
-  them are in section 2.9 of the [plan](engine-modernization-plan.md).
+* A date comes from outside: Android 17 for every app by August 2027 (the constant
+  `kDeployAndroidDefaultTargetSDK`). Windows 11 turning VBScript off in 2027 needs nothing
+  more in the engine: a script is told "alternate language not found". More of these dates
+  are in section 2.9 of the [plan](engine-modernization-plan.md).
 
 ### 5. The longest functions (about 4)
 
@@ -158,6 +168,47 @@ The 17 functions of more than 400 lines are taken apart after tests cover them:
 `exec-property.cpp`, `property.cpp`, `buttondraw.cpp`, `stack2.cpp`, `chunk.cpp`,
 `scriptpt.cpp` and `osxprinter-drawing.cpp` have the longest. This gains
 the least, so it is the stage to drop if something more useful comes up.
+
+### Beside the stages: tests for 85% of the lines
+
+Tests only, in new files of `tests/lcs` and `engine/test`, so that they get in the way of no
+other part. The number is that of the script tests and the IDE's tests together, counted as
+["What the tests run"](../../BUILDING.md#what-the-tests-run) says. With the C++ tests counted too it is
+81.7%. The databases and the windows of a web page get their tests with the stages.
+
+### Beside the stages: old faults that the tests found
+
+The tests for more of the engine showed faults that are older than this work. Those of RTF, of
+HTML lists, of server pages and of the script editor's colours are repaired, each with a test
+that fails on the released engine. One is open: the metadata of a line is not in a field's
+`rtfText`. It follows the work on the memory of fields (stage 3), which changes the same code.
+
+### Beside the stages: repairs of the canvas, pictures and paint tools
+
+The tests for 85% of the lines showed faults that are older than OXT-Beyond. Those of the
+canvas, the paint tools, images and HyperCard pictures are repaired, each with a test. Two
+things stay as they are, and the dictionary says so: subpaths count from 0, and a gradient's
+ramp whose stops are out of order is let through. Stacks and widgets may rely on both.
+
+### Beside the stages: older faults that the tests found
+
+The new tests met about 50 faults that the engine has had for years. They are repaired part
+by part, each with a test that fails on the engine before it. Crashes and memory faults go
+first: externals, widgets inside widgets, error texts that name a canvas value, and apps made
+for the Mac and Windows. The canvas, painting and HyperCard pictures, then menus, scrollbars
+and keys, and then RTF, HTML and server pages each have a pull request of their own. A repair
+that would change what scripts rely on is not made; it goes on the list that the next section
+speaks of.
+
+### Beside the stages: old faults with the keys, menus and scrollbars
+
+The arrow keys, by chars and by words, now follow the text as it is seen, through Hebrew and
+Arabic, cells and lines (`fmovefocus_visual` and `MoveAsSeen` in `paragraf.cpp`). Where two
+places in the text are seen at one point, a key keeps the one that it went to (`keepfocus`).
+Two things were looked at and stay: a stack can't be deleted while one of its groups is edited
+and says so with an error, and a scrollbar's thumb that is let go outside of it says `mouseUp`.
+One is left: to the keys, a word of one letter and the one behind it are one word
+(`EndOfNextWord`).
 
 ## What stays as it is, on purpose
 
@@ -220,6 +271,10 @@ Do as much as possible on one's own computer before.
 * **Android's layers can be measured without Google's compiler.** `engine_links.py` reads the
   objects of any compiler: Clang makes them on a Linux machine, with stand-ins for Android's
   headers. A name that is used and defined nowhere shows there too, as a link would say it.
+* **Two lists hold what about 5,000 wrong statements say**, each with the place and the
+  names of its errors: `_mistakes-in-scripts.txt` and `_failing-statements.txt` in
+  `tests/lcs/core/execution`. Whoever changes an error on purpose changes its line there. The
+  test's output has the line as it has to be.
 * **The log of a job on the Mac leaves the warnings out.** They are in a file that the job
   uploads.
 * **`build-windows.yml`, `build-macos.yml` and `web-ide.yml` can be started by hand** for a

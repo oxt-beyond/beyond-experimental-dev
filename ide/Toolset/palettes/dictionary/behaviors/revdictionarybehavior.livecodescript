@@ -30,7 +30,7 @@ local sOpenedOnEntry
 constant kHistoryOffers = 120
 local sHistoryOffersLeft, sHistoryTaken
 on setAsBehavior pTarget
-   dispatch "setAsBehavior" to stack revIDEFrameBehavior() with the long id of this me
+   dispatch "setAsBehavior" to stack oxtIDEFrameBehavior() with the long id of this me
    set the behavior of pTarget to the long id of this me
 end setAsBehavior
 
@@ -54,9 +54,9 @@ on openStack
    -- OXT-Beyond: the pages follow the desktop between light and dark
    get dictReadAppearance()
    if there is a stack "revIDELibrary" then
-      revIDESubscribe "ideSystemAppearanceChanged"
+      oxtIDESubscribe "ideSystemAppearanceChanged"
    end if
-   revIDEGenerateDictionaryHTML sTab, sEntry["library"], sEntry["entry"], sEntry["type"]
+   oxtIDEGenerateDictionaryHTML sTab, sEntry["library"], sEntry["entry"], sEntry["type"]
    -- OXT-Beyond: (the page made opens on that word, and keeps it)
    put sEntry["entry"] is not empty into sOpenedOnEntry
    put empty into sEntry
@@ -100,9 +100,9 @@ on showTab pTab
    put pTab into sTab
    -- OXT-Beyond: makes the page and its data first if they are missing
    -- (with the text dictionary chosen in Preferences they never were)
-   revIDEEnsureBrowserDictionary pTab
+   oxtIDEEnsureBrowserDictionary pTab
    local tUrl
-   put "file://" & revIDEGetDictionaryUrl(pTab) into tUrl
+   put "file://" & oxtIDEGetDictionaryUrl(pTab) into tUrl
    replace " " with "%20" in tUrl
    -- (the page puts itself in the dark before it is first drawn)
    if sDark is true then
@@ -152,8 +152,8 @@ on dictionaryHistory pState
    put true into sHistoryTaken
    put false into sOpenedOnEntry
    if not dictHistoryIsSafe(pState) then exit dictionaryHistory
-   if pState is revIDEGetPreference(kHistoryPreference) then exit dictionaryHistory
-   revIDESetPreference kHistoryPreference, pState
+   if pState is oxtIDEGetPreference(kHistoryPreference) then exit dictionaryHistory
+   oxtIDESetPreference kHistoryPreference, pState
 end dictionaryHistory
 
 function dictHistoryIsSafe pState
@@ -180,7 +180,7 @@ private command dictRestoreHistory
    end if
    put sOpenedOnEntry is not true into tShow
    -- (with nothing kept, the call still tells the page it may report)
-   put revIDEGetPreference(kHistoryPreference) into tState
+   put oxtIDEGetPreference(kHistoryPreference) into tState
    if not dictHistoryIsSafe(tState) then put empty into tState
    try
       -- (the script answers a string whatever happens in the page: the
@@ -238,7 +238,7 @@ end linkClicked
 on showUpgradeOptions pEdition, pDisplayName
    -- OXT-Beyond: no LiveCode Ltd sales page and no tracking parameters;
    -- every edition's address is the OpenXTalk forum
-   launch url revEnvironmentEditionProperty("edition_external_url", pEdition)
+   launch url oxtEnvironmentEditionProperty("edition_external_url", pEdition)
 end showUpgradeOptions
 
 # bug 17819 enable cmd+c in dictionary

@@ -1,0 +1,14 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/updates/updates.livecode
+object: card id 1002
+replace:
+|            revCopyFile (tFolderSupport & myFile),myDestFolder|
+with:
+|            oxtCopyFile (tFolderSupport & myFile),myDestFolder|
+replace:
+|   -- hopefully, we managed to copy things using the old revCopyFile method!|
+with:
+|   -- hopefully, we managed to copy things using the old oxtCopyFile method!|

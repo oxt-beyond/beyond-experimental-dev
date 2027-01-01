@@ -5,7 +5,7 @@ script "stack_revFileAssociations"
 -- the script that runs, so change it there, not here.
 
 on preOpenStack
-  revInternal__ConstrainStack the short name of me
+  oxtInternal__ConstrainStack the short name of me
   set the cantModify of me to true
   set the resizable of me to false
   set the destroyStack of me to true

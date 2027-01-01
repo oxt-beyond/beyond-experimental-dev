@@ -8,7 +8,7 @@ on mouseDown
    local tMenuItem, tSlashOffset, tPipeOffset, tOffset, tMnemonics
    global gREVActiveMenuButton, gREVMMMenuItems
    lock screen
-   revCheckNameChanged  
+   oxtCheckNameChanged  
    
    --option menu with all letters in the name of the menu item as options to set mnemonic
    put item 2 of line (the hilitedLine of fld "Menu Items") of gREVMMMenuItems into tMenuItem
@@ -92,7 +92,7 @@ on menuPick pWhich
   put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
   set the text of gREVActiveMenuButton to tText
   put tText into btn "Preview"
-  revUpdateField
+  oxtUpdateField
   set the hilitedLines of fld "Menu Items" to tHilitedLine
   set the scroll of fld "Menu Items" to tScroll
   pass menuPick

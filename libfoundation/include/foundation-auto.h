@@ -1499,6 +1499,9 @@ private:
 	
 	void FreeElements(const OXTRange &p_elements)
 	{
+		if (m_ptr == nil)
+			return;
+		
 		uindex_t t_end;
 		t_end = (uindex_t)OXTMin(m_size, p_elements.offset + p_elements.length);
 		

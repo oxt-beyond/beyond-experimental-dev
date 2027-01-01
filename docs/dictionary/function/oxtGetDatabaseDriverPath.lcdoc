@@ -1,0 +1,51 @@
+Name: oxtGetDatabaseDriverPath
+
+Synonyms: revGetDatabaseDriverPath
+
+Type: function
+
+Syntax: oxtGetDatabaseDriverPath()
+
+Summary:
+Returns the folder where the Database library looks for database drivers
+
+Associations: database library
+
+Introduced: 2.9
+
+OS: mac, windows, linux
+
+Platforms: desktop, server
+
+Security: disk, network
+
+Example:
+if oxtGetDatabaseDriverPath is not tCustomDriverFolder then
+  oxtSetDatabaseDriverPath tCustomDriverFolder
+end if
+
+Description:
+Use the <oxtGetDatabaseDriverPath> <function> if you need to know where 
+the <Database library> is currently loading drivers from. This is
+useful if you are using custom database drivers or if you want to obtain
+a list of available drivers.
+
+>*Important:*  The <oxtGetDatabaseDriverPath> <function> is part of the 
+> <Database library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "Database" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtGetDatabaseDriverPath> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtSetDatabaseDriverPath (command),
+Standalone Application Settings (glossary),
+standalone application (glossary), function (glossary),
+OpenXTalk custom library (glossary), Database library (library)
+

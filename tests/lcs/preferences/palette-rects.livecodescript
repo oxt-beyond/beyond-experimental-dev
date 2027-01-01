@@ -18,7 +18,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 -- The window positions the IDE keeps in its preferences, one
 -- palette_rect_<name> property of stack "revPreferences" for each stack
--- (revIDESetPaletteRectPreference in
+-- (oxtIDESetPaletteRectPreference in
 -- ide/Toolset/libraries/revidelibrary.8.livecodescript). A stack with no
 -- name of its own is named by its file's path, so one opened from the
 -- temporary folder left a property that nothing read again, and the
@@ -45,31 +45,31 @@ on TestSetup
          "/Toolset/libraries/revidelibrary.8.livecodescript"), "UTF-8") into tText
    -- (a checkout on Windows ends its lines with CR LF)
    replace numToChar(13) & numToChar(10) with return in tText
-   put offset(return & "on revIDESetPaletteRectPreference pStackName" & return, tText) into tStart
-   put offset(return & "end revIDEForgetTempPaletteRects", tText, tStart) into tEnd
+   put offset(return & "on oxtIDESetPaletteRectPreference pStackName" & return, tText) into tStart
+   put offset(return & "end oxtIDEForgetTempPaletteRects", tText, tStart) into tEnd
    if tStart is 0 or tEnd is 0 then
       throw "the palette rect handlers are not there"
    end if
 
-   put "on revIDESetPreference pName, pValue" & return & \
+   put "on oxtIDESetPreference pName, pValue" & return & \
          "set the pName of stack " & quote & "revPreferences" & quote & " to pValue" & return & \
-         "end revIDESetPreference" & return & \
-         "function revIDEGetPreference pName" & return & \
+         "end oxtIDESetPreference" & return & \
+         "function oxtIDEGetPreference pName" & return & \
          "return the pName of stack " & quote & "revPreferences" & quote & return & \
-         "end revIDEGetPreference" & return & \
-         "function revIDEPreferenceNames" & return & \
+         "end oxtIDEGetPreference" & return & \
+         "function oxtIDEPreferenceNames" & return & \
          "return the customKeys of stack " & quote & "revPreferences" & quote & return & \
-         "end revIDEPreferenceNames" & return & \
-         "on revInternal__SavePreferences" & return & \
+         "end oxtIDEPreferenceNames" & return & \
+         "on oxtInternal__SavePreferences" & return & \
          "set the cSaves of me to the cSaves of me + 1" & return & \
-         "end revInternal__SavePreferences" & return into tStubs
+         "end oxtInternal__SavePreferences" & return into tStubs
 
    create stack "TestPaletteRectsStack"
    set the defaultStack to "TestPaletteRectsStack"
    create button "library"
    put the long id of button "library" into sLibrary
    set the script of sLibrary to tStubs & \
-         char tStart + 1 to tStart + tEnd + length("end revIDEForgetTempPaletteRects") of tText
+         char tStart + 1 to tStart + tEnd + length("end oxtIDEForgetTempPaletteRects") of tText
    TestAssert "the handlers compile", the result is empty
    set the cSaves of sLibrary to 0
 
@@ -118,7 +118,7 @@ on TestPositionKeptAsBefore
    -- its spaces made underscores, as before
    create invisible stack "TestPaletteRectsProbe"
    set the rect of stack "TestPaletteRectsProbe" to 100,120,400,420
-   dispatch "revIDESetPaletteRectPreference" to sLibrary with "TestPaletteRectsProbe"
+   dispatch "oxtIDESetPaletteRectPreference" to sLibrary with "TestPaletteRectsProbe"
    TestAssert "the rect is kept", the palette_rect_TestPaletteRectsProbe of stack "revPreferences" is "100,120,400,420"
    TestAssert "and read back", __Get("TestPaletteRectsProbe") is "100,120,400,420"
 end TestPositionKeptAsBefore
@@ -133,7 +133,7 @@ on TestNoPositionForATempStack
    -- something to compare with)
    set the cGrid of stack "revPreferences" to true
    put the customKeys of stack "revPreferences" into tKeysBefore
-   dispatch "revIDESetPaletteRectPreference" to sLibrary with tName
+   dispatch "oxtIDESetPaletteRectPreference" to sLibrary with tName
    TestAssert "no property is made for it", the customKeys of stack "revPreferences" is tKeysBefore
    TestAssert "and none is read back", __Get(tName) is empty
 end TestNoPositionForATempStack
@@ -168,17 +168,17 @@ end TestForgetTempPositions
 --------------------------------------------------------------------------------
 
 private function __IsTemp pName
-   dispatch function "revIDEStackNameIsTempPath" to sLibrary with pName
+   dispatch function "oxtIDEStackNameIsTempPath" to sLibrary with pName
    return the result
 end __IsTemp
 
 private function __Get pName
-   dispatch function "revIDEGetPaletteRectPreference" to sLibrary with pName
+   dispatch function "oxtIDEGetPaletteRectPreference" to sLibrary with pName
    return the result
 end __Get
 
 private function __Forget
-   dispatch function "revIDEForgetTempPaletteRects" to sLibrary
+   dispatch function "oxtIDEForgetTempPaletteRects" to sLibrary
    return the result
 end __Forget
 

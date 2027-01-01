@@ -28,7 +28,7 @@ class ImportSet(unittest.TestCase):
     def setUp(self):
         with open(LIBRARY, encoding='utf-8-sig') as f:
             text = f.read()
-        self.several = handler(text, 'revIDEImportHyperCardFromDiskImage')
+        self.several = handler(text, 'oxtIDEImportHyperCardFromDiskImage')
         self.one = handler(text, '__revIDEImportHyperCardFromImage')
         self.taken = handler(text, '__revIDEHyperCardNameTaken')
         self.loop = self.several[self.several.index('repeat with i'):]
@@ -54,7 +54,7 @@ class ImportSet(unittest.TestCase):
         self.assertNotIn('exit repeat', self.loop)
 
     def test_the_copy_is_deleted_after_each_import(self):
-        self.assertLess(self.one.index('revIDEImportHyperCardStack tPath, pImage, pStackPath'),
+        self.assertLess(self.one.index('oxtIDEImportHyperCardStack tPath, pImage, pStackPath'),
                         self.one.rindex('__revIDEDeleteHyperCardCopy tFolder'))
 
 

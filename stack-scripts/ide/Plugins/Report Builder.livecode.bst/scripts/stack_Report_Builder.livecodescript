@@ -25,11 +25,11 @@ on closeStack
    catch tError
    end try
    if tResult is empty and tError is empty then
-      if revIDEGetPreference("cOXTReportBuilderPosition") is not empty then
-         revIDESetPreference "cOXTReportBuilderPosition", empty
+      if oxtIDEGetPreference("cOXTReportBuilderPosition") is not empty then
+         oxtIDESetPreference "cOXTReportBuilderPosition", empty
       end if
    else
-      revIDESetPreference "cOXTReportBuilderPosition", the cPosition of stack "Report"
+      oxtIDESetPreference "cOXTReportBuilderPosition", the cPosition of stack "Report"
    end if
    close stack "Report"  --substack
 end closeStack

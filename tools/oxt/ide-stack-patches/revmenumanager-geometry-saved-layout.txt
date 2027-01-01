@@ -14,11 +14,11 @@
 file: Toolset/palettes/revmenumanager.rev
 object: card "Menu Manager"
 replace:
-|   revInitialiseFieldIcons|
+|   oxtInitialiseFieldIcons|
 |   |
 |   --avoid sending message triggered by close field when the stack is closed|
 with:
-|   revInitialiseFieldIcons|
+|   oxtInitialiseFieldIcons|
 |   |
 |   -- OXT-Beyond: where the Geometry Manager puts the lists and the check|
 |   -- boxes under them as the card opens: where the stack has them, not|

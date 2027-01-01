@@ -931,7 +931,7 @@ bool OXTScriptForeignHandlerInfoParse(OXTStringRef p_binding, OXTScriptForeignHa
             t_calling.Reset(kOXTEmptyString);
         }
         
-        int t_cc;
+        int t_cc = 0;
         if (t_success && !OXTStringIsEmpty(*t_calling))
         {
             OXTLog("%@", *t_calling);
@@ -960,8 +960,6 @@ bool OXTScriptForeignHandlerInfoParse(OXTStringRef p_binding, OXTScriptForeignHa
                 return OXTScriptThrowUnknownForeignCallingConventionError();
             }
         }
-        else
-            t_cc = 0;
         
         if (t_success && OXTStringIsEmpty(*t_function))
         {

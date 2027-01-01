@@ -200,8 +200,8 @@ class NoShellTools(unittest.TestCase):
                     r'shell\("zip', r'shell\("cd '):
             self.assertIsNone(re.search(bad, src), bad)
         build = handler(src, 'buildAPK')
-        self.assertIn('revZipOpenArchive', build)
-        self.assertIn('revZipAddItemWithFile', build)
+        self.assertIn('oxtZipOpenArchive', build)
+        self.assertIn('oxtZipAddItemWithFile', build)
 
 
 class Manifest(unittest.TestCase):
@@ -230,7 +230,7 @@ class Compatibility(unittest.TestCase):
         src = code(read(BUILDER))
         for name in ('androidWarnMissing64Bit', 'androidWarnMissingExtensionCode', 'androidWarnLocalNetwork'):
             body = handler(src, name)
-            self.assertIn('revStandaloneAddWarning', body)
+            self.assertIn('oxtStandaloneAddWarning', body)
             self.assertNotIn('throw', body)
             self.assertNotRegex(body, r'put .* into (?:p|x)[A-Z]', name + ' changes nothing it is given')
 
@@ -368,9 +368,9 @@ class AppBundle(unittest.TestCase):
         self.assertNotIn('"-strict"', signer)
 
     def test_warns_when_play_would_refuse_it(self):
-        self.assertRegex(self.main, r'if tBundleFile is not empty and tSigning is "debug" then\s+revStandaloneAddWarning')
+        self.assertRegex(self.main, r'if tBundleFile is not empty and tSigning is "debug" then\s+oxtStandaloneAddWarning')
         self.assertRegex(self.main, r'else if tBundleFile is not empty and tSigning is "none" then\s+'
-                                    r'revStandaloneAddWarning')
+                                    r'oxtStandaloneAddWarning')
 
     def test_its_files_go(self):
         self.assertIn('if tUnsignedBundleFile is not empty and there is a file tUnsignedBundleFile then '
@@ -386,7 +386,7 @@ class AppBundle(unittest.TestCase):
         build = handler(self.src, 'androidBuildBundle')
         steps = ['pathToAapt2(), "convert", "--output-format", "proto", "-o", tProtoFile, pApkFile',
                  'put androidBundleModulePath(tItem) into tPath',
-                 'revZipAddUncompressedItemWithData tModuleFile, tPath, "tData"',
+                 'oxtZipAddUncompressedItemWithData tModuleFile, tPath, "tData"',
                  'put textEncode(androidBundleConfig(), "UTF-8") into url ("binfile:" & tConfigFile)',
                  r'pathToJava\(\), "-jar", pBundletool, "build-bundle", "--modules", tModuleFile,\s+'
                  r'"--config", tConfigFile, "--output", pBundleFile']
@@ -557,7 +557,7 @@ class AppBundle(unittest.TestCase):
         self.assertIn('quote & "uncompressedGlob" & quote & ": [ " & quote & "assets/**" & quote & " ]"', config)
         # the assets the bundle keeps stored are the ones the package stores
         assets = handler(self.src, 'addAssetsToArchive')
-        self.assertIn('revZipAddUncompressedItemWithFile pArchive, "assets/" & tFile["name"]', assets)
+        self.assertIn('oxtZipAddUncompressedItemWithFile pArchive, "assets/" & tFile["name"]', assets)
         self.assertNotRegex(assets, r'revZipAddItemWith')
 
     def test_units_run(self):
@@ -911,7 +911,7 @@ class FirstTargetEngine(unittest.TestCase):
                                        r'local tArch, tRuntime, tError\s+'
                                        r'if pSettings\["android,engine"\] is not empty or "android" is among the keys '
                                        r'of pSettings then\s+return pSettings\["android,engine"\]\s+end if\s+'
-                                       r'repeat for each item tArch in revSBPlatformArchitectures\("Android"\)\s+'
+                                       r'repeat for each item tArch in oxtSBPlatformArchitectures\("Android"\)\s+'
                                        r'if \("Android," & tArch\) is among the keys of pSettings then\s+'
                                        r'return pSettings\["android,engine"\]\s+end if\s+end repeat\s+')
         # not the settings the card saves for any stack that opens it
@@ -1305,13 +1305,13 @@ class TargetAPI(unittest.TestCase):
                                r'replace "\$\{TARGET_SDK_VERSION\}" with tTargetAPI in tManifest\s+'
                                r'if pTarget contains "build" then\s+androidWarnLocalNetwork tTargetAPI, '
                                r'pSettings\["android,application permissions"\], tStackFiles\["full"\]\s+end if')
-        self.assertLess(main.find('revSBRelativeStackFilesList pStack, tStackFiles'), main.find('androidWarnLocalNetwork'))
-        self.assertLess(main.find('revSBUpdateSettingsForExtensions "android", pSettings'), main.find('androidWarnLocalNetwork'),
+        self.assertLess(main.find('oxtSBRelativeStackFilesList pStack, tStackFiles'), main.find('androidWarnLocalNetwork'))
+        self.assertLess(main.find('oxtSBUpdateSettingsForExtensions "android", pSettings'), main.find('androidWarnLocalNetwork'),
                         'the permissions that the extensions bring are known')
         warn = handler(self.src, 'androidWarnLocalNetwork')
         self.assertRegex(warn, r'if pTargetAPI < 37 or "INTERNET" is not among the keys of pPermissions or\s+'
                                r'"ACCESS_LOCAL_NETWORK" is among the keys of pPermissions then\s+exit androidWarnLocalNetwork')
-        self.assertEqual(warn.count('revStandaloneAddWarning'), 1)
+        self.assertEqual(warn.count('oxtStandaloneAddWarning'), 1)
         # the box by the name that it has on the card
         self.assertIn('tick Local Network in the Android standalone settings', warn)
         units = read(UNITS)
@@ -1908,7 +1908,7 @@ class Engine(unittest.TestCase):
         # tools/ci/tests/test_runtime_packs.py)
         folder = handler(self.src, 'revMobileRuntimeFolder')
         self.assertRegex(folder, r'^function revMobileRuntimeFolder pTarget\s')
-        self.assertIn('put revEnvironmentRuntimePath() & slash & "Android" into tSystemPath\n'
+        self.assertIn('put oxtEnvironmentRuntimePath() & slash & "Android" into tSystemPath\n'
                       '   if there is no folder tSystemPath then\n', folder)
         self.assertRegex(folder, r'return tSystemPath\s+end revMobileRuntimeFolder$')
         self.assertIn('put mapFIlePath(revMobileRuntimeFolder() & slash & "lc_device_config.txt") into tConfigFile',

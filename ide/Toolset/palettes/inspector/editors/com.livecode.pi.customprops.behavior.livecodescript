@@ -6,6 +6,9 @@
 
 local sPropSet, sHilitePath, sReselect
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on editorInitialize
    put empty into sPropSet
    put false into sReselect
@@ -29,7 +32,7 @@ on editorUpdate
    put the editorEnabled of me into tEnabled
    put the editorEffective of me into tEffective
    lock messages
-   revIDEColorTreeView the long id of widget 1 of me
+   oxtIDEColorTreeView the long id of widget 1 of me
    local tKeys
    put the keys of tValue into tKeys
    if tKeys is empty then
@@ -349,7 +352,7 @@ on propSetSelected pWhich
    editorUpdate
 end propSetSelected
 
-function revValidSetName pWhich
+function oxtValidSetName pWhich
    if pWhich is empty then
       beep
       exit to top
@@ -378,7 +381,7 @@ function revValidSetName pWhich
       exit to top
    end if
    return pWhich
-end revValidSetName
+end oxtValidSetName
 
 on hiliteChanged
    put true into sReselect

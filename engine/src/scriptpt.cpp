@@ -1324,6 +1324,68 @@ Parse_stat OXTScriptPoint::lookupconstant(OXTExpression **dest)
     return PS_NORMAL;
 }
 
+static const unichar_t *skipblanks(const unichar_t *p_ptr, const unichar_t *p_end)
+{
+	while (p_ptr < p_end && (*p_ptr == ' ' || *p_ptr == '\t'))
+		p_ptr++;
+	return p_ptr;
+}
+
+// Reads the text between two quotes, and gives nil if there is none on the line
+static const unichar_t *readquoted(const unichar_t *p_ptr, const unichar_t *p_end, OXTStringRef& r_text)
+{
+	if (p_ptr >= p_end || *p_ptr != '"')
+		return nil;
+
+	const unichar_t *t_start;
+	t_start = ++p_ptr;
+	while (p_ptr < p_end && *p_ptr != '"' && *p_ptr != '\n' && *p_ptr != '\r' && *p_ptr != '\0')
+		p_ptr++;
+	if (p_ptr >= p_end || *p_ptr != '"' || !OXTStringCreateWithChars(t_start, p_ptr - t_start, r_text))
+		return nil;
+
+	return p_ptr + 1;
+}
+
+bool OXTScriptPoint::readalias(OXTStringRef& r_other, OXTStringRef& r_name)
+{
+	if (!token_is_cstring("alias"))
+		return false;
+
+	OXTAutoStringRef t_other, t_name;
+	const unichar_t *t_ptr;
+	t_ptr = readquoted(skipblanks(curptr, endptr), endptr, &t_other);
+	if (t_ptr == nil)
+		return false;
+
+	t_ptr = skipblanks(t_ptr, endptr);
+	for (const char *t_for = "for"; *t_for != '\0'; t_for++, t_ptr++)
+		if (t_ptr >= endptr || (*t_ptr != *t_for && *t_ptr != *t_for - 'a' + 'A'))
+			return false;
+
+	t_ptr = readquoted(skipblanks(t_ptr, endptr), endptr, &t_name);
+	if (t_ptr == nil)
+		return false;
+
+	// Nothing but a comment may follow
+	t_ptr = skipblanks(t_ptr, endptr);
+	if (t_ptr < endptr && *t_ptr != '\0' && *t_ptr != '\n' && *t_ptr != '\r' && *t_ptr != '#' &&
+			!(t_ptr + 1 < endptr && ((*t_ptr == '-' && t_ptr[1] == '-') ||
+				(*t_ptr == '/' && (t_ptr[1] == '/' || t_ptr[1] == '*')))))
+		return false;
+
+	// Both have a beginning and a *, or neither
+	bool t_begins;
+	t_begins = OXTStringEndsWithCString(*t_name, (const char_t *)"*", kOXTStringOptionCompareExact);
+	if (t_begins != OXTStringEndsWithCString(*t_other, (const char_t *)"*", kOXTStringOptionCompareExact) ||
+			OXTStringGetLength(*t_name) < (t_begins ? 2 : 1) || OXTStringGetLength(*t_other) < (t_begins ? 2 : 1))
+		return false;
+
+	r_other = t_other . Take();
+	r_name = t_name . Take();
+	return true;
+}
+
 Parse_stat OXTScriptPoint::skip_token(Script_point table,
                                      Token_type ttype, uint2 which)
 {

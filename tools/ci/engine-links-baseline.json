@@ -136,6 +136,7 @@
   "src/exec.cpp",
   "src/express.cpp",
   "src/external.cpp",
+  "src/externalfile.cpp",
   "src/externalv1-nomac.cpp",
   "src/externalv1-notify.cpp",
   "src/facecolors-nomac.cpp",
@@ -161,6 +162,7 @@
   "src/font.cpp",
   "src/fonttable-build.cpp",
   "src/fonttable.cpp",
+  "src/fonttext-desktop.cpp",
   "src/foundation-legacy.cpp",
   "src/funcsm.cpp",
   "src/gradient.cpp",
@@ -511,6 +513,7 @@
   "src/em-xtalk-web.cpp",
   "src/exec-dialog-screen.cpp",
   "src/exec-sensor.cpp",
+  "src/fonttext-freetype.cpp",
   "src/freetype-font.cpp",
   "src/minizip.cpp",
   "src/skiatypeface.cpp"

@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 -- The Tools button of the IDE's menu bar
--- (revMenubarToolsButtonScript in
+-- (oxtMenubarToolsButtonScript in
 -- ide/Toolset/palettes/menubar/revmenubar.livecodescript). With the
 -- toolbar's icons hidden, a click on Tools drew its picture over its
 -- label (forum, bwmilby, beyond-experimental #144): the button's script
@@ -38,8 +38,8 @@ on TestSetup
          "/Toolset/palettes/menubar/revmenubar.livecodescript"), "UTF-8") into tText
    -- (a checkout on Windows ends its lines with CR LF)
    replace numToChar(13) & numToChar(10) with return in tText
-   put offset(return & "function revMenubarToolsButtonScript", tText) into tStart
-   put "end revMenubarToolsButtonScript" into tEndText
+   put offset(return & "function oxtMenubarToolsButtonScript", tText) into tStart
+   put "end oxtMenubarToolsButtonScript" into tEndText
    put offset(return & tEndText, tText, tStart) into tEnd
    if tStart is 0 or tEnd is 0 then
       throw "the Tools button's script is not there"
@@ -57,7 +57,7 @@ on TestSetup
    put the id of it into sPressed
    create button "Tools"
    put the long id of it into sButton
-   dispatch function "revMenubarToolsButtonScript" to sLibrary
+   dispatch function "oxtMenubarToolsButtonScript" to sLibrary
    set the script of sButton to the result
    TestAssert "the Tools button's script compiles", the result is empty
 end TestSetup

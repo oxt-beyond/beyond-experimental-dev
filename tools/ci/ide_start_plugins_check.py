@@ -21,7 +21,7 @@ starts, and check what is on the screen, and in which order it came.
       [--seconds N] [--only NAME]...
 
 The IDE makes its Tools palette hidden while the splash shows and puts it on
-the screen at the end of its start (revInternal__ShowToolsAtStart in
+the screen at the end of its start (oxtInternal__ShowToolsAtStart in
 ide/Toolset/home.livecodescript). Each start here is the real one, through
 the package's launcher, on an Xvfb screen of its own under openbox with a
 scratch home folder:
@@ -60,7 +60,7 @@ import startup_windows  # noqa: E402
 
 PLUGIN = 'IDEStartPluginsCheck'
 # The user folder that the IDE makes in the home folder, which holds Plugins
-# (revInternal__SetupCustomizationPath in home.livecodescript)
+# (oxtInternal__SetupCustomizationPath in home.livecodescript)
 USER_FOLDER = 'OXT-Beyond_Experimental_extensions'
 TOOLS = 'Tools'
 SPLASH = 'revSplash'

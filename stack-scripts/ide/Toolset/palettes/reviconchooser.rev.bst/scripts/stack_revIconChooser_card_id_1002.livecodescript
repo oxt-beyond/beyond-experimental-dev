@@ -6,9 +6,9 @@ script "stack_revIconChooser_card_id_1002"
 
 on preOpenStack
    local tEnvironmentIcons, tUserIcons, tList, tStacksList, tSaveDirectory, tText, tDivider
-   put revAbsoluteFolderListing(revEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons
-   put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons
-   put revCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList
+   put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons
+   put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons
+   put oxtCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList
    repeat for each line l in tList
       if there is no stack l then
          next repeat

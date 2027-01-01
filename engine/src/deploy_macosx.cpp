@@ -1089,13 +1089,16 @@ template<typename T>static void relocate_segment_command(typename T::segment_com
 	x -> vmaddr += p_address_delta;
 	x -> fileoff += p_file_delta;
 
+	// The sections come straight after the command, and are larger in a 64-bit
+	// program.
+	typename T::section *t_sections;
+	t_sections = (typename T::section *)(x + 1);
 	for(uint32_t i = 0; i < x -> nsects; i++)
 	{
-		section *t_section;
-		t_section = (section *)(x + 1);
-		t_section -> addr += p_address_delta;
-		t_section -> offset += p_file_delta;
-		t_section -> reloff += p_file_delta;
+		t_sections[i] . addr += p_address_delta;
+		t_sections[i] . offset += p_file_delta;
+		if (t_sections[i] . reloff != 0)
+			t_sections[i] . reloff += p_file_delta;
 	}
 }
 

@@ -8,7 +8,7 @@ object: stack "revSearch"
 replace:
 |end preOpenStack|
 ||
-|on revFeedBack|
+|on oxtFeedBack|
 with:
 |end preOpenStack|
 ||
@@ -31,4 +31,4 @@ with:
 |  pass openStack|
 |end openStack|
 ||
-|on revFeedBack|
+|on oxtFeedBack|

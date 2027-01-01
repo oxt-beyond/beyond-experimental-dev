@@ -120,7 +120,7 @@ class TheInspector(unittest.TestCase):
                             self.text, re.M | re.S).group(0)
         raised = re.search(r'if (pFollowing is not true or .*?) then\n\s*palette stack tTargetInspector\n', inspect, re.S)
         self.assertIsNotNone(raised)
-        self.assertIn('not revIDERaisedWindowTakesKeyboard()', raised.group(1))
+        self.assertIn('not oxtIDERaisedWindowTakesKeyboard()', raised.group(1))
         self.assertEqual(inspect.count('palette stack tTargetInspector'), 1)
 
 

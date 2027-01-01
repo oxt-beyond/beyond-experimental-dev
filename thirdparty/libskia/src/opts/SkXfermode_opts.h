@@ -125,6 +125,14 @@ static inline Sk4f alphas(const Sk4f& f) {
     return f[SK_A32_SHIFT/8];
 }
 
+// OXT-Beyond: two channels are the same when they are less than half a step of a byte apart.
+// Both are bytes over 255, so that is when the bytes are; but the floats themselves need not be
+// equal where the compiler does the math on x87, as 32-bit Linux builds do: it keeps one of the
+// two at a greater precision than the other.
+static inline Sk4f same_byte(const Sk4f& x, const Sk4f& y) {
+    return (x - y).abs() < Sk4f(0.5f/255);
+}
+
 XFERMODE(ColorDodge) {
     auto sa = alphas(s),
          da = alphas(d),
@@ -137,8 +145,8 @@ XFERMODE(ColorDodge) {
 
     // Order matters here, preferring d==0 over s==sa.
     auto colors = (d == Sk4f(0)).thenElse(dstover,
-                  (s ==      sa).thenElse(srcover,
-                                          otherwise));
+                  same_byte(s, sa).thenElse(srcover,
+                                            otherwise));
     return a_rgb(srcover, colors);
 }
 XFERMODE(ColorBurn) {
@@ -152,7 +160,7 @@ XFERMODE(ColorBurn) {
          otherwise = sa*(da-Sk4f::Min(da, (da-d)*sa*s.invert())) + s*ida + d*isa;
 
     // Order matters here, preferring d==da over s==0.
-    auto colors = (d ==      da).thenElse(dstover,
+    auto colors = same_byte(d, da).thenElse(dstover,
                   (s == Sk4f(0)).thenElse(srcover,
                                           otherwise));
     return a_rgb(srcover, colors);

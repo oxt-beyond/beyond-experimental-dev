@@ -90,7 +90,7 @@ original.
 > file|binary data> rather than text, trying to display the data in a
 > <field> may cause unexpected behavior.
 
-References: crop (command), revVideoFrameImage (command),
+References: crop (command), oxtVideoFrameImage (command),
 function (control structure), format (function), object (glossary),
 property (glossary), binary file (glossary), pixel (glossary),
 statement (glossary), container (glossary), binary (glossary),

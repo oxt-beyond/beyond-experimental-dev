@@ -46,7 +46,7 @@ script "OXTTestLearnStacks"
 
 -- The failures of the stack being tested
 local sFails
--- Whether the stack is to be in its dark look (revIDEAppearanceIsDark, as
+-- Whether the stack is to be in its dark look (oxtIDEAppearanceIsDark, as
 -- the stacks ask the IDE, answers it while this script is in the back)
 local sTestDark
 
@@ -175,9 +175,9 @@ private command testStack pPath, pInstall
 end testStack
 
 -- The desktop's look as the stacks see it: see sTestDark
-function revIDEAppearanceIsDark
+function oxtIDEAppearanceIsDark
    return sTestDark is true
-end revIDEAppearanceIsDark
+end oxtIDEAppearanceIsDark
 
 -- Loads the extensions as the stack's cLoad says, from the install
 private command loadExtensions pLoad, pInstall

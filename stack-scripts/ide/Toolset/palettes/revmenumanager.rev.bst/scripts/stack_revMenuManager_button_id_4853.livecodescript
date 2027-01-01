@@ -9,7 +9,7 @@ on mouseUp
    --increase item nesting
    global gREVActiveMenuButton, gREVMMMenuItems
    lock screen
-   revCheckNameChanged
+   oxtCheckNameChanged
    
    --if comma is in the effective textFont of gREVActiveMenuButton then
       put true into tUnicode
@@ -65,7 +65,7 @@ on mouseUp
       if tOffset is not 0 then delete char tOffset to (tOffset + tAdd-1) of tMenuItem
       --to (tOffset + tAdd)
       put tMenuItem into item 2 of line i of gREVMMMenuItems
-      put revUniUpdateLine(tMenuItem, item 3 of line i of gREVMMMenuItems, the unicodetext of gREVActiveMenuButton,true) into tText
+      put oxtUniUpdateLine(tMenuItem, item 3 of line i of gREVMMMenuItems, the unicodetext of gREVActiveMenuButton,true) into tText
    end repeat
    
    --update button contents
@@ -75,10 +75,10 @@ on mouseUp
    set the unicodeText of gREVActiveMenuButton to tText
    set the unicodeText of button "Preview" to tText
     
-   revUpdateField tUnicode
+   oxtUpdateField tUnicode
    set the hilitedLines of fld "Menu Items" to tHilitedLines
    set the scroll of fld "Menu Items" to tScroll
-   revResetTriangles
+   oxtResetTriangles
    send "mouseUp" to fld "Menu Items" in 10 milliseconds
    unlock screen
 end mouseUp

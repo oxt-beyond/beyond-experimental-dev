@@ -1756,7 +1756,8 @@ static RepeatLabels *s_repeat_labels = nil;
 void EmitPushRepeatLabels(intptr_t next, intptr_t exit)
 {
     RepeatLabels *t_labels = nullptr;
-    /* UNCHECKED */ OXTMemoryNew(t_labels);
+    if (!OXTMemoryNew(t_labels))
+        Fatal_OutOfMemory();
     t_labels -> head = next;
     t_labels -> tail = exit;
     t_labels -> next = s_repeat_labels;
@@ -2145,7 +2146,8 @@ void EmitAttachRegisterToExpression(intptr_t reg, intptr_t expr)
     if (FindAttachedReg(expr, t_attach))
         Fatal_InternalInconsistency("Register attached to expression which is already attached");
     
-    /* UNCHECKED */ OXTMemoryNew(t_attach);
+    if (!OXTMemoryNew(t_attach))
+        Fatal_OutOfMemory();
     t_attach -> next = s_attached_regs;
     t_attach -> expr = expr;
     t_attach -> reg = reg;

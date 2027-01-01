@@ -7,6 +7,6 @@ script "stack_revStandaloneSettings_button_id_1319"
 on mouseUp
   disable field "include profiles"
   set the cRevStandaloneSettings["includeProfiles"] of stack the cRevTargetStack of this stack to "*"
-  revSetEdit
-  revGetProfileList
+  oxtSetEdit
+  oxtGetProfileList
 end mouseUp

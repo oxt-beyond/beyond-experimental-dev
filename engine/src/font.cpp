@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "util.h"
 #include "font.h"
+#include "fonttext.h"
 #include "dispatch.h"
 #include "globals.h"
 #include "uidc.h"
@@ -219,14 +220,7 @@ int32_t OXTFontGetSize(OXTFontRef self)
 
 void *OXTFontGetHandle(OXTFontRef self)
 {
-#ifdef TARGET_SUBPLATFORM_ANDROID
-    extern void* OXTAndroidCustomFontCreateTypeface(OXTStringRef, bool, bool);
-    return OXTAndroidCustomFontCreateTypeface(OXTNameGetString(self->name),
-                                             self->style & kOXTFontStyleBold,
-                                             self->style & kOXTFontStyleItalic);
-#else
-    return self->fontstruct->fid;
-#endif
+    return OXTFontTextGetHandle(self, self->fontstruct);
 }
 
 bool OXTFontHasPrinterMetrics(OXTFontRef self)
@@ -276,15 +270,6 @@ coord_t OXTFontGetXHeight(OXTFontRef self)
     
     return self -> fontstruct -> m_xheight;
 }
-
-#if !defined(_WIN32)
-static bool OXTFontTextIsJoined(OXTStringRef p_text, OXTRange p_range)
-{
-    codepoint_t t_letter;
-    return !OXTStringIsNative(p_text) &&
-            OXTUnicodeFindJoiningLetter(OXTStringGetCharPtr(p_text) + p_range.offset, p_range.length, t_letter);
-}
-#endif
 
 void OXTFontBreakText(OXTFontRef p_font, OXTStringRef p_text, OXTRange p_range, OXTFontBreakTextCallback p_callback, void *p_callback_data, bool p_rtl, bool p_measure)
 {
@@ -413,39 +398,9 @@ void OXTFontBreakText(OXTFontRef p_font, OXTStringRef p_text, OXTRange p_range, 
         else
             t_range = OXTRangeMake(t_offset, t_break_point);
 
-#if !defined(_WIN32) && !defined(_ANDROID_MOBILE) && !defined(__EMSCRIPTEN__)
-        // This is a really ugly hack to get LTR/RTL overrides working correctly -
-        // ATSUI and Pango think they know better than us and won't let us suppress
-        // the BiDi algorithm they uses for text layout. So instead, we need to add
-        // an LRO or RLO character in front of every single bit of text :-(
         OXTAutoStringRef t_temp;
-        unichar_t t_override;
-        if (p_rtl)
-            t_override = 0x202E;
-        else
-            t_override = 0x202D;
-        // OXT-Beyond: Text is measured without being told its direction, as if all of it went from left to right.
-        //  That is as wide as it is drawn until letters are joined, as in Arabic: put in the order from left to
-        //  right each has the form that it would have beside the letter on its other side, so a word was measured
-        //  with letters that it isn't drawn with (inherited from LiveCode). Such text goes its own way.
-        bool t_own_way;
-        t_own_way = p_measure && OXTFontTextIsJoined(p_text, t_range);
-        /* UNCHECKED */ OXTStringCreateMutable(0, &t_temp);
-        if (!t_own_way)
-            /* UNCHECKED */ OXTStringAppendChar(*t_temp, t_override);
-        /* UNCHECKED */ OXTStringAppendSubstring(*t_temp, p_text, t_range);
-        if (!t_own_way)
-            /* UNCHECKED */ OXTStringAppendChar(*t_temp, 0x202C);
-        
+        /* UNCHECKED */ OXTFontTextCopyPiece(p_text, t_range, p_rtl, p_measure, &t_temp);
         p_callback(p_font, *t_temp, OXTRangeMake(0, OXTStringGetLength(*t_temp)), p_callback_data);
-#else
-        // Another ugly hack - this time, to avoid incoming strings being coerced
-        // into Unicode strings needlessly (because the drawing code uses unichars).
-        // Do a mutable copy (to ensure an actual copy) before drawing.
-        OXTAutoStringRef t_temp;
-        /* UNCHECKED */ OXTStringMutableCopySubstring(p_text, t_range, &t_temp);
-        p_callback(p_font, *t_temp, OXTRangeMake(0, t_range.length), p_callback_data);
-#endif
         
         // Explicitly show breaking points
         //p_callback(p_font, OXTSTR("|"), OXTRangeMake(0, 1), p_callback_data);
@@ -537,19 +492,18 @@ static void OXTFontMeasureTextImageBoundsCallback(OXTFontRef p_font, OXTStringRe
 	OXTGRectangle t_bounds;
 	if (OXTGContextMeasurePlatformTextImageBounds(NULL, OXTStringGetCharPtr(p_string) + p_range.offset, p_range.length*2, t_font, ctxt -> m_transform, t_bounds))
 	{
-#if !defined(_WIN32)
-		// OXT-Beyond: letters that are joined go their own way here too (OXTFontBreakText), and where that is
+		// OXT-Beyond: where letters that are joined go their own way (OXTFontTextCopyPiece), and that is
 		//   from right to left, a space before them is at their right. The pieces of the text are put side by
 		//   side from the left, with the space between them: so the picture is taken from the other side of
 		//   the piece.
-		if (OXTUnicodeIsWhitespace(OXTStringGetCharAtIndex(p_string, p_range.offset)) &&
+		if (OXTFontTextGoesItsOwnWay() &&
+			OXTUnicodeIsWhitespace(OXTStringGetCharAtIndex(p_string, p_range.offset)) &&
 			OXTFontTextIsJoined(p_string, p_range) && OXTBidiFirstStrongIsolate(p_string, p_range.offset) != 0)
 		{
 			OXTGFloat t_width;
 			t_width = OXTGContextMeasurePlatformText(NULL, OXTStringGetCharPtr(p_string) + p_range.offset, p_range.length*2, t_font, ctxt -> m_transform);
 			t_bounds.origin.x = t_width - (t_bounds.origin.x + t_bounds.size.width);
 		}
-#endif
 		t_bounds.origin.x += ctxt->m_bounds.size.width;
 		ctxt->m_bounds = OXTGRectangleUnion(ctxt->m_bounds, t_bounds);
 	}
@@ -616,13 +570,10 @@ void OXTFontDrawTextSubstring(OXTGContextRef p_gcontext, coord_t x, coord_t y, O
         OXTFontBreakText(p_font, p_text, p_range, (OXTFontBreakTextCallback)OXTFontDrawTextCallback, &ctxt, p_rtl, false);
     else
     {
-#if defined(TARGET_SUBPLATFORM_ANDROID) || defined(__EMSCRIPTEN__)
-        // OXT-Beyond: HarfBuzz draws a text in the one direction that it is told, where the libraries of the
-        //  desktops put a text of two in order themselves. A field's text comes here in pieces of one direction
-        //  each, and can break. What can't is all of a control's label, or of what a widget draws, which was
-        //  back to front as far as it goes from right to left: the labels of groups and tabs, and in a browser
-        //  a number in any Hebrew label. It is drawn in such pieces too. (Native text has nothing of the kind.)
-        if (p_rtl || !OXTStringIsNative(p_text))
+        // OXT-Beyond: A field's text comes here in pieces of one direction each, and can break. What can't is
+        //  all of a control's label, or of what a widget draws. Where the library of text does not put the
+        //  pieces of such a text in order itself, it is drawn in them too. (Native text has nothing of the kind.)
+        if ((p_rtl || !OXTStringIsNative(p_text)) && !OXTFontTextPutsPiecesInOrder())
         {
             OXTAutoStringRef t_text;
             OXTAutoArray<OXTBidiRun> t_runs;
@@ -637,7 +588,7 @@ void OXTFontDrawTextSubstring(OXTGContextRef p_gcontext, coord_t x, coord_t y, O
                 return;
             }
         }
-#endif
+
         // AL-2014-08-20: [[ Bug 13186 ]] Ensure strings which skip go through the breaking algorithm
         //  don't get permanently converted to UTF-16 when drawn
         OXTAutoStringRef t_temp;

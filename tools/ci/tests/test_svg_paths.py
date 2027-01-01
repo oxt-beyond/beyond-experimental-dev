@@ -16,7 +16,7 @@
 
 """The Object menu's Copy Graphics as SVG Paths did nothing (OpenXTalkPaul,
 openxtalk.org p=25819): OpenXTalk Lite 1.01 added the item, and its call to
-revOXTIDEGraphicPointsToSVGPath, but never the command, so a pick threw
+oxtOXTIDEGraphicPointsToSVGPath, but never the command, so a pick threw
 "can't find handler". The command is in the IDE library now, and the IDE
 tour picks the item with graphics selected and reads the clipboard
 (tools/ci/ui-tour.livecodescript, the step svg-paths). These tests hold the
@@ -171,19 +171,19 @@ def defined_in_ide():
 
 
 class TheMenuBar(unittest.TestCase):
-    def test_every_revoxtide_command_it_calls_exists(self):
+    def test_every_oxtide_command_it_calls_exists(self):
         # a call at the start of a statement, as the menu picks make them
         menubar = read(*MENUBAR)
-        called = set(m.group(1) for m in re.finditer(r'^\s+(revOXTIDE\w+)\b', menubar, re.M))
-        self.assertIn('revOXTIDEGraphicPointsToSVGPath', called)
+        called = set(m.group(1) for m in re.finditer(r'^\s+(oxtOXTIDE\w+)\b', menubar, re.M))
+        self.assertIn('oxtOXTIDEGraphicPointsToSVGPath', called)
         defined = defined_in_ide()
         for name in sorted(called):
             with self.subTest(command=name):
                 self.assertTrue(name.lower() in defined, '%s is called by the menu bar and defined nowhere' % name)
 
     def test_the_item_passes_the_selection(self):
-        pick = handler(read(*MENUBAR), 'on', 'revMenubarObjectMenuPick')
-        self.assertIn('case "Copy Graphics as SVG Paths"\n         revOXTIDEGraphicPointsToSVGPath the selobjs', pick)
+        pick = handler(read(*MENUBAR), 'on', 'oxtMenubarObjectMenuPick')
+        self.assertIn('case "Copy Graphics as SVG Paths"\n         oxtOXTIDEGraphicPointsToSVGPath the selobjs', pick)
 
     def test_the_item_is_enabled_by_any_graphic(self):
         # Enabled when the selection holds a graphic, whatever else it
@@ -205,7 +205,7 @@ class TheMenuBar(unittest.TestCase):
         # after the selection is read whole, and before the array is built
         self.assertLess(context.index('put the selobj into tSelectedObject'), context.index(scan))
         self.assertLess(context.index(scan), context.index('put tSelectedObject into tContext["selectedObject"]'))
-        menu = handler(menubar, 'private function', 'revMenubarObjectMenu')
+        menu = handler(menubar, 'private function', 'oxtMenubarObjectMenu')
         item = ('   if pContext["anyGraphic"] is true then\n'
                 '      put "Copy Graphics as SVG Paths" into tCopySVGPathText\n'
                 '   else\n'
@@ -223,8 +223,8 @@ class TheCommand(unittest.TestCase):
         self.library = read(*LIBRARY)
 
     def test_it_puts_the_svg_on_the_clipboard(self):
-        command = handler(self.library, 'command', 'revOXTIDEGraphicPointsToSVGPath')
-        self.assertIn('put revOXTIDEGraphicsToSVG(pObjects) into tSVG', command)
+        command = handler(self.library, 'command', 'oxtOXTIDEGraphicPointsToSVGPath')
+        self.assertIn('put oxtOXTIDEGraphicsToSVG(pObjects) into tSVG', command)
         self.assertIn('set the clipboardData["text"] to tSVG', command)
 
     def test_illustrators_types_join_the_text(self):
@@ -232,7 +232,7 @@ class TheCommand(unittest.TestCase):
         # vector paths; seth said yes on 2026-10-31
         types = 'com.adobe.illustrator.svg,com.adobe.illustrator.svgm,com.adobe.svg'
         self.assertIn('constant kSVGClipboardTypes = "%s"' % types, self.library)
-        command = handler(self.library, 'command', 'revOXTIDEGraphicPointsToSVGPath')
+        command = handler(self.library, 'command', 'oxtOXTIDEGraphicPointsToSVGPath')
         self.assertIn('put textEncode(tSVG, "UTF-8") into tData', command)
         # the text first (which clears the clipboard), then the types, all in
         # one lock, and the lock always let go
@@ -247,7 +247,7 @@ class TheCommand(unittest.TestCase):
         self.assertIn('catch tError', command[raw:unlock])
 
     def test_a_path_for_each_graphic(self):
-        svg = handler(self.library, 'function', 'revOXTIDEGraphicsToSVG')
+        svg = handler(self.library, 'function', 'oxtOXTIDEGraphicsToSVG')
         self.assertIn('if word 1 of tObject is not "graphic" then next repeat', svg)
         self.assertIn('http://www.w3.org/2000/svg', svg)
         # the box holds half of each line beyond its graphic's rect

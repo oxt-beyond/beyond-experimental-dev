@@ -555,8 +555,9 @@ def analyse_tap(text):
 
 
 # How many diagnostic lines a failure line is given, and how much of each: the
-# log file has all of them
-DIAGNOSTICS = 2
+# log file has all of them. (A test of a table of cases has one line for each
+# case that differs)
+DIAGNOSTICS = 12
 DIAGNOSTIC_LENGTH = 200
 
 

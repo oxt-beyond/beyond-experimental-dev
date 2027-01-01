@@ -1,0 +1,395 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/revresourcecenter.rev
+object: stack
+replace:
+|         return revEnvironmentUserResourcesPath("Video Tutorials", pCreate)|
+with:
+|         return oxtEnvironmentUserResourcesPath("Video Tutorials", pCreate)|
+replace:
+|         put revEnvironmentUserResourcesPath("Video Tutorials", pCreate) into tFolder|
+with:
+|         put oxtEnvironmentUserResourcesPath("Video Tutorials", pCreate) into tFolder|
+replace:
+|         return revEnvironmentUserResourcesPath("Tutorials", pCreate)|
+with:
+|         return oxtEnvironmentUserResourcesPath("Tutorials", pCreate)|
+replace:
+|               revGoPDF tFile|
+with:
+|               oxtGoPDF tFile|
+replace:
+|   revIDELaunchResource "User Guide"|
+with:
+|   oxtIDELaunchResource "User Guide"|
+replace:
+|   revGoUrl pLink|
+with:
+|   oxtGoURL pLink|
+replace:
+|function revDocumentationDefaultPref pPref|
+|   switch pPref|
+|      case "mode"|
+|         return "horizontal"|
+|         break|
+|      case "columns"|
+|         --         return "Keyword,Type,Syntax,Synonyms,Class,Platforms,Security,Version,Date,Notes,Library,Button,Field,Graphic,Scrollbar,Image,Player,Card,Stack,Group"|
+|         return "Keyword,Type,Syntax,Synonyms,Platforms,Operating Systems,Security,Version,Date,Notes,Library,Button,Field,Graphic,Scrollbar,Image,Player,Card,Stack,Group"|
+|         break|
+|      case "columnMinWidths"|
+|         return  "20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20"|
+|         break|
+|      case "columnVisibility"|
+|         return "true,true,true,false,true,true,true,false,false,false,false,false,false,false,false,false,false,false,false,false"|
+|         break|
+|      case "columnWidths"|
+|         return "110,62,440,150,90,90,90,60,55,240,150,30,30,30,30,30,30,30,30,30"|
+|         break|
+|      case "borderColor"|
+|         return "192,192,192"|
+|         break|
+|      case "indexHorizontalSplit"|
+|         return 300|
+|         break|
+|      case "indexVerticalSplit"|
+|         return 250|
+|         break|
+|      case "treeSplit"|
+|         return 150|
+|         break|
+|      case "lastEntry"|
+|         return "split,1656.xml,operator,dictionary"|
+|         break|
+|      case "lastEntryNew"|
+|         return empty|
+|         break|
+|      case "lastEntryNewSetInBuild"|
+|         return empty|
+|         break|
+|      case "location"|
+|         return the screenLoc|
+|         break|
+|      case "width"|
+|         return 764|
+|         break|
+|      case "height"|
+|         return 476|
+|         break|
+|         |
+|         # OK-2008-11-27 : Added preferences for comments system|
+|      case "cacheSize"|
+|         return 50|
+|         break|
+|      case "cacheValidity"|
+|         return 300|
+|         break|
+|      case "commentCount"|
+|         return 10|
+|         break|
+|      case "sortDirection"|
+|         return "DESC"|
+|         break|
+|      case "useScrollbar"|
+|         return "false"|
+|         break|
+|         |
+|         # OK-2009-03-30 : Resource center defaults|
+|      case "resourceLocation"|
+|         return the screenLoc|
+|         break|
+|      case "resourceWidth"|
+|         return 687|
+|         break|
+|      case "resourceHeight"|
+|         return 587|
+|         break|
+|         |
+|         |
+|   end switch|
+|end revDocumentationDefaultPref|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|function oxtDocumentationDefaultPref pPref|
+|   switch pPref|
+|      case "mode"|
+|         return "horizontal"|
+|         break|
+|      case "columns"|
+|         --         return "Keyword,Type,Syntax,Synonyms,Class,Platforms,Security,Version,Date,Notes,Library,Button,Field,Graphic,Scrollbar,Image,Player,Card,Stack,Group"|
+|         return "Keyword,Type,Syntax,Synonyms,Platforms,Operating Systems,Security,Version,Date,Notes,Library,Button,Field,Graphic,Scrollbar,Image,Player,Card,Stack,Group"|
+|         break|
+|      case "columnMinWidths"|
+|         return  "20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20"|
+|         break|
+|      case "columnVisibility"|
+|         return "true,true,true,false,true,true,true,false,false,false,false,false,false,false,false,false,false,false,false,false"|
+|         break|
+|      case "columnWidths"|
+|         return "110,62,440,150,90,90,90,60,55,240,150,30,30,30,30,30,30,30,30,30"|
+|         break|
+|      case "borderColor"|
+|         return "192,192,192"|
+|         break|
+|      case "indexHorizontalSplit"|
+|         return 300|
+|         break|
+|      case "indexVerticalSplit"|
+|         return 250|
+|         break|
+|      case "treeSplit"|
+|         return 150|
+|         break|
+|      case "lastEntry"|
+|         return "split,1656.xml,operator,dictionary"|
+|         break|
+|      case "lastEntryNew"|
+|         return empty|
+|         break|
+|      case "lastEntryNewSetInBuild"|
+|         return empty|
+|         break|
+|      case "location"|
+|         return the screenLoc|
+|         break|
+|      case "width"|
+|         return 764|
+|         break|
+|      case "height"|
+|         return 476|
+|         break|
+|         |
+|         # OK-2008-11-27 : Added preferences for comments system|
+|      case "cacheSize"|
+|         return 50|
+|         break|
+|      case "cacheValidity"|
+|         return 300|
+|         break|
+|      case "commentCount"|
+|         return 10|
+|         break|
+|      case "sortDirection"|
+|         return "DESC"|
+|         break|
+|      case "useScrollbar"|
+|         return "false"|
+|         break|
+|         |
+|         # OK-2009-03-30 : Resource center defaults|
+|      case "resourceLocation"|
+|         return the screenLoc|
+|         break|
+|      case "resourceWidth"|
+|         return 687|
+|         break|
+|      case "resourceHeight"|
+|         return 587|
+|         break|
+|         |
+|         |
+|   end switch|
+|end oxtDocumentationDefaultPref|
+replace:
+|command revDocumentationPrefLoad pReload|
+|   if sPrefs is an array and (pReload is not "false") then|
+|      exit revDocumentationPrefLoad|
+|   end if|
+|   |
+|   put the cDictionaryMode of prefObject() into sPrefs["mode"]|
+|   |
+|   # OK-2009-09-14 : Changed the internal property names of these properties|
+|   # to prevent incompatibility with older versions.|
+|   put the cDictionaryColumnVisibilityNew of prefObject() into sPrefs["columnVisibility"]|
+|   put the cDictionaryColumnWidthsNew of prefObject() into sPrefs["columnWidths"]|
+|   put the cDictionaryHorizontalSplit of prefObject() into sPrefs["horizontalSplit"]|
+|   put the cDictionaryLastEntryNew of prefObject() into sPrefs["lastEntryNew"]|
+|   put the cDictionaryLastEntryNewSetInBuild of prefObject() into sPrefs["lastEntryNewSetInBuild"]|
+|   put the cDictionaryVerticalSplit of prefObject() into sPrefs["verticalSplit"]|
+|   put the cDictionaryLocation of prefObject() into sPrefs["location"]|
+|   put the cDictionaryWidth of prefObject() into sPrefs["width"]|
+|   put the cDictionaryHeight of prefObject() into sPrefs["height"]|
+|   put the cDictionaryTree of prefObject() into sPrefs["lastTree"]|
+|   |
+|   # OK-2009-02-05 : Bug 7683|
+|   put the cDictionaryIndexVerticalSplit of prefObject() into sPrefs["indexVerticalSplit"]|
+|   put the cDictionaryTreeSplit of prefObject() into sPrefs["treeSplit"]|
+|   |
+|   put the cResourceLocation of prefObject() into sPrefs["resourceLocation"]|
+|   put the cResourceWidth of prefObject() into sPrefs["resourceWidth"]|
+|   put the cResourceHeight of prefObject() into sPrefs["resourceHeight"]|
+|   put the cResourceTree of prefObject() into sPrefs["resourceTree"]|
+|   |
+|   put the cResourceLastCard of prefObject() into sPrefs["lastCard"]|
+|   |
+|end revDocumentationPrefLoad|
+with:
+|command oxtDocumentationPrefLoad pReload|
+|   if sPrefs is an array and (pReload is not "false") then|
+|      exit oxtDocumentationPrefLoad|
+|   end if|
+|   |
+|   put the cDictionaryMode of prefObject() into sPrefs["mode"]|
+|   |
+|   # OK-2009-09-14 : Changed the internal property names of these properties|
+|   # to prevent incompatibility with older versions.|
+|   put the cDictionaryColumnVisibilityNew of prefObject() into sPrefs["columnVisibility"]|
+|   put the cDictionaryColumnWidthsNew of prefObject() into sPrefs["columnWidths"]|
+|   put the cDictionaryHorizontalSplit of prefObject() into sPrefs["horizontalSplit"]|
+|   put the cDictionaryLastEntryNew of prefObject() into sPrefs["lastEntryNew"]|
+|   put the cDictionaryLastEntryNewSetInBuild of prefObject() into sPrefs["lastEntryNewSetInBuild"]|
+|   put the cDictionaryVerticalSplit of prefObject() into sPrefs["verticalSplit"]|
+|   put the cDictionaryLocation of prefObject() into sPrefs["location"]|
+|   put the cDictionaryWidth of prefObject() into sPrefs["width"]|
+|   put the cDictionaryHeight of prefObject() into sPrefs["height"]|
+|   put the cDictionaryTree of prefObject() into sPrefs["lastTree"]|
+|   |
+|   # OK-2009-02-05 : Bug 7683|
+|   put the cDictionaryIndexVerticalSplit of prefObject() into sPrefs["indexVerticalSplit"]|
+|   put the cDictionaryTreeSplit of prefObject() into sPrefs["treeSplit"]|
+|   |
+|   put the cResourceLocation of prefObject() into sPrefs["resourceLocation"]|
+|   put the cResourceWidth of prefObject() into sPrefs["resourceWidth"]|
+|   put the cResourceHeight of prefObject() into sPrefs["resourceHeight"]|
+|   put the cResourceTree of prefObject() into sPrefs["resourceTree"]|
+|   |
+|   put the cResourceLastCard of prefObject() into sPrefs["lastCard"]|
+|   |
+|end oxtDocumentationPrefLoad|
+replace:
+|command revDocumentationPrefSave|
+|   set the cDictionaryMode of prefObject() to sPrefs["mode"]|
+|   |
+|   # OK-2009-09-14 : Renamed the internal properties storing the two column preferences|
+|   # to prevent backwards compatibility issues.|
+|   |
+|   -- Don't save column visiblity when in vertical mode.|
+|   if revDocumentationPrefGet("mode") is "horizontal" then|
+|      set the cDictionaryColumnVisibilityNew of prefObject() to sPrefs["columnVisibility"]|
+|   end if|
+|   |
+|   set the cDictionaryColumnWidthsNews of prefObject() to sPrefs["columnWidths"]|
+|   set the cDictionaryIndexHorizontalSplit of prefObject() to sPrefs["indexHorizontalSplit"]|
+|   set the cDictionaryLastEntryNew of prefObject() to sPrefs["lastEntryNew"]|
+|   set the cDictionaryLastEntryNewSetInBuild of prefObject() to sPrefs["lastEntryNewSetInBuild"]|
+|   set the cDictionaryIndexVerticalSplit of prefObject() to sPrefs["indexVerticalSplit"]|
+|   set the cDictionaryTreeSplit of prefObject() to sPrefs["treeSplit"]|
+|   |
+|   # TH-2008-07-22 :: only want to save the rect if it is not iconic|
+|   if the iconic of stack "revDictionary" is "false" then|
+|      --put the executioncontexts|
+|      set the cDictionaryLocation of prefObject() to sPrefs["location"]|
+|      set the cDictionaryWidth of prefObject() to sPrefs["width"]|
+|      set the cDictionaryHeight of prefObject() to sPrefs["height"]|
+|   end if|
+|   |
+|   set the cDictionaryTree of prefObject() to sPrefs["lastTree"]|
+|   |
+|   if the iconic of stack "revResourceCenter" is false then|
+|      set the cResourceLocation of prefObject() to sPrefs["resourceLocation"]|
+|      set the cResourceWidth of prefObject() to sPrefs["resourceWidth"]|
+|      set the cResourceHeight of prefObject() to sPrefs["resourceHeight"]|
+|   end if|
+|   set the cResourceTree of prefObject() to sPrefs["resourceTree"]|
+|   set the cResourceLastCard of prefObject() to sPrefs["lastCard"]|
+|end revDocumentationPrefSave|
+with:
+|command oxtDocumentationPrefSave|
+|   set the cDictionaryMode of prefObject() to sPrefs["mode"]|
+|   |
+|   # OK-2009-09-14 : Renamed the internal properties storing the two column preferences|
+|   # to prevent backwards compatibility issues.|
+|   |
+|   -- Don't save column visiblity when in vertical mode.|
+|   if oxtDocumentationPrefGet("mode") is "horizontal" then|
+|      set the cDictionaryColumnVisibilityNew of prefObject() to sPrefs["columnVisibility"]|
+|   end if|
+|   |
+|   set the cDictionaryColumnWidthsNews of prefObject() to sPrefs["columnWidths"]|
+|   set the cDictionaryIndexHorizontalSplit of prefObject() to sPrefs["indexHorizontalSplit"]|
+|   set the cDictionaryLastEntryNew of prefObject() to sPrefs["lastEntryNew"]|
+|   set the cDictionaryLastEntryNewSetInBuild of prefObject() to sPrefs["lastEntryNewSetInBuild"]|
+|   set the cDictionaryIndexVerticalSplit of prefObject() to sPrefs["indexVerticalSplit"]|
+|   set the cDictionaryTreeSplit of prefObject() to sPrefs["treeSplit"]|
+|   |
+|   # TH-2008-07-22 :: only want to save the rect if it is not iconic|
+|   if the iconic of stack "revDictionary" is "false" then|
+|      --put the executioncontexts|
+|      set the cDictionaryLocation of prefObject() to sPrefs["location"]|
+|      set the cDictionaryWidth of prefObject() to sPrefs["width"]|
+|      set the cDictionaryHeight of prefObject() to sPrefs["height"]|
+|   end if|
+|   |
+|   set the cDictionaryTree of prefObject() to sPrefs["lastTree"]|
+|   |
+|   if the iconic of stack "revResourceCenter" is false then|
+|      set the cResourceLocation of prefObject() to sPrefs["resourceLocation"]|
+|      set the cResourceWidth of prefObject() to sPrefs["resourceWidth"]|
+|      set the cResourceHeight of prefObject() to sPrefs["resourceHeight"]|
+|   end if|
+|   set the cResourceTree of prefObject() to sPrefs["resourceTree"]|
+|   set the cResourceLastCard of prefObject() to sPrefs["lastCard"]|
+|end oxtDocumentationPrefSave|
+replace:
+|command revDocumentationPrefSet pPref, pValue |
+|   put pValue into sPrefs[pPref]|
+|end revDocumentationPrefSet|
+with:
+|command oxtDocumentationPrefSet pPref, pValue |
+|   put pValue into sPrefs[pPref]|
+|end oxtDocumentationPrefSet|
+replace:
+|function revDocumentationPrefGet pPref|
+|   local tValue|
+|   put sPrefs[pPref] into tValue|
+|   if tValue is not empty then|
+|      return tValue|
+|   else|
+|      return revDocumentationDefaultPref(pPref)|
+|   end if|
+|end revDocumentationPrefGet|
+with:
+|function oxtDocumentationPrefGet pPref|
+|   local tValue|
+|   put sPrefs[pPref] into tValue|
+|   if tValue is not empty then|
+|      return tValue|
+|   else|
+|      return oxtDocumentationDefaultPref(pPref)|
+|   end if|
+|end oxtDocumentationPrefGet|
+replace:
+|   revDocumentationPrefLoad|
+with:
+|   oxtDocumentationPrefLoad|
+replace:
+|  revDocumentationPrefSave|
+with:
+|  oxtDocumentationPrefSave|
+replace:
+|   revDocumentationPrefSet pPref, pValue|
+with:
+|   oxtDocumentationPrefSet pPref, pValue|
+replace:
+|   return revDocumentationPrefGet(pPref)|
+with:
+|   return oxtDocumentationPrefGet(pPref)|
+object: button id 579868 of card id 100210
+replace:
+|  try -- in case revSpeak isn't installed|
+|    revSpeak theText|
+|  catch theError -- if the "revSpeak" command fails|
+with:
+|  try -- in case oxtSpeak isn't installed|
+|    oxtSpeak theText|
+|  catch theError -- if the "oxtSpeak" command fails|
+object: button id 579884 of card id 78001
+replace:
+|  revShowPrintDialog false, true|
+|  revPrintText collectedFields|
+with:
+|  oxtShowPrintDialog false, true|
+|  oxtPrintText collectedFields|

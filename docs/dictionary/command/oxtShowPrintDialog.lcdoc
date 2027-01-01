@@ -1,0 +1,98 @@
+Name: oxtShowPrintDialog
+
+Synonyms: revShowPrintDialog
+
+Type: command
+
+Syntax: oxtShowPrintDialog <showPageSetup>, <showPrint>
+
+Summary:
+Controls display of the Page Setup (on <Mac OS|Mac OS systems>) and
+Print dialog boxes when using the <oxtPrintField> or <oxtPrintText>
+<command|commands>. 
+
+Associations: printing library
+
+Introduced: 1.0
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: printing
+
+Example:
+oxtShowPrintDialog true,true -- shows both dialogs
+
+Example:
+oxtShowPrintDialog false,true -- shows only Print dialog
+
+Example:
+oxtShowPrintDialog false,the hilite of button "Set Options"
+
+Parameters:
+showPageSetup (bool):
+
+
+showPrint (bool):
+
+
+The result:
+If the user cancels the print dialog box, the next <oxtPrintField> or
+<oxtPrintText> <command> in the current <handler> is skipped, and the
+<result> is set to "Cancel" after the <oxtPrintField> or <oxtPrintText>
+<command> is <execute|executed>.
+
+Description:
+Use the <oxtShowPrintDialog> <command> to let users specify options for
+printing. 
+
+Before printing, applications usually display a dialog box where the
+user can set certain print-related properties. (This dialog is displayed
+by the operating system, not by OpenXTalk.) Typically, the options in the
+dialog box include enlargement or reduction, landscape or portrait mode,
+and paper size, but the exact options are determined by the printer
+driver and the operating system. If you use the <oxtShowPrintDialog>
+<command> in a <handler> before a <oxtPrintField> or <oxtPrintText>
+<command>, these <command|commands> display this <dialog box>.
+
+>*Cross-platform note:*  On <Mac OS> and <OS X|OS X systems>, the
+> <showPageSetup> <parameter> controls whether the Page Setup <dialog
+> box> appears, and the <showPrint> <parameter> controls whether the
+> Print dialog box appears. On <Windows> systems, the <showPageSetup>
+> <parameter> controls whether the standard printing options <dialog
+> box> appears, and the <showPrint> <parameter> is ignored.
+
+If you use the <oxtShowPrintDialog> <command> outside a handler where a
+<oxtPrintField> or <oxtPrintText> <command> is <execute|executed>, the
+<oxtShowPrintDialog> <command> has no effect. The <command> sets
+printing options only for the currently <execute|executing> <handler>.
+
+>*Important:*  The <oxtShowPrintDialog> <command> is part of the 
+> <Printing library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "Printing" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtShowPrintDialog> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: answer printer (command), oxtPrintText (command),
+group (command), oxtPrintField (command), answer page setup (command),
+result (function), application (glossary), 
+standalone application (glossary), dialog box (glossary), 
+execute (glossary), command (glossary), Windows (glossary), 
+main stack (glossary), OS X (glossary), 
+Standalone Application Settings (glossary),
+Mac OS (glossary), message (glossary), parameter (glossary),
+handler (glossary), OpenXTalk custom library (glossary),
+Printing library (library), startup (message), openBackground (message),
+preOpenStack (message), openStack (message), preOpenCard (message)
+
+Tags: printing
+

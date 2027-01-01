@@ -17,7 +17,7 @@ on keyDown pKey
 end keyDown
 
 on keyUp pKey
-   if revFolderNameIsIllegal(the text of me) then
+   if oxtFolderNameIsIllegal(the text of me) then
       set the text of me to sLastText
       beep
       exit keyUp
@@ -39,8 +39,8 @@ on commandKeyDown pKey
          put true into tTruncated
       end if
       
-      if revFolderNameIsIllegal(tText) then
-         put revFolderNameMakeLegal(tText) into me
+      if oxtFolderNameIsIllegal(tText) then
+         put oxtFolderNameMakeLegal(tText) into me
          exit commandKeyDown
       else if tTruncated then
          put tText into me

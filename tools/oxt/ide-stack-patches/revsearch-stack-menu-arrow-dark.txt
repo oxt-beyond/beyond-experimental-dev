@@ -12,5 +12,5 @@ with:
 |  |
 |  -- OXT-Beyond: the arrow beside a stack's name was nearly black on a dark|
 |  -- window|
-|  revIDEIconsForAppearance the long id of card 1 of stack "revSearch"|
+|  oxtIDEIconsForAppearance the long id of card 1 of stack "revSearch"|
 |end preOpenStack|

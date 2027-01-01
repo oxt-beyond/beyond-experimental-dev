@@ -3644,22 +3644,22 @@ you can use to set the **dgData** property of a data grid.
       local theFields
       local theError
 
-        put revDatabaseColumnNames(pCursor) into theFields
+        put oxtDatabaseColumnNames(pCursor) into theFields
         if theFields begins with "revdberr," then
           put item 2 to -1 of theFields into theError
         end if
 
         if theError is empty then
           put 0 into i
-          repeat until revQueryIsAtEnd(pCursor)
+          repeat until oxtQueryIsAtEnd(pCursor)
             add 1 to i
 
             repeat for each item theField in theFields
-              put revDatabaseColumnNamed(pCursor, theField) into \
+              put oxtDatabaseColumnNamed(pCursor, theField) into \
                   pOutArrayA[i][theField]
             end repeat
 
-          revMoveToNextRecord pCursor
+          oxtMoveToNextRecord pCursor
         end repeat
       end if
 
@@ -3678,15 +3678,15 @@ multidimensional array that can be used by the data grid.
 You can call this command as follows.
 
 In this example theCursor is a database cursor that you have opened using
-revQueryDatabase.
+oxtQueryDatabase.
 
     local theDataA
     ConvertSQLCursorToArray theCursor, theDataA
     put the result into theError
 
 If theError is empty then dimension 1 of *theDataA* will contain integers from 1 to the
-number of records in the cursor (**revNumberOfRecords**). Each 1st dimension, in turn,
-has a key for each column in the cursor (**revDatabaseColumnNames**).
+number of records in the cursor (**oxtNumberOfRecords**). Each 1st dimension, in turn,
+has a key for each column in the cursor (**oxtDatabaseColumnNames**).
 
 ####Example
 

@@ -8,11 +8,11 @@ on mouseUp
    local tMenuID, tNum, tButtonName, tHilitedLine, tButtonId, tWidgetLine, tButtonIds, tHtml
    if the cAnswerDialog of fld "Menu Name" or the cAnswerDialog of fld "Item Name" then exit mouseUp
    lock screen
-   revCheckNameChanged
+   oxtCheckNameChanged
    --new menu
    put the cREVMenuID of this stack into tMenuID
    put the num of lines in fld "Menu Buttons" + 1 into tNum  
-   put revNewMenuName(the long id of bg id tMenuID of stack (the cREVDefaultStack of this stack), tNum) into tButtonName
+   put oxtNewMenuName(the long id of bg id tMenuID of stack (the cREVDefaultStack of this stack), tNum) into tButtonName
    put tButtonName into fld "Menu Name"
    put the hilitedLine of fld "Menu Buttons" into tHilitedLine
    set the lockLoc of the templateButton to true
@@ -56,7 +56,7 @@ on mouseUp
    set the cREVMenuButtonIds of this stack to tButtonIds
    set the hilitedLine of fld "Menu Buttons" to (tWidgetLine + 1)
    send "mouseUp" to fld "Menu Buttons"
-   revLayoutMenuButtons
+   oxtLayoutMenuButtons
    select the text of fld "Menu Name"
    unlock screen
 end mouseUp

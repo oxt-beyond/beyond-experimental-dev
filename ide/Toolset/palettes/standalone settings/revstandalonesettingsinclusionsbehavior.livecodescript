@@ -19,7 +19,7 @@ on preOpenCard
    
    -- OXT-Beyond: in the order of their titles, the same every run (the
    -- list followed the order the extensions were loaded in)
-   put revSBInclusionsByTitle(revSBAvailableInclusions()) into sExtensionData
+   put oxtSBInclusionsByTitle(oxtSBAvailableInclusions()) into sExtensionData
    setUpExtensionList
    
    send "renderView" to group "extensionList" of me
@@ -52,33 +52,33 @@ on setUpExtensionList
    local theStylesA, tGroupLongID
    put the long id of group "extensionList" of card "inclusions" of this stack into tGroupLongID
    
-   set the behavior of tGroupLongID to revIDEDataViewBehavior()
+   set the behavior of tGroupLongID to oxtIDEDataViewBehavior()
    send "ResetView" to tGroupLongID
    
    put the long id of group "extensionRow" of card "inclusions" of this stack into theStylesA["extension"]
    
    set the viewProp["row style templates"] of tGroupLongID to theStylesA
    -- OXT-Beyond: the ticked rows are drawn in the hilite colour, under the
-   -- row's name and icon in revIDEColor("text_1"), which is white when the
+   -- row's name and icon in oxtIDEColor("text_1"), which is white when the
    -- systemAppearance is dark. The edition's light selection colour
    -- (240,200,180 in the community edition) left those two unreadable in
    -- the dark appearance; there it is darkened (inclusionsHiliteColor)
    set the viewProp["hilite color"] of tGroupLongID to \
-         inclusionsHiliteColor(ideColorGet("pb_line_selected"), revIDEAppearanceIsDark())
-   set the viewProp["background color"] of tGroupLongID to revIDEListGround(the long id of this stack)
+         inclusionsHiliteColor(ideColorGet("pb_line_selected"), oxtIDEAppearanceIsDark())
+   set the viewProp["background color"] of tGroupLongID to oxtIDEListGround(the long id of this stack)
    
-   --set the viewProp["row color"] of tGroupLongID to revIDEColor("dataView_rowColor")
-   --set the viewProp["alternate row color"] of tGroupLongID to revIDEColor("dataView_rowAlternateColor")  
+   --set the viewProp["row color"] of tGroupLongID to oxtIDEColor("dataView_rowColor")
+   --set the viewProp["alternate row color"] of tGroupLongID to oxtIDEColor("dataView_rowAlternateColor")  
    
    -- other place to set conditional datagrid colours, based on system appearance
    -- tperry 8/5/2026
-   -- OXT-Beyond: revIDEAppearanceIsDark, not the systemAppearance, which is
+   -- OXT-Beyond: oxtIDEAppearanceIsDark, not the systemAppearance, which is
    -- always light on Linux: under a dark GTK theme the rows stayed light in
    -- the dark window (and so did the hilite colour above)
    -- OXT-Beyond: the rows were middle grey (126 and 97) in the dark window.
    -- They are dark, but not as dark as those of the Extension Manager (30
    -- and 42), on which the frame of a dark theme's check box is lost
-   if revIDEAppearanceIsDark() then
+   if oxtIDEAppearanceIsDark() then
       set the viewProp["row color"] of tGroupLongID to "50,50,50"
       set the viewProp["alternate row color"] of tGroupLongID to "62,62,62"
    else
@@ -134,7 +134,7 @@ command updateInclusions
          addToList sExtensionData[tIndex], tExclusions
       end if
    end repeat
-   revSBUpdateInclusions tInclusions, tExclusions, getTargetStackName()
+   oxtSBUpdateInclusions tInclusions, tExclusions, getTargetStackName()
 end updateInclusions
 
 on setExtensionList
@@ -199,7 +199,7 @@ function getExtensionHiliteList pExtensionData
                   tSettings[tTitle] into tShouldHilite
             
             repeat for each item tItem in "ios,android"
-               if tSettings[revSBInclusionToMobileKey(tTitle, "external", tItem)] then
+               if tSettings[oxtSBInclusionToMobileKey(tTitle, "external", tItem)] then
                   put true into tShouldHilite
                end if
             end repeat
@@ -208,7 +208,7 @@ function getExtensionHiliteList pExtensionData
             put tTitle is among the lines of tSettings["databaseDrivers"] into tShouldHilite
             
             repeat for each item tItem in "ios,android"
-               if tSettings[revSBInclusionToMobileKey(tTitle, "database driver", tItem)] then
+               if tSettings[oxtSBInclusionToMobileKey(tTitle, "database driver", tItem)] then
                   put true into tShouldHilite
                end if
             end repeat
@@ -217,7 +217,7 @@ function getExtensionHiliteList pExtensionData
             put tSettings[tID] into tShouldHilite
             
             repeat for each item tItem in "ios,android"
-               if tSettings[revSBInclusionToMobileKey(tID, "external", tItem)] then
+               if tSettings[oxtSBInclusionToMobileKey(tID, "external", tItem)] then
                   put true into tShouldHilite
                end if
             end repeat

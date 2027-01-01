@@ -5,7 +5,7 @@ script "stack_revSaving_card_id_1001"
 -- the script that runs, so change it there, not here.
 
 on preOpenStack
-   revCheckSaveStackRect
+   oxtCheckSaveStackRect
    pass preOpenStack
 end preOpenStack
 
@@ -14,7 +14,7 @@ setProp cSavingStack tStackName
    lock messages
    
    set the defaultStack to "revSaving"
-   put revIDELocalise("Saving stack") && tStackName into field 1
+   put oxtIDELocalise("Saving stack") && tStackName into field 1
    put the mainStack of stack tStackName into tMainStack
    put the substacks of stack tMainStack into tSubStacks
    
@@ -26,24 +26,27 @@ setProp cSavingStack tStackName
    delete last char of tSubTabbed
    put tSubTabbed into tSubStacks
    
-   put revIDELocalise("Saving...") & cr & cr & "Stack:" & tab & tStackName & cr into tOutput
-   put revIDELocalise("Main stack:") & tab & tMainStack & cr after tOutput
-   put revIDELocalise("Sub stacks:") & tSubStacks & cr after tOutput
-   put revIDELocalise("File name:") & tab & the effective fileName of stack tStackName after tOutput
+   put oxtIDELocalise("Saving...") & cr & cr & "Stack:" & tab & tStackName & cr into tOutput
+   put oxtIDELocalise("Main stack:") & tab & tMainStack & cr after tOutput
+   put oxtIDELocalise("Sub stacks:") & tSubStacks & cr after tOutput
+   put oxtIDELocalise("File name:") & tab & the effective fileName of stack tStackName after tOutput
    put tOutput into field 1 of stack "revSaving"
    
-   put cr & cr & revIDELocalise("Please wait") after fld 1
+   put cr & cr & oxtIDELocalise("Please wait") after fld 1
    set the width of field 1 to the formattedWidth of field 1 + 8
    set the height of field 1 to the formattedHeight of field 1
    set the topleft of field 1 to 0,0
    set the width of stack "revSaving" to the right of field 1
    set the height of stack "revSaving" to the height of field 1
    set the loc of stack "revSaving" to the loc of stack tStackName
-   revCheckSaveStackRect
+   oxtCheckSaveStackRect
    unlock messages
 end cSavingStack
 
-on revCheckSaveStackRect
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtCheckSaveStackRect
    --sanity checking
    lock screen
    if the right of this stack > item 3 of the windowBoundingRect
@@ -55,7 +58,7 @@ on revCheckSaveStackRect
    if the top of this stack < item 2 of the windowBoundingRect
    then set the top of this stack to item 2 of the windowBoundingRect
    unlock screen
-end revCheckSaveStackRect
+end oxtCheckSaveStackRect
 
 on saveCustomIcon
    local tStackFullPath, myTempDir, myExportFilename, myIconCmd, myIcnsFile, myEngine, mySEIconBinary, mySetIconScript
@@ -114,7 +117,7 @@ on saveCustomIcon
          put "cd " & QUOTE & myTempDir & QUOTE & " && rm -R *" into myCmd
          get shell(myCmd)
          --
-         put revIDELocalise("Error. Couldn't create icns file") into line -1 of field 1 of stack "revSaving"
+         put oxtIDELocalise("Error. Couldn't create icns file") into line -1 of field 1 of stack "revSaving"
          wait 2 seconds
       end if
    else
@@ -123,7 +126,7 @@ on saveCustomIcon
       put "cd " & QUOTE & myTempDir & QUOTE & " && rm -R *" into myCmd
       get shell(myCmd)
       --
-      put revIDELocalise("Error. Couldn't create temp icon file") into line -1 of field 1 of stack "revSaving"
+      put oxtIDELocalise("Error. Couldn't create temp icon file") into line -1 of field 1 of stack "revSaving"
       wait 2 seconds
    end if
 end saveCustomIcon

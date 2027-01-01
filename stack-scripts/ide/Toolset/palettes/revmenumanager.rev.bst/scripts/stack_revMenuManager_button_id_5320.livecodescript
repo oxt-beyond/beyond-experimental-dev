@@ -5,7 +5,7 @@ script "stack_revMenuManager_button_id_5320"
 -- the script that runs, so change it there, not here.
 
 on mouseUp
-  revCheckNameChanged
+  oxtCheckNameChanged
   if the hilite of me then  --set menubar    
     set the menubar of stack (the cREVDefaultStack of this stack) to the short name \
         of bg id (the cREVMenuID of this stack) of stack (the cREVDefaultStack of this stack)

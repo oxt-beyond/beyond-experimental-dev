@@ -14,20 +14,20 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""revIDEPropertiesInfoOfSection with a section gives that section's rows.
+"""oxtIDEPropertiesInfoOfSection with a section gives that section's rows.
 
-Up to 0.2.7 the IDE library's revIDEPropertiesInfoOfSection, asked for one
-section (revIDEPropertiesInfoOfSection(tObject, "Basic")), called
+Up to 0.2.7 the IDE library's oxtIDEPropertiesInfoOfSection, asked for one
+section (oxtIDEPropertiesInfoOfSection(tObject, "Basic")), called
 __orderPropSection, a handler the library has never had, so the call
 stopped with "can't find handler" (found by #434's tour step). It now
-orders the section as revIDEPropertiesInfo orders each section of the
+orders the section as oxtIDEPropertiesInfo orders each section of the
 whole list (__orderPropSubArray), so the two agree. Without a section,
-revIDEPropertiesInfoOfSection, and revIDEPropertiesInfo through it, are
+oxtIDEPropertiesInfoOfSection, and oxtIDEPropertiesInfo through it, are
 unchanged.
 
 The IDE tour's inspector-button-menu step asks for the section that holds
 each button kind's Style row and fails when the call throws, has no Style
-row, or differs from that section of revIDEPropertiesInfo (it failed on
+row, or differs from that section of oxtIDEPropertiesInfo (it failed on
 the 0.2.7 package's library, five times, with __orderPropSection, and
 passes with this one). These tests hold the source and the step.
 
@@ -85,11 +85,11 @@ class TheLibrary(unittest.TestCase):
         self.assertEqual(sorted(called - defined), [])
 
     def test_a_section_is_ordered_as_the_whole_list_orders_each(self):
-        body = code_of(handler(read(*LIBRARY), 'revIDEPropertiesInfoOfSection'))
+        body = code_of(handler(read(*LIBRARY), 'oxtIDEPropertiesInfoOfSection'))
         self.assertNotIn('__orderPropSection', body)
         self.assertIn('return __orderPropSubArray(tSharedPropertiesA, true)', body)
         # the whole list, without a section, is as it was
-        self.assertIn('return __orderPropArray(tSharedPropertiesA, revIDEPropertySections())', body)
+        self.assertIn('return __orderPropArray(tSharedPropertiesA, oxtIDEPropertySections())', body)
 
     def test_the_whole_list_hands_each_section_to_the_same_order(self):
         body = code_of(handler(read(*LIBRARY), '__orderPropArray'))

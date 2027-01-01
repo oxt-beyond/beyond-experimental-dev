@@ -375,6 +375,29 @@ class SettingsTest(unittest.TestCase):
         self.assertFalse(lgc.times_check(['READY'])[0])
 
 
+class ResizeTest(unittest.TestCase):
+    """The window that a user makes smaller by its corner."""
+
+    def sizes(self, count):
+        return ['WINDOW 1', 'SIZE 400,300', 'READY'] + ['SIZE %d,%d' % (396 - 4 * n, 297 - 3 * n) for n in range(count)]
+
+    def test_one_that_follows_the_mouse(self):
+        for count in (lgc.MOVES, lgc.MOVES // 4):
+            self.assertEqual(failed([lgc.resize_check(self.sizes(count), lgc.MOVES)]), [])
+
+    def test_one_that_waits_until_the_button_is_let_go(self):
+        # (openbox gives it the first size, and no more; the sizes before the
+        # mouse was there do not count)
+        for count in (0, 1):
+            self.assertEqual(len(failed([lgc.resize_check(['SIZE %d,1' % n for n in range(40)] + self.sizes(count),
+                                                          lgc.MOVES)])), 1)
+
+    def test_the_corner_of_its_frame(self):
+        said = '  Absolute upper-left X:  101\n  Absolute upper-left Y:  122\n  Width: 300\n  Height: 200\n'
+        self.assertEqual(lgc.frame_corner(said, '_NET_FRAME_EXTENTS(CARDINAL) = 1, 3, 22, 6'), (402, 326))
+        self.assertEqual(lgc.frame_corner(said, '_NET_FRAME_EXTENTS:  not found.'), (399, 320))
+
+
 class ScriptTest(unittest.TestCase):
     """The count and the names that the check has in common with its stack."""
 
@@ -396,7 +419,7 @@ class ScriptTest(unittest.TestCase):
             script = f.read()
         start = script[script.index('on startup'):script.index('end startup')]
         self.assertEqual(len(re.findall(r'^   (?:aButton|aScrollbar|create field) ', start, re.M)), lgc.CONTROLS)
-        for line in ('CONTROLS', 'WINDOW', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE'):
+        for line in ('CONTROLS', 'WINDOW', 'ENV', 'READY', 'TIMES', 'LOOKS', 'INSIDE', 'SIZE'):
             self.assertIn('logLine "%s"' % line, script)
 
 

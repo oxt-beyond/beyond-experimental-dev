@@ -22,7 +22,7 @@ on preOpenCard
    
    --   set the loc of me to the screenLoc
    
-   revIDEPlainGroupFrames the long id of me
+   oxtIDEPlainGroupFrames the long id of me
    update
    
    if the cType of me is "watch" then
@@ -125,9 +125,9 @@ command closeAccept
    # If we are in edit mode, delete the existing breakpoint / watch before creating a new one to replace it
    if the cMode of me is "edit" then
       if sOriginalType is "watch" then
-         revDebuggerRemoveWatch sOriginalObject, sOriginalHandler, sOriginalVariable
+         oxtDebuggerRemoveWatch sOriginalObject, sOriginalHandler, sOriginalVariable
       else
-         revDebuggerRemoveBreakpoint sOriginalObject, sOriginalLine
+         oxtDebuggerRemoveBreakpoint sOriginalObject, sOriginalLine
       end if
    end if
    
@@ -141,7 +141,7 @@ command closeAccept
    if tCondition is not empty then
       ideCompileCheck "return" && tCondition
       if the result is not empty then
-         answer error revIDELocalise("The entered condition does not compile")
+         answer error oxtIDELocalise("The entered condition does not compile")
          exit closeAccept
       end if
    end if
@@ -160,17 +160,17 @@ command closeAccept
       end if
       
       local tResult
-      revDebuggerAddWatch tObject, the cHandler of me, the cVariable of me, the cWatchCondition of me
+      oxtDebuggerAddWatch tObject, the cHandler of me, the cVariable of me, the cWatchCondition of me
       put the result into tResult
       
-      revDebuggerActivateWatch tObject, the cHandler of me, the cVariable of me
+      oxtDebuggerActivateWatch tObject, the cHandler of me, the cVariable of me
       put the result into tResult
    else
-      revDebuggerAddBreakpoint sOriginalObject, the cLine of me
+      oxtDebuggerAddBreakpoint sOriginalObject, the cLine of me
       if the cBreakpointCondition of me is not empty then
-         revDebuggerSetBreakpointCondition sOriginalObject, the cLine of me, the cBreakpointCondition of me
+         oxtDebuggerSetBreakpointCondition sOriginalObject, the cLine of me, the cBreakpointCondition of me
       end if
-      revDebuggerActivateBreakpoint sOriginalObject, the cLine of me
+      oxtDebuggerActivateBreakpoint sOriginalObject, the cLine of me
    end if
    
    close this stack
@@ -234,14 +234,14 @@ command updateWatch
    # and the currently selected handler.
    # OK-2010-01-18: The handler list should depend on the object
    --   local tHandlers
-   --   send "revSEGetHandlerList" to the cCaller of me
+   --   send "oxtSEGetHandlerList" to the cCaller of me
    --   put the result into tHandlers
    
    # Sort out the variables list. To do this we query the script editor to get the current object
    # and use what we already know about the current handler to get the list of available variables.
    local tObject
    if the cObject of me is empty then
-      send "revSEGetCurrentObject" to the cCaller of me
+      send "oxtSEGetCurrentObject" to the cCaller of me
       put the result into tObject
    else
       put the cObject of me into tObject
@@ -259,7 +259,7 @@ command updateWatch
    
    local tCurrentHandler
    if the cHandler of me is empty then
-      send "revSEGetSelectedHandler" to the cCaller of me
+      send "oxtSEGetSelectedHandler" to the cCaller of me
       put the result into tCurrentHandler
       if tCurrentHandler is empty then
          put line 1 of tDisplayHandlers into tCurrentHandler
@@ -358,18 +358,18 @@ end getVariableScopeFromContextAndLineNumber
 
 private command updateBreakpoint
    local tLineCount
-   send "revSEGetLineCount" to the cCaller of me
+   send "oxtSEGetLineCount" to the cCaller of me
    put the result into tLineCount
    
    set the text of field "Line Label" of group "Breakpoint" of me to "Line (1 - " & tLineCount & "):"
    set the text of field "Line" of group "Breakpoint" of me to the cLine of me
    set the text of field "Condition" of group "Breakpoint" of me to the cBreakpointCondition of me
-   dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of field "Condition" of me
+   dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of field "Condition" of me
 end updateBreakpoint
 
 on textChanged
    if the short name of the target is "Condition" then
-      dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of field "Condition" of me
+      dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of field "Condition" of me
    end if
 end textChanged
   
@@ -389,8 +389,8 @@ end idePreferenceChanged
 
 private command __UpdateConditionFont
    local tFont, tSize
-   put revIDEGetPreference("cScriptEditor,editor,font") into tFont
-   put revIDEGetPreference("cScriptEditor,editor,fontSize") into tSize
+   put oxtIDEGetPreference("cScriptEditor,editor,font") into tFont
+   put oxtIDEGetPreference("cScriptEditor,editor,fontSize") into tSize
    
    set the textFont of field "condition" of me to tFont
    set the textSize of field "condition" of me to tSize

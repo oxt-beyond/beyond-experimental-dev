@@ -4,13 +4,16 @@
 -- Seth Morrow (2026) and Tom Perry (2024-2026); its Git history and
 -- CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on preOpenStack
    local tLicenseType
    
    start using stack "revSaveAsStandalone"
    
    if getTargetStackName() is not among the lines of the mainStacks then
-      revStandaloneSettings the mainStack of the topStack
+      oxtStandaloneSettings the mainStack of the topStack
    end if
    
    repeat with X=1 to the number of buttons of group "flavors" of card "Unix"
@@ -32,7 +35,7 @@ on preOpenStack
    -- OXT-Beyond: the pictures of Inclusions and Mac, and those of the
    -- buttons that choose an icon, were dark on a dark window
    repeat with X=1 to the number of cards
-      revIDEIconsForAppearance the long id of card X
+      oxtIDEIconsForAppearance the long id of card X
    end repeat
    helpButtons
    send "hUpdateHeights" to me in 40 ticks
@@ -143,7 +146,7 @@ on helpButtons
   end repeat
 end helpButtons
 
-on revStandaloneSettings pStack
+on oxtStandaloneSettings pStack
    lock screen
    if pStack = "" then 
       put the short name of the topStack into pStack
@@ -151,21 +154,21 @@ on revStandaloneSettings pStack
    put the mainStack of stack pStack into pStack
    set the defaultStack to pStack
    if the fileName of stack pStack is "" then
-      revSaveAs pStack
-      if the fileName of stack pStack is "" then exit revStandaloneSettings
+      oxtSaveAs pStack
+      if the fileName of stack pStack is "" then exit oxtStandaloneSettings
    end if
    set the cRevTargetStack of stack "revStandaloneSettings" to pStack
    
    local tSettings
    put getSettings() into tSettings
    startSettings pStack, tSettings
-   revSBDefaultStandaloneSettings pStack, tSettings
+   oxtSBDefaultStandaloneSettings pStack, tSettings
    setSettings tSettings
    modeless "revStandaloneSettings"
    send "preOpenCard" to this card of stack "revStandaloneSettings"
    updateTabButtons tSettings
    unlock screen
-end revStandaloneSettings
+end oxtStandaloneSettings
 
 -- OXT-Beyond: the settings a stack starts with when it has none, where the
 -- library's own leave a gap. They have the name of the user's company in
@@ -173,12 +176,12 @@ end revStandaloneSettings
 -- identifier was "com..mystack" (macOS wants a name between two dots) and
 -- both copyright notices had two spaces after the year. The identifier has
 -- the words of the Android page's. What a stack has already is kept, and
--- the library's own (revSBDefaultStandaloneSettings) are as they were
+-- the library's own (oxtSBDefaultStandaloneSettings) are as they were
 private command startSettings pStack, @xSettings
    local tDefaults, tKey, tGap
    if the cUserOrganisation of stack "Home" is not empty then exit startSettings
    put xSettings into tDefaults
-   revSBDefaultStandaloneSettings pStack, tDefaults
+   oxtSBDefaultStandaloneSettings pStack, tDefaults
    if xSettings["OSX,identifier"] is empty and tDefaults["OSX,identifier"] begins with "com.." then
       put "com.yourcompany." & char 6 to -1 of tDefaults["OSX,identifier"] into xSettings["OSX,identifier"]
    end if
@@ -191,12 +194,12 @@ private command startSettings pStack, @xSettings
    end repeat
 end startSettings
 
-on revSetEdit pStack
+on oxtSetEdit pStack
    if pStack = "" then 
       put getTargetStackName() into pStack
    end if
-   revIDESetEdited pStack
-end revSetEdit
+   oxtIDESetEdited pStack
+end oxtSetEdit
 
 constant kButtonWidth = 66
 constant kMargin = 4
@@ -231,7 +234,7 @@ command updateCardSize
       put max(item 1 of the cSize of this card of me, minCardWidth()) into tWidth
       put item 2 of the cSize of this card of me into tHeight
       
-      revChangeWindowSize tWidth, tHeight, "snap", ,250
+      oxtChangeWindowSize tWidth, tHeight, "snap", ,250
    end if
    dispatch "resizeStack" to this card of me
 end updateCardSize
@@ -299,10 +302,10 @@ end validateIdentifier
 constant kProgressRedrawMs = 100
 local sProgressShown, sProgressShownAt
 
-on revUpdateStandaloneProgress pMessage
+on oxtUpdateStandaloneProgress pMessage
    if pMessage is sProgressShown and the milliseconds - sProgressShownAt < kProgressRedrawMs \
          and the mode of stack "revStandaloneProgress" is not 0 then
-      exit revUpdateStandaloneProgress
+      exit oxtUpdateStandaloneProgress
    end if
    put pMessage into sProgressShown
    lock screen
@@ -316,9 +319,9 @@ on revUpdateStandaloneProgress pMessage
    unlock screen
    wait 0 ticks with messages -- allow for progress update
    put the milliseconds into sProgressShownAt
-end revUpdateStandaloneProgress
+end oxtUpdateStandaloneProgress
 
-command revConfirmInclusion pName, @rInclude, @rSilenceWarning
+command oxtConfirmInclusion pName, @rInclude, @rSilenceWarning
    set the cInclusion of stack "revStandaloneInclusionWarning" to pName
    -- OXT-Beyond: the window is hidden in its file, so nobody was asked: a
    -- modal window that is hidden does not wait, and the answer was the "no"
@@ -327,7 +330,7 @@ command revConfirmInclusion pName, @rInclude, @rSilenceWarning
    modal stack "revStandaloneInclusionWarning"
    put the cInclude of stack "revStandaloneInclusionWarning" into rInclude
    put the cSilenceWarning of stack "revStandaloneInclusionWarning" into rSilenceWarning
-end revConfirmInclusion
+end oxtConfirmInclusion
 
 function selectImageFile pDimensions
    local tFile
@@ -405,12 +408,12 @@ end getSetting
 
 command setSettings pSettings
    set the customProperties["cRevStandaloneSettings"] of getTargetStack() to pSettings
-   revSetEdit
+   oxtSetEdit
 end setSettings
 
 command setSetting pKey, pValue
    set the cRevStandaloneSettings[pKey] of getTargetStack() to pValue 
-   revSetEdit
+   oxtSetEdit
 end setSetting
 
 function updateIncludeStackFilesList pIncludeList, pPrev
@@ -441,7 +444,7 @@ function updateIncludeStackFilesList pIncludeList, pPrev
    -- (OXT-Beyond: with the stack files whose file is missing, as the
    -- Stacks card lists them, so adding one does not hide them; #774)
    local tStackFiles
-   revSBRelativeStackFilesList getTargetStackName(), tStackFiles, true
+   oxtSBRelativeStackFilesList getTargetStackName(), tStackFiles, true
    return tStackFiles
 end updateIncludeStackFilesList
 
@@ -454,7 +457,7 @@ end updateIncludeStackFilesList
 -- is how the card removes it (issue #774). The substacks' lines were
 -- compared with the main stack's, so every substack with stack files was
 -- set again and marked edited; they are compared with their own.
-on revRecursiveRemoveStackFiles pStack,pRemoveList, @xStackFileList
+on oxtRecursiveRemoveStackFiles pStack,pRemoveList, @xStackFileList
   local tNewStackFiles,tRef,tStack,tOldStackFiles
   put the stackFiles of stack pStack into tOldStackFiles
   repeat for each line tRef in tOldStackFiles
@@ -465,7 +468,7 @@ on revRecursiveRemoveStackFiles pStack,pRemoveList, @xStackFileList
   delete char -1 of tNewStackFiles
   if tNewStackFiles <> tOldStackFiles then
     set the stackFiles of stack pStack to tNewStackFiles
-    revSetEdit the short name of stack pStack
+    oxtSetEdit the short name of stack pStack
   end if
   put "" into tNewStackFiles
   repeat for each line tStack in the substacks of stack pStack
@@ -478,11 +481,11 @@ on revRecursiveRemoveStackFiles pStack,pRemoveList, @xStackFileList
     delete char -1 of tNewStackFiles
     if tNewStackFiles <> tOldStackFiles then
       set the stackFiles of stack tStack of stack pStack to tNewStackFiles
-      revSetEdit the mainstack of stack tStack
+      oxtSetEdit the mainstack of stack tStack
     end if
     put "" into tNewStackFiles
   end repeat
-end revRecursiveRemoveStackFiles
+end oxtRecursiveRemoveStackFiles
 
 -- True when the line tRef of the stackFiles of pStack (or of one of its
 -- substacks) stays: its stack file is not in pRemoveList. A stack file that
@@ -493,21 +496,21 @@ private function __KeepStackFileRef pStack, pRef, pRemoveList, @xStackFileList
   -- missing by its path, but a stack of the line's name that is open from
   -- another file was found by name here, and its file is not the one to
   -- remove: Remove then left the missing line in place.
-  put revSBStackFilePath(the effective fileName of stack pStack, item 2 to -1 of pRef) into tFile
+  put oxtSBStackFilePath(the effective fileName of stack pStack, item 2 to -1 of pRef) into tFile
   if tFile is among the lines of pRemoveList then return false
   if there is a stack item 1 of pRef then
     put the effective fileName of stack item 1 of pRef into tFile
     if tFile is among the lines of pRemoveList then return false
     if tFile is not among the lines of xStackFileList then
       put tFile & cr after xStackFileList
-      revRecursiveRemoveStackFiles tFile,pRemoveList,xStackFileList
+      oxtRecursiveRemoveStackFiles tFile,pRemoveList,xStackFileList
     end if
     return true
   end if
   -- not found by its name: the path the Stacks card lists it by (all
   -- after the first comma: a file name may have commas, as the engine
   -- reads the stackFiles)
-  put revSBStackFilePath(the effective fileName of stack pStack, item 2 to -1 of pRef) into tFile
+  put oxtSBStackFilePath(the effective fileName of stack pStack, item 2 to -1 of pRef) into tFile
   if tFile is among the lines of pRemoveList or item 2 to -1 of pRef is among the lines of pRemoveList then
     return false
   end if
@@ -575,7 +578,7 @@ private command addProfilesToList pTarget, @xList
    addToListIfNotEmpty the cREVGeneral["masterName"] of pTarget, xList
 end addProfilesToList
 
-function revGetPropertyProfilesList
+function oxtGetPropertyProfilesList
    local tLine,tStackNames,tStack,tCard,tControl,tFinalList,tProfilesList
    
     local tStackFiles
@@ -605,7 +608,7 @@ function revGetPropertyProfilesList
       end if
    end repeat
    return tFinalList
-end revGetPropertyProfilesList
+end oxtGetPropertyProfilesList
 
 function selectStandaloneBuildFolder
    local tFolder
@@ -624,14 +627,14 @@ command setStandaloneName pName
       put item 1 to -2 of pName into pName
    end if
    
-   if revFolderNameIsIllegal(pName) then
-      put revFolderNameMakeLegal(pName) into pName
+   if oxtFolderNameIsIllegal(pName) then
+      put oxtFolderNameMakeLegal(pName) into pName
    end if
    
    setSetting "name", pName
 end setStandaloneName
 
-function revRelativePath pPath
+function oxtRelativePath pPath
    local tMainstackPath,tChars
    set the itemDel to "/"
    put item 1 to -2 of the effective filename of getTargetStack() & "/" into tMainStackPath
@@ -640,7 +643,7 @@ function revRelativePath pPath
       delete char 1 to tChars of pPath
    end if
    return pPath
-end revRelativePath
+end oxtRelativePath
 
 function canIncludeStackFiles
    local tCan
@@ -656,7 +659,7 @@ end canIncludeStackFiles
 on hUpdateHeights
    local tSelectedOpt
    -- I'm fed up with this messing me about, so I'm going to correct it here properly!
-   --put the short name of the current card of stack "revStandAloneSettings" && the ticks -- debug
+   --put the short name of the current card of stack "revStandaloneSettings" && the ticks -- debug
    put the short name of the current card of stack "revStandAloneSettings" into tSelectedOpt
    if tSelectedOpt is "Android" then 
       set the rect of stack "revStandaloneSettings" to (item 1 of the rect of stack "revStandaloneSettings"), (item 2 of the rect of stack "revStandaloneSettings"), (item 3 of the rect of stack "revStandaloneSettings"), (item 2 of the rect of stack "revStandaloneSettings" +700)

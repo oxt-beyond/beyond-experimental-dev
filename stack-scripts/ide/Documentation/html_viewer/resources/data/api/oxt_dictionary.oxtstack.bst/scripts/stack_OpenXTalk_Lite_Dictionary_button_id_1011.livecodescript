@@ -153,7 +153,7 @@ on tFormatEntry
       put line 1 to tCurLine of fld tSFldName into tCharCalcA
       put the number of chars in tCharCalcA +1 into tCharCalcA
       put tCharCalcA + the number of chars in tDoParams into tCharCalcB
-      dispatch "revSEColorizeField" to stack "revseutilities" with the long id of field "styledTextField", tCharCalcA, tCharCalcB
+      dispatch "oxtSEColorizeField" to stack "revseutilities" with the long id of field "styledTextField", tCharCalcA, tCharCalcB
       */
       set the textStyle of line tCurLine of fld tSFldName to bold
    end if
@@ -173,7 +173,7 @@ on tFormatEntry
       put line 1 to tCurLine of fld tSFldName into tCharCalcA
       put the number of chars in tCharCalcA +1 into tCharCalcA
       put tCharCalcA + the number of chars in tExampleScript into tCharCalcB
-      dispatch "revSEColorizeField" to stack "revseutilities" with the long id of field "styledTextField", tCharCalcA, tCharCalcB
+      dispatch "oxtSEColorizeField" to stack "revseutilities" with the long id of field "styledTextField", tCharCalcA, tCharCalcB
    end if
    -- end example section
    -- start values section
@@ -253,7 +253,7 @@ function tSetLink tSFldName
       -- set colour of links
       put the cREVHelpHiliteColor of stack "revPreferences" into tNavLinkColour
       -- OXT-Beyond: readable on the light appearance's white page
-      if not revIDEAppearanceIsDark() and the number of items of tNavLinkColour is 3 \
+      if not oxtIDEAppearanceIsDark() and the number of items of tNavLinkColour is 3 \
             and item 1 of tNavLinkColour is a number and item 2 of tNavLinkColour is a number \
             and item 3 of tNavLinkColour is a number then
          if item 1 of tNavLinkColour + item 2 of tNavLinkColour + item 3 of tNavLinkColour > 380 then

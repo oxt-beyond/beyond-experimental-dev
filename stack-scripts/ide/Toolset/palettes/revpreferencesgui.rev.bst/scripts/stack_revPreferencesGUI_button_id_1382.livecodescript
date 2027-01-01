@@ -6,5 +6,5 @@ script "stack_revPreferencesGUI_button_id_1382"
 
 on mouseUp
   set the cDictionaryDisplayMethod of stack "revPreferences" to the hilite of me
-  revUpdateAB
+  oxtUpdateAB
 end mouseUp

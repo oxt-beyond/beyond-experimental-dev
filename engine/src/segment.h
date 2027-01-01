@@ -106,6 +106,9 @@ public:
         return m_LastVisualBlock;
     }
     
+    // The block with text that is seen at the right or the left edge, or the first block if none has any
+    OXTBlock* GetBlockAtEdge(bool p_right) const;
+    
     void SetParent(OXTLine *parent)
     {
         m_Parent = parent;
@@ -168,8 +171,13 @@ public:
     OXTLine *Fit(coord_t p_available_width);
 
     // Where the word that the segment begins with can go on in the next line,
-    // if it is too wide for this one. False if it can do so nowhere.
-    bool FindBreakInWord(coord_t p_available_width, OXTBlock*& r_block, findex_t& r_index) const;
+    // if it is too wide for this one. The block and the index are those where
+    // the word ends, and become those of the break. False if there is none.
+    bool FindBreakInWord(coord_t p_available_width, OXTBlock*& x_block, findex_t& x_index) const;
+
+    // The same break, where it can be told without the rest of the word. False if
+    // it can't: then there may be one nonetheless.
+    bool FindBreakAtMark(coord_t p_available_width, OXTBlock*& r_block, findex_t& r_index);
     
     // Horizontal and vertical alignment
     void SetHorizontalAlignment(uint8_t p_halign)

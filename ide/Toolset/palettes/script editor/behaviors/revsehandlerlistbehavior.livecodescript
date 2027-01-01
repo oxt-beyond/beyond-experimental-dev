@@ -140,12 +140,12 @@ constant kDefaultHandlerTextColor = "#777777"
 command update
    lock screen
    local tHandlers
-   call "revSEGetHandlerList" to the cCaller of me
+   call "oxtSEGetHandlerList" to the cCaller of me
    put the result into tHandlers
    
    local tDefaultHandlers, tIndex
    if sePrefGet("editor,showDefaultHandlers") then
-      put revSEDefaultHandlers() into tDefaultHandlers
+      put oxtSEDefaultHandlers() into tDefaultHandlers
    end if
    set the wholematches to false
    
@@ -298,7 +298,7 @@ command handlerPicked pHandler
    if the number of words in pHandler is 1 then
       put true into tAdded
       -- Adding a default handler
-      revSEAddDefaultHandler pHandler
+      oxtSEAddDefaultHandler pHandler
       update
       set the wholematches to false
       local tLine

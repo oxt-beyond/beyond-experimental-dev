@@ -248,7 +248,8 @@ class TheScript(unittest.TestCase):
                     continue
                 with open(os.path.join(folder, name), 'rb') as f:
                     data = f.read().lower()
-                for x in [x for x in missing if x.encode() in data]:
+                # (the tour calls them by the names from before too)
+                for x in [x for x in missing if x.encode() in data or x[:3] == 'rev' and b'oxt' + x[3:].encode() in data]:
                     del missing[x]
             if not missing:
                 break
@@ -316,7 +317,7 @@ class TheScript(unittest.TestCase):
         self.assertRegex(self.more, r'(?m)^function moreEdited pSE\n(?:   .*\n)*      dispatch "revSEGetCurrentObject" to stack pSE\n')
         editor = read(os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'script editor', 'behaviors',
                                    'revsestackbehavior.livecodescript'))
-        self.assertRegex(editor, r'(?m)^command revSEGetCurrentObject$')
+        self.assertRegex(editor, r'(?m)^command oxtSEGetCurrentObject$')
 
     def test_the_message_watcher_is_closed_with_its_messages(self):
         # moreClose holds them back, and one of them ends the watching: with

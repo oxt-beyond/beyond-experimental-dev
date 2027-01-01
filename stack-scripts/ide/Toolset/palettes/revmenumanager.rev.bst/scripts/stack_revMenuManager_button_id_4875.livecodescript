@@ -7,7 +7,7 @@ script "stack_revMenuManager_button_id_4875"
 on mouseUp
   local tHtml, tMenuButtonIds, tHilitedLine
   lock screen
-  revCheckNameChanged
+  oxtCheckNameChanged
   --move selected menu button one up the list
   put the htmlText of fld "Menu Buttons" into tHtml
   put the cREVMenuButtonIds of this stack into tMenuButtonIds
@@ -21,7 +21,7 @@ on mouseUp
   set the hilitedLine of fld "Menu Buttons" to (tHilitedLine - 1)
   if the hilitedLine of fld "Menu Buttons" is 1 then set the cREVDisabled of me to true
   set the cREVDisabled of btn "Move Menu Down" to false
-  revLayoutMenuButtons
+  oxtLayoutMenuButtons
   unlock screen
   pass mouseUp
 end mouseUp

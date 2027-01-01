@@ -77,6 +77,13 @@ zero or empty for the default length (that is listed with the
 <cipherNames> function). Some ciphers have fixed key lengths and using
 an unsupported value will result in an error.
 
+Blowfish, CAST5, RC2 and RC4 take a <bitvalue> of 8 or more, but it does
+not change how strong the encryption is. The key that they use is always
+as long as the name of the cipher says: 128 bits, or 40 for "rc4-40" and
+"rc2-40-cbc" and 64 for "rc2-64-cbc". Only the first part of a longer key
+counts, and a shorter one is filled up with zeros. To encrypt with a key
+of 256 bits, use "aes-256-cbc".
+
 The key and IV value are the fundamental determiner in block ciphers.
 The IV value is typically the width (in bits) of the block associated
 with the cipher. The default value is zero. Its use is beyond the scope

@@ -88,7 +88,7 @@ SYSTEM_LIBRARIES = ['-lfontconfig', '-lfreetype', '-lpng', '-ljpeg', '-lexpat', 
 # The Skia files with OXT-Beyond's changes, each marked "OXT-Beyond"
 # where it was changed and named in ORIGIN
 SKIA_CHANGED = ('include/core/SkPath.h', 'include/private/SkFixed.h', 'src/core/SkAAClip.cpp', 'src/core/SkPath.cpp',
-                'src/core/SkStroke.cpp')
+                'src/core/SkStroke.cpp', 'src/opts/SkXfermode_opts.h')
 
 WANTED = bool(os.environ.get('OXT_GRAPHICS_TESTS'))
 ORDINARY_CASES = 240
@@ -439,6 +439,10 @@ class Sources(unittest.TestCase):
         self.assertIn('t_clip . x(), t_clip . y(), t_clip . width(), t_clip . height()', source('context.cpp'))
         self.assertIn('kFarthest = 1 << 29', libraries.read_bytes_as_text(os.path.join(SKIA, 'src/core/SkAAClip.cpp')))
         self.assertIn('copy.next(pts, true, false, true)', libraries.read_bytes_as_text(os.path.join(SKIA, 'src/core/SkStroke.cpp')))
+        # (what was wrong shows in 32-bit Linux builds alone, where this test does not build it)
+        modes = libraries.read_bytes_as_text(os.path.join(SKIA, 'src/opts/SkXfermode_opts.h'))
+        self.assertIn('same_byte(s, sa).thenElse(srcover', modes)
+        self.assertIn('same_byte(d, da).thenElse(dstover', modes)
 
 
 @unittest.skipUnless(WANTED, 'builds Skia, which takes minutes: set OXT_GRAPHICS_TESTS (the "graphics" job of '

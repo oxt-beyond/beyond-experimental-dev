@@ -6,7 +6,7 @@ script "stack_revPreferencesGUI_field_id_1215"
 
 on selectionChanged
   local tType
-  put revSelObjectType() into tType
+  put oxtSelObjectType() into tType
   switch tType
   case "Stacks"
     put "Toplevel" into tMenuItem

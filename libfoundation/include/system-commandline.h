@@ -138,4 +138,11 @@ OXT_DLLEXPORT bool OXTSCommandLineGetFilename (OXTStringRef & r_filename);
 #ifdef __OXTS_INTERNAL_API__
 bool __OXTSCommandLineInitialize (void);
 void __OXTSCommandLineFinalize (void);
+
+/* Sets the name and the arguments from the strings of a command line */
+bool __OXTSCommandLineSetStrings (uindex_t p_count, const OXTStringRef p_strings[]);
+
+/* The string of an argument given to OXTSCommandLineCapture()
+ * (system-commandline-posix.cpp, system-commandline-w32.cpp) */
+bool __OXTSCommandLineStringCreate (const char *p_argument, OXTStringRef & r_string);
 #endif

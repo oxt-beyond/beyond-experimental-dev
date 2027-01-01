@@ -235,3 +235,26 @@ on TestDeletePastedCard
 		delete stack "Pasted From"
 	end repeat
 end TestDeletePastedCard
+
+-- While a group is edited, its controls are on a card that stands for it. The stack can't be
+-- deleted then, and the handler that tries gets an error.
+on TestDeleteStackWithAnEditedGroup
+	create stack "Edited"
+	set the defaultStack to "Edited"
+	create group "Group"
+	create button "Button" in group "Group"
+	start editing group "Group" of stack "Edited"
+
+	TestAssertThrow "can't delete a stack that is being edited", "__TestDeleteEditedStack", \
+      the long id of me, "EE_OBJECT_CANTREMOVE"
+	TestAssert "the stack stays", there is a stack "Edited"
+
+	stop editing
+	TestAssert "its group too", there is a button "Button" of group "Group" of stack "Edited"
+	delete stack "Edited"
+	TestAssert "it can be deleted afterwards", there is no stack "Edited"
+end TestDeleteStackWithAnEditedGroup
+
+on __TestDeleteEditedStack
+	delete stack "Edited"
+end __TestDeleteEditedStack

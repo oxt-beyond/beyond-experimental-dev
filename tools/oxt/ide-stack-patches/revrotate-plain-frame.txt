@@ -1,6 +1,6 @@
 # OXT-Beyond: Rotate By's group "Direction" has a plain frame where the
 # system's does not show: macOS draws none any more, so that its name stood
-# alone (revIDEPlainGroupFrames in revidelibrary.8.livecodescript).
+# alone (oxtIDEPlainGroupFrames in revidelibrary.8.livecodescript).
 file: Toolset/palettes/revrotate.livecode
 object: card id 1002 of stack "revRotate"
 replace:
@@ -10,7 +10,7 @@ with:
 ||
 |-- OXT-Beyond: a frame for its group that can be seen on macOS too|
 |on preOpenCard|
-|  revIDEPlainGroupFrames the long id of this stack|
+|  oxtIDEPlainGroupFrames the long id of this stack|
 |  pass preOpenCard|
 |end preOpenCard|
 ||

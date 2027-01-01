@@ -8,12 +8,12 @@ on preOpenCard
    local tPropertyNames
    lock screen
    
-   put revIDEGlobalProperties() into tPropertyNames
+   put oxtIDEGlobalProperties() into tPropertyNames
    replace comma with return in tPropertyNames
    put tPropertyNames into field "type" of this card
    set the cREVFullText of field "type" to tPropertyNames
    set the hilitedLine of field "type" to the cREVHilitedProperty of field "type"
-   send "revDisplayProperties" to field "type"
+   send "oxtDisplayProperties" to field "type"
    
    put empty into field "filter"
    focus field "filter"

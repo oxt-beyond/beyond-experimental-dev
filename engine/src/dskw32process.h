@@ -26,6 +26,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 struct OXTWindowsProcesses: public OXTWindowsFiles
 {
 	virtual bool Shell(OXTStringRef p_command, OXTDataRef& r_data, int& r_retcode);
+	virtual bool ShellEndsLinesWithReturn(void) { return true; }
 	virtual void CheckProcesses(void);
 	virtual bool StartProcess(OXTNameRef p_name, OXTStringRef p_doc, intenum_t p_mode, Boolean p_elevated);
 	virtual void CloseProcess(uint2 p_index);

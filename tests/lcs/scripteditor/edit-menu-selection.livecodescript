@@ -38,7 +38,7 @@ on TestSetup
    create button "menubar"
    put the long id of button "menubar" into sMenubar
    set the script of sMenubar to \
-         "command revSEGetMode" & return & "return " & quote & "edit" & quote & return & "end revSEGetMode" & return & \
+         "command oxtSEGetMode" & return & "return " & quote & "edit" & quote & return & "end oxtSEGetMode" & return & \
          "function testHasText pChunk" & return & "return chunkHasSelectedText(pChunk)" & return & "end testHasText" & return & \
          "function testContext" & return & "return buildMenusGetContext()" & return & "end testContext" & return & \
          __Handler(tMenubar, "private function", "chunkHasSelectedText") & return & \

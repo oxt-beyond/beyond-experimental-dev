@@ -26,7 +26,7 @@ script "oxtBeyondUpdater"
 -- Only one check runs at a time: a check started while another one is still
 -- waiting for GitHub returns the status "busy" at once.
 --
--- The IDE loads this library at startup (revInternal__InitialiseLibraries in
+-- The IDE loads this library at startup (oxtInternal__InitialiseLibraries in
 -- home.livecodescript). It inserts itself as a front script, which makes its
 -- commands available everywhere and lets it answer the update messages of the
 -- Preferences window's "Automatic Updates" card (a binary stack still wired to
@@ -381,7 +381,7 @@ private command oxtbShowUpdate pInfo
 end oxtbShowUpdate
 
 -- OXT-Beyond: the update check's messages in the look of Learn, Home and
--- the About window (the IDE's revIDEKitDialog). Each returns false when
+-- the About window (the IDE's oxtIDEKitDialog). Each returns false when
 -- that dialog is not shown (with the Option (Alt) key down, in the web
 -- IDE, when the IDE has no such dialog), and the caller shows its answer
 -- dialog as before. rChoice gets the button pressed, as answer's it.
@@ -402,7 +402,7 @@ private function oxtbKitAsk pHeading, pSubheading, pText, pButtons, pIcon, pTone
    put pIcon into tSpec["icon"]
    put pTone into tSpec["tone"]
    try
-      put revIDEKitDialog(tSpec, rChoice) into tShown
+      put oxtIDEKitDialog(tSpec, rChoice) into tShown
    catch tError
       put false into tShown
    end try

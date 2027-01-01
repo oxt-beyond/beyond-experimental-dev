@@ -100,7 +100,7 @@ protected:
 
 #ifdef _MAC_DESKTOP
 	// Whether a tick is on its way
-	bool m_tick_posted : 1;
+	bool m_tick_posted = false;
 	// The ticks of default buttons and progress bars: the first, when the control is drawn, and
 	// what its timer does at each of them. "again" is whether the control still ticks
 	void posttick(OXTNameRef p_message, uint4 p_delay);

@@ -20,12 +20,12 @@ What the library's handlers do is tested on an engine
 are the windows that a test can open (the tests named appearance, panerows
 and rowpictures in ide/tests). These hold the pieces together:
 
-- a list's empty space has its window's colour (revIDEListGround): on macOS
+- a list's empty space has its window's colour (oxtIDEListGround): on macOS
   in the dark appearance it was a lighter grey than the window;
-- a field's frame is one line in one colour there (revIDEPlainFieldFrames);
+- a field's frame is one line in one colour there (oxtIDEPlainFieldFrames);
 - when the desktop's appearance changes, the windows that are open get the
-  other pictures (revIDEIconsAppearanceChanged);
-- the rulers are dark in the dark appearance (revIDEColorRulers);
+  other pictures (oxtIDEIconsAppearanceChanged);
+- the rulers are dark in the dark appearance (oxtIDEColorRulers);
 - the frames of the Extension Builder's two empty pictures can be seen on a
   light and on a dark window.
 
@@ -93,7 +93,7 @@ class Lists(unittest.TestCase):
                 text = read(TOOLSET, 'palettes', path + '.livecodescript')
                 body = code(handler(text, where) if where else text)
                 self.assertRegex(body, r'set the (?:viewProp\["background color"\]|backgroundColor) of [^\n]*'
-                                       r'revIDEListGround\(the long id of ')
+                                       r'oxtIDEListGround\(the long id of ')
                 self.assertNotRegex(body, r'set the viewProp\["background color"\] of [^\n]* to empty')
 
 
@@ -101,9 +101,9 @@ class Frames(unittest.TestCase):
 
     def test_the_windows_with_fields_in_a_frame(self):
         text = read(TOOLSET, 'palettes', 'message box', 'behaviors', 'revmessageboxbehavior.livecodescript')
-        self.assertIn('revIDEPlainFieldFrames the long id of me', code(handler(text, 'openStack')))
+        self.assertIn('oxtIDEPlainFieldFrames the long id of me', code(handler(text, 'openStack')))
         text = read(MODEL, 'revpreferencesgui.rev.bst', 'scripts', 'stack_revPreferencesGUI.livecodescript')
-        self.assertIn('revIDEPlainFieldFrames the long id of me', code(handler(text, 'preOpenStack')))
+        self.assertIn('oxtIDEPlainFieldFrames the long id of me', code(handler(text, 'preOpenStack')))
 
     def test_the_extension_builders_pictures(self):
         text = read(PATCHES, 'revextensionbuilder-picture-frames.txt')
@@ -121,11 +121,11 @@ class TheDesktopChanges(unittest.TestCase):
         text = read(TOOLSET, 'libraries', 'revidemessagehandlerlibrary.livecodescript')
         body = code(handler(text, 'systemAppearanceChanged'))
         # (an error there must not keep the message from the rest)
-        self.assertRegex(body, r'try\s+revIDEIconsAppearanceChanged\s+catch tError\s+end try')
+        self.assertRegex(body, r'try\s+oxtIDEIconsAppearanceChanged\s+catch tError\s+end try')
 
     def test_the_rulers(self):
         text = read(TOOLSET, 'libraries', 'revbackscriptlibrary.livecodescript')
-        self.assertIn('revIDEColorRulers', code(handler(text, 'revCalculateRulers')))
+        self.assertIn('oxtIDEColorRulers', code(handler(text, 'oxtCalculateRulers')))
 
 
 if __name__ == '__main__':

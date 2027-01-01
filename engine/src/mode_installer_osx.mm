@@ -26,6 +26,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objdefs.h"
 #include "parsedef.h"
 #include "osspec.h"
+#include "scriptresult.h"
+#include "startup.h"
 #include "mode_installer.h"
 
 #include <fcntl.h>
@@ -135,7 +137,7 @@ void OXTSystemBalloonNotification(OXTStringRef p_title, OXTStringRef p_message)
 ////////////////////////////////////////////////////////////////////////////////
 
 /* We only use the 64 bit engine for the installer so this function will only work on that engine */
-void *OXTExecutableFindSection(const char *p_name)
+static void *OXTExecutableFindSection(const char *p_name)
 {
 	const mach_header_64 *t_header;
 	t_header = reinterpret_cast<const struct mach_header_64 *>(_dyld_get_image_header(0));
@@ -162,6 +164,16 @@ void *OXTExecutableFindSection(const char *p_name)
 	}
 	
 	return NULL;
+}
+
+__attribute__((section("__PROJECT,__project"),__used__)) volatile OXTCapsuleInfo OXTcapsule = {};
+
+OXTCapsuleInfo *OXTInstallerFindProject(void)
+{
+	// Force a reference to the project section to prevent extra-clever
+	// optimising linkers from discarding the section.
+	(void)OXTcapsule.size;
+	return (OXTCapsuleInfo *)OXTExecutableFindSection("__PROJECT");
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -204,4 +216,25 @@ void OXTInstallerUnmapPayload(void)
 	if (s_payload_data != nil)
 		munmap(s_payload_data, s_payload_size);
 	s_payload_data = nil;
+}
+
+// On Mac OS X, the payload is in a separate file, beside the program
+bool OXTInstallerFindPayload(const void *&r_payload_data, uint32_t &r_payload_size)
+{
+	uindex_t t_last_slash;
+	if (!OXTStringLastIndexOfChar(OXTStartupGetEnginePath(), '/', UINDEX_MAX, kOXTCompareExact, t_last_slash))
+		t_last_slash = UINDEX_MAX;
+	OXTRange t_range = OXTRangeMake(0, t_last_slash);
+
+	OXTAutoStringRef t_payload_file;
+	OXTAutoStringRefAsUTF8String t_utf8_payload_file;
+	if (!OXTStringFormat(&t_payload_file, "%*@/payload", &t_range, OXTStartupGetEnginePath()) ||
+		!t_utf8_payload_file . Lock(*t_payload_file) ||
+		!OXTInstallerMapPayload(*t_utf8_payload_file, r_payload_data, r_payload_size))
+	{
+		OXTScriptResultSet("could not find payload");
+		return false;
+	}
+
+	return true;
 }

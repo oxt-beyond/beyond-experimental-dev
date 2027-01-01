@@ -51,7 +51,7 @@ on mouseUp
    end if
    
    --update button contents
-   put revUniUpdateLine(tMenuItemNewText, tMenuLine, tText, tUnicode) into tText
+   put oxtUniUpdateLine(tMenuItemNewText, tMenuLine, tText, tUnicode) into tText
    put tMenuItemPlainText into item 2 of line tHilitedLine of gREVMMMenuItems
    
    if tUnicode then
@@ -62,7 +62,7 @@ on mouseUp
       put tText into btn "Preview"    
    end if
    
-   revUpdateField tUnicode
+   oxtUpdateField tUnicode
    set the hilitedLine of fld "Menu Items" to tHilitedLine
    set the vScroll of fld "Menu Items" to tScroll
    unlock screen

@@ -20,7 +20,7 @@ Platforms: desktop, server, mobile
 Example:
 global gRevAutoCreateProfiles
 put true into gRevAutoCreateProfiles
-set the revProfile of me to "NewProfile"
+set the oxtProfile of me to "NewProfile"
 
 Description:
 Set the <gRevAutoCreateProfiles> <variable> to true when adding a

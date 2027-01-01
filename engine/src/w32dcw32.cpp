@@ -273,10 +273,6 @@ LRESULT CALLBACK OXTPlayerWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 	return DefWindowProcA(hwnd, msg, wParam, lParam);
 }
 
-#if defined(OXTSSL) && defined(_WINDOWS)
-extern void SeedSSL(UINT iMesg, WPARAM wParam, LPARAM lParam);
-#endif
-
 #include <crtdbg.h>
 
 // (w32-events.h)
@@ -305,11 +301,6 @@ LRESULT CALLBACK OXTWindowProc(HWND hwnd, UINT msg, WPARAM wParam,
 
 	MSG t_message = {hwnd, msg, wParam, lParam};
 	OXTWindowsEventState& t_event = pms->getevent();
-
-	// MW-2005-02-20: Seed the SSL random number generator
-#ifdef OXTSSL
-	SeedSSL(msg, wParam, lParam);
-#endif
 
 	switch (msg)
 	{

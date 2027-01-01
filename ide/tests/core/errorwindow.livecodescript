@@ -83,7 +83,7 @@ end __Fail
 private command __CancelWaiting
    local tMessage
    repeat for each line tMessage in the pendingMessages
-      if item 3 of tMessage is "revLineColors" then cancel item 1 of tMessage
+      if item 3 of tMessage is "oxtLineColors" then cancel item 1 of tMessage
    end repeat
 end __CancelWaiting
 

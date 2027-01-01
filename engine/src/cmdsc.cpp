@@ -2005,8 +2005,10 @@ Parse_stat OXTRotate::parse(OXTScriptPoint &sp)
 
 void OXTRotate::exec_ctxt(OXTExecContext& ctxt)
 {
-    
-#ifndef _MOBILE
+	// (Nothing happens where it cannot be done, as it never has)
+	if (!OXTscreen -> canrotateimages())
+		return;
+
 	OXTImage *iptr;
 	iptr = NULL;
     
@@ -2033,8 +2035,6 @@ void OXTRotate::exec_ctxt(OXTExecContext& ctxt)
 		OXTGraphicsExecRotateImage(ctxt, iptr, t_angle);
 	else
 		OXTGraphicsExecRotateSelection(ctxt, t_angle);
-    
-#endif
 }
 
 OXTCrop::~OXTCrop()

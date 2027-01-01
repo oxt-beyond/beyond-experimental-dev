@@ -65,8 +65,10 @@
 			{
 				'variables':
 				{
-					# Default to using the OpenSSL 1.1.0 API
-					'openssl_api_compat%': '0x10100000L',
+					# The engine's own code uses what OpenSSL 3 has. A library
+					# of others that needs older calls says so itself
+					# (../libmysql, ../libpq)
+					'openssl_api_compat%': '0x30000000L',
 				},
 				
 				'conditions':

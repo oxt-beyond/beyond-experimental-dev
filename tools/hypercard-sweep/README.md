@@ -37,7 +37,7 @@ The engine path depends on the platform:
 There are two modes:
 
 - **`--mode fix`** (the default) imports each stack, runs
-  `revHyperCardFixScripts` and logs the handlers it still had to leave
+  `oxtHyperCardFixScripts` and logs the handlers it still had to leave
   out, with the compile error of each. It takes a few seconds a stack.
 - **`--mode run`** goes on to open the stack, visit its first 40 cards and
   click up to 20 buttons on each of the first 20 cards. It logs every
@@ -210,6 +210,6 @@ following lines are written:
 | `EXIT` | the engine's exit code, or `timeout` |
 
 Text that can contain returns is base64. The `LEFT` lines come from
-`revHyperCardLeftOutHandlers()` in the script library, and the `LINE`
-lines from `revHyperCardLeftOutLines()`: the lines rule T39 left out of a
+`oxtHyperCardLeftOutHandlers()` in the script library, and the `LINE`
+lines from `oxtHyperCardLeftOutLines()`: the lines rule T39 left out of a
 handler that it kept (a library from before T39 writes none).

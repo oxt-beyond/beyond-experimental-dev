@@ -839,6 +839,17 @@ OXTParagraph *OXTField::texttoparagraphs(OXTStringRef p_text)
 	return t_paragraphs;
 }
 
+// OXT-Beyond: a colour of a paragraph or a block as it comes (red is its lowest
+// byte, on every system)
+static OXTColor color_of_converted_text(uint32_t p_color)
+{
+	OXTColor t_color;
+	t_color . red = ((p_color & 0xff) << 8) | (p_color & 0xff);
+	t_color . green = (p_color & 0xff00) | ((p_color & 0xff00) >> 8);
+	t_color . blue = ((p_color & 0xff0000) >> 8) | ((p_color & 0xff0000) >> 16);
+	return t_color;
+}
+
 bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_paragraph, const OXTTextBlock *p_block)
 {
 	OXTParagraph *t_paragraphs;
@@ -882,10 +893,12 @@ bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_pa
 				t_style . space_above = p_paragraph -> space_above, t_style . has_space_above = true, t_count += 1;
 			if (p_paragraph -> space_below != 0)
 				t_style . space_below = p_paragraph -> space_below, t_style . has_space_below = true, t_count += 1;
+			// OXT-Beyond: a paragraph has the pixels of the system, where blue
+			// comes first on Windows
 			if (p_paragraph -> background_color != 0xffffffff)
-				t_style . background_color = p_paragraph -> background_color, t_style . has_background_color = true, t_count += 1;
+				t_style . background_color = OXTColorGetPixel(color_of_converted_text(p_paragraph -> background_color)), t_style . has_background_color = true, t_count += 1;
 			if (p_paragraph -> border_color != 0xffffffff)
-				t_style . border_color = p_paragraph -> border_color, t_style . has_border_color = true, t_count += 1;
+				t_style . border_color = OXTColorGetPixel(color_of_converted_text(p_paragraph -> border_color)), t_style . has_border_color = true, t_count += 1;
             if (p_paragraph -> metadata != nil && !OXTStringIsEmpty(p_paragraph -> metadata))
 				t_style . metadata = p_paragraph -> metadata, t_style . has_metadata = true, t_count += 1;
             else
@@ -921,19 +934,13 @@ bool OXTField::converttoparagraphs(void *p_context, const OXTTextParagraph *p_pa
 		// MW-2008-06-12: [[ Bug 6397 ]] Pasting styled text munges the color.
 		if (p_block -> foreground_color != 0xffffffff)
 		{
-			OXTColor t_color;
-			t_color . red = ((p_block -> foreground_color & 0xff) << 8) | (p_block -> foreground_color & 0xff);
-			t_color . green = (p_block -> foreground_color & 0xff00) | ((p_block -> foreground_color & 0xff00) >> 8);
-			t_color . blue = ((p_block -> foreground_color & 0xff0000) >> 8) | ((p_block -> foreground_color & 0xff0000) >> 16);
+			OXTColor t_color = color_of_converted_text(p_block -> foreground_color);
 			t_block -> setcolor(&t_color);
 		}
 
 		if (p_block -> background_color != 0xffffffff)
 		{
-			OXTColor t_color;
-			t_color . red = ((p_block -> background_color & 0xff) << 8) | (p_block -> background_color & 0xff);
-			t_color . green = (p_block -> background_color & 0xff00) | ((p_block -> background_color & 0xff00) >> 8);
-			t_color . blue = ((p_block -> background_color & 0xff0000) >> 8) | ((p_block -> background_color & 0xff0000) >> 16);
+			OXTColor t_color = color_of_converted_text(p_block -> background_color);
 			t_block -> setbackcolor(&t_color);
 		}
 

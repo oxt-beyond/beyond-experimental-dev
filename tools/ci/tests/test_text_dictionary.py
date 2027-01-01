@@ -326,7 +326,7 @@ class FilesTest(unittest.TestCase):
             td.export_extensions(ext, data)
 
     def test_the_ide_does_not_read_the_export(self):
-        # the IDE reads api_<api> (revIDESpecialFolderPath "api"), so the
+        # the IDE reads api_<api> (oxtIDESpecialFolderPath "api"), so the
         # export's folder must never be an API's name, nor the IDE name it
         self.assertFalse(td.EXPORT_FOLDER.startswith('api_livecode'))
         for folder in ('ide', 'ide-support'):

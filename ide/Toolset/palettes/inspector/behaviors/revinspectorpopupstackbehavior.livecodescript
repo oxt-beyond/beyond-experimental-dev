@@ -7,7 +7,7 @@
 local sTarget
 
 on setAsBehavior pTarget
-   dispatch "setAsBehavior" to revIDEInspectorBehavior() with the long id of this me
+   dispatch "setAsBehavior" to oxtIDEInspectorBehavior() with the long id of this me
    set the behavior of pTarget to the long id of this me
 end setAsBehavior
 
@@ -82,10 +82,10 @@ on ensureOnScreen
       -- appear like a modal dialog if the inspector is open -- tperry 10-01-2025
       set the loc of me to the loc of stack "revPropertyInspector 1"
    else
-      if (the right of revIDEStackOfObject(sTarget) + 5 + the width of me) < item 3 of the screenrect then
-         set the left of me to the right of revIDEStackOfObject(sTarget) + 5
+      if (the right of oxtIDEStackOfObject(sTarget) + 5 + the width of me) < item 3 of the screenrect then
+         set the left of me to the right of oxtIDEStackOfObject(sTarget) + 5
       else
-         set the right of me to the left of revIDEStackOfObject(sTarget) - 5
+         set the right of me to the left of oxtIDEStackOfObject(sTarget) - 5
       end if
    end if
 end ensureOnScreen
@@ -181,9 +181,9 @@ end placeBesideInspectorIn
 local sObjectScreenRect
 private function objectScreenRect
    local tObject, tStack, tRect
-   put line 1 of revIDESelectedObjects() into tObject
+   put line 1 of oxtIDESelectedObjects() into tObject
    if tObject is empty or not exists(tObject) then return sObjectScreenRect
-   put revIDEStackOfObject(tObject) into tStack
+   put oxtIDEStackOfObject(tObject) into tStack
    if tStack is empty or not exists(tStack) then return sObjectScreenRect
    if word 1 of tObject is "stack" then
       put the rect of tStack into sObjectScreenRect

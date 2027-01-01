@@ -71,7 +71,8 @@ private:
 	OXTControl *linked_control;
 
 	static real8 markpos;
-	static uint2 mode;
+	// What the press of the mouse does that it has (getpressmode), SM_CLEARED when none does
+	uint2 mode;
     
 #ifdef _MAC_DESKTOP
 	// How often a progress bar ticks, in milliseconds (OXTControl::tick)

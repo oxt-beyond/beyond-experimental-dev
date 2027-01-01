@@ -174,6 +174,10 @@ template<typename T> bool OXTMemoryNew(T*& r_record)
 
 template<typename T> void OXTMemoryDelete(T* p_record)
 {
+	// (an object that there was no memory for)
+	if (p_record == nil)
+		return;
+
 	// Notice here we invoke the destructor for the type directly. This ensures
 	// any type-specific finalization is done.
 	p_record -> ~T();

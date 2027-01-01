@@ -1,0 +1,96 @@
+Name: oxtXMLSetMaxEntityAmplification
+
+Synonyms: revXMLSetMaxEntityAmplification
+
+Type: command
+
+Syntax: oxtXMLSetMaxEntityAmplification <factor>
+
+Summary:
+Sets how far the entities of an <XML> document may expand before the
+<XML library> refuses to parse it.
+
+Associations: xml library
+
+Introduced: 9.7.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Example:
+oxtXMLSetMaxEntityAmplification 5
+
+Example:
+-- a server page that reads XML posted by anyone
+oxtXMLSetMaxEntityAmplification 10
+put oxtXMLCreateTree($_POST_RAW, true, true, false) into tTree
+if tTree begins with "xmlerr" then
+   put "That XML could not be read."
+end if
+
+Parameters:
+factor (number):
+A whole number from 1 to 1000: how many times the size of the document
+read so far its entities may expand to. The factor is 1000 until a
+script sets it.
+
+The result:
+If the <factor> is not a whole number from 1 to 1000, the <result> is
+set to an error message beginning with "xmlerr", and the factor is left
+as it was. Otherwise the <result> is empty.
+
+Description:
+Use the <oxtXMLSetMaxEntityAmplification> <command> before parsing <XML>
+that may come from strangers, such as data posted to a server page, so
+that a small document cannot make your program use gigabytes of memory.
+
+An XML document can declare an entity (a name for some text) in its DTD
+and use it many times, and an entity can use other entities. Each use is
+replaced by the entity's text when the document is parsed, so a short
+document can stand for a very long one. The XML library refuses a
+document whose entities expand to more than <factor> times the size of
+the document read so far. The check starts only once the entities have
+expanded to 1,000,000 bytes, so ordinary documents parse at any factor.
+
+The factor is 1000 unless a script sets it, so that documents that use a
+large entity in many places parse as they always have. At that factor a
+document of about a megabyte can still expand to a gigabyte. Entities
+that use other entities many times over (a "billion laughs" document)
+are refused at any factor. The parser libxml2's own default is 5.
+
+The factor applies to every later <oxtXMLCreateTree>,
+<oxtXMLCreateTreeFromFile>, <oxtXMLCreateTreeWithNamespaces>,
+<oxtXMLCreateTreeFromFileWithNamespaces> and <oxtXMLAppend>, in every
+stack, until it is set again. When a document is refused, the function
+that parsed it returns an error beginning with "xmlerr, can't parse xml"
+whose second line names the amplification factor. Use the
+<oxtXMLMaxEntityAmplification> <function> to get the current factor.
+
+>*Important:*  The <oxtXMLSetMaxEntityAmplification> <command> is part
+> of the <XML library>. To ensure that the <command> works in a
+> <standalone application>, you must include this
+> <OpenXTalk custom library|custom library> when you create your
+> <standalone application|standalone>. In the Inclusions pane of the
+> <Standalone Application Settings> window, make sure the "XML"
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLSetMaxEntityAmplification> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Changes:
+Added in OXT-Beyond 0.2.10.
+
+References: oxtXMLMaxEntityAmplification (function),
+oxtXMLCreateTree (function), oxtXMLCreateTreeFromFile (function),
+oxtXMLCreateTreeWithNamespaces (function),
+oxtXMLCreateTreeFromFileWithNamespaces (function), oxtXMLAppend (command),
+result (function), Standalone Application Settings (glossary),
+standalone application (glossary), command (glossary), function (glossary),
+OpenXTalk custom library (glossary), XML (glossary), XML library (library)
+
+Tags: text processing

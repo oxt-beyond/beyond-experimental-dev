@@ -23,7 +23,7 @@ on FillInData pDataA, pRow
    put tLabel into field "description" of me
    
    local tIconName, tIconPath
-   revIDEExtensionIconFromType pDataA["type"], pDataA["id"], tIconName, tIconPath
+   oxtIDEExtensionIconFromType pDataA["type"], pDataA["id"], tIconName, tIconPath
    
    if tIconPath is not empty then
       set the iconPath of widget "icon" of me to tIconPath
@@ -39,7 +39,7 @@ on FillInData pDataA, pRow
       end if
    end repeat
    
-   if revIDEExtensionStandaloneSettingsInfo(pDataA["id"]) \
+   if oxtIDEExtensionStandaloneSettingsInfo(pDataA["id"]) \
          is not empty then
       show widget "Settings" of me
    else
@@ -70,19 +70,19 @@ on LayoutControl pControlRect
    set the loc of field "description" of me to the loc of me
    set the left of field "description" of me to the right of widget "icon" of me + tPadding
    
-   set the textColor of line 1 of field "description" of me to revIDEColor("text_1")
-   set the textColor of line 2 of field "description" of me to revIDEColor("text_2")
+   set the textColor of line 1 of field "description" of me to oxtIDEColor("text_1")
+   set the textColor of line 2 of field "description" of me to oxtIDEColor("text_2")
    -- OXT-Beyond: the icon in the colour of the row's name. It took the
    -- engine's, which on Linux is the GTK theme's: with a dark theme it was
    -- white, on the rows that the IDE draws light and white, where it could
    -- not be seen (Clock, Tile, Mac Native Button, ...); elsewhere it is the
    -- same colour as before
-   set the foregroundColor of widget "icon" of me to revIDEColor("text_1")
+   set the foregroundColor of widget "icon" of me to oxtIDEColor("text_1")
    
    -- OXT-Beyond: the pictures of the Mac and of iOS are drawn in dark grey,
    -- and the line below the row in a light one
    local tDark
-   put revIDEAppearanceIsDark() into tDark
+   put oxtIDEAppearanceIsDark() into tDark
    repeat for each item tItem in "macosx,ios"
       if tDark then
          set the colorOverlay["color"] of image tItem of me to "210,210,210"
@@ -127,17 +127,17 @@ end mouseUp
 
 command popupExtensionStandaloneSettings pId, pClickLoc
    set the behavior of the long id of widget "Settings" of me \
-         to the long id of stack revIDEPaletteResourcePath("behaviors/revinspectoreditorbehavior.livecodescript", the long ID of stack "revInspector")
+         to the long id of stack oxtIDEPaletteResourcePath("behaviors/revinspectoreditorbehavior.livecodescript", the long ID of stack "revInspector")
    set the rowLabel of me to the cLabel of me && "Standalone Settings"
    local tPropertyInfo, tPropData, tStack
    dispatch function "getTargetStack" to me
    put the result into tStack
    put "Extension Standalone Settings" into tPropertyInfo["property_name"]
-   put revIDEStandaloneSettingsInfoOfExtension(pId) \
+   put oxtIDEStandaloneSettingsInfoOfExtension(pId) \
          into tPropertyInfo["popup"]
    set the editorPropertyInfo of widget "Settings" of me to tPropertyInfo
    set the editorPopupData of widget "Settings" of me to \
-         revIDEStandaloneSettingsOfExtension(tStack, pId)
+         oxtIDEStandaloneSettingsOfExtension(tStack, pId)
    send "editorPopup pClickLoc" to widget "Settings" of me
 end popupExtensionStandaloneSettings
 

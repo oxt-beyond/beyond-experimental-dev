@@ -12,11 +12,11 @@ on mouseUp
    end if
    
    if it is not empty then
-      if revIDEDeployIOSIsValidSDK(it) then
+      if oxtIDEDeployIOSIsValidSDK(it) then
          setIOSSdk it
       else
          local tValidSDKs
-         put revIDEDeployIOSUsableSDKs() into tValidSDKs
+         put oxtIDEDeployIOSUsableSDKs() into tValidSDKs
          replace comma with LF & TAB in tValidSDKs
          answer error "The chosen folder is not a valid iOS SDK." & LF & \
                "Selected Xcode must have an iOS SDK among:" & LF & TAB & tValidSDKs

@@ -1,0 +1,33 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/tools/toolsPopupOptions.oxtstack
+object: button id 1010 of card id 1002
+replace:
+|   send "revUpdBrowseCursors" to stack "home" in 1 second|
+with:
+|   send "oxtUpdBrowseCursors" to stack "home" in 1 second|
+object: card id 1002
+replace:
+|-- revIDESetPreference "revTools_columns", 3 -- (why does this crash the IDE?)|
+with:
+|-- oxtIDESetPreference "revTools_columns", 3 -- (why does this crash the IDE?)|
+replace:
+|   put "revIDESetPreference " & QUOTE & "revTools_show" & QUOTE & ",  " & QUOTE & tToolOptionsToSave & QUOTE into tString|
+with:
+|   put "oxtIDESetPreference " & QUOTE & "revTools_show" & QUOTE & ",  " & QUOTE & tToolOptionsToSave & QUOTE into tString|
+replace:
+|      put "revIDESetPreference " & QUOTE & "revTools_columns" & QUOTE & ", " & QUOTE & cSelectedColumns & QUOTE into tString|
+with:
+|      put "oxtIDESetPreference " & QUOTE & "revTools_columns" & QUOTE & ", " & QUOTE & cSelectedColumns & QUOTE into tString|
+replace:
+|   revIDETogglePalette "tools" -- hide|
+|   revIDETogglePalette "tools"  -- show|
+with:
+|   oxtIDETogglePalette "tools" -- hide|
+|   oxtIDETogglePalette "tools"  -- show|
+replace:
+|   --revIDESetPreference "revTools_show", tToolOptionsToSave|
+with:
+|   --oxtIDESetPreference "revTools_show", tToolOptionsToSave|

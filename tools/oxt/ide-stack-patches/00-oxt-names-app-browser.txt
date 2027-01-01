@@ -1,0 +1,4598 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Plugins/App Browser.livecode
+object: stack
+replace:
+|   revIDESubscribe "ideSelectedObjectChanged"|
+with:
+|   oxtIDESubscribe "ideSelectedObjectChanged"|
+replace:
+|   revInitAppBrowser|
+with:
+|   oxtInitAppBrowser|
+replace:
+|   # OK-2007-09-17: Bug 5400, refresh button is not visible on application browser init.|
+|   revUpdateGeometry|
+with:
+|   # OK-2007-09-17: Bug 5400, refresh button is not visible on application browser init.|
+|   oxtUpdateGeometry|
+replace:
+|   revUpdatePalette|
+with:
+|   oxtUpdatePalette|
+replace:
+|   return revFilterStacksList(pStacks)|
+with:
+|   return oxtFilterStacksList(pStacks)|
+replace:
+|  --  revRetainStacks|
+with:
+|  --  oxtRetainStacks|
+replace:
+|  revAppBrowserFinalise|
+with:
+|  oxtAppBrowserFinalise|
+replace:
+|# OK-2007-06-29: Bug 4958|
+|command revAppBrowserFinalise|
+|  revRetainStacks|
+|  set the cAppOverview of stack "revPreferences" to false|
+|end revAppBrowserFinalise|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|# OK-2007-06-29: Bug 4958|
+|command oxtAppBrowserFinalise|
+|  oxtRetainStacks|
+|  set the cAppOverview of stack "revPreferences" to false|
+|end oxtAppBrowserFinalise|
+replace:
+|on revRefreshTree|
+|  global gREVObjectTree|
+|  |
+|  revRetainStacks|
+|  |
+|  local tLineID|
+|  put revSelLineID() into tLineID|
+|  revGenerateTree lCurrentStacks|
+|  revUpdateTree revTreeHtml(gREVObjectTree), tLineID|
+|  if tLineID is not empty then|
+|    |
+|    local tLineOffset|
+|    put lineOffset(tLineID,gREVObjectTree) into tLineOffset|
+|    if tLineOffset is not 0 |
+|    then send "revSelectTree tLineOffset" to field "Cards" of group "Cards"|
+|    else set the currentCard of this stack to "Blank"|
+|  else set the currentCard of this stack to "Blank"|
+|end revRefreshTree|
+with:
+|on oxtRefreshTree|
+|  global gREVObjectTree|
+|  |
+|  oxtRetainStacks|
+|  |
+|  local tLineID|
+|  put oxtSelLineID() into tLineID|
+|  oxtGenerateTree lCurrentStacks|
+|  oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID|
+|  if tLineID is not empty then|
+|    |
+|    local tLineOffset|
+|    put lineOffset(tLineID,gREVObjectTree) into tLineOffset|
+|    if tLineOffset is not 0 |
+|    then send "oxtSelectTree tLineOffset" to field "Cards" of group "Cards"|
+|    else set the currentCard of this stack to "Blank"|
+|  else set the currentCard of this stack to "Blank"|
+|end oxtRefreshTree|
+replace:
+|on revInitAppBrowser|
+|  global gREVObjectTree|
+|  set the cursor to watch|
+|  lock messages|
+|  set the rect of this stack to the cAppBrowserRect of stack "revPreferences"|
+|  revInternal__ConstrainStack "App Browser"|
+|  unlock messages|
+|  |
+|  set the cCardTabs of group "Card Tabs" of card "Cards and Controls" to  the cCardTabs of stack "revPreferences"|
+|  set the cControlTabs of group "Control Tabs" of card "Cards and Controls" to  the cControlTabs of stack "revPreferences"|
+|  set the cAudioclipTabs of group "Audioclip Tabs" of card "Audioclips" to the cAudioclipTabs of stack "revPreferences"|
+|  set the cVideoclipTabs of group "Videoclip Tabs" of card "Videoclips" to the cVideoclipTabs of stack "revPreferences"|
+|  |
+|  set the currentCard of this stack to "Blank"|
+|  send "revResizeWidget" && the cAppBrowserWidgetLeft of stack "revPreferences" to button "Resize" of card "Blank"|
+|   |
+|  local tTopStack|
+|  put revBrowserTopStack() into tTopStack|
+|  |
+|  local tExpandedStacks|
+|  if lCurrentStacks is empty then put tTopStack into tExpandedStacks|
+|  else put lCurrentStacks & return & tTopStack into tExpandedStacks|
+|  revGenerateTree tExpandedStacks|
+|  |
+|  local tVScroll, tHScroll|
+|  put the vScroll of field "Cards" of group "Cards" into tVScroll|
+|  put the hScroll of field "Cards" of group "Cards" into tHScroll|
+|  revSetTreeHtml revTreeHtml(gREVObjectTree)|
+|  set the vScroll of field "Cards" of group "Cards" to tVScroll|
+|  set the hScroll of field "Cards" of group "Cards" to tHScroll|
+|  set the hScroll of group "Card Tabs" to tHScroll|
+|end revInitAppBrowser|
+with:
+|on oxtInitAppBrowser|
+|  global gREVObjectTree|
+|  set the cursor to watch|
+|  lock messages|
+|  set the rect of this stack to the cAppBrowserRect of stack "revPreferences"|
+|  oxtInternal__ConstrainStack "App Browser"|
+|  unlock messages|
+|  |
+|  set the cCardTabs of group "Card Tabs" of card "Cards and Controls" to  the cCardTabs of stack "revPreferences"|
+|  set the cControlTabs of group "Control Tabs" of card "Cards and Controls" to  the cControlTabs of stack "revPreferences"|
+|  set the cAudioclipTabs of group "Audioclip Tabs" of card "Audioclips" to the cAudioclipTabs of stack "revPreferences"|
+|  set the cVideoclipTabs of group "Videoclip Tabs" of card "Videoclips" to the cVideoclipTabs of stack "revPreferences"|
+|  |
+|  set the currentCard of this stack to "Blank"|
+|  send "oxtResizeWidget" && the cAppBrowserWidgetLeft of stack "revPreferences" to button "Resize" of card "Blank"|
+|   |
+|  local tTopStack|
+|  put oxtBrowserTopStack() into tTopStack|
+|  |
+|  local tExpandedStacks|
+|  if lCurrentStacks is empty then put tTopStack into tExpandedStacks|
+|  else put lCurrentStacks & return & tTopStack into tExpandedStacks|
+|  oxtGenerateTree tExpandedStacks|
+|  |
+|  local tVScroll, tHScroll|
+|  put the vScroll of field "Cards" of group "Cards" into tVScroll|
+|  put the hScroll of field "Cards" of group "Cards" into tHScroll|
+|  oxtSetTreeHtml oxtTreeHtml(gREVObjectTree)|
+|  set the vScroll of field "Cards" of group "Cards" to tVScroll|
+|  set the hScroll of field "Cards" of group "Cards" to tHScroll|
+|  set the hScroll of group "Card Tabs" to tHScroll|
+|end oxtInitAppBrowser|
+replace:
+|on revGenerateTree pExpandedStacks|
+|  global gREVObjectTree, gREVShowStacks|
+|  |
+|  local tMainStacks|
+|  put the mainStacks into tMainStacks|
+|  |
+|  # TH-2008-07-15 :: Bug 6735 this replaces a call in preopenstack to revfilterstackslist|
+|  if not gREVShowStacks then put filterStacksList(tMainStacks) into tMainStacks|
+|  --if not gREVShowStacks then put revFilterStacksList(tMainStacks) into tMainStacks|
+|  |
+|  sort tMainStacks  |
+|  local tStacks|
+|  put empty into tStacks|
+|  repeat for each line l in tMainStacks|
+|    put l & return after tStacks|
+|    |
+|    local tSubStacks|
+|    put the substacks of stack l into tSubstacks|
+|    sort lines of tSubstacks|
+|    if tSubstacks is not empty then put tSubstacks & return after tStacks|
+|  end repeat|
+|  |
+|  put empty into gREVObjectTree|
+|  repeat for each line l in tStacks|
+|    |
+|    local tLine|
+|    put revStackLine(l) into tLine|
+|    if l is among the lines of pExpandedStacks then|
+|      put "expanded true" && lOutIcon into item 3 of tLine|
+|      if the editBg of stack l then set the editBg of stack l to false--so all cards listed|
+|      put return & revCardList(the cardIDS of stack l,l) after tLine|
+|      if the cShowAudioClips of stack "revPreferences"|
+|      then put return & revAudioClipLine(l) after tLine|
+|      if the cShowVideoClips of stack "revPreferences"|
+|      then put return & revVideoClipLine(l) after tLine|
+|    end if|
+|    put tLine & return after gREVObjectTree|
+|  end repeat|
+|  delete last char of gREVObjectTree|
+|end revGenerateTree|
+with:
+|on oxtGenerateTree pExpandedStacks|
+|  global gREVObjectTree, gREVShowStacks|
+|  |
+|  local tMainStacks|
+|  put the mainStacks into tMainStacks|
+|  |
+|  # TH-2008-07-15 :: Bug 6735 this replaces a call in preopenstack to oxtFilterStacksList|
+|  if not gREVShowStacks then put filterStacksList(tMainStacks) into tMainStacks|
+|  --if not gREVShowStacks then put oxtFilterStacksList(tMainStacks) into tMainStacks|
+|  |
+|  sort tMainStacks  |
+|  local tStacks|
+|  put empty into tStacks|
+|  repeat for each line l in tMainStacks|
+|    put l & return after tStacks|
+|    |
+|    local tSubStacks|
+|    put the substacks of stack l into tSubstacks|
+|    sort lines of tSubstacks|
+|    if tSubstacks is not empty then put tSubstacks & return after tStacks|
+|  end repeat|
+|  |
+|  put empty into gREVObjectTree|
+|  repeat for each line l in tStacks|
+|    |
+|    local tLine|
+|    put oxtStackLine(l) into tLine|
+|    if l is among the lines of pExpandedStacks then|
+|      put "expanded true" && lOutIcon into item 3 of tLine|
+|      if the editBg of stack l then set the editBg of stack l to false--so all cards listed|
+|      put return & oxtCardList(the cardIDS of stack l,l) after tLine|
+|      if the cShowAudioClips of stack "revPreferences"|
+|      then put return & oxtAudioClipLine(l) after tLine|
+|      if the cShowVideoClips of stack "revPreferences"|
+|      then put return & oxtVideoClipLine(l) after tLine|
+|    end if|
+|    put tLine & return after gREVObjectTree|
+|  end repeat|
+|  delete last char of gREVObjectTree|
+|end oxtGenerateTree|
+replace:
+|function revStackLine pStack|
+|  if the mainStack of stack pStack is pStack then|
+|    |
+|    local tIcon|
+|    put lMainStackIcon into tIcon|
+|    |
+|    local tSpace|
+|    put empty into tSpace|
+|  else|
+|    put lSubstackIcon into tIcon|
+|    put space & space into tSpace|
+|  end if|
+|  |
+|  local tName|
+|  put pStack into tName|
+|  replace comma with kComma in tName|
+|  try|
+|    local tScriptLines|
+|    put the num of lines in the script of stack pStack into tScriptLines|
+|  catch tError|
+|    put "unknown" into tScriptLines|
+|  end try|
+|  |
+|  local tLine|
+|  put tName,"stack","expanded false" && lInIcon,tSpace,tIcon,tName & comma & comma & comma & tScriptLines & comma & comma & comma & comma & comma & tName into tLine|
+|  return tLine  |
+|end revStackLine|
+with:
+|function oxtStackLine pStack|
+|  if the mainStack of stack pStack is pStack then|
+|    |
+|    local tIcon|
+|    put lMainStackIcon into tIcon|
+|    |
+|    local tSpace|
+|    put empty into tSpace|
+|  else|
+|    put lSubstackIcon into tIcon|
+|    put space & space into tSpace|
+|  end if|
+|  |
+|  local tName|
+|  put pStack into tName|
+|  replace comma with kComma in tName|
+|  try|
+|    local tScriptLines|
+|    put the num of lines in the script of stack pStack into tScriptLines|
+|  catch tError|
+|    put "unknown" into tScriptLines|
+|  end try|
+|  |
+|  local tLine|
+|  put tName,"stack","expanded false" && lInIcon,tSpace,tIcon,tName & comma & comma & comma & tScriptLines & comma & comma & comma & comma & comma & tName into tLine|
+|  return tLine  |
+|end oxtStackLine|
+replace:
+|function revAudioClipLine pStack|
+|  replace comma with kComma in pStack|
+|  return pStack,"audioclip","expanded false",space&space&space&space&space&space&space&space,\|
+|      lAudioClipIcon,"AudioClips" &comma&comma&comma&comma&comma&comma&comma&comma&pStack|
+|end revAudioClipLine|
+with:
+|function oxtAudioClipLine pStack|
+|  replace comma with kComma in pStack|
+|  return pStack,"audioclip","expanded false",space&space&space&space&space&space&space&space,\|
+|      lAudioClipIcon,"AudioClips" &comma&comma&comma&comma&comma&comma&comma&comma&pStack|
+|end oxtAudioClipLine|
+replace:
+|function revVideoClipLine pStack|
+|  replace comma with kComma in pStack|
+|  return pStack,"videoclip","expanded false",space&space&space&space&space&space&space&space,\|
+|      lVideoClipIcon,"VideoClips" &comma&comma&comma&comma&comma&comma&comma&comma&pStack|
+|end revVideoClipLine|
+with:
+|function oxtVideoClipLine pStack|
+|  replace comma with kComma in pStack|
+|  return pStack,"videoclip","expanded false",space&space&space&space&space&space&space&space,\|
+|      lVideoClipIcon,"VideoClips" &comma&comma&comma&comma&comma&comma&comma&comma&pStack|
+|end oxtVideoClipLine|
+replace:
+|on revUpdateTree pHtml, pSelLineID|
+|  local tVScroll, tHScroll|
+|  put the vScroll of field "Cards" of group "Cards" into tVScroll|
+|  put the hScroll of field "Cards" of group "Cards" into tHScroll|
+|  |
+|  local tTabs|
+|  put 0,0,0,0,0,kTabs into tTabs|
+|  revSetHtml the long id of field "Cards" of group "Cards", pHtml, tTabs, \|
+|      the long id of group "Card Tabs", the cCardTabs of stack "revPreferences", \|
+|      the left of button "Name" of group "Card Tabs"|
+|  set the cSelLine of field "Cards" of group "Cards" to empty|
+|  |
+|  revReselectLine pSelLineID|
+|  set the vScroll of field "Cards" of group "Cards" to tVScroll|
+|  set the hScroll of field "Cards" of group "Cards" to tHScroll|
+|end revUpdateTree|
+with:
+|on oxtUpdateTree pHtml, pSelLineID|
+|  local tVScroll, tHScroll|
+|  put the vScroll of field "Cards" of group "Cards" into tVScroll|
+|  put the hScroll of field "Cards" of group "Cards" into tHScroll|
+|  |
+|  local tTabs|
+|  put 0,0,0,0,0,kTabs into tTabs|
+|  oxtSetHtml the long id of field "Cards" of group "Cards", pHtml, tTabs, \|
+|      the long id of group "Card Tabs", the cCardTabs of stack "revPreferences", \|
+|      the left of button "Name" of group "Card Tabs"|
+|  set the cSelLine of field "Cards" of group "Cards" to empty|
+|  |
+|  oxtReselectLine pSelLineID|
+|  set the vScroll of field "Cards" of group "Cards" to tVScroll|
+|  set the hScroll of field "Cards" of group "Cards" to tHScroll|
+|end oxtUpdateTree|
+replace:
+|on revSetTreeHtml pHtml|
+|  local tTabs|
+|  put 0,0,0,0,0,kTabs into tTabs|
+|  revSetHtml the long id of field "Cards" of group "Cards", pHtml, tTabs, \|
+|      the long id of group "Card Tabs", the cCardTabs of stack "revPreferences", \|
+|      the left of button "Name" of group "Card Tabs"|
+|  set the cSelLine of field "Cards" of group "Cards" to empty|
+|end revSetTreeHtml|
+with:
+|on oxtSetTreeHtml pHtml|
+|  local tTabs|
+|  put 0,0,0,0,0,kTabs into tTabs|
+|  oxtSetHtml the long id of field "Cards" of group "Cards", pHtml, tTabs, \|
+|      the long id of group "Card Tabs", the cCardTabs of stack "revPreferences", \|
+|      the left of button "Name" of group "Card Tabs"|
+|  set the cSelLine of field "Cards" of group "Cards" to empty|
+|end oxtSetTreeHtml|
+replace:
+|on revSetHtml pField, pHtml, pTabs, pTabGroup, pGroupTabs, pStartLeft|
+|  if pHtml is empty then|
+|    --enter appropriate num of tabs so that field scrollable|
+|    |
+|    local tNumTabs|
+|    put the num of items in the tabStops of pField into tNumTabs|
+|    put "<p>" into pHtml|
+|    repeat tNumTabs|
+|      put space & kTab after pHtml|
+|    end repeat|
+|    put "</p>" after pHtml|
+|  end if|
+|   |
+|  --be sure 'formattedWidth' of column big enough|
+|  local tLastItem|
+|  put the last item of pGroupTabs into tLastItem|
+|  |
+|  local tName|
+|  put item tLastItem of pTabs into tName|
+|  |
+|  local tWidth|
+|  put the cMinWidth of button tName of pTabGroup into tWidth|
+|   |
+|   |
+|  local tCharMin|
+|  put max(round(tWidth/2.6),16) into tCharMin|
+|  |
+|  local tLastLine|
+|  put the last line of pHtml into tLastLine|
+|  |
+|  local tSkip|
+|  put 0 into tSkip|
+|  |
+|  local tTabChar|
+|  if kTab is in pHtml then put kTab into tTabChar|
+|  else put tab into tTabChar|
+|  |
+|  local tOffset|
+|  repeat|
+|    put offset(tTabChar, tLastLine, tSkip) into tOffset|
+|    if tOffset is 0 then exit repeat|
+|    else add tOffset to tSkip|
+|  end repeat|
+|   |
+|  local tNumChars|
+|  put the num of chars in char tSkip to -1 of tLastLine into tNumChars|
+|  |
+|  if tNumChars <= tCharMin then|
+|    local tRepeat|
+|    put tCharMin - tNumChars into tRepeat|
+|    |
+|    local tSpaces|
+|    put empty into tSpaces|
+|    repeat tRepeat|
+|      put space after tSpaces|
+|    end repeat|
+|    put tSpaces before char -4 of pHtml|
+|  end if|
+|  set the htmlText of pField to pHtml|
+|  revSetVScrollbar pField, pTabGroup|
+|   |
+|  local tHtml|
+|  put pHtml into tHtml|
+|  replace kTab with tab in tHtml|
+|  set the itemDel to tab|
+|  repeat for each line l in tHtml|
+|    local tCount|
+|    put 0 into tCount|
+|    local tColumn|
+|    repeat for each item i in l|
+|      add 1 to tCount|
+|      put "<p>"&i&"</p>" & return after tColumn[tCount]|
+|    end repeat|
+|  end repeat|
+|  set the itemDel to comma|
+|  |
+|  put 0 into tCount|
+|  |
+|  local tLeft|
+|  put pStartLeft into tLeft|
+|  |
+|  local tTabs|
+|  put empty into tTabs|
+|  repeat for each item i in pGroupTabs|
+|    add 1 to tCount|
+|    |
+|    local tTab|
+|    put item i of pTabs into tTab|
+|    put tTab & return after tTabs|
+|    set the htmlText of field "measure width" to tColumn[tCount]|
+|    put max(the width of button tTab of pTabGroup, \|
+|        (the formattedWidth of field "measure width" + 2)) into tWidth|
+|     |
+|    local tRight|
+|    put tLeft + tWidth into tRight|
+|    set the rect of button tTab of pTabGroup to tLeft, the top of button tTab of pTabGroup, \|
+|        tRight, the bottom of button tTab of pTabGroup|
+|    set the right of button (tTab && "Resize") of pTabGroup to tRight|
+|    put tRight into tLeft|
+|  end repeat|
+|  delete last char of tTabs|
+|  |
+|  set the rect of button tTab of pTabGroup to the topLeft of button tTab of pTabGroup, \|
+|      revLastTabRight(pField), the bottom of button tTab of pTabGroup|
+|  delete last line of tTabs|
+|  set the tabStops of pField to revTabStops(tTabs, pTabGroup)|
+|  set the hScrollBar of pField to \|
+|      (the formattedWidth of pField > the width of pField)|
+|  if not the hScrollBar of pField then set the hScroll of pTabGroup to 0|
+|end revSetHtml|
+with:
+|on oxtSetHtml pField, pHtml, pTabs, pTabGroup, pGroupTabs, pStartLeft|
+|  if pHtml is empty then|
+|    --enter appropriate num of tabs so that field scrollable|
+|    |
+|    local tNumTabs|
+|    put the num of items in the tabStops of pField into tNumTabs|
+|    put "<p>" into pHtml|
+|    repeat tNumTabs|
+|      put space & kTab after pHtml|
+|    end repeat|
+|    put "</p>" after pHtml|
+|  end if|
+|   |
+|  --be sure 'formattedWidth' of column big enough|
+|  local tLastItem|
+|  put the last item of pGroupTabs into tLastItem|
+|  |
+|  local tName|
+|  put item tLastItem of pTabs into tName|
+|  |
+|  local tWidth|
+|  put the cMinWidth of button tName of pTabGroup into tWidth|
+|   |
+|   |
+|  local tCharMin|
+|  put max(round(tWidth/2.6),16) into tCharMin|
+|  |
+|  local tLastLine|
+|  put the last line of pHtml into tLastLine|
+|  |
+|  local tSkip|
+|  put 0 into tSkip|
+|  |
+|  local tTabChar|
+|  if kTab is in pHtml then put kTab into tTabChar|
+|  else put tab into tTabChar|
+|  |
+|  local tOffset|
+|  repeat|
+|    put offset(tTabChar, tLastLine, tSkip) into tOffset|
+|    if tOffset is 0 then exit repeat|
+|    else add tOffset to tSkip|
+|  end repeat|
+|   |
+|  local tNumChars|
+|  put the num of chars in char tSkip to -1 of tLastLine into tNumChars|
+|  |
+|  if tNumChars <= tCharMin then|
+|    local tRepeat|
+|    put tCharMin - tNumChars into tRepeat|
+|    |
+|    local tSpaces|
+|    put empty into tSpaces|
+|    repeat tRepeat|
+|      put space after tSpaces|
+|    end repeat|
+|    put tSpaces before char -4 of pHtml|
+|  end if|
+|  set the htmlText of pField to pHtml|
+|  oxtSetVScrollbar pField, pTabGroup|
+|   |
+|  local tHtml|
+|  put pHtml into tHtml|
+|  replace kTab with tab in tHtml|
+|  set the itemDel to tab|
+|  repeat for each line l in tHtml|
+|    local tCount|
+|    put 0 into tCount|
+|    local tColumn|
+|    repeat for each item i in l|
+|      add 1 to tCount|
+|      put "<p>"&i&"</p>" & return after tColumn[tCount]|
+|    end repeat|
+|  end repeat|
+|  set the itemDel to comma|
+|  |
+|  put 0 into tCount|
+|  |
+|  local tLeft|
+|  put pStartLeft into tLeft|
+|  |
+|  local tTabs|
+|  put empty into tTabs|
+|  repeat for each item i in pGroupTabs|
+|    add 1 to tCount|
+|    |
+|    local tTab|
+|    put item i of pTabs into tTab|
+|    put tTab & return after tTabs|
+|    set the htmlText of field "measure width" to tColumn[tCount]|
+|    put max(the width of button tTab of pTabGroup, \|
+|        (the formattedWidth of field "measure width" + 2)) into tWidth|
+|     |
+|    local tRight|
+|    put tLeft + tWidth into tRight|
+|    set the rect of button tTab of pTabGroup to tLeft, the top of button tTab of pTabGroup, \|
+|        tRight, the bottom of button tTab of pTabGroup|
+|    set the right of button (tTab && "Resize") of pTabGroup to tRight|
+|    put tRight into tLeft|
+|  end repeat|
+|  delete last char of tTabs|
+|  |
+|  set the rect of button tTab of pTabGroup to the topLeft of button tTab of pTabGroup, \|
+|      oxtLastTabRight(pField), the bottom of button tTab of pTabGroup|
+|  delete last line of tTabs|
+|  set the tabStops of pField to oxtTabStops(tTabs, pTabGroup)|
+|  set the hScrollBar of pField to \|
+|      (the formattedWidth of pField > the width of pField)|
+|  if not the hScrollBar of pField then set the hScroll of pTabGroup to 0|
+|end oxtSetHtml|
+replace:
+|on revSetVScrollbar pField, pTabGroup|
+|  if the formattedHeight of pField > the height of pField then|
+|    set the vScrollBar of pField to true|
+|    set the rect of pTabGroup to the topLeft of pTabGroup, the right of pField - 1, the bottom of pTabGroup|
+|  else|
+|    set the vScrollBar of pField to false|
+|    set the rect of pTabGroup to the topLeft of pTabGroup, the right of pField, the bottom of pTabGroup|
+|  end if|
+|end revSetVScrollbar|
+with:
+|on oxtSetVScrollbar pField, pTabGroup|
+|  if the formattedHeight of pField > the height of pField then|
+|    set the vScrollBar of pField to true|
+|    set the rect of pTabGroup to the topLeft of pTabGroup, the right of pField - 1, the bottom of pTabGroup|
+|  else|
+|    set the vScrollBar of pField to false|
+|    set the rect of pTabGroup to the topLeft of pTabGroup, the right of pField, the bottom of pTabGroup|
+|  end if|
+|end oxtSetVScrollbar|
+replace:
+|on revResizeBrowser|
+|  revSetVScrollbar the long id of field "Cards" of group "Cards",  the long id of group "Card Tabs"|
+|  set the cAppBrowserRect of stack "revPreferences" to the rect of this stack|
+|end revResizeBrowser|
+with:
+|on oxtResizeBrowser|
+|  oxtSetVScrollbar the long id of field "Cards" of group "Cards",  the long id of group "Card Tabs"|
+|  set the cAppBrowserRect of stack "revPreferences" to the rect of this stack|
+|end oxtResizeBrowser|
+replace:
+|   revUpdateGeometry|
+|   revResizeBrowser|
+with:
+|   oxtUpdateGeometry|
+|   oxtResizeBrowser|
+replace:
+|function revTreeHtml pSource|
+|  local tCardTabs|
+|  put the cCardTabs of stack "revPreferences" into tCardTabs|
+|  |
+|  local tTickIcon|
+|  put the cTickIcon of this stack into tTickIcon|
+|  |
+|  local tUnTickIcon|
+|  put the cUnTickIcon of this stack into tUnTickIcon|
+|  |
+|  local tSuperScriptIcon|
+|  if the platform is "MacOS" then put false into tSuperScriptIcon|
+|  else put true into tSuperScriptIcon|
+|  |
+|  local tHtml|
+|  put empty into tHtml|
+|  repeat for each line l in pSource|
+|    put kTag & "p>" after tHtml|
+|    put item 4 of l after tHtml#spacing|
+|    if word 3 of item 3 of l is not empty then|
+|      if tSuperScriptIcon|
+|      then put kTag&"sup>"&kTag&"img src="&quote&word 3 of item 3 of l&quote&">"&kTag&"/sup>" after tHtml|
+|      else put kTag & "img src="&quote&word 3 of item 3 of l&quote&">" after tHtml#triangle icon|
+|    end if|
+|    put space & space & kTag & "img src="&quote&item 5 of l&quote&"> " after tHtml#object type icon|
+|    local tItem|
+|    repeat for each item i in tCardTabs|
+|      put item i of l into tItem|
+|      switch i|
+|      case 6|
+|        put kTag & "a>"&tItem&kTag&"/a>" & kTab after tHtml#group name|
+|        break|
+|      case 10|
+|        switch tItem|
+|        case true|
+|          put kTag & "img src="&quote&tTickIcon&quote&">" & kTab after tHtml|
+|          break|
+|        case false|
+|          put kTag & "img src="&quote&tUnTickIcon&quote&">" & kTab after tHtml|
+|          break|
+|        default|
+|          put kTab after tHtml|
+|        end switch|
+|        break|
+|      case 9|
+|        if tItem is "unknown"|
+|        then put kTag & "img src="&quote&the cPasswordIcon of this stack&quote&">" & kTab after tHtml|
+|        else put tItem & kTab after tHtml|
+|        break|
+|      default|
+|        put tItem & kTab after tHtml|
+|        break|
+|      end switch|
+|    end repeat|
+|    delete char -4 to -1 of tHtml|
+|    put kTag & "/p>" & return after tHtml|
+|  end repeat|
+|  delete last char of tHtml|
+|  replace "<" with kLessThan in tHtml--user friendly message, "<" breaks html|
+|  replace kTag with "<" in tHtml|
+|  replace tab with space&space in tHtml|
+|  replace kComma with comma in tHtml|
+|  return tHtml|
+|end revTreeHtml|
+with:
+|function oxtTreeHtml pSource|
+|  local tCardTabs|
+|  put the cCardTabs of stack "revPreferences" into tCardTabs|
+|  |
+|  local tTickIcon|
+|  put the cTickIcon of this stack into tTickIcon|
+|  |
+|  local tUnTickIcon|
+|  put the cUnTickIcon of this stack into tUnTickIcon|
+|  |
+|  local tSuperScriptIcon|
+|  if the platform is "MacOS" then put false into tSuperScriptIcon|
+|  else put true into tSuperScriptIcon|
+|  |
+|  local tHtml|
+|  put empty into tHtml|
+|  repeat for each line l in pSource|
+|    put kTag & "p>" after tHtml|
+|    put item 4 of l after tHtml#spacing|
+|    if word 3 of item 3 of l is not empty then|
+|      if tSuperScriptIcon|
+|      then put kTag&"sup>"&kTag&"img src="&quote&word 3 of item 3 of l&quote&">"&kTag&"/sup>" after tHtml|
+|      else put kTag & "img src="&quote&word 3 of item 3 of l&quote&">" after tHtml#triangle icon|
+|    end if|
+|    put space & space & kTag & "img src="&quote&item 5 of l&quote&"> " after tHtml#object type icon|
+|    local tItem|
+|    repeat for each item i in tCardTabs|
+|      put item i of l into tItem|
+|      switch i|
+|      case 6|
+|        put kTag & "a>"&tItem&kTag&"/a>" & kTab after tHtml#group name|
+|        break|
+|      case 10|
+|        switch tItem|
+|        case true|
+|          put kTag & "img src="&quote&tTickIcon&quote&">" & kTab after tHtml|
+|          break|
+|        case false|
+|          put kTag & "img src="&quote&tUnTickIcon&quote&">" & kTab after tHtml|
+|          break|
+|        default|
+|          put kTab after tHtml|
+|        end switch|
+|        break|
+|      case 9|
+|        if tItem is "unknown"|
+|        then put kTag & "img src="&quote&the cPasswordIcon of this stack&quote&">" & kTab after tHtml|
+|        else put tItem & kTab after tHtml|
+|        break|
+|      default|
+|        put tItem & kTab after tHtml|
+|        break|
+|      end switch|
+|    end repeat|
+|    delete char -4 to -1 of tHtml|
+|    put kTag & "/p>" & return after tHtml|
+|  end repeat|
+|  delete last char of tHtml|
+|  replace "<" with kLessThan in tHtml--user friendly message, "<" breaks html|
+|  replace kTag with "<" in tHtml|
+|  replace tab with space&space in tHtml|
+|  replace kComma with comma in tHtml|
+|  return tHtml|
+|end oxtTreeHtml|
+replace:
+|function revCardList pCardIDs, pStack, pUseCache|
+|  local tCardIcon|
+|  put the cCardIcon of this stack into tCardIcon|
+|  set the defaultStack to pStack|
+|  replace comma with kComma in pStack|
+|  |
+|  local tCards|
+|  put empty into tCards|
+|  |
+|  local tName, tScriptLines|
+|  repeat for each line l in pCardIDs|
+|    put the short name of card id l into tName|
+|    replace comma with kComma in tName|
+|    try|
+|      put the num of lines in the script of card id l into tScriptLines|
+|    catch tError|
+|      put "unknown" into tScriptLines|
+|    end try|
+|    |
+|    put pStack,"card","expanded false" & comma \|
+|        & space & space & space & space & space & space & space & space & space & space & comma \|
+|        & tCardIcon,tName,the num of card id l,\|
+|    l,tScriptLines,the mark of card id l,\|
+|    "#####REVID=", l, "=#####REVID",pStack & return after tCards|
+|  end repeat|
+|  delete last char of tCards|
+|  set the defaultStack to "App Browser"|
+|  |
+|  local tTabNum|
+|  put the cHilitedButton["cards"] of stack "revPreferences" into tTabNum|
+|  if tTabNum is among the items of "7,8,9"|
+|  then sort lines of tCards numeric by item tTabNum of each|
+|  else sort lines of tCards text by item tTabNum of each|
+|  put tCards into lCardCache|
+|  return tCards|
+|end revCardList|
+with:
+|function oxtCardList pCardIDs, pStack, pUseCache|
+|  local tCardIcon|
+|  put the cCardIcon of this stack into tCardIcon|
+|  set the defaultStack to pStack|
+|  replace comma with kComma in pStack|
+|  |
+|  local tCards|
+|  put empty into tCards|
+|  |
+|  local tName, tScriptLines|
+|  repeat for each line l in pCardIDs|
+|    put the short name of card id l into tName|
+|    replace comma with kComma in tName|
+|    try|
+|      put the num of lines in the script of card id l into tScriptLines|
+|    catch tError|
+|      put "unknown" into tScriptLines|
+|    end try|
+|    |
+|    put pStack,"card","expanded false" & comma \|
+|        & space & space & space & space & space & space & space & space & space & space & comma \|
+|        & tCardIcon,tName,the num of card id l,\|
+|    l,tScriptLines,the mark of card id l,\|
+|    "#####REVID=", l, "=#####REVID",pStack & return after tCards|
+|  end repeat|
+|  delete last char of tCards|
+|  set the defaultStack to "App Browser"|
+|  |
+|  local tTabNum|
+|  put the cHilitedButton["cards"] of stack "revPreferences" into tTabNum|
+|  if tTabNum is among the items of "7,8,9"|
+|  then sort lines of tCards numeric by item tTabNum of each|
+|  else sort lines of tCards text by item tTabNum of each|
+|  put tCards into lCardCache|
+|  return tCards|
+|end oxtCardList|
+replace:
+|on revRefreshControls pSaveScroll, pUseCache|
+|  global gREVStackName, gREVControls|
+|  lock screen|
+|  if the short name of this card is not "Cards and Controls" then exit revRefreshControls|
+|  if gREVStackName is empty then|
+|    put empty into gREVControls|
+|    put empty into field "Controls"|
+|    put empty into field "Control Info"    |
+|  else|
+|    if the num of controls in card id (the cCardID of this stack) of stack gREVStackName > 49|
+|    then set the cursor to watch|
+|    put revControlList(the long id of card id (the cCardID of this stack)\|
+|        of stack gREVStackName, pUseCache) into gREVControls|
+|    revUpdateControlsField pSaveScroll|
+|  end if|
+|  unlock screen|
+|end revRefreshControls|
+with:
+|on oxtRefreshControls pSaveScroll, pUseCache|
+|  global gREVStackName, gREVControls|
+|  lock screen|
+|  if the short name of this card is not "Cards and Controls" then exit oxtRefreshControls|
+|  if gREVStackName is empty then|
+|    put empty into gREVControls|
+|    put empty into field "Controls"|
+|    put empty into field "Control Info"    |
+|  else|
+|    if the num of controls in card id (the cCardID of this stack) of stack gREVStackName > 49|
+|    then set the cursor to watch|
+|    put oxtControlList(the long id of card id (the cCardID of this stack)\|
+|        of stack gREVStackName, pUseCache) into gREVControls|
+|    oxtUpdateControlsField pSaveScroll|
+|  end if|
+|  unlock screen|
+|end oxtRefreshControls|
+replace:
+|on revUpdateControlsField pSaveScroll|
+|  global gREVControls|
+|  local tHScroll, tVScroll|
+|  put the hScroll of field "Controls" into tHScroll|
+|  put the vScroll of field "Controls" into tVScroll|
+|  |
+|  local tHtml|
+|  put revControlsHtml(gREVControls) into tHtml|
+|  revSetHtml the long id of field "Controls" of card "Cards and Controls", tHtml, \|
+|      kControlTabs, the long id of group "Control Tabs", the cControlTabs of stack "revPreferences", \|
+|      the left of button "Type" of group "Control Tabs"|
+|  revUpdatePalette|
+|  set the hScroll of field "Controls" to tHScroll|
+|  if pSaveScroll then set the vScroll of field "Controls" to tVScroll|
+|end revUpdateControlsField|
+with:
+|on oxtUpdateControlsField pSaveScroll|
+|  global gREVControls|
+|  local tHScroll, tVScroll|
+|  put the hScroll of field "Controls" into tHScroll|
+|  put the vScroll of field "Controls" into tVScroll|
+|  |
+|  local tHtml|
+|  put oxtControlsHtml(gREVControls) into tHtml|
+|  oxtSetHtml the long id of field "Controls" of card "Cards and Controls", tHtml, \|
+|      kControlTabs, the long id of group "Control Tabs", the cControlTabs of stack "revPreferences", \|
+|      the left of button "Type" of group "Control Tabs"|
+|  oxtUpdatePalette|
+|  set the hScroll of field "Controls" to tHScroll|
+|  if pSaveScroll then set the vScroll of field "Controls" to tVScroll|
+|end oxtUpdateControlsField|
+replace:
+|function revCardOffset pLongID|
+|  global gREVObjectTree|
+|  if word 1 of pLongID is not "card" then return 0|
+|  local tStack|
+|  put the short name of the owner of pLongID into tStack|
+|  replace comma with kComma in tStack|
+|  |
+|  local tCardLine|
+|  put "#####REVID=",word 3 of pLongID,"=#####REVID",tStack into tCardLine|
+|  return lineOffset(tCardLine,gREVObjectTree)|
+|end revCardOffset|
+with:
+|function oxtCardOffset pLongID|
+|  global gREVObjectTree|
+|  if word 1 of pLongID is not "card" then return 0|
+|  local tStack|
+|  put the short name of the owner of pLongID into tStack|
+|  replace comma with kComma in tStack|
+|  |
+|  local tCardLine|
+|  put "#####REVID=",word 3 of pLongID,"=#####REVID",tStack into tCardLine|
+|  return lineOffset(tCardLine,gREVObjectTree)|
+|end oxtCardOffset|
+replace:
+|function revStackOffset pStack|
+|  global gREVObjectTree|
+|  replace comma with kComma in pStack|
+|  |
+|  local tStackLine|
+|  put pStack,"stack,expanded" into tStackLine|
+|  return lineOffset(tStackLine,gREVObjectTree)|
+|end revStackOffset|
+with:
+|function oxtStackOffset pStack|
+|  global gREVObjectTree|
+|  replace comma with kComma in pStack|
+|  |
+|  local tStackLine|
+|  put pStack,"stack,expanded" into tStackLine|
+|  return lineOffset(tStackLine,gREVObjectTree)|
+|end oxtStackOffset|
+replace:
+|function revGetOwnerReference pCard|
+|   local tStack|
+|   put revTargetStack(pCard) into tStack|
+|   if the editbackground of stack tStack then|
+|      return the long id of stack tStack|
+|   else|
+|      return pCard|
+|   end if|
+|end revGetOwnerReference|
+with:
+|function oxtGetOwnerReference pCard|
+|   local tStack|
+|   put oxtTargetStack(pCard) into tStack|
+|   if the editbackground of stack tStack then|
+|      return the long id of stack tStack|
+|   else|
+|      return pCard|
+|   end if|
+|end oxtGetOwnerReference|
+replace:
+|function revControlList pCard, pUseCache|
+|   local tStack|
+|   put revTargetStack(pCard) into tStack|
+|   |
+|   # OK-2010-04-19: Bug 8734 - If we're in edit group mode, there is a temporary card created on the stack|
+|   # which appears to be given the same id and name as the current card. This means we can't easily list its|
+|   # controls. Luckily however, we can list the controls of the stack instead and get the same result. There seem|
+|   # to be numerous other problems with edit group mode and the application browser...|
+|   local tObject|
+|   put revGetOwnerReference(pCard) into tObject|
+|   |
+|   local tNumControls|
+|   put the num of controls in tObject into tNumControls|
+|   |
+|   -- its done already, save performance|
+|   if the number of lines in lControlCache[pCard] is tNumControls and pUseCache|
+|   then return lControlCache[pCard]|
+|   |
+|   local tHCAddressing|
+|   put the hcAddressing of stack tStack into tHCAddressing|
+|   set the hcAddressing of stack tStack to false|
+|   |
+|   local tControls, tName, tScriptLines, tSGCGroup, tSGCGroupChar|
+|   put empty into tControls|
+|   put false into tSGCGroup|
+|   put 1 into tSGCGroupChar|
+|   repeat with i = 1 to tNumControls|
+|      put the short name of control i of tObject into tName|
+|      replace comma with kComma in tName|
+|      try|
+|         put the num of lines in the script of control i of tObject into tScriptLines|
+|      catch tError|
+|         put "unknown" into tScriptLines|
+|      end try|
+|      |
+|      local tGroupExp|
+|      put word 2 to -1 of the long id of control i of tObject into tGroupExp|
+|      |
+|      local tIndentedName|
+|      put tName into tIndentedName|
+|      |
+|      local tGroupNestCount|
+|      put 0 into tGroupNestCount|
+|      repeat for each word w in tGroupExp|
+|         if w is "group" then put space&&space before tIndentedName|
+|      end repeat|
+|      |
+|      if char tSGCGroupChar of tIndentedName is not space then|
+|         put false into tSGCGroup|
+|      end if|
+|      |
+|      if not tSGCGroup then|
+|         put word 1 of the name of control i of tObject, the visible of control i of tObject, \|
+|                not the cantSelect of control i of tObject, the layer of control i of tObject, \|
+|                tName, the id of control i of tObject, tScriptLines, \|
+|                "#####REVID=", the id of control i of tObject, \|
+|                "=#####REVID", tIndentedName & return after tControls|
+|      end if|
+|      |
+|      # MW-2011-05-24: [[ Bug 9527 ]] Integrate fix from TKD|
+|      ## only perform check if tSGCGroup is false. Once selectedGroupedControls|
+|      ## is turned of it stays off for all controls nested within the group.|
+|      if not tSGCGroup and word 1 of the name of control i of tObject is "group" and the selectGroupedControls of control i of tObject is false then|
+|         put true into tSGCGroup|
+|         repeat with x = 1 to the number of chars in tIndentedName|
+|            if char x of tIndentedName is not space then exit repeat|
+|         end repeat|
+|         put x into tSGCGroupChar|
+|      end if|
+|      |
+|   end repeat|
+|   |
+|   delete last char of tControls|
+|   set the hcAddressing of stack tStack to tHCAddressing|
+|   |
+|   local tTabNum|
+|   put the cHilitedButton["controls"] of stack "revPreferences" into tTabNum|
+|   if tTabNum is 7 or (item tTabNum of tControls is a number and tTabNum is not 5)|
+|   then sort lines of tControls numeric by item tTabNum of each|
+|   else sort lines of tControls text by item tTabNum of each|
+|   |
+|   put tControls into lControlCache[pCard]|
+|   |
+|   return tControls|
+|end revControlList|
+with:
+|function oxtControlList pCard, pUseCache|
+|   local tStack|
+|   put oxtTargetStack(pCard) into tStack|
+|   |
+|   # OK-2010-04-19: Bug 8734 - If we're in edit group mode, there is a temporary card created on the stack|
+|   # which appears to be given the same id and name as the current card. This means we can't easily list its|
+|   # controls. Luckily however, we can list the controls of the stack instead and get the same result. There seem|
+|   # to be numerous other problems with edit group mode and the application browser...|
+|   local tObject|
+|   put oxtGetOwnerReference(pCard) into tObject|
+|   |
+|   local tNumControls|
+|   put the num of controls in tObject into tNumControls|
+|   |
+|   -- its done already, save performance|
+|   if the number of lines in lControlCache[pCard] is tNumControls and pUseCache|
+|   then return lControlCache[pCard]|
+|   |
+|   local tHCAddressing|
+|   put the hcAddressing of stack tStack into tHCAddressing|
+|   set the hcAddressing of stack tStack to false|
+|   |
+|   local tControls, tName, tScriptLines, tSGCGroup, tSGCGroupChar|
+|   put empty into tControls|
+|   put false into tSGCGroup|
+|   put 1 into tSGCGroupChar|
+|   repeat with i = 1 to tNumControls|
+|      put the short name of control i of tObject into tName|
+|      replace comma with kComma in tName|
+|      try|
+|         put the num of lines in the script of control i of tObject into tScriptLines|
+|      catch tError|
+|         put "unknown" into tScriptLines|
+|      end try|
+|      |
+|      local tGroupExp|
+|      put word 2 to -1 of the long id of control i of tObject into tGroupExp|
+|      |
+|      local tIndentedName|
+|      put tName into tIndentedName|
+|      |
+|      local tGroupNestCount|
+|      put 0 into tGroupNestCount|
+|      repeat for each word w in tGroupExp|
+|         if w is "group" then put space&&space before tIndentedName|
+|      end repeat|
+|      |
+|      if char tSGCGroupChar of tIndentedName is not space then|
+|         put false into tSGCGroup|
+|      end if|
+|      |
+|      if not tSGCGroup then|
+|         put word 1 of the name of control i of tObject, the visible of control i of tObject, \|
+|                not the cantSelect of control i of tObject, the layer of control i of tObject, \|
+|                tName, the id of control i of tObject, tScriptLines, \|
+|                "#####REVID=", the id of control i of tObject, \|
+|                "=#####REVID", tIndentedName & return after tControls|
+|      end if|
+|      |
+|      # MW-2011-05-24: [[ Bug 9527 ]] Integrate fix from TKD|
+|      ## only perform check if tSGCGroup is false. Once selectedGroupedControls|
+|      ## is turned of it stays off for all controls nested within the group.|
+|      if not tSGCGroup and word 1 of the name of control i of tObject is "group" and the selectGroupedControls of control i of tObject is false then|
+|         put true into tSGCGroup|
+|         repeat with x = 1 to the number of chars in tIndentedName|
+|            if char x of tIndentedName is not space then exit repeat|
+|         end repeat|
+|         put x into tSGCGroupChar|
+|      end if|
+|      |
+|   end repeat|
+|   |
+|   delete last char of tControls|
+|   set the hcAddressing of stack tStack to tHCAddressing|
+|   |
+|   local tTabNum|
+|   put the cHilitedButton["controls"] of stack "revPreferences" into tTabNum|
+|   if tTabNum is 7 or (item tTabNum of tControls is a number and tTabNum is not 5)|
+|   then sort lines of tControls numeric by item tTabNum of each|
+|   else sort lines of tControls text by item tTabNum of each|
+|   |
+|   put tControls into lControlCache[pCard]|
+|   |
+|   return tControls|
+|end oxtControlList|
+replace:
+|on revClearControlCache pTarget|
+|  set the wholeMatches to true|
+|  |
+|  local tOffset|
+|  put wordOffset("card", pTarget) into tOffset|
+|  |
+|  local tID|
+|  put word (tOffset + 2) of pTarget into tID|
+|  if there is a card id tID then -- km patched this|
+|    local tCard|
+|    put the long id of card id tID of stack revTargetStack(pTarget) into tCard|
+|    put empty into lControlCache[tCard]  |
+|  end if|
+|end revClearControlCache|
+with:
+|on oxtClearControlCache pTarget|
+|  set the wholeMatches to true|
+|  |
+|  local tOffset|
+|  put wordOffset("card", pTarget) into tOffset|
+|  |
+|  local tID|
+|  put word (tOffset + 2) of pTarget into tID|
+|  if there is a card id tID then -- km patched this|
+|    local tCard|
+|    put the long id of card id tID of stack oxtTargetStack(pTarget) into tCard|
+|    put empty into lControlCache[tCard]  |
+|  end if|
+|end oxtClearControlCache|
+replace:
+|on revSetControlCache pControls, pCard|
+|  put pControls into lControlCache[pCard]|
+|end revSetControlCache|
+with:
+|on oxtSetControlCache pControls, pCard|
+|  put pControls into lControlCache[pCard]|
+|end oxtSetControlCache|
+replace:
+|function revControlsHtml pControls|
+|  --generate html with embedded icons for speed|
+|  local tControlsHtml|
+|  put empty into tControlsHtml|
+|  |
+|  local tControlTabs|
+|  put the cControlTabs of stack "revPreferences" into tControlTabs|
+|  if item 1 of tControlTabs is 1 then delete item 1 of tControlTabs|
+|  |
+|  local tTickIcon|
+|  put the cTickIcon of this stack into tTickIcon|
+|  |
+|  local tUnTickIcon|
+|  put the cUnTickIcon of this stack into tUnTickIcon|
+|  |
+|  local tLayerOffset|
+|  put itemOffset("Layer", kControlTabs) into tLayerOffset|
+|  |
+|  local tControlOffset|
+|  put itemOffset("Control", kControlTabs) into tControlOffset|
+|  |
+|  local tVisibleOffset|
+|  put itemOffset("Visible", kControlTabs) into tVisibleOffset|
+|  |
+|  local tSelectableOffset|
+|  put itemOffset("Selectable", kControlTabs) into tSelectableOffset|
+|  |
+|  local tScriptLinesOffset|
+|  put itemOffset("Script Lines", kControlTabs) into tScriptLinesOffset|
+|  repeat for each line l in pControls|
+|    |
+|    local tIconProp|
+|    put "c"&item 1 of l&"Icon" into tIconProp|
+|    |
+|    local tIcon|
+|    put the tIconProp of this stack into tIcon|
+|    put kTag & "p>" & kTag & "img src="&quote&tIcon&quote&">" after tControlsHtml|
+|    repeat for each item i in tControlTabs|
+|      local tItem|
+|      put item i of l into tItem|
+|      switch i|
+|      case tControlOffset|
+|        --indent grouped controls if sorted by layer|
+|        if the cHilitedButton["controls"] of stack "revPreferences" is tLayerOffset|
+|        then put kTab & item 11 of l after tControlsHtml|
+|        else put kTab & tItem after tControlsHtml|
+|        break|
+|      case tVisibleOffset|
+|      case tSelectableOffset|
+|        if tItem then put kTab & kTag & "img src="&quote&tTickIcon&quote&">" after tControlsHtml|
+|        else put kTab & kTag & "img src="&quote&tUnTickIcon&quote&">" after tControlsHtml|
+|        break|
+|      case tScriptLinesOffset|
+|        if tItem is "unknown"|
+|        then put kTab & kTag & "img src="&quote&the cPasswordIcon of this stack &quote&">" after tControlsHtml|
+|        else put kTab & tItem after tControlsHtml|
+|        break|
+|      default|
+|        put kTab & tItem after tControlsHtml|
+|        break|
+|      end switch|
+|    end repeat|
+|    put kTag & "/p>" & return after tControlsHtml|
+|  end repeat|
+|  delete last char of tControlsHtml|
+|  replace tab with space&space in tControlsHtml|
+|  replace kComma with comma in tControlsHtml|
+|  replace "<" with kLessThan in tControlsHtml--user friendly message, "<" breaks html|
+|  replace kTag with "<" in tControlsHtml|
+|  return tControlsHtml|
+|end revControlsHtml|
+with:
+|function oxtControlsHtml pControls|
+|  --generate html with embedded icons for speed|
+|  local tControlsHtml|
+|  put empty into tControlsHtml|
+|  |
+|  local tControlTabs|
+|  put the cControlTabs of stack "revPreferences" into tControlTabs|
+|  if item 1 of tControlTabs is 1 then delete item 1 of tControlTabs|
+|  |
+|  local tTickIcon|
+|  put the cTickIcon of this stack into tTickIcon|
+|  |
+|  local tUnTickIcon|
+|  put the cUnTickIcon of this stack into tUnTickIcon|
+|  |
+|  local tLayerOffset|
+|  put itemOffset("Layer", kControlTabs) into tLayerOffset|
+|  |
+|  local tControlOffset|
+|  put itemOffset("Control", kControlTabs) into tControlOffset|
+|  |
+|  local tVisibleOffset|
+|  put itemOffset("Visible", kControlTabs) into tVisibleOffset|
+|  |
+|  local tSelectableOffset|
+|  put itemOffset("Selectable", kControlTabs) into tSelectableOffset|
+|  |
+|  local tScriptLinesOffset|
+|  put itemOffset("Script Lines", kControlTabs) into tScriptLinesOffset|
+|  repeat for each line l in pControls|
+|    |
+|    local tIconProp|
+|    put "c"&item 1 of l&"Icon" into tIconProp|
+|    |
+|    local tIcon|
+|    put the tIconProp of this stack into tIcon|
+|    put kTag & "p>" & kTag & "img src="&quote&tIcon&quote&">" after tControlsHtml|
+|    repeat for each item i in tControlTabs|
+|      local tItem|
+|      put item i of l into tItem|
+|      switch i|
+|      case tControlOffset|
+|        --indent grouped controls if sorted by layer|
+|        if the cHilitedButton["controls"] of stack "revPreferences" is tLayerOffset|
+|        then put kTab & item 11 of l after tControlsHtml|
+|        else put kTab & tItem after tControlsHtml|
+|        break|
+|      case tVisibleOffset|
+|      case tSelectableOffset|
+|        if tItem then put kTab & kTag & "img src="&quote&tTickIcon&quote&">" after tControlsHtml|
+|        else put kTab & kTag & "img src="&quote&tUnTickIcon&quote&">" after tControlsHtml|
+|        break|
+|      case tScriptLinesOffset|
+|        if tItem is "unknown"|
+|        then put kTab & kTag & "img src="&quote&the cPasswordIcon of this stack &quote&">" after tControlsHtml|
+|        else put kTab & tItem after tControlsHtml|
+|        break|
+|      default|
+|        put kTab & tItem after tControlsHtml|
+|        break|
+|      end switch|
+|    end repeat|
+|    put kTag & "/p>" & return after tControlsHtml|
+|  end repeat|
+|  delete last char of tControlsHtml|
+|  replace tab with space&space in tControlsHtml|
+|  replace kComma with comma in tControlsHtml|
+|  replace "<" with kLessThan in tControlsHtml--user friendly message, "<" breaks html|
+|  replace kTag with "<" in tControlsHtml|
+|  return tControlsHtml|
+|end oxtControlsHtml|
+replace:
+|function revControlLine pID, pControls|
+|  local tLine|
+|  put "#####REVID=", pID, "=#####REVID" into tLine|
+|  return lineOffset(tLine, pControls)|
+|end revControlLine|
+with:
+|function oxtControlLine pID, pControls|
+|  local tLine|
+|  put "#####REVID=", pID, "=#####REVID" into tLine|
+|  return lineOffset(tLine, pControls)|
+|end oxtControlLine|
+replace:
+|function revInIcon|
+|  return lInIcon|
+|end revInIcon|
+with:
+|function oxtInIcon|
+|  return lInIcon|
+|end oxtInIcon|
+replace:
+|function revOutIcon|
+|  return lOutIcon|
+|end revOutIcon|
+with:
+|function oxtOutIcon|
+|  return lOutIcon|
+|end oxtOutIcon|
+replace:
+|function revTabStops pTabs, pGroup|
+|  local tLeft|
+|  put the left of pGroup into tLeft|
+|  |
+|  local tTabStops|
+|  put empty into tTabStops|
+|  repeat for each line l in pTabs|
+|    put the right of button l of pGroup - tLeft - 2 + the hScroll of pGroup & comma after tTabStops|
+|  end repeat|
+|  delete last char of tTabStops|
+|  return tTabStops|
+|end revTabStops|
+with:
+|function oxtTabStops pTabs, pGroup|
+|  local tLeft|
+|  put the left of pGroup into tLeft|
+|  |
+|  local tTabStops|
+|  put empty into tTabStops|
+|  repeat for each line l in pTabs|
+|    put the right of button l of pGroup - tLeft - 2 + the hScroll of pGroup & comma after tTabStops|
+|  end repeat|
+|  delete last char of tTabStops|
+|  return tTabStops|
+|end oxtTabStops|
+replace:
+|function revColWidth pHtml, pColumnNo|
+|  replace kTab with tab in pHtml|
+|  set the itemDel to tab|
+|  repeat for each line l in pHtml|
+|    local tColumn|
+|    put "<p>"&item pColumnNo of l &"</p>" & return after tColumn|
+|  end repeat|
+|  set the htmlText of field "measure width" to tColumn|
+|  return the formattedWidth of field "measure width" + 2|
+|end revColWidth|
+with:
+|function oxtColWidth pHtml, pColumnNo|
+|  replace kTab with tab in pHtml|
+|  set the itemDel to tab|
+|  repeat for each line l in pHtml|
+|    local tColumn|
+|    put "<p>"&item pColumnNo of l &"</p>" & return after tColumn|
+|  end repeat|
+|  set the htmlText of field "measure width" to tColumn|
+|  return the formattedWidth of field "measure width" + 2|
+|end oxtColWidth|
+replace:
+|on revMainStackChanged pStack|
+|  global gREVObjectTree|
+|  local tName|
+|  put the short name of pStack into tName|
+|  |
+|  local tStackMatch|
+|  put tName,"stack,expanded" into tStackMatch|
+|  |
+|  local tStartLine|
+|  put lineOffset(tStackMatch,gREVObjectTree) into tStartLine|
+|  if tStartLine is 0 then exit revMainStackChanged|
+|  |
+|  local tEndLine|
+|  put lineOffset((comma&"stack,expanded"),gREVObjectTree,tStartLine) + tStartLine - 1 into tEndLine|
+|  if tEndLine < tStartLine then put the num of lines in gREVObjectTree into tEndLine|
+|  |
+|  local tMain|
+|  put the mainStack of stack tName into tMain|
+|  |
+|  local tStackLines|
+|  put line tStartLine to tEndLine of gREVObjectTree into tStackLines|
+|  delete line tStartLine to tEndLine of gREVObjectTree      |
+|  if tMain is tName then|
+|    put lMainStackIcon into item 5 of line 1 of tStackLines|
+|    put empty into item 4 of line 1 of tStackLines|
+|    put return & tStackLines after gREVObjectTree|
+|  else|
+|    put lSubstackIcon into item 5 of line 1 of tStackLines|
+|    put space & space into item 4 of line 1 of tStackLines|
+|    put tMain,"stack,expanded" into tStackMatch|
+|    |
+|    local tMainLine|
+|    put lineOffset(tStackMatch,gREVObjectTree) into tMainLine|
+|    if tMainLine is 0 then exit revMainStackChanged|
+|    |
+|    local tListBelow|
+|    put line (tMainLine + 1) to -1 of gREVObjectTree into tListBelow|
+|    |
+|    local tCount|
+|    put (tMainLine + 1) into tCount|
+|    |
+|    local tFoundEnd|
+|    put false into tFoundEnd|
+|    repeat for each line l in tListBelow|
+|      add 1 to tCount|
+|      if item 5 of l is lMainStackIcon then |
+|        put true into tFoundEnd|
+|        exit repeat|
+|      end if|
+|    end repeat|
+|    if tFoundEnd then|
+|      subtract 1 from tCount|
+|      put tStackLines & return before line tCount of gREVObjectTree|
+|    else|
+|      put return & tStackLines after gREVObjectTree|
+|    end if|
+|  end if|
+|  lock screen|
+|  |
+|  local tLineID|
+|  put revSelLineID() into tLineID|
+|  revUpdateTree revTreeHtml(gREVObjectTree), tLineID|
+|  unlock screen|
+|end revMainStackChanged|
+with:
+|on oxtMainStackChanged pStack|
+|  global gREVObjectTree|
+|  local tName|
+|  put the short name of pStack into tName|
+|  |
+|  local tStackMatch|
+|  put tName,"stack,expanded" into tStackMatch|
+|  |
+|  local tStartLine|
+|  put lineOffset(tStackMatch,gREVObjectTree) into tStartLine|
+|  if tStartLine is 0 then exit oxtMainStackChanged|
+|  |
+|  local tEndLine|
+|  put lineOffset((comma&"stack,expanded"),gREVObjectTree,tStartLine) + tStartLine - 1 into tEndLine|
+|  if tEndLine < tStartLine then put the num of lines in gREVObjectTree into tEndLine|
+|  |
+|  local tMain|
+|  put the mainStack of stack tName into tMain|
+|  |
+|  local tStackLines|
+|  put line tStartLine to tEndLine of gREVObjectTree into tStackLines|
+|  delete line tStartLine to tEndLine of gREVObjectTree      |
+|  if tMain is tName then|
+|    put lMainStackIcon into item 5 of line 1 of tStackLines|
+|    put empty into item 4 of line 1 of tStackLines|
+|    put return & tStackLines after gREVObjectTree|
+|  else|
+|    put lSubstackIcon into item 5 of line 1 of tStackLines|
+|    put space & space into item 4 of line 1 of tStackLines|
+|    put tMain,"stack,expanded" into tStackMatch|
+|    |
+|    local tMainLine|
+|    put lineOffset(tStackMatch,gREVObjectTree) into tMainLine|
+|    if tMainLine is 0 then exit oxtMainStackChanged|
+|    |
+|    local tListBelow|
+|    put line (tMainLine + 1) to -1 of gREVObjectTree into tListBelow|
+|    |
+|    local tCount|
+|    put (tMainLine + 1) into tCount|
+|    |
+|    local tFoundEnd|
+|    put false into tFoundEnd|
+|    repeat for each line l in tListBelow|
+|      add 1 to tCount|
+|      if item 5 of l is lMainStackIcon then |
+|        put true into tFoundEnd|
+|        exit repeat|
+|      end if|
+|    end repeat|
+|    if tFoundEnd then|
+|      subtract 1 from tCount|
+|      put tStackLines & return before line tCount of gREVObjectTree|
+|    else|
+|      put return & tStackLines after gREVObjectTree|
+|    end if|
+|  end if|
+|  lock screen|
+|  |
+|  local tLineID|
+|  put oxtSelLineID() into tLineID|
+|  oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID|
+|  unlock screen|
+|end oxtMainStackChanged|
+replace:
+|  local tLineID|
+|  put revSelLineID() into tLineID|
+|  switch tType|
+with:
+|  local tLineID|
+|  put oxtSelLineID() into tLineID|
+|  switch tType|
+replace:
+|    lock screen|
+|    revUpdateTree revTreeHtml(gREVObjectTree), tLineID|
+with:
+|    lock screen|
+|    oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID|
+replace:
+|    put revTreeHtml(line tOffset of gREVObjectTree) into tNewHtml|
+with:
+|    put oxtTreeHtml(line tOffset of gREVObjectTree) into tNewHtml|
+replace:
+|    lock screen|
+|    revUpdateTree tHtml, tLineID|
+with:
+|    lock screen|
+|    oxtUpdateTree tHtml, tLineID|
+replace:
+|    if revTargetStack(pObject) is gREVStackName and the short name of this card is "Cards and Controls" then|
+with:
+|    if oxtTargetStack(pObject) is gREVStackName and the short name of this card is "Cards and Controls" then|
+replace:
+|      put revControlLine(tID, gREVControls) into tLine|
+with:
+|      put oxtControlLine(tID, gREVControls) into tLine|
+replace:
+|        revUpdateControlsField true|
+with:
+|        oxtUpdateControlsField true|
+replace:
+|      if revTargetStack(pObject) is gREVStackName then|
+with:
+|      if oxtTargetStack(pObject) is gREVStackName then|
+replace:
+|          send "revRefreshAudio true" to this card of me|
+with:
+|          send "oxtRefreshAudio true" to this card of me|
+replace:
+|          send "revRefreshVideo true" to this card of me|
+with:
+|          send "oxtRefreshvideo true" to this card of me|
+replace:
+|on revNewStack pStack|
+|  global gREVObjectTree, gREVShowStacks|
+|  if not lInitialised then exit revNewStack|
+|  if not gREVShowStacks then put revFilterStacksList(pStack) into pStack|
+|  if pStack is empty then exit revNewStack|
+|  local tStack2|
+|  put pStack into tStack2|
+|  replace comma with kComma in tStack2|
+|  |
+|  local tStackMatch|
+|  put tStack2,"stack,expanded" into tStackMatch|
+|  if tStackMatch is in gREVObjectTree then exit revNewStack|
+|  |
+|  local tHtml|
+|  put the htmlText of field "Cards" into tHtml|
+|  |
+|  local tStacksHtml|
+|  put revStackLine(pStack) into tStacksHtml|
+|  |
+|  local tStackSubstacks|
+|  put the substacks of stack pStack into tStackSubstacks|
+|  sort lines of tStackSubstacks|
+|  repeat for each line l in tStackSubstacks|
+|    put return & revStackLine(l) after tStacksHtml|
+|  end repeat|
+|  if gREVObjectTree is empty then |
+|    put tStacksHtml into gREVObjectTree|
+|    put revTreeHtml(gREVObjectTree) into tHtml|
+|  else|
+|    put return & tStacksHtml after gREVObjectTree|
+|    put return & revTreeHtml(tStacksHtml) after tHtml|
+|  end if|
+|   |
+|  lock screen|
+|  local tLineID|
+|  put revSelLineID() into tLineID|
+|  revUpdateTree tHtml, tLineID|
+|  unlock screen|
+|end revNewStack|
+with:
+|on oxtNewStack pStack|
+|  global gREVObjectTree, gREVShowStacks|
+|  if not lInitialised then exit oxtNewStack|
+|  if not gREVShowStacks then put oxtFilterStacksList(pStack) into pStack|
+|  if pStack is empty then exit oxtNewStack|
+|  local tStack2|
+|  put pStack into tStack2|
+|  replace comma with kComma in tStack2|
+|  |
+|  local tStackMatch|
+|  put tStack2,"stack,expanded" into tStackMatch|
+|  if tStackMatch is in gREVObjectTree then exit oxtNewStack|
+|  |
+|  local tHtml|
+|  put the htmlText of field "Cards" into tHtml|
+|  |
+|  local tStacksHtml|
+|  put oxtStackLine(pStack) into tStacksHtml|
+|  |
+|  local tStackSubstacks|
+|  put the substacks of stack pStack into tStackSubstacks|
+|  sort lines of tStackSubstacks|
+|  repeat for each line l in tStackSubstacks|
+|    put return & oxtStackLine(l) after tStacksHtml|
+|  end repeat|
+|  if gREVObjectTree is empty then |
+|    put tStacksHtml into gREVObjectTree|
+|    put oxtTreeHtml(gREVObjectTree) into tHtml|
+|  else|
+|    put return & tStacksHtml after gREVObjectTree|
+|    put return & oxtTreeHtml(tStacksHtml) after tHtml|
+|  end if|
+|   |
+|  lock screen|
+|  local tLineID|
+|  put oxtSelLineID() into tLineID|
+|  oxtUpdateTree tHtml, tLineID|
+|  unlock screen|
+|end oxtNewStack|
+replace:
+|on revAODeleteStack pStack, pStacks|
+|  global gREVObjectTree, gREVStackName|
+|  local tStack|
+|  put pStack into tStack|
+|  replace comma with kComma in tStack|
+|  |
+|  local tStackMatch|
+|  put tStack,"stack,expanded" into tStackMatch|
+|  |
+|  local tStartLine|
+|  put lineOffset(tStackMatch,gREVObjectTree) into tStartLine|
+|  if tStartLine is 0 then exit revAODeleteStack|
+|  |
+|  local tNotEnd|
+|  put false into tNotEnd|
+|  |
+|  local tNumLines|
+|  put the num of lines in gREVObjectTree into tNumLines|
+|   |
+|  replace comma with kComma in pStacks|
+|  repeat with i = tStartLine to tNumLines|
+|    local tLineStack|
+|    put item 1 of line i of gREVObjectTree into tLineStack|
+|    if tLineStack is not among the lines of pStacks then|
+|      put true into tNotEnd|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  |
+|  if tNotEnd then delete line tStartLine to (i-1) of gREVObjectTree|
+|  else delete line tStartLine to tNumLines of gREVObjectTree |
+|  |
+|  lock screen|
+|  local tLineID|
+|  put revSelLineID() into tLineID|
+|  revUpdateTree revTreeHtml(gREVObjectTree), tLineID|
+|  if pStack is gREVStackName then set the currentCard of this stack to "blank"|
+|  unlock screen|
+|end revAODeleteStack|
+with:
+|on oxtAODeleteStack pStack, pStacks|
+|  global gREVObjectTree, gREVStackName|
+|  local tStack|
+|  put pStack into tStack|
+|  replace comma with kComma in tStack|
+|  |
+|  local tStackMatch|
+|  put tStack,"stack,expanded" into tStackMatch|
+|  |
+|  local tStartLine|
+|  put lineOffset(tStackMatch,gREVObjectTree) into tStartLine|
+|  if tStartLine is 0 then exit oxtAODeleteStack|
+|  |
+|  local tNotEnd|
+|  put false into tNotEnd|
+|  |
+|  local tNumLines|
+|  put the num of lines in gREVObjectTree into tNumLines|
+|   |
+|  replace comma with kComma in pStacks|
+|  repeat with i = tStartLine to tNumLines|
+|    local tLineStack|
+|    put item 1 of line i of gREVObjectTree into tLineStack|
+|    if tLineStack is not among the lines of pStacks then|
+|      put true into tNotEnd|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  |
+|  if tNotEnd then delete line tStartLine to (i-1) of gREVObjectTree|
+|  else delete line tStartLine to tNumLines of gREVObjectTree |
+|  |
+|  lock screen|
+|  local tLineID|
+|  put oxtSelLineID() into tLineID|
+|  oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID|
+|  if pStack is gREVStackName then set the currentCard of this stack to "blank"|
+|  unlock screen|
+|end oxtAODeleteStack|
+replace:
+|on revUpdateCards pStack|
+|  global gREVObjectTree, gREVShowStacks|
+|  if not gREVShowStacks then put revFilterStacksList(pStack) into pStack|
+|  if pStack is empty then exit revUpdateCards|
+|  |
+|  local tStackMatch|
+|  put pStack,"stack,expanded true" into tStackMatch|
+|  |
+|  local tLine|
+|  put lineOffset(tStackMatch,gREVObjectTree) into tLine|
+|  if tLine is 0 then exit revUpdateCards|
+|  |
+|  switch|
+|  case the cShowAudioClips of stack "revPreferences"|
+|    local tMatch|
+|    put ",audioclip,expanded false," into tMatch|
+|    break|
+|  case the cShowVideoClips of stack "revPreferences"|
+|    put ",videoclip,expanded false," into tMatch|
+|    break|
+|  default|
+|    put ",stack,expanded" into tMatch|
+|    break|
+|  end switch|
+|   |
+|  local tLineID|
+|  put revSelLineID() into tLineID|
+|  |
+|  local tMatchLine|
+|  put lineOffset(tMatch,gREVObjectTree,tLine) into tMatchLine|
+|  |
+|  local tEndCardLine|
+|  if tMatchLine = 0 then|
+|    put the num of lines in gREVObjectTree into tEndCardLine|
+|  else |
+|    put tMatchLine + tLine - 1 into tEndCardLine|
+|  end if|
+|  |
+|  local tCardList|
+|  put revCardList(the cardIDs of stack pStack,pStack) into tCardList|
+|  |
+|  local tHtml|
+|  put the htmlText of field "Cards" into tHtml|
+|  put tCardList into line (tLine + 1) to tEndCardLine of gREVObjectTree|
+|  put revTreeHtml(tCardList) into line (tLine + 1) to tEndCardLine of tHtml|
+|  lock screen|
+|  revUpdateTree tHtml, tLineID|
+|  if lineOffset(tLineID,gREVObjectTree) = 0|
+|  then set the currentCard of this stack to "Blank"|
+|  unlock screen|
+|end revUpdateCards|
+with:
+|on oxtUpdateCards pStack|
+|  global gREVObjectTree, gREVShowStacks|
+|  if not gREVShowStacks then put oxtFilterStacksList(pStack) into pStack|
+|  if pStack is empty then exit oxtUpdateCards|
+|  |
+|  local tStackMatch|
+|  put pStack,"stack,expanded true" into tStackMatch|
+|  |
+|  local tLine|
+|  put lineOffset(tStackMatch,gREVObjectTree) into tLine|
+|  if tLine is 0 then exit oxtUpdateCards|
+|  |
+|  switch|
+|  case the cShowAudioClips of stack "revPreferences"|
+|    local tMatch|
+|    put ",audioclip,expanded false," into tMatch|
+|    break|
+|  case the cShowVideoClips of stack "revPreferences"|
+|    put ",videoclip,expanded false," into tMatch|
+|    break|
+|  default|
+|    put ",stack,expanded" into tMatch|
+|    break|
+|  end switch|
+|   |
+|  local tLineID|
+|  put oxtSelLineID() into tLineID|
+|  |
+|  local tMatchLine|
+|  put lineOffset(tMatch,gREVObjectTree,tLine) into tMatchLine|
+|  |
+|  local tEndCardLine|
+|  if tMatchLine = 0 then|
+|    put the num of lines in gREVObjectTree into tEndCardLine|
+|  else |
+|    put tMatchLine + tLine - 1 into tEndCardLine|
+|  end if|
+|  |
+|  local tCardList|
+|  put oxtCardList(the cardIDs of stack pStack,pStack) into tCardList|
+|  |
+|  local tHtml|
+|  put the htmlText of field "Cards" into tHtml|
+|  put tCardList into line (tLine + 1) to tEndCardLine of gREVObjectTree|
+|  put oxtTreeHtml(tCardList) into line (tLine + 1) to tEndCardLine of tHtml|
+|  lock screen|
+|  oxtUpdateTree tHtml, tLineID|
+|  if lineOffset(tLineID,gREVObjectTree) = 0|
+|  then set the currentCard of this stack to "Blank"|
+|  unlock screen|
+|end oxtUpdateCards|
+replace:
+|on revUpdatePalette|
+|  global gREVStackName, gREVControls|
+|  if the short name of this card is not "Cards and Controls" then exit revUpdatePalette|
+|  lock screen|
+|  |
+|  local tTargetStack|
+|  put revTargetStack(line 1 of (the selobj)) into tTargetStack|
+|  |
+|  local tHCAddressing|
+|  put the hcAddressing of stack tTargetStack into tHCAddressing|
+|  set the hcAddressing of stack tTargetStack to false|
+|  |
+|  local tSelobj|
+|  put the selobj into tSelobj|
+|  switch|
+|  case tSelobj is empty|
+|  case word 1 of tSelobj is among the items of "stack,audioClip,videoClip,the"|
+|  case gREVStackName is not tTargetStack|
+|  case word 1 of tSelobj is "card"|
+|    revHiliteControlLine|
+|    put (the num of lines in gREVControls) && "Controls" into field "Control Info"|
+|    break|
+|  default|
+|    local tHilitedLines|
+|    put empty into tHilitedLines|
+|    repeat for each line l in tSelobj|
+|      put revControlLine(word 3 of l, gREVControls) & comma after tHilitedLines|
+|    end repeat|
+|    delete last char of tHilitedLines|
+|    revHiliteControlLine tHilitedLines|
+|    put (the num of lines in gREVControls) && "Controls (" & (the num of items in the hilitedLines of field "Controls") && "selected)" into field "Control Info"|
+|    break|
+|  end switch|
+|  set the hcAddressing of stack tTargetStack to tHCAddressing|
+|  unlock screen|
+|end revUpdatePalette|
+with:
+|on oxtUpdatePalette|
+|  global gREVStackName, gREVControls|
+|  if the short name of this card is not "Cards and Controls" then exit oxtUpdatePalette|
+|  lock screen|
+|  |
+|  local tTargetStack|
+|  put oxtTargetStack(line 1 of (the selobj)) into tTargetStack|
+|  |
+|  local tHCAddressing|
+|  put the hcAddressing of stack tTargetStack into tHCAddressing|
+|  set the hcAddressing of stack tTargetStack to false|
+|  |
+|  local tSelobj|
+|  put the selobj into tSelobj|
+|  switch|
+|  case tSelobj is empty|
+|  case word 1 of tSelobj is among the items of "stack,audioClip,videoClip,the"|
+|  case gREVStackName is not tTargetStack|
+|  case word 1 of tSelobj is "card"|
+|    oxtHiliteControlLine|
+|    put (the num of lines in gREVControls) && "Controls" into field "Control Info"|
+|    break|
+|  default|
+|    local tHilitedLines|
+|    put empty into tHilitedLines|
+|    repeat for each line l in tSelobj|
+|      put oxtControlLine(word 3 of l, gREVControls) & comma after tHilitedLines|
+|    end repeat|
+|    delete last char of tHilitedLines|
+|    oxtHiliteControlLine tHilitedLines|
+|    put (the num of lines in gREVControls) && "Controls (" & (the num of items in the hilitedLines of field "Controls") && "selected)" into field "Control Info"|
+|    break|
+|  end switch|
+|  set the hcAddressing of stack tTargetStack to tHCAddressing|
+|  unlock screen|
+|end oxtUpdatePalette|
+replace:
+|on revHiliteControlLine pLines|
+|  local tPrevHilitedLines|
+|  put the cPrevHilitedLines of field "Controls" into tPrevHilitedLines|
+|  if tPrevHilitedLines is not 0 then|
+|    repeat for each item i in tPrevHilitedLines|
+|      set the textColor of line i of field "Controls" to empty|
+|    end repeat|
+|  end if|
+|  set the hilitedLines of field "Controls" to pLines|
+|  set the cPrevHilitedLines of field "Controls" to pLines|
+|  if the cSuspended of this stack then|
+|    repeat for each item i in pLines|
+|      set the textColor of line i of field "Controls" to "black"|
+|    end repeat|
+|  end if|
+|end revHiliteControlLine|
+with:
+|on oxtHiliteControlLine pLines|
+|  local tPrevHilitedLines|
+|  put the cPrevHilitedLines of field "Controls" into tPrevHilitedLines|
+|  if tPrevHilitedLines is not 0 then|
+|    repeat for each item i in tPrevHilitedLines|
+|      set the textColor of line i of field "Controls" to empty|
+|    end repeat|
+|  end if|
+|  set the hilitedLines of field "Controls" to pLines|
+|  set the cPrevHilitedLines of field "Controls" to pLines|
+|  if the cSuspended of this stack then|
+|    repeat for each item i in pLines|
+|      set the textColor of line i of field "Controls" to "black"|
+|    end repeat|
+|  end if|
+|end oxtHiliteControlLine|
+replace:
+|function revCardOpen|
+|  global gREVStackName|
+|  if the mode of stack gREVStackName is not 0 and the cCardID of this stack is the id of this card of stack gREVStackName|
+|  then return true|
+|  else return false|
+|end revCardOpen|
+with:
+|function oxtCardOpen|
+|  global gREVStackName|
+|  if the mode of stack gREVStackName is not 0 and the cCardID of this stack is the id of this card of stack gREVStackName|
+|  then return true|
+|  else return false|
+|end oxtCardOpen|
+replace:
+|on revRetainStacks|
+|  global gREVObjectTree|
+|  local tStackMatch|
+|  put comma & "stack,expanded true" into tStackMatch|
+|  |
+|  local tSkip|
+|  put 0 into tSkip|
+|  put empty into lCurrentStacks|
+|  repeat|
+|    local tLineOffset|
+|    put lineOffset(tStackMatch,gREVObjectTree,tSkip) into tLineOffset|
+|    if tLineOffset = 0 then exit repeat|
+|    add tLineOffset to tSkip|
+|    put item 1 of line tSkip of gREVObjectTree & return after lCurrentStacks|
+|  end repeat|
+|  delete last char of lCurrentStacks|
+|  replace kComma with comma in lCurrentStacks|
+|end revRetainStacks|
+with:
+|on oxtRetainStacks|
+|  global gREVObjectTree|
+|  local tStackMatch|
+|  put comma & "stack,expanded true" into tStackMatch|
+|  |
+|  local tSkip|
+|  put 0 into tSkip|
+|  put empty into lCurrentStacks|
+|  repeat|
+|    local tLineOffset|
+|    put lineOffset(tStackMatch,gREVObjectTree,tSkip) into tLineOffset|
+|    if tLineOffset = 0 then exit repeat|
+|    add tLineOffset to tSkip|
+|    put item 1 of line tSkip of gREVObjectTree & return after lCurrentStacks|
+|  end repeat|
+|  delete last char of lCurrentStacks|
+|  replace kComma with comma in lCurrentStacks|
+|end oxtRetainStacks|
+replace:
+|function revSelLineID|
+|  global gREVObjectTree|
+|  #returns unique string for selected line in tree view, if there is one|
+|  local tSelLine|
+|  put the cSelLine of field "Cards" of group "Cards" into tSelLine|
+|  if tSelLine is not empty|
+|  then return item 4 to 14 of line tSelLine of gREVObjectTree|
+|  else return empty|
+|end revSelLineID|
+with:
+|function oxtSelLineID|
+|  global gREVObjectTree|
+|  #returns unique string for selected line in tree view, if there is one|
+|  local tSelLine|
+|  put the cSelLine of field "Cards" of group "Cards" into tSelLine|
+|  if tSelLine is not empty|
+|  then return item 4 to 14 of line tSelLine of gREVObjectTree|
+|  else return empty|
+|end oxtSelLineID|
+replace:
+|on revReselectLine pLineID|
+|  global gREVObjectTree|
+|  #reselects line in tree view using ID from revSelLineID()|
+|  |
+|  if pLineID is not empty then|
+|    local tLineOffset|
+|    put lineOffset(pLineID,gREVObjectTree) into tLineOffset|
+|    if tLineOffset is not 0 then revSelectLine tLineOffset|
+|  end if|
+|end revReselectLine|
+with:
+|on oxtReselectLine pLineID|
+|  global gREVObjectTree|
+|  #reselects line in tree view using ID from oxtSelLineID()|
+|  |
+|  if pLineID is not empty then|
+|    local tLineOffset|
+|    put lineOffset(pLineID,gREVObjectTree) into tLineOffset|
+|    if tLineOffset is not 0 then oxtSelectLine tLineOffset|
+|  end if|
+|end oxtReselectLine|
+replace:
+|on revSelectLine pLine|
+|  local tLine|
+|  put the cSelLine of field "Cards" of group "Cards" into tLine|
+|  set the itemDel to tab|
+|  if tLine is not empty then|
+|    set the backColor of word 1 to -1 of item 1 of line tLine of field "Cards" of group "Cards" to empty|
+|    set the textColor of word 1 to -1 of item 1 of line tLine of field "Cards" of group "Cards" to empty|
+|  end if|
+|  set the backColor of word 1 to -1 of item 1 of line pLine of field "Cards" of group "Cards" to the hiliteColor|
+|  if the platform is not "MacOS" |
+|  then set the textColor of word 1 to -1 of item 1 of line pLine of field "Cards" of group "Cards" to "white"|
+|  set the cSelLine of field "Cards" of group "Cards" to pLine|
+|end revSelectLine|
+with:
+|on oxtSelectLine pLine|
+|  local tLine|
+|  put the cSelLine of field "Cards" of group "Cards" into tLine|
+|  set the itemDel to tab|
+|  if tLine is not empty then|
+|    set the backColor of word 1 to -1 of item 1 of line tLine of field "Cards" of group "Cards" to empty|
+|    set the textColor of word 1 to -1 of item 1 of line tLine of field "Cards" of group "Cards" to empty|
+|  end if|
+|  set the backColor of word 1 to -1 of item 1 of line pLine of field "Cards" of group "Cards" to the hiliteColor|
+|  if the platform is not "MacOS" |
+|  then set the textColor of word 1 to -1 of item 1 of line pLine of field "Cards" of group "Cards" to "white"|
+|  set the cSelLine of field "Cards" of group "Cards" to pLine|
+|end oxtSelectLine|
+replace:
+|function revLastTabRight pField|
+|  local tRight|
+|  if the vScrollbar of pField then |
+|    put the right of pField - the scrollbarWidth of pField into tRight|
+|  else |
+|    put the right of pField into tRight|
+|  end if|
+|  |
+|  return max(tRight, the left of pField + the formattedWidth of pField - the hScroll of pField)|
+|end revLastTabRight|
+with:
+|function oxtLastTabRight pField|
+|  local tRight|
+|  if the vScrollbar of pField then |
+|    put the right of pField - the scrollbarWidth of pField into tRight|
+|  else |
+|    put the right of pField into tRight|
+|  end if|
+|  |
+|  return max(tRight, the left of pField + the formattedWidth of pField - the hScroll of pField)|
+|end oxtLastTabRight|
+replace:
+|function revShortCutAction pObjectType|
+|  switch|
+|  case the commandKey is down|
+|    return the cABCommandDoubleClick[pObjectType] of stack "revPreferences"|
+|    break|
+|  case the optionKey is down|
+|    return the cABOptionDoubleClick[pObjectType] of stack "revPreferences"|
+|    break|
+|  default|
+|    return the cABDoubleClick[pObjectType] of stack "revPreferences"|
+|    break|
+|  end switch|
+|end revShortCutAction|
+with:
+|function oxtShortCutAction pObjectType|
+|  switch|
+|  case the commandKey is down|
+|    return the cABCommandDoubleClick[pObjectType] of stack "revPreferences"|
+|    break|
+|  case the optionKey is down|
+|    return the cABOptionDoubleClick[pObjectType] of stack "revPreferences"|
+|    break|
+|  default|
+|    return the cABDoubleClick[pObjectType] of stack "revPreferences"|
+|    break|
+|  end switch|
+|end oxtShortCutAction|
+replace:
+|on revSetBlankLeft|
+|  set the left of field "select a card" of card "blank" to the right of button "Resize" of card "blank"|
+|end revSetBlankLeft|
+with:
+|on oxtSetBlankLeft|
+|  set the left of field "select a card" of card "blank" to the right of button "Resize" of card "blank"|
+|end oxtSetBlankLeft|
+replace:
+|on revSelectInListField pField, pButton|
+|  if the num of words in the text of pField is 0 then|
+|    set the hilitedLines of pField to empty|
+|    exit revSelectInListField|
+|  end if|
+|  |
+|  local tMouseLine|
+|  put revFieldMouseLine(pField) into tMouseLine|
+|  if the commandKey is down then|
+|    local tHilitedLines|
+|    put the hilitedLines of pField into tHilitedLines|
+|    if tMouseLine is among the items of tHilitedLines then |
+|      if pButton is not 3 then|
+|        delete item itemOffset(tMouseLine, tHilitedLines) of tHilitedLines|
+|      end if|
+|    else|
+|      if tHilitedLines is empty|
+|      then put tMouseLine into tHilitedLines|
+|      else put comma&tMouseLine after tHilitedLines|
+|    end if|
+|    set the hilitedLines of pField to tHilitedLines|
+|  else set the hilitedLine of pField to tMouseLine|
+|end revSelectInListField|
+with:
+|on oxtSelectInListField pField, pButton|
+|  if the num of words in the text of pField is 0 then|
+|    set the hilitedLines of pField to empty|
+|    exit oxtSelectInListField|
+|  end if|
+|  |
+|  local tMouseLine|
+|  put oxtFieldMouseLine(pField) into tMouseLine|
+|  if the commandKey is down then|
+|    local tHilitedLines|
+|    put the hilitedLines of pField into tHilitedLines|
+|    if tMouseLine is among the items of tHilitedLines then |
+|      if pButton is not 3 then|
+|        delete item itemOffset(tMouseLine, tHilitedLines) of tHilitedLines|
+|      end if|
+|    else|
+|      if tHilitedLines is empty|
+|      then put tMouseLine into tHilitedLines|
+|      else put comma&tMouseLine after tHilitedLines|
+|    end if|
+|    set the hilitedLines of pField to tHilitedLines|
+|  else set the hilitedLine of pField to tMouseLine|
+|end oxtSelectInListField|
+replace:
+|function revFieldMouseLine pField|
+|  #Required instead of the built-in mouseLine function as the built-in one |
+|  #returns empty when clicking a line in the field when the popup menu is open.|
+|  local tMouseLine|
+|  put 1 + round((the mouseV - the top of pField - the topMargin of pField - 5 + the scroll of pField) / the textHeight of pField) into tMouseLine|
+|  if tMouseLine > the num of lines in the text of pField|
+|  then return empty|
+|  else return tMouseLine|
+|end revFieldMouseLine|
+with:
+|function oxtFieldMouseLine pField|
+|  #Required instead of the built-in mouseLine function as the built-in one |
+|  #returns empty when clicking a line in the field when the popup menu is open.|
+|  local tMouseLine|
+|  put 1 + round((the mouseV - the top of pField - the topMargin of pField - 5 + the scroll of pField) / the textHeight of pField) into tMouseLine|
+|  if tMouseLine > the num of lines in the text of pField|
+|  then return empty|
+|  else return tMouseLine|
+|end oxtFieldMouseLine|
+object: button id 1195 of card id 1002
+replace:
+|         revIDEOpenInspectorForObjects tCard|
+with:
+|         oxtIDEOpenInspectorForObjects tCard|
+object: button id 1196 of card id 1002
+replace:
+|   put revSelControls() into tObjects|
+with:
+|   put oxtSelControls() into tObjects|
+replace:
+|         revIDEOpenInspectorForObjects tObjects|
+with:
+|         oxtIDEOpenInspectorForObjects tObjects|
+replace:
+|         revRefreshControls true, false|
+with:
+|         oxtRefreshControls true, false|
+object: button id 1197 of card id 1002
+replace:
+|  lock screen|
+|  put revSelLineID() into tLineID|
+with:
+|  lock screen|
+|  put oxtSelLineID() into tLineID|
+replace:
+|  end if|
+|  revUpdateTree revTreeHtml(gREVObjectTree), tLineID|
+with:
+|  end if|
+|  oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID|
+replace:
+|      revLastTabRight(the long id of fld "Cards" of grp "Cards"), the bottom of btn tTab of grp "Card Tabs"|
+with:
+|      oxtLastTabRight(the long id of fld "Cards" of grp "Cards"), the bottom of btn tTab of grp "Card Tabs"|
+object: button id 1198 of card id 1002
+replace:
+|  end if|
+|  revUpdateControlsField true|
+with:
+|  end if|
+|  oxtUpdateControlsField true|
+replace:
+|  set the rect of btn tTab of grp "Control Tabs" to the topLeft of btn tTab of grp "Control Tabs", \|
+|      revLastTabRight(the long id of fld "Controls"), \|
+with:
+|  set the rect of btn tTab of grp "Control Tabs" to the topLeft of btn tTab of grp "Control Tabs", \|
+|      oxtLastTabRight(the long id of fld "Controls"), \|
+object: button id 1219 of card id 1002
+replace:
+|    revResizeWidget tLeft|
+with:
+|    oxtResizeWidget tLeft|
+replace:
+|on revResizeWidget pLeft|
+|  lock screen|
+|  set the left of me to pLeft|
+|  set the cAppBrowserWidgetLeft of stack "revPreferences" to pLeft|
+|  set the rect of field "Cards" to the topLeft of field "Cards", the left of me, the bottom of field "Cards"|
+|  set the rect of group "Card Tabs" to the topLeft of group "Card Tabs", the left of me, the bottom of group "Card Tabs"|
+|  set the rect of group "Cards" to the topLeft of group "Cards", the right of me, the bottom of group "Cards"|
+|  |
+|  local tTab|
+|  put item ((the last item of the cCardTabs of group "Card Tabs") - 5) of kTabs into tTab|
+|  set the rect of button tTab of group "Card Tabs" to the topLeft of button tTab of group "Card Tabs", revLastTabRight(the long id of field "Cards"), the bottom of button tTab of group "Card Tabs"|
+|   |
+|  switch the short name of this card|
+|  case "Blank"|
+|    revSetBlankLeft|
+|    break|
+|  case "Cards and Controls"|
+|    revSetControlsLeft|
+|    break|
+|  case "Audioclips"|
+|    revSetAudioclipsLeft|
+|    break|
+|  case "Videoclips"|
+|    revSetVideoclipsLeft|
+|    break|
+|  end switch|
+|  resizeStack|
+|  unlock screen|
+|end revResizeWidget|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtResizeWidget pLeft|
+|  lock screen|
+|  set the left of me to pLeft|
+|  set the cAppBrowserWidgetLeft of stack "revPreferences" to pLeft|
+|  set the rect of field "Cards" to the topLeft of field "Cards", the left of me, the bottom of field "Cards"|
+|  set the rect of group "Card Tabs" to the topLeft of group "Card Tabs", the left of me, the bottom of group "Card Tabs"|
+|  set the rect of group "Cards" to the topLeft of group "Cards", the right of me, the bottom of group "Cards"|
+|  |
+|  local tTab|
+|  put item ((the last item of the cCardTabs of group "Card Tabs") - 5) of kTabs into tTab|
+|  set the rect of button tTab of group "Card Tabs" to the topLeft of button tTab of group "Card Tabs", oxtLastTabRight(the long id of field "Cards"), the bottom of button tTab of group "Card Tabs"|
+|   |
+|  switch the short name of this card|
+|  case "Blank"|
+|    oxtSetBlankLeft|
+|    break|
+|  case "Cards and Controls"|
+|    oxtSetControlsLeft|
+|    break|
+|  case "Audioclips"|
+|    oxtSetAudioclipsLeft|
+|    break|
+|  case "Videoclips"|
+|    oxtSetvideoclipsLeft|
+|    break|
+|  end switch|
+|  resizeStack|
+|  unlock screen|
+|end oxtResizeWidget|
+replace:
+|on mouseUp|
+|  revMouseUp|
+with:
+|on mouseUp|
+|  oxtMouseUp|
+replace:
+|  unlock cursor|
+|  revMouseUp|
+with:
+|  unlock cursor|
+|  oxtMouseUp|
+replace:
+|on mouseDoubleUp|
+|  revMouseUp|
+with:
+|on mouseDoubleUp|
+|  oxtMouseUp|
+replace:
+|on revMouseUp|
+|  put false into lMouseDown|
+|end revMouseUp|
+with:
+|on oxtMouseUp|
+|  put false into lMouseDown|
+|end oxtMouseUp|
+object: button id 1607 of card id 1002
+replace:
+|         revIDEOpenInspectorForObjects the long id of stack tStack         |
+with:
+|         oxtIDEOpenInspectorForObjects the long id of stack tStack         |
+replace:
+|         then revSave tStack|
+|         else revSaveAs tStack|
+with:
+|         then oxtSave tStack|
+|         else oxtSaveAs tStack|
+replace:
+|         put revBeforeRemovingStackFromMemory(tStack) into tCheck|
+with:
+|         put oxtBeforeRemovingStackFromMemory(tStack) into tCheck|
+object: button id 1608 of card id 1002
+replace:
+|  global gREVStackName, gREVAudioclips|
+|  put revSelAudioClips() into tAudioclips|
+|  switch pWhich|
+with:
+|  global gREVStackName, gREVAudioclips|
+|  put oxtSelAudioClips() into tAudioclips|
+|  switch pWhich|
+replace:
+|    revRefreshAudio true|
+with:
+|    oxtRefreshAudio true|
+replace:
+|    revIDESetEdited (the short name of stack gREVStackName)|
+with:
+|    oxtIDESetEdited (the short name of stack gREVStackName)|
+object: button id 1609 of card id 1002
+replace:
+|  global gREVStackName, gREVvideoclips|
+|  put revSelvideoclips() into tvideoclips|
+|  switch pWhich|
+with:
+|  global gREVStackName, gREVvideoclips|
+|  put oxtSelvideoClips() into tvideoclips|
+|  switch pWhich|
+replace:
+|    revRefreshVideo true|
+with:
+|    oxtRefreshvideo true|
+replace:
+|    revIDESetEdited (the short name of stack gREVStackName)|
+with:
+|    oxtIDESetEdited (the short name of stack gREVStackName)|
+object: button id 1623 of card id 1580
+replace:
+|  lock screen|
+|  put revSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
+with:
+|  lock screen|
+|  put oxtSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
+replace:
+|  revUpdateAudioclips true, revAudioOffsets(tSelAudioIDs)|
+with:
+|  oxtUpdateAudioclips true, oxtAudioOffsets(tSelAudioIDs)|
+replace:
+|  set the rect of btn tTab of grp "Audioclip Tabs" to the topLeft of btn tTab of grp "Audioclip Tabs", \|
+|      revLastTabRight(the long id of fld "Audioclips"), \|
+with:
+|  set the rect of btn tTab of grp "Audioclip Tabs" to the topLeft of btn tTab of grp "Audioclip Tabs", \|
+|      oxtLastTabRight(the long id of fld "Audioclips"), \|
+object: button id 4148 of card id 1581
+replace:
+|  lock screen|
+|  put revSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
+with:
+|  lock screen|
+|  put oxtSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
+replace:
+|  revUpdatevideoclips true, revvideoOffsets(tSelvideoIDs)  |
+with:
+|  oxtUpdatevideoclips true, oxtvideoOffsets(tSelvideoIDs)  |
+replace:
+|  set the rect of btn tTab of grp "Videoclip Tabs" to the topLeft of btn tTab of grp "Videoclip Tabs", \|
+|      revLastTabRight(the long id of fld "videoclips"), \|
+with:
+|  set the rect of btn tTab of grp "Videoclip Tabs" to the topLeft of btn tTab of grp "Videoclip Tabs", \|
+|      oxtLastTabRight(the long id of fld "videoclips"), \|
+object: button id 5856 of card id 1002
+replace:
+|  case "Refresh"|
+|    revRefreshControls true, false|
+with:
+|  case "Refresh"|
+|    oxtRefreshControls true, false|
+object: button id 5989 of card id 1002
+replace:
+|   end if|
+|   revRefreshTree|
+with:
+|   end if|
+|   oxtRefreshTree|
+object: card id 1002
+replace:
+|  revUpdateGeometry  -- dunno why this was disabled but it broke 4953 KM|
+with:
+|  oxtUpdateGeometry  -- dunno why this was disabled but it broke 4953 KM|
+replace:
+|  revSetVScrollbar the long id of field "Controls", the long id of group "Control Tabs"|
+with:
+|  oxtSetVScrollbar the long id of field "Controls", the long id of group "Control Tabs"|
+replace:
+|      revLastTabRight(the long id of field "Controls"), the bottom of button tTab of group "Control Tabs"|
+with:
+|      oxtLastTabRight(the long id of field "Controls"), the bottom of button tTab of group "Control Tabs"|
+replace:
+|  --revResizeBrowser|
+with:
+|  --oxtResizeBrowser|
+replace:
+|on revSetControlsLeft|
+|  local tHilitedLine|
+|  put the hilitedLine of field "Controls" into tHilitedLine|
+|  set the rect of field "Controls" to the right of button "Resize", \|
+|      the top of field "Controls", the bottomRight of field "Controls"|
+|  set the hilitedLine of field "Controls" to tHilitedLine|
+|  set the width of group "Control Tabs" to the width of field "Controls"|
+|  set the left of group "Control Tabs" to the right of button "Resize"|
+|  set the left of field "Control Info" to right of button "Resize" - 1|
+|end revSetControlsLeft|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtSetControlsLeft|
+|  local tHilitedLine|
+|  put the hilitedLine of field "Controls" into tHilitedLine|
+|  set the rect of field "Controls" to the right of button "Resize", \|
+|      the top of field "Controls", the bottomRight of field "Controls"|
+|  set the hilitedLine of field "Controls" to tHilitedLine|
+|  set the width of group "Control Tabs" to the width of field "Controls"|
+|  set the left of group "Control Tabs" to the right of button "Resize"|
+|  set the left of field "Control Info" to right of button "Resize" - 1|
+|end oxtSetControlsLeft|
+replace:
+|function revSelControls|
+|   global gREVStackName, gREVControls|
+|   if gREVControls is empty then return empty|
+|   |
+|   local tObjects|
+|   put empty into tObjects|
+|   |
+|   local tLines|
+|   put the hilitedLines of field "Controls" into tLines|
+|   |
+|   local tLayerItem|
+|   put itemOffset("Layer", kTabs) into tLayerItem|
+|   repeat for each item i in tLines|
+|      try|
+|         put the long id of control (item tLayerItem of line i of gREVControls) of card id (the cCardID of this stack) of stack gREVStackName & return after tObjects|
+|      catch e|
+|      end try|
+|   end repeat|
+|   delete last char of tObjects|
+|   return tObjects|
+|end revSelControls|
+with:
+|function oxtSelControls|
+|   global gREVStackName, gREVControls|
+|   if gREVControls is empty then return empty|
+|   |
+|   local tObjects|
+|   put empty into tObjects|
+|   |
+|   local tLines|
+|   put the hilitedLines of field "Controls" into tLines|
+|   |
+|   local tLayerItem|
+|   put itemOffset("Layer", kTabs) into tLayerItem|
+|   repeat for each item i in tLines|
+|      try|
+|         put the long id of control (item tLayerItem of line i of gREVControls) of card id (the cCardID of this stack) of stack gREVStackName & return after tObjects|
+|      catch e|
+|      end try|
+|   end repeat|
+|   delete last char of tObjects|
+|   return tObjects|
+|end oxtSelControls|
+object: card id 1580
+replace:
+|on revRefreshAudio pRetainSelection|
+|  local tSelAudioIDs|
+|  global gREVStackName, gREVAudioclips|
+|  lock screen|
+|  if the short name of this cd is not "Audioclips" then exit revRefreshAudio|
+|  if gREVStackName is empty then|
+|    put empty into gREVAudioclips|
+|    put empty into fld "Audioclips"|
+|  else|
+|    put revSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
+|    put revAudioclipList(gREVStackName) into gREVAudioclips|
+|    revUpdateAudioclips pRetainSelection,revAudioOffsets(tSelAudioIDs)|
+|  end if|
+|  unlock screen|
+|end revRefreshAudio|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtRefreshAudio pRetainSelection|
+|  local tSelAudioIDs|
+|  global gREVStackName, gREVAudioclips|
+|  lock screen|
+|  if the short name of this cd is not "Audioclips" then exit oxtRefreshAudio|
+|  if gREVStackName is empty then|
+|    put empty into gREVAudioclips|
+|    put empty into fld "Audioclips"|
+|  else|
+|    put oxtSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
+|    put oxtAudioclipList(gREVStackName) into gREVAudioclips|
+|    oxtUpdateAudioclips pRetainSelection,oxtAudioOffsets(tSelAudioIDs)|
+|  end if|
+|  unlock screen|
+|end oxtRefreshAudio|
+replace:
+|on revUpdateAudioclips pRetainSelection, pAudioOffsets|
+|  local tHScroll, tVScroll, tHtml|
+|  global gREVAudioclips|
+|  put the hScroll of fld "Audioclips" into tHScroll|
+|  put the vScroll of fld "Audioclips" into tVScroll|
+|  put revAudioclipsField(gREVAudioclips) into tHtml|
+|  revSetHtml the long id of fld "Audioclips", tHtml, \|
+|      kTabs, the long id of grp "Audioclip Tabs", the cAudioclipTabs of stack "revPreferences", \|
+|      the left of btn "Num" of grp "Audioclip Tabs"|
+|  set the hScroll of fld "Audioclips" to tHScroll|
+|  if pRetainSelection then |
+|    set the hilitedLines of fld "Audioclips" to pAudioOffsets|
+|    set the vScroll of fld "Audioclips" to tVScroll|
+|  end if|
+|end revUpdateAudioclips|
+with:
+|on oxtUpdateAudioclips pRetainSelection, pAudioOffsets|
+|  local tHScroll, tVScroll, tHtml|
+|  global gREVAudioclips|
+|  put the hScroll of fld "Audioclips" into tHScroll|
+|  put the vScroll of fld "Audioclips" into tVScroll|
+|  put oxtAudioclipsField(gREVAudioclips) into tHtml|
+|  oxtSetHtml the long id of fld "Audioclips", tHtml, \|
+|      kTabs, the long id of grp "Audioclip Tabs", the cAudioclipTabs of stack "revPreferences", \|
+|      the left of btn "Num" of grp "Audioclip Tabs"|
+|  set the hScroll of fld "Audioclips" to tHScroll|
+|  if pRetainSelection then |
+|    set the hilitedLines of fld "Audioclips" to pAudioOffsets|
+|    set the vScroll of fld "Audioclips" to tVScroll|
+|  end if|
+|end oxtUpdateAudioclips|
+replace:
+|function revAudioclipList pStack|
+|  local tNumAudioclips, tAudioclips, tName, tTabNum|
+|  put the num of Audioclips in stack pStack into tNumAudioclips|
+|  put empty into tAudioclips|
+|  repeat with i = 1 to tNumAudioclips|
+|    put the short name of Audioclip i of stack pStack into tName|
+|    replace comma with kComma in tName|
+|    try|
+|      put the num of lines in the script of Audioclip i of stack pStack into tScriptLines|
+|    catch tError|
+|      put "unknown" into tScriptLines|
+|    end try|
+|    put i, tName, the id of Audioclip i of stack pStack, tScriptLines, \|
+|        the size of Audioclip i of stack pStack, \|
+|        "#####REVID=", the id of Audioclip i of stack pStack, \|
+|        "=#####REVID" & cr after tAudioclips|
+|  end repeat|
+|  delete last char of tAudioclips|
+|  |
+|  put the cHilitedButton["audioclips"] of stack "revPreferences" into tTabNum|
+|  if tTabNum is 4 or (item tTabNum of tAudioclips is a number and tTabNum is not 2)|
+|  then sort lines of tAudioclips numeric by item tTabNum of each|
+|  else sort lines of tAudioclips text by item tTabNum of each|
+|  |
+|  return tAudioclips|
+|end revAudioclipList|
+with:
+|function oxtAudioclipList pStack|
+|  local tNumAudioclips, tAudioclips, tName, tTabNum|
+|  put the num of Audioclips in stack pStack into tNumAudioclips|
+|  put empty into tAudioclips|
+|  repeat with i = 1 to tNumAudioclips|
+|    put the short name of Audioclip i of stack pStack into tName|
+|    replace comma with kComma in tName|
+|    try|
+|      put the num of lines in the script of Audioclip i of stack pStack into tScriptLines|
+|    catch tError|
+|      put "unknown" into tScriptLines|
+|    end try|
+|    put i, tName, the id of Audioclip i of stack pStack, tScriptLines, \|
+|        the size of Audioclip i of stack pStack, \|
+|        "#####REVID=", the id of Audioclip i of stack pStack, \|
+|        "=#####REVID" & cr after tAudioclips|
+|  end repeat|
+|  delete last char of tAudioclips|
+|  |
+|  put the cHilitedButton["audioclips"] of stack "revPreferences" into tTabNum|
+|  if tTabNum is 4 or (item tTabNum of tAudioclips is a number and tTabNum is not 2)|
+|  then sort lines of tAudioclips numeric by item tTabNum of each|
+|  else sort lines of tAudioclips text by item tTabNum of each|
+|  |
+|  return tAudioclips|
+|end oxtAudioclipList|
+replace:
+|function revAudioclipsField pAudioclips|
+|  local tAudioclips, tAudioclipTabs|
+|  global gREVStackName|
+|  put empty into tAudioclips|
+|  put the cAudioclipTabs of stack "revPreferences" into tAudioclipTabs|
+|  repeat for each line l in pAudioclips|
+|    put "<p>" after tAudioclips|
+|    repeat for each item i in tAudioclipTabs|
+|      put item i of l & comma after tAudioclips|
+|    end repeat|
+|    delete last char of tAudioclips|
+|    put "</p>" & cr after tAudioclips|
+|  end repeat|
+|  delete last char of tAudioclips|
+|  replace tab with space&space in tAudioclips|
+|  replace comma with tab in tAudioclips|
+|  replace kComma with comma in tAudioclips|
+|  return tAudioclips|
+|end revAudioclipsField|
+with:
+|function oxtAudioclipsField pAudioclips|
+|  local tAudioclips, tAudioclipTabs|
+|  global gREVStackName|
+|  put empty into tAudioclips|
+|  put the cAudioclipTabs of stack "revPreferences" into tAudioclipTabs|
+|  repeat for each line l in pAudioclips|
+|    put "<p>" after tAudioclips|
+|    repeat for each item i in tAudioclipTabs|
+|      put item i of l & comma after tAudioclips|
+|    end repeat|
+|    delete last char of tAudioclips|
+|    put "</p>" & cr after tAudioclips|
+|  end repeat|
+|  delete last char of tAudioclips|
+|  replace tab with space&space in tAudioclips|
+|  replace comma with tab in tAudioclips|
+|  replace kComma with comma in tAudioclips|
+|  return tAudioclips|
+|end oxtAudioclipsField|
+replace:
+|  put the hilitedLines of fld "Audioclips" into tHilitedLines|
+|  revUpdateGeometry|
+with:
+|  put the hilitedLines of fld "Audioclips" into tHilitedLines|
+|  oxtUpdateGeometry|
+replace:
+|  revSetVScrollbar the long id of fld "Audioclips", the long id of grp "Audioclip Tabs"|
+with:
+|  oxtSetVScrollbar the long id of fld "Audioclips", the long id of grp "Audioclip Tabs"|
+replace:
+|      revLastTabRight(the long id of fld "Audioclips"), the bottom of btn tTab of grp "Audioclip Tabs"|
+with:
+|      oxtLastTabRight(the long id of fld "Audioclips"), the bottom of btn tTab of grp "Audioclip Tabs"|
+replace:
+|  set the hScroll of grp "Audioclip Tabs" to the hScroll of fld "Audioclips"|
+|  revResizeBrowser|
+with:
+|  set the hScroll of grp "Audioclip Tabs" to the hScroll of fld "Audioclips"|
+|  oxtResizeBrowser|
+replace:
+|on revSetAudioclipsLeft|
+|  local tHilitedLine|
+|  put the hilitedLine of fld "Audioclips" into tHilitedLine|
+|  set the rect of fld "Audioclips" to the right of btn "Resize", \|
+|      the top of fld "Audioclips", the bottomRight of fld "Audioclips"|
+|  set the hilitedLine of fld "Audioclips" to tHilitedLine|
+|  set the width of grp "Audioclip Tabs" to the width of fld "Audioclips"|
+|  set the left of grp "Audioclip Tabs" to the right of btn "Resize"|
+|  set the left of fld "Audioclip Info" to right of btn "Resize" - 1|
+|end revSetAudioclipsLeft|
+with:
+|on oxtSetAudioclipsLeft|
+|  local tHilitedLine|
+|  put the hilitedLine of fld "Audioclips" into tHilitedLine|
+|  set the rect of fld "Audioclips" to the right of btn "Resize", \|
+|      the top of fld "Audioclips", the bottomRight of fld "Audioclips"|
+|  set the hilitedLine of fld "Audioclips" to tHilitedLine|
+|  set the width of grp "Audioclip Tabs" to the width of fld "Audioclips"|
+|  set the left of grp "Audioclip Tabs" to the right of btn "Resize"|
+|  set the left of fld "Audioclip Info" to right of btn "Resize" - 1|
+|end oxtSetAudioclipsLeft|
+replace:
+|function revSelAudioClips|
+|  local tAudioclips, tLines, tNum|
+|  global gREVStackName, gREVAudioclips|
+|  put empty into tAudioclips|
+|  put the hilitedLines of fld "Audioclips" into tLines|
+|  repeat for each item i in tLines|
+|    put item 1 of line i of gREVAudioclips into tNum|
+|    put the long id of audioclip tNum of stack gREVStackName & cr after tAudioclips|
+|  end repeat|
+|  delete last char of tAudioclips|
+|  return tAudioclips|
+|end revSelAudioClips|
+with:
+|function oxtSelAudioClips|
+|  local tAudioclips, tLines, tNum|
+|  global gREVStackName, gREVAudioclips|
+|  put empty into tAudioclips|
+|  put the hilitedLines of fld "Audioclips" into tLines|
+|  repeat for each item i in tLines|
+|    put item 1 of line i of gREVAudioclips into tNum|
+|    put the long id of audioclip tNum of stack gREVStackName & cr after tAudioclips|
+|  end repeat|
+|  delete last char of tAudioclips|
+|  return tAudioclips|
+|end oxtSelAudioClips|
+replace:
+|function revSelAudioIDs pHilitedLines|
+|  local tSelAudioIDs|
+|  global gREVAudioclips|
+|  put empty into tSelAudioIDs|
+|  repeat for each item i in pHilitedLines|
+|    put item 3 of line i of gREVAudioclips & comma after tSelAudioIDs|
+|  end repeat|
+|  delete last char of tSelAudioIDs|
+|  return tSelAudioIDs|
+|end revSelAudioIDs|
+with:
+|function oxtSelAudioIDs pHilitedLines|
+|  local tSelAudioIDs|
+|  global gREVAudioclips|
+|  put empty into tSelAudioIDs|
+|  repeat for each item i in pHilitedLines|
+|    put item 3 of line i of gREVAudioclips & comma after tSelAudioIDs|
+|  end repeat|
+|  delete last char of tSelAudioIDs|
+|  return tSelAudioIDs|
+|end oxtSelAudioIDs|
+replace:
+|function revAudioOffsets pIDs|
+|  local tAudioOffsets, tMatch|
+|  global gREVAudioclips|
+|  put empty into tAudioOffsets|
+|  repeat for each item i in pIDs|
+|    put "#####REVID=",i,"=#####REVID" into tMatch|
+|    put lineOffset(tMatch,gREVAudioclips) & comma after tAudioOffsets|
+|  end repeat|
+|  delete last char of tAudioOffsets|
+|  return tAudioOffsets|
+|end revAudioOffsets|
+with:
+|function oxtAudioOffsets pIDs|
+|  local tAudioOffsets, tMatch|
+|  global gREVAudioclips|
+|  put empty into tAudioOffsets|
+|  repeat for each item i in pIDs|
+|    put "#####REVID=",i,"=#####REVID" into tMatch|
+|    put lineOffset(tMatch,gREVAudioclips) & comma after tAudioOffsets|
+|  end repeat|
+|  delete last char of tAudioOffsets|
+|  return tAudioOffsets|
+|end oxtAudioOffsets|
+object: card id 1581
+replace:
+|on revRefreshvideo pRetainSelection|
+|  local tSelvideoIDs|
+|  global gREVStackName, gREVvideoclips|
+|  lock screen|
+|  if the short name of this cd is not "videoclips" then exit revRefreshvideo|
+|  if gREVStackName is empty then|
+|    put empty into gREVvideoclips|
+|    put empty into fld "videoclips"|
+|  else|
+|    put revSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
+|    put revvideoclipList(gREVStackName) into gREVvideoclips|
+|    revUpdatevideoclips pRetainSelection,revvideoOffsets(tSelvideoIDs)|
+|  end if|
+|  unlock screen|
+|end revRefreshvideo|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtRefreshvideo pRetainSelection|
+|  local tSelvideoIDs|
+|  global gREVStackName, gREVvideoclips|
+|  lock screen|
+|  if the short name of this cd is not "videoclips" then exit oxtRefreshvideo|
+|  if gREVStackName is empty then|
+|    put empty into gREVvideoclips|
+|    put empty into fld "videoclips"|
+|  else|
+|    put oxtSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
+|    put oxtvideoclipList(gREVStackName) into gREVvideoclips|
+|    oxtUpdatevideoclips pRetainSelection,oxtvideoOffsets(tSelvideoIDs)|
+|  end if|
+|  unlock screen|
+|end oxtRefreshvideo|
+replace:
+|on revUpdatevideoclips pRetainSelection, pvideoOffsets|
+|  local tHScroll, tVScroll, tHtml|
+|  global gREVvideoclips|
+|  put the hScroll of fld "videoclips" into tHScroll|
+|  put the vScroll of fld "videoclips" into tVScroll|
+|  put revvideoclipsField(gREVvideoclips) into tHtml|
+|  revSetHtml the long id of fld "videoclips", tHtml, \|
+|      kTabs, the long id of grp "videoclip Tabs", the cVideoclipTabs of stack "revPreferences", \|
+|      the left of btn "Num" of grp "videoclip Tabs"|
+|  set the hScroll of fld "videoclips" to tHScroll|
+|  if pRetainSelection then |
+|    set the hilitedLines of fld "videoclips" to pvideoOffsets|
+|    set the vScroll of fld "videoclips" to tVScroll|
+|  end if|
+|end revUpdatevideoclips|
+with:
+|on oxtUpdatevideoclips pRetainSelection, pvideoOffsets|
+|  local tHScroll, tVScroll, tHtml|
+|  global gREVvideoclips|
+|  put the hScroll of fld "videoclips" into tHScroll|
+|  put the vScroll of fld "videoclips" into tVScroll|
+|  put oxtvideoclipsField(gREVvideoclips) into tHtml|
+|  oxtSetHtml the long id of fld "videoclips", tHtml, \|
+|      kTabs, the long id of grp "videoclip Tabs", the cVideoclipTabs of stack "revPreferences", \|
+|      the left of btn "Num" of grp "videoclip Tabs"|
+|  set the hScroll of fld "videoclips" to tHScroll|
+|  if pRetainSelection then |
+|    set the hilitedLines of fld "videoclips" to pvideoOffsets|
+|    set the vScroll of fld "videoclips" to tVScroll|
+|  end if|
+|end oxtUpdatevideoclips|
+replace:
+|function revvideoclipList pStack|
+|  local tNumvideoclips, tvideoclips, tName, tTabNum|
+|  put the num of videoclips in stack pStack into tNumvideoclips|
+|  put empty into tvideoclips|
+|  repeat with i = 1 to tNumvideoclips|
+|    put the short name of videoclip i of stack pStack into tName|
+|    replace comma with kComma in tName|
+|    try|
+|      put the num of lines in the script of videoclip i of stack pStack into tScriptLines|
+|    catch tError|
+|      put "unknown" into tScriptLines|
+|    end try|
+|    put i, tName, the id of videoclip i of stack pStack, tScriptLines, \|
+|        the size of videoclip i of stack pStack, \|
+|        "#####REVID=", the id of videoclip i of stack pStack, \|
+|        "=#####REVID" & cr after tvideoclips|
+|  end repeat|
+|  delete last char of tvideoclips|
+|  |
+|  put the cHilitedButton["videoclips"] of stack "revPreferences" into tTabNum|
+|  if tTabNum is 4 or (item tTabNum of tvideoclips is a number and tTabNum is not 2)|
+|  then sort lines of tvideoclips numeric by item tTabNum of each|
+|  else sort lines of tvideoclips text by item tTabNum of each|
+|  |
+|  return tvideoclips|
+|end revvideoclipList|
+with:
+|function oxtvideoclipList pStack|
+|  local tNumvideoclips, tvideoclips, tName, tTabNum|
+|  put the num of videoclips in stack pStack into tNumvideoclips|
+|  put empty into tvideoclips|
+|  repeat with i = 1 to tNumvideoclips|
+|    put the short name of videoclip i of stack pStack into tName|
+|    replace comma with kComma in tName|
+|    try|
+|      put the num of lines in the script of videoclip i of stack pStack into tScriptLines|
+|    catch tError|
+|      put "unknown" into tScriptLines|
+|    end try|
+|    put i, tName, the id of videoclip i of stack pStack, tScriptLines, \|
+|        the size of videoclip i of stack pStack, \|
+|        "#####REVID=", the id of videoclip i of stack pStack, \|
+|        "=#####REVID" & cr after tvideoclips|
+|  end repeat|
+|  delete last char of tvideoclips|
+|  |
+|  put the cHilitedButton["videoclips"] of stack "revPreferences" into tTabNum|
+|  if tTabNum is 4 or (item tTabNum of tvideoclips is a number and tTabNum is not 2)|
+|  then sort lines of tvideoclips numeric by item tTabNum of each|
+|  else sort lines of tvideoclips text by item tTabNum of each|
+|  |
+|  return tvideoclips|
+|end oxtvideoclipList|
+replace:
+|function revvideoclipsField pvideoclips|
+|  local tvideoclips, tvideoclipTabs|
+|  global gREVStackName|
+|  put empty into tvideoclips|
+|  put the cVideoclipTabs of stack "revPreferences" into tvideoclipTabs|
+|  repeat for each line l in pvideoclips|
+|    put "<p>" after tvideoclips|
+|    repeat for each item i in tvideoclipTabs|
+|      put item i of l & comma after tvideoclips|
+|    end repeat|
+|    delete last char of tvideoclips|
+|    put "</p>" & cr after tvideoclips|
+|  end repeat|
+|  delete last char of tvideoclips|
+|  replace tab with space&space in tvideoclips|
+|  replace comma with tab in tvideoclips|
+|  replace kComma with comma in tvideoclips|
+|  return tvideoclips|
+|end revvideoclipsField|
+with:
+|function oxtvideoclipsField pvideoclips|
+|  local tvideoclips, tvideoclipTabs|
+|  global gREVStackName|
+|  put empty into tvideoclips|
+|  put the cVideoclipTabs of stack "revPreferences" into tvideoclipTabs|
+|  repeat for each line l in pvideoclips|
+|    put "<p>" after tvideoclips|
+|    repeat for each item i in tvideoclipTabs|
+|      put item i of l & comma after tvideoclips|
+|    end repeat|
+|    delete last char of tvideoclips|
+|    put "</p>" & cr after tvideoclips|
+|  end repeat|
+|  delete last char of tvideoclips|
+|  replace tab with space&space in tvideoclips|
+|  replace comma with tab in tvideoclips|
+|  replace kComma with comma in tvideoclips|
+|  return tvideoclips|
+|end oxtvideoclipsField|
+replace:
+|  put the hilitedLines of fld "videoclips" into tHilitedLines|
+|  revUpdateGeometry|
+with:
+|  put the hilitedLines of fld "videoclips" into tHilitedLines|
+|  oxtUpdateGeometry|
+replace:
+|  revSetVScrollbar the long id of fld "videoclips", the long id of grp "videoclip Tabs"|
+with:
+|  oxtSetVScrollbar the long id of fld "videoclips", the long id of grp "videoclip Tabs"|
+replace:
+|      revLastTabRight(the long id of fld "videoclips"), the bottom of btn tTab of grp "videoclip Tabs"|
+with:
+|      oxtLastTabRight(the long id of fld "videoclips"), the bottom of btn tTab of grp "videoclip Tabs"|
+replace:
+|  set the hScroll of grp "videoclip Tabs" to the hScroll of fld "videoclips"|
+|  revResizeBrowser|
+with:
+|  set the hScroll of grp "videoclip Tabs" to the hScroll of fld "videoclips"|
+|  oxtResizeBrowser|
+replace:
+|on revSetvideoclipsLeft|
+|  local tHilitedLine|
+|  put the hilitedLine of fld "videoclips" into tHilitedLine|
+|  set the rect of fld "videoclips" to the right of btn "Resize", \|
+|      the top of fld "videoclips", the bottomRight of fld "videoclips"|
+|  set the hilitedLine of fld "videoclips" to tHilitedLine|
+|  set the width of grp "videoclip Tabs" to the width of fld "videoclips"|
+|  set the left of grp "videoclip Tabs" to the right of btn "Resize"|
+|  set the left of fld "videoclip Info" to right of btn "Resize" - 1|
+|end revSetvideoclipsLeft|
+with:
+|on oxtSetvideoclipsLeft|
+|  local tHilitedLine|
+|  put the hilitedLine of fld "videoclips" into tHilitedLine|
+|  set the rect of fld "videoclips" to the right of btn "Resize", \|
+|      the top of fld "videoclips", the bottomRight of fld "videoclips"|
+|  set the hilitedLine of fld "videoclips" to tHilitedLine|
+|  set the width of grp "videoclip Tabs" to the width of fld "videoclips"|
+|  set the left of grp "videoclip Tabs" to the right of btn "Resize"|
+|  set the left of fld "videoclip Info" to right of btn "Resize" - 1|
+|end oxtSetvideoclipsLeft|
+replace:
+|function revSelvideoClips|
+|  local tvideoclips, tLines, tNum|
+|  global gREVStackName, gREVvideoclips|
+|  put empty into tvideoclips|
+|  put the hilitedLines of fld "videoclips" into tLines|
+|  repeat for each item i in tLines|
+|    put item 1 of line i of gREVvideoclips into tNum|
+|    put the long id of videoclip tNum of stack gREVStackName & cr after tvideoclips|
+|  end repeat|
+|  delete last char of tvideoclips|
+|  return tvideoclips|
+|end revSelvideoClips|
+with:
+|function oxtSelvideoClips|
+|  local tvideoclips, tLines, tNum|
+|  global gREVStackName, gREVvideoclips|
+|  put empty into tvideoclips|
+|  put the hilitedLines of fld "videoclips" into tLines|
+|  repeat for each item i in tLines|
+|    put item 1 of line i of gREVvideoclips into tNum|
+|    put the long id of videoclip tNum of stack gREVStackName & cr after tvideoclips|
+|  end repeat|
+|  delete last char of tvideoclips|
+|  return tvideoclips|
+|end oxtSelvideoClips|
+replace:
+|function revSelvideoIDs pHilitedLines|
+|  local tSelvideoIDs|
+|  global gREVvideoclips|
+|  put empty into tSelvideoIDs|
+|  repeat for each item i in pHilitedLines|
+|    put item 3 of line i of gREVvideoclips & comma after tSelvideoIDs|
+|  end repeat|
+|  delete last char of tSelvideoIDs|
+|  return tSelvideoIDs|
+|end revSelvideoIDs|
+with:
+|function oxtSelvideoIDs pHilitedLines|
+|  local tSelvideoIDs|
+|  global gREVvideoclips|
+|  put empty into tSelvideoIDs|
+|  repeat for each item i in pHilitedLines|
+|    put item 3 of line i of gREVvideoclips & comma after tSelvideoIDs|
+|  end repeat|
+|  delete last char of tSelvideoIDs|
+|  return tSelvideoIDs|
+|end oxtSelvideoIDs|
+replace:
+|function revvideoOffsets pIDs|
+|  local tvideoOffsets, tMatch|
+|  global gREVvideoclips|
+|  put empty into tvideoOffsets|
+|  repeat for each item i in pIDs|
+|    put "#####REVID=",i,"=#####REVID" into tMatch|
+|    put lineOffset(tMatch,gREVvideoclips) & comma after tvideoOffsets|
+|  end repeat|
+|  delete last char of tvideoOffsets|
+|  return tvideoOffsets|
+|end revvideoOffsets|
+with:
+|function oxtvideoOffsets pIDs|
+|  local tvideoOffsets, tMatch|
+|  global gREVvideoclips|
+|  put empty into tvideoOffsets|
+|  repeat for each item i in pIDs|
+|    put "#####REVID=",i,"=#####REVID" into tMatch|
+|    put lineOffset(tMatch,gREVvideoclips) & comma after tvideoOffsets|
+|  end repeat|
+|  delete last char of tvideoOffsets|
+|  return tvideoOffsets|
+|end oxtvideoOffsets|
+object: field id 1029 of card id 1002
+replace:
+|on revClickTree|
+|  global gREVObjectTree|
+|  if the mouseLine is empty then exit revClickTree|
+|  |
+|  local tLine|
+|  put word 2 of the mouseLine into tLine|
+|  |
+|  local tDisplayName|
+|  put item 6 of line tLine of gREVObjectTree into tDisplayName|
+|  replace kComma with comma in tDisplayName|
+|  replace tab with space & space in tDisplayName|
+|  replace "<" with kLessThan in tDisplayName|
+|  if the mouseText is not tDisplayName then exit revClickTree|
+|  revSelectAndGo tLine|
+|end revClickTree|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtClickTree|
+|  global gREVObjectTree|
+|  if the mouseLine is empty then exit oxtClickTree|
+|  |
+|  local tLine|
+|  put word 2 of the mouseLine into tLine|
+|  |
+|  local tDisplayName|
+|  put item 6 of line tLine of gREVObjectTree into tDisplayName|
+|  replace kComma with comma in tDisplayName|
+|  replace tab with space & space in tDisplayName|
+|  replace "<" with kLessThan in tDisplayName|
+|  if the mouseText is not tDisplayName then exit oxtClickTree|
+|  oxtSelectAndGo tLine|
+|end oxtClickTree|
+replace:
+|on revSelectAndGo pLine|
+|  global gREVObjectTree|
+|  |
+|  local tTreeLine|
+|  put line pLine of gREVObjectTree into tTreeLine|
+|  |
+|  local tStack|
+|  put item 1 of tTreeLine into tStack|
+|  replace kComma with comma in tStack|
+|  if (there is not a stack tStack) \|
+|      or (item 2 of tTreeLine is "card" and \|
+|      there is not a cd id (item 8 of tTreeLine) of stack tStack) then|
+|    revRefreshTree|
+|    exit revSelectAndGo|
+|  end if|
+|  revSelectTree pLine|
+|  revSelectLine pLine|
+|end revSelectAndGo|
+with:
+|on oxtSelectAndGo pLine|
+|  global gREVObjectTree|
+|  |
+|  local tTreeLine|
+|  put line pLine of gREVObjectTree into tTreeLine|
+|  |
+|  local tStack|
+|  put item 1 of tTreeLine into tStack|
+|  replace kComma with comma in tStack|
+|  if (there is not a stack tStack) \|
+|      or (item 2 of tTreeLine is "card" and \|
+|      there is not a cd id (item 8 of tTreeLine) of stack tStack) then|
+|    oxtRefreshTree|
+|    exit oxtSelectAndGo|
+|  end if|
+|  oxtSelectTree pLine|
+|  oxtSelectLine pLine|
+|end oxtSelectAndGo|
+replace:
+|on revSelectTree pLine|
+|   global gREVStackName, gREVObjectTree|
+|   |
+|   put item 1 of line pLine of gREVObjectTree into gREVStackName|
+|   replace kComma with comma in gREVStackName|
+|   -- sanity check (tperry 29-6-24)|
+|   if not(there is a stack gREVStackName) then exit revSelectTree|
+|   |
+|   local tType|
+|   put item 2 of line pLine of gREVObjectTree into tType|
+|   switch tType|
+|      case "stack"|
+|         go cd "Blank"|
+|         set the cCardID of this stack to empty|
+|         if there is a stack gREVStackName then put (the num of cds in stack gREVStackName) && "Cards" into fld "Card Info" of group "Cards"|
+|         revSetBlankLeft|
+|         resizeStack|
+|         break|
+|      case "card"|
+|         if the short name of this cd is not "Cards and Controls"|
+|         then go cd "Cards and Controls"|
+|         set the cCardID of this stack to item 8 of line pLine of gREVObjectTree|
+|         if not (there is a stack gREVStackName) then exit revSelectTree|
+|         -- sanity check (tperry 28-6-24)|
+|         if the editBg of stack gREVStackName then set the editBg of stack gREVStackName to false|
+|         --|
+|         put (the num of cds in stack gREVStackName) && "Cards" into fld "Card Info" of group "Cards"|
+|         revRefreshControls false, true|
+|         revSetControlsLeft|
+|         resizeStack|
+|         break|
+|      case "audioclip"|
+|         go cd "Audioclips"|
+|         put (the num of audioclips in stack gREVStackName) && "Audioclips" \|
+|               into fld "Card Info" of group "Cards"|
+|         set the cCardID of this stack to empty|
+|         revRefreshAudio false|
+|         revSetAudioclipsLeft|
+|         resizeStack|
+|         break|
+|      case "videoclip"|
+|         go cd "Videoclips"|
+|         put (the num of videoclips in stack gREVStackName) && "VideoClips" \|
+|               into fld "Card Info" of group "Cards"|
+|         set the cCardID of this stack to empty|
+|         revRefreshVideo false|
+|         revSetVideoclipsLeft|
+|         resizeStack|
+|         break|
+|   end switch|
+|end revSelectTree|
+with:
+|on oxtSelectTree pLine|
+|   global gREVStackName, gREVObjectTree|
+|   |
+|   put item 1 of line pLine of gREVObjectTree into gREVStackName|
+|   replace kComma with comma in gREVStackName|
+|   -- sanity check (tperry 29-6-24)|
+|   if not(there is a stack gREVStackName) then exit oxtSelectTree|
+|   |
+|   local tType|
+|   put item 2 of line pLine of gREVObjectTree into tType|
+|   switch tType|
+|      case "stack"|
+|         go cd "Blank"|
+|         set the cCardID of this stack to empty|
+|         if there is a stack gREVStackName then put (the num of cds in stack gREVStackName) && "Cards" into fld "Card Info" of group "Cards"|
+|         oxtSetBlankLeft|
+|         resizeStack|
+|         break|
+|      case "card"|
+|         if the short name of this cd is not "Cards and Controls"|
+|         then go cd "Cards and Controls"|
+|         set the cCardID of this stack to item 8 of line pLine of gREVObjectTree|
+|         if not (there is a stack gREVStackName) then exit oxtSelectTree|
+|         -- sanity check (tperry 28-6-24)|
+|         if the editBg of stack gREVStackName then set the editBg of stack gREVStackName to false|
+|         --|
+|         put (the num of cds in stack gREVStackName) && "Cards" into fld "Card Info" of group "Cards"|
+|         oxtRefreshControls false, true|
+|         oxtSetControlsLeft|
+|         resizeStack|
+|         break|
+|      case "audioclip"|
+|         go cd "Audioclips"|
+|         put (the num of audioclips in stack gREVStackName) && "Audioclips" \|
+|               into fld "Card Info" of group "Cards"|
+|         set the cCardID of this stack to empty|
+|         oxtRefreshAudio false|
+|         oxtSetAudioclipsLeft|
+|         resizeStack|
+|         break|
+|      case "videoclip"|
+|         go cd "Videoclips"|
+|         put (the num of videoclips in stack gREVStackName) && "VideoClips" \|
+|               into fld "Card Info" of group "Cards"|
+|         set the cCardID of this stack to empty|
+|         oxtRefreshvideo false|
+|         oxtSetvideoclipsLeft|
+|         resizeStack|
+|         break|
+|   end switch|
+|end oxtSelectTree|
+replace:
+|  revClickTree|
+|  if the platform is not "MacOS" and pButton is 3 then revCardFieldPopup|
+with:
+|  oxtClickTree|
+|  if the platform is not "MacOS" and pButton is 3 then oxtCardFieldPopup|
+replace:
+|      put revSelLineID() into tLineID|
+with:
+|      put oxtSelLineID() into tLineID|
+replace:
+|      case revInIcon()|
+with:
+|      case oxtInIcon()|
+replace:
+|        put "expanded true" && revOutIcon() into item 3 of line 1 of tCards|
+with:
+|        put "expanded true" && oxtOutIcon() into item 3 of line 1 of tCards|
+replace:
+|        put cr & revCardList(the cardIDs of stack tStack,tStack) after tCards|
+with:
+|        put cr & oxtCardList(the cardIDs of stack tStack,tStack) after tCards|
+replace:
+|        then put cr & revAudioClipLine(tStack) after tCards|
+with:
+|        then put cr & oxtAudioClipLine(tStack) after tCards|
+replace:
+|        then put cr & revVideoClipLine(tStack) after tCards|
+with:
+|        then put cr & oxtVideoClipLine(tStack) after tCards|
+replace:
+|        put revTreeHtml(tCards) into line tLine to tEndLine of tHtml|
+|        revUpdateTree tHtml, tLineID|
+with:
+|        put oxtTreeHtml(tCards) into line tLine to tEndLine of tHtml|
+|        oxtUpdateTree tHtml, tLineID|
+replace:
+|      case revOutIcon()|
+with:
+|      case oxtOutIcon()|
+replace:
+|        put "expanded false" && revInIcon() into item 3 of line 1 of tSourceLine|
+with:
+|        put "expanded false" && oxtInIcon() into item 3 of line 1 of tSourceLine|
+replace:
+|        put revTreeHtml(tSourceLine) into line tLine to tEndLine of tHtml|
+|        revUpdateTree tHtml, tLineID|
+with:
+|        put oxtTreeHtml(tSourceLine) into line tLine to tEndLine of tHtml|
+|        oxtUpdateTree tHtml, tLineID|
+replace:
+|        revSelectAndGo tLine|
+with:
+|        oxtSelectAndGo tLine|
+replace:
+|  put revShortCutAction(tKey) into tAction|
+with:
+|  put oxtShortCutAction(tKey) into tAction|
+replace:
+|  if the platform is "MacOS" and pButton is 3 then revCardFieldPopup|
+with:
+|  if the platform is "MacOS" and pButton is 3 then oxtCardFieldPopup|
+replace:
+|on revCardFieldPopup|
+|  global gREVObjectTree|
+|  local tLine|
+|  put word 2 of the mouseLine into tLine|
+|  |
+|  local tObject|
+|  put item 2 of line tLine of gREVObjectTree into tObject|
+|  switch tObject|
+|  case "card"|
+|    set the cLine of button "Card Popup" to tLine|
+|    popup button "Card popup" at the clickLoc|
+|    break|
+|  case "stack"|
+|    local tStack|
+|    put item 6 of line tLine of gREVObjectTree into tStack|
+|    replace kComma with comma in tStack|
+|    if the mainStack of stack tStack is tStack|
+|    then put "(Delete Substack" into line 8 of button "Stack popup"|
+|    else put "Delete Substack" into line 8 of button "Stack popup"|
+|     |
+|    set the cLine of button "Stack Popup" to tLine|
+|    popup button "Stack popup" at the clickLoc|
+|    break|
+|  case "audiclip"|
+|    break|
+|  case "videoclip"|
+|    break|
+|  end switch|
+|end revCardFieldPopup|
+with:
+|on oxtCardFieldPopup|
+|  global gREVObjectTree|
+|  local tLine|
+|  put word 2 of the mouseLine into tLine|
+|  |
+|  local tObject|
+|  put item 2 of line tLine of gREVObjectTree into tObject|
+|  switch tObject|
+|  case "card"|
+|    set the cLine of button "Card Popup" to tLine|
+|    popup button "Card popup" at the clickLoc|
+|    break|
+|  case "stack"|
+|    local tStack|
+|    put item 6 of line tLine of gREVObjectTree into tStack|
+|    replace kComma with comma in tStack|
+|    if the mainStack of stack tStack is tStack|
+|    then put "(Delete Substack" into line 8 of button "Stack popup"|
+|    else put "Delete Substack" into line 8 of button "Stack popup"|
+|     |
+|    set the cLine of button "Stack Popup" to tLine|
+|    popup button "Stack popup" at the clickLoc|
+|    break|
+|  case "audiclip"|
+|    break|
+|  case "videoclip"|
+|    break|
+|  end switch|
+|end oxtCardFieldPopup|
+replace:
+|  if "revShowToolTip" is not among the items of the pendingMessages|
+|  then send "revShowToolTip" to me in 500 milliseconds|
+with:
+|  if "oxtShowToolTip" is not among the items of the pendingMessages|
+|  then send "oxtShowToolTip" to me in 500 milliseconds|
+replace:
+|on revShowToolTip|
+|  global gREVObjectTree|
+|  |
+|  # OK-2007-07-03: Bug 897|
+|  -- set the tooltip of me to empty|
+|  |
+|  local tLine|
+|  put word 2 of the mouseLine into tLine|
+|  |
+|  local tStack|
+|  put item 1 of line tLine of gREVObjectTree into tStack|
+|  replace kComma with comma in tStack|
+|  |
+|  local tObjectType|
+|  put item 2 of line tLine of gREVObjectTree into tObjectType|
+|  |
+|  local tToolTip|
+|  put empty into tToolTip|
+|  switch tObjectType|
+|  case "stack"|
+|    if there is a stack tStack|
+|    then put the long id of stack tStack into tToolTip|
+|    break|
+|  case "card"|
+|    local tID|
+|    put item 8 of line tLine of gREVObjectTree into tID|
+|    if there is a cd id tID of stack tStack|
+|    then put the long id of cd id tID of stack tStack into tToolTip|
+|    break|
+|  case "audioclip"|
+|    if there is a stack tStack |
+|    then put (the num of audioclips in stack tStack) && "AudioClips in stack" && tStack into tToolTip|
+|    break|
+|  case "videoclip"|
+|    if there is a stack tStack|
+|    then put (the num of videoclips in stack tStack) && "VideoClips in stack" && tStack into tToolTip|
+|    break|
+|  end switch|
+|  if the toolTip of me is not tToolTip then|
+|    set the toolTip of me to empty -- seems to need to refresh, don't lock screen or field backColor flickers|
+|    set the toolTip of me to tToolTip|
+|  end if|
+|end revShowToolTip|
+with:
+|on oxtShowToolTip|
+|  global gREVObjectTree|
+|  |
+|  # OK-2007-07-03: Bug 897|
+|  -- set the tooltip of me to empty|
+|  |
+|  local tLine|
+|  put word 2 of the mouseLine into tLine|
+|  |
+|  local tStack|
+|  put item 1 of line tLine of gREVObjectTree into tStack|
+|  replace kComma with comma in tStack|
+|  |
+|  local tObjectType|
+|  put item 2 of line tLine of gREVObjectTree into tObjectType|
+|  |
+|  local tToolTip|
+|  put empty into tToolTip|
+|  switch tObjectType|
+|  case "stack"|
+|    if there is a stack tStack|
+|    then put the long id of stack tStack into tToolTip|
+|    break|
+|  case "card"|
+|    local tID|
+|    put item 8 of line tLine of gREVObjectTree into tID|
+|    if there is a cd id tID of stack tStack|
+|    then put the long id of cd id tID of stack tStack into tToolTip|
+|    break|
+|  case "audioclip"|
+|    if there is a stack tStack |
+|    then put (the num of audioclips in stack tStack) && "AudioClips in stack" && tStack into tToolTip|
+|    break|
+|  case "videoclip"|
+|    if there is a stack tStack|
+|    then put (the num of videoclips in stack tStack) && "VideoClips in stack" && tStack into tToolTip|
+|    break|
+|  end switch|
+|  if the toolTip of me is not tToolTip then|
+|    set the toolTip of me to empty -- seems to need to refresh, don't lock screen or field backColor flickers|
+|    set the toolTip of me to tToolTip|
+|  end if|
+|end oxtShowToolTip|
+replace:
+|  if "revSelectMatch" is not among the items of the pendingMessages|
+|  then send "revSelectMatch" to me in 500 milliseconds|
+with:
+|  if "oxtSelectMatch" is not among the items of the pendingMessages|
+|  then send "oxtSelectMatch" to me in 500 milliseconds|
+replace:
+|on revSelectMatch|
+|  local tLine|
+|  put 0 into tLine|
+|  |
+|  local tCards|
+|  put the text of me into tCards|
+|  set the itemDel to tab|
+|  repeat for each line tCard in tCards|
+|    add 1 to tLine|
+|    local tNumChars|
+|    put the num of chars in lTypeText into tNumChars|
+|    if lTypeText is char 1 to tNumChars of word 1 to -1 of item 1 of tCard then|
+|      revSelectAndScroll tLine|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  send "revClearMatch" to me in 1500 milliseconds|
+|  put the result into lClearTimerID|
+|end revSelectMatch|
+with:
+|on oxtSelectMatch|
+|  local tLine|
+|  put 0 into tLine|
+|  |
+|  local tCards|
+|  put the text of me into tCards|
+|  set the itemDel to tab|
+|  repeat for each line tCard in tCards|
+|    add 1 to tLine|
+|    local tNumChars|
+|    put the num of chars in lTypeText into tNumChars|
+|    if lTypeText is char 1 to tNumChars of word 1 to -1 of item 1 of tCard then|
+|      oxtSelectAndScroll tLine|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  send "oxtClearMatch" to me in 1500 milliseconds|
+|  put the result into lClearTimerID|
+|end oxtSelectMatch|
+replace:
+|on revSelectAndScroll pLine|
+|  lock screen|
+|  local tHeight|
+|  put the height of me into tHeight|
+|  if the hScrollbar of me then subtract the scrollbarWidth of me from tHeight|
+|  if (pLine * the textHeight of me) < the scroll of me + the height of button "Name" of group "Card Tabs"|
+|  then set the scroll of me to (pLine * the textHeight of me) - the height of button "Name" of group "Card Tabs"|
+|  else if pLine * the textHeight of me + the topMargin of me > the scroll of me + tHeight|
+|  then set the scroll of me to (pLine * the textHeight of me) - tHeight + the topMargin of me|
+|  revSelectAndGo pLine|
+|  unlock screen|
+|end revSelectAndScroll|
+with:
+|on oxtSelectAndScroll pLine|
+|  lock screen|
+|  local tHeight|
+|  put the height of me into tHeight|
+|  if the hScrollbar of me then subtract the scrollbarWidth of me from tHeight|
+|  if (pLine * the textHeight of me) < the scroll of me + the height of button "Name" of group "Card Tabs"|
+|  then set the scroll of me to (pLine * the textHeight of me) - the height of button "Name" of group "Card Tabs"|
+|  else if pLine * the textHeight of me + the topMargin of me > the scroll of me + tHeight|
+|  then set the scroll of me to (pLine * the textHeight of me) - tHeight + the topMargin of me|
+|  oxtSelectAndGo pLine|
+|  unlock screen|
+|end oxtSelectAndScroll|
+replace:
+|on revClearMatch|
+|  put empty into lTypeText|
+|  if not (word 1 of field "Card Info" is a number and word 2 of field "Card Info" is among the items of "Cards,Videoclips,Audioclips")|
+|  then put empty into field "Card Info"  |
+|end revClearMatch|
+with:
+|on oxtClearMatch|
+|  put empty into lTypeText|
+|  if not (word 1 of field "Card Info" is a number and word 2 of field "Card Info" is among the items of "Cards,Videoclips,Audioclips")|
+|  then put empty into field "Card Info"  |
+|end oxtClearMatch|
+replace:
+|  if tUpDown then|
+|    revSelectAndScroll tLine|
+with:
+|  if tUpDown then|
+|    oxtSelectAndScroll tLine|
+object: field id 1037 of card id 1002
+replace:
+|  revSelectInListField the long id of me, pButton|
+with:
+|  oxtSelectInListField the long id of me, pButton|
+replace:
+|  if the platform is "MacOS" and pButton is 3 then revControlFieldPopup|
+with:
+|  if the platform is "MacOS" and pButton is 3 then oxtControlFieldPopup|
+replace:
+|      revControlFieldPopup|
+with:
+|      oxtControlFieldPopup|
+replace:
+|   |
+|   local tLine|
+|   put revFieldMouseLine(the long id of me) into tLine|
+|   |
+with:
+|   |
+|   local tLine|
+|   put oxtFieldMouseLine(the long id of me) into tLine|
+|   |
+replace:
+|   if there is a card id (the cCardID of this stack) of stack gREVStackName then|
+|      put revGetOwnerReference(the long id of card id (the cCardID of this stack) of stack gREVStackName) into tOwner|
+with:
+|   if there is a card id (the cCardID of this stack) of stack gREVStackName then|
+|      put oxtGetOwnerReference(the long id of card id (the cCardID of this stack) of stack gREVStackName) into tOwner|
+replace:
+|         put tNewVis into item tVisibleOffset of line tLine of gREVControls|
+|         revSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName|
+with:
+|         put tNewVis into item tVisibleOffset of line tLine of gREVControls|
+|         oxtSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName|
+replace:
+|         put tNewSelectable into item tSelectableOffset of line tLine of gREVControls|
+|         revSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName|
+with:
+|         put tNewSelectable into item tSelectableOffset of line tLine of gREVControls|
+|         oxtSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName|
+replace:
+|  local tObjects|
+|  put revSelControls() into tObjects|
+with:
+|  local tObjects|
+|  put oxtSelControls() into tObjects|
+replace:
+|  put revShortCutAction("controls") into tAction |
+with:
+|  put oxtShortCutAction("controls") into tAction |
+replace:
+|    send "revIDEOpenInspectorForObjects tObjects" to "stack" revidelibrary|
+with:
+|    send "oxtIDEOpenInspectorForObjects tObjects" to "stack" revidelibrary|
+replace:
+|on revControlFieldPopup|
+|  global gREVStackName|
+|  |
+|  local tText|
+|  if the num of words in the text of me is 0 or the hilitedLines of me is empty \|
+|      or revFieldMouseLine(the long id of me) is empty then|
+|    put the text of button "No selection control popup" into tText|
+|    if the clipboard is "objects" and the mode of stack gREVStackName is 1|
+|    then put "Paste" into line 1 of tText|
+|    else put "(Paste" into line 1 of tText|
+|    put tText into button "No selection control popup"|
+|    popup button "No selection control popup" at the clickLoc|
+|  else|
+|    put the text of button "Control popup" into tText|
+|    if revCardOpen() then|
+|      put "Cut" & cr & "Copy" & cr & "Paste" & cr & "Clear" into line 4 to 7 of tText|
+|      if the clipboard is "objects" and the mode of stack gREVStackName is 1|
+|      then put "Paste" into line -4 of tText|
+|      else put "(Paste" into line -4 of tText|
+|    else|
+|      put "(Cut" & cr & "(Copy" & cr & "(Paste" & cr & "(Clear" into line 4 to 7 of tText|
+|    end if|
+|    put tText into button "Control popup"    |
+|    popup button "Control popup" at the clickLoc|
+|  end if|
+|end revControlFieldPopup|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtControlFieldPopup|
+|  global gREVStackName|
+|  |
+|  local tText|
+|  if the num of words in the text of me is 0 or the hilitedLines of me is empty \|
+|      or oxtFieldMouseLine(the long id of me) is empty then|
+|    put the text of button "No selection control popup" into tText|
+|    if the clipboard is "objects" and the mode of stack gREVStackName is 1|
+|    then put "Paste" into line 1 of tText|
+|    else put "(Paste" into line 1 of tText|
+|    put tText into button "No selection control popup"|
+|    popup button "No selection control popup" at the clickLoc|
+|  else|
+|    put the text of button "Control popup" into tText|
+|    if oxtCardOpen() then|
+|      put "Cut" & cr & "Copy" & cr & "Paste" & cr & "Clear" into line 4 to 7 of tText|
+|      if the clipboard is "objects" and the mode of stack gREVStackName is 1|
+|      then put "Paste" into line -4 of tText|
+|      else put "(Paste" into line -4 of tText|
+|    else|
+|      put "(Cut" & cr & "(Copy" & cr & "(Paste" & cr & "(Clear" into line 4 to 7 of tText|
+|    end if|
+|    put tText into button "Control popup"    |
+|    popup button "Control popup" at the clickLoc|
+|  end if|
+|end oxtControlFieldPopup|
+replace:
+|    lock screen|
+|    revRefreshTree|
+with:
+|    lock screen|
+|    oxtRefreshTree|
+replace:
+|  if tHilitedLines is not empty and revCardOpen() then|
+with:
+|  if tHilitedLines is not empty and oxtCardOpen() then|
+replace:
+|      if there is not a control id tID of card id (the cCardID of this stack) of stack gREVStackName then |
+|        revRefreshControls true, false|
+with:
+|      if there is not a control id tID of card id (the cCardID of this stack) of stack gREVStackName then |
+|        oxtRefreshControls true, false|
+replace:
+|  if "revShowControlTips" is not among the items of the pendingMessages|
+|  then send "revShowControlTips" to me in 500 milliseconds|
+with:
+|  if "oxtShowControlTips" is not among the items of the pendingMessages|
+|  then send "oxtShowControlTips" to me in 500 milliseconds|
+replace:
+|on revShowControlTips|
+|   global gREVControls, gREVStackName|
+|   local tLine|
+|   put revFieldMouseLine(the long id of me) into tLine|
+|   |
+|   local tLayer|
+|   put item 4 of line tLine of gREVControls into tLayer|
+|   lock screen|
+|   set the toolTip of me to empty|
+|   if tLayer is not empty then|
+|      # OK-2010-04-19: Tooltips incorrect in edit group mode, use tOwner instead of the card, as with|
+|      # edit group mode, the stack needs to be used instead.|
+|      local tOwner|
+|      if there is a card id (the cCardID of this stack) of stack gREVStackName then|
+|         put revGetOwnerReference(the long id of card id (the cCardID of this stack) of stack gREVStackName) into tOwner|
+|      end if|
+|      |
+|      local tLongID|
+|      if tOwner is not empty and there is a control tLayer of tOwner then |
+|         put the long id of control tLayer of tOwner into tLongID|
+|         set the tooltip of me to tLongID|
+|      end if|
+|   end if|
+|   unlock screen|
+|end revShowControlTips|
+with:
+|on oxtShowControlTips|
+|   global gREVControls, gREVStackName|
+|   local tLine|
+|   put oxtFieldMouseLine(the long id of me) into tLine|
+|   |
+|   local tLayer|
+|   put item 4 of line tLine of gREVControls into tLayer|
+|   lock screen|
+|   set the toolTip of me to empty|
+|   if tLayer is not empty then|
+|      # OK-2010-04-19: Tooltips incorrect in edit group mode, use tOwner instead of the card, as with|
+|      # edit group mode, the stack needs to be used instead.|
+|      local tOwner|
+|      if there is a card id (the cCardID of this stack) of stack gREVStackName then|
+|         put oxtGetOwnerReference(the long id of card id (the cCardID of this stack) of stack gREVStackName) into tOwner|
+|      end if|
+|      |
+|      local tLongID|
+|      if tOwner is not empty and there is a control tLayer of tOwner then |
+|         put the long id of control tLayer of tOwner into tLongID|
+|         set the tooltip of me to tLongID|
+|      end if|
+|   end if|
+|   unlock screen|
+|end oxtShowControlTips|
+replace:
+|  if "revSelectTyped" is not among the items of the pendingMessages|
+|  then send "revSelectTyped" to me in 500 milliseconds|
+with:
+|  if "oxtSelectTyped" is not among the items of the pendingMessages|
+|  then send "oxtSelectTyped" to me in 500 milliseconds|
+replace:
+|on revSelectTyped|
+|  if the short name of this card is not "Cards and Controls" then exit revSelectTyped|
+|  |
+|  local tLine|
+|  put 0 into tLine|
+|  |
+|  local tControls|
+|  put the text of me into tControls|
+|  set the itemDel to tab|
+|  repeat for each line l in tControls|
+|    add 1 to tLine|
+|    local tNumChars|
+|    put the num of chars in lTypeText into tNumChars|
+|    if lTypeText is char 1 to tNumChars of word 1 to -1 of item 5 of l then|
+|      set the hilitedLine of fld "Controls" to tLine|
+|      selectionChanged|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  send "revClearTyped" to me in 1500 milliseconds|
+|  put the result into lClearTimerID|
+|end revSelectTyped|
+with:
+|on oxtSelectTyped|
+|  if the short name of this card is not "Cards and Controls" then exit oxtSelectTyped|
+|  |
+|  local tLine|
+|  put 0 into tLine|
+|  |
+|  local tControls|
+|  put the text of me into tControls|
+|  set the itemDel to tab|
+|  repeat for each line l in tControls|
+|    add 1 to tLine|
+|    local tNumChars|
+|    put the num of chars in lTypeText into tNumChars|
+|    if lTypeText is char 1 to tNumChars of word 1 to -1 of item 5 of l then|
+|      set the hilitedLine of fld "Controls" to tLine|
+|      selectionChanged|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  send "oxtClearTyped" to me in 1500 milliseconds|
+|  put the result into lClearTimerID|
+|end oxtSelectTyped|
+replace:
+|on revClearTyped|
+|  global gREVStackName, gREVControls|
+|  if the short name of this card is not "Cards and Controls" then exit revClearTyped|
+|  |
+|  put empty into lTypeText|
+|  put (the num of lines in gREVControls) && "Controls (" \|
+|      & the num of items in the hilitedLines of me && "selected)" into fld "Control Info"|
+|end revClearTyped|
+with:
+|on oxtClearTyped|
+|  global gREVStackName, gREVControls|
+|  if the short name of this card is not "Cards and Controls" then exit oxtClearTyped|
+|  |
+|  put empty into lTypeText|
+|  put (the num of lines in gREVControls) && "Controls (" \|
+|      & the num of items in the hilitedLines of me && "selected)" into fld "Control Info"|
+|end oxtClearTyped|
+object: field id 1615 of card id 1580
+replace:
+|  revSelectInListField the long id of me, pButton|
+with:
+|  oxtSelectInListField the long id of me, pButton|
+replace:
+|      and the platform is "MacOS" and pButton is 3 then revAudioclipFieldPopup|
+with:
+|      and the platform is "MacOS" and pButton is 3 then oxtAudioclipFieldPopup|
+replace:
+|  and the num of words in the text of me > 0 then revAudioclipFieldPopup|
+with:
+|  and the num of words in the text of me > 0 then oxtAudioclipFieldPopup|
+replace:
+|  put revSelAudioClips() into tAudioclips|
+|  put revShortCutAction("audioclips") into tAction |
+with:
+|  put oxtSelAudioClips() into tAudioclips|
+|  put oxtShortCutAction("audioclips") into tAction |
+replace:
+|on revAudioclipFieldPopup|
+|  global gREVStackName|
+|  if the hilitedLine of me is empty then exit revAudioclipFieldPopup|
+|  if the mode of stack gREVStackName is 0|
+|  then put "(Play" & cr & "(Stop" into line 4 to 5 of btn "Audioclip popup"|
+|  else put "Play" & cr & "Stop" into line 4 to 5 of btn "Audioclip popup"|
+|  popup btn "Audioclip popup" at the clickLoc|
+|end revAudioclipFieldPopup|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtAudioclipFieldPopup|
+|  global gREVStackName|
+|  if the hilitedLine of me is empty then exit oxtAudioclipFieldPopup|
+|  if the mode of stack gREVStackName is 0|
+|  then put "(Play" & cr & "(Stop" into line 4 to 5 of btn "Audioclip popup"|
+|  else put "Play" & cr & "Stop" into line 4 to 5 of btn "Audioclip popup"|
+|  popup btn "Audioclip popup" at the clickLoc|
+|end oxtAudioclipFieldPopup|
+replace:
+|  if "revShowAudioclipTips" is not among the items of the pendingMessages|
+|  then send "revShowAudioclipTips" to me in 500 milliseconds|
+with:
+|  if "oxtShowAudioclipTips" is not among the items of the pendingMessages|
+|  then send "oxtShowAudioclipTips" to me in 500 milliseconds|
+replace:
+|on revShowAudioclipTips|
+|  local tLine, tNum|
+|  global gREVAudioclips, gREVStackName|
+|  lock screen|
+|  set the tooltip of me to empty|
+|  put revFieldMouseLine(the long id of me) into tLine|
+|  if tLine is not empty then|
+|    put item 1 of line tLine of gREVAudioclips into tNum|
+|    if tNum is not empty then|
+|      if there is a Audioclip tNum of stack gREVStackName |
+|      then set the tooltip of me to the long id of Audioclip tNum of stack gREVStackName|
+|    end if|
+|  end if|
+|  unlock screen|
+|end revShowAudioclipTips|
+with:
+|on oxtShowAudioclipTips|
+|  local tLine, tNum|
+|  global gREVAudioclips, gREVStackName|
+|  lock screen|
+|  set the tooltip of me to empty|
+|  put oxtFieldMouseLine(the long id of me) into tLine|
+|  if tLine is not empty then|
+|    put item 1 of line tLine of gREVAudioclips into tNum|
+|    if tNum is not empty then|
+|      if there is a Audioclip tNum of stack gREVStackName |
+|      then set the tooltip of me to the long id of Audioclip tNum of stack gREVStackName|
+|    end if|
+|  end if|
+|  unlock screen|
+|end oxtShowAudioclipTips|
+replace:
+|  if "revSelectTyped" is not among the items of the pendingMessages|
+|  then send "revSelectTyped" to me in 500 milliseconds|
+with:
+|  if "oxtSelectTyped" is not among the items of the pendingMessages|
+|  then send "oxtSelectTyped" to me in 500 milliseconds|
+replace:
+|on revSelectTyped|
+|  local tLine, tAudioclips, tNumChars|
+|  if the short name of this cd is not "AudioClips" then exit revSelectTyped|
+|  put 0 into tLine|
+|  put the text of me into tAudioclips|
+|  set the itemDel to tab|
+|  repeat for each line l in tAudioclips|
+|    add 1 to tLine|
+|    put the num of chars in lTypeText into tNumChars|
+|    if lTypeText is char 1 to tNumChars of item 2 of l then|
+|      set the hilitedLine of fld "Audioclips" to tLine|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  send "revClearTyped" to me in 1500 milliseconds|
+|  put the result into lClearTimerID|
+|end revSelectTyped|
+with:
+|on oxtSelectTyped|
+|  local tLine, tAudioclips, tNumChars|
+|  if the short name of this cd is not "AudioClips" then exit oxtSelectTyped|
+|  put 0 into tLine|
+|  put the text of me into tAudioclips|
+|  set the itemDel to tab|
+|  repeat for each line l in tAudioclips|
+|    add 1 to tLine|
+|    put the num of chars in lTypeText into tNumChars|
+|    if lTypeText is char 1 to tNumChars of item 2 of l then|
+|      set the hilitedLine of fld "Audioclips" to tLine|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  send "oxtClearTyped" to me in 1500 milliseconds|
+|  put the result into lClearTimerID|
+|end oxtSelectTyped|
+replace:
+|on revClearTyped|
+|  global gREVStackName, gREVAudioclips|
+|  if the short name of this cd is not "AudioClips" then exit revClearTyped|
+|  |
+|  put empty into lTypeText|
+|  put empty into fld "Audioclip info"  |
+|end revClearTyped|
+with:
+|on oxtClearTyped|
+|  global gREVStackName, gREVAudioclips|
+|  if the short name of this cd is not "AudioClips" then exit oxtClearTyped|
+|  |
+|  put empty into lTypeText|
+|  put empty into fld "Audioclip info"  |
+|end oxtClearTyped|
+object: field id 4164 of card id 1581
+replace:
+|  revSelectInListField the long id of me, pButton|
+with:
+|  oxtSelectInListField the long id of me, pButton|
+replace:
+|      and the platform is "MacOS" and pButton is 3 then revvideoclipFieldPopup|
+with:
+|      and the platform is "MacOS" and pButton is 3 then oxtvideoclipFieldPopup|
+replace:
+|  and the num of words in the text of me > 0 then revvideoclipFieldPopup|
+with:
+|  and the num of words in the text of me > 0 then oxtvideoclipFieldPopup|
+replace:
+|  put revSelvideoClips() into tvideoclips|
+|  put revShortCutAction("videoclips") into tAction|
+with:
+|  put oxtSelvideoClips() into tvideoclips|
+|  put oxtShortCutAction("videoclips") into tAction|
+replace:
+|on revvideoclipFieldPopup|
+|  global gREVStackName|
+|  if the hilitedLine of me is empty then exit revvideoclipFieldPopup|
+|  if the mode of stack gREVStackName is 0|
+|  then put "(Play" & cr & "(Stop" into line 4 to 5 of btn "videoclip popup"|
+|  else put "Play" & cr & "Stop" into line 4 to 5 of btn "videoclip popup"|
+|  popup btn "videoclip popup" at the clickLoc|
+|end revvideoclipFieldPopup|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtvideoclipFieldPopup|
+|  global gREVStackName|
+|  if the hilitedLine of me is empty then exit oxtvideoclipFieldPopup|
+|  if the mode of stack gREVStackName is 0|
+|  then put "(Play" & cr & "(Stop" into line 4 to 5 of btn "videoclip popup"|
+|  else put "Play" & cr & "Stop" into line 4 to 5 of btn "videoclip popup"|
+|  popup btn "videoclip popup" at the clickLoc|
+|end oxtvideoclipFieldPopup|
+replace:
+|  if "revShowvideoclipTips" is not among the items of the pendingMessages|
+|  then send "revShowvideoclipTips" to me in 500 milliseconds|
+with:
+|  if "oxtShowvideoclipTips" is not among the items of the pendingMessages|
+|  then send "oxtShowvideoclipTips" to me in 500 milliseconds|
+replace:
+|on revShowvideoclipTips|
+|  local tLine, tNum|
+|  global gREVvideoclips, gREVStackName|
+|  lock screen|
+|  set the tooltip of me to empty|
+|  put revFieldMouseLine(the long id of me) into tLine|
+|  if tLine is not empty then|
+|    put item 1 of line tLine of gREVvideoclips into tNum|
+|    if tNum is not empty then|
+|      if there is a videoclip tNum of stack gREVStackName |
+|      then set the tooltip of me to the long id of videoclip tNum of stack gREVStackName|
+|    end if|
+|  end if|
+|  unlock screen|
+|end revShowvideoclipTips|
+with:
+|on oxtShowvideoclipTips|
+|  local tLine, tNum|
+|  global gREVvideoclips, gREVStackName|
+|  lock screen|
+|  set the tooltip of me to empty|
+|  put oxtFieldMouseLine(the long id of me) into tLine|
+|  if tLine is not empty then|
+|    put item 1 of line tLine of gREVvideoclips into tNum|
+|    if tNum is not empty then|
+|      if there is a videoclip tNum of stack gREVStackName |
+|      then set the tooltip of me to the long id of videoclip tNum of stack gREVStackName|
+|    end if|
+|  end if|
+|  unlock screen|
+|end oxtShowvideoclipTips|
+replace:
+|  if "revSelectTyped" is not among the items of the pendingMessages|
+|  then send "revSelectTyped" to me in 500 milliseconds|
+with:
+|  if "oxtSelectTyped" is not among the items of the pendingMessages|
+|  then send "oxtSelectTyped" to me in 500 milliseconds|
+replace:
+|on revSelectTyped|
+|  local tLine, tvideoclips, tNumChars|
+|  if the short name of this cd is not "VideoClips" then exit revSelectTyped|
+|  put 0 into tLine|
+|  put the text of me into tvideoclips|
+|  set the itemDel to tab|
+|  repeat for each line l in tvideoclips|
+|    add 1 to tLine|
+|    put the num of chars in lTypeText into tNumChars|
+|    if lTypeText is char 1 to tNumChars of item 2 of l then|
+|      set the hilitedLine of fld "videoclips" to tLine|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  send "revClearTyped" to me in 1500 milliseconds|
+|  put the result into lClearTimerID|
+|end revSelectTyped|
+with:
+|on oxtSelectTyped|
+|  local tLine, tvideoclips, tNumChars|
+|  if the short name of this cd is not "VideoClips" then exit oxtSelectTyped|
+|  put 0 into tLine|
+|  put the text of me into tvideoclips|
+|  set the itemDel to tab|
+|  repeat for each line l in tvideoclips|
+|    add 1 to tLine|
+|    put the num of chars in lTypeText into tNumChars|
+|    if lTypeText is char 1 to tNumChars of item 2 of l then|
+|      set the hilitedLine of fld "videoclips" to tLine|
+|      exit repeat|
+|    end if|
+|  end repeat|
+|  send "oxtClearTyped" to me in 1500 milliseconds|
+|  put the result into lClearTimerID|
+|end oxtSelectTyped|
+replace:
+|on revClearTyped|
+|  global gREVStackName, gREVvideoclips|
+|  if the short name of this cd is not "VideoClips" then exit revClearTyped|
+|  |
+|  put empty into lTypeText|
+|  put empty into fld "videoclip info"  |
+|end revClearTyped|
+with:
+|on oxtClearTyped|
+|  global gREVStackName, gREVvideoclips|
+|  if the short name of this cd is not "VideoClips" then exit oxtClearTyped|
+|  |
+|  put empty into lTypeText|
+|  put empty into fld "videoclip info"  |
+|end oxtClearTyped|
+object: group id 1642 of card id 1002
+replace:
+|         revCardsPopup|
+with:
+|         oxtCardsPopup|
+replace:
+|   else if revIsResizeWidget() then|
+with:
+|   else if oxtIsResizeWidget() then|
+replace:
+|      put revColWidth(the htmltext of fld "Cards" of grp "Cards", \|
+with:
+|      put oxtColWidth(the htmltext of fld "Cards" of grp "Cards", \|
+replace:
+|        revLastTabRight(the long id of fld "Cards" of grp "Cards"), the bottom of btn lLastTab of me|
+with:
+|        oxtLastTabRight(the long id of fld "Cards" of grp "Cards"), the bottom of btn lLastTab of me|
+replace:
+|        revTabStops(lOffsetTabs, the long id of grp "Card Tabs")|
+with:
+|        oxtTabStops(lOffsetTabs, the long id of grp "Card Tabs")|
+replace:
+|  |
+|  revWidgetReleased|
+|  |
+with:
+|  |
+|  oxtWidgetReleased|
+|  |
+replace:
+|  if the platform is not "MacOS" and pButton is 3 then |
+|    revCardsPopup|
+with:
+|  if the platform is not "MacOS" and pButton is 3 then |
+|    oxtCardsPopup|
+replace:
+|    else if not revIsResizeWidget() then|
+with:
+|    else if not oxtIsResizeWidget() then|
+replace:
+|      put revSelLineID() into tLineID|
+with:
+|      put oxtSelLineID() into tLineID|
+replace:
+|      revUpdateTree revTreeHtml(gREVObjectTree), tLineID|
+with:
+|      oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID|
+replace:
+|   |
+|  revWidgetReleased|
+|end mouseRelease|
+with:
+|   |
+|  oxtWidgetReleased|
+|end mouseRelease|
+replace:
+|   |
+|  revWidgetReleased|
+|end mouseDoubleUp|
+with:
+|   |
+|  oxtWidgetReleased|
+|end mouseDoubleUp|
+replace:
+|on revWidgetReleased|
+|  put false into lMoving|
+|end revWidgetReleased|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtWidgetReleased|
+|  put false into lMoving|
+|end oxtWidgetReleased|
+replace:
+|function revIsResizeWidget|
+|  local tTarget, tItem, tLastTab|
+|  put the short name of the target into tTarget|
+|  if word -1 of tTarget is not "Resize" then return false|
+|  put the last item of the cCardTabs of me - 5 into tItem|
+|  put item tItem of kTabs into tLastTab|
+|  if tLastTab is word 1 to -2 of tTarget then return false|
+|  return true|
+|end revIsResizeWidget|
+with:
+|function oxtIsResizeWidget|
+|  local tTarget, tItem, tLastTab|
+|  put the short name of the target into tTarget|
+|  if word -1 of tTarget is not "Resize" then return false|
+|  put the last item of the cCardTabs of me - 5 into tItem|
+|  put item tItem of kTabs into tLastTab|
+|  if tLastTab is word 1 to -2 of tTarget then return false|
+|  return true|
+|end oxtIsResizeWidget|
+replace:
+|  if revIsResizeWidget() then|
+with:
+|  if oxtIsResizeWidget() then|
+replace:
+|        max((the cMinWidth of btn tLastOldTab of me + 6), revColWidth(the htmltext of fld "Cards" of grp "Cards", \|
+with:
+|        max((the cMinWidth of btn tLastOldTab of me + 6), oxtColWidth(the htmltext of fld "Cards" of grp "Cards", \|
+replace:
+|on revCardsPopup|
+|  local tText|
+|  put btn "Card tabs popup" into tText|
+|  repeat with i = 1 to 3|
+|    if (i+7) is among the items of the cCardTabs of grp "Card Tabs"|
+|    then put "!c" into char 1 to 2 of line i of tText|
+|    else put "!n" into char 1 to 2 of line i of tText|
+|  end repeat|
+|  set the text of btn "Card tabs popup" to tText|
+|  popup btn "Card tabs popup" at the clickLoc|
+|end revCardsPopup|
+with:
+|on oxtCardsPopup|
+|  local tText|
+|  put btn "Card tabs popup" into tText|
+|  repeat with i = 1 to 3|
+|    if (i+7) is among the items of the cCardTabs of grp "Card Tabs"|
+|    then put "!c" into char 1 to 2 of line i of tText|
+|    else put "!n" into char 1 to 2 of line i of tText|
+|  end repeat|
+|  set the text of btn "Card tabs popup" to tText|
+|  popup btn "Card tabs popup" at the clickLoc|
+|end oxtCardsPopup|
+object: group id 2880 of card id 1002
+replace:
+|         revControlsPopup|
+with:
+|         oxtControlsPopup|
+replace:
+|   else if revIsResizeWidget() then|
+with:
+|   else if oxtIsResizeWidget() then|
+replace:
+|      put revColWidth(the htmltext of fld "Controls", \|
+with:
+|      put oxtColWidth(the htmltext of fld "Controls", \|
+replace:
+|        revLastTabRight(the long id of fld "Controls"), \|
+with:
+|        oxtLastTabRight(the long id of fld "Controls"), \|
+replace:
+|        revTabStops(lOffsetTabs, the long id of grp "Control Tabs")|
+with:
+|        oxtTabStops(lOffsetTabs, the long id of grp "Control Tabs")|
+replace:
+|  |
+|  revWidgetReleased|
+|  |
+with:
+|  |
+|  oxtWidgetReleased|
+|  |
+replace:
+|  if the platform is not "MacOS" and pButton is 3 then |
+|    revControlsPopup|
+with:
+|  if the platform is not "MacOS" and pButton is 3 then |
+|    oxtControlsPopup|
+replace:
+|    else if not revIsResizeWidget() then|
+with:
+|    else if not oxtIsResizeWidget() then|
+replace:
+|      else sort lines of gREVControls text by item tTabNum of each|
+|      revSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName|
+with:
+|      else sort lines of gREVControls text by item tTabNum of each|
+|      oxtSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName|
+replace:
+|      lock screen|
+|      revUpdateControlsField true|
+with:
+|      lock screen|
+|      oxtUpdateControlsField true|
+replace:
+|on mouseRelease|
+|  revWidgetReleased|
+with:
+|on mouseRelease|
+|  oxtWidgetReleased|
+replace:
+|   |
+|  revWidgetReleased|
+|end mouseDoubleUp|
+with:
+|   |
+|  oxtWidgetReleased|
+|end mouseDoubleUp|
+replace:
+|on revWidgetReleased|
+|  put false into lMoving|
+|end revWidgetReleased|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtWidgetReleased|
+|  put false into lMoving|
+|end oxtWidgetReleased|
+replace:
+|function revIsResizeWidget|
+|  local tTarget|
+|  put the short name of the target into tTarget|
+|  if word -1 of tTarget is not "Resize" then return false|
+|  |
+|  local tItem|
+|  put the last item of the cControlTabs of me into tItem|
+|  |
+|  local tLastTab|
+|  put item tItem of kTabs into tLastTab|
+|  if tLastTab is word 1 to -2 of tTarget then return false|
+|  return true|
+|end revIsResizeWidget|
+with:
+|function oxtIsResizeWidget|
+|  local tTarget|
+|  put the short name of the target into tTarget|
+|  if word -1 of tTarget is not "Resize" then return false|
+|  |
+|  local tItem|
+|  put the last item of the cControlTabs of me into tItem|
+|  |
+|  local tLastTab|
+|  put item tItem of kTabs into tLastTab|
+|  if tLastTab is word 1 to -2 of tTarget then return false|
+|  return true|
+|end oxtIsResizeWidget|
+replace:
+|  if revIsResizeWidget() then|
+with:
+|  if oxtIsResizeWidget() then|
+replace:
+|        revColWidth(the htmltext of fld "Controls" of cd "Cards and Controls", \|
+with:
+|        oxtColWidth(the htmltext of fld "Controls" of cd "Cards and Controls", \|
+replace:
+|on revControlsPopup|
+|  local tText|
+|  put button "control tabs popup" into tText|
+|  |
+|  local tCount|
+|  put 0 into tCount|
+|   |
+|  repeat for each item i in kExtraTabs|
+|    add 1 to tCount|
+|    if itemOffset(i,kTabs) is among the items of the cControlTabs of grp "Control Tabs"|
+|    then put "!c" into char 1 to 2 of line tCount of tText|
+|    else put "!n" into char 1 to 2 of line tCount of tText|
+|  end repeat|
+|  set the text of button "control tabs popup" to tText|
+|  popup button "control tabs popup" at the clickLoc|
+|end revControlsPopup|
+with:
+|on oxtControlsPopup|
+|  local tText|
+|  put button "control tabs popup" into tText|
+|  |
+|  local tCount|
+|  put 0 into tCount|
+|   |
+|  repeat for each item i in kExtraTabs|
+|    add 1 to tCount|
+|    if itemOffset(i,kTabs) is among the items of the cControlTabs of grp "Control Tabs"|
+|    then put "!c" into char 1 to 2 of line tCount of tText|
+|    else put "!n" into char 1 to 2 of line tCount of tText|
+|  end repeat|
+|  set the text of button "control tabs popup" to tText|
+|  popup button "control tabs popup" at the clickLoc|
+|end oxtControlsPopup|
+object: group id 3893 of card id 1580
+replace:
+|      revAudioclipsPopup|
+with:
+|      oxtAudioclipsPopup|
+replace:
+|    end if|
+|  else if revIsResizeWidget() then|
+with:
+|    end if|
+|  else if oxtIsResizeWidget() then|
+replace:
+|    put revColWidth(the htmltext of fld "audioclips", \|
+with:
+|    put oxtColWidth(the htmltext of fld "audioclips", \|
+replace:
+|        revLastTabRight(the long id of fld "Audioclips"), \|
+with:
+|        oxtLastTabRight(the long id of fld "Audioclips"), \|
+replace:
+|        revTabStops(lOffsetTabs, the long id of grp "Audioclip Tabs")|
+with:
+|        oxtTabStops(lOffsetTabs, the long id of grp "Audioclip Tabs")|
+replace:
+|  |
+|  revWidgetReleased|
+|  |
+with:
+|  |
+|  oxtWidgetReleased|
+|  |
+replace:
+|  if the platform is not "MacOS" and pButton is 3 then |
+|    revAudioclipsPopup|
+with:
+|  if the platform is not "MacOS" and pButton is 3 then |
+|    oxtAudioclipsPopup|
+replace:
+|    else if not revIsResizeWidget() then|
+with:
+|    else if not oxtIsResizeWidget() then|
+replace:
+|      put revSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
+with:
+|      put oxtSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
+replace:
+|      revUpdateAudioclips true, revAudioOffsets(tSelAudioIDs) |
+with:
+|      oxtUpdateAudioclips true, oxtAudioOffsets(tSelAudioIDs) |
+replace:
+|on mouseRelease|
+|  revWidgetReleased|
+with:
+|on mouseRelease|
+|  oxtWidgetReleased|
+replace:
+|on mouseDoubleUp|
+|  revWidgetReleased|
+with:
+|on mouseDoubleUp|
+|  oxtWidgetReleased|
+replace:
+|on revWidgetReleased|
+|  put false into lMoving|
+|end revWidgetReleased|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtWidgetReleased|
+|  put false into lMoving|
+|end oxtWidgetReleased|
+replace:
+|function revIsResizeWidget|
+|  local tTarget, tItem, tLastTab|
+|  put the short name of the target into tTarget|
+|  if word -1 of tTarget is not "Resize" then return false|
+|  put the last item of the cAudioclipTabs of me into tItem|
+|  put item tItem of kTabs into tLastTab|
+|  if tLastTab is word 1 to -2 of tTarget then return false|
+|  return true|
+|end revIsResizeWidget|
+with:
+|function oxtIsResizeWidget|
+|  local tTarget, tItem, tLastTab|
+|  put the short name of the target into tTarget|
+|  if word -1 of tTarget is not "Resize" then return false|
+|  put the last item of the cAudioclipTabs of me into tItem|
+|  put item tItem of kTabs into tLastTab|
+|  if tLastTab is word 1 to -2 of tTarget then return false|
+|  return true|
+|end oxtIsResizeWidget|
+replace:
+|  if revIsResizeWidget() then|
+with:
+|  if oxtIsResizeWidget() then|
+replace:
+|        revColWidth(the htmltext of fld "audioclips" of cd "Audioclips", \|
+with:
+|        oxtColWidth(the htmltext of fld "audioclips" of cd "Audioclips", \|
+replace:
+|on revAudioclipsPopup|
+|  local tText|
+|  put btn "Audioclip tabs popup" into tText|
+|  repeat with i = 1 to 3|
+|    if (i+2) is among the items of the cAudioclipTabs of grp "Audioclip Tabs"|
+|    then put "!c" into char 1 to 2 of line i of tText|
+|    else put "!n" into char 1 to 2 of line i of tText|
+|  end repeat|
+|  set the text of btn "Audioclip tabs popup" to tText|
+|  popup btn "Audioclip tabs popup" at the clickLoc|
+|end revAudioclipsPopup|
+with:
+|on oxtAudioclipsPopup|
+|  local tText|
+|  put btn "Audioclip tabs popup" into tText|
+|  repeat with i = 1 to 3|
+|    if (i+2) is among the items of the cAudioclipTabs of grp "Audioclip Tabs"|
+|    then put "!c" into char 1 to 2 of line i of tText|
+|    else put "!n" into char 1 to 2 of line i of tText|
+|  end repeat|
+|  set the text of btn "Audioclip tabs popup" to tText|
+|  popup btn "Audioclip tabs popup" at the clickLoc|
+|end oxtAudioclipsPopup|
+object: group id 4159 of card id 1581
+replace:
+|      revvideoclipsPopup|
+with:
+|      oxtvideoclipsPopup|
+replace:
+|    end if|
+|  else if revIsResizeWidget() then|
+with:
+|    end if|
+|  else if oxtIsResizeWidget() then|
+replace:
+|    put revColWidth(the htmltext of fld "videoclips", \|
+with:
+|    put oxtColWidth(the htmltext of fld "videoclips", \|
+replace:
+|        revLastTabRight(the long id of fld "videoclips"), \|
+with:
+|        oxtLastTabRight(the long id of fld "videoclips"), \|
+replace:
+|        revTabStops(lOffsetTabs, the long id of grp "videoclip Tabs")|
+with:
+|        oxtTabStops(lOffsetTabs, the long id of grp "videoclip Tabs")|
+replace:
+|  |
+|  revWidgetReleased|
+|  |
+with:
+|  |
+|  oxtWidgetReleased|
+|  |
+replace:
+|  if the platform is not "MacOS" and pButton is 3 then |
+|    revvideoclipsPopup|
+with:
+|  if the platform is not "MacOS" and pButton is 3 then |
+|    oxtvideoclipsPopup|
+replace:
+|    else if not revIsResizeWidget() then|
+with:
+|    else if not oxtIsResizeWidget() then|
+replace:
+|      put revSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
+with:
+|      put oxtSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
+replace:
+|      revUpdatevideoclips true, revvideoOffsets(tSelvideoIDs)|
+with:
+|      oxtUpdatevideoclips true, oxtvideoOffsets(tSelvideoIDs)|
+replace:
+|on mouseRelease|
+|  revWidgetReleased|
+with:
+|on mouseRelease|
+|  oxtWidgetReleased|
+replace:
+|on mouseDoubleUp|
+|  revWidgetReleased|
+with:
+|on mouseDoubleUp|
+|  oxtWidgetReleased|
+replace:
+|on revWidgetReleased|
+|  put false into lMoving|
+|end revWidgetReleased|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtWidgetReleased|
+|  put false into lMoving|
+|end oxtWidgetReleased|
+replace:
+|function revIsResizeWidget|
+|  local tTarget, tItem, tLastTab|
+|  put the short name of the target into tTarget|
+|  if word -1 of tTarget is not "Resize" then return false|
+|  put the last item of the cvideoclipTabs of me into tItem|
+|  put item tItem of kTabs into tLastTab|
+|  if tLastTab is word 1 to -2 of tTarget then return false|
+|  return true|
+|end revIsResizeWidget|
+with:
+|function oxtIsResizeWidget|
+|  local tTarget, tItem, tLastTab|
+|  put the short name of the target into tTarget|
+|  if word -1 of tTarget is not "Resize" then return false|
+|  put the last item of the cvideoclipTabs of me into tItem|
+|  put item tItem of kTabs into tLastTab|
+|  if tLastTab is word 1 to -2 of tTarget then return false|
+|  return true|
+|end oxtIsResizeWidget|
+replace:
+|  if revIsResizeWidget() then|
+with:
+|  if oxtIsResizeWidget() then|
+replace:
+|        revColWidth(the htmltext of fld "videoclips" of cd "Videoclips", \|
+with:
+|        oxtColWidth(the htmltext of fld "videoclips" of cd "Videoclips", \|
+replace:
+|on revvideoclipsPopup|
+|  local tText|
+|  put btn "videoclip tabs popup" into tText|
+|  repeat with i = 1 to 3|
+|    if (i+2) is among the items of the cvideoclipTabs of grp "videoclip Tabs"|
+|    then put "!c" into char 1 to 2 of line i of tText|
+|    else put "!n" into char 1 to 2 of line i of tText|
+|  end repeat|
+|  set the text of btn "videoclip tabs popup" to tText|
+|  popup btn "videoclip tabs popup" at the clickLoc|
+|end revvideoclipsPopup|
+with:
+|on oxtvideoclipsPopup|
+|  local tText|
+|  put btn "videoclip tabs popup" into tText|
+|  repeat with i = 1 to 3|
+|    if (i+2) is among the items of the cvideoclipTabs of grp "videoclip Tabs"|
+|    then put "!c" into char 1 to 2 of line i of tText|
+|    else put "!n" into char 1 to 2 of line i of tText|
+|  end repeat|
+|  set the text of btn "videoclip tabs popup" to tText|
+|  popup btn "videoclip tabs popup" at the clickLoc|
+|end oxtvideoclipsPopup|

@@ -88,7 +88,9 @@ OXTParagraph::OXTParagraph()
 	// MP-2013-09-02: [[ FasterField ]] Paragraphs start off needing layout.
 	needs_layout = true;
 	had_several_segments = false;
+	has_marks_in_words = false;
 	has_word_too_wide = false;
+	keeps_focus = false;
 
 	// MW-2012-01-25: [[ ParaStyles ]] All attributes are unset to begin with.
 	attrs = nil;
@@ -131,7 +133,9 @@ OXTParagraph::OXTParagraph(const OXTParagraph &pref) : OXTDLlist(pref)
 	// MP-2013-09-02: [[ FasterField ]] Paragraphs start off needing layout.
 	needs_layout = true;
 	had_several_segments = false;
+	has_marks_in_words = false;
 	has_word_too_wide = false;
+	keeps_focus = false;
     base_direction = pref.base_direction;
 }
 
@@ -230,7 +234,10 @@ bool OXTParagraph::TextIsLineBreak(codepoint_t p_codepoint)
 
 bool OXTParagraph::TextIsSentenceBreak(codepoint_t p_codepoint)
 {
-	return OXTUnicodeGetBinaryProperty(p_codepoint, kOXTUnicodePropertySentenceBreak);
+	// OXT-Beyond: this property has more values than yes and no, and asked for as such it is always no. So
+	//   the keys that go to the ends of a sentence went to those of the paragraph (inherited from LiveCode).
+	int32_t t_break = OXTUnicodeGetIntegerProperty(p_codepoint, kOXTUnicodePropertySentenceBreak);
+	return t_break == kOXTUnicodeSentenceBreakFullStop || t_break == kOXTUnicodeSentenceBreakTerminal;
 }
 
 bool OXTParagraph::TextIsParagraphBreak(codepoint_t p_codepoint)
@@ -1248,86 +1255,169 @@ int2 OXTParagraph::fdelete(Field_translations type, OXTParagraph *&undopgptr)
 	return 0;
 }
 
+findex_t OXTParagraph::EndOfNextWord(findex_t p_in)
+{
+    findex_t t_length = gettextlength();
+    findex_t t_index = NextChar(p_in);
+
+    // TODO: is this necessary with the ICU break iterator?
+    while (t_index < t_length && TextIsWordBreak(GetCodepointAtIndex(t_index)))
+        t_index = NextChar(t_index);
+
+    return NextWord(t_index);
+}
+
+findex_t OXTParagraph::StartOfPrevWord(findex_t p_in)
+{
+    findex_t t_index = PrevChar(p_in);
+
+    // TODO: is this necessary with the ICU break iterator?
+    while (t_index != 0 && TextIsWordBreak(GetCodepointAtIndex(t_index)))
+        t_index = PrevChar(t_index);
+
+    return PrevWord(t_index);
+}
+
+// Whether the text is seen from left to right in its own order, all of it
+bool OXTParagraph::IsSeenInOrder() const
+{
+    for (OXTBlock *bptr = blocks; bptr != NULL; bptr = bptr->next() != blocks ? bptr->next() : NULL)
+        if (bptr->is_rtl())
+            return false;
+    return getbasetextdirection() != kOXTTextDirectionRTL;
+}
+
+// Whether the text goes on to the right: with its next cell, or where there are none with the next words
+bool OXTParagraph::IsReadToRight() const
+{
+    // (A field that leaves the direction to the text puts the cells from left to right)
+    OXTTextDirection t_direction = getbasetextdirection();
+    uindex_t t_tab;
+    if (t_direction == kOXTTextDirectionAuto && !OXTStringFirstIndexOfChar(*m_text, '\t', 0, kOXTStringOptionCompareExact, t_tab))
+        return OXTBidiFirstStrongIsolate(*m_text, 0) == 0;
+    return t_direction != kOXTTextDirectionRTL;
+}
+
+// The block that is seen to the right or to the left of this one. It is in the cell or the line beside that of
+// this one when this one is seen at the edge of its own, and nil at the edge of the paragraph.
+OXTBlock *OXTParagraph::GetBlockBeside(OXTBlock *p_block, bool p_to_right) const
+{
+    OXTBlock *t_beside = p_block->GetBlockBeside(p_to_right);
+    if (t_beside != nil)
+        return t_beside;
+
+    bool t_onwards = p_to_right == IsReadToRight();
+    OXTSegment *t_segment = p_block->GetSegment();
+    if (t_segment == (t_onwards ? segments->prev() : segments))
+        return nil;
+    return (t_onwards ? t_segment->next() : t_segment->prev())->GetBlockAtEdge(!p_to_right);
+}
+
+// Takes the index over the next char or word in the direction of the block that it is in. That can go on in the
+// block beside it (a letter and its accent can have two styles), but not where the text goes the other way from
+// there: what comes next in the text is seen elsewhere then. x_block becomes the block that the index is in.
+// Returns whether there was a char or a word.
+bool OXTParagraph::MoveOver(bool p_to_right, bool p_by_words, OXTBlock*& x_block, findex_t& x_index)
+{
+    bool t_forward = p_to_right != x_block->is_rtl();
+    findex_t t_to;
+    if (p_by_words)
+        t_to = t_forward ? EndOfNextWord(x_index) : StartOfPrevWord(x_index);
+    else
+        t_to = t_forward ? NextChar(x_index) : PrevChar(x_index);
+    while (t_forward ? t_to > x_block->GetEdge(true) : t_to < x_block->GetEdge(false))
+    {
+        OXTBlock *t_beside = GetBlockBeside(x_block, p_to_right);
+        if (t_beside == nil || t_beside->is_rtl() != x_block->is_rtl()
+            || t_beside->GetEdge(!t_forward) != x_block->GetEdge(t_forward))
+        {
+            t_to = x_block->GetEdge(t_forward);
+            break;
+        }
+        x_block = t_beside;
+    }
+
+    bool t_was_one = !p_by_words;
+    for (findex_t i = OXTMin(x_index, t_to); !t_was_one && i < OXTMax(x_index, t_to); i = IncrementIndex(i))
+        t_was_one = !TextIsWordBreak(GetCodepointAtIndex(i));
+    x_index = t_to;
+    return t_was_one;
+}
+
+// Puts the insertion point to this index of the block, or takes it on from there over a char or a word to the
+// right or to the left, as the text is seen: each block is gone through in its own direction, and at its edge it
+// goes on in the block beside it. Returns whether it came to another place. (That can have the same index: the
+// edge of a word of Hebrew is one place at the end of the text before it, and one at its own start)
+bool OXTParagraph::MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there, OXTBlock *p_block, findex_t p_index)
+{
+    uindex_t t_places = 0;
+    for (;;)
+    {
+        if (!p_block->IsSeenInNextSegment(p_index))
+        {
+            t_places++;
+            focusedindex = p_index;
+            moving_forward = p_index == p_block->GetEdge(true);
+            if (p_is_there)
+                break;
+        }
+
+        bool t_forward = p_to_right != p_block->is_rtl();
+        if (p_index == p_block->GetEdge(t_forward))
+        {
+            OXTBlock *t_beside = GetBlockBeside(p_block, p_to_right);
+            if (t_beside == nil)
+                break;
+            // (From one cell or line to the next is a move by itself, as it is over the tab between them)
+            if (!p_by_words && t_beside->GetSegment() != p_block->GetSegment())
+                p_is_there = true;
+            p_block = t_beside;
+            p_index = p_block->GetEdge(p_to_right == p_block->is_rtl());
+        }
+        else
+            p_is_there = MoveOver(p_to_right, p_by_words, p_block, p_index) || p_is_there;
+    }
+    return t_places > 1;
+}
+
+// OXT-Beyond: the last block of a cell was never found beside another one, so there was no way out of Hebrew or
+// Arabic into the text behind it, and the edge of a line or a cell led back into it (inherited from LiveCode).
 uint1 OXTParagraph::fmovefocus_visual(Field_translations type)
 {
-    // Get the current block and its text direction
-    OXTBlock *sbptr = indextoblock(focusedindex, false, true);
-    OXTBlock *ebptr = nil;
-    bool t_is_rtl = sbptr->is_rtl();
-    bool t_done = false;
-  
-    findex_t i, l;
-    sbptr->GetRange(i, l);
-    switch (type)
-    {
-        case FT_LEFTCHAR:
-        case FT_LEFTWORD:
-            moving_left = true;
-            if ((t_is_rtl && focusedindex == i + l) || (!t_is_rtl && focusedindex == i))
-            {
-                ebptr = sbptr->GetPrevBlockVisualOrder();
-                // Shortcut for the character moving
-                if (ebptr != nil && type == FT_LEFTCHAR)
-                {
-                    t_done = true;
-                    moving_forward = !ebptr->is_rtl();
-                    if (ebptr->is_rtl())
-                        focusedindex = NextChar(ebptr->GetOffset());
-                    else
-                        focusedindex = PrevChar(ebptr->GetOffset() + ebptr->GetLength());
-                }
-            }
-            if (!t_done)
-            {
-                if (type == FT_LEFTCHAR)
-                {
-                    type = t_is_rtl ? FT_FORWARDCHAR : FT_BACKCHAR;
-                }
-                else
-                {
-                    type = t_is_rtl ? FT_FORWARDWORD : FT_BACKWORD;
-                }
-            }
-            break;
-            
-        case FT_RIGHTCHAR:
-        case FT_RIGHTWORD:
-            moving_left = false;
-            if ((t_is_rtl && focusedindex == i) || (!t_is_rtl && focusedindex == i + l))
-            {
-                ebptr = sbptr->GetNextBlockVisualOrder();
-                // Shortcut for the character moving
-                if (ebptr != nil && type == FT_RIGHTCHAR)
-                {
-                    t_done = true;
-                    moving_forward = ebptr->is_rtl();
-                    if (ebptr->is_rtl())
-                        focusedindex = PrevChar(ebptr->GetOffset() + ebptr->GetLength());
-                    else
-                        focusedindex = NextChar(ebptr->GetOffset());
-                }
-            }
-            if (!t_done)
-            {
-                if (type == FT_RIGHTCHAR)
-                {
-                    type = t_is_rtl ? FT_BACKCHAR : FT_FORWARDCHAR;
-                }
-                else
-                {
-                    type = t_is_rtl ? FT_BACKWORD : FT_FORWARDWORD;
-                }
-            }
-            break;
-            
-        default:
-            break;
-    }
-    
-    if (t_done)
-        return FT_UNDEFINED;
-    else
+    bool t_to_right = type == FT_RIGHTCHAR || type == FT_RIGHTWORD;
+    bool t_by_words = type == FT_LEFTWORD || type == FT_RIGHTWORD;
+    if ((!t_to_right && !t_by_words && type != FT_LEFTCHAR) || IsSeenInOrder())
         return fmovefocus(type, true);
+
+    if (lines == NULL)
+        noflow();
+
+    moving_left = !t_to_right;
+
+    // (The block that the insertion point is seen in: one that is empty has no place)
+    OXTBlock *t_block = indextoblock(focusedindex, false, true);
+    if (t_block->IsSeenInNextSegment(focusedindex))
+        t_block = t_block->GetSegment()->next()->GetFirstBlock();
+    while (t_block->GetLength() == 0 && t_block != t_block->GetSegment()->GetLastBlock())
+        t_block = t_block->next();
+
+    if (MoveAsSeen(t_to_right, t_by_words, false, t_block, focusedindex))
+        return FT_UNDEFINED;
+    return t_to_right == IsReadToRight() ? FT_FORWARDCHAR : FT_BACKCHAR;
+}
+
+// When a key to the right or to the left comes here from the paragraph above or below, and goes on in the same
+// direction as the text, it comes to the edge that it meets first.
+void OXTParagraph::EnterAsSeen(bool p_to_right, bool p_from_above)
+{
+    if (IsSeenInOrder() || (p_to_right == IsReadToRight()) != p_from_above)
+        return;
+
+    if (lines == NULL)
+        noflow();
+
+    OXTBlock *t_block = (p_from_above ? segments : segments->prev())->GetBlockAtEdge(!p_to_right);
+    MoveAsSeen(p_to_right, false, true, t_block, t_block->GetEdge(p_to_right == t_block->is_rtl()));
 }
 
 uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
@@ -1383,13 +1473,7 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
         moving_forward = false;
 		if (focusedindex == 0)
 			return FT_BACKCHAR;
-        focusedindex = PrevChar(focusedindex);
-
-        // TODO: is this necessary with the ICU break iterator?
-        while (focusedindex && TextIsWordBreak(GetCodepointAtIndex(focusedindex)))
-            focusedindex = PrevChar(focusedindex);
-
-        focusedindex = PrevWord(focusedindex);
+        focusedindex = StartOfPrevWord(focusedindex);
 		break;
 	case FT_FORWARDCHAR:
         moving_forward = true;
@@ -1401,13 +1485,7 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
         moving_forward = true;
         if ((uindex_t)focusedindex == t_length)
 			return FT_FORWARDCHAR;
-        focusedindex = NextChar(focusedindex);
-
-        // TODO: is this necessary with the ICU break iterator?
-        while ((uindex_t)focusedindex < t_length && TextIsWordBreak(GetCodepointAtIndex(focusedindex)))
-            focusedindex = NextChar(focusedindex);
-            
-        focusedindex = NextWord(focusedindex);
+        focusedindex = EndOfNextWord(focusedindex);
 		break;
 	case FT_BOS:
         if (focusedindex)
@@ -1444,9 +1522,7 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
 			return FT_BOS;
 		break;
 	case FT_EOS:
-        if ((uindex_t)focusedindex < t_length)
-            focusedindex = IncrementIndex(focusedindex);
-
+        // (At the end of a sentence already, it goes to that of the next)
         while ((uindex_t)focusedindex < t_length && TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
             focusedindex = IncrementIndex(focusedindex);
 
@@ -1476,6 +1552,14 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
 		break;
 	}
 	return FT_UNDEFINED;
+}
+
+// Whether two indexes are seen at one point, as those before and behind a char that has no width
+bool OXTParagraph::IsSeenAt(findex_t p_index, findex_t p_other, uint2 fixedheight)
+{
+	OXTRectangle t_rect = getcursorrect(p_index, fixedheight, false);
+	OXTRectangle t_other = getcursorrect(p_other, fixedheight, false);
+	return t_rect.x == t_other.x && t_rect.y == t_other.y;
 }
 
 int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
@@ -1637,7 +1721,11 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
     if (!getvgrid())
         x -= computelineoffset(lptr);
 
-	focusedindex = lptr->GetCursorIndex(OXTU_max(x, 0), False, moving_forward);
+	findex_t t_index;
+	t_index = lptr->GetCursorIndex(OXTU_max(x, 0), False, moving_forward);
+	// (A char without a width is gone over at once, but the key never goes back to where it came from)
+	if (!keeps_focus || ((t_index > focusedindex) == moving_forward && IsSeenInOrder() && IsSeenAt(t_index, focusedindex, fixedheight)))
+		focusedindex = t_index;
 	if (extend)
 	{
 		if (originalindex == PARAGRAPH_MAX_LEN)

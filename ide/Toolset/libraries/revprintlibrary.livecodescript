@@ -1,4 +1,10 @@
 ﻿script "revprintlibrary"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
+-- The names the handlers of this library had before go on working
+alias "rev*" for "oxt*"
 
 on extensionInitialize
    if the target is me then
@@ -18,21 +24,21 @@ local lAnswerPrinter, lPageSetup
 local numPages
 constant kPo = 36
 
-on revShowPrintDialog pShowPageSetup, pShowPrinter
+on oxtShowPrintDialog pShowPageSetup, pShowPrinter
    --pAnswerPrinter governs whether to show number of copies / etc. box
    --pAnswerPrinter covers page setup on Windows as these are the same dialog
    --pMacPrinter governs whether to show Mac printer box (MacOS only)
    put pShowPrinter into lAnswerPrinter
    put pShowPageSetup into lPageSetup
-end revShowPrintDialog
+end oxtShowPrintDialog
 
-on revPrintField pFieldRef
+on oxtPrintField pFieldRef
    --just takes a field reference and prints the field, complete with styles and no fuss
    --if not (there is a fld pFieldRef) then do "put the short name of" && pFieldRef && "into pFieldRef"
-   revPrintText the htmlText of pFieldRef,empty,empty,the long id of pFieldRef
-end revPrintField
+   oxtPrintText the htmlText of pFieldRef,empty,empty,the long id of pFieldRef
+end oxtPrintField
 
-on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRef
+on oxtPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRef
    --pText contains the text, either html or text
    --pHeader contains header text, either html or text
    --pFooter contains header text, either html or text
@@ -83,7 +89,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
    set the backgroundcolor of the templateStack to "white"
    if pSourceFieldRef is not empty then
       local tTargetStack
-      put revTargetStack(pSourceFieldRef) into tTargetStack
+      put oxtTargetStack(pSourceFieldRef) into tTargetStack
       set the underLineLinks of the templateStack to the underLineLinks of stack tTargetStack
       set the linkColor of the templateStack to the linkColor of stack tTargetStack
       set the linkHiliteColor of the templateStack to the linkHiliteColor of stack tTargetStack
@@ -109,8 +115,8 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
       create stack "revTempHeader"
       set the defaultStack to "revTempHeader"
       set the backColor of this card to "white" -- work around 1955 unicode color issue
-      revSetPrintFont pHeaderFldRef
-      get revCreatePrintHeaderAndFooter(pHeader)
+      oxtSetPrintFont pHeaderFldRef
+      get oxtCreatePrintHeaderAndFooter(pHeader)
       -- if size of header or footer is greater then current margins will allow, then
       -- increase top or bottom margins.
       if it > tPrintMargins["top"] then put it into tPrintMargins["top"]
@@ -118,8 +124,8 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
    if pFooter is not empty then
       create stack "revTempFooter"
       set the defaultStack to "revTempFooter"
-      revSetPrintFont pFooterFldRef
-      get revCreatePrintHeaderAndFooter(pFooter)
+      oxtSetPrintFont pFooterFldRef
+      get oxtCreatePrintHeaderAndFooter(pFooter)
       if it>tPrintMargins["bottom"] then put it into tPrintMargins["bottom"]
    end if
    
@@ -130,7 +136,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
    create stack gREVPrintFileName
    set the defaultStack to gREVPrintFileName
    set height of this stack to tPageHeight - tPrintMargins["bottom"] - tPrintMargins["top"]
-   revSetPrintFont pSourceFieldRef
+   oxtSetPrintFont pSourceFieldRef
    create field
    if pSourceFieldRef is not empty then
       set the tabStops of field 1 to the tabStops of pSourceFieldRef
@@ -141,7 +147,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
       set the textAlign of field 1 to the effective textAlign of pSourceFieldRef
    end if
    set the rect of field 1 to rect of this card
-   revPrintSetText pText
+   oxtPrintSetText pText
    put the pageheights of field 1 into tScrollList
    --Printing Cycle
    -- headers and footers are split up into three fields by tab items
@@ -152,7 +158,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
          set the defaultStack to "revTempHeader"
          repeat with lLoop = 1 to 3
             put item lLoop of pHeader into field lLoop
-            if field lLoop <> empty then revPrintSetText field lLoop,lLoop
+            if field lLoop <> empty then oxtPrintSetText field lLoop,lLoop
          end repeat
          print this card into tPrintMargins["left"],kPo,tPageWidth-tPrintMargins["right"],kPo+the height of stack "revTempHeader"
       end if
@@ -160,7 +166,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
          set the defaultStack to "revTempFooter"
          repeat with lLoop = 1 to 3
             put item lLoop of pFooter into field lLoop
-            if field lLoop <> empty then revPrintSetText field lLoop,lLoop
+            if field lLoop <> empty then oxtPrintSetText field lLoop,lLoop
          end repeat
          print this card into tPrintMargins["left"],tPageHeight-kPo-height of stack "revTempFooter",tPageWidth-tPrintMargins["right"],tPageHeight-kPo
       end if
@@ -183,10 +189,10 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
    delete stack gREVPrintFileName
    reset the templateStack
    reset the templateField
-end revPrintText
+end oxtPrintText
 
 
-on revPrintSetText pTheText, pFldNum
+on oxtPrintSetText pTheText, pFldNum
    local tExpressionStart, tExpressionEnd
    if pFldNum = "" then put 1 into pFldNum
    if "<p>" is in pTheText or matchChunk(pTheText, "<(.+>.+</.+)>") is true then set the htmltext of field pFldNum to pTheText
@@ -194,12 +200,12 @@ on revPrintSetText pTheText, pFldNum
    repeat until matchChunk(field pFldNum, "<%(.[^<]*)%>", tExpressionStart, tExpressionEnd) is false
       put value(char tExpressionStart to tExpressionEnd of field pFldNum) into char tExpressionStart-2 to tExpressionEnd+2 of field pFldNum
    end repeat
-end revPrintSetText
+end oxtPrintSetText
 
 -- Need to set the font after the stack is created to prevent inheritance of
 -- non-formatForPrinting fonts from Home stack
 
-on revSetPrintFont pSourceFieldRef
+on oxtSetPrintFont pSourceFieldRef
    if pSourceFieldRef is not empty then
       if the effective textFont of pSourceFieldRef is among the lines of fontNames("printer") then
          set the textFont of this stack to the effective textFont of pSourceFieldRef
@@ -218,24 +224,24 @@ on revSetPrintFont pSourceFieldRef
          else set the textFont of this stack to line 1 of fontNames("printer")
       end if
    end if
-end revSetPrintFont
+end oxtSetPrintFont
 
-function revCreatePrintHeaderAndFooter pTheText
+function oxtCreatePrintHeaderAndFooter pTheText
    create field
    set the itemDelimiter to tab
    local tFH1, tFH2, tFH3
    if item 1 of pTheText <> empty then
-      revPrintSetText item 1 of pTheText,1
+      oxtPrintSetText item 1 of pTheText,1
       put the formattedheight of field 1 into tFH1
    else put 0 into tFH1
    create field
    if item 2 of pTheText <> empty then
-      revPrintSetText item 2 of pTheText,2
+      oxtPrintSetText item 2 of pTheText,2
       put the formattedheight of field 2 into tFH2
    else put 0 into tFH2
    create field
    if item 3 of pTheText <> empty then
-      revPrintSetText item 3 of pTheText,3
+      oxtPrintSetText item 3 of pTheText,3
       put the formattedheight of field 3 into tFH3
    else put 0 into tFH3
    set the height of this stack to max(tFH1,tFH2,tFH3)
@@ -247,11 +253,11 @@ function revCreatePrintHeaderAndFooter pTheText
    set the textalign of field 2 to "center"
    set the textalign of field 3 to right
    return height of this stack+kPo
-end revCreatePrintHeaderAndFooter
+end oxtCreatePrintHeaderAndFooter
 ----------------end of printing handlers
 
 --------report manager handlers
-on revUpdateViewerObjectList
+on oxtUpdateViewerObjectList
    local tViewerObjects
    put 0 into tViewerObjects
    repeat with i = 1 to the number of controls of this card of the topStack
@@ -282,12 +288,12 @@ on revUpdateViewerObjectList
       delete the last char of tViewerList
    end if
    set the cREVReport["sourceobjectlist"] of this card of the topStack to tViewerList
-end revUpdateViewerObjectList
+end oxtUpdateViewerObjectList
 
 
 
 
-function revGetMaxNumberCards
+function oxtGetMaxNumberCards
    if the cREVGeneral["report"] of this card of the topStack is true then
       local tMaxCard
       put 0 into tMaxCard
@@ -303,9 +309,9 @@ function revGetMaxNumberCards
       end repeat
    end if
    return tMaxCard
-end revGetMaxNumberCards
+end oxtGetMaxNumberCards
 
-function revSourceObject pViewerName, pCardNumber
+function oxtSourceObject pViewerName, pCardNumber
    local tList
    put the cREVReport["sourceobjectlist"] of this card of the topStack into tList
    repeat with i = 1 to the number of lines in tList
@@ -330,9 +336,9 @@ function revSourceObject pViewerName, pCardNumber
       end if
    end repeat
    return tSourceObjectName
-end revSourceObject
+end oxtSourceObject
 
-function revGetExpressionCards
+function oxtGetExpressionCards
    local revSourceCardNumber, revSourceStackName, revSourceCardShortName, revSourceCardLongID
    if the cREVGeneral["report"] of this card of the topStack is true then
       local tNumber
@@ -380,9 +386,9 @@ function revGetExpressionCards
       end if
    end if
    return tExpressionList
-end revGetExpressionCards
+end oxtGetExpressionCards
 
-function revGetMarkedCards
+function oxtGetMarkedCards
    if the cREVGeneral["report"] of this card of the topStack is true then
       
       local tNumber
@@ -419,9 +425,9 @@ function revGetMarkedCards
       end if
    end if
    return tMarkedList
-end revGetMarkedCards
+end oxtGetMarkedCards
 
-function revGetUnmarkedCards
+function oxtGetUnmarkedCards
    if the cREVGeneral["report"] of this card of the topStack is true then
       local tNumber
       put the cREVReport["viewerobjects"] of this card of the topStack into tNumber
@@ -456,77 +462,77 @@ function revGetUnmarkedCards
       end if
    end if
    return tUnmarkedList
-end revGetUnmarkedCards
+end oxtGetUnmarkedCards
 
-on revPrintAllCards pCards
+on oxtPrintAllCards pCards
    local tMaxCards
-   put revGetMaxNumberCards() into tMaxCards
+   put oxtGetMaxNumberCards() into tMaxCards
    if tMaxCards >= 1 then
       local tRange
       put 1 & "-" & tMaxCards into tRange
       
       local tList
-      put revReportParseRangeList(tRange) into tList
-      revPrintCards tList, pCards
+      put oxtReportParseRangeList(tRange) into tList
+      oxtPrintCards tList, pCards
    end if
-end revPrintAllCards
+end oxtPrintAllCards
 
-on revPrintMarkedCards pCards
+on oxtPrintMarkedCards pCards
    local tRawList
-   put revGetMarkedCards() into tRawList
+   put oxtGetMarkedCards() into tRawList
    
    local tList
-   put revReportParseRangeList(tRawList) into tList
+   put oxtReportParseRangeList(tRawList) into tList
    if tList is not empty then
-      revPrintCards tList, pCards
+      oxtPrintCards tList, pCards
    end if
-end revPrintMarkedCards
+end oxtPrintMarkedCards
 
-on revPrintUnmarkedCards pCards
+on oxtPrintUnmarkedCards pCards
    local tRawList
-   put revGetUnmarkedCards() into tRawList
+   put oxtGetUnmarkedCards() into tRawList
    
    local tList
-   put revReportParseRangeList(tRawList) into tList
+   put oxtReportParseRangeList(tRawList) into tList
    if tList is not empty then
-      revPrintCards tList, pCards
+      oxtPrintCards tList, pCards
    end if
-end revPrintUnmarkedCards
+end oxtPrintUnmarkedCards
 
-on revPrintRangeCards pCards
+on oxtPrintRangeCards pCards
    if the cREVReport["cardrange"] of this card of the topStack is not empty then
       local tRawList
       put the cREVReport["cardrange"] of this card of the topStack into tRawList
       
       local tList
-      put revReportParseRangeList(tRawList) into tList
+      put oxtReportParseRangeList(tRawList) into tList
       if tList is not empty then
-         revPrintCards tList, pCards
+         oxtPrintCards tList, pCards
       end if
    end if
-end revPrintRangeCards
+end oxtPrintRangeCards
 
-on revPrintExpressionCards pCards
+on oxtPrintExpressionCards pCards
    local tRawList
-   put revGetExpressionCards() into tRawList
+   put oxtGetExpressionCards() into tRawList
    
    local tList
-   put revReportParseRangeList(tRawList) into tList
+   put oxtReportParseRangeList(tRawList) into tList
    if tList is not empty then
-      revPrintCards tList, pCards
+      oxtPrintCards tList, pCards
    end if
-end revPrintExpressionCards
+end oxtPrintExpressionCards
 
-on revReturnConfirmPrint pValue
+on oxtReturnConfirmPrint pValue
    local lPrintConfirm
    if pValue is true then
       put true into lPrintConfirm
    else
       put false into lPrintConfirm
    end if
-end revReturnConfirmPrint
+end oxtReturnConfirmPrint
 
-function revPrintConfirmation pNumberList
+function oxtPrintConfirmation pNumberList
    if ("revConfirmPrint" is in the script of this card of the topStack) and (the cREVGeneral["report"] of this card of the topStack is true) then
       local tNumber
       put the cREVReport["viewerobjects"] of this card of the topStack into tNumber
@@ -568,9 +574,9 @@ function revPrintConfirmation pNumberList
    else
       return true
    end if
-end revPrintConfirmation
+end oxtPrintConfirmation
 
-on revPrintCards pList, pCards
+on oxtPrintCards pList, pCards
    local tHeader
    put the cREVReport["header"] of this card of the topStack into tHeader
    
@@ -579,15 +585,15 @@ on revPrintCards pList, pCards
    
    if (the cREVReport["onetoone"] of this card of the topStack is true) then
       repeat for each item i in pList
-         revMoveToCard i
-         if revPrintConfirmation(i) is true then
+         oxtMoveToCard i
+         if oxtPrintConfirmation(i) is true then
             open printing
             if (tHeader is not empty) and (there is a stack tHeader) then
                print stack tHeader
             end if
             
-            if revStackBiggerThanPaper() is true then
-               revPrintMultiplePageCard
+            if oxtStackBiggerThanPaper() is true then
+               oxtPrintMultiplePageCard
             else
                print this card of the topStack
             end if
@@ -601,15 +607,15 @@ on revPrintCards pList, pCards
    else if (the cREVReport["onetoone"] of this card of the topStack is false) then
       if the cREVReport["multiplecards"] of this card of the topStack is true then
          repeat for each item i in pList
-            revMoveToCard i
-            if revPrintConfirmation(i) is true then
+            oxtMoveToCard i
+            if oxtPrintConfirmation(i) is true then
                open printing
                if (tHeader is not empty) and (there is a stack tHeader) then
                   print stack tHeader
                end if
                repeat with j = 1 to pCards
-                  if revStackBiggerThanPaper() is true then
-                     revPrintMultiplePageCard
+                  if oxtStackBiggerThanPaper() is true then
+                     oxtPrintMultiplePageCard
                   else
                      print this card of the topStack
                   end if
@@ -626,8 +632,8 @@ on revPrintCards pList, pCards
          local tCardNumber
          put 0 into tCardNumber
          repeat for each item i in pList
-            revMoveToCard i
-            if revPrintConfirmation(i) is true then
+            oxtMoveToCard i
+            if oxtPrintConfirmation(i) is true then
                if tCardNumber = 0 then
                   open printing
                   if (tHeader is not empty) and (there is a stack tHeader) then
@@ -635,8 +641,8 @@ on revPrintCards pList, pCards
                   end if
                end if
                
-               if revStackBiggerThanPaper() is true then
-                  revPrintMultiplePageCard
+               if oxtStackBiggerThanPaper() is true then
+                  oxtPrintMultiplePageCard
                else
                   print this card of the topStack 
                end if
@@ -657,11 +663,11 @@ on revPrintCards pList, pCards
    end if
    global gREVReportInfo
    put empty into gREVReportInfo
-end revPrintCards
+end oxtPrintCards
 
-function revStackBiggerThanPaper
+function oxtStackBiggerThanPaper
    local tPaperSize
-   put revCalculateEffectivePrintArea() into tPaperSize
+   put oxtCalculateEffectivePrintArea() into tPaperSize
    
    local tPaperWidth
    put item 1 of tPaperSize into tPaperWidth
@@ -676,20 +682,20 @@ function revStackBiggerThanPaper
    put the height of this card of the topStack into tStackHeightPixel
    
    local tStackWidth
-   put revPixelToPt(tStackWidthPixel) into tStackWidth
+   put oxtPixelToPt(tStackWidthPixel) into tStackWidth
    
    local tStackHeight
-   put revPixelToPt(tStackHeightPixel) into tStackHeight
+   put oxtPixelToPt(tStackHeightPixel) into tStackHeight
    if (tStackWidth > tPaperWidth) or (tStackHeight > tPaperHeight) then
       return true
    else
       return false
    end if
-end revStackBiggerThanPaper
+end oxtStackBiggerThanPaper
 
-on revPrintMultiplePageCard
+on oxtPrintMultiplePageCard
    local tRectList
-   put revCalculateNumberPages() into tRectList
+   put oxtCalculateNumberPages() into tRectList
    open printing
    repeat with i = 1 to the number of lines in tRectList
       set the itemDelimiter to space
@@ -697,10 +703,10 @@ on revPrintMultiplePageCard
       print break
    end repeat
    close printing
-end revPrintMultiplePageCard
+end oxtPrintMultiplePageCard
 
 
-function revReportParseRangeList pRawList
+function oxtReportParseRangeList pRawList
    local tViewerNumber
    put the cREVReport["viewerobjects"] of this card of the topStack into tViewerNumber
    set the itemDelimiter to comma
@@ -770,9 +776,9 @@ function revReportParseRangeList pRawList
       delete the last char of tParseRangeList
    end if
    return tParseRangeList
-end revReportParseRangeList
+end oxtReportParseRangeList
 
-on revMoveToCard pNumberList
+on oxtMoveToCard pNumberList
    --answer pNumberList
    if the cREVGeneral["report"] of this card of the topStack is true then
       if (the cREVReport["virtualcard"] of this card of the topStack is false) or (the cREVReport["virtualcard"] of this card of the topStack is empty) then
@@ -792,14 +798,14 @@ on revMoveToCard pNumberList
             local tMaxCard
             put the cREVReport["maxcards"] of tObject into tMaxCard
             if (tNum <= tMaxCard) and (tNum > 0) then
-               if not revIsPageLocked(tObject) then
+               if not oxtIsPageLocked(tObject) then
                   local tOldNumber
                   put the cREVReport["currentcard"] of tObject into tOldNumber
                   set the cREVReport["currentcard"] of tObject to tNum
-                  --send "revChangePage tOldNumber,pNumber" to revSourceObject(the cREVReport["viewername"] of tObject,pNumber)
+                  --send "oxtChangePage tOldNumber,pNumber" to oxtSourceObject(the cREVReport["viewername"] of tObject,pNumber)
                   --set the text of tObject to the text of control id (the cREVReport["sourceobjectshortid"] of tObject) of card (the cREVReport["currentcard"] of tObject) of stack (the cREVReport["sourceobjectstackname"] of tObject)
-                  revDoReportFormatting tObject
-                  send "revChangePage tOldNumber,tNum" to revSourceObject(the cREVReport["viewername"] of tObject,tNum)
+                  oxtDoReportFormatting tObject
+                  send "revChangePage tOldNumber,tNum" to oxtSourceObject(the cREVReport["viewername"] of tObject,tNum)
                end if
             else
                set the text of tObject to empty
@@ -809,17 +815,17 @@ on revMoveToCard pNumberList
          -- Do scrolling of field
       end if
    end if
-end revMoveToCard
+end oxtMoveToCard
 
-function revIsPageLocked tObject
+function oxtIsPageLocked tObject
    if the cREVReport["pagelock"] of tObject is true then
       return true
    else
       return false
    end if
-end revIsPageLocked
+end oxtIsPageLocked
 
-on revSetPaperMargins
+on oxtSetPaperMargins
    local tLeft, tTop, tRight, tBottom
    put the cREVReport["paperleftmargin"] of this card of the topStack into tleft
    put the cREVReport["papertopmargin"] of this card of the topStack into ttop
@@ -839,40 +845,40 @@ on revSetPaperMargins
    local tGutter
    put thorizontal & "," & tvertical into tGutter
    set the printGutters to tGutter
-end revSetPaperMargins
+end oxtSetPaperMargins
 
-on revPrintReport
-   revUpdateViewerObjectList
+on oxtPrintReport
+   oxtUpdateViewerObjectList
    if (the cREVGeneral["report"] of this card of the topStack is true) and (the cREVReport["viewerobjects"] of this card of the topStack > 0) then
-      revSetPaperMargins
+      oxtSetPaperMargins
       
       local tPrintRange
       put the cREVReport["printrange"] of this card of the topStack into tPrintRange
       
       local tCards
-      put revCalculateNumberPrintCards() into tCards
+      put oxtCalculateNumberPrintCards() into tCards
       set the formatForPrinting of the topStack to true
       switch tPrintRange
          case "All Cards"
-            revPrintAllCards tCards
+            oxtPrintAllCards tCards
             break
          case "Marked Cards"
-            revPrintMarkedCards tCards
+            oxtPrintMarkedCards tCards
             break
          case "Unmarked Cards"
-            revPrintUnmarkedCards tCards
+            oxtPrintUnmarkedCards tCards
             break
          case "A Specific Range of Cards"
-            revPrintRangeCards tCards
+            oxtPrintRangeCards tCards
             break
          case "Cards Fitting an Expression"
-            revPrintExpressionCards tCards
+            oxtPrintExpressionCards tCards
             break
       end switch
    end if
-end revPrintReport
+end oxtPrintReport
 
-on revMoveFirstCard
+on oxtMoveFirstCard
    if the cREVGeneral["report"] of this card of the topStack is true then
       if (the cREVReport["virtualcard"] of this card of the topStack is false) or (the cREVReport["virtualcard"] of this card of the topStack is empty) then
          
@@ -884,15 +890,15 @@ on revMoveFirstCard
             if the cREVGeneral["viewerobject"] of tObject is not true then
                next repeat
             end if
-            if not revIsPageLocked(tObject) then
+            if not oxtIsPageLocked(tObject) then
                if the cREVReport["currentcard"] of tObject is not empty then
                   local tOldNumber
                   put the cREVReport["currentcard"] of tObject into tOldNumber
                   set the cREVReport["currentcard"] of tObject to 1
-                  --send "revChangePage tOldNumber,1" to revSourceObject(the cREVReport["viewername"] of tObject,1)
+                  --send "oxtChangePage tOldNumber,1" to oxtSourceObject(the cREVReport["viewername"] of tObject,1)
                   --set the text of tObject to the text of control id (the cREVReport["sourceobjectshortid"] of tObject) of card (the cREVReport["currentcard"] of tObject) of stack (the cREVReport["sourceobjectstackname"] of tObject)
-                  revDoReportFormatting tObject
-                  send "revChangePage tOldNumber,1" to revSourceObject(the cREVReport["viewername"] of tObject,1)
+                  oxtDoReportFormatting tObject
+                  send "revChangePage tOldNumber,1" to oxtSourceObject(the cREVReport["viewername"] of tObject,1)
                end if
             end if
          end repeat
@@ -900,9 +906,9 @@ on revMoveFirstCard
          -- Do scrolling of field
       end if
    end if
-end revMoveFirstCard
+end oxtMoveFirstCard
 
-on revMoveNextCard
+on oxtMoveNextCard
    if the cREVGeneral["report"] of this card of the topStack is true then
       if (the cREVReport["virtualcard"] of this card of the topStack is false) or (the cREVReport["virtualcard"] of this card of the topStack is empty) then
          local tNumber
@@ -920,16 +926,16 @@ on revMoveNextCard
             local tMaxCard
             put the cREVReport["maxcards"] of tObject into tMaxCard
             if tCard < tMaxCard then
-               if not revIsPageLocked(tObject) then
+               if not oxtIsPageLocked(tObject) then
                   put tCard + 1 into tCard
                   
                   local tOldNumber
                   put the cREVReport["currentcard"] of tObject into tOldNumber
                   set the cREVReport["currentcard"] of tObject to tCard
-                  --send "revChangePage tOldNumber,tCard" to revSourceObject(the cREVReport["viewername"] of tObject,tCard)
+                  --send "oxtChangePage tOldNumber,tCard" to oxtSourceObject(the cREVReport["viewername"] of tObject,tCard)
                   --set the text of tObject to the text of control id (the cREVReport["sourceobjectshortid"] of tObject) of card (the cREVReport["currentcard"] of tObject) of stack (the cREVReport["sourceobjectstackname"] of tObject)
-                  revDoReportFormatting tObject
-                  send "revChangePage tOldNumber,tCard" to revSourceObject(the cREVReport["viewername"] of tObject,tCard)
+                  oxtDoReportFormatting tObject
+                  send "revChangePage tOldNumber,tCard" to oxtSourceObject(the cREVReport["viewername"] of tObject,tCard)
                end if
             end if
          end repeat
@@ -937,9 +943,9 @@ on revMoveNextCard
          -- Do scrolling of field
       end if
    end if
-end revMoveNextCard
+end oxtMoveNextCard
 
-on revMovePreviousCard
+on oxtMovePreviousCard
    if the cREVGeneral["report"] of this card of the topStack is true then
       if (the cREVReport["virtualcard"] of this card of the topStack is false) or (the cREVReport["virtualcard"] of this card of the topStack is empty) then
          local tNumber
@@ -957,15 +963,15 @@ on revMovePreviousCard
             local tMaxCard
             put the cREVReport["maxcards"] of tObject into tMaxCard
             if tCard > 1 then
-               if not revIsPageLocked(tObject) then
+               if not oxtIsPageLocked(tObject) then
                   put tCard - 1 into tCard
                   local tOldNumber
                   put the cREVReport["currentcard"] of tObject into tOldNumber
                   set the cREVReport["currentcard"] of tObject to tCard
-                  --send "revChangePage tOldNumber,tCard" to revSourceObject(the cREVReport["viewername"] of tObject,tCard)
+                  --send "oxtChangePage tOldNumber,tCard" to oxtSourceObject(the cREVReport["viewername"] of tObject,tCard)
                   --set the text of tObject to the text of control id (the cREVReport["sourceobjectshortid"] of tObject) of card (the cREVReport["currentcard"] of tObject) of stack (the cREVReport["sourceobjectstackname"] of tObject)
-                  revDoReportFormatting tObject
-                  send "revChangePage tOldNumber,tCard" to revSourceObject(the cREVReport["viewername"] of tObject,tCard)
+                  oxtDoReportFormatting tObject
+                  send "revChangePage tOldNumber,tCard" to oxtSourceObject(the cREVReport["viewername"] of tObject,tCard)
                end if
             end if
          end repeat
@@ -973,9 +979,9 @@ on revMovePreviousCard
          --Do scrolling
       end if
    end if
-end revMovePreviousCard
+end oxtMovePreviousCard
 
-on revMoveLastCard
+on oxtMoveLastCard
    if the cREVGeneral["report"] of this card of the topStack is true then
       if (the cREVReport["virtualcard"] of this card of the topStack is false) or (the cREVReport["virtualcard"] of this card of the topStack is empty) then
          local tNumber
@@ -986,7 +992,7 @@ on revMoveLastCard
             if the cREVGeneral["viewerobject"] of tObject is not true then
                next repeat
             end if
-            if not revIsPageLocked(tObject) then
+            if not oxtIsPageLocked(tObject) then
                if the cREVReport["currentcard"] of tObject is not empty then
                   local tMaxCard
                   put the cREVReport["maxcards"] of tObject into tMaxCard
@@ -994,10 +1000,10 @@ on revMoveLastCard
                   local tOldNumber
                   put the cREVReport["currentcard"] of tObject into tOldNumber
                   set the cREVReport["currentcard"] of tObject to tMaxCard
-                  --send "revChangePage tOldNumber,tMaxCard" to revSourceObject(the cREVReport["viewername"] of tObject,tMaxCard)
+                  --send "oxtChangePage tOldNumber,tMaxCard" to oxtSourceObject(the cREVReport["viewername"] of tObject,tMaxCard)
                   --set the text of tObject to the text of control id (the cREVReport["sourceobjectshortid"] of tObject) of card (the cREVReport["currentcard"] of tObject) of stack (the cREVReport["sourceobjectstackname"] of tObject)
-                  revDoReportFormatting tObject
-                  send "revChangePage tOldNumber,tMaxCard" to revSourceObject(the cREVReport["viewername"] of tObject,tMaxCard)
+                  oxtDoReportFormatting tObject
+                  send "revChangePage tOldNumber,tMaxCard" to oxtSourceObject(the cREVReport["viewername"] of tObject,tMaxCard)
                end if
             end if
          end repeat
@@ -1005,9 +1011,9 @@ on revMoveLastCard
          --Do scrolling
       end if
    end if
-end revMoveLastCard
+end oxtMoveLastCard
 
-on revDoReportFormatting pObject
+on oxtDoReportFormatting pObject
    local tFormatList
    put the cREVReport["formatlist"] of pObject into tFormatList
    
@@ -1039,25 +1045,25 @@ on revDoReportFormatting pObject
             put item 2 of tTypeList into tPrefixList
             switch tType
                case "Date"
-                  revReportDateFormat pObject,tCellList,tPrefixList
+                  oxtReportDateFormat pObject,tCellList,tPrefixList
                   break
                case "Prefix"
-                  revReportPrefixFormat pObject,tCellList,tPrefixList
+                  oxtReportPrefixFormat pObject,tCellList,tPrefixList
                   break
                case "Suffix"
-                  revReportSuffixFormat pObject,tCellList,tPrefixList
+                  oxtReportSuffixFormat pObject,tCellList,tPrefixList
                   break
                   --        case "Generic"
-                  --          revGenericFormat pObject,tCellList,tPrefixList
+                  --          oxtGenericFormat pObject,tCellList,tPrefixList
                   --          break
                case "Scientific"
-                  revReportScientificFormat pObject,tCellList,tPrefixList
+                  oxtReportScientificFormat pObject,tCellList,tPrefixList
                   break
                case "Percentage"
-                  revReportPercentageFormat pObject,tCellList,tPrefixList
+                  oxtReportPercentageFormat pObject,tCellList,tPrefixList
                   break
                case "Decimal"
-                  revReportDecimalFormat pObject,tCellList,tPrefixList
+                  oxtReportDecimalFormat pObject,tCellList,tPrefixList
                   break
             end switch
          end if
@@ -1068,9 +1074,9 @@ on revDoReportFormatting pObject
       set the cREVReport["formattedview"] of pObject to the cREVReport["currentview"] of pObject
    end if
    set the text of pObject to the cREVReport["formattedview"] of pObject
-end revDoReportFormatting
+end oxtDoReportFormatting
 
-on revReportDecimalFormat pObject,pCellList,pPrefixList
+on oxtReportDecimalFormat pObject,pCellList,pPrefixList
    local tShortID
    put the cREVReport["sourceobjectshortid"] of pObject into tShortID
    
@@ -1093,7 +1099,7 @@ on revReportDecimalFormat pObject,pCellList,pPrefixList
                put item i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
                   local tFormattedValue
-                  put revDecimalDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtDecimalDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace item i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1102,7 +1108,7 @@ on revReportDecimalFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of words in tView
                put word i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
-                  put revDecimalDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtDecimalDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace word i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1111,7 +1117,7 @@ on revReportDecimalFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of lines in tView
                put line i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
-                  put revDecimalDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtDecimalDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace line i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1119,16 +1125,16 @@ on revReportDecimalFormat pObject,pCellList,pPrefixList
          case "To whole label"
             put tView into tValue
             if (tValue is not empty) and (tValue is a number) then
-               put revDecimalDisplay(pPrefixList,tValue,1) into tFormattedValue
+               put oxtDecimalDisplay(pPrefixList,tValue,1) into tFormattedValue
                put tFormattedValue into tFormattedView
             end if
             break
       end switch
    end if
    set the cREVReport["formattedview"] of pObject to tFormattedView
-end revReportDecimalFormat
+end oxtReportDecimalFormat
 
-on revReportScientificFormat pObject,pCellList,pPrefixList
+on oxtReportScientificFormat pObject,pCellList,pPrefixList
    local tShortID
    put the cREVReport["sourceobjectshortid"] of pObject into tShortID
    
@@ -1151,7 +1157,7 @@ on revReportScientificFormat pObject,pCellList,pPrefixList
                put item i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
                   local tFormattedValue
-                  put revScientificDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtScientificDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace item i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1160,7 +1166,7 @@ on revReportScientificFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of words in tView
                put word i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
-                  put revScientificDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtScientificDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace word i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1169,7 +1175,7 @@ on revReportScientificFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of lines in tView
                put line i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
-                  put revScientificDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtScientificDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace line i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1177,16 +1183,16 @@ on revReportScientificFormat pObject,pCellList,pPrefixList
          case "To whole label"
             put tView into tValue
             if (tValue is not empty) and (tValue is a number) then
-               put revScientificDisplay(pPrefixList,tValue,1) into tFormattedValue
+               put oxtScientificDisplay(pPrefixList,tValue,1) into tFormattedValue
                put tFormattedValue into tFormattedView
             end if
             break
       end switch
    end if
    set the cREVReport["formattedview"] of pObject to tFormattedView
-end revReportScientificFormat
+end oxtReportScientificFormat
 
-on revReportDateFormat pObject,pCellList,pPrefixList
+on oxtReportDateFormat pObject,pCellList,pPrefixList
    local tShortID
    put the cREVReport["sourceobjectshortid"] of pObject into tShortID
    
@@ -1208,7 +1214,7 @@ on revReportDateFormat pObject,pCellList,pPrefixList
                local tValue
                put item i of tView into tValue
                if (tValue is not empty) and (tValue is a date) then
-                  put revDateDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtDateDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace item i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1217,7 +1223,7 @@ on revReportDateFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of words in tView
                put word i of tView into tValue
                if (tValue is not empty) and (tValue is a date) then
-                  put revDateDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtDateDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace word i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1226,7 +1232,7 @@ on revReportDateFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of lines in tView
                put line i of tView into tValue
                if (tValue is not empty) and (tValue is a date) then
-                  put revDateDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtDateDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace line i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1234,16 +1240,16 @@ on revReportDateFormat pObject,pCellList,pPrefixList
          case "To whole label"
             put tView into tValue
             if (tValue is not empty) and (tValue is a date) then
-               put revDateDisplay(pPrefixList,tValue,1) into tFormattedValue
+               put oxtDateDisplay(pPrefixList,tValue,1) into tFormattedValue
                put tFormattedValue into tFormattedView
             end if
             break
       end switch
    end if
    set the cREVReport["formattedview"] of pObject to tFormattedView
-end revReportDateFormat
+end oxtReportDateFormat
 
-on revReportPercentageFormat pObject,pCellList,pPrefixList
+on oxtReportPercentageFormat pObject,pCellList,pPrefixList
    local tShortID
    put the cREVReport["sourceobjectshortid"] of pObject into tShortID
    
@@ -1264,7 +1270,7 @@ on revReportPercentageFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of items in tView
                put item i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
-                  put revPercentageDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtPercentageDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace item i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1273,7 +1279,7 @@ on revReportPercentageFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of words in tView
                put word i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
-                  put revPercentageDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtPercentageDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace word i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1282,7 +1288,7 @@ on revReportPercentageFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of lines in tView
                put line i of tView into tValue
                if (tValue is not empty) and (tValue is a number) then
-                  put revPercentageDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtPercentageDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace line i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1290,16 +1296,16 @@ on revReportPercentageFormat pObject,pCellList,pPrefixList
          case "To whole label"
             put tView into tValue
             if (tValue is not empty) and (tValue is a number) then
-               put revPercentageDisplay(pPrefixList,tValue,1) into tFormattedValue
+               put oxtPercentageDisplay(pPrefixList,tValue,1) into tFormattedValue
                put tFormattedValue into tFormattedView
             end if
             break
       end switch
    end if
    set the cREVReport["formattedview"] of pObject to tFormattedView
-end revReportPercentageFormat
+end oxtReportPercentageFormat
 
-on revReportPrefixFormat pObject,pCellList,pPrefixList
+on oxtReportPrefixFormat pObject,pCellList,pPrefixList
    local tShortID
    put the cREVReport["sourceobjectshortid"] of pObject into tShortID
    
@@ -1320,7 +1326,7 @@ on revReportPrefixFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of items in tView
                put item i of tView into tValue
                if (tValue is not empty) then
-                  put revPrefixDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtPrefixDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace item i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1329,7 +1335,7 @@ on revReportPrefixFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of words in tView
                put word i of tView into tValue
                if (tValue is not empty) then
-                  put revPrefixDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtPrefixDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace word i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1338,7 +1344,7 @@ on revReportPrefixFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of lines in tView
                put line i of tView into tValue
                if (tValue is not empty) then
-                  put revPrefixDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtPrefixDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace line i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1346,16 +1352,16 @@ on revReportPrefixFormat pObject,pCellList,pPrefixList
          case "To whole label"
             put tView into tValue
             if (tValue is not empty) then
-               put revPrefixDisplay(pPrefixList,tValue,1) into tFormattedValue
+               put oxtPrefixDisplay(pPrefixList,tValue,1) into tFormattedValue
                put tFormattedValue into tFormattedView
             end if
             break
       end switch
    end if
    set the cREVReport["formattedview"] of pObject to tFormattedView
-end revReportPrefixFormat
+end oxtReportPrefixFormat
 
-on revReportSuffixFormat pObject,pCellList,pPrefixList
+on oxtReportSuffixFormat pObject,pCellList,pPrefixList
    local tShortID
    put the cREVReport["sourceobjectshortid"] of pObject into tShortID
    
@@ -1376,7 +1382,7 @@ on revReportSuffixFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of items in tView
                put item i of tView into tValue
                if (tValue is not empty) then
-                  put revSuffixDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtSuffixDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace item i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1385,7 +1391,7 @@ on revReportSuffixFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of words in tView
                put word i of tView into tValue
                if (tValue is not empty) then
-                  put revSuffixDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtSuffixDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace word i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1394,7 +1400,7 @@ on revReportSuffixFormat pObject,pCellList,pPrefixList
             repeat with i = 1 to the number of lines in tView
                put line i of tView into tValue
                if (tValue is not empty) then
-                  put revSuffixDisplay(pPrefixList,tValue,1) into tFormattedValue
+                  put oxtSuffixDisplay(pPrefixList,tValue,1) into tFormattedValue
                   replace line i of tFormattedView with tFormattedValue in tFormattedView
                end if
             end repeat
@@ -1402,47 +1408,47 @@ on revReportSuffixFormat pObject,pCellList,pPrefixList
          case "To whole label"
             put tView into tValue
             if (tValue is not empty) then
-               put revSuffixDisplay(pPrefixList,tValue,1) into tFormattedValue
+               put oxtSuffixDisplay(pPrefixList,tValue,1) into tFormattedValue
                put tFormattedValue into tFormattedView
             end if
             break
       end switch
    end if
    set the cREVReport["formattedview"] of pObject to tFormattedView
-end revReportSuffixFormat
+end oxtReportSuffixFormat
 
 
-function revPixelToPt pPixel
+function oxtPixelToPt pPixel
    local tPt
    put pPixel * (105/300) * (2.8346457) into tPt
    return tPt
-end revPixelToPt
+end oxtPixelToPt
 
-function revPtToPixel pPt
+function oxtPtToPixel pPt
    local tPixel
    put pPt * (300/(105 * 2.8346457)) into tPixel
    return tPixel
-end revPtToPixel
+end oxtPtToPixel
 
-function revCalculateNumberPages
+function oxtCalculateNumberPages
    local tPaperSize
-   put revCalculateEffectivePrintArea() into tPaperSize
+   put oxtCalculateEffectivePrintArea() into tPaperSize
    
    local tPaperWidth, tPaperHeight
    put item 1 of tPaperSize into tPaperWidth
    put item 2 of tPaperSize into tPaperHeight
    
    local tPaperWidthPixel, tPaperHeightPixel
-   put revPtToPixel(tPaperWidth) into tPaperWidthPixel
-   put revPtToPixel(tPaperHeight) into tPaperHeightPixel
+   put oxtPtToPixel(tPaperWidth) into tPaperWidthPixel
+   put oxtPtToPixel(tPaperHeight) into tPaperHeightPixel
    
    local tStackWidthPixel, tStackHeightPixel
    put the width of this card of the topStack into tStackWidthPixel
    put the height of this card of the topStack into tStackHeightPixel
    
    local tStackWidth, tStackHeight
-   put revPixelToPt(tStackWidthPixel) into tStackWidth
-   put revPixelToPt(tStackHeightPixel) into tStackHeight
+   put oxtPixelToPt(tStackWidthPixel) into tStackWidth
+   put oxtPixelToPt(tStackHeightPixel) into tStackHeight
    
    local tHorizontalPages
    put tStackWidth div tPaperWidth into tHorizontalPages
@@ -1477,15 +1483,15 @@ function revCalculateNumberPages
       delete the last char of tRectList
    end if
    return tRectList
-end revCalculateNumberPages
+end oxtCalculateNumberPages
 
-function revCalculateNumberPrintCards
+function oxtCalculateNumberPrintCards
    local tRowGutter, tColumnGutter
    put item 1 of the printGutters into tRowGutter
    put item 2 of the printGutters into tColumnGutter
    
    local tPaperSize, tPaperWidth, tPaperHeight
-   put revCalculateEffectivePrintArea() into tPaperSize
+   put oxtCalculateEffectivePrintArea() into tPaperSize
    put item 1 of tPaperSize into tPaperWidth
    put item 2 of tPaperSize into tPaperHeight
    
@@ -1494,8 +1500,8 @@ function revCalculateNumberPrintCards
    put the height of this card of the topStack into tStackHeightPixel
    
    local tStackWidth, tStackHeight
-   put revPixelToPt(tStackWidthPixel) into tStackWidth
-   put revPixelToPt(tStackHeightPixel) into tStackHeight
+   put oxtPixelToPt(tStackWidthPixel) into tStackWidth
+   put oxtPixelToPt(tStackHeightPixel) into tStackHeight
    
    local tColumnPt, tRowPt, tColumnCount, tRowCount
    put 0 into tColumnPt
@@ -1522,9 +1528,9 @@ function revCalculateNumberPrintCards
    local tResult
    put tRowCount * tColumnCount into tResult
    return tResult
-end revCalculateNumberPrintCards
+end oxtCalculateNumberPrintCards
 
-function revCalculateEffectivePrintArea
+function oxtCalculateEffectivePrintArea
    local tLeft, tTop, tRight, tBottom, tWidth, tHeight
    put item 1 of the printMargins into tLeft
    put item 2 of the printMargins into tTop
@@ -1552,16 +1558,16 @@ function revCalculateEffectivePrintArea
    put tWidth - tLeft - tRight into tEffectiveWidth
    put tEffectiveWidth & "," & tEffectiveHeight into tResult
    return tResult
-end revCalculateEffectivePrintArea
+end oxtCalculateEffectivePrintArea
 
 
-on revMenuNavigation pCardNumber
+on oxtMenuNavigation pCardNumber
    local tCard
-   put revReportParseRangeList(pCardNumber) into tCard
-   revMoveToCard tCard
-end revMenuNavigation
+   put oxtReportParseRangeList(pCardNumber) into tCard
+   oxtMoveToCard tCard
+end oxtMenuNavigation
 
-on revInitialReportUpdate
+on oxtInitialReportUpdate
    local tLeft, tTop, tRight, tBottom
    put item 1 of the printMargins into tLeft
    put item 2 of the printMargins into tTop
@@ -1597,10 +1603,10 @@ on revInitialReportUpdate
    if the cREVReport["onetoone"] of this card of the topStack is empty then
       set the cREVReport["onetoone"] of this card of the topStack to true
    end if
-   revUpdateViewerObjectList
-end revInitialReportUpdate
+   oxtUpdateViewerObjectList
+end oxtInitialReportUpdate
 
-function revQueryReports pStack
+function oxtQueryReports pStack
    if pStack is empty then put short name of the topStack into pStack
    
    local tNumControls, tReports
@@ -1613,4 +1619,4 @@ function revQueryReports pStack
    delete last char of tReports
    sort tReports
    return tReports
-end revQueryReports
+end oxtQueryReports

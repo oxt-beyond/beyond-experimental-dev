@@ -18,7 +18,7 @@ on editorUpdate
    put the editorEnabled of me into tEnabled
    put the editorEffective of me into tEffective
    lock messages
-   revIDEColorTreeView the long id of widget 1 of me
+   oxtIDEColorTreeView the long id of widget 1 of me
    local tPath
    put the hilitedElement of widget 1 of me into tPath
    set the arrayData of widget 1 of me to tValue

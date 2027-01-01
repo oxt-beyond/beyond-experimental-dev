@@ -40,4 +40,10 @@ void OXTJavaMachineAttachThread(JNIEnv*& r_env);
 // of the thread that Java last called from.
 bool OXTJavaMachineFindOwnClass(JNIEnv*& x_env, OXTNameRef p_class_name, jclass& r_class);
 
+// Where foundation-java-jvm.cpp finds the library of the machine: the name that the system's
+// loader looks for (nil if it is not asked), and the places in the folder that JAVA_HOME names,
+// with a nil after the last
+extern const char * const kOXTJavaMachineLibraryName;
+extern const char * const kOXTJavaMachineLibraryPaths[];
+
 #endif

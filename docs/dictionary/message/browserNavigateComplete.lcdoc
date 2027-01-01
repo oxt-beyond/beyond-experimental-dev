@@ -42,9 +42,9 @@ message is sent. Otherwise the <browserNavigateCompleteFrame> <message> is
 sent instead.
 
 >*Note:* For general information on using the browser library, see the
-> notes in the <revBrowserOpen> <function> reference.
+> notes in the <oxtBrowserOpen> <function> reference.
 
-References: revBrowserNavigate (command),
-revBrowserOpen (function), function (glossary),
+References: oxtBrowserNavigate (command),
+oxtBrowserOpen (function), function (glossary),
 browserNavigateCompleteFrame (message), message (glossary)
 

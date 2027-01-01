@@ -8,9 +8,9 @@ on preopencard
    local tEnvironmentIcons, tUserIcons, tFiles
    
    set the maxWidth of this stack to 600
-   put revAbsoluteFolderListing(revEnvironmentResourcesPath("Object Libraries")) into tEnvironmentIcons
-   put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Object Libraries")) into tUserIcons
-   put revCombineFilePaths(tUserIcons,tEnvironmentIcons) into tFiles
+   put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Object Libraries")) into tEnvironmentIcons
+   put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Object Libraries")) into tUserIcons
+   put oxtCombineFilePaths(tUserIcons,tEnvironmentIcons) into tFiles
    repeat for each line tFile in tFiles
       if there is a stack tFile then
          # TH : Have added a custom property to allow a more user friendly library display name
@@ -31,19 +31,22 @@ on preopencard
       set the cStackPaths of btn "library chooser" to empty
    end if
    send "menuPick" && line 1 of btn "library chooser" to btn "library chooser"
-   revUpdatePalette
+   oxtUpdatePalette
 end preOpenCard
 
-on revUpdatePalette
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtUpdatePalette
   local tSelobj
   set the defaultStack to "revImageLibrary"
   put the selobj into tSelobj
   if tSelobj is empty or word 1 of tSelobj is among the items of "card,stack" or the cStackName of fld "objects list" is empty then disable btn "Add Selected" 
   else enable btn "Add Selected" 
-end revUpdatePalette
+end oxtUpdatePalette
 
 on resizeStack
-  revUpdateGeometry
+  oxtUpdateGeometry
 end resizeStack
 
 on arrowKey

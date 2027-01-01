@@ -154,7 +154,7 @@ it has limits you should know:
 | files and folders | `exec-files.cpp`, and `dsklnxfiles.cpp` or that of another system |
 | image formats | `iimport.cpp`, `ipng.cpp`, `ijpg.cpp`, `igif.cpp`, `ibmp.cpp` |
 | extensions in xTalk Builder | `exec-extension.cpp`, `module-engine.cpp`, `module-canvas.cpp`, `widget.cpp` |
-| externals | `external.cpp`, `externalv0.cpp`, `externalv1.cpp` (and what each system gives them: `mac-externalv1.cpp`, `externalv1-nomac.cpp`, `externalv1-android.cpp`) |
+| externals | `external.cpp`, `externalv0.cpp`, `externalv1.cpp`, and `externalfile.cpp`, which finds one (and what each system gives them: `mac-externalv1.cpp`, `externalv1-nomac.cpp`, `externalv1-android.cpp`) |
 | what **File > Save as Standalone Application** writes | `deploy.cpp`, `deploy_linux.cpp`, `deploy_windows.cpp`, `deploy_macosx.cpp` |
 
 ### How the files are named
@@ -222,7 +222,9 @@ OXTObject
   `OXTGroup` (`group.h`), `OXTScrollbar` (`scrolbar.h`), `OXTWidget` (`widget.h`), `OXTEPS` (`eps.h`),
   `OXTColors` (`cpalette.h`) and `OXTMagnify` (`magnify.h`) are what their names say. There are two
   `OXTPlayer`: one that uses the system's player (`OXTPlayer`, `player-platform.h`; macOS and
-  Windows), and one for the others (`OXTPlayer`, `player-legacy.h`).
+  Windows), and one for the others (`OXTPlayer`, `player-legacy.h`). What the second plays with is
+  in `lnx-player.cpp`, in `em-player.cpp`, or in `player-none.cpp`: nothing, on Android (whose movies
+  play in a native control) and on the server.
 * `OXTCard` (`card.h`) does not own its controls. The stack does, and a card has a list of
   pointers to them (`OXTObjptr`, `objptr.h`), because a group can be on many cards.
 * `OXTAudioClip` (`aclip.h`), `OXTVideoClip` (`vclip.h`), `OXTStyledText` (`styledtext.h`) and
@@ -481,11 +483,20 @@ is in `OXTsystem` (`system.h`) from then on.
 macOS has one more level. `platform.h` has what the engine needs of windows, menus and dialogs,
 and the `mac-*.mm` files do it with Cocoa. Windows and Linux use only a small part of it.
 
-In a file that all systems share, ask for what a system *has* (`FEATURE_PLATFORM_PLAYER`,
-`sysdefs.h`), or move the difference into a file of that system. The engine is getting away
-from an `#if` in the middle of a function, but there are still many. In places a whole
-function stands twice, once for macOS and once for the others. So look for a second one before
-you change the first.
+In a file that all systems share, do not write an `#if` for one of them in the middle of a
+function. There are two ways around it:
+
+* **Ask the screen or the system.** Add a virtual function to `OXTUIDC` or `OXTSystemInterface`
+  that answers for most of them, and another answer in the class of the one that differs.
+  `OXTUIDC::haswhitearrowsondark` (`uidc.cpp`) and `OXTSystemInterface::DescribeFolderEntry`
+  (`sysspec.cpp`) are two.
+* **Give each system a file with the same functions**, and have `engine-sources.gypi` choose
+  one: `fonttext.h` declares what differs in the text of a font, and `fonttext-desktop.cpp`,
+  `fonttext-win32.cpp` and `fonttext-freetype.cpp` have it.
+
+Some `#if`s are left, most of them in `buttondraw.cpp`, `object.cpp` and `async.cpp`. In places
+a whole function stands twice, once for macOS and once for the others. So look for a second one
+before you change the first.
 
 **Products.** The same source makes four programs:
 

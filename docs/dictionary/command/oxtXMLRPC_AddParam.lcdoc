@@ -1,0 +1,106 @@
+Name: oxtXMLRPC_AddParam
+
+Synonyms: revXMLRPC_AddParam
+
+Type: command
+
+Syntax: oxtXMLRPC_AddParam <XMLRPCdocumentID>, <dataType>, <dataValue>
+
+Summary:
+Adds a single parameter to an <XML-RPC document> structure.
+
+Associations: xml-rpc library
+
+Introduced: 2.5
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, process
+
+Example:
+oxtXMLRPC_AddParam theRequest, "int", 55
+
+Example:
+oxtXMLRPC_AddParam theRequest, "base64", base64Encode(theBinaryData)
+
+Example:
+put "&lt;struct&gt;" & \
+    "&lt;member&gt;&lt;name&gt;left&lt;/name&gt;" & \
+    "&lt;value&gt;&lt;int&gt;10&lt;/int&gt;&lt;/value&gt;&lt;/member&gt;" & \
+    "&lt;member&gt;&lt;name&gt;top&lt;/name&gt;" & \
+    "&lt;value&gt;&lt;int&gt;50&lt;/int&gt;&lt;/value&gt;&lt;/member&gt;" & \
+    "&lt;member&gt;&lt;name&gt;right&lt;/name&gt;" & \
+    "&lt;value&gt;&lt;int&gt;390&lt;/int&gt;&lt;/value&gt;&lt;/member&gt;" & \
+    "&lt;member&gt;&lt;name&gt;bottom&lt;/name&gt;" & \
+    "&lt;value&gt;&lt;int&gt;240&lt;/int&gt;&lt;/value&gt;&lt;/member&gt;" & \
+    "&lt;/struct&gt;" into theStruct
+oxtXMLRPC_AddParam theDocID, "xml", theStruct
+
+Parameters:
+XMLRPCdocumentID (integer):
+The number returned by the <oxtXMLRPC_CreateRequest> when you
+created the <XML-RPC> request.
+
+dataType(enum):
+The type of data contained in the <dataValue> parameter.
+ - "base64": the value is base64-encoded
+ - "boolean": the value is true or false
+ - "dateTime.iso8601": the value is an Internet date
+ - "double": the value is a floating-point number
+ - "int" or "i4": the value is an integer number
+ - "string": the value is a string of characters
+ - "array": the value is an array of data (see below)
+ - "xml": the value is data in xml-format (see below)
+
+dataValue (string):
+The content of the data you want to add as a new parameter.
+
+
+The result (string):
+If the <oxtXMLRPC_AddParam> <command> encounters an error,
+the <result> is set to an error message beginning with "xmlerr" or
+"xmlrpcerr".
+
+Description:
+Use the <oxtXMLRPC_AddParam> <command> to add a single parameter of a
+given type to an existing <XML-RPC document>.
+
+To pass an array of data, you have to pass the type as well, in the
+following format:
+
+    array[:elementType]
+
+
+For example:
+
+    local theArray
+    repeat with i = 1 to 10
+        put random(100) into theArray[i]
+    end repeat
+    oxtXMLRPC_AddParam theDocID, "array:int", theArray
+
+
+If you do not specify an element type, the <oxtXMLRPC_AddParam>
+<command> assumes you're passing an array of strings.
+
+If you need to add complex parameters (such as arrays of various types,
+or structs) you can specify a <dataType> of xml, and pass raw xml.
+
+>*Note:* The word <oxtXMLRPC_AddParam> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLRPC_GetParamType (function),
+oxtXMLRPC_GetParam (function), result (function),
+oxtXMLRPC_GetParamCount (function), oxtXMLRPC_CreateRequest (function),
+Standalone Application Settings (glossary),
+standalone application (glossary), command (glossary),
+XML-RPC document (glossary), OpenXTalk custom library (glossary),
+XML-RPC library (library), XML-RPC (glossary)
+
+Tags: networking

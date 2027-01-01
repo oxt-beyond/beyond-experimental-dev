@@ -37,5 +37,5 @@ The editionType returns "commercial" if the currently running engine is
 the OpenXTalk Commercial IDE or a standalone built with OpenXTalk
 Commercial. 
 
-References: revLicenseType (function), version (function)
+References: oxtLicenseType (function), version (function)
 

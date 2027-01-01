@@ -85,7 +85,7 @@ file (glossary), file path (glossary), files (function), folder (glossary),
 folders (function), function (glossary), it (keyword), item (keyword),
 itemDelimiter (property), Mac OS (glossary), prepend (glossary),
 property (glossary), relative file path (glossary), result (function),
-revSetDatabaseDriverPath (command), slash (constant), 
+oxtSetDatabaseDriverPath (command), slash (constant), 
 stackFiles (property), string (glossary), Unix (glossary), 
 value (glossary), Windows (glossary)
 

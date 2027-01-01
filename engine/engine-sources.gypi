@@ -150,6 +150,7 @@
 			'src/customfont.h',
 			'src/customprinter-context.h',
 			'src/font.h',
+			'src/fonttext.h',
 			'src/freetype-font.h',
 			'src/gradient.h',
 			'src/graphics_util.h',
@@ -175,6 +176,9 @@
 			'src/customprinter-context.cpp',
 			'src/customprinter-text.cpp',
 			'src/font.cpp',
+			'src/fonttext-desktop.cpp',
+			'src/fonttext-freetype.cpp',
+			'src/fonttext-win32.cpp',
 			'src/loadedfonts.cpp',
 			'src/fonttable.cpp',
 			'src/fonttable-build.cpp',
@@ -230,6 +234,8 @@
 			'src/cmdsp.cpp',
 			'src/cmdss.cpp',
 			'src/external.cpp',
+			'src/externalfile.cpp',
+			'src/externalfile-android.cpp',
 			'src/externalv0.cpp',
 			'src/externalv1.cpp',
 			'src/externalv1-android.cpp',
@@ -551,6 +557,7 @@
 			'src/player.cpp',
 			'src/player-legacy.cpp',
 			'src/player-legacy.h',
+			'src/player-none.cpp',
 			'src/player-platform.cpp',
 			'src/player-popups.cpp',
 			'src/props.cpp',
@@ -743,6 +750,7 @@
 			'src/mblsensor.h',
 			'src/mblstore.h',
 			'src/mblsyntax.h',
+			'src/mblnames.h',
 			'src/mbltouch.h',
 			'src/mblad.cpp',
 			'src/mblcalendar.cpp',
@@ -763,6 +771,7 @@
 			'src/mblsound.cpp',
 			'src/mbltheme.cpp',
 			'src/mblhooks.cpp',
+			'src/mblnames.cpp',
 			'src/mbltouch.cpp',
 			
 			# Group "Mobile - Android"
@@ -1005,6 +1014,7 @@
 			'src/lnxtextlayout.cpp',
 			
 			# Group "Desktop - Mac"
+			'src/mac-control.cpp',
 			'src/mac-facecolors.cpp',
 			'src/mac-internal.h',
 			'src/mac-modifier-keys.h',
@@ -1231,6 +1241,7 @@
 			'src/mode_installer.h',
 			'src/mode_installer.cpp',
 			'src/mode_installer_stack.cpp',
+			'src/mode_installer-nomac.cpp',
 			'src/mode_installer_lnx.cpp',
 			'src/mode_installer_osx.mm',
 			'src/mode_installer_w32.cpp',
@@ -1273,7 +1284,6 @@
 			'src/srvspec.cpp',
 			'src/srvstack.cpp',
 			'src/native-layer-srv.cpp',
-			'src/player-srv-stubs.cpp',
 		],
 		
 		# Java sources for Android
@@ -1363,7 +1373,6 @@
 		[
 			'src/player-platform.cpp',
 			'src/player-popups.cpp',
-			'src/player-legacy.cpp',
 			'src/stacke.cpp',
 		],
 		
@@ -1457,6 +1466,8 @@
 			'test/test_audio_files.cpp',
 			'test/test_system_files.cpp',
 			'test/test_property_lookup.cpp',
+			'test/test_property_values.cpp',
+			'test/test_script_parsing.cpp',
 			'test/test_pending_messages.cpp',
 			'test/test_notification_queue.cpp',
 			'test/test_notify.cpp',
@@ -1501,10 +1512,12 @@
 			'test/test_effects.cpp',
 			'test/test_extension_functions.cpp',
 			'test/test_extension_modules.cpp',
+			'test/test_externals.cpp',
 			'test/test_script_language.cpp',
 			'test/test_field_in_use.cpp',
 			'test/test_image_host.cpp',
 			'test/test_imagebitmap.cpp',
+			'test/test_event_queue.cpp',
 			'test/test_inputstate.cpp',
 			'test/test_lockmessages.cpp',
 			'test/test_message_target.cpp',
@@ -1522,6 +1535,7 @@
 			'test/test_w32_clipboard.cpp',
 			'test/test_w32_theme.cpp',
 			'test/test_w32_windows.cpp',
+			'test/test_deploy_errors.cpp',
 			'test/test_desktop_application.cpp',
 			'test/test_desktop_stack.cpp',
 			'test/test_linux_events.cpp',
@@ -1671,7 +1685,6 @@
 						'src/socket_events-posix.cpp',
 						'src/tilecachegl3.x.cpp',
 						'src/glcontext.cpp',
-						'src/player-legacy.cpp',
 						
 						'src/desktop-ans.cpp',
 						'src/desktop-backdrop.cpp',
@@ -1695,7 +1708,7 @@
 						'src/nativechars.cpp',
 						'src/externalv1-nomac.cpp',
 						'src/fieldkeys.cpp',
-						'src/player-legacy.cpp',
+						'src/mode_installer-nomac.cpp',
 						'src/sysunxdate.cpp',
 						'src/sysunxdatelocale.cpp',
 						'src/tilecachegl3.x.cpp',
@@ -1732,6 +1745,7 @@
 					[
 						'src/exec-dialog-screen.cpp',
 						'src/customfont.cpp',
+						'src/fonttext-freetype.cpp',
 						'src/freetype-font.cpp',
 						'src/skiatypeface.cpp',
 					],
@@ -1770,6 +1784,7 @@
 					[
 						'src/exec-dialog-stacks.cpp',
 						'src/nativechars.cpp',
+						'src/externalfile.cpp',
 						'src/externalv1-notify.cpp',
 						'src/mode_standalone_startup.cpp',
 						'src/player-platform.cpp',
@@ -1797,6 +1812,7 @@
 				{
 					'sources!':
 					[
+						'src/fonttext-desktop.cpp',
 						'src/srvposix.cpp',
 					],
 				},

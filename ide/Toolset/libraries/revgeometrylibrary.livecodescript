@@ -3,6 +3,9 @@
 -- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
 -- Tom Perry (2023); its Git history and CHANGELOG.md say what changed.
 
+-- The names the handlers of this library had before go on working
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is me then
       insert the script of me into back
@@ -10,18 +13,18 @@ on extensionInitialize
 end extensionInitialize
 
 on closecard
-   if "cREVGeometryCache" is among the lines of the customPropertySets of this card of stack REVTargetStack() then
-     revCacheGeometry
-     revUpdateGeometry
+   if "cREVGeometryCache" is among the lines of the customPropertySets of this card of stack oxtTargetStack() then
+     oxtCacheGeometry
+     oxtUpdateGeometry
      send "resizeStack" to stack "revgeometrylibrary"
    end if
    pass closecard
 end closecard
 
 on opencard
-   if "cREVGeometryCache" is among the lines of the customPropertySets of this card of stack REVTargetStack() then
-     revCacheGeometry
-     revUpdateGeometry
+   if "cREVGeometryCache" is among the lines of the customPropertySets of this card of stack oxtTargetStack() then
+     oxtCacheGeometry
+     oxtUpdateGeometry
      send "resizeStack" to stack "revgeometrylibrary"
    end if
    pass opencard
@@ -29,7 +32,7 @@ end opencard
 
 -- True if pCard has the Geometry Manager's cache, or a control of it has
 -- Geometry Manager settings (the cREVGeometry set) of its own
-function revGeoCardUsesGeometry pCard
+function oxtGeoCardUsesGeometry pCard
    local tCount
    if "cREVGeometryCache" is among the lines of the customPropertySets of pCard then return true
    put the number of controls of pCard into tCount
@@ -37,7 +40,7 @@ function revGeoCardUsesGeometry pCard
       if "cREVGeometry" is among the lines of the customPropertySets of control i of pCard then return true
    end repeat
    return false
-end revGeoCardUsesGeometry
+end oxtGeoCardUsesGeometry
 
 on extensionFinalize
    if the target is me then
@@ -60,29 +63,29 @@ on resizeStack p1, p2, p3, p4
   
   # OK-2007-08-10: Added declaration for global, previously this block would not have worked as intended.
   global gREVSuppressMessages
-  if char 1 to 3 of REVTargetStack() is "rev" then
-    if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then 
+  if char 1 to 3 of oxtTargetStack() is "rev" then
+    if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then 
       pass resizeStack
     end if
   end if
   
   -- tperry 3-12-23 (geometry fix): the cache made again first, which also
   -- leaves no stale size behind (lOrigWidth, lOrigHeight) for the next
-  -- revCacheGeometry true to measure from.
+  -- oxtCacheGeometry true to measure from.
   -- OXT-Beyond: the cache only on a card that uses the Geometry Manager.
   -- OpenXTalk Lite (0.96) made it on every card of every stack resized, so
   -- a stack that never used it got the cache's properties (saved with it)
   -- just by being resized, as LiveCode Community never did. Elsewhere only
   -- the script locals are left as it left them
-  if revGeoCardUsesGeometry(the long id of this card of stack REVTargetStack()) then
-    revCacheGeometry
+  if oxtGeoCardUsesGeometry(the long id of this card of stack oxtTargetStack()) then
+    oxtCacheGeometry
   else
     put empty into lGeometryObject
     put empty into lOrigWidth
     put empty into lOrigHeight
   end if
-  if "cREVGeometryCache" is among the lines of the customPropertySets of this card of stack REVTargetStack() then 
-    revUpdateGeometry
+  if "cREVGeometryCache" is among the lines of the customPropertySets of this card of stack oxtTargetStack() then 
+    oxtUpdateGeometry
   end if
   
   if the environment is "development" then
@@ -90,10 +93,10 @@ on resizeStack p1, p2, p3, p4
       cancel lTimerID
     end if
     
-    put revTargetStack(the long id of the target) into tStack
+    put oxtTargetStack(the long id of the target) into tStack
     
     local tPalettes
-    put revPropertyPalettes(the long id of stack tStack) into tPalettes
+    put oxtPropertyPalettes(the long id of stack tStack) into tPalettes
     repeat for each line tPalette in tPalettes
       if the short name of this card of stack tPalette is "revStackSize&Position" and not the cDontUpdate of stack tPalette then
         send "revUpdatePalette" to this cd of stack tPalette in 1 second
@@ -103,21 +106,21 @@ on resizeStack p1, p2, p3, p4
     end repeat
     
   end if
-  if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then 
+  if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then 
     pass resizeStack
   end if
 end resizeStack
 
-on revUpdateGeometry
+on oxtUpdateGeometry
    lock messages
    
    -- 2006-05-22:O.K:Fix for 3413
    local tDefaultStack
    put the defaultStack into tDefaultStack
-   set the defaultStack to REVTargetStack()
+   set the defaultStack to oxtTargetStack()
    
    if (the cREVGeometryCache["order"] of this card is empty) or (the cREVGeometryCache["total"] of this card is not the number of controls) or (the number of words in the customKeys["cREVGeometryCacheIDs"] of this card is 0) then 
-      revCacheGeometry
+      oxtCacheGeometry
    end if
    
    local tCardWidth
@@ -139,13 +142,13 @@ on revUpdateGeometry
    repeat for each line tControl in the cREVGeometryCache["order"] of this card
       put tIDArray[tControl] into tControlId
       if not (there is a control id tControlId) then
-         revCacheGeometry
+         oxtCacheGeometry
          exit repeat
       end if     
    end repeat
    
    # OK-2007-08-10 : Not sure why these two lines are necessary...
-   set the defaultStack to REVTargetStack()
+   set the defaultStack to oxtTargetStack()
    put the customProperties["cREVGeometryCacheIDs"] of this card into tIDArray
    
    # OK-2007-08-10 : Modified the below repeat loop to remove the unreadable use of "l", and also to
@@ -578,11 +581,11 @@ on revUpdateGeometry
          put the formattedHeight of control id tControlId into tHeight
          if not tPassH and item 3 of tObjectRect - item 1 of tObjectRect < tWidth then
             --object is too narrow, make it wider
-            put revSetWidth(tObjectRect,tWidth) into tObjectRect
+            put oxtSetWidth(tObjectRect,tWidth) into tObjectRect
          end if
          if not tPassV and item 4 of tObjectRect - item 2 of tObjectRect < tHeight then
             --object is too short, make it taller
-            put revSetHeight(tObjectRect,tHeight) into tObjectRect
+            put oxtSetHeight(tObjectRect,tHeight) into tObjectRect
          end if
       end if
       --check min/max WIDTH and HEIGHT
@@ -590,28 +593,28 @@ on revUpdateGeometry
          --minimum width check
          put the cREVGeometry[tProfileName,"minWidth"] of control id tControlId into tWidth
          if item 3 of tObjectRect - item 1 of tObjectRect < tWidth then
-            put revSetWidth(tObjectRect,tWidth) into tObjectRect
+            put oxtSetWidth(tObjectRect,tWidth) into tObjectRect
          end if
       end if
       if the cREVGeometry[tProfileName,"minHeight"] of control id tControlId is not empty then
          --minimum height check
          put the cREVGeometry[tProfileName,"minHeight"] of control id tControlId into tHeight
          if item 4 of tObjectRect - item 2 of tObjectRect < tHeight then
-            put revSetHeight(tObjectRect,tHeight) into tObjectRect
+            put oxtSetHeight(tObjectRect,tHeight) into tObjectRect
          end if
       end if
       if the cREVGeometry[tProfileName,"maxwidth"] of control id tControlId is not empty then
          --maximum width check
          put the cREVGeometry[tProfileName,"maxWidth"] of control id tControlId into tWidth
          if item 3 of tObjectRect - item 1 of tObjectRect > tWidth then
-            put revSetWidth(tObjectRect,tWidth) into tObjectRect
+            put oxtSetWidth(tObjectRect,tWidth) into tObjectRect
          end if
       end if
       if the cREVGeometry[tProfileName,"maxHeight"] of control id tControlId is not empty then
          --maximum height check
          put the cREVGeometry[tProfileName,"maxHeight"] of control id tControlId into tHeight
          if item 4 of tObjectRect - item 2 of tObjectRect > tHeight then
-            put revSetHeight(tObjectRect,tHeight) into tObjectRect
+            put oxtSetHeight(tObjectRect,tHeight) into tObjectRect
          end if
       end if
       --CHECK edges left,right,top,bottom
@@ -695,26 +698,26 @@ on revUpdateGeometry
    --unlock screen
    unlock messages
    set the defaultStack to tDefaultStack
-end revUpdateGeometry
+end oxtUpdateGeometry
 
-function revSetWidth pRect,pWidth
+function oxtSetWidth pRect,pWidth
   local tRect
   put pRect into tRect
   put item 1 of tRect + pWidth into item 3 of tRect
   return tRect
-end revSetWidth
+end oxtSetWidth
 
-function revSetHeight pRect,pHeight
+function oxtSetHeight pRect,pHeight
   local tRect
   put pRect into tRect
   put item 2 of tRect + pHeight into item 4 of tRect
   return tRect
-end revSetHeight
+end oxtSetHeight
 
 on resizeControl
    global gREVStacksList
    if "development" is in the environment 
-   then revUpdateSizeandPosition the long id of the target
+   then oxtUpdateSizeandPosition the long id of the target
    
    global gREVMessageDispatch
    repeat for each line tStack in gREVMessageDispatch["revResizeControl"]
@@ -726,16 +729,16 @@ on resizeControl
    end if
    
    local tTarget
-   put the long id of this cd of stack revTargetStack() into tTarget
+   put the long id of this cd of stack oxtTargetStack() into tTarget
    -- KM added executionContexts check to ensure resized using pointer tool not by the new message in 3.5
-   if char 1 to 3 of revTargetStack() is not "rev" and "cREVGeometryCache" is among the lines of the customPropertySets of tTarget and the number of lines in the executionContexts is 1 then 
+   if char 1 to 3 of oxtTargetStack() is not "rev" and "cREVGeometryCache" is among the lines of the customPropertySets of tTarget and the number of lines in the executionContexts is 1 then 
       send "revCacheGeometry true" to tTarget
    end if
    
    # OK-2007-08-10 : Another use of an undeclared global variable was found here meaning that this message would have never been passed
    # Added the declaration in the line below.
    global gREVSuppressMessages
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then 
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then 
       pass resizeControl
    end if
 end resizeControl
@@ -744,7 +747,7 @@ on moveControl
   global gREVMessageDispatch
   
   if "development" is in the environment and the mode of stack "revRestore" is 0
-  then revUpdateSizeandPosition the long id of the target
+  then oxtUpdateSizeandPosition the long id of the target
    
   repeat for each line tStack in gREVMessageDispatch["revMoveControl"]
     send "revMoveControl" to this cd of stack tStack
@@ -755,28 +758,28 @@ on moveControl
   end if
   
   local tTarget
-  put the long id of this cd of stack revTargetStack() into tTarget
-  if char 1 to 3 of revTargetStack() is not "rev" and "cREVGeometryCache" is among the lines of the customPropertySets of tTarget \
+  put the long id of this cd of stack oxtTargetStack() into tTarget
+  if char 1 to 3 of oxtTargetStack() is not "rev" and "cREVGeometryCache" is among the lines of the customPropertySets of tTarget \
       then send "revCacheGeometry true" to tTarget
   
   # OK-2007-08-10 : Another use of an undeclared global variable was found here meaning that this message would have never been passed
   # Added the declaration in the line below.
   global gREVSuppressMessages
-  if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+  if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
     pass moveControl
   end if
 end moveControl
 
 
-on revSetGeometryObject pWhich
+on oxtSetGeometryObject pWhich
   put line 1 of pWhich into lGeometryObject
-end revSetGeometryObject
+end oxtSetGeometryObject
 
 local lIDArray
 
-on revCacheGeometry pUpdateSizes
+on oxtCacheGeometry pUpdateSizes
   lock messages
-  revCheckGeoDefaultStack
+  oxtCheckGeoDefaultStack
   
   local tNoControls
   put the number of controls into tNoControls
@@ -804,7 +807,7 @@ on revCacheGeometry pUpdateSizes
     if tProfileName is empty or tProfileName is the cREVGeneral["masterName"] of control i then put "Master" into tProfileName
     if the cREVGeometry[tProfileName] of control i is not true then next repeat
     put the long id of control i into lGeometryObject
-    if pUpdateSizes then revCalculateGeometryDistances
+    if pUpdateSizes then oxtCalculateGeometryDistances
     
     local tCardRanking
     put the cREVGeometry[tProfilename & comma & "cardRanking"] of control i into tCardRanking
@@ -867,63 +870,63 @@ on revCacheGeometry pUpdateSizes
   put empty into lOrigWidth
   put empty into lOrigHeight
   unlock messages
-end revCacheGeometry
+end oxtCacheGeometry
 
-on revCalculateGeometryDistances pWhichNumber
+on oxtCalculateGeometryDistances pWhichNumber
   if lOrigWidth is empty then put the width of this stack into lOrigWidth
   if lOrigHeight is empty then put the height of this stack into lOrigHeight
   repeat for each item tEdge in "left,right,top,bottom"
-    if revGetGeometry("scale" & tEdge) is not true then next repeat
-    if revGetGeometry("scale" & tEdge & "Absolute") is false then
+    if oxtGetGeometry("scale" & tEdge) is not true then next repeat
+    if oxtGetGeometry("scale" & tEdge & "Absolute") is false then
       --we need to calculate the distance as it stands as a percentage of card width or height
-      get revCalculateScaleDistance(tEdge)
+      get oxtCalculateScaleDistance(tEdge)
       if tEdge is "left" or tEdge is "right" then
         --its left right percent
         local tValue
         put it / (lOrigWidth + (the cREVGeneral["virtualWidth"] of this card of this stack)) into tValue
-        revCleanSetGeometry "scale" & tEdge & "Distance", tValue
+        oxtCleanSetGeometry "scale" & tEdge & "Distance", tValue
       else
         put it / (lOrigHeight + (the cREVGeneral["virtualHeight"] of this card of this stack)) into tValue
-        revCleanSetGeometry "scale" & tEdge & "Distance", tValue
+        oxtCleanSetGeometry "scale" & tEdge & "Distance", tValue
       end if
     else
       --calculate distances absolutely rather than as percentage
-      get revCalculateScaleDistance(tEdge)
-      revCleanSetGeometry "scale" & tEdge & "Distance", it
+      get oxtCalculateScaleDistance(tEdge)
+      oxtCleanSetGeometry "scale" & tEdge & "Distance", it
     end if
   end repeat
   repeat for each item tDimension in "h,v"
-    if revGetGeometry("move" & tDimension) is not true then next repeat
-    if revGetGeometry("move" & tDimension & "Absolute") is false then
+    if oxtGetGeometry("move" & tDimension) is not true then next repeat
+    if oxtGetGeometry("move" & tDimension & "Absolute") is false then
       --we need to calculate the distance as it stands as a percentage of card width or height
-      get revCalculateMoveDistance(tDimension)
+      get oxtCalculateMoveDistance(tDimension)
       if it is false then next repeat
       if tDimension is "h" then
         --its left right percent
         put it / (lOrigWidth + (the cREVGeneral["virtualWidth"] of this card of this stack)) into tValue
-        revCleanSetGeometry "move" & tDimension & "Distance", tValue
+        oxtCleanSetGeometry "move" & tDimension & "Distance", tValue
       else
         put it / (lOrigHeight + (the cREVGeneral["virtualHeight"] of this card of this stack)) into tValue
-        revCleanSetGeometry "move" & tDimension & "Distance", tValue
+        oxtCleanSetGeometry "move" & tDimension & "Distance", tValue
       end if
     else
       --calculate distances absolutely rather than as percentage
-      get revCalculateMoveDistance(tDimension)
-      revCleanSetGeometry "move" & tDimension & "Distance", it
+      get oxtCalculateMoveDistance(tDimension)
+      oxtCleanSetGeometry "move" & tDimension & "Distance", it
     end if
   end repeat
-end revCalculateGeometryDistances
+end oxtCalculateGeometryDistances
 
-on revCalcLIDArray
+on oxtCalcLIDArray
   delete local lIDArray
   repeat with i = 1 to the number of controls
     local tAltID
     put the cREVGeneral["revUniqueID"] of control i into tAltID
     put the id of control i into lIDArray[tAltID]
   end repeat
-end revCalcLIDArray
+end oxtCalcLIDArray
 
-function revCalculateMoveDistance pWhichSide
+function oxtCalculateMoveDistance pWhichSide
   local tObjectEdge
   if pWhichSide is not empty then
     put pWhichSide into tObjectEdge
@@ -932,8 +935,8 @@ function revCalculateMoveDistance pWhichSide
   end if
   
   local tTargetEdge
-  put revGetGeometry("move"&tObjectEdge&"ObjectSide") into tTargetEdge
-  revCheckGeoDefaultStack
+  put oxtGetGeometry("move"&tObjectEdge&"ObjectSide") into tTargetEdge
+  oxtCheckGeoDefaultStack
   if lOrigWidth is empty then put the width of this card into lOrigWidth
   if lOrigHeight is empty then put the height of this card into lOrigHeight
   
@@ -942,15 +945,15 @@ function revCalculateMoveDistance pWhichSide
   
   local tCardHeight
   put lOrigHeight + the cREVGeneral["virtualHeight"] of this card + the scroll of this stack into tCardHeight
-  if revGetGeometry("move"&tObjectEdge& "ObjectRef") is "card" then
+  if oxtGetGeometry("move"&tObjectEdge& "ObjectRef") is "card" then
     local tObjectLoc
     put trunc(tCardWidth / 2), trunc(tCardHeight / 2) into tObjectLoc
     local tObjectRect
     put 0, 0, tCardWidth, tCardHeight into tObjectRect
   else
     local tObject
-    put revGetGeometry("move"&tObjectEdge&"ObjectRef") into tObject
-    revCalcLIDArray
+    put oxtGetGeometry("move"&tObjectEdge&"ObjectRef") into tObject
+    oxtCalcLIDArray
     put lIDArray[tObject] into tObject
     if tObject is empty then return false
     put the loc of control id tObject into tObjectLoc
@@ -968,22 +971,22 @@ function revCalculateMoveDistance pWhichSide
     if tTargetEdge is "Bottom" then return item 2 of the loc of lGeometryObject - item 4 of tObjectRect
     break
   end switch
-end revCalculateMoveDistance
+end oxtCalculateMoveDistance
 
-on revCheckGeoDefaultStack
+on oxtCheckGeoDefaultStack
    local tDefaultStack
-   put revTargetStack() into tDefaultStack
+   put oxtTargetStack() into tDefaultStack
    if word 1 of tDefaultStack is "revPropertyInspector" then
       if the cSelectedObjects of stack tDefaultStack is not empty then 
-         set the defaultStack to revIDEStackOfObject(line 1 of the cSelectedObjects of stack tDefaultStack)
+         set the defaultStack to oxtIDEStackOfObject(line 1 of the cSelectedObjects of stack tDefaultStack)
       else 
          set the defaultStack to the topStack
       end if
    end if
-end revCheckGeoDefaultStack
+end oxtCheckGeoDefaultStack
 
-function revCalculateScaleDistance pWhichside
-  revCheckGeoDefaultStack
+function oxtCalculateScaleDistance pWhichside
+  oxtCheckGeoDefaultStack
   if lOrigWidth is empty then put the width of this card into lOrigWidth
   if lOrigHeight is empty then put the height of this card into lOrigHeight
   local tCardWidth
@@ -995,15 +998,15 @@ function revCalculateScaleDistance pWhichside
     local tObjectEdge
     put pWhichSide into tObjectEdge
     local tTargetEdge
-    put revGetGeometry("scale" & tObjectEdge & "ObjectSide") into tTargetEdge
+    put oxtGetGeometry("scale" & tObjectEdge & "ObjectSide") into tTargetEdge
     if tTargetEdge is empty then
       put "center" into tTargetEdge
     end if
   else
     put the cREVWhichSelected of this cd of stack "revGeometryManager" into tObjectEdge
-    put revGetGeometry("scale"&tObjectEdge&"ObjectSide") into tTargetEdge
+    put oxtGetGeometry("scale"&tObjectEdge&"ObjectSide") into tTargetEdge
   end if
-  if revGetGeometry("scale"&tObjectEdge& "ObjectRef") is "card" then
+  if oxtGetGeometry("scale"&tObjectEdge& "ObjectRef") is "card" then
     local tObjectLoc
     put trunc(tCardWidth / 2), trunc(tCardHeight / 2) into tObjectLoc
     
@@ -1011,8 +1014,8 @@ function revCalculateScaleDistance pWhichside
     put 0, 0, tCardWidth, tCardHeight into tObjectRect
   else
     local tObject
-    put revGetGeometry("scale" & tObjectEdge & "ObjectRef") into tObject
-    revCalcLIDArray
+    put oxtGetGeometry("scale" & tObjectEdge & "ObjectRef") into tObject
+    oxtCalcLIDArray
     put lIDArray[tObject] into tObject
     if tObject is empty then return empty
     put the loc of control id tObject into tObjectLoc
@@ -1041,9 +1044,9 @@ function revCalculateScaleDistance pWhichside
     if tTargetEdge is "Bottom" then return the bottom of lGeometryObject - item 4 of tObjectRect
     break
   end switch
-end revCalculateScaleDistance
+end oxtCalculateScaleDistance
 
-on revCleanSetGeometry pWhichProperty, pWhatValue
+on oxtCleanSetGeometry pWhichProperty, pWhatValue
   --a cut down version to avoid recursion
   --determine the profile to edit
   local tProfileName
@@ -1056,15 +1059,15 @@ on revCleanSetGeometry pWhichProperty, pWhatValue
   end if
   --set property
   set the cREVGeometry[tProfileName,pWhichProperty] of lGeometryObject to pWhatValue
-end revCleanSetGeometry
+end oxtCleanSetGeometry
 
-on revSetGeometry pWhichProperty,pWhatValue
+on oxtSetGeometry pWhichProperty,pWhatValue
    local tDefaultStack
    put the defaultStack into tDefaultStack
    set the defaultStack to ideStackOfObject(lGeometryObject)
    
    local tTargetCard
-   put revIDECardOfObject(lGeometryObject) into tTargetCard
+   put oxtIDECardOfObject(lGeometryObject) into tTargetCard
    --empty card cache
    set the cREVGeometryCache["order"] of tTargetCard to empty
    set the cREVGeometryCache["total"] of tTargetCard to empty
@@ -1090,12 +1093,12 @@ on revSetGeometry pWhichProperty,pWhatValue
    --set property
    set the cREVGeometry[tProfileName,pWhichProperty] of lGeometryObject to pWhatValue
    --calculate relative distances if applicable
-   # if "absolute" is in pWhichProperty and pWhatValue is false then revCalculateGeometryDistances
-   revCalculateGeometryCardRank
+   # if "absolute" is in pWhichProperty and pWhatValue is false then oxtCalculateGeometryDistances
+   oxtCalculateGeometryCardRank
    set the defaultStack to tDefaultStack
-end revSetGeometry
+end oxtSetGeometry
 
-function revGetGeometry pWhichValue
+function oxtGetGeometry pWhichValue
    local tProfileName
    put the cREVGeneral["profile"] of lGeometryObject into tProfileName
    if tProfileName is empty or tProfileName is the cREVGeneral["masterName"] of lGeometryObject then put "Master" into tProfileName
@@ -1112,20 +1115,20 @@ function revGetGeometry pWhichValue
    end if
    
    return the cREVGeometry[tProfileName,pWhichValue] of lGeometryObject
-end revGetGeometry
+end oxtGetGeometry
 
-on revCalculateGeometryCardRank
+on oxtCalculateGeometryCardRank
   local tCount
   put 0 into tCount
   repeat for each item tEdge in "left,right,top,bottom"
-    if revGetGeometry("scale" & tEdge & "ObjectRef") is "card" and revGetGeometry("scale" & tEdge) is true then
+    if oxtGetGeometry("scale" & tEdge & "ObjectRef") is "card" and oxtGetGeometry("scale" & tEdge) is true then
       add 1 to tCount
     end if
   end repeat
-  if revGetGeometry("moveHObjectRef") is "card" and revGetGeometry("moveH") then add 1 to tCount
-  if revGetGeometry("moveVObjectRef") is "card" and revGetGeometry("moveV") then add 1 to tCount
-  revCleanSetGeometry "cardRanking",tCount
-end revCalculateGeometryCardRank
+  if oxtGetGeometry("moveHObjectRef") is "card" and oxtGetGeometry("moveH") then add 1 to tCount
+  if oxtGetGeometry("moveVObjectRef") is "card" and oxtGetGeometry("moveV") then add 1 to tCount
+  oxtCleanSetGeometry "cardRanking",tCount
+end oxtCalculateGeometryCardRank
 
 # Parameters
 #   pWhich : The unique id of an object as used by the geometry manager.
@@ -1133,15 +1136,15 @@ end revCalculateGeometryCardRank
 #   The name of the object that matches the specified unique id. Returns pWhich if
 #   pWhich contains only whitespace. Note: if pWhich is non-empty, but no object is found
 #   that matches it, pWhich will be returned. This is due to the cREVGeneral getprop setting 
-#   the result, and revUniqueIDToName failing to reset it.
-function revUniqueIDToName pWhich
+#   the result, and oxtUniqueIDToName failing to reset it.
+function oxtUniqueIDToName pWhich
   local tReturn
   put the defaultStack into tReturn
   if the number of words in pWhich is 0 then
     return pWhich
   end if
   
-  set the defaultStack to revTargetStack(line 1 of (the selObj))
+  set the defaultStack to oxtTargetStack(line 1 of (the selObj))
   repeat with i = 1 to the number of controls
     if the cREVGeneral["revUniqueID"] of control i is pWhich then
       local tName
@@ -1150,11 +1153,11 @@ function revUniqueIDToName pWhich
       return tName
     end if
   end repeat
-end revUniqueIDToName
+end oxtUniqueIDToName
 
 # Clears any extra keys from the current profile's geometry settings.  If no settings
 # are found, removes the key for the profile.
-command revClearExtraGeometrySettings
+command oxtClearExtraGeometrySettings
    local tProfileName
    put the cREVGeneral["profile"] of lGeometryObject into tProfileName
    if tProfileName is empty or tProfileName is the cREVGeneral["masterName"] of lGeometryObject \
@@ -1187,5 +1190,5 @@ command revClearExtraGeometrySettings
       end repeat
    end if
    set the customProperties["cRevGeometry"] of lGeometryObject to tGeometry
-end revClearExtraGeometrySettings
+end oxtClearExtraGeometrySettings
 

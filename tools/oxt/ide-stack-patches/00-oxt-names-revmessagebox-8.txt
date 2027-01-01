@@ -1,0 +1,433 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/message box/revmessagebox.8.rev
+object: stack
+replace:
+|   dispatch "setAsBehavior" to stack revIDEPaletteResourcePath("/behaviors/revmessageboxbehavior.livecodescript") with the long id of me|
+|   set the behavior of card "Single Line" of me to the long id of stack revIDEMessageBoxBehavior("single line card")|
+|   set the behavior of field "message" of card "Single Line" of me to the long id of stack revIDEMessageBoxBehavior("single line message")|
+|   set the behavior of card "Multiple Lines" of me to the long id of stack revIDEMessageBoxBehavior("multiple lines card")|
+|   set the behavior of field "script" of card "Multiple Lines" of me to the long id of stack revIDEMessageBoxBehavior("multiple lines message")|
+|   set the behavior of group "fields" of card "Multiple Lines" of me to the long id of stack revIDEScriptEditorBehavior("common editor")|
+|   revIDESubscribe "ideMsgChanged"|
+|   -- revIDEOpenPalette "Message Box"|
+with:
+|   dispatch "setAsBehavior" to stack oxtIDEPaletteResourcePath("/behaviors/revmessageboxbehavior.livecodescript") with the long id of me|
+|   set the behavior of card "Single Line" of me to the long id of stack oxtIDEMessageBoxBehavior("single line card")|
+|   set the behavior of field "message" of card "Single Line" of me to the long id of stack oxtIDEMessageBoxBehavior("single line message")|
+|   set the behavior of card "Multiple Lines" of me to the long id of stack oxtIDEMessageBoxBehavior("multiple lines card")|
+|   set the behavior of field "script" of card "Multiple Lines" of me to the long id of stack oxtIDEMessageBoxBehavior("multiple lines message")|
+|   set the behavior of group "fields" of card "Multiple Lines" of me to the long id of stack oxtIDEScriptEditorBehavior("common editor")|
+|   oxtIDESubscribe "ideMsgChanged"|
+|   -- oxtIDEOpenPalette "Message Box"|
+replace:
+|   put revIDEPaletteToStackName("Message Box") into tStackName|
+with:
+|   put oxtIDEPaletteToStackName("Message Box") into tStackName|
+object: button id 10974 of card id 10773
+replace:
+|      set the foregroundColor of field "stack name" of me to  revIDEColor("text_3")|
+|      set the foregroundColor of field "scriptLines" of me to  revIDEColor("text_1")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to revIDEColor("text_1")|
+with:
+|      set the foregroundColor of field "stack name" of me to  oxtIDEColor("text_3")|
+|      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("text_1")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to oxtIDEColor("text_1")|
+replace:
+|      set the backgroundColor of field "scriptLines" of me to  revIDEColor("dataView_TextHiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to  revIDEColor("dataView_TextHiliteColor")|
+with:
+|      set the backgroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_TextHiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to  oxtIDEColor("dataView_TextHiliteColor")|
+replace:
+|      set the colorOverlay["color"] of image "stack.png" of me to revIDEHilitedTextColor(pHiliteColor)|
+with:
+|      set the colorOverlay["color"] of image "stack.png" of me to oxtIDEHilitedTextColor(pHiliteColor)|
+replace:
+|      set the foregroundColor of field "stack name" of me to revIDEColor("text_1")|
+|      set the foregroundColor of field "scriptLines" of me to  revIDEColor("text_3")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to  revIDEColor("text_3")|
+with:
+|      set the foregroundColor of field "stack name" of me to oxtIDEColor("text_1")|
+|      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("text_3")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to  oxtIDEColor("text_3")|
+replace:
+|      set the backgroundColor of field "scriptLines" of me to revIDEColor("dataView_hiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to revIDEColor("dataView_hiliteColor")|
+with:
+|      set the backgroundColor of field "scriptLines" of me to oxtIDEColor("dataView_hiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to oxtIDEColor("dataView_hiliteColor")|
+replace:
+|      revIDELightenPicture the long id of image "stack.png" of me|
+with:
+|      oxtIDELightenPicture the long id of image "stack.png" of me|
+replace:
+|         revIDEUpdateStacksInUse|
+with:
+|         oxtIDEUpdateStacksInUse|
+object: button id 141785 of card id 1002
+replace:
+|   put revFilterStacksList(tOpenStacks) into tFilterStacks|
+with:
+|   put oxtFilterStacksList(tOpenStacks) into tFilterStacks|
+replace:
+|      revIDESetPreference "IDEActiveStack", pItemName|
+|      if revIDEGetPreference("IDELockedToStack") is true|
+|      then revIDESetPreference "IDELinkedToStack", empty|
+with:
+|      oxtIDESetPreference "IDEActiveStack", pItemName|
+|      if oxtIDEGetPreference("IDELockedToStack") is true|
+|      then oxtIDESetPreference "IDELinkedToStack", empty|
+object: button id 26750 of card id 10773
+replace:
+|      set the foregroundColor of field "control name" of me to  revIDEColor("text_3")|
+|      set the foregroundColor of field "scriptLines" of me to  revIDEColor("text_1")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to revIDEColor("text_1")|
+with:
+|      set the foregroundColor of field "control name" of me to  oxtIDEColor("text_3")|
+|      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("text_1")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to oxtIDEColor("text_1")|
+replace:
+|      set the backgroundColor of field "scriptLines" of me to  revIDEColor("dataView_TextHiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to  revIDEColor("dataView_TextHiliteColor")|
+with:
+|      set the backgroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_TextHiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to  oxtIDEColor("dataView_TextHiliteColor")|
+replace:
+|      set the colorOverlay["color"] of image lIcon of me to revIDEHilitedTextColor(pHiliteColor)|
+with:
+|      set the colorOverlay["color"] of image lIcon of me to oxtIDEHilitedTextColor(pHiliteColor)|
+replace:
+|      set the foregroundColor of field "control name" of me to revIDEColor("text_1")|
+|      set the foregroundColor of field "scriptLines" of me to  revIDEColor("text_3")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to  revIDEColor("text_3")|
+with:
+|      set the foregroundColor of field "control name" of me to oxtIDEColor("text_1")|
+|      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("text_3")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to  oxtIDEColor("text_3")|
+replace:
+|      set the backgroundColor of field "scriptLines" of me to revIDEColor("dataView_hiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to revIDEColor("dataView_hiliteColor")|
+with:
+|      set the backgroundColor of field "scriptLines" of me to oxtIDEColor("dataView_hiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to oxtIDEColor("dataView_hiliteColor")|
+replace:
+|      revIDELightenPicture the long id of image lIcon of me|
+with:
+|      oxtIDELightenPicture the long id of image lIcon of me|
+object: button id 29633 of card id 10773
+replace:
+|      set the foregroundColor of field "message" of me to  revIDEColor("text_3")|
+|      set the foregroundColor of field "scriptLines" of me to  revIDEColor("text_1")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to revIDEColor("text_1")|
+with:
+|      set the foregroundColor of field "message" of me to  oxtIDEColor("text_3")|
+|      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("text_1")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to oxtIDEColor("text_1")|
+replace:
+|      set the backgroundColor of field "scriptLines" of me to  revIDEColor("dataView_TextHiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to  revIDEColor("dataView_TextHiliteColor")|
+with:
+|      set the backgroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_TextHiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to  oxtIDEColor("dataView_TextHiliteColor")|
+replace:
+|      set the foregroundColor of field "message" of me to revIDEColor("text_1")|
+|      set the foregroundColor of field "scriptLines" of me to  revIDEColor("text_3")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to  revIDEColor("text_3")|
+with:
+|      set the foregroundColor of field "message" of me to oxtIDEColor("text_1")|
+|      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("text_3")|
+|      set the foregroundColor of field "behaviorScriptLines" of me to  oxtIDEColor("text_3")|
+replace:
+|      set the backgroundColor of field "scriptLines" of me to revIDEColor("dataView_hiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to revIDEColor("dataView_hiliteColor")|
+with:
+|      set the backgroundColor of field "scriptLines" of me to oxtIDEColor("dataView_hiliteColor")|
+|      set the backgroundColor of field "behaviorScriptLines" of me to oxtIDEColor("dataView_hiliteColor")|
+replace:
+|         revIDEPendingMessagesRefresh|
+with:
+|         oxtIDEPendingMessagesRefresh|
+object: card id 2525
+replace:
+|   put revIDEGlobalProperties() into tPropertyNames|
+with:
+|   put oxtIDEGlobalProperties() into tPropertyNames|
+replace:
+|   set the hilitedLine of field "type" to the cREVHilitedProperty of field "type"|
+|   send "revDisplayProperties" to field "type"|
+with:
+|   set the hilitedLine of field "type" to the cREVHilitedProperty of field "type"|
+|   send "oxtDisplayProperties" to field "type"|
+object: card id 2526
+replace:
+|   revIDEUpdateGlobalVariables|
+with:
+|   oxtIDEUpdateGlobalVariables|
+replace:
+|   else enableFrameItem "removeSelected"|
+|   send "revDisplayGlobals" to field "type"|
+with:
+|   else enableFrameItem "removeSelected"|
+|   send "oxtDisplayGlobals" to field "type"|
+object: card id 2960
+replace:
+|   revAutoRefresh|
+with:
+|   oxtAutoRefresh|
+replace:
+|command revAutoRefresh|
+|   if revIDEGetPreference("ideMessageBox_autoupdate") is true then|
+|      getDataArray|
+|      send "renderView" to group "objectList" of this card|
+|      send "revAutoRefresh" to me in 200 milliseconds|
+|      set the cREVRefreshTimerID of me to the result|
+|   end if|
+|end revAutoRefresh|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|command oxtAutoRefresh|
+|   if oxtIDEGetPreference("ideMessageBox_autoupdate") is true then|
+|      getDataArray|
+|      send "renderView" to group "objectList" of this card|
+|      send "oxtAutoRefresh" to me in 200 milliseconds|
+|      set the cREVRefreshTimerID of me to the result|
+|   end if|
+|end oxtAutoRefresh|
+replace:
+|   put revIDEGetPreference("cShowRevolutionStacks") into tShow|
+with:
+|   put oxtIDEGetPreference("cShowRevolutionStacks") into tShow|
+object: card id 3461
+replace:
+|   put revIDEGetPreference("cShowRevolutionStacks") into tShow|
+with:
+|   put oxtIDEGetPreference("cShowRevolutionStacks") into tShow|
+replace:
+|      put revIDEObjectScriptLines(tFrontScript) into tScriptLines|
+with:
+|      put oxtIDEObjectScriptLines(tFrontScript) into tScriptLines|
+replace:
+|      else put revIDEObjectScriptLines(the behavior of tFrontScript) into sDataA[tCount]["behavior lines"]|
+with:
+|      else put oxtIDEObjectScriptLines(the behavior of tFrontScript) into sDataA[tCount]["behavior lines"]|
+object: card id 3462
+replace:
+|   put revIDEGetPreference("cShowRevolutionStacks") into tShow|
+with:
+|   put oxtIDEGetPreference("cShowRevolutionStacks") into tShow|
+replace:
+|      put revIDEObjectScriptLines(tBackScript) into tScriptLines|
+with:
+|      put oxtIDEObjectScriptLines(tBackScript) into tScriptLines|
+replace:
+|      else put revIDEObjectScriptLines(the behavior of tBackScript) into sDataA[tCount]["behavior lines"]|
+with:
+|      else put oxtIDEObjectScriptLines(the behavior of tBackScript) into sDataA[tCount]["behavior lines"]|
+object: card id 9525
+replace:
+|      put revIDEObjectScriptLines(the long name of stack tLibrary) into tScriptLines|
+with:
+|      put oxtIDEObjectScriptLines(the long name of stack tLibrary) into tScriptLines|
+replace:
+|      else put revIDEObjectScriptLines(the behavior of stack tLibrary) into sDataA[tCount]["behavior lines"]|
+with:
+|      else put oxtIDEObjectScriptLines(the behavior of stack tLibrary) into sDataA[tCount]["behavior lines"]|
+object: field id 2528 of card id 2525
+replace:
+|command revFilter|
+|   local tSelectedLine, tText|
+|   put line (the hilitedLine of field "type") of field "type" into tSelectedLine|
+|   put the cREVFullText of field "type" into tText|
+|   filter tText with ("*" & the text of me & "*")|
+|   put tText into field "type"|
+|   set the wholeMatches to true|
+|   set the hilitedLine of field "type" to lineOffset(tSelectedLine, tText)|
+|   send "revDisplayProperties" to field "type"|
+|end revFilter|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|command oxtFilter|
+|   local tSelectedLine, tText|
+|   put line (the hilitedLine of field "type") of field "type" into tSelectedLine|
+|   put the cREVFullText of field "type" into tText|
+|   filter tText with ("*" & the text of me & "*")|
+|   put tText into field "type"|
+|   set the wholeMatches to true|
+|   set the hilitedLine of field "type" to lineOffset(tSelectedLine, tText)|
+|   send "oxtDisplayProperties" to field "type"|
+|end oxtFilter|
+replace:
+|   revFilter|
+with:
+|   oxtFilter|
+object: field id 2529 of card id 2525
+replace:
+|command revDisplayProperties|
+|   local tSelectedText, tPropertyRange|
+|   |
+|   put line (the hilitedLine of me) of me into tSelectedText|
+|   put revIDEGlobalPropertyRange(tSelectedText) into tPropertyRange|
+|   |
+|   if tPropertyRange is not empty then|
+|      enable field "contents"|
+|      set the cREVFieldStyle of this card to "List"|
+|      put tPropertyRange into field "contents"|
+|      lock messages|
+|      do "select line lineOffset(the" && tSelectedText & ", field" && quote & "Contents" & quote & ") of field" && quote & "contents" & quote|
+|      focus field "Type"|
+|      unlock messages|
+|      put empty into field "values range"|
+|   else |
+|      if tSelectedText is not empty then|
+|         enable field "contents"|
+|         set the cREVFieldStyle of this card to"Editable"|
+|         do "put the" && tSelectedText && "into field" && quote & "contents" & quote|
+|         put revIDEGlobalPropertyContinuousRange(tSelectedText) into field "values range"|
+|      else|
+|         disable field "contents"|
+|         put empty into field "contents"|
+|      end if|
+|   end if|
+|end revDisplayProperties|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|command oxtDisplayProperties|
+|   local tSelectedText, tPropertyRange|
+|   |
+|   put line (the hilitedLine of me) of me into tSelectedText|
+|   put oxtIDEGlobalPropertyRange(tSelectedText) into tPropertyRange|
+|   |
+|   if tPropertyRange is not empty then|
+|      enable field "contents"|
+|      set the cREVFieldStyle of this card to "List"|
+|      put tPropertyRange into field "contents"|
+|      lock messages|
+|      do "select line lineOffset(the" && tSelectedText & ", field" && quote & "Contents" & quote & ") of field" && quote & "contents" & quote|
+|      focus field "Type"|
+|      unlock messages|
+|      put empty into field "values range"|
+|   else |
+|      if tSelectedText is not empty then|
+|         enable field "contents"|
+|         set the cREVFieldStyle of this card to"Editable"|
+|         do "put the" && tSelectedText && "into field" && quote & "contents" & quote|
+|         put oxtIDEGlobalPropertyContinuousRange(tSelectedText) into field "values range"|
+|      else|
+|         disable field "contents"|
+|         put empty into field "contents"|
+|      end if|
+|   end if|
+|end oxtDisplayProperties|
+replace:
+|  send "revDisplayProperties" to me in 10 milliseconds|
+with:
+|  send "oxtDisplayProperties" to me in 10 milliseconds|
+replace:
+|   revDisplayProperties|
+with:
+|   oxtDisplayProperties|
+object: field id 2532 of card id 2525
+replace:
+|on revSetDiscreteProperty|
+|   local tSelected, tProperty|
+|   if the cREVFieldStyle of this card is "List" then|
+|      put line (the hilitedLine of field "type") of field "type" into tSelected|
+|      put line (the hilitedLine of field "contents") of field "contents" into tProperty|
+|      do "set the" && tSelected && "to" && quote & tProperty & quote|
+|   end if|
+|end revSetDiscreteProperty|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtSetDiscreteProperty|
+|   local tSelected, tProperty|
+|   if the cREVFieldStyle of this card is "List" then|
+|      put line (the hilitedLine of field "type") of field "type" into tSelected|
+|      put line (the hilitedLine of field "contents") of field "contents" into tProperty|
+|      do "set the" && tSelected && "to" && quote & tProperty & quote|
+|   end if|
+|end oxtSetDiscreteProperty|
+replace:
+|   revSetDiscreteProperty|
+with:
+|   oxtSetDiscreteProperty|
+replace:
+|   send "revSetDiscreteProperty" to me in 10 milliseconds|
+with:
+|   send "oxtSetDiscreteProperty" to me in 10 milliseconds|
+object: field id 2700 of card id 2526
+replace:
+|command revFilter|
+|   local tText|
+|   local tSelectedLine, tTect|
+|   put line (the hilitedLine of field "type") of field "type" into tSelectedLine|
+|   put the cREVFullText of field "type" into tText|
+|   filter tText with ("*" & the text of me & "*")|
+|   put tText into field "type"|
+|   set the wholeMatches to true|
+|   set the hilitedLine of field "type" to lineOffset(tSelectedLine,tText)|
+|   send "revDisplayGlobals" to field "type"|
+|end revFilter|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|command oxtFilter|
+|   local tText|
+|   local tSelectedLine, tTect|
+|   put line (the hilitedLine of field "type") of field "type" into tSelectedLine|
+|   put the cREVFullText of field "type" into tText|
+|   filter tText with ("*" & the text of me & "*")|
+|   put tText into field "type"|
+|   set the wholeMatches to true|
+|   set the hilitedLine of field "type" to lineOffset(tSelectedLine,tText)|
+|   send "oxtDisplayGlobals" to field "type"|
+|end oxtFilter|
+replace:
+|   revFilter|
+with:
+|   oxtFilter|
+object: field id 2702 of card id 2526
+replace:
+|command revDisplayGlobals|
+|   local tSelectedText, tDoString|
+|   |
+|   put line (the hilitedLine of me) of me into tSelectedText|
+|   if tSelectedText is not empty then|
+|      put "global" && tSelectedText & return & "put" && tSelectedText && "into field " & quote & "contents" & quote into tDoString|
+|      do tDoString              |
+|   end if|
+|   if the hilitedLine of me is empty then disableFrameItem "removeSelected"|
+|end revDisplayGlobals|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|command oxtDisplayGlobals|
+|   local tSelectedText, tDoString|
+|   |
+|   put line (the hilitedLine of me) of me into tSelectedText|
+|   if tSelectedText is not empty then|
+|      put "global" && tSelectedText & return & "put" && tSelectedText && "into field " & quote & "contents" & quote into tDoString|
+|      do tDoString              |
+|   end if|
+|   if the hilitedLine of me is empty then disableFrameItem "removeSelected"|
+|end oxtDisplayGlobals|
+replace:
+|  send "revDisplayGlobals" to me in 10 milliseconds|
+with:
+|  send "oxtDisplayGlobals" to me in 10 milliseconds|
+replace:
+|  revDisplayGlobals|
+with:
+|  oxtDisplayGlobals|

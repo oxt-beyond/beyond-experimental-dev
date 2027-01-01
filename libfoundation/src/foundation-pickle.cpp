@@ -245,7 +245,7 @@ static bool OXTPickleReadTypeInfoRefContents(OXTStreamRef stream, uint8_t p_kind
         if (t_success)
             t_success = OXTHandlerTypeInfoCreate(t_param_info . Ptr(), t_param_info . Size(), *t_return_type, r_value);
         
-        for(uindex_t i = 0; i < t_param_count; i++)
+        for(uindex_t i = 0; i < t_param_info . Size(); i++)
         {
             if (t_param_info[i] . type != nil)
                 OXTValueRelease(t_param_info[i] . type);

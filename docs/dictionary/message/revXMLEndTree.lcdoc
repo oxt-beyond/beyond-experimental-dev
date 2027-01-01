@@ -5,7 +5,7 @@ Type: message
 Syntax: revXMLEndTree
 
 Summary:
-Sent to the <current card> when the <revXMLCreateTreeFromFile>
+Sent to the <current card> when the <oxtXMLCreateTreeFromFile>
 <function> finishes parsing an <XML document>.
 
 Associations: card
@@ -27,7 +27,7 @@ Description:
 Handle the revEndXMLTree <message> if you want to build your own subset
 of an <XML document>.
 
-The revXMLCreateTree or <revXMLCreateTreeFromFile>
+The oxtXMLCreateTree or <oxtXMLCreateTreeFromFile>
 <function(glossary)|functions> take <XML> data and parse it. When you
 <call> either of these <function(glossary)|functions>, you can specify
 whether or not to send <message|messages> during the parsing operation.
@@ -39,7 +39,7 @@ don't want <message|messages> sent, no <revXMLEndTree>
 <message|messages> are sent.
 
 References: call (command), function (control structure),
-revXMLCreateTreeFromFile (function), current card (glossary),
+oxtXMLCreateTreeFromFile (function), current card (glossary),
 message (glossary), XML document (glossary), function (glossary),
 XML (glossary), revXMLStartTree (message)
 

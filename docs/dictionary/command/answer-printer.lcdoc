@@ -44,8 +44,8 @@ If the user does not cancel the dialog, upon return the printer setting
 properties will be updated to reflect their choices.
 
 References: reset printing (command), answer page setup (command),
-print (command), revPrintText (command), revPrintField (command),
-open printing (command), answer (command), revShowPrintDialog (command),
+print (command), oxtPrintText (command), oxtPrintField (command),
+open printing (command), answer (command), oxtShowPrintDialog (command),
 command (glossary), dialog box (glossary), printerFeatures (property),
 printCopies (property), printPaperOrientation (property),
 printerSettings (property), properties (property),

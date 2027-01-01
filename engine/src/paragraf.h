@@ -174,9 +174,14 @@ class OXTParagraph : public OXTDLlist
 	//   did from the freed segments before.
 	bool had_several_segments : 1;
 
+	// OXT-Beyond: whether the text that was wrapped has a mark at which a line can
+	//   end in a word that is too wide for it (see OXTSegment::FindBreakInWord)
+	bool has_marks_in_words : 1;
 	// OXT-Beyond: whether one of the lines has a word that is wider than the
 	//   width the text wraps at (see computelineinneroffset)
 	bool has_word_too_wide : 1;
+	// OXT-Beyond: whether the insertion point is where it has to be already (see keepfocus)
+	bool keeps_focus : 1;
 	// MW-2012-01-25: [[ ParaStyles ]] This paragraphs collection of attrs.
 	OXTParagraphAttrs *attrs;
     OXTTextDirection base_direction;
@@ -281,6 +286,11 @@ public:
 	// Returns the mutable stringref that is used internally by hte paragraph.
 	// Note that this string ref is volatile across any calls that modify the
 	// paragraph in any way and should not be retained.
+	bool HasMarksInWords() const
+	{
+		return has_marks_in_words;
+	}
+
 	OXTStringRef GetInternalStringRef() const
 	{
 		return *m_text;
@@ -430,7 +440,29 @@ public:
 	// Called by:
 	//   OXTField::fmove
 	uint1 fmovefocus(Field_translations type, bool force_logical = false);
+
+	// OXT-Beyond: while this is set, the place that a key went to stays when setfocus is given its point. It was
+	// looked for again there, and another one was found where Hebrew or Arabic stands beside other text, before
+	// a tab behind text of another style and before a line break: the key led nowhere then (inherited from
+	// LiveCode). Only a char without a width is gone over together with the one before it.
+	// Called by:
+	//   OXTField::fmove
+	void keepfocus(bool p_keep)
+	{
+		keeps_focus = p_keep;
+	}
+
+    void EnterAsSeen(bool p_to_right, bool p_from_above);
+
     uint1 fmovefocus_visual(Field_translations type);
+    bool MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there, OXTBlock *p_block, findex_t p_index);
+    findex_t EndOfNextWord(findex_t p_in);
+    findex_t StartOfPrevWord(findex_t p_in);
+    bool IsSeenAt(findex_t p_index, findex_t p_other, uint2 fixedheight);
+    bool IsSeenInOrder() const;
+    bool IsReadToRight() const;
+    OXTBlock *GetBlockBeside(OXTBlock *p_block, bool p_to_right) const;
+    bool MoveOver(bool p_to_right, bool p_by_words, OXTBlock*& x_block, findex_t& x_index);
 
 	// Initialize the text buffer
 	// Called by:

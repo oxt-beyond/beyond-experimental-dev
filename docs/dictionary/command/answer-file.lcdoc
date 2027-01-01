@@ -83,11 +83,11 @@ standard file dialog.
 >*Note:*  If you wish to filter the list of the files presented to
 > the user, use the <answer file with type> command.
 
-References: ask file with type (command), revCopyFile (command),
+References: ask file with type (command), oxtCopyFile (command),
 open file (command), answer (command), ask file (command),
 answer file with type (command), answer folder (command),
-revUnixFromMacPath (function), files (function),
-revMacFromUnixPath (function), file dialog box (glossary), it (keyword),
+oxtUnixFromMacPath (function), files (function),
+oxtMacFromUnixPath (function), file dialog box (glossary), it (keyword),
 systemFileSelector (property), dontUseNS (property)
 
 Tags: file system

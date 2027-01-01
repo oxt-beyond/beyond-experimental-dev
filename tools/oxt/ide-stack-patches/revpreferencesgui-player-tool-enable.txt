@@ -11,4 +11,4 @@ replace:
 with:
 |   set the hilite of me to false|
 |   -- OXT-Beyond: as the check box does it (mouseUp)|
-|   revIDESetPreference "cDisablePlayerTool", false -- enable player tool|
+|   oxtIDESetPreference "cDisablePlayerTool", false -- enable player tool|

@@ -9,8 +9,11 @@ constant kImportantTextColor = "#FF8B00"
 global gForkName
 global IDEBootTimeInSeconds
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on startup
-   revSetTestEnvironment($TRAVIS is true)
+   oxtSetTestEnvironment($TRAVIS is true)
    
    -- MW-2011-03-13: Make sure the externals are empty on startup
    set the externals of me to empty
@@ -19,22 +22,22 @@ on startup
    
    set the cREVLaunching of me to true
    
-   revInternal__Log "Start"
-   revInternal__Log "Enter", "Startup"
+   oxtInternal__Log "Start"
+   oxtInternal__Log "Enter", "Startup"
    
    --
    try
-      revInternal__SetupLicense
-      revInternal__SetupPaths
-      revInternal__SetupFolders
-      revInternal__SetupStackFiles
-      revInternal__SetupSplash
-      revInternal__SetupPreferences
-      revInternal__SetupCustomizationPath
-      revInternal__SetupExternals
-      revInternal__SetupUserFolders
+      oxtInternal__SetupLicense
+      oxtInternal__SetupPaths
+      oxtInternal__SetupFolders
+      oxtInternal__SetupStackFiles
+      oxtInternal__SetupSplash
+      oxtInternal__SetupPreferences
+      oxtInternal__SetupCustomizationPath
+      oxtInternal__SetupExternals
+      oxtInternal__SetupUserFolders
    catch tError
-      revInternal__Log "Error", tError
+      oxtInternal__Log "Error", tError
    end try
    
    
@@ -53,7 +56,7 @@ on startup
       -- fail silently
    end try
    
-   revInternal__Log "Leave", "Startup"
+   oxtInternal__Log "Leave", "Startup"
    
    return tError
 end startup
@@ -84,7 +87,7 @@ on relaunch
       local tStackFile
       put param(x) into tStackFile
       if there is a file tStackFile then -- open it
-         revIDEOpenStack tStackFile
+         oxtIDEOpenStack tStackFile
       else
          next repeat
       end if
@@ -108,29 +111,29 @@ on preOpenStack
       pass preOpenStack
    end if
    
-   revInternal__Log "Enter", "Pre-Open Stack"
+   oxtInternal__Log "Enter", "Pre-Open Stack"
    
-   revInternal__InitialiseDefaults
+   oxtInternal__InitialiseDefaults
    
-   revInternal__Log "Leave", "Pre-Open Stack"
+   oxtInternal__Log "Leave", "Pre-Open Stack"
 end preOpenStack
 
 on openStack
    if the short name of the owner of the target is not "Home" then
       pass openStack
    end if
-   revInternal__Log "Enter", "Open Stack"
+   oxtInternal__Log "Enter", "Open Stack"
    
-   //send "revInternal__openStack" to me in 0 millisecs
-   revInternal__openStack
+   //send "oxtInternal__openStack" to me in 0 millisecs
+   oxtInternal__openStack
    
-   revInternal__Log "Leave", "Open Stack"
+   oxtInternal__Log "Leave", "Open Stack"
    pass openstack
 end openStack
 
 local sSplashStartTime
 -- OXT-Beyond: whether the start-up's plugins opened with the Tools palette
--- shown (revInternal__OpenStartupPlugIns)
+-- shown (oxtInternal__OpenStartupPlugIns)
 local sToolsLeftToPlugIns
 -- OXT-Beyond: File > New Stack's preset sizes are shown by default
 -- (richmond62, openxtalk.org; seth 2026-11-06), where they were hidden. The
@@ -141,13 +144,13 @@ local sToolsLeftToPlugIns
 -- is as wide as a phone's page, opens over the File menu under the finger
 -- that tapped New Stack, and the lifted finger picks one of its sizes
 -- (tools/ci/web-ide-tour.livecodescript, touch-menu).
-function revInternal__ShowPresetSizesDefault pValue, pWeb
+function oxtInternal__ShowPresetSizesDefault pValue, pWeb
    if pValue is empty then return pWeb is not true
    return pValue
-end revInternal__ShowPresetSizesDefault
+end oxtInternal__ShowPresetSizesDefault
 
-on revInternal__openStack
-   revInternal__Log "Enter", "revInternal__openStack"
+on oxtInternal__openStack
+   oxtInternal__Log "Enter", "oxtInternal__openStack"
    
    put the milliseconds into sSplashStartTime
    
@@ -159,43 +162,43 @@ on revInternal__openStack
    
    try
       if tSuccess then
-         revInternal__setSplashStatus "Checking System Parameters..."
-         revInternal__InitialiseSystem
+         oxtInternal__setSplashStatus "Checking System Parameters..."
+         oxtInternal__InitialiseSystem
          put the result into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Loading Libraries..."
-         revInternal__InitialiseLibraries
+         oxtInternal__setSplashStatus "Loading Libraries..."
+         oxtInternal__InitialiseLibraries
          put the result into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Setting Globals..."
-         revInternal__InitialiseGlobals
+         oxtInternal__setSplashStatus "Setting Globals..."
+         oxtInternal__InitialiseGlobals
          put the result into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Setting Preferences..."
-         revInternal__InitialiseOptions
+         oxtInternal__setSplashStatus "Setting Preferences..."
+         oxtInternal__InitialiseOptions
          put the result into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Loading Standard Icons..."
+         oxtInternal__setSplashStatus "Loading Standard Icons..."
          set the visible of stack "revGeneralIcons" to false
          put true into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Loading theme data..."
-         revInternal__InitialiseIcons
+         oxtInternal__setSplashStatus "Loading theme data..."
+         oxtInternal__InitialiseIcons
          put the result into tSuccess	
       end if	
       
       if tSuccess then
-         revInternal__setSplashStatus "Loading Patterns..."
+         oxtInternal__setSplashStatus "Loading Patterns..."
          repeat for each item tPatternStack in "revGeneralPatterns,revCompatibilityPatterns1,revCompatibilityPatterns2"
             get there is a stack tPatternStack
          end repeat
@@ -203,45 +206,45 @@ on revInternal__openStack
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Loading Script Editor..."
-         revInternal__InitialiseScriptEditor
+         oxtInternal__setSplashStatus "Loading Script Editor..."
+         oxtInternal__InitialiseScriptEditor
          put the result into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Loading User Icon Libraries..."
-         revInternal__InitialiseUserLibraries
+         oxtInternal__setSplashStatus "Loading User Icon Libraries..."
+         oxtInternal__InitialiseUserLibraries
          put the result into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Loading Error Management..."
-         revInternal__InitialiseErrors
+         oxtInternal__setSplashStatus "Loading Error Management..."
+         oxtInternal__InitialiseErrors
          put the result into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Loading Menu Bar..."
-         revInternal__InitialiseMenus
+         oxtInternal__setSplashStatus "Loading Menu Bar..."
+         oxtInternal__InitialiseMenus
          put the result into tSuccess
       end if
       
       if tSuccess then
          -- OXT-Beyond: which plugins there are; the ones that open as the
-         -- IDE starts open after the palettes (revInternal__OpenStartupPlugIns)
-         revInternal__setSplashStatus "Loading Plug-ins..."
-         revInternal__InitialisePlugIns
+         -- IDE starts open after the palettes (oxtInternal__OpenStartupPlugIns)
+         oxtInternal__setSplashStatus "Loading Plug-ins..."
+         oxtInternal__InitialisePlugIns
          put the result into tSuccess
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Cleaning Cache"
-         revInternal__CleanDocsCache
+         oxtInternal__setSplashStatus "Cleaning Cache"
+         oxtInternal__CleanDocsCache
          put the result into tSuccess
       end if
       
-      if tSuccess and not revEnvironmentIsInstalled() then
-         revInternal__setSplashStatus "Building Dictionary"
+      if tSuccess and not oxtEnvironmentIsInstalled() then
+         oxtInternal__setSplashStatus "Building Dictionary"
          -- OXT-Beyond, from HyperXTalk (Stam Kapetanakis, 2026-11-22): a
          -- dictionary build that throws (a development build without the
          -- database library, say) is logged, and the start-up goes on.
@@ -252,21 +255,21 @@ on revInternal__openStack
          -- that does not throw gives its result as before.
          local tDictionaryError
          try
-            revInternal__BuildDictionary
+            oxtInternal__BuildDictionary
             put the result into tSuccess
          catch tDictionaryError
-            revInternal__Log "Error", "Building Dictionary failed:" && tDictionaryError
+            oxtInternal__Log "Error", "Building Dictionary failed:" && tDictionaryError
             put true into tSuccess
          end try
       end if
       
       if tSuccess then
-         revInternal__setSplashStatus "Performing Final Steps..."
-         revInternal__InitialiseFinalSteps
+         oxtInternal__setSplashStatus "Performing Final Steps..."
+         oxtInternal__InitialiseFinalSteps
          put the result into tSuccess
       end if
    catch tError
-      revInternal__Log "Error", tError
+      oxtInternal__Log "Error", tError
    end try
    
    if not tSuccess then
@@ -282,26 +285,26 @@ on revInternal__openStack
    -- Windows. The same goes for Linux, where the package's install.sh
    -- installs a desktop entry and the shared-mime-info types for .oxtstack
    -- and .oxtscript (Installer/linux) and uninstall.sh removes them again:
-   -- revInternal__CheckFileAssociations would schedule OpenXTalk Lite's
+   -- oxtInternal__CheckFileAssociations would schedule OpenXTalk Lite's
    -- Linux association dialog (community.LinuxFileAssociations), which runs
    -- Resources/Linux/file-associations/mimeIcons.sh, a script OXT-Beyond
    -- does not ship. On macOS the call has no effect.
    if $REV_TOOLS_PATH is empty and the platform is not among the items of "win32,Linux" then
-      get revInternal__CheckFileAssociations()
+      get oxtInternal__CheckFileAssociations()
    end if
    
    # AL-2015-07-10: Temporarily disable welcome screen
    -- calling late inits
-   revInternal__setSplashStatus "Finishing loading the IDE..."
-   revInternal__Log "Leave", "revInternal__openStack"
-   -- OXT-Beyond: the log goes on until the splash closes (revCloseSplashFully):
-   -- the palettes open below and in revDelayClosingSplash, and a start-up
+   oxtInternal__setSplashStatus "Finishing loading the IDE..."
+   oxtInternal__Log "Leave", "oxtInternal__openStack"
+   -- OXT-Beyond: the log goes on until the splash closes (oxtCloseSplashFully):
+   -- the palettes open below and in oxtDelayClosingSplash, and a start-up
    -- that stopped there said nothing in the log of where
    
    
    -- tperry 15-1-24, make sure my recently added preferences aren't set to empty
    -- prefchecksection
-   revInternal__setSplashStatus "Validating preference settings..."
+   oxtInternal__setSplashStatus "Validating preference settings..."
    if the cMakeRevMenuBarDraggable of stack "revPreferences" is empty then set the cMakeRevMenuBarDraggable of stack "revPreferences" to false
    if the cMakeRevMenuBarStandard of stack "revPreferences" is empty then set the cMakeRevMenuBarStandard of stack "revPreferences" to false
    if the cGrid of stack "revPreferences" is empty then set the cGrid of stack "revPreferences" to false
@@ -313,7 +316,7 @@ on revInternal__openStack
       set the cReplaceSECol of stack "revPreferences" to false
    end if
    if the cReplaceSECol of stack "revPreferences" is empty then set the cReplaceSECol of stack "revPreferences" to false
-   -- (cDictionaryDisplayMethod: revInternal__InitialiseDictionary)
+   -- (cDictionaryDisplayMethod: oxtInternal__InitialiseDictionary)
    -- OXT-Beyond: the automatic update check (oxtBeyondUpdater library) is off
    -- unless the user turns it on in Preferences > Automatic Updates.
    if the cUseAutoUpdates of stack "revPreferences" is empty then set the cUseAutoUpdates of stack "revPreferences" to false
@@ -337,10 +340,10 @@ on revInternal__openStack
    end try
    -- added as of 13-4-24 (tperry)
    -- OXT-Beyond: shown unless the user has said otherwise
-   -- (revInternal__ShowPresetSizesDefault)
+   -- (oxtInternal__ShowPresetSizesDefault)
    set the cShowPresetSizes of stack "revPreferences" to \
-         revInternal__ShowPresetSizesDefault(the cShowPresetSizes of stack "revPreferences", revEnvironmentIsWeb())
-   -- (cDisableBrowserWidget and cDisablePlayerTool: revInternal__InitialiseMediaTools)
+         oxtInternal__ShowPresetSizesDefault(the cShowPresetSizes of stack "revPreferences", oxtEnvironmentIsWeb())
+   -- (cDisableBrowserWidget and cDisablePlayerTool: oxtInternal__InitialiseMediaTools)
    if the cScrnSharedMem of stack "revPreferences" is empty then 
       if the platform contains "linux" then 
          set the cScrnSharedMem of stack "revPreferences" to true
@@ -372,15 +375,15 @@ on revInternal__openStack
    end if
    
    -- tperry 11-02-2026 -- if script editor font size is unset, set it to 16px
-   if revIDEGetPreference("cScriptEditor,editor,fontsize") is empty then
-      revIDESetPreference "cScriptEditor,editor,fontsize", 16
+   if oxtIDEGetPreference("cScriptEditor,editor,fontsize") is empty then
+      oxtIDESetPreference "cScriptEditor,editor,fontsize", 16
    end if
    
    -- OXT-Beyond: the window positions earlier versions kept for stacks
    -- named by a temporary file, which only made the preferences grow
-   -- (revIDEForgetTempPaletteRects, from HyperXTalk #623)
+   -- (oxtIDEForgetTempPaletteRects, from HyperXTalk #623)
    try
-      get revIDEForgetTempPaletteRects()
+      get oxtIDEForgetTempPaletteRects()
    catch tError
    end try
    
@@ -394,46 +397,46 @@ on revInternal__openStack
    show menubar
    
    -- can we make linux redraw faster? (yes)
-   revToggleScreenSharedMemory
+   oxtToggleScreenSharedMemory
    
    -- eliminate delays for subsequent launches
    set the cTraceDelay of stack "revPreferences" to 0
    
    if tSuccess then
-      revInternal__setSplashStatus "Loading Tools..."
-      revInternal__InitialiseTools
+      oxtInternal__setSplashStatus "Loading Tools..."
+      oxtInternal__InitialiseTools
       put the result into tSuccess
    end if
    
    if tSuccess then
-      revInternal__setSplashStatus "Loading Project Browser..."
-      revInternal__InitialiseProjectBrowser
+      oxtInternal__setSplashStatus "Loading Project Browser..."
+      oxtInternal__InitialiseProjectBrowser
       put the result into tSuccess
    end if
    
    if tSuccess then
-      revInternal__setSplashStatus "Loading Message Box..."
-      revInternal__InitialiseMessageBox
+      oxtInternal__setSplashStatus "Loading Message Box..."
+      oxtInternal__InitialiseMessageBox
       put the result into tSuccess
    end if
    
    if tSuccess then
-      revInternal__OpenStartupPlugIns
+      oxtInternal__OpenStartupPlugIns
       set the defaultStack to "home" -- plug ins may take away default stack
    end if
    
    -- calling late inits
-   revInternal__setSplashStatus "IDE loaded..."
+   oxtInternal__setSplashStatus "IDE loaded..."
    --
-   send "revDelayClosingSplash" to me in 3 ticks
+   send "oxtDelayClosingSplash" to me in 3 ticks
    -- OXT-Beyond: what is due when, for a start-up that never closes its
    -- splash (the IDE screenshots on macOS once waited in vain for it)
-   revInternal__Log "Message", "Pending at" && the long seconds & ":" & return & the pendingMessages
-end revInternal__openStack
+   oxtInternal__Log "Message", "Pending at" && the long seconds & ":" & return & the pendingMessages
+end oxtInternal__openStack
    
-on revDelayClosingSplash
+on oxtDelayClosingSplash
    local tStackName
-   revInternal__Log "Message", "Closing the splash..."
+   oxtInternal__Log "Message", "Closing the splash..."
    -- Now the home stack has loaded, we can allow interrupts..
    set the allowInterrupts to true
    
@@ -441,34 +444,34 @@ on revDelayClosingSplash
    
    -- now ensure tools are correct
    -- OXT-Beyond: not once the start-up's plugins have opened, which may have
-   -- hidden or closed it (revInternal__OpenStartupPlugIns)
+   -- hidden or closed it (oxtInternal__OpenStartupPlugIns)
    if there is a stack "revTools" and sToolsLeftToPlugIns is not true then 
       hide stack "revTools"
-      -- OXT-Beyond: revIDEPaletteToStackName takes the palette name ("tools"),
+      -- OXT-Beyond: oxtIDEPaletteToStackName takes the palette name ("tools"),
       -- not the stack name; "revTools" threw "No available palette with name
       -- revTools" at the end of every start-up.
-      put revIDEPaletteToStackName("tools") into tStackName
+      put oxtIDEPaletteToStackName("tools") into tStackName
       -- OXT-Beyond: as a palette, or modeless where the IDE makes its
       -- palettes modeless (Ubuntu), so the first click does not make its
-      -- window again (revIDEShowToolsAfterStartup)
-      revIDEShowToolsAfterStartup tStackName
+      -- window again (oxtIDEShowToolsAfterStartup)
+      oxtIDEShowToolsAfterStartup tStackName
    end if
    
    -- just check menubar is all good
    if there is a stack "revMenuBar" then send "mbAdjustWindowSize" to stack "revMenubar" -- fix annoying revMenubar dragger if turned off (5/4/24 --tperry)
    
-   revInternal__setSplashStatus "Restoring list of recently used fonts..."
+   oxtInternal__setSplashStatus "Restoring list of recently used fonts..."
    if the cRecentFontsList of stack "revPreferences" is not empty then 
       set the cFreqFonts of stack "revMenubar" to the cRecentFontsList of stack "revPreferences" -- load recent fonts at IDE launch
       if there is a stack "revMenuBar" then send "setupTextMenu" to stack "revMenubar" in 10 milliseconds -- refresh recent fonts
    end if
    -- set the default cursor (27-4-24)
-   send "revUpdBrowseCursors" to me in 3 seconds -- don't call too early (will crash!)
-   send "revCloseSplashFully" to me in 500 milliseconds
-end revDelayClosingSplash
+   send "oxtUpdBrowseCursors" to me in 3 seconds -- don't call too early (will crash!)
+   send "oxtCloseSplashFully" to me in 500 milliseconds
+end oxtDelayClosingSplash
 
-on revCloseSplashFully
-   revInternal__Log "Message", "Showing the palettes..."
+on oxtCloseSplashFully
+   oxtInternal__Log "Message", "Showing the palettes..."
    set the cREVLaunching of stack "Home" to false
    if there is a stack "revsplash" then
       set the destroyStack of stack "revSplash" to true
@@ -480,50 +483,50 @@ on revCloseSplashFully
    end if
    
    -- make all stacks visible at the same time 3/5/24 (tperry)
-   revInternal__ShowToolsAtStart
+   oxtInternal__ShowToolsAtStart
    if there is a stack "revMenuBar" then set the blendlevel of stack "revMenuBar" to 0
    if there is a stack "Message Box" then set the blendlevel of stack "Message Box" to 0
    -- OXT-Beyond: and once more a second later, for a palette shown at
    -- the start-up's blendLevel of 99 after these lines ran
-   -- (revInternal__ShowStartupPalettes)
-   send "revInternal__ShowStartupPalettes" to me in 1 second
+   -- (oxtInternal__ShowStartupPalettes)
+   send "oxtInternal__ShowStartupPalettes" to me in 1 second
    
    -- OXT-Beyond: the web IDE opens Home, its welcome stack, unless the
    -- user turned that off there (revWebIDELibrary)
-   if revEnvironmentIsWeb() and there is a stack "revWebIDELibrary" then
-      send "revWebIDEStartupHome" to stack "revWebIDELibrary" in 200 milliseconds
+   if oxtEnvironmentIsWeb() and there is a stack "revWebIDELibrary" then
+      send "oxtWebIDEStartupHome" to stack "revWebIDELibrary" in 200 milliseconds
    end if
    -- OXT-Beyond: on the desktop, Home opens at startup only when the user
    -- switched that on in it (cHomeAtStartup): the IDE opened nothing at
    -- startup before Home came to the desktop
-   if not revEnvironmentIsWeb() and revIDEGetPreference("cHomeAtStartup") is true and there is a stack "revMenubar" then
+   if not oxtEnvironmentIsWeb() and oxtIDEGetPreference("cHomeAtStartup") is true and there is a stack "revMenubar" then
       send "mbOpenHome" to stack "revMenubar" in 200 milliseconds
    end if
    
-   revInternal__Log "End"
-end revCloseSplashFully
+   oxtInternal__Log "End"
+end oxtCloseSplashFully
 
 -- OXT-Beyond: shows the Tools palette once the splash has gone. It has been
--- made by then, and hidden (revInternal__openStack), so this is the step
+-- made by then, and hidden (oxtInternal__openStack), so this is the step
 -- that puts it on the screen: with cREVLaunching false,
--- revInternal__InitialiseTools shows it, solid. Where a plugin that opened
+-- oxtInternal__InitialiseTools shows it, solid. Where a plugin that opened
 -- with the IDE has hidden or closed the palette since, it is left so, and
 -- is solid when it is next opened (Tools > Tools Palette): it came back
 -- here, and such a plugin had to hide it once more, later (Brian Milby,
 -- openxtalk.org p=27992).
-command revInternal__ShowToolsAtStart
+command oxtInternal__ShowToolsAtStart
    local tTools
-   put revIDEPaletteToStackName("tools") into tTools
+   put oxtIDEPaletteToStackName("tools") into tTools
    if sToolsLeftToPlugIns is true then
       put false into sToolsLeftToPlugIns
-      if there is not a stack tTools then exit revInternal__ShowToolsAtStart
+      if there is not a stack tTools then exit oxtInternal__ShowToolsAtStart
       if the mode of stack tTools is 0 or not the visible of stack tTools then
          set the blendLevel of stack tTools to 0
-         exit revInternal__ShowToolsAtStart
+         exit oxtInternal__ShowToolsAtStart
       end if
    end if
-   revInternal__InitialiseTools
-end revInternal__ShowToolsAtStart
+   oxtInternal__InitialiseTools
+end oxtInternal__ShowToolsAtStart
 
 -- OXT-Beyond: the Tools palette, the menu bar and the Message Box open
 -- at a blendLevel of 99 while the IDE starts (their preOpenStack), so
@@ -535,49 +538,49 @@ end revInternal__ShowToolsAtStart
 -- shown is made solid, and the start-up is marked over, which is what
 -- their preOpenStack asks. A palette that is hidden or closed is left as
 -- it is.
-on revInternal__ShowStartupPalettes
+on oxtInternal__ShowStartupPalettes
    if there is a stack "revSplash" and the mode of stack "revSplash" is not 0 then
-      -- still starting: revCloseSplashFully has not run yet
-      send "revInternal__ShowStartupPalettes" to me in 1 second
-      exit revInternal__ShowStartupPalettes
+      -- still starting: oxtCloseSplashFully has not run yet
+      send "oxtInternal__ShowStartupPalettes" to me in 1 second
+      exit oxtInternal__ShowStartupPalettes
    end if
    set the cREVLaunching of stack "Home" to false
    local tStack
    repeat for each item tPalette in "tools,menubar,message box"
-      put revIDEPaletteToStackName(tPalette) into tStack
+      put oxtIDEPaletteToStackName(tPalette) into tStack
       if tStack is empty or there is not a stack tStack then next repeat
       if the mode of stack tStack is 0 or not the visible of stack tStack then next repeat
       if the blendLevel of stack tStack is not 0 then
-         revInternal__Log "Message", tStack && "was shown at a blendLevel of" && \
+         oxtInternal__Log "Message", tStack && "was shown at a blendLevel of" && \
                the blendLevel of stack tStack & "; made solid"
          set the blendLevel of stack tStack to 0
       end if
    end repeat
    -- OXT-Beyond: the height of the palette's title bar is known now
-   revIDEKeepToolsBelowMenubar
-   revInternal__OpenProjectBrowserAtStart
-end revInternal__ShowStartupPalettes
+   oxtIDEKeepToolsBelowMenubar
+   oxtInternal__OpenProjectBrowserAtStart
+end oxtInternal__ShowStartupPalettes
 
 -- OXT-Beyond: the Project Browser opens once the IDE has started when its
 -- "Open when OXT-Beyond starts" is chosen (its Preferences menu, the
 -- preference pb_openAtStartup; LittleNemo, openxtalk.org p=27532). Until
--- it is chosen nothing changes: revInternal__InitialiseProjectBrowser
+-- it is chosen nothing changes: oxtInternal__InitialiseProjectBrowser
 -- above asks for a stack "revProjectBrowser", LiveCode's old name, which
 -- is not there, so the IDE never opened it at its start.
-on revInternal__OpenProjectBrowserAtStart
-   if revIDEGetPreference("pb_openAtStartup") is not true then exit revInternal__OpenProjectBrowserAtStart
-   if revIDEPaletteIsVisible("project browser") is true then exit revInternal__OpenProjectBrowserAtStart
+on oxtInternal__OpenProjectBrowserAtStart
+   if oxtIDEGetPreference("pb_openAtStartup") is not true then exit oxtInternal__OpenProjectBrowserAtStart
+   if oxtIDEPaletteIsVisible("project browser") is true then exit oxtInternal__OpenProjectBrowserAtStart
    try
-      revIDEOpenPalette "project browser"
+      oxtIDEOpenPalette "project browser"
    catch tError
-      revInternal__Log "Message", "the Project Browser did not open at the start:" && tError
+      oxtInternal__Log "Message", "the Project Browser did not open at the start:" && tError
    end try
-end revInternal__OpenProjectBrowserAtStart
+end oxtInternal__OpenProjectBrowserAtStart
 
-on revInternal__setSplashStatus pMessage
-   revInternal__Log "Message", pMessage
+on oxtInternal__setSplashStatus pMessage
+   oxtInternal__Log "Message", pMessage
    set the statusMessage of stack "revSplash" to pMessage
-end revInternal__setSplashStatus
+end oxtInternal__setSplashStatus
 
 
 local sLicensePlatform
@@ -626,10 +629,10 @@ local sOverrideRuntimePath, sTestEnvironment
 -- extensions, plugins or runtime packs: "OXT-Beyond Experimental"
 -- (Linux: ~/.oxt-beyond-experimental, kLinuxUserFolderName), and
 -- Documents/OXT-Beyond Experimental and the like for the user folder
--- (revInternal__SetupCustomizationPath). The preferences stack keeps
+-- (oxtInternal__SetupCustomizationPath). The preferences stack keeps
 -- its file name (oxt-beyond7.rev), in that folder.
 -- The web IDE keeps the names it had (kWebUserFolderName,
--- kWebCustomizationFolderName, revInternal__LinuxUserFolderName): a
+-- kWebCustomizationFolderName, oxtInternal__LinuxUserFolderName): a
 -- browser has nothing to install over, and with them a web user's
 -- preferences and extensions, which the browser keeps in the web
 -- IDE's home folder, are still there after the site is updated.
@@ -643,8 +646,8 @@ constant kWebCustomizationFolderName = "OXT-Beyond_extensions"
 -- Internal Setup Functions
 --
 
-private command revInternal__SetupLicense 
-   revInternal__Log "Enter", "License Setup"
+private command oxtInternal__SetupLicense 
+   oxtInternal__Log "Enter", "License Setup"
    --put line 1 of the revLicenseInfo into sLicenseName
    --put line 2 of the revLicenseInfo into sLicenseOrganization
    --put line 3 of the revLicenseInfo into sLicenseClass
@@ -662,12 +665,12 @@ private command revInternal__SetupLicense
       put 1 into sLicenseMultiplicity
    end if
    --put the version && "build" && the buildnumber into sLicenseVersion
-   --put revEnvironmentPlatform() into sLicensePlatform
-   revInternal__Log "Leave", "License Setup"
-end revInternal__SetupLicense
+   --put oxtEnvironmentPlatform() into sLicensePlatform
+   oxtInternal__Log "Leave", "License Setup"
+end oxtInternal__SetupLicense
 
-private command revInternal__SetupPaths
-   revInternal__Log "Enter", "Path Setup"
+private command oxtInternal__SetupPaths
+   oxtInternal__Log "Enter", "Path Setup"
    
    local tHomePath
    put the filename of me into tHomePath
@@ -692,9 +695,9 @@ private command revInternal__SetupPaths
    -- their folder from this name).
    put kUserFolderName into gForkName
    --
-   switch revEnvironmentPlatform()
+   switch oxtEnvironmentPlatform()
       case "Linux"
-         put revInternal__LinuxUserFolderName() into gForkName
+         put oxtInternal__LinuxUserFolderName() into gForkName
          local tOldFolder
          put the folder into tOldFolder
          set the folder to "~"
@@ -705,10 +708,10 @@ private command revInternal__SetupPaths
          if there is no folder sOldPreferencesPath then
             put the folder & slash & ".runrev/revolution/media/preferences" into sOldPreferencesPath
          end if
-         put the folder & slash & "." & revInternal__LinuxUserFolderName() & "/preferences" into sPreferencesPath
-         put the folder & slash & "." & revInternal__LinuxUserFolderName() & "/cache" into sCachePath
-         put the folder & slash & "." & revInternal__LinuxUserFolderName() & "/crashlogs" into sCrashLogPath
-         put the folder & slash & "." & revInternal__LinuxUserFolderName() & "/documentationcache" into sUserDocsPath
+         put the folder & slash & "." & oxtInternal__LinuxUserFolderName() & "/preferences" into sPreferencesPath
+         put the folder & slash & "." & oxtInternal__LinuxUserFolderName() & "/cache" into sCachePath
+         put the folder & slash & "." & oxtInternal__LinuxUserFolderName() & "/crashlogs" into sCrashLogPath
+         put the folder & slash & "." & oxtInternal__LinuxUserFolderName() & "/documentationcache" into sUserDocsPath
          set the folder to tOldFolder
          -- MW-2013-06-13: Adjust the engine path for Linux
          put item 1 to -2 of tEnginePath into tEnginePath
@@ -759,7 +762,7 @@ private command revInternal__SetupPaths
    
    -- MW-2013-06-13: [[ CloneAndRun ]] Set up the binaries path.
    local tRepositoryPath
-   put revEnvironmentGuessRepositoryPath(tEnginePath) into tRepositoryPath
+   put oxtEnvironmentGuessRepositoryPath(tEnginePath) into tRepositoryPath
    if tRepositoryPath is not empty then
       put tRepositoryPath into sRepositoryPath
       put tEnginePath into sBinariesPath
@@ -773,28 +776,28 @@ private command revInternal__SetupPaths
       put empty into sRepositoryPath
    end if
    
-   revInternal__Log "Message", "Tools Path = " & sToolsPath
-   revInternal__Log "Message", "Old Preferences Path = " & sOldPreferencesPath
-   revInternal__Log "Message", "Preferences Path = " & sPreferencesPath
-   revInternal__Log "Message", "Cache Path = " & sCachePath
-   revInternal__Log "Message", "Crash Log Path = " & sCrashLogPath
-   revInternal__Log "Message", "Binaries Path = " & sBinariesPath
+   oxtInternal__Log "Message", "Tools Path = " & sToolsPath
+   oxtInternal__Log "Message", "Old Preferences Path = " & sOldPreferencesPath
+   oxtInternal__Log "Message", "Preferences Path = " & sPreferencesPath
+   oxtInternal__Log "Message", "Cache Path = " & sCachePath
+   oxtInternal__Log "Message", "Crash Log Path = " & sCrashLogPath
+   oxtInternal__Log "Message", "Binaries Path = " & sBinariesPath
    
-   revInternal__Log "Leave", "Path Setup"
-end revInternal__SetupPaths
+   oxtInternal__Log "Leave", "Path Setup"
+end oxtInternal__SetupPaths
    
 -- The dot folder in the home folder that holds the preferences, caches,
 -- logs and documentation cache on Linux, and in the web IDE, whose
--- folders are laid out as Linux's (revEnvironmentPlatform): this IDE's
+-- folders are laid out as Linux's (oxtEnvironmentPlatform): this IDE's
 -- own on the desktop, and the one the web IDE has always used in the
 -- browser (see kWebUserFolderName)
-private function revInternal__LinuxUserFolderName
+private function oxtInternal__LinuxUserFolderName
    if the platform is "HTML5" then return kWebUserFolderName
    return kLinuxUserFolderName
-end revInternal__LinuxUserFolderName
+end oxtInternal__LinuxUserFolderName
 
-command revInternal__SetupCustomizationPath
-   revInternal__Log "Enter", "Customization Path Setup"
+command oxtInternal__SetupCustomizationPath
+   oxtInternal__Log "Enter", "Customization Path Setup"
    
    # If there is a customization path set in the preferences, and it exists, then use it, otherwise
    # revert to old behavior.
@@ -812,7 +815,7 @@ command revInternal__SetupCustomizationPath
       -- beyond-experimental: and not OXT-Beyond's either (~/OXT-Beyond_extensions,
       -- Documents\OXT-Beyond extensions, Documents/OXT-Beyond), bar the web
       -- IDE's, which keeps the one it had (kWebCustomizationFolderName)
-      switch revEnvironmentPlatform()
+      switch oxtEnvironmentPlatform()
          case "Linux"
             local tOldFolder
             put the folder into tOldFolder
@@ -832,11 +835,11 @@ command revInternal__SetupCustomizationPath
             break
       end switch
       set the cCustomizationPath of stack "revPreferences" to sCustomizationPath -- make sure it actually gets set! (tperry 20-1-25)
-      revInternal__Log "Message", "Customization Path = " & sCustomizationPath
+      oxtInternal__Log "Message", "Customization Path = " & sCustomizationPath
    end if
    
-   revInternal__Log "Leave", "Customization Path Setup"
-end revInternal__SetupCustomizationPath
+   oxtInternal__Log "Leave", "Customization Path Setup"
+end oxtInternal__SetupCustomizationPath
 
 -- OXT-Beyond: the user folder has a Plugins and an Externals folder from the
 -- start, beside the Extensions folder that the extension library makes there,
@@ -846,22 +849,22 @@ end revInternal__SetupCustomizationPath
 -- made is only noted in the log, as with the IDE's other folders. The web IDE
 -- makes neither: it loads no externals, and its folders are in the browser,
 -- where nobody can put a plugin by hand.
-private command revInternal__SetupUserFolders
+private command oxtInternal__SetupUserFolders
    local tFolder
-   if sCustomizationPath is empty or revEnvironmentIsWeb() then
-      exit revInternal__SetupUserFolders
+   if sCustomizationPath is empty or oxtEnvironmentIsWeb() then
+      exit oxtInternal__SetupUserFolders
    end if
-   repeat for each line tFolder in revEnvironmentUserPluginsPath() & return & \
-         revEnvironmentUserExternalsPath()
+   repeat for each line tFolder in oxtEnvironmentUserPluginsPath() & return & \
+         oxtEnvironmentUserExternalsPath()
       if there is not a folder tFolder then
-         revInternal__EnsureFolder tFolder
+         oxtInternal__EnsureFolder tFolder
       end if
    end repeat
-end revInternal__SetupUserFolders
+end oxtInternal__SetupUserFolders
    
-function revInternal__StackFiles
+function oxtInternal__StackFiles
    local tPaletteFolder, tFolders
-   put revEnvironmentToolsetPath() & slash & "palettes" into tPaletteFolder
+   put oxtEnvironmentToolsetPath() & slash & "palettes" into tPaletteFolder
    put tPaletteFolder into tFolders
    
    repeat for each line tFolder in folders(tPaletteFolder)
@@ -869,13 +872,13 @@ function revInternal__StackFiles
       put return & tPaletteFolder & slash & tFolder after tFolders
    end repeat
    
-   put return & revEnvironmentToolsetPath() & slash & "libraries" after tFolders
-   if not revEnvironmentIsInstalled() then
-      put return & revEnvironmentRepositoryPath() & slash & "ide-support" after tFolders
+   put return & oxtEnvironmentToolsetPath() & slash & "libraries" after tFolders
+   if not oxtEnvironmentIsInstalled() then
+      put return & oxtEnvironmentRepositoryPath() & slash & "ide-support" after tFolders
       
       -- extensions (ensure they are loaded from the repo)
       local tExtensionFolder
-      put revEnvironmentRepositoryPath() & "/extensions/script-libraries" into tExtensionFolder
+      put oxtEnvironmentRepositoryPath() & "/extensions/script-libraries" into tExtensionFolder
       repeat for each line tFolder in folders(tExtensionFolder)
          if tFolder begins with "." then next repeat
          put return & tExtensionFolder & slash & tFolder after tFolders
@@ -932,16 +935,16 @@ function revInternal__StackFiles
          delete stack tStackName
          put tStackName & comma & tStackFilesA[tKey]["file"] & return after tStackFiles
       catch e
-         revInternal__Log "Error", "Could not load stack:" && tStackFilesA[tKey]["file"]
+         oxtInternal__Log "Error", "Could not load stack:" && tStackFilesA[tKey]["file"]
       end try
    end repeat
    unlock messages
    delete the last char of tStackFiles
    return tStackFiles
-end revInternal__StackFiles
+end oxtInternal__StackFiles
    
-private command revInternal__SetupPreferences
-   revInternal__Log "Enter", "Preferences Setup"
+private command oxtInternal__SetupPreferences
+   oxtInternal__Log "Enter", "Preferences Setup"
 
    local tPreferencesStackFile7
    put sPreferencesPath & "/" & toLower(kProductName) & "7.rev" into tPreferencesStackFile7
@@ -950,21 +953,21 @@ private command revInternal__SetupPreferences
    -- First check to see if we have a preferences stack file in the new location that
    -- will not load.
    if there is a file tPreferencesStackFile7 and there is no stack tPreferencesStackFile7 then
-      revInternal__Log "Message", "Existing Preferences 7 Stack Corrupted"
+      oxtInternal__Log "Message", "Existing Preferences 7 Stack Corrupted"
       
       put 1 into tIndex
       repeat while there is a file (tPreferencesStackFile7 & ".corrupt." & tIndex)
          add 1 to tIndex
       end repeat
       
-      revInternal__Log "Message", "Moving Broken Stack to '" & tPreferencesStackFile7 & "'"
+      oxtInternal__Log "Message", "Moving Broken Stack to '" & tPreferencesStackFile7 & "'"
       
       rename file tPreferencesStackFile7 to (tPreferencesStackFile7 & ".corrupt." & tIndex)
    end if
    
    if there is no file tPreferencesStackFile7 then
-      revInternal__Log "Message", "No Existing Preferences Stack Found"
-      revInternal__Log "Message", "Copying template preferences to '" & tPreferencesStackFile7 & "'"
+      oxtInternal__Log "Message", "No Existing Preferences Stack Found"
+      oxtInternal__Log "Message", "Copying template preferences to '" & tPreferencesStackFile7 & "'"
       
       lock messages
       if there is not a stack "revpreferences" then
@@ -972,7 +975,7 @@ private command revInternal__SetupPreferences
          hide stack "revpreferences"
       end if
       set the filename of stack "revpreferences" to tPreferencesStackFile7
-      revInternal__ResetPreferences
+      oxtInternal__ResetPreferences
       save stack "revpreferences"
       close stack "revpreferences"
       unlock messages
@@ -987,37 +990,37 @@ private command revInternal__SetupPreferences
    put return & "revPreferences", tPreferencesStackFile7 after tStackFiles
    set the stackFiles of stack "Home" to tStackFiles
    
-   revInternal__Log "Message", "Mapping Stack 'revpreferences.rev' to stackfile '" & tPreferencesStackFile7 & "'"
+   oxtInternal__Log "Message", "Mapping Stack 'revpreferences.rev' to stackfile '" & tPreferencesStackFile7 & "'"
    
-   revInternal__Log "Leave", "Preferences Setup"
-end revInternal__SetupPreferences
+   oxtInternal__Log "Leave", "Preferences Setup"
+end oxtInternal__SetupPreferences
    
-private command revInternal__SetupFolders
-   revInternal__Log "Enter", "Folders Setup"
+private command oxtInternal__SetupFolders
+   oxtInternal__Log "Enter", "Folders Setup"
    
    local tPath, tComponent
    set the itemDelimiter to "/"
    
-   revInternal__Log "Message", "Setting up Preferences Path"
-   revInternal__EnsureFolder sPreferencesPath
+   oxtInternal__Log "Message", "Setting up Preferences Path"
+   oxtInternal__EnsureFolder sPreferencesPath
    
-   revInternal__Log "Message", "Setting up Cache Path"
-   revInternal__EnsureFolder sCachePath
+   oxtInternal__Log "Message", "Setting up Cache Path"
+   oxtInternal__EnsureFolder sCachePath
    
-   revInternal__Log "Message", "Setting up Crash Log Path"
-   revInternal__EnsureFolder sCrashLogPath
+   oxtInternal__Log "Message", "Setting up Crash Log Path"
+   oxtInternal__EnsureFolder sCrashLogPath
    
-   revInternal__Log "Message", "Setting up Docs Path"
-   revInternal__EnsureFolder sUserDocsPath
+   oxtInternal__Log "Message", "Setting up Docs Path"
+   oxtInternal__EnsureFolder sUserDocsPath
    
-   revInternal__Log "Leave", "Folders Setup"
-end revInternal__SetupFolders
+   oxtInternal__Log "Leave", "Folders Setup"
+end oxtInternal__SetupFolders
 
-private command revInternal__SetupSplash
+private command oxtInternal__SetupSplash
    palette stack "revSplash"
-end revInternal__SetupSplash
+end oxtInternal__SetupSplash
    
-command revInternal__ResetPreferences
+command oxtInternal__ResetPreferences
    -- clear the preferences stack
    set the customKeys of stack "revPreferences" to empty
    set the customPropertySets of stack "revPreferences" to empty
@@ -1234,8 +1237,8 @@ command revInternal__ResetPreferences
    delete variable tPropsArray
    
    
-   revInternal__SavePreferences
-end revInternal__ResetPreferences
+   oxtInternal__SavePreferences
+end oxtInternal__ResetPreferences
    
 --------------------------------------------------------------------------------
 -- Internal Utility Functions
@@ -1243,18 +1246,18 @@ end revInternal__ResetPreferences
 --
 local sSavePreferencesMessage
 
-command revInternal__SavePreferences
+command oxtInternal__SavePreferences
    cancel sSavePreferencesMessage
    -- OXT-Beyond: a web page can be closed at any moment, and the web
    -- IDE gets no shutdown then, so it keeps its preferences (the recent
    -- files, where the palettes are, ...) after 2 seconds, not 30
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       send "__revInternal_SavePreferences" to me in 2 seconds
    else
       send "__revInternal_SavePreferences" to me in 30 seconds
    end if
    put the result into sSavePreferencesMessage
-end revInternal__SavePreferences
+end oxtInternal__SavePreferences
 
 command __revInternal_SavePreferences
    lock messages
@@ -1266,8 +1269,8 @@ command __revInternal_SavePreferences
    unlock messages
 end __revInternal_SavePreferences
 
-private command revInternal__EnsureFolder pFolder
-   revInternal__Log "Enter", "Ensuring Folder '" & pFolder & "'"
+private command oxtInternal__EnsureFolder pFolder
+   oxtInternal__Log "Enter", "Ensuring Folder '" & pFolder & "'"
    
    local tPath
    local tComponent
@@ -1279,17 +1282,17 @@ private command revInternal__EnsureFolder pFolder
       if there is no folder (char 1 to -2 of tPath) then
          create folder char 1 to -2 of tPath
          if the result is empty then
-            revInternal__Log "Message", "Creation of folder '" & char 1 to -2 of tPath & "' succeeded"
+            oxtInternal__Log "Message", "Creation of folder '" & char 1 to -2 of tPath & "' succeeded"
          else
-            revInternal__Log "Message", "Creation of folder '" & char 1 to -2 of tPath & "' failed"
+            oxtInternal__Log "Message", "Creation of folder '" & char 1 to -2 of tPath & "' failed"
          end if
       end if
    end repeat
    
-   revInternal__Log "Leave", "Ensuring Folder '" & pFolder & "'"
-end revInternal__EnsureFolder
+   oxtInternal__Log "Leave", "Ensuring Folder '" & pFolder & "'"
+end oxtInternal__EnsureFolder
    
-function revInternal__CheckFileAssociations 
+function oxtInternal__CheckFileAssociations 
    local tEnginePath
    set the itemDelimiter to ":"
    put item 2 to -1 of the address into tEnginePath
@@ -1329,21 +1332,21 @@ function revInternal__CheckFileAssociations
    else
       -- Do Linux file associations
       if the platform contains "linux" then
-         if revIDEGetPreference("cDontShowFileAssociationsDialog") is not true then
+         if oxtIDEGetPreference("cDontShowFileAssociationsDialog") is not true then
             send "delayedLinuxAssoc" to me in 8 seconds
          end if
       end if
    end if
    
    return false 
-end revInternal__CheckFileAssociations
+end oxtInternal__CheckFileAssociations
    
 on delayedLinuxAssoc
    -- show the linux file association dialog
    modal stack "community.LinuxFileAssociations"
 end delayedLinuxAssoc
 
-command revInternal__InstallFileAssociations 
+command oxtInternal__InstallFileAssociations 
    local tEnginePath
    set the itemDelimiter to ":"
    put item 2 to -1 of the address into tEnginePath
@@ -1371,12 +1374,12 @@ command revInternal__InstallFileAssociations
       end if
    else
    end if
-end revInternal__InstallFileAssociations
+end oxtInternal__InstallFileAssociations
 
 local sLogIndent, sLogPath, sLog
-private command revInternal__LogToFile pType, pMessage   
+private command oxtInternal__LogToFile pType, pMessage   
    if sLogPath is empty then
-      exit revInternal__LogToFile
+      exit oxtInternal__LogToFile
    end if
    
    open file sLogPath for text append
@@ -1393,9 +1396,9 @@ private command revInternal__LogToFile pType, pMessage
    end repeat
    
    close file sLogPath
-end revInternal__LogToFile
+end oxtInternal__LogToFile
 
-private command revInternal__LogToVariable pType, pMessage  
+private command oxtInternal__LogToVariable pType, pMessage  
    if pType is "Error" then 
       repeat for each line tLine in pMessage
          put tLine & return after sLog["Error"]
@@ -1413,25 +1416,25 @@ private command revInternal__LogToVariable pType, pMessage
       put tLine & return after sLog["Message"]
    end repeat
    
-end revInternal__LogToVariable
+end oxtInternal__LogToVariable
 
 -- For test mode
-function revEnvironmentGetStartupLog pType
+function oxtEnvironmentGetStartupLog pType
    if sTestEnvironment is not true then
       return empty
    end if
    
    return sLog[pType]
-end revEnvironmentGetStartupLog
+end oxtEnvironmentGetStartupLog
 
-command revInternal__Log pType, pMessage
+command oxtInternal__Log pType, pMessage
    if pType is "Start" then
       local tLogPath
       put 0 into sLogIndent
       -- OXT-Beyond: logs go in our own folder, not LiveCode's "RunRev" one.
-      switch revEnvironmentPlatform()
+      switch oxtEnvironmentPlatform()
          case "Linux"
-            put "~/." & revInternal__LinuxUserFolderName() & "/logs/" & toLower(kProductName) & "_tools_log.txt" into tLogPath
+            put "~/." & oxtInternal__LinuxUserFolderName() & "/logs/" & toLower(kProductName) & "_tools_log.txt" into tLogPath
             break
          case "MacOS X"
             put specialFolderPath("cusr") & "/Library/Logs/" & kUserFolderName & "/" & kProductName & "ToolsLog.txt"  into tLogPath
@@ -1442,20 +1445,20 @@ command revInternal__Log pType, pMessage
             break
       end switch
       set the itemDelimiter to "/"
-      revInternal__EnsureFolder item 1 to -2 of tLogPath
+      oxtInternal__EnsureFolder item 1 to -2 of tLogPath
       if there is no folder item 1 to -2 of tLogPath then
          put empty into tLogPath
       end if
       set the itemDelimiter to comma
       if tLogPath is not empty then
          put tLogPath into sLogPath
-         revInternal__Log "Message", "-------- Startup Started:" && the internet date
+         oxtInternal__Log "Message", "-------- Startup Started:" && the internet date
       end if
-      exit revInternal__Log
+      exit oxtInternal__Log
    else if pType is "End" then
-      revInternal__Log "Message", "-------- Startup Ended:" && the internet date
+      oxtInternal__Log "Message", "-------- Startup Ended:" && the internet date
       put empty into sLogPath
-      exit revInternal__Log
+      exit oxtInternal__Log
    end if
    
    if pType is "Leave" then
@@ -1465,29 +1468,29 @@ command revInternal__Log pType, pMessage
    end if
    
    if sTestEnvironment is true then
-      revInternal__LogToVariable pType, pMessage
+      oxtInternal__LogToVariable pType, pMessage
    else
-      revInternal__LogToFile pType, pMessage
+      oxtInternal__LogToFile pType, pMessage
    end if
-end revInternal__Log
+end oxtInternal__Log
 
 -- OXT-Beyond: an error while the IDE starts (the backscript's
 -- errorDialog sends it here) goes in the tools log too, so the log says
 -- why a start-up stopped where it did; once the start-up has ended, or
 -- in the test environment, it does nothing
-command revInternal__LogStartupError pError
-   if sLogPath is empty then exit revInternal__LogStartupError
-   revInternal__LogToFile "Error", pError
-end revInternal__LogStartupError
+command oxtInternal__LogStartupError pError
+   if sLogPath is empty then exit oxtInternal__LogStartupError
+   oxtInternal__LogToFile "Error", pError
+end oxtInternal__LogStartupError
 
 --------------------------------------------------------------------------------
 -- Internal Initialisation Functions
 --
 
-command revInternal__InitialiseSystem
+command oxtInternal__InitialiseSystem
    local tSuccess
    
-   revInternal__Log "Enter", "System Initialisation"
+   oxtInternal__Log "Enter", "System Initialisation"
    
    put true into tSuccess
    
@@ -1508,17 +1511,17 @@ command revInternal__InitialiseSystem
             sCrashLogPath, kProductName, tVersion, item 1 of it, item 2 of it, item 3 of it, \
             item 4 of it, item 5 of it, item 6 of it) into tCrashSettings["filename"]
       
-      revInternal__Log "Message", "Configuring crash log output to" && tCrashSettings["filename"]
+      oxtInternal__Log "Message", "Configuring crash log output to" && tCrashSettings["filename"]
       do "set the revCrashReportSettings to tCrashSettings"
    end if
    
-   revInternal__InitialiseMediaTools
-   revInternal__InitialiseDictionary
+   oxtInternal__InitialiseMediaTools
+   oxtInternal__InitialiseDictionary
    
-   revInternal__Log "Leave", "System Initialisation"
+   oxtInternal__Log "Leave", "System Initialisation"
    
    return tSuccess
-end revInternal__InitialiseSystem
+end oxtInternal__InitialiseSystem
 
 -- OXT-Beyond: whether the browser widget and the Player tool are turned
 -- off (Preferences > Compatibility). OpenXTalk Lite turned both off on
@@ -1527,35 +1530,35 @@ end revInternal__InitialiseSystem
 -- it off (LIVECODE_USE_CEF=0: CEF is missing or lacks a library, and
 -- WebKitGTK cannot stand in either; Installer/linux/oxt-beyond), and the Player tool when
 -- the Linux player can play a movie: mplayer is installed, or GStreamer
--- (engine/src/lnxgstplayer.cpp; revInternal__LinuxPlayerCanPlay). Linux profiles that
+-- (engine/src/lnxgstplayer.cpp; oxtInternal__LinuxPlayerCanPlay). Linux profiles that
 -- have the old defaults get these once (cLinuxMediaToolsDefaults), since
 -- the old defaults cannot be told apart from a choice. This runs before
 -- the libraries load the extensions, which leave out the browser widget
 -- when it is off (__extensionsLoad in revideextensionlibrary).
-command revInternal__InitialiseMediaTools
+command oxtInternal__InitialiseMediaTools
    if the platform is "Linux" and the cLinuxMediaToolsDefaults of stack "revPreferences" is empty then
       -- (an unset variable is 0 too)
       set the cDisableBrowserWidget of stack "revPreferences" to ($LIVECODE_USE_CEF is not empty and $LIVECODE_USE_CEF is 0)
-      set the cDisablePlayerTool of stack "revPreferences" to not revInternal__LinuxPlayerCanPlay()
+      set the cDisablePlayerTool of stack "revPreferences" to not oxtInternal__LinuxPlayerCanPlay()
       set the cLinuxMediaToolsDefaults of stack "revPreferences" to true
    end if
    if the cDisableBrowserWidget of stack "revPreferences" is empty then set the cDisableBrowserWidget of stack "revPreferences" to false
    if the cDisablePlayerTool of stack "revPreferences" is empty then set the cDisablePlayerTool of stack "revPreferences" to false
-end revInternal__InitialiseMediaTools
+end oxtInternal__InitialiseMediaTools
 
 -- OXT-Beyond: whether the Linux player can play a movie: through
 -- mplayer (/usr/bin/mplayer, as the engine runs it), or through
 -- GStreamer 1.x, which the engine loads (libgstreamer-1.0.so.0) when
 -- mplayer is not there. GStreamer's library is looked for where
 -- Debian, Ubuntu (multiarch), Fedora (lib64) and Arch (lib) keep it.
-function revInternal__LinuxPlayerCanPlay
+function oxtInternal__LinuxPlayerCanPlay
    local tFolder
    if there is a file "/usr/bin/mplayer" then return true
    repeat for each item tFolder in "/usr/lib/x86_64-linux-gnu,/usr/lib/aarch64-linux-gnu,/usr/lib/i386-linux-gnu,/usr/lib/arm-linux-gnueabihf,/usr/lib64,/usr/lib,/lib/x86_64-linux-gnu,/lib/aarch64-linux-gnu,/lib64"
       if there is a file (tFolder & "/libgstreamer-1.0.so.0") then return true
    end repeat
    return false
-end revInternal__LinuxPlayerCanPlay
+end oxtInternal__LinuxPlayerCanPlay
 
 -- OXT-Beyond: Help > Dictionary opens LiveCode's Dictionary
 -- (cDictionaryDisplayMethod false) again, as in LiveCode, and OpenXTalk Lite's
@@ -1564,17 +1567,17 @@ end revInternal__LinuxPlayerCanPlay
 -- (cLiveCodeDictionaryDefault), since the old default cannot be told
 -- apart from a choice. This runs before the libraries load the
 -- extensions, whose docs go into LiveCode's Dictionary only when it is
--- the one chosen (revIDEGetExtensionDocsData in revidelibrary).
-command revInternal__InitialiseDictionary
+-- the one chosen (oxtIDEGetExtensionDocsData in revidelibrary).
+command oxtInternal__InitialiseDictionary
    if the cLiveCodeDictionaryDefault of stack "revPreferences" is empty then
       set the cDictionaryDisplayMethod of stack "revPreferences" to false
       set the cLiveCodeDictionaryDefault of stack "revPreferences" to true
    end if
    if the cDictionaryDisplayMethod of stack "revPreferences" is empty then set the cDictionaryDisplayMethod of stack "revPreferences" to false
-end revInternal__InitialiseDictionary
+end oxtInternal__InitialiseDictionary
 
-command revInternal__InitialiseGlobals
-   revInternal__Log "Enter", "Globals Initialisation"
+command oxtInternal__InitialiseGlobals
+   oxtInternal__Log "Enter", "Globals Initialisation"
    
    global gREVDevelopment
    if gREVDevelopment is empty then
@@ -1591,12 +1594,12 @@ command revInternal__InitialiseGlobals
    revInternal__SetAppIcon 210096
    revInternal__SetSmallAppIcon 210096
    
-   revInternal__Log "Leave", "Globals Initialisation"
+   oxtInternal__Log "Leave", "Globals Initialisation"
    
    return true
-end revInternal__InitialiseGlobals
+end oxtInternal__InitialiseGlobals
 
-private function revInternal__FilterHandlerList pList
+private function oxtInternal__FilterHandlerList pList
    local tNewList
    repeat for each line tLine in pList
       if tLine begins with "P" then
@@ -1606,15 +1609,15 @@ private function revInternal__FilterHandlerList pList
    end repeat
    delete the last char of tNewList
    return tNewList
-end revInternal__FilterHandlerList
+end oxtInternal__FilterHandlerList
 
-command revInternal__InitialiseLibraries
-   revInternal__Log "Enter", "Libraries Initialisation"
+command oxtInternal__InitialiseLibraries
+   oxtInternal__Log "Enter", "Libraries Initialisation"
                
    try 	 	
       insert script of stack "revInitialisationLibrary" into back 	 
    catch tError 	 	
-      revInternal__Log "Error", "Error loading initialisation library" & return & tError 	 	
+      oxtInternal__Log "Error", "Error loading initialisation library" & return & tError 	 	
    end try
    
    revInternal_SetJAVA_HOME
@@ -1649,7 +1652,7 @@ command revInternal__InitialiseLibraries
    put return & "revHyperCardMACELibrary" after tLoadList
    -- OXT-Beyond: what the IDE does differently in a web browser, loaded
    -- only there
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       put return & "revWebIDELibrary" after tLoadList
    end if
 
@@ -1657,22 +1660,22 @@ command revInternal__InitialiseLibraries
    -- HyperXTalk (ideautocompletelibrary), on the desktop. It shows
    -- nothing until the user turns it on (Edit > Options > Autocomplete
    -- in the script editor)
-   if not revEnvironmentIsWeb() then
+   if not oxtEnvironmentIsWeb() then
       put return & "ideAutoCompleteLibrary" after tLoadList
    end if
 
    -- OXT-Beyond Experimental: the components a Core download leaves
    -- out (standalone runtimes, xTalk Suite extensions), which Tools >
    -- Components... adds, on the desktop
-   if not revEnvironmentIsWeb() then
+   if not oxtEnvironmentIsWeb() then
       put return & "oxtComponents" after tLoadList
    end if
 
-   if revEnvironmentEditionProperty("autocomplete_pro") then
+   if oxtEnvironmentEditionProperty("autocomplete_pro") then
       put return & "autocomplete-pro" after tLoadList
    end if
    
-   if revEnvironmentEditionProperty("autocomplete") then
+   if oxtEnvironmentEditionProperty("autocomplete") then
       put return & "autocomplete" after tLoadList
    end if
    
@@ -1688,10 +1691,10 @@ command revInternal__InitialiseLibraries
    
    local tLib
    repeat for each line tLib in tLoadList	 
-      revInternal__Log "Message", "Loading library" && tLib	
+      oxtInternal__Log "Message", "Loading library" && tLib	
       revInternal__LoadLibrary tLib
       if the result is not empty then
-         revInternal__Log "Error", the result 
+         oxtInternal__Log "Error", the result 
       end if
    end repeat
    
@@ -1700,29 +1703,29 @@ command revInternal__InitialiseLibraries
          insert script of stack tLib into back 	 
       end repeat
    catch tError 	 	
-      revInternal__Log "Error", "Error loading library" && tLib & return & tError 	 	
+      oxtInternal__Log "Error", "Error loading library" && tLib & return & tError 	 	
    end try
    
    # MW-2010-10-13: [[ Bug 8600 ]] Make sure the handler lists of the rev frontscript, backscript and shortcuts script
    #    are all up to date (used by revNoMessages script).
-   set the cREVGeneral["handlerlist"] of stack "revBackScriptLibrary" to revInternal__FilterHandlerList(the revAvailableHandlers of stack "revBackScriptLibrary")
+   set the cREVGeneral["handlerlist"] of stack "revBackScriptLibrary" to oxtInternal__FilterHandlerList(the revAvailableHandlers of stack "revBackScriptLibrary")
    
    # Now we have the IDE scripts in place, initiaize the deployment platforms
    try
-      revIDEDeployInitialize
+      oxtIDEDeployInitialize
    end try
    
    -- Load libraries in the Ext externals bundle
-   if there is a folder revEnvironmentExtPath() then
+   if there is a folder oxtEnvironmentExtPath() then
       local tOldFolder
       put the folder into tOldFolder
       
-      set the folder to revEnvironmentExtPath()
+      set the folder to oxtEnvironmentExtPath()
       repeat for each line tExternal in the folders
          if tExternal is empty or tExternal is "." or tExternal is ".." then
             next repeat
          end if
-         set the folder to revEnvironmentExtPath() & "/" & tExternal
+         set the folder to oxtEnvironmentExtPath() & "/" & tExternal
          
          local tFiles
          put the files into tFiles
@@ -1738,27 +1741,27 @@ command revInternal__InitialiseLibraries
       set the folder to tOldFolder
    end if
    
-   revInternal__Log "Leave", "Libraries Initialisation"
+   oxtInternal__Log "Leave", "Libraries Initialisation"
    
    return true
-end revInternal__InitialiseLibraries
+end oxtInternal__InitialiseLibraries
 
-private command revInternal__SetupExternals
-   revInternal__Log "Enter", "Externals Setup"
+private command oxtInternal__SetupExternals
+   oxtInternal__Log "Enter", "Externals Setup"
 
    -- OXT-Beyond: a browser loads no libraries; the web engine has the
    -- four externals it can run linked in, found by these names
    -- (engine/src/em-externals.cpp), and revDB finds its SQLite driver
    -- the same way
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       set the externals of stack "Home" to "revxml" & return & "revzip" & \
             return & "revdb" & return & "revspeech"
-      revInternal__Log "Leave", "Externals Setup"
-      exit revInternal__SetupExternals
+      oxtInternal__Log "Leave", "Externals Setup"
+      exit oxtInternal__SetupExternals
    end if
 
    local tExtension
-   switch revEnvironmentPlatform()
+   switch oxtEnvironmentPlatform()
       case "Linux"
          put "so" into tExtension
          break
@@ -1775,10 +1778,10 @@ private command revInternal__SetupExternals
    
    -- MW-2013-06-13: [[ CloneAndRun ]] If this is an installed build, load all externals in the
    --    (installed) Externals folder. Otherwise, use the binaries path.
-   if revEnvironmentIsInstalled() then
-      set the folder to revEnvironmentExternalsPath()
+   if oxtEnvironmentIsInstalled() then
+      set the folder to oxtEnvironmentExternalsPath()
    else
-      set the folder to revEnvironmentBinariesPath()
+      set the folder to oxtEnvironmentBinariesPath()
    end if
    repeat for each line tExternal in the folders & return & the files
       if tExternal is empty or tExternal is "." or tExternal is ".." then
@@ -1788,13 +1791,13 @@ private command revInternal__SetupExternals
    end repeat
    
    -- Load the Ext externals bundle
-   if there is a folder revEnvironmentExtPath() then
-      set the folder to revEnvironmentExtPath()
+   if there is a folder oxtEnvironmentExtPath() then
+      set the folder to oxtEnvironmentExtPath()
       repeat for each line tExternal in the folders
          if tExternal is empty or tExternal is "." or tExternal is ".." then
             next repeat
          end if
-         set the folder to revEnvironmentExtPath() & "/" & tExternal
+         set the folder to oxtEnvironmentExtPath() & "/" & tExternal
          
          -- The folder contains externals for multiple platforms, potentially
          -- Remember: .bundle "files" are really folders
@@ -1803,23 +1806,23 @@ private command revInternal__SetupExternals
          filter tFiles with ("*." & tExtension)
          
          repeat for each line tFile in tFiles
-            put revEnvironmentExtPath() & "/" & tExternal & "/" & tFile & return after tExternals
+            put oxtEnvironmentExtPath() & "/" & tExternal & "/" & tFile & return after tExternals
          end repeat
       end repeat
    end if
    
-   if there is a folder revEnvironmentUserExternalsPath() then
-      set the folder to revEnvironmentUserExternalsPath()
+   if there is a folder oxtEnvironmentUserExternalsPath() then
+      set the folder to oxtEnvironmentUserExternalsPath()
       repeat for each line tExternal in the folders & return & the files
          if tExternal is empty or tExternal is "." or tExternal is ".." then
             next repeat
          end if
-         put revEnvironmentUserExternalsPath() & "/" & tExternal & return after tExternals
+         put oxtEnvironmentUserExternalsPath() & "/" & tExternal & return after tExternals
       end repeat
    end if
    
    -- OXT-Beyond: and the externals in folders of their own
-   put revInternal__FolderExternals(tExtension, tExternals) after tExternals
+   put oxtInternal__FolderExternals(tExtension, tExternals) after tExternals
    
    set the folder to tOldFolder
    
@@ -1831,18 +1834,18 @@ private command revInternal__SetupExternals
       local tOffset
       put lineOffset("/revdb.", tExternals) into tOffset
       if tOffset is not 0 then
-         put revEnvironmentUserExternalsPath() & "/Legacy/revdb." & tExtension into line tOffset of tExternals
+         put oxtEnvironmentUserExternalsPath() & "/Legacy/revdb." & tExtension into line tOffset of tExternals
       end if
    end if
    
    set the externals of stack "Home" to tExternals
    
    repeat for each line tExternal in the externals of stack "Home"
-      revInternal__Log "Message", "Registering External '" & tExternal & "'"
+      oxtInternal__Log "Message", "Registering External '" & tExternal & "'"
    end repeat
    
-   revInternal__Log "Leave", "Externals Setup"
-end revInternal__SetupExternals
+   oxtInternal__Log "Leave", "Externals Setup"
+end oxtInternal__SetupExternals
 
 -- OXT-Beyond: an external may live in a folder of its own, with its docs
 -- beside it (an api.lcdoc, which the Dictionary already reads:
@@ -1859,7 +1862,7 @@ end revInternal__SetupExternals
 -- read. A .bundle is a loose external, already in pLoaded, and a name
 -- pLoaded has already (a loose blur.so beside a folder blur/) is not
 -- loaded twice. Returns one path per line, each ending in a return.
-private function revInternal__FolderExternals pExtension, pLoaded
+private function oxtInternal__FolderExternals pExtension, pLoaded
    local tLoadedA, tParents, tFound, tName, tBinary
    set the itemDelimiter to slash
    repeat for each line tPath in pLoaded
@@ -1868,12 +1871,12 @@ private function revInternal__FolderExternals pExtension, pLoaded
       end if
    end repeat
    
-   if revEnvironmentIsInstalled() then
-      put revEnvironmentExternalsPath() into tParents
+   if oxtEnvironmentIsInstalled() then
+      put oxtEnvironmentExternalsPath() into tParents
    else
-      put revEnvironmentBinariesPath() into tParents
+      put oxtEnvironmentBinariesPath() into tParents
    end if
-   put return & revEnvironmentUserExternalsPath() after tParents
+   put return & oxtEnvironmentUserExternalsPath() after tParents
    
    repeat for each line tParent in tParents
       if tParent is empty or there is no folder tParent then
@@ -1888,7 +1891,7 @@ private function revInternal__FolderExternals pExtension, pLoaded
          if tLoadedA[tName] then
             next repeat
          end if
-         put revInternal__FolderExternalBinary(tParent & slash & tFolder, tName) \
+         put oxtInternal__FolderExternalBinary(tParent & slash & tFolder, tName) \
                into tBinary
          if tBinary is not empty then
             put tBinary & return after tFound
@@ -1897,14 +1900,14 @@ private function revInternal__FolderExternals pExtension, pLoaded
       end repeat
    end repeat
    return tFound
-end revInternal__FolderExternals
+end oxtInternal__FolderExternals
 
 -- The external pName in the folder pFolder, directly or in the code
 -- folder for this processor and platform, or empty. Names are compared
 -- without regard to case, on every platform.
-private function revInternal__FolderExternalBinary pFolder, pName
+private function oxtInternal__FolderExternalBinary pFolder, pName
    local tBinary, tCodeFolder, tPlatform, tUniversal
-   put revInternal__FolderEntryNamed(pFolder, pName) into tBinary
+   put oxtInternal__FolderEntryNamed(pFolder, pName) into tBinary
    if tBinary is not empty then
       return tBinary
    end if
@@ -1931,7 +1934,7 @@ private function revInternal__FolderExternalBinary pFolder, pName
          next repeat
       end if
       if item 1 of tFolder is the processor then
-         put revInternal__FolderEntryNamed(tCodeFolder & "/" & tFolder, pName) \
+         put oxtInternal__FolderEntryNamed(tCodeFolder & "/" & tFolder, pName) \
                into tBinary
          if tBinary is not empty then
             return tBinary
@@ -1941,38 +1944,38 @@ private function revInternal__FolderExternalBinary pFolder, pName
       end if
    end repeat
    if tUniversal is not empty then
-      return revInternal__FolderEntryNamed(tUniversal, pName)
+      return oxtInternal__FolderEntryNamed(tUniversal, pName)
    end if
    return empty
-end revInternal__FolderExternalBinary
+end oxtInternal__FolderExternalBinary
 
 -- The path of the file or folder (a .bundle is a folder) in pFolder
 -- named pName, or empty
-private function revInternal__FolderEntryNamed pFolder, pName
+private function oxtInternal__FolderEntryNamed pFolder, pName
    repeat for each line tEntry in files(pFolder) & return & folders(pFolder)
       if tEntry is pName then
          return pFolder & "/" & tEntry
       end if
    end repeat
    return empty
-end revInternal__FolderEntryNamed
+end oxtInternal__FolderEntryNamed
 
-private command revInternal__SetupStackFiles
-   revInternal__Log "Enter", "Stack Files Setup"
+private command oxtInternal__SetupStackFiles
+   oxtInternal__Log "Enter", "Stack Files Setup"
    
-   set the stackFiles of stack "Home" to revInternal__StackFiles()
+   set the stackFiles of stack "Home" to oxtInternal__StackFiles()
    
    local tStackFile
    set the itemDelimiter to comma
    repeat for each line tStackFile in the stackFiles of stack "Home"
-      revInternal__Log "Message", "Mapping Stack '" & item 1 of tStackFile & "' to stackfile '" & item 2 of tStackFile & "'"
+      oxtInternal__Log "Message", "Mapping Stack '" & item 1 of tStackFile & "' to stackfile '" & item 2 of tStackFile & "'"
    end repeat
    
-   revInternal__Log "Leave", "Stack Files Setup"
-end revInternal__SetupStackFiles
+   oxtInternal__Log "Leave", "Stack Files Setup"
+end oxtInternal__SetupStackFiles
 
-command revInternal__InitialiseDefaults
-   revInternal__Log "Enter", "Defaults Initialisation"
+command oxtInternal__InitialiseDefaults
+   oxtInternal__Log "Enter", "Defaults Initialisation"
    
    set the _ideoverride of stack "home" to true
    
@@ -1982,7 +1985,7 @@ command revInternal__InitialiseDefaults
          set the hidePalettes to true
          set the dontUseNS to false
          set the itemdelimiter to "."
-         revInternal__Log "message", "Trying to set the default text of stack home"
+         oxtInternal__Log "message", "Trying to set the default text of stack home"
          
          hide stack "revMacCursors"    
          break
@@ -2007,13 +2010,13 @@ command revInternal__InitialiseDefaults
    
    set the traceDelay to the cTraceDelay of stack "revPreferences"
    
-   revInternal__Log "Leave", "Defaults Initialisation"
+   oxtInternal__Log "Leave", "Defaults Initialisation"
    
    return true
-end revInternal__InitialiseDefaults
+end oxtInternal__InitialiseDefaults
    
-command revInternal__InitialiseOptions
-   revInternal__Log "Enter", "Options Initialisation"
+command oxtInternal__InitialiseOptions
+   oxtInternal__Log "Enter", "Options Initialisation"
    
    set the selectGroupedControls to the cSelectGrouped of stack "revPreferences"
    set the tooltipDelay to the cREVToolTipDelay of stack "revPreferences"
@@ -2051,7 +2054,7 @@ command revInternal__InitialiseOptions
    global gREVLanguageNames
    put the cLanguageNames of card 1 of stack "revPreferences" into gREVLanguageNames
    
-   revInternal__Log "Message", "Obtained preference languageNames = " & gREVLanguageNames
+   oxtInternal__Log "Message", "Obtained preference languageNames = " & gREVLanguageNames
    
    global gREVPopups
    put the cRevPopups of stack "revPreferences" into gREVPopups
@@ -2081,18 +2084,18 @@ command revInternal__InitialiseOptions
    global gREVProfileReadOnly
    put the cREVProfileReadOnly of stack "revPreferences" into gREVProfileReadOnly
    
-   revInternal__Log "Leave", "Options Initialisation"
+   oxtInternal__Log "Leave", "Options Initialisation"
    
    return true
-end revInternal__InitialiseOptions
+end oxtInternal__InitialiseOptions
    
-command revInternal__InitialiseUserLibraries
+command oxtInternal__InitialiseUserLibraries
    local tEnvironmentIcons, tUserIcons, tList
    
-   revInternal__Log "Enter", "User Libraries Initialisation"
-   put revAbsoluteFolderListing(revEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons
-   put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons
-   put revCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList
+   oxtInternal__Log "Enter", "User Libraries Initialisation"
+   put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons
+   put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons
+   put oxtCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList
    
    lock messages
    
@@ -2104,58 +2107,58 @@ command revInternal__InitialiseUserLibraries
    
    unlock messages
    
-   revInternal__Log "Leave", "User Libraries Initialisation"
+   oxtInternal__Log "Leave", "User Libraries Initialisation"
    
    return true
-end revInternal__InitialiseUserLibraries
+end oxtInternal__InitialiseUserLibraries
 
-command revInternal__InitialiseScriptEditor
-   revInternal__Log "Enter", "Script Editor Initialisation"
+command oxtInternal__InitialiseScriptEditor
+   oxtInternal__Log "Enter", "Script Editor Initialisation"
    
-   set the behavior of stack revScriptEditorMain() to the long id of stack revIDEScriptEditorBehavior("utilities")
+   set the behavior of stack oxtScriptEditorMain() to the long id of stack oxtIDEScriptEditorBehavior("utilities")
    
    # IM-2016-03-01: [[ Bug 16244 ]] IDE stacks should always hide invisible objects
-   set the showInvisibles of stack revScriptEditorMain() to false
-   set the _ideoverride of stack revScriptEditorMain() to true
+   set the showInvisibles of stack oxtScriptEditorMain() to false
+   set the _ideoverride of stack oxtScriptEditorMain() to true
    
-   revInternal__Log "Leave", "Script Editor Initialisation"
+   oxtInternal__Log "Leave", "Script Editor Initialisation"
    
    return true
-end revInternal__InitialiseScriptEditor
+end oxtInternal__InitialiseScriptEditor
 
-command revInternal__InitialiseErrors
-   revInternal__Log "Enter", "Errors Initialisation"
+command oxtInternal__InitialiseErrors
+   oxtInternal__Log "Enter", "Errors Initialisation"
    
    # IM-2016-03-01: [[ Bug 16244 ]] IDE stacks should always hide invisible objects
    set the showInvisibles of stack "revErrorDisplay" to false
    set the _ideoverride of stack "revErrorDisplay" to true
    
-   revInternal__Log "Leave", "Errors Initialisation"
+   oxtInternal__Log "Leave", "Errors Initialisation"
    
    return true
-end revInternal__InitialiseErrors
+end oxtInternal__InitialiseErrors
    
-command revInternal__InitialiseTools
-   revInternal__Log "Enter", "Tools Initialisation"
+command oxtInternal__InitialiseTools
+   oxtInternal__Log "Enter", "Tools Initialisation"
    
    local tToolsStackName
-   put revIDEPaletteToStackName("Tools") into tToolsStackName
+   put oxtIDEPaletteToStackName("Tools") into tToolsStackName
    
    --PM-2015-10-05: [[ Bug 16099 ]] IDE should default to Pointer tool and highlight its icon on the Tools palette
-   revIDESetTool "pointer"
+   oxtIDESetTool "pointer"
    
    lock screen
    -- OXT-Beyond: opened to stay hidden; shown below when the IDE is not
    -- starting (revpalettebehavior.livecodescript's openStack)
    set the cOXTOpenHidden of stack tToolsStackName to true
    -- OXT-Beyond: modeless where the IDE makes its palettes modeless
-   -- (revIDEModelessPaletteSession), with the modeless style set before it
+   -- (oxtIDEModelessPaletteSession), with the modeless style set before it
    -- opens: opened as a palette there, it was made modeless at the IDE's
    -- first click by the front script, which made its window again, and
    -- the Tools palette went and came back the first time a menu was opened
    -- OXT-Beyond: one that is on the screen already, as it is once the
    -- start-up's plugins have opened, is not taken off it
-   if revIDEModelessPaletteSession(the platform, $DESKTOP_SESSION_WM, $DESKTOP_SESSION) then
+   if oxtIDEModelessPaletteSession(the platform, $DESKTOP_SESSION_WM, $DESKTOP_SESSION) then
       if the style of stack tToolsStackName is not "modeless" then
          set the style of stack tToolsStackName to "modeless"
       end if
@@ -2176,7 +2179,7 @@ command revInternal__InitialiseTools
       set the blendlevel of stack tToolsStackName to 0
    end if
    
-   revIDEPositionPalette("tools")
+   oxtIDEPositionPalette("tools")
    
    # IM-2016-03-01: [[ Bug 16244 ]] IDE stacks should always hide invisible objects
    set the showInvisibles of stack tToolsStackName to false
@@ -2184,13 +2187,13 @@ command revInternal__InitialiseTools
    
    unlock screen 
    
-   revInternal__Log "Leave", "Tools Initialisation"
+   oxtInternal__Log "Leave", "Tools Initialisation"
    
    return true
-end revInternal__InitialiseTools
+end oxtInternal__InitialiseTools
    
-command revInternal__InitialiseIcons
-   revInternal__Log "Enter", "Icons Initialisation"
+command oxtInternal__InitialiseIcons
+   oxtInternal__Log "Enter", "Icons Initialisation"
    
    lock screen
    hide stack "revicons"
@@ -2201,19 +2204,19 @@ command revInternal__InitialiseIcons
    
    unlock screen
    
-   revInternal__Log "Leave", "Icons Initialisation"
+   oxtInternal__Log "Leave", "Icons Initialisation"
    
    return true
-end revInternal__InitialiseIcons
+end oxtInternal__InitialiseIcons
 
-command revInternal__InitialiseMenus
-   revInternal__Log "Enter", "Menus Initialisation"
+command oxtInternal__InitialiseMenus
+   oxtInternal__Log "Enter", "Menus Initialisation"
    
-   revInternal__Log "message", "Trying to get the platform"
-   revInternal__Log "message", the platform
+   oxtInternal__Log "message", "Trying to get the platform"
+   oxtInternal__Log "message", the platform
    
    local tMenuBar
-   put revIDEPaletteToStackName("menubar") into tMenuBar
+   put oxtIDEPaletteToStackName("menubar") into tMenuBar
    
    if the platform is "MacOS" then
       lock messages
@@ -2224,10 +2227,10 @@ command revInternal__InitialiseMenus
    end if
    set the defaultMenuBar to the long id of group "revMenuBar" of stack tMenuBar
    
-   revInternal__ConstrainStack tMenuBar
+   oxtInternal__ConstrainStack tMenuBar
    
    local tToolsRight
-   put the right of stack revIDEPaletteToStackName("tools") into tToolsRight
+   put the right of stack oxtIDEPaletteToStackName("tools") into tToolsRight
    
    local tWindowRect
    put line (the screen of stack tMenuBar) of the working screenRects into tWindowRect
@@ -2241,17 +2244,17 @@ command revInternal__InitialiseMenus
    set the showInvisibles of stack tMenuBar to false
    set the _ideoverride of stack tMenubar to true
    
-   revInternal__Log "Leave", "Menus Initialisation"
+   oxtInternal__Log "Leave", "Menus Initialisation"
    
-   if the platform is not "macos" or revIDEGetPreference("cToolbarText") or revIDEGetPreference("cToolbarIcons") then
+   if the platform is not "macos" or oxtIDEGetPreference("cToolbarText") or oxtIDEGetPreference("cToolbarIcons") then
       show stack tMenuBar
    end if
    
    return true
-end revInternal__InitialiseMenus
+end oxtInternal__InitialiseMenus
    
-command revInternal__InitialiseProjectBrowser
-   revInternal__Log "Enter", "Project Browser Initialisation"
+command oxtInternal__InitialiseProjectBrowser
+   oxtInternal__Log "Enter", "Project Browser Initialisation"
    
    if the cAppOverview of stack "revPreferences" and there is a stack "revApplicationOverview" then
       set the _ideoverride of stack "revApplicationOverview" to true
@@ -2265,13 +2268,13 @@ command revInternal__InitialiseProjectBrowser
       end if
    end if
    
-   revInternal__Log "Leave", "Project Browser Initialisation"
+   oxtInternal__Log "Leave", "Project Browser Initialisation"
    
    return true
-end revInternal__InitialiseProjectBrowser
+end oxtInternal__InitialiseProjectBrowser
 
-command revInternal__InitialiseMessageBox
-   revInternal__Log "Enter", "Message Box Initialisation"
+command oxtInternal__InitialiseMessageBox
+   oxtInternal__Log "Enter", "Message Box Initialisation"
    
    if the cRevLaunching of stack "home" is true then
       set the blendlevel of stack "Message Box" to 99
@@ -2288,20 +2291,20 @@ command revInternal__InitialiseMessageBox
    end if
    dispatch "ideInitialiseMessageBox" to stack "Message Box"
    
-   revInternal__Log "Leave", "Message Box Initialisation"
+   oxtInternal__Log "Leave", "Message Box Initialisation"
    
    return true
-end revInternal__InitialiseMessageBox
+end oxtInternal__InitialiseMessageBox
    
-command revInternal__InitialisePlugIns
-   revInternal__Log "Enter", "Plug-Ins Initialisation"
+command oxtInternal__InitialisePlugIns
+   oxtInternal__Log "Enter", "Plug-Ins Initialisation"
    
-   revIDEUpdatePlugins
+   oxtIDEUpdatePlugins
    
-   revInternal__Log "Leave", "Plug-Ins Initialisation"
+   oxtInternal__Log "Leave", "Plug-Ins Initialisation"
    
    return true
-end revInternal__InitialisePlugIns
+end oxtInternal__InitialisePlugIns
 
 -- OXT-Beyond: opens the plugins that are set to open as the IDE starts
 -- (Development > Plugins > Plugin Settings), once the menu bar and the
@@ -2315,26 +2318,26 @@ end revInternal__InitialisePlugIns
 --   the palette. The palette is shown here, still at the blendLevel of 99
 --   that keeps it out of sight on macOS and Windows until the splash goes,
 --   so that one hidden or closed by then is one that a plugin hid or closed
---   (revInternal__ShowToolsAtStart).
+--   (oxtInternal__ShowToolsAtStart).
 -- Nothing changes in a start with no such plugin.
-command revInternal__OpenStartupPlugIns
+command oxtInternal__OpenStartupPlugIns
    local tPluginInfo, tNames
-   put revIDEPlugins() into tPluginInfo
+   put oxtIDEPlugins() into tPluginInfo
    repeat for each key tPlugin in tPluginInfo
       if tPluginInfo[tPlugin]["startup"] is true then
          put tPlugin & return after tNames
       end if
    end repeat
-   if tNames is empty then exit revInternal__OpenStartupPlugIns
+   if tNames is empty then exit oxtInternal__OpenStartupPlugIns
    
    -- (logged, and no status of the splash: its bar has a step for each one,
    -- and would end short in a start with no such plugin)
-   revInternal__Log "Message", "Opening Plug-ins..."
+   oxtInternal__Log "Message", "Opening Plug-ins..."
    
    local tMenuBar, tTools
-   put revIDEPaletteToStackName("menubar") into tMenuBar
+   put oxtIDEPaletteToStackName("menubar") into tMenuBar
    if there is a stack tMenuBar then set the blendLevel of stack tMenuBar to 0
-   put revIDEPaletteToStackName("tools") into tTools
+   put oxtIDEPaletteToStackName("tools") into tTools
    if there is a stack tTools then
       show stack tTools
       put true into sToolsLeftToPlugIns
@@ -2345,9 +2348,9 @@ command revInternal__OpenStartupPlugIns
    repeat for each line tPlugin in tNames
       -- (a plugin that cannot be opened keeps no other from opening)
       try
-         revIDEOpenPlugin tPlugin
+         oxtIDEOpenPlugin tPlugin
       catch tError
-         revInternal__Log "Error", "Opening the plug-in" && tPlugin && "failed:" && tError
+         oxtInternal__Log "Error", "Opening the plug-in" && tPlugin && "failed:" && tError
       end try
    end repeat
    
@@ -2358,37 +2361,37 @@ command revInternal__OpenStartupPlugIns
          if there is a stack tLibrary then insert the script of stack tLibrary into front
       end repeat
    end if
-end revInternal__OpenStartupPlugIns
+end oxtInternal__OpenStartupPlugIns
    
-command revInternal__InitialiseFinalSteps
-   revInternal__Log "Enter", "Final Initialisation"
+command oxtInternal__InitialiseFinalSteps
+   oxtInternal__Log "Enter", "Final Initialisation"
    
    --the following *MUST* be the last item to avoid excess sending to overview as environment loads
-   revInternal__Log "Message", "Installing Remaining Libraries"
+   oxtInternal__Log "Message", "Installing Remaining Libraries"
    
    revInternal__LoadLibrary "revFrontScriptLibrary"
    if the result is not empty then
-      revInternal__Log "Error", the result  
+      oxtInternal__Log "Error", the result  
    end if
    
-   set the cREVGeneral["handlerlist"] of stack "revFrontScriptLibrary" to revInternal__FilterHandlerList(the revAvailableHandlers of stack "revFrontScriptLibrary")
+   set the cREVGeneral["handlerlist"] of stack "revFrontScriptLibrary" to oxtInternal__FilterHandlerList(the revAvailableHandlers of stack "revFrontScriptLibrary")
    
    revInternal__LoadLibrary "revShortCutsLibrary"
    if the result is not empty then
-      revInternal__Log "Error", the result  
+      oxtInternal__Log "Error", the result  
    end if
    
-   set the cREVGeneral["handlerlist"] of stack "revShortCutsLibrary" to revInternal__FilterHandlerList(the revAvailableHandlers of stack "revShortCutsLibrary")
+   set the cREVGeneral["handlerlist"] of stack "revShortCutsLibrary" to oxtInternal__FilterHandlerList(the revAvailableHandlers of stack "revShortCutsLibrary")
    
-   revInternal__Log "Message", "Setting up verbose debugging"
-   send "revVerboseDebug" && the cVerboseDebug of stack "revPreferences" to stack "revFrontScriptLibrary"
+   oxtInternal__Log "Message", "Setting up verbose debugging"
+   send "oxtVerboseDebug" && the cVerboseDebug of stack "revPreferences" to stack "revFrontScriptLibrary"
    
    if the cBackDrop of stack "revPreferences" is not "none" then
-      revInternal__Log "Message", "Setting up backdrop"
+      oxtInternal__Log "Message", "Setting up backdrop"
       set the backdrop to the cBackDropColor of stack "revPreferences"
    end if
    
-   revInternal__Log "Message", "Closing Splash"
+   oxtInternal__Log "Message", "Closing Splash"
    /* get rid of wait (tperry)
    if the milliseconds - sSplashStartTime < 500 then
       wait 500 - (the milliseconds - sSplashStartTime) milliseconds
@@ -2396,34 +2399,34 @@ command revInternal__InitialiseFinalSteps
    */
    close stack "home"
    
-   revInternal__Log "Message", "Resetting Cursors"
+   oxtInternal__Log "Message", "Resetting Cursors"
    reset cursors
    
-   revInternal__Log "Message", "Initialising revFrontScript"
+   oxtInternal__Log "Message", "Initialising revFrontScript"
    
-   revInternal__Log "Leave", "Final Initialisation"
+   oxtInternal__Log "Leave", "Final Initialisation"
    
    return true
-end revInternal__InitialiseFinalSteps
+end oxtInternal__InitialiseFinalSteps
 
-command revInternal__BuildDictionary
-   revInternal__Log "Enter", "Building Dictionary"
-   revIDEGenerateDistributedDocs
-   revInternal__Log "Leave", "Building Dictionary"
+command oxtInternal__BuildDictionary
+   oxtInternal__Log "Enter", "Building Dictionary"
+   oxtIDEGenerateDistributedDocs
+   oxtInternal__Log "Leave", "Building Dictionary"
    return true
-end revInternal__BuildDictionary
+end oxtInternal__BuildDictionary
 
-command revInternal__CleanDocsCache
-   revInternal__Log "Enter", "Cleaning Docs Cache"
+command oxtInternal__CleanDocsCache
+   oxtInternal__Log "Enter", "Cleaning Docs Cache"
    # Clean up old non-versioned docs
    -- OXT-Beyond: LiveCode deleted its old documentation cache in the
    -- "RunRev" folder here. That folder belongs to LiveCode installs, and
    -- OXT-Beyond never wrote to it, so leave it alone.
-   revInternal__Log "Leave", "Cleaning Docs Cache"
+   oxtInternal__Log "Leave", "Cleaning Docs Cache"
    return true
-end revInternal__CleanDocsCache
+end oxtInternal__CleanDocsCache
 
-command revInternal__ConstrainStack pStack
+command oxtInternal__ConstrainStack pStack
    local tStackTitleBarRect
    local tTitleBarHeight, tBorderWidth, tTitleBarBuffer
    local tScreenNo, tWorkingScreenRect
@@ -2469,7 +2472,7 @@ command revInternal__ConstrainStack pStack
       set the right of stack pStack to item 3 of tWorkingScreenRect - tBorderWidth -- allowing for a window border
    end if
    
-end revInternal__ConstrainStack
+end oxtInternal__ConstrainStack
 
 --------------------------------------------------------------------------------
 -- Global Environment Functions - Installation Structure
@@ -2504,11 +2507,11 @@ end revInternal__ConstrainStack
 --     Unsupported/
 --
 
-function revEnvironmentToolsPath
+function oxtEnvironmentToolsPath
    return sToolsPath
-end revEnvironmentToolsPath
+end oxtEnvironmentToolsPath
 
-function revEnvironmentResourcesPath pType
+function oxtEnvironmentResourcesPath pType
    local tFolder
    
    put hookToolsPath("resources", sToolsPath & "/Resources") into tFolder
@@ -2518,23 +2521,23 @@ function revEnvironmentResourcesPath pType
    end if
    
    return tFolder
-end revEnvironmentResourcesPath
+end oxtEnvironmentResourcesPath
 
-function revEnvironmentDocumentationPath
+function oxtEnvironmentDocumentationPath
    return hookToolsPath("documentation", sToolsPath & "/Documentation")
-end revEnvironmentDocumentationPath
+end oxtEnvironmentDocumentationPath
 
-function revEnvironmentToolsetPath
+function oxtEnvironmentToolsetPath
    return hookToolsPath("toolset", sToolsPath & "/Toolset")
-end revEnvironmentToolsetPath
+end oxtEnvironmentToolsetPath
    
-function revEnvironmentEditionProperty pProp, pEdition
+function oxtEnvironmentEditionProperty pProp, pEdition
    if pEdition is empty then
       put the editionType into pEdition
    end if
    
    if pProp is "skin" then
-      return revEnvironmentToolsetPath() & "/resources/" & pEdition & "/ideSkin"
+      return oxtEnvironmentToolsetPath() & "/resources/" & pEdition & "/ideSkin"
    end if
    
    switch pProp
@@ -2574,14 +2577,14 @@ function revEnvironmentEditionProperty pProp, pEdition
    end switch
    
    throw "Unknown edition property"
-end revEnvironmentEditionProperty
+end oxtEnvironmentEditionProperty
    
-function revEnvironmentPluginsPath
+function oxtEnvironmentPluginsPath
    return hookToolsPath("plugins", sToolsPath & "/Plugins")
-end revEnvironmentPluginsPath
+end oxtEnvironmentPluginsPath
 
-function revEnvironmentDevelopmentPluginsPath
-   if not revEnvironmentIsInstalled() then
+function oxtEnvironmentDevelopmentPluginsPath
+   if not oxtEnvironmentIsInstalled() then
       -- check for private repo plugins
       set the itemDelimiter to slash
       local tPath
@@ -2591,18 +2594,18 @@ function revEnvironmentDevelopmentPluginsPath
       end if
    end if
    return empty
-end revEnvironmentDevelopmentPluginsPath
+end oxtEnvironmentDevelopmentPluginsPath
 
-function revEnvironmentExternalsPath
+function oxtEnvironmentExternalsPath
    return hookToolsPath("externals", sToolsPath & "/Externals")
-end revEnvironmentExternalsPath
+end oxtEnvironmentExternalsPath
 
-function revEnvironmentExtensionsPath
-   return line 1 of revEnvironmentExtensionsPaths()
-end revEnvironmentExtensionsPath
+function oxtEnvironmentExtensionsPath
+   return line 1 of oxtEnvironmentExtensionsPaths()
+end oxtEnvironmentExtensionsPath
 
-function revEnvironmentExtensionsPaths
-   if revEnvironmentIsInstalled() then
+function oxtEnvironmentExtensionsPaths
+   if oxtEnvironmentIsInstalled() then
       return hookToolsPath("extensions", sToolsPath & "/Extensions")
    else
       -- OXT-Beyond: run from a clone, the IDE also loads the extensions
@@ -2611,7 +2614,7 @@ function revEnvironmentExtensionsPaths
       -- Extensions folder. Without them the menu bar's osVersion() and
       -- the rest of OXTLiteFunctions were missing (bwmilby, forum
       -- p=27330). The build's folder stays line 1, so the standalone
-      -- builder's revEnvironmentExtensionsPath() is what it was. An
+      -- builder's oxtEnvironmentExtensionsPath() is what it was. An
       -- installed IDE never comes here.
       local tPaths
       put sBinariesPath & slash & "packaged_extensions" into tPaths
@@ -2620,15 +2623,15 @@ function revEnvironmentExtensionsPaths
       end if
       return tPaths
    end if
-end revEnvironmentExtensionsPaths
+end oxtEnvironmentExtensionsPaths
 
-function revEnvironmentRuntimePath
+function oxtEnvironmentRuntimePath
    return hookToolsPath("runtime", sToolsPath & "/Runtime")
-end revEnvironmentRuntimePath
+end oxtEnvironmentRuntimePath
 
-function revEnvironmentUserRuntimePath
+function oxtEnvironmentUserRuntimePath
    return sCustomizationPath & "/Runtime"
-end revEnvironmentUserRuntimePath
+end oxtEnvironmentUserRuntimePath
 
 -- OXT-Beyond: the folder of the runtime packs installed for this
 -- version of the IDE (a standalone runtime must match the IDE's own
@@ -2639,7 +2642,7 @@ end revEnvironmentUserRuntimePath
 -- own, not the user Runtime folder itself, which the Android and Web
 -- builders read before the program's Runtime folder. Empty when the
 -- version cannot be read (a pack of no known version is never used)
-function revEnvironmentUserRuntimePackPath
+function oxtEnvironmentUserRuntimePackPath
    local tFile, tVersion
    if sCustomizationPath is empty then
       return empty
@@ -2662,36 +2665,36 @@ function revEnvironmentUserRuntimePackPath
       return empty
    end if
    return sCustomizationPath & "/Runtime/" & tVersion
-end revEnvironmentUserRuntimePackPath
+end oxtEnvironmentUserRuntimePackPath
 
-function revEnvironmentExtPath
+function oxtEnvironmentExtPath
    return hookToolsPath("ext", sToolsPath & "/Ext")
-end revEnvironmentExtPath
+end oxtEnvironmentExtPath
 
 //EJB for Testing System
-function revOverrideRuntimePath
+function oxtOverrideRuntimePath
    return sOverrideRuntimePath
-end revOverrideRuntimePath
+end oxtOverrideRuntimePath
 
-command revSetOverrideRuntimePath pPath
+command oxtSetOverrideRuntimePath pPath
    put pPath into sOverrideRuntimePath
-end revSetOverrideRuntimePath
+end oxtSetOverrideRuntimePath
 
-command revSetTestEnvironment pValue
+command oxtSetTestEnvironment pValue
    put pValue into sTestEnvironment
-end revSetTestEnvironment
+end oxtSetTestEnvironment
 
-function revTestEnvironment
+function oxtTestEnvironment
    return sTestEnvironment
-end revTestEnvironment
+end oxtTestEnvironment
 
 //
 
-function revEnvironmentCustomizationPath
+function oxtEnvironmentCustomizationPath
    return sCustomizationPath
-end revEnvironmentCustomizationPath
+end oxtEnvironmentCustomizationPath
 
-function revEnvironmentUserResourcesPath pType, pCreate
+function oxtEnvironmentUserResourcesPath pType, pCreate
    local tFolder
    
    put sCustomizationPath & "/Resources" into tFolder
@@ -2700,7 +2703,7 @@ function revEnvironmentUserResourcesPath pType, pCreate
    end if
    
    if pCreate then
-      revInternal__EnsureFolder tFolder
+      oxtInternal__EnsureFolder tFolder
    end if
    
    if there is no folder tFolder then
@@ -2708,62 +2711,62 @@ function revEnvironmentUserResourcesPath pType, pCreate
    end if
    
    return tFolder
-end revEnvironmentUserResourcesPath
+end oxtEnvironmentUserResourcesPath
 
-function revEnvironmentUserToolsetPath
+function oxtEnvironmentUserToolsetPath
    return sCustomizationPath & "/Toolset"
-end revEnvironmentUserToolsetPath
+end oxtEnvironmentUserToolsetPath
 
-function revEnvironmentUserPluginsPath
+function oxtEnvironmentUserPluginsPath
    return sCustomizationPath & "/Plugins"
-end revEnvironmentUserPluginsPath
+end oxtEnvironmentUserPluginsPath
 
-function revEnvironmentUserExternalsPath
+function oxtEnvironmentUserExternalsPath
    return sCustomizationPath & "/Externals"
-end revEnvironmentUserExternalsPath
+end oxtEnvironmentUserExternalsPath
 
-function revEnvironmentUserExtensionsPath
+function oxtEnvironmentUserExtensionsPath
    return sCustomizationPath & "/Extensions"
-end revEnvironmentUserExtensionsPath
+end oxtEnvironmentUserExtensionsPath
 
-function revEnvironmentUserPreferencesPath
+function oxtEnvironmentUserPreferencesPath
    return sPreferencesPath
-end revEnvironmentUserPreferencesPath
+end oxtEnvironmentUserPreferencesPath
 
-function revEnvironmentUserCachePath
+function oxtEnvironmentUserCachePath
    return sCachePath
-end revEnvironmentUserCachePath
+end oxtEnvironmentUserCachePath
 
-function revEnvironmentUserDocsPath
+function oxtEnvironmentUserDocsPath
    return sUserDocsPath
-end revEnvironmentUserDocsPath
+end oxtEnvironmentUserDocsPath
 
-function revEnvironmentIsUpdateable
+function oxtEnvironmentIsUpdateable
    return true
-end revEnvironmentIsUpdateable
+end oxtEnvironmentIsUpdateable
 
-function revEnvironmentIsMultiVersion
+function oxtEnvironmentIsMultiVersion
    return false
-end revEnvironmentIsMultiVersion
+end oxtEnvironmentIsMultiVersion
 
-function revEnvironmentIsPortable
+function oxtEnvironmentIsPortable
    return false
-end revEnvironmentIsPortable
+end oxtEnvironmentIsPortable
 
 -- MW-2013-06-13: [[ CloneAndRun ]] Returns true if this is an installed IDE (as opposed
 --   to being run from a repo build).
-function revEnvironmentIsInstalled
+function oxtEnvironmentIsInstalled
    return sBinariesPath is empty
-end revEnvironmentIsInstalled
+end oxtEnvironmentIsInstalled
 
 -- MW-2013-06-13: [[ CloneAndRun ]] Returns the path to the binaries for a repo build.
-function revEnvironmentBinariesPath
+function oxtEnvironmentBinariesPath
    return sBinariesPath
-end revEnvironmentBinariesPath
+end oxtEnvironmentBinariesPath
 
 // SN-2015-05-15: [[ DeployAllPlatforms ]] Allow the deployment to happen for any
 //  platform, from any repository platform
-function revEnvironmentNonNativeBinariesPath pPlatform, pSDK
+function oxtEnvironmentNonNativeBinariesPath pPlatform, pSDK
    local tNonNativeBinariesPath
    put sRepositoryPath into tNonNativeBinariesPath
    
@@ -2827,38 +2830,38 @@ function revEnvironmentNonNativeBinariesPath pPlatform, pSDK
    end switch
    
    return tNonNativeBinariesPath
-end revEnvironmentNonNativeBinariesPath
+end oxtEnvironmentNonNativeBinariesPath
 
 -- MW-2013-06-13: [[ CloneAndRun ]] Returns the path to the repo.
-function revEnvironmentRepositoryPath
+function oxtEnvironmentRepositoryPath
    return sRepositoryPath
-end revEnvironmentRepositoryPath
+end oxtEnvironmentRepositoryPath
 
 -- Deprecated Path Functions
 
-function revEnvironmentPreferencePath
-   return revEnvironmentUserPreferencesPath()
-end revEnvironmentPreferencePath
+function oxtEnvironmentPreferencePath
+   return oxtEnvironmentUserPreferencesPath()
+end oxtEnvironmentPreferencePath
 
-function revEnvironmentPreferencesPath
-   return revEnvironmentUserPreferencesPath()
-end revEnvironmentPreferencesPath
+function oxtEnvironmentPreferencesPath
+   return oxtEnvironmentUserPreferencesPath()
+end oxtEnvironmentPreferencesPath
 
-function revEnvironmentCachePath
+function oxtEnvironmentCachePath
    throw "Component has attempted to use a non-existant environment path function: revEnvironmentCachePath"
-end revEnvironmentCachePath
+end oxtEnvironmentCachePath
 
-function revEnvironmentSupportPath
+function oxtEnvironmentSupportPath
    throw "Component has attempted to use a non-existant environment path function: revEnvironmentSupportPath"
-end revEnvironmentSupportPath 
+end oxtEnvironmentSupportPath 
 
-function revEnvironmentInstallationPath
+function oxtEnvironmentInstallationPath
    throw "Component has attempted to use a non-existant environment path function: revEnvironmentInstallationPath"
-end revEnvironmentInstallationPath
+end oxtEnvironmentInstallationPath
 
-function revEnvironmentDistributionPath
+function oxtEnvironmentDistributionPath
    throw "Component has attempted to use a non-existant environment path function: revEnvironmentDistributionPath"
-end revEnvironmentDistributionPath
+end oxtEnvironmentDistributionPath
 
 private function hookToolsPath pPath, pDefault
    dispatch function "revHookGetToolsPath" to me with pPath
@@ -2870,7 +2873,7 @@ end hookToolsPath
 
 
 -- Works out the source repository path for the engine (if any)
-private function revEnvironmentGuessRepositoryPath pEnginePath
+private function oxtEnvironmentGuessRepositoryPath pEnginePath
    -- Build and package directories
    local tPlatform
    local tProcessor
@@ -2926,7 +2929,7 @@ private function revEnvironmentGuessRepositoryPath pEnginePath
    end if
    
    return tRepositoryPath
-end revEnvironmentGuessRepositoryPath
+end oxtEnvironmentGuessRepositoryPath
 
 --------------------------------------------------------------------------------
 -- Global Environment Functions - General Support
@@ -2936,11 +2939,11 @@ end revEnvironmentGuessRepositoryPath
 -- engine (the development engine built for the web, whose platform is
 -- "HTML5"); never on the desktop. Everything the IDE does differently
 -- on the web asks this.
-function revEnvironmentIsWeb
+function oxtEnvironmentIsWeb
    return the platform is "HTML5"
-end revEnvironmentIsWeb
+end oxtEnvironmentIsWeb
 
-function revEnvironmentPlatform
+function oxtEnvironmentPlatform
    local tPlatform
 
    switch the platform
@@ -2964,9 +2967,9 @@ function revEnvironmentPlatform
    end switch
    
    return tPlatform
-end revEnvironmentPlatform
+end oxtEnvironmentPlatform
    
-on revToggleScreenSharedMemory
+on oxtToggleScreenSharedMemory
    if the platform contains "linux" then
       if the cScrnSharedMem of stack "revPreferences" is true then
          set the screenSharedMemory to true
@@ -2974,10 +2977,10 @@ on revToggleScreenSharedMemory
          set the screenSharedMemory to false
       end if
    end if
-end revToggleScreenSharedMemory
+end oxtToggleScreenSharedMemory
 
 
-on revUpdBrowseCursors
+on oxtUpdBrowseCursors
    try
    -- changes the default cursor as selected in prefs (tperry 27-4-24)
    if the cBrowseIconIsArrow of stack "revPreferences" is empty then set the cBrowseIconIsArrow of stack "revPreferences" to false
@@ -2990,4 +2993,4 @@ on revUpdBrowseCursors
    end if
 catch e
    end try
-end revUpdBrowseCursors
+end oxtUpdBrowseCursors

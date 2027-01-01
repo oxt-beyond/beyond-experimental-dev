@@ -902,6 +902,9 @@ static bool __OXTDataExpandAt(OXTDataRef r_data, uindex_t p_at, uindex_t p_count
 	// if we fit, we can fast-track.
 	if (t_capacity != 0 && r_data->byte_count + p_count <= t_capacity)
 	{
+		// (a capacity is that of a block)
+		OXTAssert(r_data->bytes != nil);
+
 		// Shift up the bytes above
 		OXTMemoryMove(r_data->bytes + p_at + p_count,r_data->bytes + p_at, r_data->byte_count - p_at);
         

@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidjava.h"
 #include "mblandroidcontrol.h"
 #include "mblandroidutil.h"
+#include "mblnames.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 

@@ -4,7 +4,7 @@ ChicagoFLF.ttf
 A look-alike of Chicago, the Macintosh system font that HyperCard stacks
 name most often. File > Import Stack shows the text of an imported
 HyperCard stack that is set in Chicago in this font instead
-(revHyperCardMacFonts in ide/Toolset/libraries/revhypercardscriptlibrary.livecodescript),
+(oxtHyperCardMacFonts in ide/Toolset/libraries/revhypercardscriptlibrary.livecodescript),
 and only a stack imported that way loads it: the IDE does not load the
 fonts of this folder at startup, as it does those of the folder above.
 

@@ -1,0 +1,80 @@
+Name: oxtXMLPreviousSibling
+
+Synonyms: revXMLPreviousSibling
+
+Type: function
+
+Syntax: oxtXMLPreviousSibling(<treeID>, <siblingNode>, [incText])
+
+Summary:
+<return|Returns> the path to a child node's previous sibling node.
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLPreviousSibling(22,"/City/Publisher")
+
+Example:
+put oxtXMLPreviousSibling(myDoc,thisNode) into thisNode
+
+Parameters:
+treeID:
+The number returned by the <oxtXMLCreateTree> or <oxtXMLCreateTreeFromFile>
+function when you created the <XML tree>.
+
+siblingNode:
+The path to the node where you want to start.
+
+Returns:
+The <oxtXMLPreviousSibling> <function> returns a string consisting of
+the path to the previous node with the same parent as the <siblingNode>.
+If there is no previous sibling node, the <oxtXMLPreviousSibling>
+<function> returns empty.
+
+Description:
+Use the <oxtXMLPreviousSibling> <function> to back up through the list
+of <nodes> on the current level.
+
+If the <oxtXMLPreviousSibling> <function> encounters an error, it
+<return|returns> an error message starting with "xmlerr".
+
+>*Note:* If the incText form is specified and is true the function will
+> return text nodes in processing. Text nodes can be accessed using the
+> oxtXMLNodeContents function with the extended path format where text
+> only nodes are numerically indexed eg summary/command/[1] is the first
+> text node of the summary/command node.
+
+>*Important:* The incText form is experimental.
+
+>*Important:*  The <oxtXMLPreviousSibling> <function> is part of the 
+> <XML library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLPreviousSibling> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: function (control structure), oxtXMLRootNode (function),
+oxtXMLFirstChild (function), oxtXMLCreateTree (function),
+oxtXMLCreateTreeFromFile (function), OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary), return (glossary),
+standalone application (glossary), XML library (library),
+nodes (property)
+
+Tags: text processing
+

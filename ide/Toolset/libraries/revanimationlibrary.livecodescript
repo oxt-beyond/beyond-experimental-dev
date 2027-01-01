@@ -1,4 +1,10 @@
 ﻿script "revanimationlibrary"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
+-- The names the handlers of this library had before go on working
+alias "rev*" for "oxt*"
 
 on extensionInitialize
    if the target is me then
@@ -15,14 +21,14 @@ end extensionFinalize
 --------Animation Library--------
 local lOverRide
 
-on revGoToFramePaused pWhichAnimation, pWhich
+on oxtGoToFramePaused pWhichAnimation, pWhich
    global gREVCurrentAnimation
    lock messages
    
    local tName
    if pWhichAnimation is not empty then put pWhichAnimation into tName
    else put gREVCurrentAnimation into tName
-   if tName is empty then revAnimationError "no name"
+   if tName is empty then oxtAnimationError "no name"
    if pWhich is not a number and pWhich is not empty then
       --look it up to see if you can find the frame
       
@@ -31,10 +37,10 @@ on revGoToFramePaused pWhichAnimation, pWhich
       
       local tLineNo
       put lineOffset(comma&pWhich&cr,tKeyFrames) into tLineNo
-      if tLineNo is 0 then revAnimationError "frame named" && pWhich && "not listed"
+      if tLineNo is 0 then oxtAnimationError "frame named" && pWhich && "not listed"
       put item 1 of line tLineNo of tKeyFrames into pWhich
    end if
-   if pWhich > the cREVAnimation[tName,"calculatedTotal"] of this cd then revAnimationError "frame" && pWhich && "not found"
+   if pWhich > the cREVAnimation[tName,"calculatedTotal"] of this cd then oxtAnimationError "frame" && pWhich && "not found"
    
    local tFrameNo
    if "cached" is in the cREVAnimation[tName,"status"] of this cd then 
@@ -42,7 +48,7 @@ on revGoToFramePaused pWhichAnimation, pWhich
       --insert cached frame lookup code here
       --*
       
-      exit revGoToFramePaused
+      exit oxtGoToFramePaused
    end if
    local tPrevStatus
    if lOverRide is not true then
@@ -184,12 +190,12 @@ on revGoToFramePaused pWhichAnimation, pWhich
       end if
    end repeat
    if lOverride is not true then
-      revUpdateAnimationPalette tFrameNo
+      oxtUpdateAnimationPalette tFrameNo
    end if
    unlock messages
-end revGoToFramePaused
+end oxtGoToFramePaused
 
-on revUpdateAnimationPalette pWhichframe
+on oxtUpdateAnimationPalette pWhichframe
    if there is a stack "revAnimation" and the mode of stack "revAnimation" is not 0 then
       local tFrameNo
       put pWhichFrame into tFrameNo
@@ -224,9 +230,9 @@ on revUpdateAnimationPalette pWhichframe
       if "revCheckPalette" is not in the pendingMessages then send "revCheckPalette" to cd 1 of stack "revAnimation" in 250 milliseconds
       send "revStartTracking" to fld "timeline" of stack "revAnimation" --don't add keyframe
    end if
-end revUpdateAnimationPalette
+end oxtUpdateAnimationPalette
 
-on revPlayAnimation pWhichAnimation, pStart, pEnd
+on oxtPlayAnimation pWhichAnimation, pStart, pEnd
    lock messages
    if the lockScreen then unlock screen
    
@@ -237,14 +243,14 @@ on revPlayAnimation pWhichAnimation, pStart, pEnd
       
       local tLineNo
       put lineOffset(comma&pStart&cr,tKeyFrames) into tLineNo
-      if tLineNo is 0 then revAnimationError "frame named" && pStart && "not listed"
+      if tLineNo is 0 then oxtAnimationError "frame named" && pStart && "not listed"
       put item 1 of line tLineNo of tKeyFrames into pStart
    end if
    if pEnd is not a number and pEnd is not empty then
       --look it up to see if you can find the frame
       put the cREVAnimation[pWhichAnimation,"frameNames"] of this cd & cr into tKeyFrames
       put lineOffset(comma&pEnd&cr,tKeyFrames) into tLineNo
-      if tLineNo is 0 then revAnimationError "frame named" && pEnd && "not listed"
+      if tLineNo is 0 then oxtAnimationError "frame named" && pEnd && "not listed"
       put item 1 of line tLineNo of tKeyFrames into pEnd
    end if
    if pStart is empty then put 1 into pStart
@@ -272,10 +278,10 @@ on revPlayAnimation pWhichAnimation, pStart, pEnd
    if pStart <= pEnd then
       repeat with i = tCurrent to tTotal
          if i is tTotal then put false into lOverRide
-         revGoToFramePaused pWhichAnimation,i
+         oxtGoToFramePaused pWhichAnimation,i
          if the cREVAnimation[pWhichAnimation,status] of this cd is "paused" then 
             put false into lOverride
-            revUpdateAnimationPalette i
+            oxtUpdateAnimationPalette i
             exit repeat
          end if
          add 1 to tIncrement
@@ -286,10 +292,10 @@ on revPlayAnimation pWhichAnimation, pStart, pEnd
    else
       repeat with i = tCurrent down to tTotal
          if i is tTotal then put false into lOverRide
-         revGoToFramePaused pWhichAnimation,i
+         oxtGoToFramePaused pWhichAnimation,i
          if the cREVAnimation[pWhichAnimation,status] of this cd is "paused" then
             put false into lOverride        
-            revUpdateAnimationPalette i
+            oxtUpdateAnimationPalette i
             exit repeat
          end if
          add 1 to tIncrement
@@ -299,17 +305,17 @@ on revPlayAnimation pWhichAnimation, pStart, pEnd
       end repeat
    end if
    unlock messages
-end revPlayAnimation
+end oxtPlayAnimation
 
-on revStopAnimation pWhichAnimation
+on oxtStopAnimation pWhichAnimation
   set the cREVAnimation[pWhichAnimation,status] of this cd to "paused"
-end revStopAnimation
+end oxtStopAnimation
 
 --on revPreLoadAnimation pWhichAnimation
 --  global gREVCurrentAnimation
 --  if pWhichAnimation is not empty then put pWhichAnimation into tName
 --  else put gREVCurrentAnimation into tName
---  if tName is empty then revAnimationError "no name"
+--  if tName is empty then oxtAnimationError "no name"
 --  if "cached" is in the cREVAnimation[tName,status] of this cd then
     --its already cached, exit
 --    exit revPreLoadAnimation
@@ -322,12 +328,12 @@ end revStopAnimation
 --  
 --end revPreLoadAnimation
 
-on revAnimationError pWhich
+on oxtAnimationError pWhich
    if "frame" is in pWhich and "not found" is in pWhich and there is a stack "revAnimation" and the mode of stack "revAnimation" is not 0 then
       local tFrameNo
       global gREVCurrentAnimation
       put the cREVAnimation[gREVCurrentAnimation,"calculatedTotal"] of this cd into tFrameNo
-      revGoToFramePaused the cCurrentAnimation of this cd of stack "revAnimation",tFrameNo
+      oxtGoToFramePaused the cCurrentAnimation of this cd of stack "revAnimation",tFrameNo
       put word 2 of pWhich into tFrameNo
       put tFrameNo into fld "current frame" of stack "revAnimation"
       lock screen
@@ -344,4 +350,4 @@ on revAnimationError pWhich
       -- put "Animation error" && pWhich
       exit to top
    end if
-end revAnimationError
+end oxtAnimationError

@@ -263,10 +263,13 @@ def engine_analysis(root, links=None, links_commit=''):
                        subsystems=sorted(set(engine_subsys(u) for u in users))))
     gl.sort(key=lambda x: (-x['files'], x['name']))
     # engine messages (OXTM_*) and which sources send each
-    msgs = re.findall(r'\{\s*"([^"]+)"\s*,\s*&(OXTM_\w+)\s*\}', texts.get('oxtstring.cpp', ''))
+    # (mblnames.cpp names those of a phone)
+    named_in = ('oxtstring.cpp', 'mblnames.cpp')
+    msgs = [m for f in named_in
+            for m in re.findall(r'\{\s*"([^"]+)"\s*,\s*&(OXTM_\w+)\s*\}', texts.get(f, ''))]
     messages = []
     for text, sym in msgs:
-        users = [f for f in sources if f != 'oxtstring.cpp' and sym in tokens[f]]
+        users = [f for f in sources if f not in named_in and sym in tokens[f]]
         messages.append(dict(name=text, symbol=sym, senders=len(users),
                              sender_files=users[:12]))
     # development-mode-only properties (the IDE relies on them)
@@ -360,7 +363,7 @@ def export_scripts(dumps, binaries, out):
 
 
 def boot_order(root):
-    """The library load order in home.livecodescript (revInternal__InitialiseLibraries)."""
+    """The library load order in home.livecodescript (oxtInternal__InitialiseLibraries)."""
     t = open(os.path.join(root, 'ide/Toolset/home.livecodescript'), encoding='utf-8', errors='replace').read()
     load = re.findall(r'put\s+(?:return\s*&\s*)?"([^"]+)"\s+(?:into|after)\s+tLoadList', t)
     back = re.findall(r'put\s+(?:return\s*&\s*)?"([^"]+)"\s+(?:into|after)\s+tBackList', t)
@@ -830,9 +833,9 @@ def main():
     # hand-known edges that no scanner sees (each with its evidence)
     KNOWN = [
         ('engine', 'ide-boot', 'boot', 'The development engine has a start-up stack built in, whose script opens home.livecodescript (engine/src/environment/stackbehavior.livecodescript, made part of the engine by mode_development_startup.cpp and, on the web, em-development-startup.cpp).'),
-        ('ide-boot', 'ide-lib', 'boot', 'home loads every library in a fixed order (revInternal__InitialiseLibraries).'),
+        ('ide-boot', 'ide-lib', 'boot', 'home loads every library in a fixed order (oxtInternal__InitialiseLibraries).'),
         ('ide-lib', 'engine', 'boundary', 'The IDE reads development-only engine properties (revAvailableHandlers, ideOverride, ...) and handles engine messages in its front/back scripts.'),
-        ('ide-lib', 'docs', 'build', 'The dictionary is built from docs/ at start-up (revInternal__BuildDictionary, revdocsparser).'),
+        ('ide-lib', 'docs', 'build', 'The dictionary is built from docs/ at start-up (oxtInternal__BuildDictionary, revdocsparser).'),
         ('packaging', 'ide-palette', 'patch', 'tools/oxt/ide-stack-patch.sh applies tools/oxt/ide-stack-patches/* to binary stacks; CI checks every patch is applied.'),
         ('packaging', 'suite', 'pin', 'tools/oxt/xtalk_extensions.py fetches and builds the pinned suite extensions.'),
         ('web', 'engine', 'build', 'The web IDE runs the Emscripten build of the engine (engine/src/em-*, tools/ci/build-web-ide.sh).'),

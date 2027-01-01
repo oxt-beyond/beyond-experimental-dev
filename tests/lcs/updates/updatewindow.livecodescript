@@ -52,10 +52,10 @@ on TestSetup
          "if pUrl ends with `/latest` then return the cLatest of me" & return & \
          "return the cList of me" & return & "end testUpdateWindowAnswer" & return & \
          "function oxtComponentsIsCore" & return & "return the cCore of me" & return & "end oxtComponentsIsCore" & return & \
-         "function revIDEKitDialog pSpec, @rChoice" & return & \
+         "function oxtIDEKitDialog pSpec, @rChoice" & return & \
          "set the cAsked of me to pSpec" & return & \
          "put `Later` into rChoice" & return & \
-         "return true" & return & "end revIDEKitDialog" & return into tStub
+         "return true" & return & "end oxtIDEKitDialog" & return into tStub
    replace "`" with quote in tStub
    if there is a stack kStub then
       delete stack kStub

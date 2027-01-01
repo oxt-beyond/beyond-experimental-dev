@@ -1,0 +1,53 @@
+/*
+Copyright (C) 2027 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- A widget that _widget_parent.lcb places inside itself. It remembers what it hears.
+
+widget com.livecode.lcs_tests.core.engine_lcb.widget_child
+
+use com.livecode.widget
+use com.livecode.engine
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond contributors"
+metadata title is "Widget Inside Another (tests)"
+
+property heard get mHeard set mHeard
+
+private variable mHeard as String
+
+public handler OnCreate()
+	put "" into mHeard
+end handler
+
+public handler OnOpen()
+	put "open;" after mHeard
+end handler
+
+public handler OnClose()
+	put "close;" after mHeard
+end handler
+
+public handler OnStartEditing()
+	put "start editing;" after mHeard
+end handler
+
+public handler OnStopEditing()
+	put "stop editing;" after mHeard
+end handler
+
+end widget

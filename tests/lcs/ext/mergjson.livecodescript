@@ -207,6 +207,34 @@ on TestEncodeUnicode
    TestAssert "it decodes", tB["k"] is tA["k"]
 end TestEncodeUnicode
 
+private function _DecodeInto pJson, pName
+   local tKeys
+   try
+      put "keys:" & mergJSONDecode(pJson, pName) into tKeys
+   catch tError
+      return item 4 of line 1 of tError
+   end try
+   return tKeys
+end _DecodeInto
+
+on TestDecodeIntoNoVariable
+   -- The second parameter names the variable that gets the result. What can't
+   -- be one is refused with the same words as ever. (An object is not: its
+   -- result is lost, and the function gives the names it would have given)
+   repeat for each item tName in ",1,a b,x[1]"
+      TestAssert "an empty array into" && quote & tName & quote, \
+            _DecodeInto("[]", tName) is "Could not write variable"
+      TestAssert "an empty object into" && quote & tName & quote, \
+            _DecodeInto("{}", tName) is "Could not write variable"
+      TestAssert "a number into" && quote & tName & quote, \
+            _DecodeInto("12", tName) is "Could not write variable"
+      TestAssert "an array into" && quote & tName & quote, \
+            _DecodeInto("[1,[2]]", tName) is "could not set array"
+      TestAssert "an object into" && quote & tName & quote, \
+            _DecodeInto(q("{'a':1,'b':[2]}"), tName) is ("keys:b" & return)
+   end repeat
+end TestDecodeIntoNoVariable
+
 on TestRoundTrip
    local tA, tB, tKeysA, tKeysB
    put "a" into tA["list"][1]

@@ -13,12 +13,12 @@ with:
 |   -- OXT-Beyond: opt back into paired system themes without losing the|
 |   -- distinction between the default and an explicit white background.|
 |   if pItemName is "Follow System Appearance" then|
-|      revIDESetPreference "cScriptEditor,colorization,scheme", "default"|
-|      revIDESetPreference "cScriptEditor,colorization,schemedark", empty|
+|      oxtIDESetPreference "cScriptEditor,colorization,scheme", "default"|
+|      oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty|
 |      -- Empty is readable by rc.6.7 and older builds on downgrade.|
-|      revIDESetPreference "cScriptEditor,editor,backgroundcolor", empty|
-|      revIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", empty|
-|      if revIDEAppearanceIsDark() then|
+|      oxtIDESetPreference "cScriptEditor,editor,backgroundcolor", empty|
+|      oxtIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", empty|
+|      if oxtIDEAppearanceIsDark() then|
 |         put "30,30,30" into tCustColor|
 |      else|
 |         put "255,255,255" into tCustColor|

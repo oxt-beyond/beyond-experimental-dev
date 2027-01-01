@@ -406,14 +406,7 @@ void OXTPlayer::GetDuration(OXTExecContext& ctxt, double& r_duration)
 // PM-2014-11-03: [[ Bug 13920 ]] Make sure we support loadedTime property
 void OXTPlayer::GetLoadedTime(OXTExecContext& ctxt, double& r_loaded_time)
 {
-#ifdef FEATURE_PLATFORM_PLAYER
 	r_loaded_time = getmovieloadedtime();
-#elif defined(__EMSCRIPTEN__)
-	// OXT-Beyond: how much of the movie the page has loaded
-	r_loaded_time = web_getloadedtime();
-#else
-    r_loaded_time = 0;
-#endif
 }
 
 void OXTPlayer::GetLooping(OXTExecContext& ctxt, bool& r_setting)
@@ -755,18 +748,11 @@ void OXTPlayer::SetBorderWidth(OXTExecContext& ctxt, uinteger_t width)
 
 void OXTPlayer::SetVisible(OXTExecContext& ctxt, uinteger_t part, bool setting)
 {
-#if !defined(FEATURE_PLATFORM_PLAYER) && !defined(__EMSCRIPTEN__)
     uint4 oldflags = flags;
-#endif
 	OXTControl::SetVisible(ctxt, part, setting);
     
-    // PM-2015-07-01: [[ Bug 15191 ]] Keep the LC 6.7 behaviour in non-platform player, to make the video layer to hide 
-    // OXT-Beyond: the web engine's player hides its video element as the
-    // Mac and Windows players hide theirs, and plays on
-#if !defined(FEATURE_PLATFORM_PLAYER) && !defined(__EMSCRIPTEN__)
     if (flags != oldflags && !(flags & F_VISIBLE))
-        playstop();
-#endif
+        washidden();
     
     // SN-2014-07-03: [[ PlatformPlayer ]]
     // P_VISIBLE getter refactored to the OXTPlayer implementations

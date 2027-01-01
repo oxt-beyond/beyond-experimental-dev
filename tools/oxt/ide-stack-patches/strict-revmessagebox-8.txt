@@ -9,11 +9,11 @@ file: Toolset/palettes/message box/revmessagebox.8.rev
 object: stack
 replace:
 |on ensureMBcorrect|
-|   put revIDEPaletteToStackName("Message Box") into tStackName|
+|   put oxtIDEPaletteToStackName("Message Box") into tStackName|
 with:
 |on ensureMBcorrect|
 |   local tStackName|
-|   put revIDEPaletteToStackName("Message Box") into tStackName|
+|   put oxtIDEPaletteToStackName("Message Box") into tStackName|
 replace:
 |on openstack|
 |   send tWDTroubleshooting to this stack in 1 milliseconds|
@@ -29,10 +29,10 @@ with:
 |   exit tUpdMBTheme -- don't use this now|
 object: field id 2532 of card id 2525
 replace:
-|on revSetDiscreteProperty|
+|on oxtSetDiscreteProperty|
 |   if the cREVFieldStyle of this card is "List" then|
 with:
-|on revSetDiscreteProperty|
+|on oxtSetDiscreteProperty|
 |   local tSelected, tProperty|
 |   if the cREVFieldStyle of this card is "List" then|
 replace:
@@ -44,10 +44,10 @@ with:
 |   put line (the hilitedLine of field "type") of field "type" into tSelected|
 object: field id 2700 of card id 2526
 replace:
-|command revFilter|
+|command oxtFilter|
 |   local tSelectedLine, tTect|
 with:
-|command revFilter|
+|command oxtFilter|
 |   local tText|
 |   local tSelectedLine, tTect|
 object: card id 9525

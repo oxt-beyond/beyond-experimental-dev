@@ -1113,6 +1113,14 @@ OXTDragAction OXTUIDC::dodragdrop(Window w, OXTDragActionSet p_allowed_actions, 
 	return DRAG_ACTION_NONE;
 }
 
+void OXTUIDC::queuedmousedown(void)
+{
+}
+
+void OXTUIDC::queuedmousemove(bool p_menu_is_open)
+{
+}
+
 //
 
 OXTScriptEnvironment *OXTUIDC::createscriptenvironment(OXTStringRef p_language)
@@ -1202,6 +1210,16 @@ void OXTUIDC::getsystemappearance(OXTSystemAppearance &r_appearance)
 bool OXTUIDC::forcelightappearance(bool p_force)
 {
 	return false;
+}
+
+bool OXTUIDC::haswhitearrowsondark(void)
+{
+	return false;
+}
+
+bool OXTUIDC::canrotateimages(void)
+{
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

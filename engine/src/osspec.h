@@ -111,6 +111,9 @@ extern Boolean OXTS_exists(OXTStringRef p_path, bool p_is_file);
 // Runs a command, and gives what it wrote and its exit code. OXTS_runcmd leaves the code in the result.
 extern bool OXTS_shell(OXTStringRef p_command, OXTStringRef& r_output, int& r_exit_code);
 extern IO_stat OXTS_runcmd(OXTStringRef p_command, OXTStringRef& r_output);
+// The bytes that a command wrote, as the text that shell() gives: native chars, with the line
+// endings made line feeds on Windows and on a server
+extern bool OXTS_shelltext(const void *p_bytes, size_t p_length, OXTStringRef& r_text);
 extern Boolean OXTS_chmod(OXTStringRef path, uint2 mask);
 extern int4 OXTS_getumask();
 extern void OXTS_setumask(uint2 newmask);

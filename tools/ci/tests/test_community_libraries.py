@@ -16,7 +16,7 @@
 
 """The script libraries of the Community Stacks' gallery in the IDE: the
 window's Libraries (ide/Toolset/palettes/community/revcommunitystacks.livecodescript)
-and its Install (revIDECommunityLibraryInstall). A library has no box
+and its Install (oxtIDECommunityLibraryInstall). A library has no box
 around it once it is installed, so what the source can show without an
 engine is held here:
 
@@ -62,13 +62,13 @@ class Window(unittest.TestCase):
         self.code = code(self.text)
 
     def test_the_list_is_checked_before_it_is_read(self):
-        load = code(handler(self.text, 'revCommunityLibrariesLoad'))
+        load = code(handler(self.text, 'oxtCommunityLibrariesLoad'))
         sig = load.index('csFetch(tSite, "libraries.sig"')
-        check = load.index('put revCommunityStacksVerify(tList, tSignature, pPublicKey) into tProblem')
-        parse = load.index('return revCommunityLibrariesParse(tList)')
+        check = load.index('put oxtCommunityStacksVerify(tList, tSignature, pPublicKey) into tProblem')
+        parse = load.index('return oxtCommunityLibrariesParse(tList)')
         self.assertLess(sig, check)
         self.assertLess(check, parse)
-        self.assertEqual(load.count('revCommunityLibrariesParse('), 1)
+        self.assertEqual(load.count('oxtCommunityLibrariesParse('), 1)
         # every way out before the parse is a problem, or no list at all
         before = load[:parse]
         self.assertEqual(before.count('return tOut'), before.count('into tOut["problem"]') + 1)
@@ -103,7 +103,7 @@ class Window(unittest.TestCase):
         self.assertIn('tEntry["files"][1]["path"] is not "manifest.xml"', clean)
 
     def test_the_package_is_the_listed_bytes(self):
-        get = code(handler(self.text, 'revCommunityLibrariesGet'))
+        get = code(handler(self.text, 'oxtCommunityLibrariesGet'))
         whole = get.index('csSha256(tPackage) is not pEntry["sha256"]')
         kept = get.index('put tPackage into url ("binfile:" & tFile)')
         each = get.index('csSha256(tData) is not pEntry["files"][tIndex]["sha256"]')
@@ -113,7 +113,7 @@ class Window(unittest.TestCase):
         self.assertLess(each, manifest)
         self.assertIn('delete file tFile', get)
         # it fetches; it never installs
-        self.assertNotIn('revIDEExtensionInstall', get)
+        self.assertNotIn('oxtIDEExtensionInstall', get)
         self.assertIn('pEntry["kind"] is not "library"', get)
 
     def test_the_window_opens_nothing_but_the_gallerys_pages(self):
@@ -137,8 +137,8 @@ class Window(unittest.TestCase):
 
     def test_install_goes_through_the_ide(self):
         install = code(handler(self.text, 'csInstall'))
-        self.assertIn('revIDECommunityLibraryInstall sStacks[sPage], sSite', install)
-        self.assertNotIn('revIDEExtensionInstall', self.code)
+        self.assertIn('oxtIDECommunityLibraryInstall sStacks[sPage], sSite', install)
+        self.assertNotIn('oxtIDEExtensionInstall', self.code)
 
 
 class Install(unittest.TestCase):
@@ -146,12 +146,12 @@ class Install(unittest.TestCase):
         self.text = read(LIBRARY)
 
     def test_it_asks_first_and_says_there_is_no_box(self):
-        install = code(handler(self.text, 'revIDECommunityLibraryInstall'))
+        install = code(handler(self.text, 'oxtIDECommunityLibraryInstall'))
         ask = install.index('put "Install this library?" into tSpec["heading"]')
         agreed = install.index('if tChoice is not "Install" then\n      return empty')
-        fetch = install.index('dispatch "revCommunityLibrariesGet" to stack tFile with pEntry, pFolder, pSite')
+        fetch = install.index('dispatch "oxtCommunityLibrariesGet" to stack tFile with pEntry, pFolder, pSite')
         checked = install.index('if tResult begins with "error:" then')
-        installed = install.index('revIDEExtensionInstall tResult')
+        installed = install.index('oxtIDEExtensionInstall tResult')
         self.assertLess(ask, agreed)
         self.assertLess(agreed, fetch)
         self.assertLess(fetch, checked)
@@ -163,13 +163,13 @@ class Install(unittest.TestCase):
         # the package is not kept once it is installed, and the result is
         # what the Extension Manager reports, not what was hoped
         self.assertIn('delete file tResult', install)
-        self.assertIn('put revIDEExtensionProperty(pEntry["name"], "status") into tStatus', install)
+        self.assertIn('put oxtIDEExtensionProperty(pEntry["name"], "status") into tStatus', install)
         self.assertIn('if tStatus is not "installed" or tVersion is not pEntry["version"] then', install)
-        self.assertIn('if revEnvironmentIsWeb() or pEntry is not an array then\n      return empty', install)
+        self.assertIn('if oxtEnvironmentIsWeb() or pEntry is not an array then\n      return empty', install)
 
     def test_the_action_takes_the_libraries(self):
-        action = code(handler(self.text, 'revIDEActionCommunityStacks'))
-        self.assertIn('dispatch "revCommunityStacksShow" to stack tFile with pSite, pPublicKey, pMode', action)
+        action = code(handler(self.text, 'oxtIDEActionCommunityStacks'))
+        self.assertIn('dispatch "oxtCommunityStacksShow" to stack tFile with pSite, pPublicKey, pMode', action)
 
 
 class TheTour(unittest.TestCase):

@@ -291,3 +291,57 @@ on TestTermWhileQuittingEndsQuietly
          tResult["others"] is empty
    TestAssert "and that process once, as the engine quit", tResult["kills"] is 1
 end TestTermWhileQuittingEndsQuietly
+
+-- Builds signal_at_start.c into a library in the temporary folder: its path,
+-- or empty when there is no C compiler to build it with.
+private function _BuildSignalAtStart
+   local tSource, tLibrary, tOutput
+   put TestGetInputFile("crash-exit/signal_at_start.c") into tSource
+   put specialFolderPath("temporary") & "/oxt-signal-at-start-" & \
+         the processID & ".so" into tLibrary
+   if shell("command -v cc") is empty then
+      return empty
+   end if
+   put shell(format("cc -shared -fPIC -o \"%s\" \"%s\" -ldl", tLibrary, tSource)) into tOutput
+   if the result is not empty or there is not a file tLibrary then
+      TestDiagnostic "cc could not build signal_at_start.c:" && tOutput
+      return empty
+   end if
+   return tLibrary
+end _BuildSignalAtStart
+
+-- A server engine that crashes while it starts ends and says why. Its handler
+-- did nothing for a SIGBUS, so the instruction that crashed ran again, for ever.
+-- The numbers are Linux's: SIGILL, SIGABRT, SIGBUS and SIGSEGV.
+on TestCrashOfAServerThatStarts
+   _RequireLinuxEngine
+   local tServer, tPage, tLibrary, tNumber, tOutput
+   set the itemDelimiter to ":"
+   put item 2 to -1 of the address into tServer
+   set the itemDelimiter to slash
+   put "server-community" into item -1 of tServer
+   if there is not a file tServer then
+      throw "SKIP there is no server engine beside this one"
+   end if
+   put _BuildSignalAtStart() into tLibrary
+   if tLibrary is empty then
+      TestSkip "a server engine that crashes while it starts", \
+            "there is no C compiler (cc) to build signal_at_start.c with"
+      exit TestCrashOfAServerThatStarts
+   end if
+   put the effective filename of me into tPage
+   put "_crashexit.lc" into item -1 of tPage
+   set the itemDelimiter to comma
+   repeat for each item tNumber in "4,6,7,11"
+      put shell(format("OXT_START_SIGNAL=%s LD_PRELOAD=\"%s\" timeout -k 5 60 \"%s\" \"%s\" 2>&1", \
+            tNumber, tLibrary, tServer, tPage)) into tOutput
+      TestAssertIs "signal" && tNumber & ": the engine ends with status 255", the result, 255
+      TestAssert "signal" && tNumber & ": it says why", \
+            tOutput contains ("exited due to fatal signal" && tNumber)
+      TestAssert "signal" && tNumber & ": no page is run", "the page ran" is not in tOutput
+   end repeat
+   -- (without a signal the page is run, with the library too)
+   put shell(format("LD_PRELOAD=\"%s\" \"%s\" \"%s\" 2>&1", tLibrary, tServer, tPage)) into tOutput
+   TestAssertIs "no signal", word 1 to -1 of tOutput, "the page ran"
+   delete file tLibrary
+end TestCrashOfAServerThatStarts

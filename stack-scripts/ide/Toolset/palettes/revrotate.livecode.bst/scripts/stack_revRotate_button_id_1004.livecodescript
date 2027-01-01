@@ -27,8 +27,8 @@ on mouseMove x,y
     if within (me,tLoc) then
       if the icon of me is not lTrackingIcon then
         set the icon of me to lTrackingIcon
-        if lTrackingIcon is 201319 then revAddToField
-        else if lTrackingIcon is 201318 then revSubtractFromField
+        if lTrackingIcon is 201319 then oxtAddToField
+        else if lTrackingIcon is 201318 then oxtSubtractFromField
       end if
     else
       set the icon of me to 201317
@@ -43,37 +43,40 @@ on mousedown
   if the mouseV < (the top of me + 10) then put 201319 into lTrackingIcon
   else put 201318 into lTrackingIcon
   set the icon of me to lTrackingIcon
-  if lTrackingIcon is 201319 then revAddToField
-  else if lTrackingIcon is 201318 then revSubtractFromField
+  if lTrackingIcon is 201319 then oxtAddToField
+  else if lTrackingIcon is 201318 then oxtSubtractFromField
   put true into lTracking
   if "revTimeMove" is not in the pendingMessages then send "revTimeMove" to me in 250 milliseconds
   put the result into lCancelID
 end mousedown
 
-on revTimeMove
-  if not lTracking then exit revTimeMove
-  if the icon of me is 201319 then revAddToField
-  else if the icon of me is 201318 then revSubtractFromField
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtTimeMove
+  if not lTracking then exit oxtTimeMove
+  if the icon of me is 201319 then oxtAddToField
+  else if the icon of me is 201318 then oxtSubtractFromField
   if "revTimeMove" is not in the pendingMessages then send "revTimeMove" to me in 50 milliseconds
   put the result into lCancelID
-end revTimeMove
+end oxtTimeMove
 
 on mouseRelease
   mouseUp
 end mouseRelease
 
-on revAddToField
+on oxtAddToField
   lock screen
   if the text of the fld (the cTargetField of me) < the cMaxValue of fld (the cTargetField of me) then add 1 to fld (the cTargetField of me)
   send "closeField" to fld (the cTargetField of me)
   select the text of fld (the cTargetField of me)
   unlock screen
-end revAddTofield
+end oxtAddToField
 
-on revSubtractFromField
+on oxtSubtractFromField
   lock screen
   if the text of the fld (the cTargetField of me) > the cMinValue of fld (the cTargetField of me) then subtract 1 from fld (the cTargetField of me)
   send "closeField" to fld (the cTargetField of me)
   select the text of fld (the cTargetField of me)
   unlock screen
-end revSubtractFromField
+end oxtSubtractFromField

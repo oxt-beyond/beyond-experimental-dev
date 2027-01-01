@@ -31,5 +31,5 @@ on textChanged
    send "mouseUp" to button "Item Tagged" in 10 milliseconds
    // SN-2015-01-06: [[ Bug 14155 ]] Ensure that the custom prop storing the tag is
    // updated, in case the item name is changed before selecting another item.
-   revFilterItemName
+   oxtFilterItemName
 end textChanged

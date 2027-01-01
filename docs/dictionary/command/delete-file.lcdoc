@@ -58,7 +58,7 @@ without obtaining explicit confirmation from the user.
 > include, allowing (read-only) manipulation with all the standard
 > file and folder handling syntax.
 
-References: revDeleteFolder (command), close file (command),
+References: oxtDeleteFolder (command), close file (command),
 delete URL (command), delete (command), command (glossary),
 file (keyword)
 

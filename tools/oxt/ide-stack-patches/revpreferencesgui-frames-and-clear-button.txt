@@ -1,7 +1,7 @@
 # Preferences: on macOS the fields with a frame of one pixel get a grey one
-# all round (revIDEPlainFieldFrames in the IDE's library says why), and the
+# all round (oxtIDEPlainFieldFrames in the IDE's library says why), and the
 # cross that empties the field of the Android SDK its picture for the
-# appearance (revIDEIconsForAppearance).
+# appearance (oxtIDEIconsForAppearance).
 file: Toolset/palettes/revpreferencesgui.rev
 object: stack
 replace:
@@ -11,6 +11,6 @@ with:
 |      set the textHeight of fld "Menu" of cd 1 to 20|
 |      -- OXT-Beyond: on macOS, frames that are seen all round; and the cross|
 |      -- that empties a field, without a white square in the dark|
-|      revIDEPlainFieldFrames the long id of me|
-|      revIDEIconsForAppearance the long id of card "Mobile Support" of me|
+|      oxtIDEPlainFieldFrames the long id of me|
+|      oxtIDEIconsForAppearance the long id of card "Mobile Support" of me|
 |      put true into lAlreadyBeenOpened|

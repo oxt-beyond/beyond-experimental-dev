@@ -6,7 +6,7 @@ script "stack_revMenuManager_button_id_4857"
 
 on mouseUp
    if the cAnswerDialog of field "Menu Name" or the cAnswerDialog of field "Item Name" then exit mouseUp
-   revCheckNameChanged
+   oxtCheckNameChanged
    
    modal "revNewMenu"
    if the cREVResult of stack "revNewMenu" is not "OK" then pass mouseUp
@@ -75,7 +75,7 @@ on mouseUp
    put the text of tField into tMenusToBuild
    
    local tMenuName
-   put revNewMenuName(the long id of bg id tMenuID,1) into tMenuName
+   put oxtNewMenuName(the long id of bg id tMenuID,1) into tMenuName
    
    local tMenuNum
    put word 2 of tMenuName into tMenuNum
@@ -171,12 +171,12 @@ on mouseUp
       set the textStyle of char 1 of line tLineOffset of field "Menu Buttons" to "underline"
    end if
    
-   -- OXT-Beyond: the IDE's handler is revIDESetEdited (TerryL turned this
+   -- OXT-Beyond: the IDE's handler is oxtIDESetEdited (TerryL turned this
    -- off in 12/23: "there is no revSetEdited custom cmd")
-   revIDESetEdited tDefaultStack
-   revInitialiseForNewMenu
+   oxtIDESetEdited tDefaultStack
+   oxtInitialiseForNewMenu
    send "mouseUp" to field "Menu Buttons"
-   revInitialiseForNoItemSelection
+   oxtInitialiseForNoItemSelection
    
    # OK-2009-04-03: Bug 7793 - This should be hilited by default, otherwise
    # the group won't be sent mousedown

@@ -6,7 +6,7 @@ file: Toolset/palettes/revpreferencesgui.rev
 object: graphic id 1012 of card id 1002 of stack "CustomScriptCol"
 replace:
 |   -- now make it 'stick' (hopefully!)|
-|   revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|   oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |   updateOpenScriptEditors|
 with:
 |   -- now make it 'stick' (hopefully!)|

@@ -183,6 +183,29 @@ static OXTDumpStackInclusion k_inclusion_map[] =
 	{ nil, nil }
 };
 
+// Whether p_script has the word p_beginning & p_rest
+static bool contains_word(const char *p_script, const char *p_beginning, const char *p_rest)
+{
+	size_t t_beginning_length = strlen(p_beginning);
+	size_t t_rest_length = strlen(p_rest);
+	const char *t_from = p_script;
+	const char *t_rest;
+	while ((t_rest = strstr(t_from, p_rest)) != nil)
+	{
+		t_from = t_rest + 1;
+		if ((size_t)(t_rest - p_script) < t_beginning_length)
+			continue;
+		const char *t_word = t_rest - t_beginning_length;
+		if (strncmp(t_word, p_beginning, t_beginning_length) == 0 &&
+			(t_word == p_script || !isalnum((unsigned char)t_word[-1])) &&
+			!isalnum((unsigned char)t_rest[t_rest_length]))
+			return true;
+	}
+	return false;
+}
+
+// The libraries that a script uses, by the words in it. Their handlers answer
+// to two names: revExecuteSQL is oxtExecuteSQL too
 static void detect_inclusions(OXTStringRef p_script, OXTStringRef r_inclusions)
 {
 	if (p_script == nil || OXTStringIsEmpty(p_script))
@@ -196,19 +219,9 @@ static void detect_inclusions(OXTStringRef p_script, OXTStringRef r_inclusions)
 	for (uindex_t i = 0; k_inclusion_map[i].keyword != nil; i++)
 	{
 		const char *kw = k_inclusion_map[i].keyword;
-		const char *found = t_script;
-		while ((found = strstr(found, kw)) != nil)
-		{
-			// Check word boundaries
-			bool t_start_ok = (found == t_script) || !isalnum((unsigned char)found[-1]);
-			bool t_end_ok = !isalnum((unsigned char)found[strlen(kw)]);
-			if (t_start_ok && t_end_ok)
-			{
-				OXTStringAppendFormat(r_inclusions, "%s\n", k_inclusion_map[i].inclusion_name);
-				break; // Only add once per script
-			}
-			found++;
-		}
+		if (contains_word(t_script, "", kw) ||
+			(strncmp(kw, "rev", 3) == 0 && contains_word(t_script, "oxt", kw + 3)))
+			OXTStringAppendFormat(r_inclusions, "%s\n", k_inclusion_map[i].inclusion_name);
 	}
 }
 

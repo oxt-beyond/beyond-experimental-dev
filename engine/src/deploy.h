@@ -384,6 +384,8 @@ enum OXTDeployError
 	kOXTDeployErrorNoCertificate,
 	kOXTDeployErrorBadCertificate,
 	kOXTDeployErrorEmptyCertificate,
+	// A file with both the certificate and its key, which nothing here reads
+	kOXTDeployErrorNoCertificateStore,
 	kOXTDeployErrorNoPrivateKey,
 	kOXTDeployErrorBadPrivateKey,
 

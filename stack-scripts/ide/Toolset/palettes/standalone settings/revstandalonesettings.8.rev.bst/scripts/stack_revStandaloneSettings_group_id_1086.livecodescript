@@ -15,7 +15,7 @@ on mouseUp
    repeat with x=1 to the number of btns of me
       if the hilite of btn X of me then
          if not(the short name of btn X of me is "MacOS-IntelArmUniversal") then
-            put revDownloadEngine(the cSettingTag of btn X of me) into tEnable
+            put oxtDownloadEngine(the cSettingTag of btn X of me) into tEnable
             if not tEnable then set the hilite of btn X of me to false
          end if
          set the cRevStandaloneSettings[the cSettingTag of btn X of me] of stack (the cRevTargetStack of this stack) to the hilite of btn X of me
@@ -45,7 +45,7 @@ on mouseUp
    end if
    
    buildForEnabled "MacOSX"
-   revSetEdit
+   oxtSetEdit
    if not (the pendingmessages contains "opencard") then send "opencard" to this card in 20 milliseconds
 end mouseUp
 

@@ -6,5 +6,5 @@ script "stack_revPreferencesGUI_button_id_1066"
 
 on mouseUp
   set the cREVRulerMeasurement of stack "revPreferences" to the label of me
-  if "revRulersH" is among the lines of the openStacks then revCalculateRulers
+  if "revRulersH" is among the lines of the openStacks then oxtCalculateRulers
 end mouseUp

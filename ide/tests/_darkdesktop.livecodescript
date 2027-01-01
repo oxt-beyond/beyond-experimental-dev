@@ -16,6 +16,9 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- (the windows in the binary format ask by the names from before)
+alias "rev*" for "oxt*"
+
 -- OXT-Beyond: a dark desktop for the tests of the IDE's windows. The engine
 -- that runs them (-ui) has no theme, so for the IDE's library it is always
 -- light. While this script is in the back it answers the IDE's windows in
@@ -29,23 +32,23 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 --
 -- (What the library asks itself it still finds light: pass it pDark.)
 
-function revIDEAppearanceIsDark
+function oxtIDEAppearanceIsDark
    return true
-end revIDEAppearanceIsDark
+end oxtIDEAppearanceIsDark
 
-command revIDEColorTreeView pTree, pLightBorder
-   dispatch "revIDEColorTreeView" to stack "revIDELibrary" with pTree, pLightBorder, true
-end revIDEColorTreeView
+command oxtIDEColorTreeView pTree, pLightBorder
+   dispatch "oxtIDEColorTreeView" to stack "revIDELibrary" with pTree, pLightBorder, true
+end oxtIDEColorTreeView
 
-command revIDELightenPicture pObject
-   dispatch "revIDELightenPicture" to stack "revIDELibrary" with pObject, true
-end revIDELightenPicture
+command oxtIDELightenPicture pObject
+   dispatch "oxtIDELightenPicture" to stack "revIDELibrary" with pObject, true
+end oxtIDELightenPicture
 
-command revIDEIconsForAppearance pObject
-   dispatch "revIDEIconsForAppearance" to stack "revIDELibrary" with pObject, true
-end revIDEIconsForAppearance
+command oxtIDEIconsForAppearance pObject
+   dispatch "oxtIDEIconsForAppearance" to stack "revIDELibrary" with pObject, true
+end oxtIDEIconsForAppearance
 
-function revIDEIconForAppearance pIcon
-   dispatch function "revIDEIconForAppearance" to stack "revIDELibrary" with pIcon, true
+function oxtIDEIconForAppearance pIcon
+   dispatch function "oxtIDEIconForAppearance" to stack "revIDELibrary" with pIcon, true
    return the result
-end revIDEIconForAppearance
+end oxtIDEIconForAppearance

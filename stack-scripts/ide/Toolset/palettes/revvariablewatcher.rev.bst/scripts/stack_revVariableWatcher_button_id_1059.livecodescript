@@ -13,7 +13,7 @@ on mouseUp
   put item 3 of line tSelectedLine of the cContexts of button "execution contexts" into tItemThree
   --answer tItemOne
   
-  put revScriptEditor(tItemOne) into tEditor
+  put oxtScriptEditor(tItemOne) into tEditor
   
   if tEditor is not empty then
     --answer "topleveling"

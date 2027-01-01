@@ -5,7 +5,7 @@ script "stack_revVariableWatcher_button_id_1033"
 -- the script that runs, so change it there, not here.
 
  on menuPick
-  revUpdatePalette true
+  oxtUpdatePalette true
 end menuPick
 
 on mouseDown
@@ -19,7 +19,7 @@ on mouseDown
     do "put revTargetStack(the long id of" && item 1 to -3 of l & ") into tIsRevStack"
        
     local tFilteredStackList
-    put revFilterStacksList(tIsRevStack) into tFilteredStackList
+    put oxtFilterStacksList(tIsRevStack) into tFilteredStackList
         
     if tFilteredStackList is not empty or (gREVShowStacks and tIsRevStack is not in "revErrorDisplay,revVariableWatcher,message box,revLibrary") then
       do "put the name of" && item 1 to -3 of l && "after tOutput"

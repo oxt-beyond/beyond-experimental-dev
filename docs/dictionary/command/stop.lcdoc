@@ -39,7 +39,7 @@ For example, you can use the <stop> <command> in the <script> of a
 The <stop> <command> stops playing a <video clip> or <audio clip>
 started with the <play> <command>.
 
-References: start (command), revStopAnimation (command),
+References: start (command), oxtStopAnimation (command),
 stop recording (command), play (command), command (glossary),
 video clip (glossary), audio clip (glossary), button (keyword),
 script (property), playDestination (property)

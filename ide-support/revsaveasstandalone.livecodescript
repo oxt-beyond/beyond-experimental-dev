@@ -24,6 +24,9 @@
 #
 #####################################################################
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- OXT-Beyond Experimental (Beyond Remote, tools/remote): the scripts of a
 -- build that are marked to stay on a server, one a line, or empty. A
 -- script is marked by a line of its own that reads
@@ -43,7 +46,7 @@
 -- there included) that has the extension of a stack or a script. A file
 -- over 32 MB is not read, nor are more than 5000 files of a folder.
 -- A build that deploys straight to a device (Test) does not come here.
-function revSBServerOnlyScripts pStack, pCopyFiles
+function oxtSBServerOnlyScripts pStack, pCopyFiles
    local tMarker, tFound, tStack, tStacks, tFolder, tEntry, tFile, tFiles, tLeft
    -- in two halves, so that this script is not marked by naming the mark
    put "-- beyond-remote:" && "server-only" into tMarker
@@ -90,7 +93,7 @@ function revSBServerOnlyScripts pStack, pCopyFiles
    end repeat
    if tFound is not empty then delete the last char of tFound
    return tFound
-end revSBServerOnlyScripts
+end oxtSBServerOnlyScripts
 
 private function revSBServerOnlyPath pFile, pFolder
    if pFile begins with "/" or char 2 to 3 of pFile is ":/" then return pFile
@@ -218,12 +221,12 @@ end revSBServerOnlyWalk
 -- is not there. A runtime that a Core download leaves out (one of
 -- oxtComponents' runtimes, looked for in the program's Runtime folder or
 -- in the runtimes added with Tools > Components...) is named, with where
--- to add it; any other file (one given with revSetOverrideRuntimePath, a
+-- to add it; any other file (one given with oxtSetOverrideRuntimePath, a
 -- renamed engine) gets the words it always got.
 private function revSBNoEngineMessage pEngineSourceFile
    local tTitle, tError
    put empty into tTitle
-   if revOverrideRuntimePath() is empty then
+   if oxtOverrideRuntimePath() is empty then
       try
          put oxtComponentsRuntimeTitleFor(pEngineSourceFile) into tTitle
       catch tError
@@ -239,20 +242,20 @@ private function revSBNoEngineMessage pEngineSourceFile
 end revSBNoEngineMessage
 
 -- OXT-Beyond Experimental: the warning a build gives for a target it
--- skips because the runtime it builds on is not there (revDownloadEngine
+-- skips because the runtime it builds on is not there (oxtDownloadEngine
 -- is false), before revSBNoEngineMessage can be reached. A runtime that a
 -- Core download leaves out (one of oxtComponents' runtimes) is named, with
 -- where to add it, as revSBNoEngineMessage names it; any other target (a
--- Mac one, or a build with revSetOverrideRuntimePath) gets the words it
+-- Mac one, or a build with oxtSetOverrideRuntimePath) gets the words it
 -- always got. A stack whose Standalone Settings were saved in a full
 -- install can have such a target ticked, which a Core install's settings
 -- window does not offer.
 private function revSBMissingTargetWarning pTarget
    local tTitle, tDetailsA, tFolder, tError
    put empty into tTitle
-   if revOverrideRuntimePath() is empty and revEnvironmentIsInstalled() then
+   if oxtOverrideRuntimePath() is empty and oxtEnvironmentIsInstalled() then
       try
-         put revStandalonePlatformDetails(pTarget) into tDetailsA
+         put oxtStandalonePlatformDetails(pTarget) into tDetailsA
          set the itemDelimiter to slash
          put item 1 to -2 of tDetailsA["support_folder"] into tFolder
          if tFolder is not empty then
@@ -299,7 +302,7 @@ local sGenericNumber        -- a simple counter for the generic file naming
 local sStandaloneSettingsA  -- a copy of the cRevStandaloneSettings of stack pFolder
 local sIconA                -- array for icons
 -- OXT-Beyond: true from the moment a target's build changes the stack in
--- memory (revCopyResources) until the stack is put back
+-- memory (oxtCopyResources) until the stack is put back
 local sStackChangedForBuild
 
 local sPlatformCount    -- the total number of platforms to build for
@@ -389,7 +392,7 @@ on revSaveAsStandalone pStack, pFolder, pPreview, pSuppressSuccessMsg
    end if
    
    # OK-2008-03-13 : Bug 5874. Do a complete check to see if the stack needs to be saved here
-   # so we can remove the later check from revCloseOpenStacks.
+   # so we can remove the later check from oxtCloseOpenStacks.
    local tEdited
    put false into tEdited
    
@@ -407,7 +410,7 @@ on revSaveAsStandalone pStack, pFolder, pPreview, pSuppressSuccessMsg
    end if
    
    local tSettings
-   put revSBGetSettings(pStack) into tSettings
+   put oxtSBGetSettings(pStack) into tSettings
    
    -- MM-2014-03-21: [[ PPC Support Dropped ]] Assume all mac builds to now be Intel.
    if tSettings["MacOSX"] then
@@ -452,13 +455,13 @@ on revSaveAsStandalone pStack, pFolder, pPreview, pSuppressSuccessMsg
    local tBuildable
    put tSettings into tBuildable
    delete variable tBuildable["ios"]
-   if revSBNoPlatforms(tBuildable) then
+   if oxtSBNoPlatforms(tBuildable) then
       local tMessage
       put "You have not selected any platforms to build for. Please do so using Standalone Settings." into tMessage
       if tSettings["ios"] then
          put "OXT-Beyond can't build iOS standalones, and no other platform is selected. Please select one in the Standalone Settings." into tMessage
       end if
-      if revSBSuppressDialogs() then
+      if oxtSBSuppressDialogs() then
          return tMessage
       else
          answer error tMessage
@@ -468,12 +471,12 @@ on revSaveAsStandalone pStack, pFolder, pPreview, pSuppressSuccessMsg
    
    -- OXT-Beyond Experimental (Beyond Remote): a script marked to stay on a
    -- server is not built into a standalone. Only a script with the mark
-   -- stops here (revSBServerOnlyScripts, above)
+   -- stops here (oxtSBServerOnlyScripts, above)
    -- (An error in the look itself never stops a build: a stack that
    -- built before this was added must build.)
    local tServerOnly, tServerOnlyError
    try
-      put revSBServerOnlyScripts(pStack, tSettings["files"]) into tServerOnly
+      put oxtSBServerOnlyScripts(pStack, tSettings["files"]) into tServerOnly
    catch tServerOnlyError
       put empty into tServerOnly
    end try
@@ -483,7 +486,7 @@ on revSaveAsStandalone pStack, pFolder, pPreview, pSuppressSuccessMsg
             tServerOnly & return & return & \
             "Take it out of the stack, its Stack Files or the Copy Files of the Standalone Settings. (A script is marked by a line that reads" && \
             quote & "-- beyond-remote:" && "server-only" & quote & ".)" into tServerOnlyMessage
-      if revSBSuppressDialogs() then
+      if oxtSBSuppressDialogs() then
          return tServerOnlyMessage
       else
          answer error tServerOnlyMessage
@@ -494,13 +497,13 @@ on revSaveAsStandalone pStack, pFolder, pPreview, pSuppressSuccessMsg
    # OK-2010-03-31: Ensure that the standalone name doesn't contain stuff that is not allowed in folder names,
    # otherwise this could cause problems. In particular a return char at the end of the name causes the cleanup
    # routines to try and delete the parent folder, which can result in data loss. The data loss potential has also
-   # been eliminated at a lower level by redirecting all calls to revDeleteFolder through a wrapper, which checks that
+   # been eliminated at a lower level by redirecting all calls to oxtDeleteFolder through a wrapper, which checks that
    # the folder is safe to delete using some rather strict tests. This may result in ocassional problems with cleanup not
    # working.
    if folderNameIsIllegal(tSettings["name"]) then
       put folderNameMakeLegal(tSettings["name"]) into tSettings["name"]
       put true into tEdited
-      revStandaloneAddWarning "Standalone name was changed because it contained illegal characters"
+      oxtStandaloneAddWarning "Standalone name was changed because it contained illegal characters"
    end if
    
    # OK-2009-05-22 : Added ability to remember default folder. We now do the folder check before saving the stack,
@@ -521,14 +524,14 @@ on revSaveAsStandalone pStack, pFolder, pPreview, pSuppressSuccessMsg
    
    # If any have been edited, force the save dialog by setting edited on the mainstack
    if tEdited then
-      revIDESetEdited pStack
-      revSBSetSettings pStack, tSettings
+      oxtIDESetEdited pStack
+      oxtSBSetSettings pStack, tSettings
    end if
    
    local tError
    local tBuildInitInSeconds -- variable for holding a build timer
    # Do the check and continue building as normal.
-   if revSaveCheck(pStack) then
+   if oxtSaveCheck(pStack) then
       local tStandalonePaths
       put the milliseconds into tBuildInitInSeconds
       revDoSaveAsStandalone pStack, pFolder, ,tStandalonePaths
@@ -538,10 +541,10 @@ on revSaveAsStandalone pStack, pFolder, pPreview, pSuppressSuccessMsg
       exit revSaveAsStandalone
    end if
    
-   if revStandaloneGetWarnings() is not empty and tError is empty then
-      set the cWarnings of stack "revBuildResults" to revStandaloneGetWarnings()
+   if oxtStandaloneGetWarnings() is not empty and tError is empty then
+      set the cWarnings of stack "revBuildResults" to oxtStandaloneGetWarnings()
    else
-      if not revSBSuppressDialogs() and pSuppressSuccessMsg is not true and tError is empty then
+      if not oxtSBSuppressDialogs() and pSuppressSuccessMsg is not true and tError is empty then
          answer information "Standalone application saved successfully." & return &¬
          "Time taken: " & revStandaloneBuildDuration(the milliseconds - tBuildInitInSeconds)
       end if
@@ -587,7 +590,7 @@ command revDoSaveAsStandalone pStack, pFolder, pSettings, @xStandalonePaths
    put the fileType into sResetA["FileType"]
    
    if pSettings is not an array then
-      put revSBGetSettings(pStack) into sStandaloneSettingsA
+      put oxtSBGetSettings(pStack) into sStandaloneSettingsA
    else
       put pSettings into sStandaloneSettingsA
    end if
@@ -599,14 +602,14 @@ command revDoSaveAsStandalone pStack, pFolder, pSettings, @xStandalonePaths
    put the mainStack of stack pStack into pStack
    set the defaultStack to pStack
    
-   revStandaloneResetWarnings
+   oxtStandaloneResetWarnings
    
-   -- OXT-Beyond: no 32-bit Mac standalones (revSBRemove32BitMacFromSettings
+   -- OXT-Beyond: no 32-bit Mac standalones (oxtSBRemove32BitMacFromSettings
    -- in revsblibrary): a stack set to build for 32-bit Intel Macs builds
    -- for its other Mac target, or for 64-bit Intel Macs with a warning. As
    -- with iOS above, only this build's copy of the settings changes
-   if revSBRemove32BitMacFromSettings(sStandaloneSettingsA) then
-      revStandaloneAddWarning "MacOSX x86-32: OXT-Beyond has no 32-bit Mac engine, so the Mac standalone is built for 64-bit Intel Macs (MacOSX x86-64) instead"
+   if oxtSBRemove32BitMacFromSettings(sStandaloneSettingsA) then
+      oxtStandaloneAddWarning "MacOSX x86-32: OXT-Beyond has no 32-bit Mac engine, so the Mac standalone is built for 64-bit Intel Macs (MacOSX x86-64) instead"
    end if
    
    local tError, tStandaloneFolder
@@ -616,29 +619,29 @@ command revDoSaveAsStandalone pStack, pFolder, pSettings, @xStandalonePaths
    /*
    -- Don't build for any platform we are not licensed for
    local tRemoved
-   put revSBRemoveUnlicensedTargetsFromSettings(sStandaloneSettingsA) into tRemoved
+   put oxtSBRemoveUnlicensedTargetsFromSettings(sStandaloneSettingsA) into tRemoved
    replace return with comma in tRemoved
    
    
-   if revSBNoPlatforms(sStandaloneSettingsA) then
+   if oxtSBNoPlatforms(sStandaloneSettingsA) then
       local tMessage
       put "You are not licensed to build for any selected platforms." into tMessage
-      if not revSBSuppressDialogs() then
+      if not oxtSBSuppressDialogs() then
          answer error tMessage
       end if
       return tMessage
    end if
    
    if tRemoved is not empty then
-      revStandaloneAddWarning "Not licensed to build for the following selected platforms:" && tRemoved
+      oxtStandaloneAddWarning "Not licensed to build for the following selected platforms:" && tRemoved
    end if
    */
    
-   revStandaloneProgress "Preparing to build standalone..."
+   oxtStandaloneProgress "Preparing to build standalone..."
    
    -- pre build message
    local tHasDesktop
-   repeat for each item tTarget in revSBDesktopTargets()
+   repeat for each item tTarget in oxtSBDesktopTargets()
       if sStandaloneSettingsA[tTarget] then
          put true into tHasDesktop
          exit repeat
@@ -660,7 +663,7 @@ command revDoSaveAsStandalone pStack, pFolder, pSettings, @xStandalonePaths
    try
       -- Create an appropriate output dir
       local tOutputFolder
-      revOutputDirectories pFolder & slash
+      oxtOutputDirectories pFolder & slash
       put the result into tOutputFolder
       if there is no folder tOutputFolder then
          create folder tOutputFolder
@@ -670,15 +673,15 @@ command revDoSaveAsStandalone pStack, pFolder, pSettings, @xStandalonePaths
       end if
       
       local tBuildPlatforms, tPlatform
-      repeat for each item tTarget in revSBDesktopTargets() & comma & revSBAdditionalTargets()
+      repeat for each item tTarget in oxtSBDesktopTargets() & comma & oxtSBAdditionalTargets()
          if sStandaloneSettingsA[tTarget] then
-            put revSBTargetToPlatform(tTarget) into tPlatform
+            put oxtSBTargetToPlatform(tTarget) into tPlatform
             put true into tBuildPlatforms[tPlatform]
          end if
       end repeat
       
       -- If we're searching for inclusions, do it here 
-      revSearchForInclusions pStack, sStandaloneSettingsA
+      oxtSearchForInclusions pStack, sStandaloneSettingsA
       
       -- keep a copy of the standalone settings to restore after each build
       local tStandaloneSettingsA
@@ -696,14 +699,14 @@ command revDoSaveAsStandalone pStack, pFolder, pSettings, @xStandalonePaths
          
          -- Make sure folder exists
          if tStandaloneSettingsA[tPlatform] then
-            revSBEnsureFolder tTargetFolder
+            oxtSBEnsureFolder tTargetFolder
          end if
          
          -- we have our target platforms (specified in revSBLibrary) -- look for "constant kDesktopTargets" 
          switch tPlatform
             case "Android"
                put tTargetFolder & slash & sStandaloneSettingsA["name"] & ".apk" into xStandalonePaths[tPlatform]
-               dispatch "revSaveAsMobileStandalone" to stack "revSaveAsAndroidStandalone" with \
+               dispatch "oxtSaveAsMobileStandalone" to stack "revSaveAsAndroidStandalone" with \
                      pStack, xStandalonePaths[tPlatform], "Build", sStandaloneSettingsA, xStandalonePaths
                break
             case "Emscripten"
@@ -712,13 +715,13 @@ command revDoSaveAsStandalone pStack, pFolder, pSettings, @xStandalonePaths
                      pStack, xStandalonePaths[tPlatform], sStandaloneSettingsA, xStandalonePaths
                break
             case "MacOSX"
-               revSaveAsMacStandalone pStack, tRestoreFileName, tTargetFolder, xStandalonePaths
+               oxtSaveAsMacStandalone pStack, tRestoreFileName, tTargetFolder, xStandalonePaths
                break
             case "Windows"
-               revSaveAsWindowsStandalone pStack, tRestoreFileName, tTargetFolder, xStandalonePaths
+               oxtSaveAsWindowsStandalone pStack, tRestoreFileName, tTargetFolder, xStandalonePaths
                break
             case "Linux"
-               revSaveAsLinuxStandalone pStack, tRestoreFileName, tTargetFolder, xStandalonePaths
+               oxtSaveAsLinuxStandalone pStack, tRestoreFileName, tTargetFolder, xStandalonePaths
                break
          end switch
       end repeat
@@ -730,47 +733,47 @@ command revDoSaveAsStandalone pStack, pFolder, pSettings, @xStandalonePaths
       end if
       
    catch tError
-      -- OXT-Beyond: the stack as it was, before revAbort opens it again
+      -- OXT-Beyond: the stack as it was, before oxtAbort opens it again
       if tHasDesktop and sStackChangedForBuild is true then
          __PutStackBackAfterFailedBuild pStack, tStackFileName, tRestoreFileName
       end if
-      revAbort
+      oxtAbort
       if word 1 of tError = "Standalone:" then 
          put word 2 to -1 of tError into tError
-         if not revSBSuppressDialogs() then
+         if not oxtSBSuppressDialogs() then
             -- OXT-Beyond: the message whole. tError has lost its
             -- "Standalone:" on the line above, and a second "word 2 to
             -- -1" here took the first word of the message with it
             answer error tError
          end if
       else  
-         if not revSBSuppressDialogs() then
+         if not oxtSBSuppressDialogs() then
             answer error "There was an error while saving the standalone application"&cr&tError
          end if
       end if
       return tError
    end try
    
-   revReset
+   oxtReset
    
    return empty
 end revDoSaveAsStandalone
 
 private function folderNameIllegalChars
-   return revFolderNameIllegalChars()
+   return oxtFolderNameIllegalChars()
 end folderNameIllegalChars
 
 private function folderNameIsIllegal pName
-   return revFolderNameIsIllegal(pName)
+   return oxtFolderNameIsIllegal(pName)
 end folderNameIsIllegal
 
 private function folderNameMakeLegal pName
-   return revFolderNameMakeLegal(pName)
+   return oxtFolderNameMakeLegal(pName)
 end folderNameMakeLegal
 
-private function revStandalonePlatformDetails pTarget
+private function oxtStandalonePlatformDetails pTarget
    local tPlatform
-   put revSBTargetToPlatform(pTarget) into tPlatform
+   put oxtSBTargetToPlatform(pTarget) into tPlatform
    
    local tDetailsA
    -- SN-2015-03-04: [[ IDE Restructure ]] Externals folder contains the externals,
@@ -833,37 +836,37 @@ private function revStandalonePlatformDetails pTarget
    
    -- SN-2015-03-04: [[ CloneAndRun ]] Refactor the setting of externals / support location
    local tRuntimeFolder
-   if revEnvironmentIsInstalled() then
+   if oxtEnvironmentIsInstalled() then
       -- OXT-Beyond: the program's Runtime folder, or the runtime pack
       -- installed for this version of the IDE when only that has the
-      -- target's runtime (revSBRuntimeRootFor, as revSBEnginePath)
-      put revSBRuntimeRootFor(tArchFolder) & slash & tArchFolder into tRuntimeFolder
+      -- target's runtime (oxtSBRuntimeRootFor, as oxtSBEnginePath)
+      put oxtSBRuntimeRootFor(tArchFolder) & slash & tArchFolder into tRuntimeFolder
       put tRuntimeFolder & slash & "Support" into tDetailsA["support_folder"]
       put tRuntimeFolder & slash & "Externals" into tDetailsA["externals_folder"]
    else
-      put revEnvironmentBinariesPath() into tDetailsA["externals_folder"]
-      put revEnvironmentBinariesPath() into tDetailsA["support_folder"]
+      put oxtEnvironmentBinariesPath() into tDetailsA["externals_folder"]
+      put oxtEnvironmentBinariesPath() into tDetailsA["support_folder"]
    end if
    return tDetailsA
-end revStandalonePlatformDetails
+end oxtStandalonePlatformDetails
 
 #####################################################################
 # Main use-case controller for the Standalone Application Builder
 #####################################################################
 
-command revSearchForInclusions pStack, @xSettings
+command oxtSearchForInclusions pStack, @xSettings
    if not xSettings["searchedForInclusions"] then
-      revSBSearchForInclusions pStack, xSettings
+      oxtSBSearchForInclusions pStack, xSettings
       put true into xSettings["searchedForInclusions"]
    end if
-end revSearchForInclusions
+end oxtSearchForInclusions
 
-private on revStandalonePreBuild pStack, pFolder, pPlatform, pArchs, @rStackName, @rStackFileList
-   revStandaloneProgress "Loading settings..."
+private on oxtStandalonePreBuild pStack, pFolder, pPlatform, pArchs, @rStackName, @rStackFileList
+   oxtStandaloneProgress "Loading settings..."
    
    -- Make sure all dependencies are included
-   revSBUpdateForDependencies pPlatform, pArchs, , sStandaloneSettingsA
-   revSBEnsurePerExtensionSettings pPlatform, sStandaloneSettingsA
+   oxtSBUpdateForDependencies pPlatform, pArchs, , sStandaloneSettingsA
+   oxtSBEnsurePerExtensionSettings pPlatform, sStandaloneSettingsA
    if the result is not empty then
       return the result
    end if
@@ -883,57 +886,57 @@ private on revStandalonePreBuild pStack, pFolder, pPlatform, pArchs, @rStackName
    
    set the itemdelimiter to slash
    put item -1 of tStackFileName into tStackName
-   -- OXT-Beyond: the name revSaveToFolder saves the build's copy under.
+   -- OXT-Beyond: the name oxtSaveToFolder saves the build's copy under.
    -- This took the extensions the IDE opens as stacks
-   -- (revIDELiveCodeFileExtensions: .lc, .mc, .oxtscript and .stk among
-   -- them) while revSaveToFolder added ".oxtstack" to all but four, so a
+   -- (oxtIDELiveCodeFileExtensions: .lc, .mc, .oxtscript and .stk among
+   -- them) while oxtSaveToFolder added ".oxtstack" to all but four, so a
    -- stack file with one of those four extensions was saved under one
    -- name and looked for under another, and its build stopped in
-   -- revCopyExternals with error 91 (no such stack)
+   -- oxtCopyExternals with error 91 (no such stack)
    set the itemdelimiter to comma
-   put revStandaloneSavedFileName(tStackName) into tStackName -- (tperry - nicked this from the RC3 appimage, by Paul McClernan 23-9-2021)
+   put oxtStandaloneSavedFileName(tStackName) into tStackName -- (tperry - nicked this from the RC3 appimage, by Paul McClernan 23-9-2021)
    
    local tStackFileList
-   revSBRelativeStackFilesList pStack, tStackFileList
+   oxtSBRelativeStackFilesList pStack, tStackFileList
    
    -- close the open stacks (ask to save if need be)
-   revCloseOpenStacks tStackFileList, pStack
+   oxtCloseOpenStacks tStackFileList, pStack
    
    set the defaultStack to the short name of stack tStackFileName
    
    put tStackName into rStackName
    put tStackFileList into rStackFileList
-end revStandalonePreBuild
+end oxtStandalonePreBuild
 
-private on revStandalonePostBuild pStack, pFolder
-end revStandalonePostBuild
+private on oxtStandalonePostBuild pStack, pFolder
+end oxtStandalonePostBuild
 
-private command revStandaloneCopyInclusions pStack, pStackFileList, pStackSourceFile, \ 
+private command oxtStandaloneCopyInclusions pStack, pStackFileList, pStackSourceFile, \ 
       pTarget, pDirectory, pStackPath, pStandalonePath, pEngineSourceFile
    -- copy resources (inclusions) to files
-   revCopyResources pStack, pStackFileList, pDirectory
+   oxtCopyResources pStack, pStackFileList, pDirectory
    
-   revCopyFiles pTarget, pDirectory, pStackPath
+   oxtCopyFiles pTarget, pDirectory, pStackPath
    
    -- copy database drivers
-   revCopyDatabaseDrivers pTarget, pStackSourceFile, pStandalonePath, pEngineSourceFile
+   oxtCopyDatabaseDrivers pTarget, pStackSourceFile, pStandalonePath, pEngineSourceFile
    -- copy externals
-   revCopyExternals pTarget, pStackSourceFile, pEngineSourceFile, pStandalonePath
+   oxtCopyExternals pTarget, pStackSourceFile, pEngineSourceFile, pStandalonePath
    
    // IM-2015-10-14: [[ BrowserWidget ]] Copy CEF files needed for the browser widget.
    // IM-2014-03-20: [[ revBrowserCEF ]] Ensure CEF support files are copied if requested
    local tRevBrowser, tLibBrowser
    put "Browser (CEF)" is among the lines of sStandaloneSettingsA["scriptLibraries"] into tRevBrowser
    put "com.livecode.widget.browser" is among the lines of sStandaloneSettingsA["extensions"] into tLibBrowser
-   revCopyCEFResources pTarget, pStandalonePath, tRevBrowser, tLibBrowser
-end revStandaloneCopyInclusions
+   oxtCopyCEFResources pTarget, pStandalonePath, tRevBrowser, tLibBrowser
+end oxtStandaloneCopyInclusions
 
 local sLastUsedSettingsA
-function revStandaloneLastUsedSettings
+function oxtStandaloneLastUsedSettings
    return sLastUsedSettingsA
-end revStandaloneLastUsedSettings
+end oxtStandaloneLastUsedSettings
 
-private function revStandaloneInitialDeployParams pTarget, pStackSourceFile, pStandalonePath, pEngineSourceFile
+private function oxtStandaloneInitialDeployParams pTarget, pStackSourceFile, pStandalonePath, pEngineSourceFile
    -- This array contains the parameters for the deploy command
    local tDeployInfo
    
@@ -946,7 +949,7 @@ private function revStandaloneInitialDeployParams pTarget, pStackSourceFile, pSt
    put sStandaloneSettingsA into sLastUsedSettingsA
    
    # AL-2015-01-29: [[ Scriptify IDE ]] Add the library inclusions to the deploy parameters
-   revSBUpdateDeployParams pStackSourceFile, pTarget, sStandaloneSettingsA, tDeployInfo
+   oxtSBUpdateDeployParams pStackSourceFile, pTarget, sStandaloneSettingsA, tDeployInfo
    
    # AL-2015-01-29: [[ Scriptify IDE ]] Add user script libraries to deploy parameters
    -- PM-2015-12-07: [[ Bug 15706 ]] Put double quotes around the stack name to avoid confusing the 
@@ -956,7 +959,7 @@ private function revStandaloneInitialDeployParams pTarget, pStackSourceFile, pSt
    end repeat
    
    return tDeployInfo
-end revStandaloneInitialDeployParams
+end oxtStandaloneInitialDeployParams
 
 private command __SaveCopyOfStackInTemporaryLocation pStack, @rLocation
    local tFilename, tTemp
@@ -978,13 +981,13 @@ end __RestoreStackFromTemporaryLocation
 -- OXT-Beyond: the stack as it was, after a build that stopped on an error
 -- (openxtalk.org p=26321: now and then a stack "gets a copy of
 -- the IDE's Answer and Ask stack embedded in it"). For each target the
--- builder changes the stack in memory (revCopyResources: the IDE's
+-- builder changes the stack in memory (oxtCopyResources: the IDE's
 -- Answer, Ask and print dialogs become its substacks, its standalone
 -- settings and development properties are taken off, and it is saved
 -- into the build folder, which gives it that file's name), and only the
 -- end of a target's build put it back. A build that stopped in between
--- left the changed stack in memory, closed, so that revCleanBuildStacks
--- passed it by and revReset opened it again as the stack being worked
+-- left the changed stack in memory, closed, so that oxtCleanBuildStacks
+-- passed it by and oxtReset opened it again as the stack being worked
 -- on: with the dialogs in it and without its standalone settings, under
 -- the build folder's file name or, when the build's copy could not be
 -- written, under its own, where the next Save wrote the dialogs into the
@@ -993,7 +996,7 @@ end __RestoreStackFromTemporaryLocation
 -- (a build a script started on a stack never saved) is read from the
 -- copy made before the build, and keeps having no file name. A build
 -- that stopped before it changed the stack (sStackChangedForBuild) is
--- left to revAbort, as before. An error here must not hide the one that
+-- left to oxtAbort, as before. An error here must not hide the one that
 -- stopped the build.
 private command __PutStackBackAfterFailedBuild pStack, pOriginalFileName, pRestoreFileName
    try
@@ -1021,7 +1024,7 @@ private command __SendStandaloneSavedMessage pStack, pFolder
    end try
 end __SendStandaloneSavedMessage
 
-command revSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePaths
+command oxtSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePaths
    local tx64, tARM64
    local tStackFileList, tEngineSourceFile, tCount, tStackName, tStandalonePath
    local tDirectory, tStackSourceFile, tName, tOriginalFileName, tStackPath
@@ -1048,7 +1051,7 @@ command revSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePa
    
    -- If the icon cannot be found (and we are building for OS X and its not empty) then add a warning.
    if sStandaloneSettingsA["MACOSX"] is true and there is no file sStandaloneSettingsA["OSX,iconFile"] and sStandaloneSettingsA["OSX,iconFile"] is not empty then
-      revStandaloneAddWarning "Icon does not exist:" & tStackPath & "/" & sStandaloneSettingsA["OSX,iconFile"]
+      oxtStandaloneAddWarning "Icon does not exist:" & tStackPath & "/" & sStandaloneSettingsA["OSX,iconFile"]
    end if
    
    if there is a file (tStackPath & "/" & sStandaloneSettingsA["OSX,documenticonFile"]) then
@@ -1068,7 +1071,7 @@ command revSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePa
    /*
    if tArchitectures contains "x64-ARM64" then
       Answer "Stop here for the moment - I'm not ready for this right now!: " & tDirectory with "Cancelled"
-      exit revSaveAsMacStandalone
+      exit oxtSaveAsMacStandalone
    end if
    */
    
@@ -1087,14 +1090,14 @@ command revSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePa
       
       
       
-      revStandalonePreBuild pStack, pFolder, "macosx", tArchitectures, tStackName, tStackFileList
+      oxtStandalonePreBuild pStack, pFolder, "macosx", tArchitectures, tStackName, tStackFileList
       if the result is not empty then 
          return the result
       end if
       
       -- copy files to each directory
       -- put the path to the engine into tEngineSourceFile
-      put revSBEnginePath(tTarget) into tEngineSourceFile
+      put oxtSBEnginePath(tTarget) into tEngineSourceFile
       
       if sStandaloneSettingsA["MacOSX x86-64"] then
          put tEngineSourceFile into tx64
@@ -1112,8 +1115,8 @@ command revSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePa
       
       
       -- Allows the test system to build a standalone against any version   
-      if revOverrideRuntimePath() is not empty then
-         put revOverrideRuntimePath() into tEngineSourceFile
+      if oxtOverrideRuntimePath() is not empty then
+         put oxtOverrideRuntimePath() into tEngineSourceFile
       end if
       
       -- Ensure executable is at the expected location
@@ -1127,11 +1130,11 @@ command revSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePa
       
       put tDirectory & tStackName into tStackSourceFile
       
-      revStandaloneCopyInclusions pStack, tStackFileList, tStackSourceFile, \ 
+      oxtStandaloneCopyInclusions pStack, tStackFileList, tStackSourceFile, \ 
             tTarget, tDirectory, tStackPath, tStandalonePath, tEngineSourceFile
       
       local tDeployInfo
-      put revStandaloneInitialDeployParams(tTarget, tStackSourceFile, \ 
+      put oxtStandaloneInitialDeployParams(tTarget, tStackSourceFile, \ 
             tStandalonePath, tEngineSourceFile) into tDeployInfo
       
       put tArchitectures into tDeployInfo["architectures"]
@@ -1147,12 +1150,12 @@ command revSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePa
       -- Add a random uuid to use in the executable's uuid load command.
       put uuid() into tDeployInfo["uuid"]
       
-      revStandaloneDeployWithParams tTarget, tStackSourceFile, tDeployInfo
+      oxtStandaloneDeployWithParams tTarget, tStackSourceFile, tDeployInfo
       
       -- Make sure we finish off the bundle contents
-      revSetMacOS tStandalonePath, tTarget, tEngineSourceFile
+      oxtSetMacOS tStandalonePath, tTarget, tEngineSourceFile
       
-      revRedirectMacOSResources tStandalonePath
+      oxtRedirectMacOSResources tStandalonePath
       
       --Restore stack to its post-savingStandalone message state
       __RestoreStackFromTemporaryLocation pStack, pRestoreFileName, tOriginalFileName
@@ -1167,10 +1170,10 @@ command revSaveAsMacStandalone pStack, pRestoreFileName, pFolder, @xStandalonePa
       performAdHocCodesign tAppBundle
    end if
    
-   revStandalonePostBuild pStack, pFolder
+   oxtStandalonePostBuild pStack, pFolder
    
    return empty
-end revSaveAsMacStandalone
+end oxtSaveAsMacStandalone
 
 private command performAdHocCodesign pAppBundle
    local tShell
@@ -1197,7 +1200,7 @@ private command clearExtendedAttributes pAppBundle
    end if
 end clearExtendedAttributes
 
-command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalonePaths
+command oxtSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalonePaths
    local tStackFileList, tEngineSourceFile, tCount, tStackName, tStandalonePath
    local tDirectory, tStackSourceFile, tName, tStackPath, tOriginalFileName
    
@@ -1205,7 +1208,7 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
    put the effective filename of stack pStack into tOriginalFileName
    put item 1 to -2 of tOriginalFileName into tStackPath
    
-   put revEnvironmentRuntimePath() & "/Windows/x86-32/Support/Sample Icons" into tName
+   put oxtEnvironmentRuntimePath() & "/Windows/x86-32/Support/Sample Icons" into tName
    if sStandaloneSettingsA["Windows,iconFile"] = "" then 
       put tName & "/genericapp.ico" into sStandaloneSettingsA["Windows,iconFile"]
    end if
@@ -1219,7 +1222,7 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
    end if
    
    if there is not a file (sStandaloneSettingsA["Windows,iconFile"]) and sStandaloneSettingsA["Windows"] is true and sStandaloneSettingsA["Windows,iconFile"] is not empty then
-      revStandaloneAddWarning "Icon does not exist:" & sStandaloneSettingsA["Windows,iconFile"]
+      oxtStandaloneAddWarning "Icon does not exist:" & sStandaloneSettingsA["Windows,iconFile"]
    end if
    
    if there is not a file sStandaloneSettingsA["Windows,iconFile"] then
@@ -1257,18 +1260,18 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
          put "x86" into tArch
          put "x86-32" into tRuntimeDir
       end if
-      revStandalonePreBuild pStack, pFolder, "windows", tArch, tStackName, tStackFileList
+      oxtStandalonePreBuild pStack, pFolder, "windows", tArch, tStackName, tStackFileList
       if the result is not empty then 
          return the result
       end if
       
       -- copy files to each directory
       -- put the path to the engine into tEngineSourceFile
-      put revSBEnginePath(tTarget) into tEngineSourceFile
+      put oxtSBEnginePath(tTarget) into tEngineSourceFile
       
       -- Allows the test system to build a standalone against any version   
-      if revOverrideRuntimePath() is not empty then
-         put revOverrideRuntimePath() into tEngineSourceFile
+      if oxtOverrideRuntimePath() is not empty then
+         put oxtOverrideRuntimePath() into tEngineSourceFile
       end if
       
       -- Ensure executable is at the expected location
@@ -1284,11 +1287,11 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
       
       put tDirectory & tStackName into tStackSourceFile
       
-      revStandaloneCopyInclusions pStack, tStackFileList, tStackSourceFile, \ 
+      oxtStandaloneCopyInclusions pStack, tStackFileList, tStackSourceFile, \ 
             tTarget, tDirectory, tStackPath, tStandalonePath, tEngineSourceFile
       
       local tDeployInfo
-      put revStandaloneInitialDeployParams(tTarget, tStackSourceFile, \ 
+      put oxtStandaloneInitialDeployParams(tTarget, tStackSourceFile, \ 
             tStandalonePath, tEngineSourceFile) into tDeployInfo
       
       -- Set windows-specific info
@@ -1296,8 +1299,8 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
       if sStandaloneSettingsA["Windows,iconFile"] is not empty then
          put sStandaloneSettingsA["Windows,iconFile"] into tDeployInfo["appIcon"]
          -- MW-2013-06-14: [[ CloneAndRun ]] Use the icon from 'rsrc' if generic.
-         if not revEnvironmentIsInstalled() and tDeployInfo["appIcon"] contains "genericapp.ico" then
-            put revEnvironmentRepositoryPath() & slash & "engine/rsrc/standalone.ico" into tDeployInfo["appIcon"]
+         if not oxtEnvironmentIsInstalled() and tDeployInfo["appIcon"] contains "genericapp.ico" then
+            put oxtEnvironmentRepositoryPath() & slash & "engine/rsrc/standalone.ico" into tDeployInfo["appIcon"]
          end if
       end if
       
@@ -1305,8 +1308,8 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
       if sStandaloneSettingsA["Windows,documentIconFile"] is not empty then
          put sStandaloneSettingsA["Windows,documentIconFile"] into tDeployInfo["docIcon"]
          -- MW-2013-06-14: [[ CloneAndRun ]] Use the icon from 'rsrc' if generic.
-         if not revEnvironmentIsInstalled() and tDeployInfo["docIcon"] contains "genericdoc.ico" then
-            put revEnvironmentRepositoryPath() & slash & "engine/rsrc/document.ico" into tDeployInfo["docIcon"]
+         if not oxtEnvironmentIsInstalled() and tDeployInfo["docIcon"] contains "genericdoc.ico" then
+            put oxtEnvironmentRepositoryPath() & slash & "engine/rsrc/document.ico" into tDeployInfo["docIcon"]
          end if
       end if
       
@@ -1326,18 +1329,18 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
       -- OXT-Beyond: the templates beside the target's runtime, in the
       -- program's Runtime folder or in the runtime pack that has it when
       -- only that has it (a Core install adds the Windows runtimes so);
-      -- revSBRuntimeRootFor, as revSBEnginePath and the externals take it.
+      -- oxtSBRuntimeRootFor, as oxtSBEnginePath and the externals take it.
       -- An install with the runtime in its own folder reads them there,
       -- as before
       local tManifestRoot
-      if revEnvironmentIsInstalled() then
-         put revSBRuntimeRootFor("Windows/" & tRuntimeDir) into tManifestRoot
+      if oxtEnvironmentIsInstalled() then
+         put oxtSBRuntimeRootFor("Windows/" & tRuntimeDir) into tManifestRoot
       else
-         put revEnvironmentRuntimePath() into tManifestRoot
+         put oxtEnvironmentRuntimePath() into tManifestRoot
       end if
       put tManifestRoot &  "/Windows/" & tRuntimeDir & "/w32-manifest-template.xml" into tManifestPath
       if there is not a file tManifestPath then
-         revStandaloneAddWarning "Windows, manifest template not found: " & quote & tManifestPath & quote
+         oxtStandaloneAddWarning "Windows, manifest template not found: " & quote & tManifestPath & quote
       else
          put url ("file:" & tManifestPath) into tManifestData
       end if
@@ -1352,7 +1355,7 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
          put tManifestRoot & "/Windows/" & tRuntimeDir & "/w32-manifest-template-trustinfo.xml" into tManifestTrustInfoPath
          
          if there is not a file tManifestTrustInfoPath then
-            revStandaloneAddWarning "Windows, manifest trustinfo template not found: " & quote & tManifestTrustInfoPath & quote
+            oxtStandaloneAddWarning "Windows, manifest trustinfo template not found: " & quote & tManifestTrustInfoPath & quote
          else
             put url ("file:" & tManifestTrustInfoPath) into tManifestTrustInfo
             replace "[[executionLevel]]" with sStandaloneSettingsA["Windows,uacExecutionLevel"] in tManifestTrustInfo
@@ -1368,7 +1371,7 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
          put tManifestRoot & "/Windows/" & tRuntimeDir & "/w32-manifest-template-dpiaware.xml" into tManifestApplicationPath
          
          if there is not a file tManifestApplicationPath then
-            revStandaloneAddWarning "Windows, manifest dpiaware template not found: " & quote & tManifestApplicationPath & quote
+            oxtStandaloneAddWarning "Windows, manifest dpiaware template not found: " & quote & tManifestApplicationPath & quote
          else
             put url ("file:" & tManifestApplicationPath) into tManifestApplication
             put true into tManifestNeeded
@@ -1385,18 +1388,18 @@ command revSaveAsWindowsStandalone pStack, pRestoreFileName, pFolder, @xStandalo
          put tManifestFile into tDeployInfo["manifest"]
       end if
       
-      revStandaloneDeployWithParams tTarget, tStackSourceFile, tDeployInfo
+      oxtStandaloneDeployWithParams tTarget, tStackSourceFile, tDeployInfo
       
       --Restore stack to its post-savingStandalone message state
       __RestoreStackFromTemporaryLocation pStack, pRestoreFileName, tOriginalFileName
    end repeat
    
-   revStandalonePostBuild pStack, pFolder
+   oxtStandalonePostBuild pStack, pFolder
    
    return empty
-end revSaveAsWindowsStandalone
+end oxtSaveAsWindowsStandalone
 
-command revSaveAsLinuxStandalone pStack, pRestoreFileName, pFolder, @xStandalonePaths
+command oxtSaveAsLinuxStandalone pStack, pRestoreFileName, pFolder, @xStandalonePaths
    local tStackFileList, tEngineSourceFile, tCount, tStackName, tStandalonePath
    local tDirectory, tStackSourceFile, tName, tStackPath, tOriginalFileName
    
@@ -1422,7 +1425,7 @@ command revSaveAsLinuxStandalone pStack, pRestoreFileName, pFolder, @xStandalone
       else
          put "x86" into tArch
       end if
-      revStandalonePreBuild pStack, char 1 to -2 of tDirectory, "linux", tArch, tStackName, tStackFileList     
+      oxtStandalonePreBuild pStack, char 1 to -2 of tDirectory, "linux", tArch, tStackName, tStackFileList     
       if the result is not empty then 
          return the result
       end if
@@ -1434,11 +1437,11 @@ command revSaveAsLinuxStandalone pStack, pRestoreFileName, pFolder, @xStandalone
       
       -- copy files to each directory
       -- put the path to the engine into tEngineSourceFile
-      put revSBEnginePath(tTarget) into tEngineSourceFile
+      put oxtSBEnginePath(tTarget) into tEngineSourceFile
       
       -- Allows the test system to build a standalone against any version   
-      if revOverrideRuntimePath() is not empty then
-         put revOverrideRuntimePath() into tEngineSourceFile
+      if oxtOverrideRuntimePath() is not empty then
+         put oxtOverrideRuntimePath() into tEngineSourceFile
       end if
       
       -- Ensure executable is at the expected location
@@ -1452,7 +1455,7 @@ command revSaveAsLinuxStandalone pStack, pRestoreFileName, pFolder, @xStandalone
       
       put tDirectory & tStackName into tStackSourceFile
       
-      revStandaloneCopyInclusions pStack, tStackFileList, tStackSourceFile, \ 
+      oxtStandaloneCopyInclusions pStack, tStackFileList, tStackSourceFile, \ 
             tTarget, tDirectory, tStackPath, tStandalonePath, tEngineSourceFile
       
       
@@ -1464,22 +1467,22 @@ command revSaveAsLinuxStandalone pStack, pRestoreFileName, pFolder, @xStandalone
       put item 1 to -2 of tEngineSourceFile & "/lib" into tRuntimeLibFolder
       set the itemDelimiter to tOldDelimiter
       if there is a folder tRuntimeLibFolder then
-         revSBCopyFolderToDestination tRuntimeLibFolder, tDirectory, "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFolderToDestination tRuntimeLibFolder, tDirectory, "oxtStandaloneProgressCallback", the long id of me
       end if
       local tDeployInfo
-      put revStandaloneInitialDeployParams(tTarget, tStackSourceFile, \ 
+      put oxtStandaloneInitialDeployParams(tTarget, tStackSourceFile, \ 
             tStandalonePath, tEngineSourceFile) into tDeployInfo
       
-      revStandaloneDeployWithParams tTarget, tStackSourceFile, tDeployInfo
+      oxtStandaloneDeployWithParams tTarget, tStackSourceFile, tDeployInfo
       
       --Restore stack to its post-savingStandalone message state
       __RestoreStackFromTemporaryLocation pStack, pRestoreFileName, tOriginalFileName
    end repeat
    
-   revStandalonePostBuild pStack, pFolder
+   oxtStandalonePostBuild pStack, pFolder
    
    return empty
-end revSaveAsLinuxStandalone
+end oxtSaveAsLinuxStandalone
 
 
 private command  __ReloadOriginalStackFile pStackPath, pStack
@@ -1505,9 +1508,9 @@ end __ReloadOriginalStackFile
 # Check for open stacks, ask to save if need be then close them
 #####################################################################
 
-private command revCloseOpenStacks pStackFileList, pStack
+private command oxtCloseOpenStacks pStackFileList, pStack
    local tStackFile,tSubList,tStack,tSubStack
-   revStandaloneProgress "Closing open stacks..."
+   oxtStandaloneProgress "Closing open stacks..."
    
    # OK-2008-03-13 : Bug 5874. Filter out the stack being built from the list as we have 
    # already done the save checking on it.
@@ -1527,16 +1530,16 @@ private command revCloseOpenStacks pStackFileList, pStack
          set the itemDel to "/"
          repeat for each line tStack in tSubList
             if the mode of stack tStack is not 0 then
-               if not revSaveCheck(tStack) then
-                  revAbort
+               if not oxtSaveCheck(tStack) then
+                  oxtAbort
                   # OK-2008-03-13 : Bug 5874
                   exit to top
                end if
             end if
          end repeat
          if the mode of stack tStackFile is not 0 then
-            if not revSaveCheck(the short name of stack tStackFile) then
-               revAbort
+            if not oxtSaveCheck(the short name of stack tStackFile) then
+               oxtAbort
                # OK-2008-03-13 : Bug 5874
                exit to top
             end if
@@ -1571,7 +1574,7 @@ private command revCloseOpenStacks pStackFileList, pStack
          close stack tStack
       end if
    end repeat
-end revCloseOpenStacks
+end oxtCloseOpenStacks
 
 # OK-2008-11-10 : Bug 7382 - Remember if stacks were in message path
 private function stackIsInGlobalMessagePath pStack
@@ -1624,9 +1627,9 @@ end restoreStackToMessagePath
 #####################################################################
 
 
-private command revOutputDirectories pFolder
+private command oxtOutputDirectories pFolder
    local tTarget,tDirectory,tPlatforms,tCount,tOSXCount
-   revStandaloneProgress "Checking directories..."
+   oxtStandaloneProgress "Checking directories..."
    if there is a folder (pFolder & sStandaloneSettingsA["name"]) or \
          there is a file (pFolder & sStandaloneSettingsA["name"]) then
       put 1 into tCount
@@ -1637,8 +1640,8 @@ private command revOutputDirectories pFolder
    end if
    put 0 into tPlatforms
    local tTargets
-   put revSBDesktopTargets() into tTargets
-   repeat for each item tTarget in tTargets & comma & revSBAdditionalTargets()
+   put oxtSBDesktopTargets() into tTargets
+   repeat for each item tTarget in tTargets & comma & oxtSBAdditionalTargets()
       if sStandaloneSettingsA[tTarget] = true then
          if tTarget contains "MacOSX" then
             add 1 to tOSXCount
@@ -1650,22 +1653,22 @@ private command revOutputDirectories pFolder
    if tOSXCount > 0 then add 1 to tPlatforms
    repeat for each item tTarget in tTargets
       if sStandaloneSettingsA[tTarget] = true then
-         if not revDownloadEngine(tTarget) then
-            revStandaloneAddWarning revSBMissingTargetWarning(tTarget)
+         if not oxtDownloadEngine(tTarget) then
+            oxtStandaloneAddWarning revSBMissingTargetWarning(tTarget)
             next repeat
          end if
          
          local tPlatform
-         put revSBTargetToPlatform(tTarget) into tPlatform
+         put oxtSBTargetToPlatform(tTarget) into tPlatform
          
          # Skip this platform if we've already done OSX building
          if tPlatform is "MacOSX" then
             if tOSXCount is 0 then next repeat
             put 0 into tOSXCount -- Reset the count to zero to force other OSX platforms to be ignored
             # As we are doing Universal builds or single slice then use platform as folder name for Mac
-            put revSBStandaloneOutputDirectory(sStandaloneSettingsA["name"], tCount, pFolder, tPlatform, tPlatforms > 1) into tDirectory
+            put oxtSBStandaloneOutputDirectory(sStandaloneSettingsA["name"], tCount, pFolder, tPlatform, tPlatforms > 1) into tDirectory
          else
-            put revSBStandaloneOutputDirectory(sStandaloneSettingsA["name"], tCount, pFolder, tTarget, tPlatforms > 1) into tDirectory
+            put oxtSBStandaloneOutputDirectory(sStandaloneSettingsA["name"], tCount, pFolder, tTarget, tPlatforms > 1) into tDirectory
          end if
          
          put tDirectory into sPlatformDirectoriesA[tPlatform][tTarget]
@@ -1674,11 +1677,11 @@ private command revOutputDirectories pFolder
    put tPlatforms into sPlatformCount
    # Marcus: I need the root directory for U3, so return it here, nothing else uses a return
    return (pFolder & sStandaloneSettingsA["name"] & tCount)
-end revOutputDirectories
+end oxtOutputDirectories
 
-private function revPlatformCount
+private function oxtPlatformCount
    return sPlatformCount
-end revPlatformCount
+end oxtPlatformCount
 
 #####################################################################
 # Copies general resources to the standalone stack and then does
@@ -1690,11 +1693,11 @@ end revPlatformCount
 # which meant that the cost of building for multiple platforms was far higher.
 #####################################################################
 
-private command revCopyResources pStack, pStackFileList, pDirectory
+private command oxtCopyResources pStack, pStackFileList, pDirectory
    local tCopyFiles, tLicenseType, tFileName, tLine, tSave, tStackFileSettingsA, tMainStackSubs
    local tLibraries, tOrigVisible, tPath, tCount, tRelativePath, tStack, tSubList, tStacksList, tVisibleA
    -- engine defaults are correct, except os 9 which is handled platform specific
-   revStandaloneProgress "Copying resources..."
+   oxtStandaloneProgress "Copying resources..."
    -- OXT-Beyond: from here the stack in memory is the build's, until it
    -- is put back (__RestoreStackFromTemporaryLocation, or after an error
    -- __PutStackBackAfterFailedBuild)
@@ -1714,10 +1717,10 @@ private command revCopyResources pStack, pStackFileList, pDirectory
    
    if sStandaloneSettingsA["answerDialog"] then
       put "answer dialog"&cr after tCopyFiles
-      revAddDialogIcons
+      oxtAddDialogIcons
    end if
    if sStandaloneSettingsA["askDialog"] then
-      revAddDialogIcons
+      oxtAddDialogIcons
       put "ask dialog" &cr after tCopyFiles
    end if
    
@@ -1846,21 +1849,21 @@ private command revCopyResources pStack, pStackFileList, pDirectory
          end if
          
          # OK-2007-10-16 : Bug 5460
-         revEnumerateIcons tLine
+         oxtEnumerateIcons tLine
          
          if sStandaloneSettingsA["copyreferencedfiles"] is true then
-            revCopyReferencedFiles tLine, tRelativePath, sStandaloneSettingsA["ReferencedFilesDestination"], pDirectory
+            oxtCopyReferencedFiles tLine, tRelativePath, sStandaloneSettingsA["ReferencedFilesDestination"], pDirectory
          end if
       end repeat
       -- we need to do the icon stuff before we save the mainstack
       if tStack is not pStack then 
          close stack tStack
          set the visible of stack tStack to tVisibleA[tStack]
-         put revSaveStackFile(tStack, tSubList, tRelativePath, pDirectory) & return after tCopyFiles
+         put oxtSaveStackFile(tStack, tSubList, tRelativePath, pDirectory) & return after tCopyFiles
       end if
       add 1 to tCount
    end repeat
-   revCopyIcons pStack
+   oxtCopyIcons pStack
    
    
    -- set stackFiles of mainStack
@@ -1868,10 +1871,10 @@ private command revCopyResources pStack, pStackFileList, pDirectory
    set the stackFiles of stack pStack to tCopyFiles
    close stack pStack
    set the visible of stack pStack to tVisibleA[pStack]
-   get revSaveStackFile(pStack, tMainStackSubs, "", pDirectory)
-end revCopyResources
+   get oxtSaveStackFile(pStack, tMainStackSubs, "", pDirectory)
+end oxtCopyResources
 
-private command revAddDialogIcons
+private command oxtAddDialogIcons
    repeat for each key tPlatform in sPlatformDirectoriesA
       switch tPlatform
          case "MacOSX"
@@ -1893,17 +1896,17 @@ private command revAddDialogIcons
             put true into sIconA[210010]
       end switch
    end repeat
-end revAddDialogIcons
+end oxtAddDialogIcons
 
-private function revSaveStackFile pStack, pSubList, pRelativePath, pDirectory
+private function oxtSaveStackFile pStack, pSubList, pRelativePath, pDirectory
    local tStacksList, tLine, tFileName, tCopyFiles, tStackFileSettingsA, tSave
-   revStandaloneProgress "Saving stack files..."
+   oxtStandaloneProgress "Saving stack files..."
    put the customProperties["cRevStandaloneSettings"] of stack pStack into tStackFileSettingsA
    
    add 1 to sGenericNumber
    
    repeat for each line tLine in pSubList
-      revSetStackProps tLine
+      oxtSetStackProps tLine
       -- move substacks and save into data folders
       if tStackFileSettingsA["moveSubstacks"] = true then
          set the mainStack of stack tLine to tLine
@@ -1913,7 +1916,7 @@ private function revSaveStackFile pStack, pSubList, pRelativePath, pDirectory
             put tStackFileSettingsA["substackFolder"] & "/" after tSave
          end if
          
-         put revSaveToFolder(pDirectory & tSave, tLine, tStackFileSettingsA["renameGeneric"]) into tFileName
+         put oxtSaveToFolder(pDirectory & tSave, tLine, tStackFileSettingsA["renameGeneric"]) into tFileName
          
          if tLine,tSave & "/" & tFileName is not among the lines of tCopyFiles then put tLine,tSave & "/" & tFileName & return after tCopyFiles
          -- MM-2013-04-05: [[ Bug 10756 ]] Make sure we're allowed to delete the stack before deleteing.
@@ -1922,7 +1925,7 @@ private function revSaveStackFile pStack, pSubList, pRelativePath, pDirectory
       end if
       add 1 to sGenericNumber
    end repeat
-   revSetStackProps pStack
+   oxtSetStackProps pStack
    if paramCount() = 2 then
       delete char -1 of tCopyFiles
       if the stackFiles of stack pStack is not "" then
@@ -1935,7 +1938,7 @@ private function revSaveStackFile pStack, pSubList, pRelativePath, pDirectory
    -- OK-2008-03-24 : Bug 6208. The mainstack must be saved after the substacks have 
    -- been saved / deleted, otherwise they remain in the built standalone, causing the wrong
    -- stacks to be used and resulting in the stacks not being saveable.
-   put revSaveToFolder(pDirectory & pRelativePath, pStack, false) into tFileName
+   put oxtSaveToFolder(pDirectory & pRelativePath, pStack, false) into tFileName
    
    put pStack,pRelativePath&tFileName & return after tCopyFiles
    if tStackFileSettingsA["moveSubstacks"] is not true then
@@ -1946,7 +1949,7 @@ private function revSaveStackFile pStack, pSubList, pRelativePath, pDirectory
    
    delete char -1 of tCopyFiles
    return tCopyFiles
-end revSaveStackFile
+end oxtSaveStackFile
 
 #####################################################################
 # Search the image libraries for images to copy
@@ -1954,9 +1957,9 @@ end revSaveStackFile
 #
 #####################################################################
 
-private command revCopyIcons pStack
+private command oxtCopyIcons pStack
    local tIconFolder,tSaveDirectory,tStacksList,tCardNum,tImageNum, tEnvironmentIcons, tUserIcons, tFiles
-   revStandaloneProgress "Copying icons..."
+   oxtStandaloneProgress "Copying icons..."
    -- create the stack to copy to
    lock screen
    if keys(sIconA) is not "" then
@@ -1965,9 +1968,9 @@ private command revCopyIcons pStack
       set the mainStack of stack "revCopiedIcons" to pStack
       -- get the icon libraries
       
-      put revAbsoluteFolderListing(revEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons
-      put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons
-      put revCombineFilePaths(tUserIcons,tEnvironmentIcons) into tFiles
+      put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons
+      put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons
+      put oxtCombineFilePaths(tUserIcons,tEnvironmentIcons) into tFiles
       
       put "revGeneralIcons" & return & "revCompatibilityIcons1" & return & "revGeneralPatterns" & return & "revCompatibilityPatterns1" & return & "revCompatibilityPatterns2" & return & "revCustomCursors" into tStacksList
       set the itemDel to slash
@@ -1998,59 +2001,59 @@ private command revCopyIcons pStack
       close stack "revCopiedIcons"
    end if
    unlock screen
-end revCopyIcons
+end oxtCopyIcons
 
 #####################################################################
 # Copies the user selected files to the application directory
 #####################################################################
 
 
-private command revCopyFiles pTarget, pDirectory, pStackPath
+private command oxtCopyFiles pTarget, pDirectory, pStackPath
    local tFileData
-   revSBUpdateSettingsForExtensions pTarget, sStandaloneSettingsA
-   revSBResolveCopyFilesList pStackPath, pTarget, sStandaloneSettingsA, tFileData
+   oxtSBUpdateSettingsForExtensions pTarget, sStandaloneSettingsA
+   oxtSBResolveCopyFilesList pStackPath, pTarget, sStandaloneSettingsA, tFileData
    
    local tName,tDir
-   revStandaloneProgress "Copying files..."
+   oxtStandaloneProgress "Copying files..."
    set the itemDelimiter to slash
    repeat for each element tFile in tFileData
-      if revResourceExists(tFile["resolved"]) then
-         revSBEnsureFolder pDirectory & slash & item 1 to -2 of tFile["name"]
+      if oxtResourceExists(tFile["resolved"]) then
+         oxtSBEnsureFolder pDirectory & slash & item 1 to -2 of tFile["name"]
          if there is a file tFile["resolved"] then      
-            revSBCopyFileToFile tFile["resolved"], pDirectory & slash & tFile["name"], \
-                  "revStandaloneProgressCallback", the long id of me
+            oxtSBCopyFileToFile tFile["resolved"], pDirectory & slash & tFile["name"], \
+                  "oxtStandaloneProgressCallback", the long id of me
          else
-            revSBCopyFolderToDestination tFile["resolved"], pDirectory, \
-                  "revStandaloneProgressCallback", the long id of me
+            oxtSBCopyFolderToDestination tFile["resolved"], pDirectory, \
+                  "oxtStandaloneProgressCallback", the long id of me
          end if
       else
-         revStandaloneAddWarning "File to include in standalone not found:" && quote & tFile["resolved"] & quote
+         oxtStandaloneAddWarning "File to include in standalone not found:" && quote & tFile["resolved"] & quote
       end if
    end repeat
-end revCopyFiles
+end oxtCopyFiles
 
 
 #####################################################################
 #
-# revAbort is called if we need to stop the build process for whatever
+# oxtAbort is called if we need to stop the build process for whatever
 # reason.
 #
 #####################################################################
 
-# OK-2010-03-31: Ensure that user data cannot be lost on cleanup by redirecting all calls to revDeleteFolder
+# OK-2010-03-31: Ensure that user data cannot be lost on cleanup by redirecting all calls to oxtDeleteFolder
 # via this command. The idea is that we check some basic stuff to ensure that if something goes wrong, we 
 # don't delete anything important.
-private command revStandaloneDeleteFolder pFolder
-   if revStandaloneFolderSafeToDelete(pFolder) then
-      revDeleteFolder pFolder
+private command oxtStandaloneDeleteFolder pFolder
+   if oxtStandaloneFolderSafeToDelete(pFolder) then
+      oxtDeleteFolder pFolder
       return the result
    else
       # Best not to do anything here, its probably a cleanup issue so may not effect the built application,
       # additionally its maybe best if the user didn't know that rev nearly tried to delete the wrong folder...
    end if
-end revStandaloneDeleteFolder
+end oxtStandaloneDeleteFolder
 
-private function revStandaloneFolderSafeToDelete pFolder
+private function oxtStandaloneFolderSafeToDelete pFolder
    set the itemDelimiter to slash
    
    # If we don't know the name of what we're building, don't risk deleting a folder, this should ever happen unless
@@ -2073,23 +2076,23 @@ private function revStandaloneFolderSafeToDelete pFolder
    # Maybe we should add more checks here, but the above ones seem like they should cover everything
    
    return true
-end revStandaloneFolderSafeToDelete
+end oxtStandaloneFolderSafeToDelete
 
-private command revCleanOutputFolders
+private command oxtCleanOutputFolders
    set the itemDel to "/"
    local tPlatform, tTarget, tDirectory
    put line 1 of the keys of sPlatformDirectoriesA into tPlatform
    put line 1 of the keys of sPlatformDirectoriesA[tPlatform] into tTarget
    put sPlatformDirectoriesA[tPlatform][tTarget] into tDirectory
    
-   if revPlatformCount() > 1 then
-      revStandaloneDeleteFolder item 1 to -2 of tDirectory
+   if oxtPlatformCount() > 1 then
+      oxtStandaloneDeleteFolder item 1 to -2 of tDirectory
    else
-      revStandaloneDeleteFolder tDirectory
+      oxtStandaloneDeleteFolder tDirectory
    end if
-end revCleanOutputFolders
+end oxtCleanOutputFolders
 
-private command revCleanBuildStacks
+private command oxtCleanBuildStacks
    repeat for each line tLine in sResetA["Reopen"]
       if there is a stack tLine then
          if the mode of stack tLine is not 0 then
@@ -2102,15 +2105,15 @@ private command revCleanBuildStacks
          end if
       end if
    end repeat
-end revCleanBuildStacks
+end oxtCleanBuildStacks
 
-private command revAbort
-   revCleanOutputFolders
-   revCleanBuildStacks
-   revReset
-end revAbort
+private command oxtAbort
+   oxtCleanOutputFolders
+   oxtCleanBuildStacks
+   oxtReset
+end oxtAbort
 
-command revReset
+command oxtReset
    unlock cursor
    lock screen
    lock messages
@@ -2118,6 +2121,7 @@ command revReset
    delete variable sGenericNumber        -- a simple counter for the generic file naming
    delete variable sStandaloneSettingsA  -- a copy of the cRevStandaloneSettings of stack pFolder
    delete variable sIconA                -- array for icons
+   oxtSBDeleteStandaloneLibraryFiles
    set the directory to sResetA["Directory"]
    set the fileType to sResetA["fileType"]
    unlock messages
@@ -2136,12 +2140,12 @@ command revReset
    end try
    delete variable sResetA               -- stored info for resetting to the pre-build state
    unlock screen
-   revStandaloneProgressFinished
-end revReset
+   oxtStandaloneProgressFinished
+end oxtReset
 
-private command revSetMacOS pWhatFile, pPlatformCode, pEnginePath
+private command oxtSetMacOS pWhatFile, pPlatformCode, pEnginePath
    local tVers,tSize,tTempPlist,tDocTypeList,tDocExtList
-   revStandaloneProgress "Building Mac OS components..."
+   oxtStandaloneProgress "Building Mac OS components..."
    
    -- for OSX
    if pPlatformCode contains "MacOSX" then
@@ -2210,30 +2214,30 @@ private command revSetMacOS pWhatFile, pPlatformCode, pEnginePath
       
       -- MM-2014-03-21: [[ PPC Support Dropped ]] We no longer include universal builds so set icon prefix to intel standalone.
       local tIconPrefix
-      put  revEnvironmentRuntimePath() & "/Mac OS X/x86-32/Standalone.app/Contents/Resources/Standalone" into tIconPrefix
+      put  oxtEnvironmentRuntimePath() & "/Mac OS X/x86-32/Standalone.app/Contents/Resources/Standalone" into tIconPrefix
       
       if sStandaloneSettingsA["OSX,iconFile"] is not empty then
-         revSBCopyFile sStandaloneSettingsA["OSX,iconFile"], item 1 to -3 of pWhatFile & "/Resources/Standalone.icns", "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFile sStandaloneSettingsA["OSX,iconFile"], item 1 to -3 of pWhatFile & "/Resources/Standalone.icns", "oxtStandaloneProgressCallback", the long id of me
       else
-         revSBCopyFile tIconPrefix & ".icns", item 1 to -3 of pWhatFile & "/Resources/Standalone.icns", "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFile tIconPrefix & ".icns", item 1 to -3 of pWhatFile & "/Resources/Standalone.icns", "oxtStandaloneProgressCallback", the long id of me
       end if
       if sStandaloneSettingsA["OSX,documenticonFile"] is not empty then
-         revSBCopyFile sStandaloneSettingsA["OSX,documenticonFile"], item 1 to -3 of pWhatFile & "/Resources/StandaloneDoc.icns", "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFile sStandaloneSettingsA["OSX,documenticonFile"], item 1 to -3 of pWhatFile & "/Resources/StandaloneDoc.icns", "oxtStandaloneProgressCallback", the long id of me
       else
-         revSBCopyFile tIconPrefix & "Doc.icns", item 1 to -3 of pWhatFile & "/Resources/StandaloneDoc.icns", "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFile tIconPrefix & "Doc.icns", item 1 to -3 of pWhatFile & "/Resources/StandaloneDoc.icns", "oxtStandaloneProgressCallback", the long id of me
       end if
       
       constant kLanguagesToSupport = "da Dutch English fi French German Italian Japanese ko no Spanish sv zh_CN zh_TW"
       repeat for each word tWord in kLanguagesToSupport
-         revSBCopyFolder item 1 to -3 of pEnginePath & "/Resources/" & tWord & ".lproj", item 1 to -3 of pWhatFile & "/Resources/" & tWord & ".lproj", "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFolder item 1 to -3 of pEnginePath & "/Resources/" & tWord & ".lproj", item 1 to -3 of pWhatFile & "/Resources/" & tWord & ".lproj", "oxtStandaloneProgressCallback", the long id of me
       end repeat
       
       # MW-2011-05-23: [[ Bug 9543 ]] Don't include this - its a security hole.
       --if there is a file (item 1 to -3 of pEnginePath & "/Resources/LiveCode.rsrc") then
-      --revSBCopyFile item 1 to -3 of pEnginePath & "/Resources/LiveCode.rsrc", item 1 to -3 of pWhatFile & "/Resources/" & sStandaloneSettingsA["name"] & ".rsrc", "RevStandaloneProgressCallback", the long id of me
+      --oxtSBCopyFile item 1 to -3 of pEnginePath & "/Resources/LiveCode.rsrc", item 1 to -3 of pWhatFile & "/Resources/" & sStandaloneSettingsA["name"] & ".rsrc", "oxtStandaloneProgressCallback", the long id of me
       --end if
    end if
-end revSetMacOS
+end oxtSetMacOS
 
 -- MW-2013-11-06: [[ Bug 11385 ]] Utility function to make sure we don't have & in our
 --    plists as Mavericks doesn't like it!
@@ -2255,7 +2259,7 @@ private function normalizeForDisk pString
 end normalizeForDisk
 
 #####################################################################
-# revSetStackProps is a combination of revRemoveProps and revSetProfiles
+# oxtSetStackProps is a combination of revRemoveProps and revSetProfiles
 # There's no point walking every object in the distribution twice
 # if we can avoid it right???
 #
@@ -2264,34 +2268,34 @@ end normalizeForDisk
 # cRevStandaloneSettings are also deleted here.
 ######################################################################
 
-private command revSetStackProps pStack
+private command oxtSetStackProps pStack
    # OK-2009-10-08 : Bug 2217 : This bug requires the addition of a more efficient "repeat for each control" loop to fix properly.
    # For now however, I've added this hack to allow users to work around the issue themselves.
    if the cREVKeepDevelopmentProperties of stack pStack then
-      exit revSetStackProps
+      exit oxtSetStackProps
    end if
    local tCard,tControl,tSetTo,tRemoveAll,tIncludeList,tCardNum,tControlNum
    lock screen
    lock messages
-   revStandaloneProgress "Removing development properties and setting profile options..."
+   oxtStandaloneProgress "Removing development properties and setting profile options..."
    set the wholeMatches to true
    --remove profiles from all objects
    if sStandaloneSettingsA["setToProfile"] is not "" then put true into tSetTo
    -- stack properties
    set the customKeys["cREVStandaloneSettings"] of stack pStack to ""
-   revSetObjectProps the long id of stack pStack,tSetTo,sStandaloneSettingsA["includeProfiles"]
+   oxtSetObjectProps the long id of stack pStack,tSetTo,sStandaloneSettingsA["includeProfiles"]
    -- card properties
    put the number of cds in stack pStack into tCardNum
    repeat with tCard = 1 to tCardNum
-      revSetObjectProps the long id of cd tCard of stack pStack,tSetTo,sStandaloneSettingsA["includeProfiles"]
+      oxtSetObjectProps the long id of cd tCard of stack pStack,tSetTo,sStandaloneSettingsA["includeProfiles"]
       -- control properties
       put the number of controls of cd tCard of stack pStack into tControlNum
       repeat with tControl = 1 to tControlNum
-         revSetObjectProps the long id of control tControl of cd tCard of stack pStack,tSetTo,sStandaloneSettingsA["includeProfiles"],tControl
+         oxtSetObjectProps the long id of control tControl of cd tCard of stack pStack,tSetTo,sStandaloneSettingsA["includeProfiles"],tControl
       end repeat
    end repeat
    unlock screen
-end revSetStackProps
+end oxtSetStackProps
 
 #####################################################################
 #
@@ -2300,9 +2304,9 @@ end revSetStackProps
 #####################################################################
 
 
-private command revSetObjectProps pObject,pSetTo,pIncludeList
+private command oxtSetObjectProps pObject,pSetTo,pIncludeList
    local tKeys,tProfileSets,tLine,tFinalList
-   revStandaloneProgress "Removing development properties and setting profile options..."
+   oxtStandaloneProgress "Removing development properties and setting profile options..."
    put the customProperties["cREVGeneral"] of pObject into tKeys
    if pSetTo then put sStandaloneSettingsA["setToProfile"] into tKeys["profile"]
    if pIncludeList = "" then
@@ -2334,7 +2338,7 @@ private command revSetObjectProps pObject,pSetTo,pIncludeList
    if pSetTo then unlock messages --activate profile libraries
    set the customProperties["cREVGeneral"] of pObject to tKeys
    if pSetTo then lock messages --activate profile libraries
-end revSetObjectProps
+end oxtSetObjectProps
 
 #####################################################################
 # Loops over all the images and players, copies the referenced
@@ -2342,13 +2346,13 @@ end revSetObjectProps
 # of the original stack.
 ######################################################################
 
-# OK-2007-10-16 : Bug 5460. It seems that the code that populates the sIconA array was moved to revCopyReferencedFiles at some point
-# but unfortunately because revCopyReferencedFiles is only called under certain circumstances, the correct icons / patterns are no 
+# OK-2007-10-16 : Bug 5460. It seems that the code that populates the sIconA array was moved to oxtCopyReferencedFiles at some point
+# but unfortunately because oxtCopyReferencedFiles is only called under certain circumstances, the correct icons / patterns are no 
 # longer copied. I think this was introduced in 2.9.0-dp-1.
 # This command finds the icons / patterns in use by the stack being built, and sticks their ids into sIconA.
 # Parameters
 #   pStack : The short name of the stack being built
-private command revEnumerateIcons pStack
+private command oxtEnumerateIcons pStack
    repeat for each line tIcon in the patterns of stack pStack
       if tIcon > 0 and tIcon < 137 then add 136 to tIcon
       if sIconA[tIcon] = "" and tIcon is not "" then put true into sIconA[tIcon]
@@ -2382,14 +2386,14 @@ private command revEnumerateIcons pStack
          end repeat
       end repeat
    end repeat
-end revEnumerateIcons
+end oxtEnumerateIcons
 
-private command revCopyReferencedFiles pStack, pFutureFilePath, pReferencedFilesDestination, pDirectory
+private command oxtCopyReferencedFiles pStack, pFutureFilePath, pReferencedFilesDestination, pDirectory
    local tControl, tCard, tChars, tOldFilePath, tFileName, tFutureFileName, tFutureFilePath, tIcon, \
          tCardNum, tControlNum
    lock screen
    
-   revStandaloneProgress "Copying referenced media..."
+   oxtStandaloneProgress "Copying referenced media..."
    set the itemDel to "/"
    put item 1 to -2 of the effective fileName of stack pStack & "/" into tOldFilePath
    put the number of chars of tOldFilePath into tChars
@@ -2406,20 +2410,20 @@ private command revCopyReferencedFiles pStack, pFutureFilePath, pReferencedFiles
          
          # OK-2010-04-27: Bug 8744 - Check that the filename is not empty before doing this
          if word 1 of tObject is "image" and the filename of tObject is not empty then
-            revCopyReferencedFile tObject, item 1 to -2 of the filename of stack pStack, pFutureFilePath, pReferencedFilesDestination, pDirectory
+            oxtCopyReferencedFile tObject, item 1 to -2 of the filename of stack pStack, pFutureFilePath, pReferencedFilesDestination, pDirectory
             put false into sIconA[tObject]
          end if
          if word 1 of tObject is "player" then
-            revCopyReferencedFile tObject, item 1 to -2 of the filename of stack pSTack, pFutureFilePath, pReferencedFilesDestination
+            oxtCopyReferencedFile tObject, item 1 to -2 of the filename of stack pSTack, pFutureFilePath, pReferencedFilesDestination
          end if
          --end repeat
          set the itemDel to ","
       end repeat
    end repeat
    unlock screen
-end revCopyReferencedFiles
+end oxtCopyReferencedFiles
 
-private command revCopyReferencedFile pObject, pStackOwnerFolderOld, pStackOwnerFolderNewRelative, pRefFilesDestination, pDirectory
+private command oxtCopyReferencedFile pObject, pStackOwnerFolderOld, pStackOwnerFolderNewRelative, pRefFilesDestination, pDirectory
    local tFileName, tRelativeFilename
    set the itemDelimiter to "/"
    
@@ -2432,8 +2436,8 @@ private command revCopyReferencedFile pObject, pStackOwnerFolderOld, pStackOwner
    local tReferencedFilesDestination
    put tDestinationFolder & pRefFilesDestination into tReferencedFilesDestination
    
-   if revSBPathType(tFilename) is "relative" then
-      put revSBCalculateAbsolutePath(pStackOwnerFolderOld, tFilename) into tFileName
+   if oxtSBPathType(tFilename) is "relative" then
+      put oxtSBCalculateAbsolutePath(pStackOwnerFolderOld, tFilename) into tFileName
    end if
    
    -- tFilename now holds the absolute path to the file to include..
@@ -2442,8 +2446,8 @@ private command revCopyReferencedFile pObject, pStackOwnerFolderOld, pStackOwner
    if char 1 to tLength of tFilename is pStackOwnerFolderOld then
       -- The +2 offset skips a "/".
       put tStackOwnerFolderNew & (char tLength + 2 to -1 of tFilename) into tNewFilename
-      revSBEnsureFolder (item 1 to -2 of tNewFilename)
-      revSBCopyFileToFile tFilename, tNewFilename, "revStandaloneProgressCallback", the long id of me
+      oxtSBEnsureFolder (item 1 to -2 of tNewFilename)
+      oxtSBCopyFileToFile tFilename, tNewFilename, "oxtStandaloneProgressCallback", the long id of me
    else
       local tCount
       put empty into tCount
@@ -2459,13 +2463,13 @@ private command revCopyReferencedFile pObject, pStackOwnerFolderOld, pStackOwner
          end if
          add 1 to tCount
       end repeat
-      revSBEnsureFolder tReferencedFilesDestination
-      revSBCopyFileToFile tFilename, tNewFilename, "revStandaloneProgressCallback", the long id of me
+      oxtSBEnsureFolder tReferencedFilesDestination
+      oxtSBCopyFileToFile tFilename, tNewFilename, "oxtStandaloneProgressCallback", the long id of me
    end if
    
-   get revSBCalculateRelativePath(tStackOwnerFolderNew, tNewFilename)
+   get oxtSBCalculateRelativePath(tStackOwnerFolderNew, tNewFilename)
    set the filename of pObject to it
-end revCopyReferencedFile
+end oxtCopyReferencedFile
 
 #####################################################################
 # Saves a stack to a folder and if need be creates the folders
@@ -2473,24 +2477,24 @@ end revCopyReferencedFile
 #####################################################################
 
 -- OXT-Beyond: the file name the build's copy of a stack file is saved
--- under, for revSaveToFolder, which saves it, and revStandalonePreBuild,
+-- under, for oxtSaveToFolder, which saves it, and oxtStandalonePreBuild,
 -- which tells the steps after where it is: the stack file's own name when
 -- it ends in one of these four extensions, otherwise with ".oxtstack"
--- added (the rule revSaveToFolder had, so every name a build gave a
+-- added (the rule oxtSaveToFolder had, so every name a build gave a
 -- file, a stackFiles entry's beside the standalone too, is the name it
 -- gives now)
-private function revStandaloneSavedFileName pFileName
+private function oxtStandaloneSavedFileName pFileName
    if not (pFileName ends with ".oxtstack" or pFileName ends with ".livecodescript" or pFileName ends with ".livecode" or pFileName ends with ".rev") then
       put ".oxtstack" after pFileName
    end if
    return pFileName
-end revStandaloneSavedFileName
+end oxtStandaloneSavedFileName
 
-private function revSaveToFolder pFolder, pStack, pGeneric
+private function oxtSaveToFolder pFolder, pStack, pGeneric
    local tCheckFolder,tFileName
-   revStandaloneProgress "Checking directory exists..."
+   oxtStandaloneProgress "Checking directory exists..."
    
-   revSBEnsureFolder pFolder
+   oxtSBEnsureFolder pFolder
    
    set the itemDel to "/"
    -- 2007-12-18 Bug 3612 Changed the sGenericNumber from 1 to 0.
@@ -2506,7 +2510,7 @@ private function revSaveToFolder pFolder, pStack, pGeneric
    # already contain ".rev". In this case, the stack ends up being called something.rev.rev,
    # and the standalone builder breaks further along because it makes assumptions about 
    # the stack's filename. I'm not 100% sure that this fix is correct...
-   put revStandaloneSavedFileName(tFileName) into tFileName -- tperry
+   put oxtStandaloneSavedFileName(tFileName) into tFileName -- tperry
    lock screen
    // SN-2015-07-01: [[ Bug 15259 ]] We don't want the saving to be trapped by
    //  a saveStackRequest handler in the standalone stack
@@ -2515,7 +2519,7 @@ private function revSaveToFolder pFolder, pStack, pGeneric
    unlock messages
    unlock screen
    return tFileName
-end revSaveToFolder
+end oxtSaveToFolder
 
 #####################################################################
 #
@@ -2532,48 +2536,48 @@ end revSaveToFolder
 #
 #####################################################################
 
-private function revStandaloneDatabaseDriversPath pPlatform
+private function oxtStandaloneDatabaseDriversPath pPlatform
    local tCurrentFolder, tDetailsA
-   put revStandalonePlatformDetails(pPlatform) into tDetailsA
+   put oxtStandalonePlatformDetails(pPlatform) into tDetailsA
    
    # There are no legacy drivers for linux as we didn't have a linux version at the time the legacy drivers were current
    # If the legacy drivers are turned on but the folder is not present, we default to using the normal drivers, as the user could 
    # have deleted it.
    if the cREVUseLegacyDrivers of stack "revPreferences" and pPlatform is not "Linux" then
       local tLegacyFolder
-      put revEnvironmentUserRuntimePath() & slash & tDetailsA["platform"] & slash & tDetailsA["architecture"] & "/Externals/Legacy" into tLegacyFolder
+      put oxtEnvironmentUserRuntimePath() & slash & tDetailsA["platform"] & slash & tDetailsA["architecture"] & "/Externals/Legacy" into tLegacyFolder
       if there is a folder tLegacyFolder then
          return tLegacyFolder
       else
          # Trigger warning but continue anyway...
-         revStandaloneAddWarning "Legacy database drivers not found, using latest drivers instead. Location was: " & tLegacyFolder
+         oxtStandaloneAddWarning "Legacy database drivers not found, using latest drivers instead. Location was: " & tLegacyFolder
       end if
    end if
    
    put tDetailsA["externals_folder"] into tCurrentFolder
    if there is no folder tCurrentFolder then
-      revStandaloneAddWarning "Database drivers not found at location: " & tCurrentFolder
+      oxtStandaloneAddWarning "Database drivers not found at location: " & tCurrentFolder
    end if
    
    return tCurrentFolder
-end revStandaloneDatabaseDriversPath
+end oxtStandaloneDatabaseDriversPath
 
-private command revCopyDatabaseDrivers pPlatform, pStackFilePath, pStandalonePath, pEnginePath
+private command oxtCopyDatabaseDrivers pPlatform, pStackFilePath, pStandalonePath, pEnginePath
    local tOriginalDriverPath,tNewDriverPath,tHomePath,tStandaloneFolder,tPlatformFile,tCurrentFileType
    local tDriverPath,tLibPath,tResourceList,i,tDriver,tDriverFile
    
-   revStandaloneProgress "Copying database drivers..."
+   oxtStandaloneProgress "Copying database drivers..."
    
    if sStandaloneSettingsA["databaseDrivers"] is empty then
-      exit revCopyDatabaseDrivers
+      exit oxtCopyDatabaseDrivers
    end if
    
    local tDBLibPath
-   put revStandaloneDatabaseDriversPath(pPlatform) into tDBLibPath
+   put oxtStandaloneDatabaseDriversPath(pPlatform) into tDBLibPath
    
    local tExtension, tSharedExtension, tPlatform, tArch
    local tDetailsA
-   put revStandalonePlatformDetails(pPlatform) into tDetailsA
+   put oxtStandalonePlatformDetails(pPlatform) into tDetailsA
    put tDetailsA["loadable_extension"] into tExtension
    if tDetailsA["shared_extension"] is not empty then
       put tDetailsA["shared_extension"] into tSharedExtension
@@ -2602,7 +2606,7 @@ private command revCopyDatabaseDrivers pPlatform, pStackFilePath, pStandalonePat
       
       # OK-2010-01-13 : No Oracle support
       if tPlatform is "Linux" and tDriver is "Oracle" then
-         revStandaloneAddWarning "Linux, Oracle is not currently supported on this platform"
+         oxtStandaloneAddWarning "Linux, Oracle is not currently supported on this platform"
          next repeat
       else if tDriver is "Oracle" and line 3 of the revlicenseinfo is "Community" then
          -- SN-2015-03-06: [[ DBDriverInclusion ]] Under community, the Oracle database
@@ -2610,14 +2614,14 @@ private command revCopyDatabaseDrivers pPlatform, pStackFilePath, pStandalonePat
          next repeat
       end if
       
-      put revDBDriverPath(tDriver, tPlatform, tArch) into tDriverPath
+      put oxtDBDriverPath(tDriver, tPlatform, tArch) into tDriverPath
       if tDriverPath is empty then
-         revStandaloneAddWarning tPlatform && tArch & ", database driver not found:" & quote & tDriver & quote
+         oxtStandaloneAddWarning tPlatform && tArch & ", database driver not found:" & quote & tDriver & quote
          next repeat
       end if
       
-      if not revResourceExists(line 1 of tDriverPath) then
-         revStandaloneAddWarning tPlatform && tArch & ", database driver file not found:" & quote & tDriverPath & quote
+      if not oxtResourceExists(line 1 of tDriverPath) then
+         oxtStandaloneAddWarning tPlatform && tArch & ", database driver file not found:" & quote & tDriverPath & quote
          next repeat
       end if
       
@@ -2631,9 +2635,9 @@ private command revCopyDatabaseDrivers pPlatform, pStackFilePath, pStandalonePat
          if the number of lines in tDriverPath > 1 then
             put tLineCount after tResourceName
          end if
-         revCopyModule tPlatform, tResourceName, item -1 of tLine, item 1 to -2 of tLine, tStandaloneFolder, "Externals/database_drivers", tPlatform is "MacOSX"
+         oxtCopyModule tPlatform, tResourceName, item -1 of tLine, item 1 to -2 of tLine, tStandaloneFolder, "Externals/database_drivers", tPlatform is "MacOSX"
          if the result is not empty then
-            revStandaloneAddWarning tPlatform && tArch & ", database driver" && the result & ":" && quote & tDriverPath & quote
+            oxtStandaloneAddWarning tPlatform && tArch & ", database driver" && the result & ":" && quote & tDriverPath & quote
          else
             if tPlatform is "MacOSX" and there is no file (tStandaloneFolder & "Externals/revdb.bundle/Contents/PkgInfo") then
                -- missing PkgInfo file, so copy it in quietly
@@ -2645,13 +2649,13 @@ private command revCopyDatabaseDrivers pPlatform, pStackFilePath, pStandalonePat
       # Special case MacOS Valentina driver
       if tPlatform is "MacOSX" and tDriver = "Valentina" then
          if there is not a folder (item 1 to -2 of tStandaloneFolder&"/Frameworks") then create folder (item 1 to -2 of tStandaloneFolder&"/Frameworks")
-         revSBCopyFolderToDestination (item 1 to -2 of tStandaloneFolder&"/MacOS/Externals/database_drivers/VXCMD_macho.bundle/Contents/Frameworks/VSDK.framework"),(item 1 to -2 of tStandaloneFolder&"/Frameworks"), "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFolderToDestination (item 1 to -2 of tStandaloneFolder&"/MacOS/Externals/database_drivers/VXCMD_macho.bundle/Contents/Frameworks/VSDK.framework"),(item 1 to -2 of tStandaloneFolder&"/Frameworks"), "oxtStandaloneProgressCallback", the long id of me
          if the result is not empty then
-            revStandaloneAddWarning ("Mac x86-32, failed to copy Valentina framework")
+            oxtStandaloneAddWarning ("Mac x86-32, failed to copy Valentina framework")
          end if
       end if 
    end repeat
-end revCopyDatabaseDrivers
+end oxtCopyDatabaseDrivers
 
 #####################################################################
 # Copy all the externals over. MacOS resource numbers are listed
@@ -2659,27 +2663,27 @@ end revCopyDatabaseDrivers
 # about adding external libraries to the build process for MacOS.
 #####################################################################
 
-private command revAddExternal pExternalName
+private command oxtAddExternal pExternalName
    if pExternalName is among the lines of sStandaloneSettingsA["externals"]  then
-      exit revAddExternal
+      exit oxtAddExternal
    end if
 
    // AL-2015-05-07: [[ Bug 15320 ]] Don't duplicate external names in standalone settings
    if sStandaloneSettingsA["externals"] is not empty then put return after sStandaloneSettingsA["externals"]
    put pExternalName after sStandaloneSettingsA["externals"]
-end revAddExternal
+end oxtAddExternal
 
-private command revAddMapping pPlatform, pName, pLocation
+private command oxtAddMapping pPlatform, pName, pLocation
    -- The name comes in without 'db' in front of it for the existing database
    -- drivers, but it needs to be 'db*'.
    if pName is among the items of "sqlite,postgresql,odbc,mysql,oracle" then
       put "db" before pName
    end if
-   revSBAddLibraryMapping pPlatform, pName, pLocation, sStandaloneSettingsA
-end revAddMapping
+   oxtSBAddLibraryMapping pPlatform, pName, pLocation, sStandaloneSettingsA
+end oxtAddMapping
 
 # AL-2015-01-29: [[ Scriptify IDE ]] Factor out external copy function to ensure external is included in deploy params
-private command revCopyModule pPlatform, pModuleName, pSourceFile, pSourceFolder, pStandaloneRoot, pTargetFolder, pIsFolder
+private command oxtCopyModule pPlatform, pModuleName, pSourceFile, pSourceFolder, pStandaloneRoot, pTargetFolder, pIsFolder
    local tSourcePath, tTargetPath, tTargetModule
    put pSourceFolder & slash & pSourceFile into tSourcePath
    if pTargetFolder is not empty then
@@ -2696,7 +2700,7 @@ private command revCopyModule pPlatform, pModuleName, pSourceFile, pSourceFolder
       if there is a folder pStandaloneRoot & slash & pTargetFolder then
          return empty
       end if 
-      revSBCopyFolderToDestination tSourcePath, pStandaloneRoot & slash & pTargetFolder, "revStandaloneProgressCallback", the long id of me, sStandaloneSettingsA
+      oxtSBCopyFolderToDestination tSourcePath, pStandaloneRoot & slash & pTargetFolder, "oxtStandaloneProgressCallback", the long id of me, sStandaloneSettingsA
    else
       if there is no file tSourcePath then
          return "not found"
@@ -2704,34 +2708,34 @@ private command revCopyModule pPlatform, pModuleName, pSourceFile, pSourceFolder
       if there is a file tTargetPath then
          return empty
       end if
-      revSBCopyFile tSourcePath, tTargetPath, "revStandaloneProgressCallback", the long id of me
+      oxtSBCopyFile tSourcePath, tTargetPath, "oxtStandaloneProgressCallback", the long id of me
    end if
    
    if the result is not empty then
       return "failed to copy"
    end if
    
-   revAddMapping pPlatform, pModuleName, tTargetModule
-end revCopyModule
+   oxtAddMapping pPlatform, pModuleName, tTargetModule
+end oxtCopyModule
 
-private command revCopyCEFResources pPlatform, pStandalonePath, pCopyRevBrowserResources, pCopyLibBrowserResources
+private command oxtCopyCEFResources pPlatform, pStandalonePath, pCopyRevBrowserResources, pCopyLibBrowserResources
    if not (pCopyRevBrowserResources or pCopyLibBrowserResources) then
       // No CEF resources required
-      exit revCopyCEFResources
+      exit oxtCopyCEFResources
    end if
    
    -- OXT-Beyond: on Linux the browser widget falls back to WebKitGTK where
    -- CEF cannot load (libbrowser_webkitgtk.cpp), through the helper
    -- libbrowser-webkitprocess next to the standalone's engine
    if pCopyLibBrowserResources and pPlatform contains "Linux" then
-      revCopyWebKitHelper pPlatform, pStandalonePath
+      oxtCopyWebKitHelper pPlatform, pStandalonePath
    end if
    
    // IM-2014-08-14: [[ LibCef2062 ]] Reorganisation of libcef framework files
    local tDetails
-   put revStandalonePlatformDetails(pPlatform) into tDetails
+   put oxtStandalonePlatformDetails(pPlatform) into tDetails
    local tExternalPath
-   put revExternalPath("Browser", tDetails["platform"], tDetails["architecture"]) into tExternalPath
+   put oxtExternalPath("Browser", tDetails["platform"], tDetails["architecture"]) into tExternalPath
    // AL-2015-03-13: [[ Bug 14936 ]] Switch where case takes an expression should not switch on a value
    local tCurrentLocation, tCEFResources, tCEFDest, tBatchFiles, tBatch
    set the itemdel to slash
@@ -2741,9 +2745,9 @@ private command revCopyCEFResources pPlatform, pStandalonePath, pCopyRevBrowserR
          put (item 1 to -2 of tExternalPath) & "/CEF" into tCEFResources
          put tCurrentLocation & slash & "Externals/CEF" into tCEFDest
          
-         revSBEnsureFolder tCEFDest
+         oxtSBEnsureFolder tCEFDest
          if the result is not empty then
-            revStandaloneAddWarning "Windows, external failed to create folder:" && quote & tCEFDest & quote
+            oxtStandaloneAddWarning "Windows, external failed to create folder:" && quote & tCEFDest & quote
          end if
          
          local tCEFFiles
@@ -2760,37 +2764,37 @@ private command revCopyCEFResources pPlatform, pStandalonePath, pCopyRevBrowserR
             put "libbrowser-cefprocess.exe" & return after tCEFFiles
          end if
          -- OXT-Beyond: the CEF files' shell commands together, on macOS and
-         -- Linux (revSBBeginShellBatch in revsblibrary)
+         -- Linux (oxtSBBeginShellBatch in revsblibrary)
          put empty into tBatchFiles
          repeat for each line tCEFFile in tCEFFiles
             if tCEFFile is not empty then put tCefResources & slash & tCEFFile & return after tBatchFiles
          end repeat
-         put revSBBeginShellBatch(tBatchFiles) into tBatch
+         put oxtSBBeginShellBatch(tBatchFiles) into tBatch
          repeat for each line tCEFFile in tCEFFiles
-            revSBCopyFileToFolder tCefResources & slash & tCEFFile, tCEFDest, "revStandaloneProgressCallback", the long id of me
+            oxtSBCopyFileToFolder tCefResources & slash & tCEFFile, tCEFDest, "oxtStandaloneProgressCallback", the long id of me
             if the result is not empty then
-               revStandaloneAddWarning "Windows, external failed to copy:" && quote & tCefResources & slash & tCEFFile & quote
+               oxtStandaloneAddWarning "Windows, external failed to copy:" && quote & tCefResources & slash & tCEFFile & quote
             end if
          end repeat
          
-         revSBCopyFolderToDestination tCefResources & slash & "locales", tCEFDest, "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFolderToDestination tCefResources & slash & "locales", tCEFDest, "oxtStandaloneProgressCallback", the long id of me
          if the result is not empty then
-            revStandaloneAddWarning "Windows, external failed to copy:" && quote & tCefResources & slash & "locales" & quote
+            oxtStandaloneAddWarning "Windows, external failed to copy:" && quote & tCefResources & slash & "locales" & quote
          end if
-         if tBatch then revSBEndShellBatch
-         revAddMapping pPlatform, "CEF/libcef", "Externals/CEF/libcef"
+         if tBatch then oxtSBEndShellBatch
+         oxtAddMapping pPlatform, "CEF/libcef", "Externals/CEF/libcef"
          break
       case pPlatform contains "Linux"
-         if revEnvironmentIsInstalled() then
+         if oxtEnvironmentIsInstalled() then
             put (item 1 to -2 of tExternalPath) & "/CEF" into tCEFResources
          else
             put (item 1 to -2 of tExternalPath) & "/Externals/CEF" into tCEFResources
          end if
          put tCurrentLocation & slash & "Externals/CEF" into tCEFDest
          
-         revSBEnsureFolder tCEFDest
+         oxtSBEnsureFolder tCEFDest
          if the result is not empty then
-            revStandaloneAddWarning "Linux, external failed to create folder:" && quote & tCEFDest & quote
+            oxtStandaloneAddWarning "Linux, external failed to create folder:" && quote & tCEFDest & quote
          end if
          
          // make sure we only copy the required helper process executable
@@ -2802,19 +2806,19 @@ private command revCopyCEFResources pPlatform, pStandalonePath, pCopyRevBrowserR
          repeat for each line tCEFFile in tCEFFiles
             if tCEFFile is not empty then put tCefResources & slash & tCEFFile & return after tBatchFiles
          end repeat
-         put revSBBeginShellBatch(tBatchFiles) into tBatch
+         put oxtSBBeginShellBatch(tBatchFiles) into tBatch
          
          // Copy files to CEF resource folder.
          repeat for each line tCEFFile in tCEFFiles
-            revSBCopyFileToFolder tCefResources & slash & tCEFFile, tCEFDest, "revStandaloneProgressCallback", the long id of me
+            oxtSBCopyFileToFolder tCefResources & slash & tCEFFile, tCEFDest, "oxtStandaloneProgressCallback", the long id of me
             if the result is not empty then
-               revStandaloneAddWarning "Linux, external failed to copy:" && quote & tCefResources & slash & tCEFFile & quote
+               oxtStandaloneAddWarning "Linux, external failed to copy:" && quote & tCefResources & slash & tCEFFile & quote
             end if
          end repeat
          
-         revSBCopyFolderToDestination tCefResources & slash & "locales", tCEFDest, "revStandaloneProgressCallback", the long id of me
+         oxtSBCopyFolderToDestination tCefResources & slash & "locales", tCEFDest, "oxtStandaloneProgressCallback", the long id of me
          if the result is not empty then
-            revStandaloneAddWarning "Linux, external failed to copy:" && quote & tCefResources & slash & "locales" & quote
+            oxtStandaloneAddWarning "Linux, external failed to copy:" && quote & tCefResources & slash & "locales" & quote
          end if
          
          // Copy files to standalone folder
@@ -2827,38 +2831,38 @@ private command revCopyCEFResources pPlatform, pStandalonePath, pCopyRevBrowserR
          end if
          
          repeat for each line tCEFFile in tCEFFiles
-            revSBCopyFileToFolder tCefResources & slash & ".." & slash & ".." & slash & tCEFFile, tCurrentLocation, "revStandaloneProgressCallback", the long id of me
+            oxtSBCopyFileToFolder tCefResources & slash & ".." & slash & ".." & slash & tCEFFile, tCurrentLocation, "oxtStandaloneProgressCallback", the long id of me
             if the result is not empty then
-               revStandaloneAddWarning "Linux, external failed to copy:" && quote & tCefResources & slash & tCEFFile & quote
+               oxtStandaloneAddWarning "Linux, external failed to copy:" && quote & tCefResources & slash & tCEFFile & quote
             end if
          end repeat
-         if tBatch then revSBEndShellBatch
-         revAddMapping pPlatform, "CEF/libcef", "Externals/CEF/libcef"
+         if tBatch then oxtSBEndShellBatch
+         oxtAddMapping pPlatform, "CEF/libcef", "Externals/CEF/libcef"
          break
       default
          break
    end switch
-end revCopyCEFResources
+end oxtCopyCEFResources
 
 -- OXT-Beyond: the WebKitGTK browser's helper (libbrowser-webkitprocess), from
 -- next to the runtime's engine into the standalone's folder. A runtime made
 -- before 0.2.8-dp.2 has none: the standalone is then built as before, with
 -- CEF as its only browser.
-private command revCopyWebKitHelper pPlatform, pStandalonePath
+private command oxtCopyWebKitHelper pPlatform, pStandalonePath
    local tEngine, tHelper
-   put revSBEnginePath(pPlatform) into tEngine
+   put oxtSBEnginePath(pPlatform) into tEngine
    set the itemDelimiter to slash
    put item 1 to -2 of tEngine & slash & "libbrowser-webkitprocess" into tHelper
    if there is not a file tHelper then
-      exit revCopyWebKitHelper
+      exit oxtCopyWebKitHelper
    end if
-   revSBCopyFileToFolder tHelper, item 1 to -2 of pStandalonePath, "revStandaloneProgressCallback", the long id of me
+   oxtSBCopyFileToFolder tHelper, item 1 to -2 of pStandalonePath, "oxtStandaloneProgressCallback", the long id of me
    if the result is not empty then
-      revStandaloneAddWarning "Linux, external failed to copy:" && quote & tHelper & quote
+      oxtStandaloneAddWarning "Linux, external failed to copy:" && quote & tHelper & quote
    end if
-end revCopyWebKitHelper
+end oxtCopyWebKitHelper
 
-private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStandalonePath
+private command oxtCopyExternals pPlatform, pStackFilePath, pEnginePath, pStandalonePath
    local tExternalRes, tColors, tCursorName, tCurrentLocation, tExternalPath, tExternals, tExternalLibrary
    local tCopyFiles, tOrigVisible, tPath, tExternalFile, x, tColor, tPattern, tExternalName
    
@@ -2867,7 +2871,7 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
    
    local tAppBundle, tCEFFramework, tCEFResources, tCEFDest
    
-   revStandaloneProgress "Copying externals..."
+   oxtStandaloneProgress "Copying externals..."
    
    lock screen
    -- good time to do the platform specific resource moving
@@ -2878,7 +2882,7 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
    
    local tSupportFolder, tExtension, tSharedExtension, tPlatform, tArch
    local tDetailsA
-   put revStandalonePlatformDetails(pPlatform) into tDetailsA
+   put oxtStandalonePlatformDetails(pPlatform) into tDetailsA
    -- SN-2015-03-04: [[ IDE Restructure ]] revpdfprinter and revsecurity are in the support folder
    put tDetailsA["support_folder"] into tSupportFolder
    put tDetailsA["loadable_extension"] into tExtension
@@ -2893,25 +2897,25 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
    
    # OK-2010-04-26: Bug 8539 - PDF Printer not included
    if sStandaloneSettingsA["pdfPrinter"] then
-      revCopyModule tPlatform, "revpdfprinter", "revpdfprinter" & tExtension, tSupportFolder, tCurrentLocation, "", tPlatform is "MacOSX"
+      oxtCopyModule tPlatform, "revpdfprinter", "revpdfprinter" & tExtension, tSupportFolder, tCurrentLocation, "", tPlatform is "MacOSX"
       if the result is not empty then
-         revStandaloneAddWarning tPlatform && tArch & ", Support, revpdfprinter" & tExtension && the result & ": required for PDF printing."
+         oxtStandaloneAddWarning tPlatform && tArch & ", Support, revpdfprinter" & tExtension && the result & ": required for PDF printing."
       else
-         --revAddExternal "revpdfprinter"
+         --oxtAddExternal "revpdfprinter"
          local tRevPdfPrinterExecutable
          put tCurrentLocation & "/revpdfprinter.bundle/Contents/MacOS/revpdfprinter" into tRevPdfPrinterExecutable
-         revSBRemoveUnneededSlicesFromMacCode tRevPdfPrinterExecutable, sStandaloneSettingsA
+         oxtSBRemoveUnneededSlicesFromMacCode tRevPdfPrinterExecutable, sStandaloneSettingsA
       end if
    end if
    
    -- MM-2014-01-29: [[ OpenSSL ]] We now build our own version of OpenSSL. 
    if "SSL & Encryption" is among the lines of sStandaloneSettingsA["scriptLibraries"] then
-      revCopyModule tPlatform, "revsecurity", "revsecurity" & tSharedExtension, tSupportFolder, tCurrentLocation, "", false
+      oxtCopyModule tPlatform, "revsecurity", "revsecurity" & tSharedExtension, tSupportFolder, tCurrentLocation, "", false
       if the result is not empty then
-         revStandaloneAddWarning tPlatform && tArch & ", Support, revsecurity" & tSharedExtension && the result & ": required for SSL."
+         oxtStandaloneAddWarning tPlatform && tArch & ", Support, revsecurity" & tSharedExtension && the result & ": required for SSL."
       else
-         --revAddExternal "revsecurity"
-         revSBRemoveUnneededSlicesFromMacCode tCurrentLocation & "/revsecurity.dylib", sStandaloneSettingsA
+         --oxtAddExternal "revsecurity"
+         oxtSBRemoveUnneededSlicesFromMacCode tCurrentLocation & "/revsecurity.dylib", sStandaloneSettingsA
       end if
    end if
    
@@ -2965,23 +2969,23 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
    unlock screen
    
    -- sanitise raw list of externals from inclusions pane
-   revSBSanitiseExternalsList pPlatform, sStandaloneSettingsA["externals"]
+   oxtSBSanitiseExternalsList pPlatform, sStandaloneSettingsA["externals"]
    
    -- create list of externals and paths
    local tExternalPathsA
    repeat for each line tExternalName in sStandaloneSettingsA["externals"]
-      put revSBIncludedExternalPath(pPlatform, tExternalName) into tExternalPathsA[tExternalName]
+      put oxtSBIncludedExternalPath(pPlatform, tExternalName) into tExternalPathsA[tExternalName]
    end repeat
    
    -- check externals that are added to the 'scriptLibraries' key
-   repeat for each line tExternalName in revExternalsList()
+   repeat for each line tExternalName in oxtExternalsList()
       -- check this item is selected for installation
       if tExternalName is not among the lines of tScriptLibraries then
          next repeat
       end if
       
       -- get the path to the external
-      put revExternalPath(tExternalName, tPlatform, tArch) into tExternalPathsA[tExternalName]
+      put oxtExternalPath(tExternalName, tPlatform, tArch) into tExternalPathsA[tExternalName]
    end repeat
    
    if there is not a folder (tCurrentLocation & slash & "Externals") then 
@@ -2994,7 +2998,7 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
       -- SN-2015-04-15: [[ Bug 15231 ]] We don't want to copy from an empty path
       --  in case we cannot find any Runtime/<platform>/<arch>/Externals/externals.txt file
       if tExternalPath is empty then
-         revStandaloneAddWarning tPlatform && tArch & ", external" && "No externals.txt config file found for" &&tExternalName
+         oxtStandaloneAddWarning tPlatform && tArch & ", external" && "No externals.txt config file found for" &&tExternalName
          next repeat
       end if
       
@@ -3005,16 +3009,16 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
       local tExternal
       put revSBExternalNameFromFile(tPlatform, tSourceExternal) into tExternal
       
-      revCopyModule tPlatform, tExternal, tSourceExternal, item 1 to -2 of tExternalPath, tCurrentLocation, "Externals", tPlatform is "MacOSX"
+      oxtCopyModule tPlatform, tExternal, tSourceExternal, item 1 to -2 of tExternalPath, tCurrentLocation, "Externals", tPlatform is "MacOSX"
       if the result is not empty then
-         revStandaloneAddWarning tPlatform && tArch & ", external" && the result & ":" && quote & tExternalPath & quote
+         oxtStandaloneAddWarning tPlatform && tArch & ", external" && the result & ":" && quote & tExternalPath & quote
          next repeat
       else if tPlatform is "MacOSX" and there is no file (tCurrentLocation & slash & "Externals/" & (item -1 of tExternalPath) & "/Contents/PkgInfo") then
          if ".bundle" is in item -1 of tExternalPath then
             put "BNDL????" into URL ("binfile:" & (tCurrentLocation & slash & "Externals/" & (item -1 of tExternalPath) & "/Contents/PkgInfo"))
          end if
       end if
-      revAddExternal tExternal
+      oxtAddExternal tExternal
    end repeat
    
    local tSourceFile, tSourceFolder, tTargetFolder, tDestFolder
@@ -3024,8 +3028,8 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
       put item 1 to -2 of tLib into tSourceFolder
       put tCurrentLocation & slash & "Externals/JVM" into tDestFolder
       
-      revSBEnsureFolder tDestFolder
-      revCopyModule tPlatform, tSourceFile, tSourceFile, \
+      oxtSBEnsureFolder tDestFolder
+      oxtCopyModule tPlatform, tSourceFile, tSourceFile, \
             tSourceFolder, tCurrentLocation, "Externals/JVM", false
    end repeat
    
@@ -3035,9 +3039,9 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
       put item 1 to -2 of tLib into tSourceFolder
       put tCurrentLocation & slash & "Externals" into tDestFolder
       
-      revSBEnsureFolder tDestFolder
+      oxtSBEnsureFolder tDestFolder
       set the itemDelimiter to "."
-      revCopyModule tPlatform, item 1 to -2 of tSourceFile, tSourceFile, \
+      oxtCopyModule tPlatform, item 1 to -2 of tSourceFile, tSourceFile, \
             tSourceFolder, tCurrentLocation, "Externals", there is a folder tLib
    end repeat
    
@@ -3050,7 +3054,7 @@ private command revCopyExternals pPlatform, pStackFilePath, pEnginePath, pStanda
    -- MM-2013-04-05: [[ Bug 10756 ]] Make sure we're allowed to delete the stack before deleteing.
    set the cantDelete of stack pStackFilePath to false
    delete stack pStackFilePath
-end revCopyExternals
+end oxtCopyExternals
 
 on tmpLog pMsg
    #put pMSg & return after msg
@@ -3068,11 +3072,11 @@ end log
 # the cRevStandaloneSettings into sStandaloneSettings
 #####################################################################
 
-command revStandaloneDeployWithParams pTarget, pStackFilePath, pDeployInfo
+command oxtStandaloneDeployWithParams pTarget, pStackFilePath, pDeployInfo
    -- Resave the stack (not sure what this is for exactly, but was present
    -- in the original handler and serves our purposes to guarantee the right
    -- origin info).
-   revStandaloneProgress "Preparing main stackfile..."
+   oxtStandaloneProgress "Preparing main stackfile..."
    lock messages
    lock screen
    save stack pStackFilePath
@@ -3084,7 +3088,7 @@ command revStandaloneDeployWithParams pTarget, pStackFilePath, pDeployInfo
 
    -- Actually do the standalone engine build - we probably need some sort of
    -- error handling here :oD
-   revStandaloneProgress "Attaching engine..."
+   oxtStandaloneProgress "Attaching engine..."
    switch word 1 of pTarget
       case "Windows"
          _internal deploy windows pDeployInfo
@@ -3102,10 +3106,10 @@ command revStandaloneDeployWithParams pTarget, pStackFilePath, pDeployInfo
    
    -- Again, present in the original, this will remove the stackfile we saved
    -- above.
-   revDeleteFile pStackFilePath
-end revStandaloneDeployWithParams
+   oxtDeleteFile pStackFilePath
+end oxtStandaloneDeployWithParams
 
-command revRedirectMacOSResources pStandalonePath
+command oxtRedirectMacOSResources pStandalonePath
    local tOldRFolder, tNewRFolder
    set the itemDelimiter to slash
    put item 1 to -2 of pStandalonePath into tOldRFolder
@@ -3114,10 +3118,10 @@ command revRedirectMacOSResources pStandalonePath
    create folder (tOldRFolder & slash & "../Resources")
    create folder (tOldRFolder & slash & "../Resources/_MacOS")
    
-   revRedirectMacOSResourcesRecurse tOldRFolder, tNewRFolder
-end revRedirectMacOSResources
+   oxtRedirectMacOSResourcesRecurse tOldRFolder, tNewRFolder
+end oxtRedirectMacOSResources
 
-command revRedirectMacOSResourcesRecurse pSourceFolder, pTargetFolder
+command oxtRedirectMacOSResourcesRecurse pSourceFolder, pTargetFolder
    create folder pTargetFolder
    
    local tFiles
@@ -3125,7 +3129,7 @@ command revRedirectMacOSResourcesRecurse pSourceFolder, pTargetFolder
       if tFile ends with ".dylib" then
          next repeat
       end if
-      if revRedirectMacOSResourcesIsExecutable(pSourceFolder & slash & tFile) then
+      if oxtRedirectMacOSResourcesIsExecutable(pSourceFolder & slash & tFile) then
          next repeat
       end if
       switch the platform
@@ -3155,15 +3159,15 @@ command revRedirectMacOSResourcesRecurse pSourceFolder, pTargetFolder
       if tFolder ends with ".framework" then
          next repeat
       end if
-      revRedirectMacOSResourcesRecurse pSourceFolder & slash & tFolder, pTargetFolder & slash & tFolder
+      oxtRedirectMacOSResourcesRecurse pSourceFolder & slash & tFolder, pTargetFolder & slash & tFolder
    end repeat
    
    if files(pSourceFolder) is empty and folders(pSourceFolder) is ".." then
       delete folder pSourceFolder
    end if
-end revRedirectMacOSResourcesRecurse
+end oxtRedirectMacOSResourcesRecurse
 
-function revRedirectMacOSResourcesIsExecutable pFile
+function oxtRedirectMacOSResourcesIsExecutable pFile
    local tIsExecutable
    put false into tIsExecutable
    
@@ -3179,9 +3183,9 @@ function revRedirectMacOSResourcesIsExecutable pFile
    close file pFile
    
    return tIsExecutable
-end revRedirectMacOSResourcesIsExecutable
+end oxtRedirectMacOSResourcesIsExecutable
 
-private function revResourceExists pResource
+private function oxtResourceExists pResource
   # pResource is either a file, folder or bundle.
   return (there is a file pResource or there is a folder pResource)
-end revResourceExists
+end oxtResourceExists

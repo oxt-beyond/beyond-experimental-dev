@@ -85,14 +85,14 @@ end dvAcceptsDrop
 
 setProp dvHilite[pHiliteColor] pBoolean
    -- OXT-Beyond: the hilited text contrasts with the hilite, on every platform
-   -- (revIDEHilitedTextColor)
+   -- (oxtIDEHilitedTextColor)
    # Override basic hilite feature...
    if pBoolean then
-      set the foregroundColor of field "type" of me to revIDEHilitedTextColor(pHiliteColor)
-      set the foregroundColor of me to revIDEColor("dataView_disclosureIconHiliteColor")
+      set the foregroundColor of field "type" of me to oxtIDEHilitedTextColor(pHiliteColor)
+      set the foregroundColor of me to oxtIDEColor("dataView_disclosureIconHiliteColor")
    else
-      set the foregroundColor of field "type" of me to revIDEColor("text_1")
-      set the foregroundColor of me to revIDEColor("dataView_disclosureIconColor")
+      set the foregroundColor of field "type" of me to oxtIDEColor("text_1")
+      set the foregroundColor of me to oxtIDEColor("dataView_disclosureIconColor")
    end if
 
    -- OXT-Beyond: the row's small pictures and the line under it, for light

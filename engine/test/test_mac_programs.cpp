@@ -375,7 +375,11 @@ TEST_F(MacPrograms, AppsThatCannotBeOpenedAreLikeCarbons)
 		pid_t t_old = -1, t_new = -1;
 		OSStatus t_expected = CarbonOpenApp(t_app, t_old);
 		EXPECT_EQ(OXTMacOpenApp(t_app.c_str(), t_new), t_expected) << t_app;
-		EXPECT_EQ(t_new, t_old) << t_app;
+		// (the number is there for as long as the app runs. For one that ends at
+		// once, either call may be too late for it, and then gives -1: the engine
+		// has neither for scripts, and sends such an app nothing)
+		if (t_app.find("/EndsAtOnce") == std::string::npos)
+			EXPECT_EQ(t_new, t_old) << t_app;
 		End(t_new);
 		if (access(t_app.c_str(), F_OK) != 0)
 			EXPECT_EQ(t_expected, errFSBadFSRef) << t_app;

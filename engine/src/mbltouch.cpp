@@ -31,8 +31,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "widget-events.h"
 #include "globals.h"
 #include "graphics_util.h"
+#include "currentstacks.h"
+#include "eventqueue-events.h"
 
 #include "mbltouch.h"
+#include "mblnames.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -47,7 +50,8 @@ struct OXTTouch
 static OXTTouch *s_touches = nil;
 static bool s_touches_for_widget = false;
 
-void OXTTouchHandle(OXTStack *p_stack, OXTEventTouchPhase p_phase, uint32_t p_id, uint32_t p_taps, int32_t x, int32_t y)
+// What happened to one of them, at a place in the stack's window
+static void OXTTouchHandle(OXTStack *p_stack, OXTEventTouchPhase p_phase, uint32_t p_id, uint32_t p_taps, int32_t x, int32_t y)
 {
     /* Touch messages might flow to a widget, or to a control.
      *
@@ -190,4 +194,31 @@ void OXTTouchForgetAll(void)
 		
 		delete t_touch;
 	}
+}
+
+void OXTTouchDispatchEvent(OXTEvent *p_event)
+{
+	if (p_event -> type == kOXTEventTypeTouch)
+	{
+		OXTStackHandle t_stack(p_event -> touch . stack);
+		if (t_stack)
+			OXTTouchHandle(t_stack, p_event -> touch . phase, p_event -> touch . id, p_event -> touch . taps, p_event -> touch . x, p_event -> touch . y);
+		return;
+	}
+
+	OXTNameRef t_message = nil;
+	switch (p_event -> motion . type)
+	{
+		case kOXTEventMotionShakeBegan:
+			t_message = OXTM_motion_start;
+			break;
+		case kOXTEventMotionShakeEnded:
+			t_message = OXTM_motion_end;
+			break;
+		case kOXTEventMotionShakeCancelled:
+			t_message = OXTM_motion_release;
+			break;
+	}
+
+	OXTDefaultStackGet() -> getcurcard() -> message_with_valueref_args(t_message, OXTSTR("shake"));
 }

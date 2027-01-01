@@ -21,7 +21,7 @@ script "revShareStack"
 --
 -- Nothing of the stack is changed and nothing is sent anywhere: the
 -- stack's file is copied as it was last saved, and this window opens
--- nothing but itself. (revIDEActionShareStack, which shows it, opens the
+-- nothing but itself. (oxtIDEActionShareStack, which shows it, opens the
 -- forum in the browser when the user asks.)
 --
 -- It is drawn by revLearnKit, which is its behavior, as revKitDialog is.
@@ -67,22 +67,25 @@ local sBuilding
 # The rules, which a script can ask without the window
 #
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- The licences an author can choose, a line each: the gallery's name for
 -- it (an SPDX identifier), what the menu says, and the short name the
 -- window shows once it is chosen. A community stack is GPL 3, as
 -- OXT-Beyond is: it plays on this engine, and the gallery serves it with
 -- this engine's player. The gallery takes no other licence
 -- (tools/listing.py LICENCES in oxt-community-stacks)
-function revShareStackLicences
+function oxtShareStackLicences
    return "GPL-3.0-only|GPL 3: others may use, change and share it, and share their changes the same way|GPL 3" & return & \
          "GPL-3.0-or-later|GPL 3 or later: the same, under GPL 3 or any later version|GPL 3 or later"
-end revShareStackLicences
+end oxtShareStackLicences
 
 -- The gallery's names of the licences, a line each
 private function ssLicenceIds
    local tLine, tIds
    set the itemDelimiter to "|"
-   repeat for each line tLine in revShareStackLicences()
+   repeat for each line tLine in oxtShareStackLicences()
       put item 1 of tLine & return after tIds
    end repeat
    return line 1 to -1 of tIds
@@ -90,7 +93,7 @@ end ssLicenceIds
 
 -- The folder name the gallery gives a stack with this title: lower-case
 -- letters and digits with single hyphens between them, 3 to 40 long
-function revShareStackSlug pTitle
+function oxtShareStackSlug pTitle
    local tSlug, tChar, tHyphen
    put true into tHyphen
    repeat for each char tChar in toLower(pTitle)
@@ -119,12 +122,12 @@ function revShareStackSlug pTitle
       end if
    end if
    return tSlug
-end revShareStackSlug
+end oxtShareStackSlug
 
 -- Why the stack pStack cannot be shared as it is, in words for its
 -- author, or empty when it can. These are the things the gallery's
 -- checker refuses outright and the author can only mend in the stack.
-function revShareStackCheck pStack
+function oxtShareStackCheck pStack
    local tMain, tFile, tExtension, tSize
    if pStack is empty or not exists(pStack) then
       return "There is no stack to share. Open your stack first."
@@ -155,13 +158,13 @@ function revShareStackCheck pStack
       return "The stack's file is bigger than 25 MB, the most the gallery takes."
    end if
    return empty
-end revShareStackCheck
+end oxtShareStackCheck
 
 -- What is wrong with what the author typed, a line each, in the order
 -- of the window's boxes; empty when all of it is in order. pInfo holds
 -- "title", "author", "about", "licence", "version" and "tags" (words
 -- with commas between them).
-function revShareStackProblems pInfo
+function oxtShareStackProblems pInfo
    local tProblems, tText, tCount, tTag, tLine, tFound
    put ssClean(pInfo["title"]) into tText
    put ssPlainProblem("The title", tText, kTitleMin, kTitleMax) into tLine
@@ -174,7 +177,7 @@ function revShareStackProblems pInfo
    if tLine is not empty then put tLine & return after tProblems
    put false into tFound
    set the itemDelimiter to "|"
-   repeat for each line tLine in revShareStackLicences()
+   repeat for each line tLine in oxtShareStackLicences()
       if item 1 of tLine is pInfo["licence"] then
          put true into tFound
       end if
@@ -201,11 +204,11 @@ function revShareStackProblems pInfo
       delete the last char of tProblems
    end if
    return tProblems
-end revShareStackProblems
+end oxtShareStackProblems
 
 -- listing.json for pInfo and the names of the stack's file and of its
 -- picture (empty for none): what the gallery shows for the stack
-function revShareStackListing pInfo, pMain, pPicture
+function oxtShareStackListing pInfo, pMain, pPicture
    local tJson, tTags, tTag
    put "{" & return into tJson
    put "  " & ssJson("title") & ": " & ssJson(ssClean(pInfo["title"])) & "," & return after tJson
@@ -227,7 +230,7 @@ function revShareStackListing pInfo, pMain, pPicture
    end if
    put return & "}" & return after tJson
    return tJson
-end revShareStackListing
+end oxtShareStackListing
 
 -- Packs the stack pStack with what pInfo says about it into a .zip in
 -- the folder pFolder (when empty the Desktop, or where there is none the
@@ -235,19 +238,19 @@ end revShareStackListing
 -- the stack as PNG; empty takes one of its current card, and "none"
 -- packs none. Returns the package's path in the result, or "error: "
 -- and why not.
-command revShareStackPack pStack, pInfo, pFolder, pPicture
+command oxtShareStackPack pStack, pInfo, pFolder, pPicture
    local tProblem, tMain, tFile, tSlug, tVersion, tName, tBase, tWork, tZip, tError, tPictureName, tIndex, tPath
-   put revShareStackCheck(pStack) into tProblem
+   put oxtShareStackCheck(pStack) into tProblem
    if tProblem is not empty then
       return "error:" && tProblem
    end if
-   put revShareStackProblems(pInfo) into tProblem
+   put oxtShareStackProblems(pInfo) into tProblem
    if tProblem is not empty then
       return "error:" && line 1 of tProblem
    end if
    put ssMainStack(pStack) into tMain
    put the effective filename of tMain into tFile
-   put revShareStackSlug(pInfo["title"]) into tSlug
+   put oxtShareStackSlug(pInfo["title"]) into tSlug
    put pInfo["version"] into tVersion
    put ssFileName(tFile, ssClean(pInfo["title"])) into tName
    if pFolder is empty then
@@ -286,30 +289,30 @@ command revShareStackPack pStack, pInfo, pFolder, pPicture
       if the result is not empty then
          throw "the stack's file could not be read (" & the result & ")"
       end if
-      put textEncode(revShareStackListing(pInfo, tName, tPictureName), "UTF-8") into url ("binfile:" & tWork & slash & "listing.json")
+      put textEncode(oxtShareStackListing(pInfo, tName, tPictureName), "UTF-8") into url ("binfile:" & tWork & slash & "listing.json")
       if pPicture is not empty then
          put pPicture into url ("binfile:" & tWork & slash & "screenshot.png")
       end if
-      revZipOpenArchive tZip, "write"
+      oxtZipOpenArchive tZip, "write"
       if the result is not empty then
          throw "the package could not be made in" && pFolder && "(" & the result & ")"
       end if
-      revZipAddItemWithFile tZip, tPath & "listing.json", tWork & slash & "listing.json"
+      oxtZipAddItemWithFile tZip, tPath & "listing.json", tWork & slash & "listing.json"
       if the result is not empty then throw "the package could not be written (" & the result & ")"
-      revZipAddItemWithFile tZip, tPath & tName, tWork & slash & "stack"
+      oxtZipAddItemWithFile tZip, tPath & tName, tWork & slash & "stack"
       if the result is not empty then throw "the package could not be written (" & the result & ")"
       if pPicture is not empty then
-         revZipAddItemWithFile tZip, tPath & "screenshot.png", tWork & slash & "screenshot.png"
+         oxtZipAddItemWithFile tZip, tPath & "screenshot.png", tWork & slash & "screenshot.png"
          if the result is not empty then throw "the package could not be written (" & the result & ")"
       end if
-      revZipCloseArchive tZip
+      oxtZipCloseArchive tZip
       if the result is not empty then
          throw "the package could not be finished (" & the result & ")"
       end if
    catch tError
       -- (a half-made package is no use to anybody)
       try
-         revZipCloseArchive tZip
+         oxtZipCloseArchive tZip
       end try
       if there is a file tZip then
          delete file tZip
@@ -322,7 +325,7 @@ command revShareStackPack pStack, pInfo, pFolder, pPicture
       return "error: Sorry, the package could not be made in" && pFolder & "."
    end if
    return tZip
-end revShareStackPack
+end oxtShareStackPack
 
 -- Where a package goes when nobody says: the Desktop, where its author
 -- finds it again
@@ -560,12 +563,12 @@ end ssRemoveWork
 -- when the user closed the window without packing, or "error: " and why
 -- the stack cannot be shared as it is. Throws when the window cannot
 -- open.
-command revShareStackShow pStack, pFolder
+command oxtShareStackShow pStack, pFolder
    local tProblem
    if the mode of me is not 0 then
       throw "the window is open already"
    end if
-   put revShareStackCheck(pStack) into tProblem
+   put oxtShareStackCheck(pStack) into tProblem
    if tProblem is not empty then
       return "error:" && tProblem
    end if
@@ -590,7 +593,7 @@ command revShareStackShow pStack, pFolder
    ssUseKit
    modal me
    return sResult
-end revShareStackShow
+end oxtShareStackShow
 
 on preOpenStack
    get lkReadAppearance()
@@ -693,7 +696,7 @@ on menuPick pWhich
       pass menuPick
    end if
    set the itemDelimiter to "|"
-   repeat for each line tLine in revShareStackLicences()
+   repeat for each line tLine in oxtShareStackLicences()
       if item 2 of tLine is pWhich then
          put item 1 of tLine into sInfo["licence"]
          put item 3 of tLine into field "licence" of me
@@ -760,7 +763,7 @@ end ssPlace
 private function ssRemembered pWhat
    local tValue
    try
-      put revIDEGetPreference("ShareStack_" & pWhat) into tValue
+      put oxtIDEGetPreference("ShareStack_" & pWhat) into tValue
    catch tValue
       return empty
    end try
@@ -769,7 +772,7 @@ end ssRemembered
 
 private command ssRemember pWhat, pValue
    try
-      revIDESetPreference "ShareStack_" & pWhat, pValue
+      oxtIDESetPreference "ShareStack_" & pWhat, pValue
    end try
 end ssRemember
 
@@ -855,7 +858,7 @@ private command ssBuild
    lkLive "licenceBox", "side", "licence", tLook
    -- (the menu itself: a button nobody sees, popped up under the box)
    set the itemDelimiter to "|"
-   repeat for each line tLine in revShareStackLicences()
+   repeat for each line tLine in oxtShareStackLicences()
       put item 2 of tLine & return after tMenu
       if item 1 of tLine is "GPL-3.0-or-later" then
          put "-" & return after tMenu
@@ -947,7 +950,7 @@ end ssFit
 private function ssLicenceShort pLicence
    local tLine
    set the itemDelimiter to "|"
-   repeat for each line tLine in revShareStackLicences()
+   repeat for each line tLine in oxtShareStackLicences()
       if item 1 of tLine is pLicence then
          return item 3 of tLine
       end if
@@ -1000,7 +1003,7 @@ end ssRead
 private command ssPack
    local tProblems, tResult
    ssRead
-   put revShareStackProblems(sInfo) into tProblems
+   put oxtShareStackProblems(sInfo) into tProblems
    if tProblems is empty and not sAgreed then
       put "Tick the box to say the stack is yours to share." into tProblems
    end if
@@ -1009,7 +1012,7 @@ private command ssPack
       exit ssPack
    end if
    put empty into field "problem" of me
-   revShareStackPack sStack, sInfo, sFolder, sPicture
+   oxtShareStackPack sStack, sInfo, sFolder, sPicture
    put the result into tResult
    if tResult begins with "error:" then
       put word 2 to -1 of tResult into field "problem" of me

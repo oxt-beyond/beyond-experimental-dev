@@ -312,6 +312,19 @@ public:
     bool constantnameconvertstoconstantvalue();
 	Parse_stat lookupconstant(OXTExpression **);
 	Parse_stat skip_token(Script_point, Token_type, uint2 n = 0);
+
+	// OXT-Beyond: whether the line whose first token was read last gives the
+	// handlers of the script other names:
+	//
+	//   alias "rev*" for "oxt*"
+	//   alias "revCopyFile" for "oxtCopyFile"
+	//
+	// With the first one the script's oxtCopyFile is its revCopyFile too, and
+	// so for each handler whose name begins with oxt. An engine that does not
+	// know such a line leaves it out, as it does each line between the handlers
+	// that declares nothing. So this is no more than a look at the line: any
+	// other line that begins with "alias" is still left out, whatever it has.
+	bool readalias(OXTStringRef& r_other, OXTStringRef& r_name);
 	OXTExpression *insertfactor(OXTExpression *nfact, OXTExpression *&cfact,
 	                           OXTExpression **top);
 	OXTExpression *insertbinop(OXTExpression *nfact, OXTExpression *&cfact,

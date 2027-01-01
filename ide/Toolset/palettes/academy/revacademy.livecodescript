@@ -65,8 +65,8 @@ script "revAcademy"
 -- It is a script-only stack, so it keeps no controls: this script builds
 -- them when it opens, and draws each page anew. Its name begins with
 -- "rev", so the IDE treats it as one of its own windows. Its public
--- handlers that do not draw (revAcademyCourses, revAcademyRun,
--- revAcademyCheck) are what tools/academy/check-courses.livecodescript
+-- handlers that do not draw (oxtAcademyCourses, oxtAcademyRun,
+-- oxtAcademyCheck) are what tools/academy/check-courses.livecodescript
 -- runs every lesson with.
 
 constant kSide = 248
@@ -145,8 +145,8 @@ local sTextScale
 -- The kind of stage the run in hand makes: "box2d" or "box3d" for a game
 -- lesson's, empty for any other
 local sStageKind
--- The last error of a stage's handler after its run (revAcademyError),
--- until revAcademyLateError reads it: a game's frames run after the run
+-- The last error of a stage's handler after its run (oxtAcademyError),
+-- until oxtAcademyLateError reads it: a game's frames run after the run
 local sLateError
 -- The header's tagline, whole (acFitTag shows as much of it as fits)
 local sTag
@@ -156,15 +156,18 @@ local sTag
 # Opening and closing
 #
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- Opens the Academy at a course (its id, or its number) and a lesson (its
 -- id, or 0 for the course's first page), or brings it to the front there.
 -- With neither, it opens where the learner left it.
-command revAcademyShow pCourse, pLesson
+command oxtAcademyShow pCourse, pLesson
    -- (OXT-Beyond Home, when the IDE has it, is where the Academy opens
    -- now. The property is read, not lkHosted: the kit may not be this
    -- stack's behavior yet.)
    if the cHubPlaces of me is empty and acOpenInHome(pCourse, pLesson) then
-      exit revAcademyShow
+      exit oxtAcademyShow
    end if
    if the mode of me is 0 then
       if pCourse is not empty then
@@ -177,7 +180,7 @@ command revAcademyShow pCourse, pLesson
          acGoTo pCourse, pLesson
       end if
    end if
-end revAcademyShow
+end oxtAcademyShow
 
 on preOpenStack
    local tSaved, tError, tWant, tLesson
@@ -200,7 +203,7 @@ on preOpenStack
       end if
       acBuild
       acPlace
-      -- (revAcademyShow's course|lesson, or the place, course,lesson)
+      -- (oxtAcademyShow's course|lesson, or the place, course,lesson)
       replace "|" with comma in tWant
       put item 2 of tWant into tLesson
       put item 1 of tWant into tWant
@@ -223,7 +226,7 @@ end preOpenStack
 -- messages, and the window's own preOpenStack, openStack and closeStack
 -- never reach this script (Home keeps them), so these do what those do
 -- here, but for the window's place and size, which are Home's. A page is
--- "course" or "course,lesson" (an id or a number, as revAcademyShow
+-- "course" or "course,lesson" (an id or a number, as oxtAcademyShow
 -- takes them).
 
 -- Opens Home at the Academy, if the IDE has Home; false when it does
@@ -238,14 +241,14 @@ private function acOpenInHome pCourse, pLesson
       put pCourse & comma & pLesson into tPage
    end if
    try
-      dispatch "revHubShow" to stack tPath with "academy", tPage
+      dispatch "oxtHubShow" to stack tPath with "academy", tPage
    catch tError
       return false
    end try
    return it is "handled"
 end acOpenInHome
 
-on revHubAttach pPlace, pPage
+on oxtHubAttach pPlace, pPage
    local tSaved, tError
    put the defaultStack into tSaved
    set the defaultStack to the short name of me
@@ -261,9 +264,9 @@ on revHubAttach pPlace, pPage
       throw tError
    end try
    acRestore tSaved
-end revHubAttach
+end oxtHubAttach
 
-on revHubStart pPlace, pPage
+on oxtHubStart pPlace, pPage
    local tWant
    if pPage is empty then
       put acPref("place") into tWant
@@ -275,17 +278,17 @@ on revHubStart pPlace, pPage
    lkStartTicking
    lkEnter "side"
    lkFollowAppearance
-end revHubStart
+end oxtHubStart
 
-on revHubNavigate pPlace, pPage
+on oxtHubNavigate pPlace, pPage
    if pPage is empty then
-      exit revHubNavigate
+      exit oxtHubNavigate
    end if
    replace "|" with comma in pPage
    acGoTo item 1 of pPage, item 2 of pPage
-end revHubNavigate
+end oxtHubNavigate
 
-on revHubDetach
+on oxtHubDetach
    lkStopTicking
    acKeepDraft
    acSaveProgress
@@ -298,7 +301,7 @@ on revHubDetach
       put empty into sRelayout
    end if
    acCloseStage true
-end revHubDetach
+end oxtHubDetach
 
 -- The sidebar in Home: Home's mark and places, then the courses, each
 -- with how many of its lessons are done, then the index. (The progress
@@ -520,7 +523,7 @@ private command acPlace
    put the rect of me into sPlaced
    if there is a stack "revWebIDELibrary" then
       try
-         revWebIDEKeepOnPage the long id of me, empty, true
+         oxtWebIDEKeepOnPage the long id of me, empty, true
       catch tError
       end try
    end if
@@ -553,7 +556,7 @@ private command acSetPref pName, pValue
    end if
    try
       if acPref(pName) is not pValue then
-         revIDESetPreferenceOfSet kPrefSet, pName, pValue
+         oxtIDESetPreferenceOfSet kPrefSet, pName, pValue
       end if
    catch tError
    end try
@@ -674,9 +677,9 @@ private function acScaleWords pScale
 end acScaleWords
 
 -- The size the reading text is, in percent (tools/ci/ui-tour.livecodescript)
-function revAcademyTextScale
+function oxtAcademyTextScale
    return acScaleOf(sTextScale)
-end revAcademyTextScale
+end oxtAcademyTextScale
 
 -- The header's A- and A+ say what they do and the size it is now
 private command acSyncTextSize
@@ -841,12 +844,12 @@ end acReadFile
 
 -- The courses as the Academy reads them, for the checks of
 -- tools/academy (see acLoadCourses)
-function revAcademyCourses
+function oxtAcademyCourses
    if sCourses["count"] is empty then
       acLoadCourses
    end if
    return sCourses
-end revAcademyCourses
+end oxtAcademyCourses
 
 -- A course from its text. A line "course:", "unit:" or "lesson:" at the
 -- start of a line begins one, and the lines "name: value" right after it
@@ -3648,9 +3651,9 @@ end acShowOutput
 
 -- What a run's code put after the run was over: a click on a button it
 -- made, say (sent by the stage's msgChanged)
-command revAcademyOutput pText
+command oxtAcademyOutput pText
    if the number of lines of sOutput >= kMaxOutputLines then
-      exit revAcademyOutput
+      exit oxtAcademyOutput
    end if
    -- (a line each, ended by a return, so that a first value that is
    -- empty is a line too)
@@ -3658,7 +3661,7 @@ command revAcademyOutput pText
    if sRunning is not true then
       acShowOutput "From the stage", "ok", empty
    end if
-end revAcademyOutput
+end oxtAcademyOutput
 
 ################################################################################
 #
@@ -3668,18 +3671,18 @@ end revAcademyOutput
 -- Runs pCode as the playground runs it, and returns what happened (see
 -- acRunCode). pStage true shows the stage's window whatever the code did.
 -- The check of the courses (tools/academy) runs every example with it.
-function revAcademyRun pCode, pStage
+function oxtAcademyRun pCode, pStage
    return acRunCode(pCode, acStageArg(pStage))
-end revAcademyRun
+end oxtAcademyRun
 
 -- Runs pCode and then the tests pChecks (see acCheckCode)
-function revAcademyCheck pCode, pChecks, pStage
+function oxtAcademyCheck pCode, pChecks, pStage
    return acCheckCode(pCode, pChecks, acStageArg(pStage))
-end revAcademyCheck
+end oxtAcademyCheck
 
 -- What a lesson's "stage" asks for, as acRunCode takes it: "box2d" or
 -- "box3d" for a game's stage, true for a stage shown on every run ("yes",
--- or true from revAcademyRun's callers), false for none
+-- or true from oxtAcademyRun's callers), false for none
 function acStageArg pStage
    if acIsGameKind(pStage) then
       return pStage
@@ -3992,12 +3995,12 @@ private function acHelperScript
          "   add 1 to sAcademyCount" & return & \
          "   local tAcademyHost" & return & \
          "   put academyHost() into tAcademyHost" & return & \
-         "   dispatch " & quote & "revAcademyOutput" & quote & " to tAcademyHost with msg" & return & \
+         "   dispatch " & quote & "oxtAcademyOutput" & quote & " to tAcademyHost with msg" & return & \
          "end msgChanged" & return & \
          "on errorDialog pError" & return & \
          "   local tAcademyHost" & return & \
          "   put academyHost() into tAcademyHost" & return & \
-         "   dispatch " & quote & "revAcademyError" & quote & " to tAcademyHost with pError" & return & \
+         "   dispatch " & quote & "oxtAcademyError" & quote & " to tAcademyHost with pError" & return & \
          "end errorDialog" & return & \
          "function academyHost" & return & \
          "   if the cAcademyHost of me is not empty then" & return & \
@@ -4256,12 +4259,12 @@ end acExplain
 
 -- An error in a handler of the stage after its run (a click on a button
 -- the code made, say), sent by the stage's errorDialog
-command revAcademyError pError
+command oxtAcademyError pError
    local tRun, tSaved
    put pError into sLateError
    put acRunError(pError) into tRun
    if the mode of me is 0 then
-      exit revAcademyError
+      exit oxtAcademyError
    end if
    -- (a click on the stage made the stage the defaultStack)
    put the defaultStack into tSaved
@@ -4273,17 +4276,17 @@ command revAcademyError pError
    acShowRun tRun, empty
    unlock screen
    acRestore tSaved
-end revAcademyError
+end oxtAcademyError
 
 -- The error a stage's handler stopped on after its run, as
--- revAcademyError heard it, or empty; and forgets it (the course check
+-- oxtAcademyError heard it, or empty; and forgets it (the course check
 -- lets a game run for a moment and asks this)
-function revAcademyLateError
+function oxtAcademyLateError
    local tError
    put sLateError into tError
    put empty into sLateError
    return tError
-end revAcademyLateError
+end oxtAcademyLateError
 
 ################################################################################
 #

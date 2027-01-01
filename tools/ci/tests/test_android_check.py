@@ -3600,7 +3600,7 @@ class Overlay(unittest.TestCase):
             path = os.path.join(self.root, 'Tools', 'x', os.path.basename(rel))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w') as f:
-                f.write('old')
+                f.write('old\n' + ac.ALIAS_LINE + '\n')
         self.classes = os.path.join(self.root, 'Runtime', 'Android', 'Classes')
         os.makedirs(os.path.dirname(self.classes))
         with open(self.classes, 'wb') as f:
@@ -3630,6 +3630,28 @@ class Overlay(unittest.TestCase):
         for rel in ac.OVERLAY:
             with open(os.path.join(self.root, 'Tools', 'x', os.path.basename(rel)), encoding='utf-8') as f:
                 self.assertEqual(f.read(), read(*rel.split('/')))
+
+    def test_release_from_before_the_new_names(self):
+        """The builder calls the libraries, the externals and the rest of the
+        IDE by the names that such a release has, and has its own handlers
+        by those that the rest of it calls"""
+        with open(os.path.join(self.root, 'Tools', 'x', os.path.basename(ac.OVERLAY[0])), 'w') as f:
+            f.write('old')
+        problems, out = self.overlay()
+        self.assertEqual(problems, [])
+        self.assertEqual(out.count('with the old names'), len(ac.OVERLAY))
+        for rel in ac.OVERLAY:
+            new = read(*rel.split('/'))
+            with open(os.path.join(self.root, 'Tools', 'x', os.path.basename(rel)), encoding='utf-8') as f:
+                old = f.read()
+            self.assertEqual(len(old.split('\n')), len(new.split('\n')))
+            names = {x.lower() for x in re.findall(r'\w+', new)} - {x.lower() for x in re.findall(r'\w+', old)}
+            self.assertGreater(len(names), 0, rel)
+            self.assertTrue(all(x.startswith('oxt') for x in names), sorted(names))
+        with open(os.path.join(self.root, 'Tools', 'x', os.path.basename(ac.OVERLAY[0])), encoding='utf-8') as f:
+            old = f.read()
+        self.assertRegex(old, r'(?m)^command revSaveAsMobileStandalone\b|^on revSaveAsMobileStandalone\b')
+        self.assertNotRegex(old, r'(?i)\boxt(CreateXMLTree|SaveAsMobileStandalone|IDE\w+)\b')
 
     def test_classes(self):
         problems, out = self.overlay(self.new)
@@ -3701,7 +3723,7 @@ class OverlayEngine(unittest.TestCase):
             path = os.path.join(self.root, 'Tools', 'x', os.path.basename(rel))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w') as f:
-                f.write('old')
+                f.write('old\n' + ac.ALIAS_LINE + '\n')
         self.android = os.path.join(self.root, 'Runtime', 'Android')
         self.engine = os.path.join(self.tmp.name, 'android-runtime')
         for folder, what in ((self.android, b'old'), (self.engine, b'new')):
@@ -3808,7 +3830,7 @@ class OverlayBeyond(unittest.TestCase):
             path = os.path.join(self.root, 'Tools', 'x', os.path.basename(rel))
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w') as f:
-                f.write('old')
+                f.write('old\n' + ac.ALIAS_LINE + '\n')
         self.android = os.path.join(self.root, 'Runtime', 'Android')
         self.beyond = os.path.join(self.android, ac.BEYOND)
         self.engine = os.path.join(self.tmp.name, 'android-runtime')

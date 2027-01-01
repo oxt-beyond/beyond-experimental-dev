@@ -2349,6 +2349,12 @@ performed using VBScript:
 	do "result = 1 + 1" as "vbscript"
 	answer the result
 
+> **Important:** VBScript is leaving Windows. The versions of Windows 11
+> that come out from 2027 on have it turned off, and later ones will not
+> have it at all. `the result` is then "alternate language not found".
+> JScript stays, and the example works with "jscript" in place of
+> "vbscript". The Dictionary's entry **do as alternateLanguage** says more.
+
 For more information on the do as command, see the Dictionary.
 
 #### AppleEvents

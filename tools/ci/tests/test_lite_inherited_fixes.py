@@ -21,7 +21,7 @@ that is LiveCode Community's again (an audit of the Lite imports, December
 - File > Save As offers a 7.0 stack the 7.0 format first (Lite 1.02 offered
   the OpenXTalk 8.0 type first, so Save As upgraded it);
 - outside macOS, Save As keeps a .livecode or .oxtscript extension and gives
-  a script only stack .livecodescript (revIDESaveAsFilePath; Lite made
+  a script only stack .livecodescript (oxtIDESaveAsFilePath; Lite made
   "x.livecode.oxtstack" and "x.oxtstackscript");
 - Text > Color > Use Owner's Color leaves an object's background colour
   alone (Lite emptied it), and takes the Yellow Hilite off selected text
@@ -98,7 +98,7 @@ def code(text):
 class SaveAs(unittest.TestCase):
     def setUp(self):
         self.lib = read(IDELIB)
-        self.save_as = code(handler(self.lib, 'on', 'revIDEActionSaveStackAs'))
+        self.save_as = code(handler(self.lib, 'on', 'oxtIDEActionSaveStackAs'))
 
     def test_each_format_is_offered_its_own_type_first(self):
         for version, filt in (('8.0', 'tStack80Filter'), ('7.0', 'tStack70Filter'), ('5.5', 'tStack55Filter'),
@@ -109,12 +109,12 @@ class SaveAs(unittest.TestCase):
             self.assertEqual(m.group(1), filt, version)
 
     def test_the_path_comes_from_the_helper(self):
-        self.assertIn('put revIDESaveAsFilePath(it, the scriptOnly of stack tShortName, the platform) into tFilePath',
+        self.assertIn('put oxtIDESaveAsFilePath(it, the scriptOnly of stack tShortName, the platform) into tFilePath',
                       self.save_as)
         self.assertNotIn('put ".oxtstack" after it', self.save_as)
 
     def test_the_helper(self):
-        helper = code(handler(self.lib, 'function', 'revIDESaveAsFilePath'))
+        helper = code(handler(self.lib, 'function', 'oxtIDESaveAsFilePath'))
         m = re.search(r'repeat for each item tExtension in "([^"]*)"', helper)
         self.assertEqual(sorted(m.group(1).split(',')),
                          sorted(['.oxtstack', '.livecode', '.rev', '.livecodescript', '.oxtscript']))
@@ -193,7 +193,7 @@ class WindowLayers(unittest.TestCase):
 class MacAppNames(unittest.TestCase):
     def setUp(self):
         self.src = read(STANDALONE)
-        self.mac = code(handler(self.src, 'command', 'revSaveAsMacStandalone'))
+        self.mac = code(handler(self.src, 'command', 'oxtSaveAsMacStandalone'))
 
     def test_the_name_is_normalized_on_disk(self):
         self.assertIn('put tTargetDir & normalizeForDisk(sStandaloneSettingsA["name"]) & ".app/Contents/MacOS/" '
@@ -215,7 +215,7 @@ class MacAppNames(unittest.TestCase):
 
 class LinuxArmv6(unittest.TestCase):
     def test_armv6_hf_is_the_fallback_again(self):
-        details = code(handler(read(STANDALONE), 'private function', 'revStandalonePlatformDetails'))
+        details = code(handler(read(STANDALONE), 'private function', 'oxtStandalonePlatformDetails'))
         self.assertNotIn('pPlatform', details)
         linux = details[details.index('case "Linux"'):details.index('default')]
         self.assertIn('else if pTarget is "Linux arm64" then', linux)
@@ -227,19 +227,19 @@ class GeometryCache(unittest.TestCase):
     def test_the_cache_is_made_only_on_a_card_that_uses_it(self):
         lib = read(GEOMETRY)
         resize = code(handler(lib, 'on', 'resizeStack'))
-        self.assertEqual(resize.count('revCacheGeometry'), 1)
-        m = re.search(r'if revGeoCardUsesGeometry\(the long id of this card of stack REVTargetStack\(\)\) then\n'
-                      r'\s*revCacheGeometry\n\s*else\n'
+        self.assertEqual(resize.count('oxtCacheGeometry'), 1)
+        m = re.search(r'if oxtGeoCardUsesGeometry\(the long id of this card of stack oxtTargetStack\(\)\) then\n'
+                      r'\s*oxtCacheGeometry\n\s*else\n'
                       r'\s*put empty into lGeometryObject\n\s*put empty into lOrigWidth\n'
                       r'\s*put empty into lOrigHeight\n\s*end if', resize)
-        self.assertTrue(m, 'the guarded revCacheGeometry')
-        uses = code(handler(lib, 'function', 'revGeoCardUsesGeometry'))
+        self.assertTrue(m, 'the guarded oxtCacheGeometry')
+        uses = code(handler(lib, 'function', 'oxtGeoCardUsesGeometry'))
         self.assertIn('if "cREVGeometryCache" is among the lines of the customPropertySets of pCard then return true',
                       uses)
         self.assertIn('if "cREVGeometry" is among the lines of the customPropertySets of control i of pCard then '
                       'return true', uses)
-        # the locals the else empties are the ones revCacheGeometry empties
-        cache = code(handler(lib, 'on', 'revCacheGeometry'))
+        # the locals the else empties are the ones oxtCacheGeometry empties
+        cache = code(handler(lib, 'on', 'oxtCacheGeometry'))
         for local in ('lGeometryObject', 'lOrigWidth', 'lOrigHeight'):
             self.assertIn('put empty into %s' % local, cache)
 

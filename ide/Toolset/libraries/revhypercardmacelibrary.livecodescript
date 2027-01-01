@@ -11,7 +11,7 @@ compression"); this library reads them from the stack's resource fork,
 decodes them and adds them to the stack as audio clips, named as the
 resources are, so that "play" finds them.
 
-The decoder (revHyperCardDecodeMACE and its tables) is a port of
+The decoder (oxtHyperCardDecodeMACE and its tables) is a port of
 FFmpeg's libavcodec/mace.c to xTalk. It is used only here, in the IDE,
 at import (and by the Stack Player, which carries this script): the
 engine and standalones never contain it, and a stack keeps the decoded
@@ -58,6 +58,9 @@ constant kSndType = "snd "
 constant kMACE3 = "MAC3"
 constant kMACE6 = "MAC6"
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is not me then
       pass extensionInitialize
@@ -99,9 +102,9 @@ uHyperCard["mace"], which the import summary reads.
 
 File > Import Stack and the Stack Player call it after the import.
 
-References: revHyperCardDecodeMACE (function)
+References: oxtHyperCardDecodeMACE (function)
 */
-function revHyperCardConvertMACESounds pStack, pPath
+function oxtHyperCardConvertMACESounds pStack, pPath
    local tFork, tSounds, tId, tAdded, tClip, tTemp, tDone, tOldDefault, tError
    local tClips, i
    if word 1 of pStack is not "stack" then put the long id of stack pStack into pStack
@@ -124,7 +127,7 @@ function revHyperCardConvertMACESounds pStack, pPath
       if tClip is among the lines of tClips then next repeat
       put specialFolderPath("temporary") & slash & "oxt-mace-" & tId & "-" & the milliseconds & ".wav" into tTemp
       try
-         put _WAV(revHyperCardDecodeMACE(tSounds[tId]["data"], tSounds[tId]["channels"], tSounds[tId]["ratio"]), \
+         put _WAV(oxtHyperCardDecodeMACE(tSounds[tId]["data"], tSounds[tId]["channels"], tSounds[tId]["ratio"]), \
                tSounds[tId]["channels"], tSounds[tId]["rate"]) into url ("binfile:" & tTemp)
          import audioClip from file tTemp
          set the name of last audioClip of pStack to tClip
@@ -139,7 +142,7 @@ function revHyperCardConvertMACESounds pStack, pPath
    if tDone is not empty then set the uHyperCard["mace"] of pStack to tDone
    set the defaultStack to tOldDefault
    return tAdded for value
-end revHyperCardConvertMACESounds
+end oxtHyperCardConvertMACESounds
 
 /*
 Decodes MACE 3:1 or 6:1 samples.
@@ -156,9 +159,9 @@ Returns (String): The samples as 16-bit signed little-endian binary data,
 the channels interleaved, as a WAV file's data chunk holds them; the same
 samples as FFmpeg's decoder gives.
 
-References: revHyperCardConvertMACESounds (function)
+References: oxtHyperCardConvertMACESounds (function)
 */
-function revHyperCardDecodeMACE pData, pChannels, pRatio
+function oxtHyperCardDecodeMACE pData, pChannels, pRatio
    local tMace3, tBytes, tGroups, tChannel, tGroup, tByte, tCode, tPart, tValue
    local tStride, tRow, tCurrent, tIndex, tFactor, tPrev2, tPrevious, tLevel
    local tDelta, tOut, tSamples, tHigh, tSample, tCount, tResult
@@ -253,7 +256,7 @@ function revHyperCardDecodeMACE pData, pChannels, pRatio
       end repeat
    end if
    return tResult
-end revHyperCardDecodeMACE
+end oxtHyperCardDecodeMACE
 
 -- mace_broken_clip_int16: as av_clip_int16, but -32767 at the bottom
 private function _Clip pValue

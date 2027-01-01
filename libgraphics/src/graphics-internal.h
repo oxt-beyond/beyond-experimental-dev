@@ -444,6 +444,11 @@ inline SkScalar OXTGFloatToSkScalar(OXTGFloat p_ploat)
 	return p_ploat;
 }
 
+inline OXTGFloat OXTGFloatFromSkScalar(SkScalar p_scalar)
+{
+	return p_scalar;
+}
+
 inline SkScalar OXTGCoordToSkCoord(OXTGFloat p_coord)
 {
 	// TODO: Shift coordinate appropriately 

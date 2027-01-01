@@ -933,9 +933,11 @@ static uindex_t __OXTValueFindUniqueValueBucketForRemove(__OXTValue *p_value, ha
 
 static uindex_t __OXTValueFindUniqueValueBucketAfterRehash(__OXTValue *p_value, hash_t p_hash)
 {
-	// Compute the number of buckets.
+	// Compute the number of buckets. (Only a table that is not in use yet has
+	// none, and the table was just made large enough for the values in it.)
 	uindex_t t_capacity;
 	t_capacity = __kOXTValueHashTableSizes[s_unique_value_capacity_idx];
+	OXTAssert(t_capacity != 0);
 
 	// Fold the has code appropriately.
 	uindex_t t_h1;

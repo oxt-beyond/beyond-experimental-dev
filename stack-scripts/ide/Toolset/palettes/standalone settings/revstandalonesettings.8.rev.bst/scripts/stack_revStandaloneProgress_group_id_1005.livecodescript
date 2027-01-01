@@ -68,7 +68,7 @@ on calculateColormap
   -- OXT-Beyond: in a dark window every line was darker than the window,
   -- and so nearly black. There they are lighter than it, and the line
   -- that goes round is the lightest
-  if revIDEAppearanceIsDark() then
+  if oxtIDEAppearanceIsDark() then
     put 1 into tCount
     repeat for each line tColor in the cColorMap of me
       if tColor is empty then next repeat

@@ -75,10 +75,10 @@ with:
 |   local tEnable, tbtns|
 |   put false into tEnable|
 replace:
-|   revSetEdit|
+|   oxtSetEdit|
 |   if not (the pendingmessages contains "opencard") then send opencard to this card in 20 milliseconds|
 with:
-|   revSetEdit|
+|   oxtSetEdit|
 |   if not (the pendingmessages contains "opencard") then send "opencard" to this card in 20 milliseconds|
 object: button id 32754 of card id 1015
 replace:

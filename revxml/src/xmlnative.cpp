@@ -691,11 +691,8 @@ bool revxml_network_url(const char *p_filename)
 		t_length = 4;
 	else
 		return false;
-#ifdef _WIN32
-	if (p_filename[t_length] == '\\' && p_filename[t_length + 1] == '\\')
-		return true;
-#endif
-	return p_filename[t_length] == '/' && p_filename[t_length + 1] == '/';
+	return (p_filename[t_length] == '/' && p_filename[t_length + 1] == '/') ||
+		revxml_begins_resolved_host(p_filename + t_length);
 }
 
 // The first bytes of the file p_filename, read as the parse reads them (a

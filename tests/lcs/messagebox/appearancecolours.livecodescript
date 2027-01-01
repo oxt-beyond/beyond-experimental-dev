@@ -4,9 +4,9 @@ script "TestMessageBoxAppearanceColours"
 -- (ideSystemAppearanceChanged and __RecolorizeMessages, in
 -- ide/Toolset/palettes/message box/behaviors/revmessageboxbehavior.livecodescript),
 -- and that recalling a line of the history colours it as typed text is
--- (revNextLine and revPrevLine, in
+-- (oxtNextLine and oxtPrevLine, in
 -- ide/Toolset/palettes/message box/behaviors/revmessageboxsinglelinemessagebehavior.livecodescript).
--- Its colours come from revSEColorizeField, which picks the Script
+-- Its colours come from oxtSEColorizeField, which picks the Script
 -- Editor's scheme for the appearance (the light one, or "dark mode" in
 -- the dark one). Before, the Message Box kept the colours of the
 -- appearance the script was typed in, so after a switch from light to
@@ -19,14 +19,14 @@ script "TestMessageBoxAppearanceColours"
 -- the behaviors' files, into a stack laid out as the Message Box is (a
 -- card "Single Line" with fields "message" and "auto complete", a card
 -- "Multiple Lines" with a field "script"), with a stand-in stack
--- "revSEUtilities" whose revSEColorizeField notes the fields it was given.
+-- "revSEUtilities" whose oxtSEColorizeField notes the fields it was given.
 -- (The colours themselves, light and dark, are checked in the web IDE by
 -- tools/ci/web-ide-tour.livecodescript's message-box-colours step.)
 --
 -- It also tests that the selection in both fields is drawn in the Script
 -- Editor's highlight colour (__UpdateMessageHilite, from openStack and
 -- from a change to the "editor,hilitecolor" preference), which the
--- stand-in's revSEGetPreference answers from gTestMessageBoxHilite. The
+-- stand-in's oxtSEGetPreference answers from gTestMessageBoxHilite. The
 -- Script Editor's default is another one on a dark background, so the box
 -- asks again when the appearance or the background changes.
 -- Before, both kept a hiliteColor saved in the stack, much too light in
@@ -37,10 +37,10 @@ constant kStack = "TestMessageBoxAppearanceColoursStack"
 constant kBoxHandlers = "ideSystemAppearanceChanged,__RecolorizeMessages,idePreferenceChanged,__UpdateMessageHilite"
 constant kBoxStubs = "local lSelectedCard|command setUpDataView|end setUpDataView|command testUpdateHilite|__UpdateMessageHilite|end testUpdateHilite|command __UpdateMessageColors|end __UpdateMessageColors"
 
-constant kLineHandlers = "revNextLine,revPrevLine"
+constant kLineHandlers = "oxtNextLine,oxtPrevLine"
 constant kLineStubs = "local lHistory, lHistoryIndex, lNumInHistory, lMatchingHistory, lNumMatching, lMatchingIndex|command testSetHistory pHistory|put pHistory into lHistory|put the number of lines of pHistory into lNumInHistory|put 0 into lHistoryIndex|end testSetHistory"
 
-constant kUtilities = "global gTestMessageBoxColourized, gTestMessageBoxHilite, gTestMessageBoxPrefAsked|command revSEColorizeField pField|put pField & return after gTestMessageBoxColourized|end revSEColorizeField|command revSEGetPreference pPreference|put pPreference & return after gTestMessageBoxPrefAsked|return gTestMessageBoxHilite|end revSEGetPreference"
+constant kUtilities = "global gTestMessageBoxColourized, gTestMessageBoxHilite, gTestMessageBoxPrefAsked|command oxtSEColorizeField pField|put pField & return after gTestMessageBoxColourized|end oxtSEColorizeField|command oxtSEGetPreference pPreference|put pPreference & return after gTestMessageBoxPrefAsked|return gTestMessageBoxHilite|end oxtSEGetPreference"
 
 global gTestMessageBoxColourized, gTestMessageBoxHilite, gTestMessageBoxPrefAsked
 
@@ -96,7 +96,7 @@ on TestSetup
    create field "message"
    put the long id of field "message" into sSingle
    set the script of sSingle to __Handlers(TestGetIDERepositoryPath() & "/Toolset/palettes/message box/behaviors/revmessageboxsinglelinemessagebehavior.livecodescript", kLineHandlers, kLineStubs)
-   TestAssert "the Single Line handlers compile", the result is empty and "revNextLine" is in the revAvailableHandlers of sSingle
+   TestAssert "the Single Line handlers compile", the result is empty and "oxtNextLine" is in the revAvailableHandlers of sSingle
    create card "Multiple Lines"
    create field "script"
    put the long id of field "script" of card "Multiple Lines" of stack kStack into sMultiple
@@ -144,15 +144,15 @@ on TestAppearanceChangeLeavesEmptyFields
 end TestAppearanceChangeLeavesEmptyFields
 
 -- A line recalled from the history (the up and down arrows) is coloured
--- by revSEColorizeField, as typed text is, and it is the line recalled
+-- by oxtSEColorizeField, as typed text is, and it is the line recalled
 on TestHistoryLineIsColouredAsTyped
    send "testSetHistory" && quote & "answer 2" & quote to sSingle
-   send "revNextLine" to sSingle
+   send "oxtNextLine" to sSingle
    TestAssert "next line", the text of sSingle is "answer 2"
    TestAssert "next line coloured", gTestMessageBoxColourized is sSingle & return
 
    put empty into gTestMessageBoxColourized
-   send "revPrevLine" to sSingle
+   send "oxtPrevLine" to sSingle
    TestAssert "previous line", the text of sSingle is "answer 2"
    TestAssert "previous line coloured", gTestMessageBoxColourized is sSingle & return
 end TestHistoryLineIsColouredAsTyped

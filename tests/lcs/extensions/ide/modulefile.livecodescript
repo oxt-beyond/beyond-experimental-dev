@@ -1,7 +1,7 @@
 script "TestIDEExtensionModuleFile"
 -- OXT-Beyond: which compiled module the IDE's extension library
 -- (ide/Toolset/libraries/revideextensionlibrary.livecodescript) loads from
--- an extension folder: revIDEExtensionModuleFileInFolder, which
+-- an extension folder: oxtIDEExtensionModuleFileInFolder, which
 -- __LoadExtension uses. It looked for module.<v>.lcm, <v> the version
 -- lc-compile writes, then module.lcm. When lc-compile can't be asked, the
 -- version is 0, so an extension shipped with module.2.lcm alone (the
@@ -34,7 +34,7 @@ private command __Files pList
 end __Files
 
 private function __Pick pVersion
-   dispatch function "revIDEExtensionModuleFileInFolder" to stack "revideextensionlibrary" with sFolder, pVersion
+   dispatch function "oxtIDEExtensionModuleFileInFolder" to stack "revideextensionlibrary" with sFolder, pVersion
    return the result
 end __Pick
 

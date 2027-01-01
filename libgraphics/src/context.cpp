@@ -244,13 +244,12 @@ static bool OXTGContextLayerCreateUnbound(OXTGContextLayerRef& r_layer)
 	return t_success;
 }
 
-static bool OXTGContextLayerCreateWithCanvas(SkCanvas *p_canvas, OXTGContextLayerRef& r_layer)
+static bool OXTGContextLayerCreateWithCanvas(sk_sp<SkCanvas> p_canvas, OXTGContextLayerRef& r_layer)
 {
 	if (!OXTGContextLayerCreateUnbound(r_layer))
 		return false;
 
-	r_layer->canvas = p_canvas;
-	r_layer->canvas->ref();
+	r_layer->canvas = p_canvas.release();
 
 	return true;
 }
@@ -269,7 +268,7 @@ static bool OXTGContextLayerCreateSoftware(uint32_t p_width, uint32_t p_height, 
 	{
 		t_bitmap.eraseARGB(0, 0, 0, 0);
 		sk_sp<SkCanvas> t_canvas(new (nothrow) SkCanvas(t_bitmap));
-		return OXTGContextLayerCreateWithCanvas(t_canvas.get(), r_layer);
+		return OXTGContextLayerCreateWithCanvas(std::move(t_canvas), r_layer);
 	}
 	else
 		return false;
@@ -407,15 +406,12 @@ static bool OXTGContextCreateWithBitmap(SkBitmap& p_bitmap, OXTGContextRef& r_co
 	}
 	
 	if (t_success)
-		t_success = OXTGContextLayerCreateWithCanvas(t_canvas, t_context->layer);
+		t_success = OXTGContextLayerCreateWithCanvas(sk_sp<SkCanvas>(t_canvas), t_context->layer);
 
 	if (t_success)
 		r_context = t_context;
 	else
 		OXTGContextDestroy(t_context);
-	
-	if (t_canvas != nil)
-		t_canvas -> unref();
 	
 	return t_success;
 }

@@ -204,7 +204,7 @@ static bool __exec_closure_return(const OXTResolvedTypeInfo& p_type, OXTValueRef
         const OXTForeignTypeDescriptor *t_from_desc;
         t_from_desc = OXTForeignTypeInfoGetDescriptor(t_value_type . type);
 
-        if (t_from_desc == t_to_desc)
+        if (t_to_desc != nil && t_from_desc == t_to_desc)
             return t_to_desc -> copy(t_to_desc, OXTForeignValueGetContentsPtr(x_value), ret);
 
         if (t_from_desc -> doimport != nil)

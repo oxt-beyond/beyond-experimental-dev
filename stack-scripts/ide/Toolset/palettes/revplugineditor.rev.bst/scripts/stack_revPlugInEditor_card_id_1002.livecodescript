@@ -5,9 +5,9 @@ script "stack_revPlugInEditor_card_id_1002"
 -- the script that runs, so change it there, not here.
 
 on preopencard
-   revIDESubscribe "idePluginsChanged"
+   oxtIDESubscribe "idePluginsChanged"
    -- refresh the list of plugins
-   revIDEUpdatePlugins
+   oxtIDEUpdatePlugins
    idePluginsChanged
    
    lock messages
@@ -18,7 +18,7 @@ end preOpenCard
 
 on idePluginsChanged
    local tPluginsA
-   put revIDEPlugins() into tPluginsA
+   put oxtIDEPlugins() into tPluginsA
    
    local tStackPaths, tFullList, tFullStackPaths, tPlugin
    
@@ -57,11 +57,11 @@ on closeStack
             -- OXT-Beyond: saved as before; where the plugin's stack cannot
             -- be saved (an install for all users), its settings are kept
             -- in the user's preferences instead
-            revIDESavePluginSettings thisPluginPath
+            oxtIDESavePluginSettings thisPluginPath
         end repeat
         set the changedStacksList of this stack to empty
     end if
-    revIDEUpdatePlugins
+    oxtIDEUpdatePlugins
     put empty into gREVStacksList
     put empty into gREVMessageDispatch
     put the openStacks into tOpenList
@@ -76,7 +76,7 @@ on closeStack
     end repeat
     delete last char of gREVStacksList
     
-    revIDEUnsubscribeAll
+    oxtIDEUnsubscribeAll
 end closeStack
 
 function currentPluginPath

@@ -105,11 +105,6 @@ bool OXTModeHasHomeStack(void)
 	return true;
 }
 
-bool OXTModeCollectEntropy(void)
-{
-	return true;
-}
-
 // SN-2015-01-16: [[ Bug 14295 ]] Development-mode is not standalone
 void OXTModeGetResourcesFolder(OXTStringRef &r_resources_folder)
 {
@@ -178,11 +173,6 @@ bool OXTModeCanLoadHome(void)
 // We return false here as at present, in installers, the first stack does not
 // sit in the message path of all stacks.
 bool OXTModeHasHomeStack(void)
-{
-	return false;
-}
-
-bool OXTModeCollectEntropy(void)
 {
 	return false;
 }
@@ -257,11 +247,6 @@ bool OXTModeCanLoadHome(void)
 // The server engine has its home stack sit in the message path for all stacks so
 // we return true here.
 bool OXTModeHasHomeStack(void)
-{
-	return true;
-}
-
-bool OXTModeCollectEntropy(void)
 {
 	return true;
 }
@@ -359,11 +344,6 @@ bool OXTModeCanLoadHome(void)
 bool OXTModeHasHomeStack(void)
 {
 	return false;
-}
-
-bool OXTModeCollectEntropy(void)
-{
-	return true;
 }
 
 // SN-2015-01-16: [[ Bug 14295 ]] Get the standalone, redirected resources folder.

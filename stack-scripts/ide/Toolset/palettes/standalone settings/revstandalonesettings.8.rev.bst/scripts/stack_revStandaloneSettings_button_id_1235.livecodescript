@@ -17,6 +17,6 @@ on mouseUp
       end if
     end repeat
     delete char -1 of tRemove
-    revRemoveStackFiles tRemove
+    oxtRemoveStackFiles tRemove
   end if
 end mouseUp

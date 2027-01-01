@@ -1,0 +1,86 @@
+Name: oxtDatabaseColumnIsNull
+
+Synonyms: revDatabaseColumnIsNull, revdb_columnisnull
+
+Type: function
+
+Syntax: oxtDatabaseColumnIsNull(<recordSetID>, <columnNumber>)
+
+Summary:
+<return|Returns> true if the specified <database field> has a null
+value, false otherwise.
+
+Associations: database library
+
+Introduced: 1.1.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtDatabaseColumnIsNull(currentResults,the number of items in myString)
+
+Example:
+repeat while oxtDatabaseColumnIsNull(12,3) -- is field 3 null?
+
+Parameters:
+recordSetID:
+The number returned by the oxtQueryDatabase function when the record set
+(database cursor) was created.
+
+columnNumber:
+The number of the column.
+
+Returns (bool):
+The <oxtDatabaseColumnIsNull> function returns true or false.
+
+Description:
+Use the <oxtDatabaseColumnIsNull> <function> to find out whether one of
+the <database field|database fields> in the current <record> is set to a
+value. 
+
+A null value in a SQL database refers to a value that is unknown or not
+applicable. For example, if the price of an item in a product database
+has not yet been determined, its "Price" field is typically set to null.
+The null value is not zero: the item's price is not zero, but
+undetermined. 
+
+The special null value allows the database to differentiate between an
+unknown value deliberately inserted, and a value of zero or a blank
+field. 
+
+This means that if the data value of the database field is empty or
+zero, the <oxtDatabaseColumnIsNull> <function> returns false. It only
+returns true if the field's value is not set at all.
+
+>*Important:*  The <oxtDatabaseColumnIsNull> <function> is part of the 
+> <Database library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure both the 
+> "Database" library checkbox and those of the database drivers you are 
+> using are checked.
+
+>*Note:* The word <oxtDatabaseColumnIsNull> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Changes:
+The oxtDatabaseColumnIsNull synonym was added in version 2.0.
+
+References: function (control structure),
+oxtDatabaseColumnNames (function), oxtDatabaseColumnLengths (function),
+oxtDatabaseColumnNumbered (function), OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary), database field (glossary),
+record (glossary), return (glossary), standalone application (glossary),
+Database library (library)
+
+Tags: database
+

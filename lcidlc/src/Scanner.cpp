@@ -408,13 +408,9 @@ static bool TextFileFetch(const char *p_filename, char*& r_data, uint32_t& r_dat
 	t_success = true;
 	
 	FILE *t_stream;
-	t_stream = nil;
-	if (t_success)
-	{
-		t_stream = fopen(p_filename, "rb");
-		if (t_stream == nil)
-			t_success = Throw(kErrorCouldNotOpenFile);
-	}
+	t_stream = fopen(p_filename, "rb");
+	if (t_stream == nil)
+		return Throw(kErrorCouldNotOpenFile);
 	
 	uint32_t t_file_size;
 	t_file_size = 0;
@@ -484,6 +480,9 @@ bool ScannerCreate(const char *p_filename, ScannerRef& r_scanner)
 
 void ScannerDestroy(ScannerRef self)
 {
+	if (self == nil)
+		return;
+	
 	for(uint32_t i = 0; i < self -> token_frontier; i++)
 		ValueRelease(self -> token_buffer[i] . value);
 	OXTMemoryDeleteArray(self -> token_buffer);

@@ -37,8 +37,8 @@ textStyle
 textAlign							center					
 margins							4					
 lockLoc							false					
-width::revIDESetRectProperty			com.livecode.pi.dimension				234					
-height::revIDESetRectProperty			com.livecode.pi.dimension				144					
+width::oxtIDESetRectProperty			com.livecode.pi.dimension				234					
+height::oxtIDESetRectProperty			com.livecode.pi.dimension				144					
 style				false			menu					
 menumode				false			tabbed					
 dropShadow												

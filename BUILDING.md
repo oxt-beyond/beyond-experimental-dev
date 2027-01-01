@@ -4358,7 +4358,12 @@ both: the first widget it made would stop the engine for good. So the engine
 does not take a library that needs GTK 2 (`OXTLinuxLibraryUnfit` in
 [`lnxmisc.cpp`](engine/src/lnxmisc.cpp)), and says so: on stderr, and in the
 error of an extension that is bound to one. The browsers run in processes
-of their own, and work in either.
+of their own, and work in either. GDK 3 promises the window manager to say
+when a window is drawn in a new size, and the engine, which draws its
+windows itself, takes that promise back, and keeps GDK from waiting for the
+window manager in turn (`tell_no_frames` in
+[`lnx-window.cpp`](engine/src/lnx-window.cpp)): a window that a user made
+smaller stood still otherwise.
 
 **Checks.** The workflow runs on this build what
 [`build-linux.yml`](.github/workflows/build-linux.yml) runs on the GTK 2

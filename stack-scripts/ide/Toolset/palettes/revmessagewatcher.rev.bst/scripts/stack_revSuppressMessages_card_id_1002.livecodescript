@@ -5,7 +5,7 @@ script "stack_revSuppressMessages_card_id_1002"
 -- the script that runs, so change it there, not here.
 
 on preOpenCard
-  revIDEPlainGroupFrames the long id of this stack
+  oxtIDEPlainGroupFrames the long id of this stack
   repeat with i = 1 to the number of buttons
     set the hilite of button i to false
   end repeat

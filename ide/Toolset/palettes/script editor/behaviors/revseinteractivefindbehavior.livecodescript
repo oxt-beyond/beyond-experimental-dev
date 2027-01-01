@@ -1,4 +1,8 @@
 ﻿script "revSEInteractiveFindBehavior"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 local sPreviousRequest
 
 # Description
@@ -8,7 +12,7 @@ command openControl
    set the hilite of button "Case" of me to (sePrefGet("find,casesensitive") is true)
    
    local tSearch
-   put revSEGetSelectedText() into tSearch
+   put oxtSEGetSelectedText() into tSearch
    if tSearch is empty then
       put line 1 of seFindHistoryGet("find") into tSearch
    end if

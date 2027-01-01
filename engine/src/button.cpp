@@ -908,7 +908,10 @@ Boolean OXTButton::mfocus(int2 x, int2 y)
 						if (!t_other_opens)
 							continue;
 
-						state &= ~(CS_MFOCUSED | CS_SUBMENU | CS_ARMED);
+						// OXT-Beyond: it isn't the click that closes this menu any more that ends next. When it
+						//   stayed marked so, the next click on this button closed the menu at once, where it
+						//   has to stay open (inherited from LiveCode).
+						state &= ~(CS_MFOCUSED | CS_SUBMENU | CS_ARMED | CS_MOUSE_UP_MENU);
 						ishovering = False;
 						reseticon();
 						// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.

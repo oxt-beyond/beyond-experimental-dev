@@ -10,6 +10,6 @@ on mouseUp
   enable btn "set objects"
   set the cRevStandaloneSettings["includeProfiles"] of stack the cRevTargetStack of this stack to ""
   set the cRevStandaloneSettings["setToProfile"] of stack the cRevTargetStack of this stack to the label of btn "set objects"
-  revSetEdit
-  revGetProfileList
+  oxtSetEdit
+  oxtGetProfileList
 end mouseUp

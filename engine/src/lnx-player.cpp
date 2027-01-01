@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 // How Linux plays a movie: a program of its own draws it, mplayer or GStreamer
 // (lnxmplayer.cpp has the class that starts it and tells it what to do), in a
 // window over the player, and the engine draws the controller below that window
@@ -47,18 +51,30 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTPlayer::x11_close(void)
+bool OXTPlayer::getversion(OXTStringRef& r_string)
+{
+	return OXTStringCreateWithNativeChars((const char_t*)"2.0", 3, r_string);
+}
+
+void OXTPlayer::system_close(void)
 {
 	if (m_player != NULL)
 		delete m_player;
 }
 
-bool OXTPlayer::x11_hasvideowindow(void)
+// The window of the video is gone (in the SIGCHLD handler) when the program that
+// plays has ended, which most likely means that it is not on this computer
+bool OXTPlayer::system_isthere(void)
 {
 	return MPlayer::getlastwindow() != DNULL;
 }
 
-Boolean OXTPlayer::x11_prepare(void)
+bool OXTPlayer::system_loadsonopen(void)
+{
+	return getflag(F_ALWAYS_BUFFER) && !isbuffering();
+}
+
+bool OXTPlayer::system_prepare(void)
 {
     if ( m_player == NULL )
         m_player = new (nothrow) MPlayer();
@@ -77,10 +93,10 @@ Boolean OXTPlayer::x11_prepare(void)
     m_controller_duration = 0;
     x11_redrawcontroller();
     
-    return t_success;
+    return t_success != False;
 }
 
-Boolean OXTPlayer::x11_playpause(Boolean on)
+bool OXTPlayer::system_playpause(Boolean on)
 {
     if ( m_player != NULL)
         m_player -> play(!on) ;
@@ -93,22 +109,21 @@ Boolean OXTPlayer::x11_playpause(Boolean on)
         OXTscreen -> addtimer(this, OXTM_internal, CONTROLLER_TICK);
     x11_redrawcontroller();
     
-    return True;
+    return true;
 }
 
-void OXTPlayer::x11_playstepforward(void)
+void OXTPlayer::system_playstep(int p_direction)
 {
-    if ( m_player != NULL)
+    if ( m_player == NULL)
+        return;
+    
+    if (p_direction > 0)
         m_player -> seek() ;
-}
-
-void OXTPlayer::x11_playstepback(void)
-{
-    if ( m_player != NULL)
+    else
         m_player -> seek(-5) ;
 }
 
-Boolean OXTPlayer::x11_playstop(void)
+bool OXTPlayer::system_playstop(void)
 {
     if ( m_player != NULL)
         m_player -> pause();
@@ -116,17 +131,23 @@ Boolean OXTPlayer::x11_playstop(void)
     m_controller_time = 0;
     x11_redrawcontroller();
     
-    return True;
+    return true;
 }
 
-void OXTPlayer::x11_setrect(const OXTRectangle& nrect)
+// As in Revolution 6.7, the video goes away with its player
+void OXTPlayer::washidden(void)
+{
+    playstop();
+}
+
+void OXTPlayer::applyrect(const OXTRectangle& nrect)
 {
     rect = nrect;
     if ( m_player != NULL ) 
         m_player -> resize(x11_getvideorect());
 }
 
-uint4 OXTPlayer::x11_getduration(void)
+OXTPlayerDuration OXTPlayer::getduration()
 {
     if ( m_player != NULL)
         return ( m_player -> getduration() ) ;
@@ -137,7 +158,7 @@ uint4 OXTPlayer::x11_getduration(void)
 // The size that shows the movie at its own one, which the formattedWidth and the
 // formattedHeight are: x11_getvideorect the other way round. (OXT-Beyond: they
 // were 0.)
-OXTRectangle OXTPlayer::x11_getpreferredrect(void)
+OXTRectangle OXTPlayer::system_getpreferredrect(void)
 {
     uint4 t_width, t_height;
     if ( m_player == NULL || !m_player -> isrunning() || !m_player -> getvideosize(t_width, t_height) )
@@ -152,7 +173,7 @@ OXTRectangle OXTPlayer::x11_getpreferredrect(void)
     return OXTRectangleMake(0, 0, OXTMin(t_width, uint4(INT16_MAX)), OXTMin(t_height, uint4(INT16_MAX)));
 }
 
-uint4 OXTPlayer::x11_gettimescale(void)
+OXTPlayerDuration OXTPlayer::gettimescale()
 {
     if ( m_player != NULL)
         return ( m_player -> gettimescale() ) ;
@@ -160,7 +181,7 @@ uint4 OXTPlayer::x11_gettimescale(void)
         return 0;
 }
 
-uint4 OXTPlayer::x11_getmoviecurtime(void)
+OXTPlayerDuration OXTPlayer::getmoviecurtime()
 {
     if ( m_player != NULL)
         return ( m_player -> getcurrenttime() ) ;
@@ -168,8 +189,14 @@ uint4 OXTPlayer::x11_getmoviecurtime(void)
         return 0;
 }
 
-void OXTPlayer::x11_setcurtime(uint4 newtime)
+OXTPlayerDuration OXTPlayer::getmovieloadedtime(void)
 {
+    return 0;
+}
+
+void OXTPlayer::setcurtime(OXTPlayerDuration newtime, bool notify)
+{
+    lasttime = newtime;
     if ( m_player != NULL && m_player -> isrunning())
     {
         m_player -> setcurrenttime ( newtime ) ;
@@ -178,19 +205,33 @@ void OXTPlayer::x11_setcurtime(uint4 newtime)
     }
 }
 
-void OXTPlayer::x11_setlooping(Boolean loop)
+// (mplayer plays all of a movie)
+void OXTPlayer::setselection(bool notify)
+{
+}
+
+void OXTPlayer::setcallbacks(OXTStringRef p_callbacks)
+{
+    OXTValueAssign(userCallbackStr, p_callbacks);
+}
+
+void OXTPlayer::setlooping(Boolean loop)
 {
     if ( m_player != NULL)
         m_player -> setlooping ( loop ) ;
 }
 
-void OXTPlayer::x11_setplayrate(void)
+void OXTPlayer::setplayrate()
 {
     if ( m_player != NULL)
         m_player -> setspeed( rate ) ;
+    if (rate != 0)
+        state &= ~CS_PAUSED;
+    else
+        state |= CS_PAUSED;
 }
 
-Boolean OXTPlayer::x11_ispaused(void)
+Boolean OXTPlayer::ispaused()
 {
     if ( m_player != NULL)
         return ( m_player -> ispaused() ) ; 
@@ -198,7 +239,7 @@ Boolean OXTPlayer::x11_ispaused(void)
         return false ;
 }
 
-uint2 OXTPlayer::x11_getloudness(void)
+uint2 OXTPlayer::system_getloudness(void)
 {
     if ( m_player != NULL)
         return ( m_player -> getloudness () ) ;
@@ -206,10 +247,10 @@ uint2 OXTPlayer::x11_getloudness(void)
         return 100; // Return 100% as the default
 }
 
-void OXTPlayer::x11_setloudness(uint2 loudn)
+void OXTPlayer::system_setloudness(void)
 {
     if ( m_player != NULL)
-        m_player -> setloudness ( loudn );
+        m_player -> setloudness ( loudness );
 }
 
 pid_t OXTPlayer::getpid(void)
@@ -272,7 +313,7 @@ OXTRectangle OXTPlayer::x11_getvideorect(void)
     return t_rect;
 }
 
-void OXTPlayer::x11_showcontroller(Boolean show)
+void OXTPlayer::showcontroller(Boolean show)
 {
     if (m_player != NULL)
         m_player -> resize(x11_getvideorect());
@@ -291,8 +332,11 @@ static void x11_setcontrollerfill(OXTGContextRef p_gcontext, const OXTColor& p_c
     OXTGContextSetFillRGBAColor(p_gcontext, p_color . red / 65535.0f, p_color . green / 65535.0f, p_color . blue / 65535.0f, 1.0f);
 }
 
-void OXTPlayer::x11_drawcontroller(OXTDC *dc)
+void OXTPlayer::system_draw(OXTDC *dc)
 {
+    if (!x11_hascontroller())
+        return;
+    
     OXTRectangle t_rect;
     t_rect = x11_getcontrollerrect();
     
@@ -400,8 +444,42 @@ void OXTPlayer::x11_controllertick(void)
     OXTscreen -> addtimer(this, OXTM_internal, CONTROLLER_TICK);
 }
 
+bool OXTPlayer::system_timer(OXTNameRef mptr, OXTParameter *params)
+{
+    if (OXTNameIsEqualToCaseless(mptr, OXTM_internal))
+    {
+        x11_controllertick();
+        return true;
+    }
+    
+    // mplayer has ended (at the end of the movie): the controller shows
+    // that end, as mplayer cannot tell the time any more
+    if (OXTNameIsEqualToCaseless(mptr, OXTM_play_stopped))
+    {
+        m_controller_time = m_controller_duration;
+        x11_redrawcontroller();
+    }
+    
+    return false;
+}
+
+// While the mouse is down in the controller's well, the movie follows it
+// (when the mouse went up elsewhere, as under a dialog the script opened
+// on mouseDown, the seek has ended)
+bool OXTPlayer::system_holdsmouse(void)
+{
+    if (!getstate(CS_MFOCUSED))
+        m_controller_seeking = false;
+    return m_controller_seeking;
+}
+
+void OXTPlayer::system_mousemove(int2 x, int2 y)
+{
+    x11_controllerseek(x);
+}
+
 // A click at mx, my: false when it is not on the controller
-bool OXTPlayer::x11_controllerdown(void)
+bool OXTPlayer::system_mousedown(void)
 {
     if (!x11_hascontroller() || !OXTU_point_in_rect(x11_getcontrollerrect(), mx, my))
         return false;
@@ -453,10 +531,12 @@ void OXTPlayer::x11_controllerseek(int2 x)
 }
 
 // The mouse is up: a seek in the well has ended
-void OXTPlayer::x11_controllerup(void)
+bool OXTPlayer::system_mouseup(void)
 {
     if (!m_controller_seeking)
-        return;
+        return x11_hascontroller() && OXTU_point_in_rect(x11_getcontrollerrect(), mx, my);
+    
     m_controller_seeking = false;
     message_with_args(OXTM_current_time_changed, m_controller_time);
+    return true;
 }

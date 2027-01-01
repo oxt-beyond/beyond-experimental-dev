@@ -30,6 +30,11 @@ constant kWeakKey = "HvG1sAAAAAABAAAAAQAAABAAAAA0AQAADsj0JyR53sr0IXjENO6VQwcCAAA
 
 constant kPublicKey = "MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAMK5+plAnHLCpR5GqZPM7jnBYwbaWntym4VBblFc7M6M9ZmyvFwW5O0vQUm80HgUm2LvkPp6lgpxPY6be8fFA5sCAwEAAQ=="
 
+-- The same of a key of 520 bit, whose half is no whole number of bytes
+constant kOddCertificate = "MIIBsAYJKoZIhvcNAQcCoIIBoTCCAZ0CAQExADALBgkqhkiG9w0BBwGgggGFMIIBgTCCASqgAwIBAgIUFqUjMq5qttx/QMgWkZgLbeu2d0kwDQYJKoZIhvcNAQELBQAwEzERMA8GA1UEAwwIT1hUIHRlc3QwIBcNMjcwMTAxMDEyNjM5WhgPMjEyNjEyMDgwMTI2MzlaMBMxETAPBgNVBAMMCE9YVCB0ZXN0MF0wDQYJKoZIhvcNAQEBBQADTAAwSQJCAOmmlrGb/XU+eKwcnas57thp7NqrR6tfMHYJYEL882y1CcDuvI4gxszDkRLDJOzmlBHqdFAU3RmXLC1gsQXFmQA9AgMBAAGjUzBRMB0GA1UdDgQWBBR92ICfA7AQBQpHPjadfthfTywnNjAfBgNVHSMEGDAWgBR92ICfA7AQBQpHPjadfthfTywnNjAPBgNVHRMBAf8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA0IAQOmaZwvXNMgGwvUyvc1xD5Q9YOWoevw2a2WhsY9jGWv79mfH+1BSDwdDvLzNW4ZkRktMzEw7+9eo+FHs9FVzCT8xAA=="
+constant kOddKey = "HvG1sAAAAAABAAAAAAAAAAAAAAA7AQAABwIAAACkAABSU0EyCAIAAAEAAQA9AJnFBbFgLSyXGd0UUHTqEZTm7CTDEpHDzMYgjrzuwAm1bPP8QmAJdjBfq0er2uxp2O45q50crHg+df2bsZam6QXLjeSjq9h5sh2pknvLT64UMKAXvcVPDnJj7LoHpdmtD9mVpvlVqMmMJ93Ssae3/JeL54A64lJDAXM18Qf/oOzmDk3m5VAedDbJai9EgaiPzFsLJeTImNZuMI/Sm7C9w9EVDCnPxcEVDhB+B4QFmBBdtW1p9ns3+V9lHMmktou97QzeC1+50znR4V301IUcovLH6gh3SOsNY0t2QtesrC1JPnGbCwF5VPRpV4fd5XrAH2e+6NS9J6pnU43taCsAmpO4G9bRm/QR8/XO91YfhRxXqiAP4/a0r6BJlL6SDH99nNKcSIPU"
+constant kOddPublicKey = "MF0wDQYJKoZIhvcNAQEBBQADTAAwSQJCAOmmlrGb/XU+eKwcnas57thp7NqrR6tfMHYJYEL882y1CcDuvI4gxszDkRLDJOzmlBHqdFAU3RmXLC1gsQXFmQA9AgMBAAE="
+
 -- The digest of what is signed, up to the time of the signature, as
 -- OpenXTalk Beyond 0.2.10 made it
 constant kUpToTheTime = "7177174f1876ae0bbf2e35502c7a5cf1"
@@ -44,6 +49,8 @@ on TestSetup
    _Write "plain.pvk", base64Decode(kKey)
    _Write "strong.pvk", base64Decode(kStrongKey)
    _Write "weak.pvk", base64Decode(kWeakKey)
+   _Write "odd.spc", base64Decode(kOddCertificate)
+   _Write "odd.pvk", base64Decode(kOddKey)
    _Write "app.exe", _App()
 end TestSetup
 
@@ -109,13 +116,13 @@ end _UpToTheTime
 -- certificate: with the public one it is a digest again (SHA-1's, as DER has
 -- it). It is the last thing in the PKCS#7 message, whose length is in its
 -- bytes 3 and 4, behind the app and 8 bytes about it
-private function _IsSignedWithTheKey
+private function _IsSignedWithTheKey pPublicKey, pKeyBytes
    local tFrom, tMessage, tKey
    put (the number of bytes of _App() + 7) div 8 * 8 + 9 into tFrom
    put byte tFrom to -1 of url ("binfile:" & sFolder & "/signed.exe") into tMessage
    put byte 1 to byteToNum(byte 3 of tMessage) * 256 + byteToNum(byte 4 of tMessage) + 4 of tMessage into tMessage
-   put "-----BEGIN PUBLIC KEY-----" & return & kPublicKey & return & "-----END PUBLIC KEY-----" & return into tKey
-   decrypt (byte -64 to -1 of tMessage) using rsa with public key tKey
+   put "-----BEGIN PUBLIC KEY-----" & return & pPublicKey & return & "-----END PUBLIC KEY-----" & return into tKey
+   decrypt (byte (- pKeyBytes) to -1 of tMessage) using rsa with public key tKey
    return the result is empty and the number of bytes of it is 35 \
          and byte 1 to 15 of it is base64Decode("MCEwCQYFKw4DAhoFAAQU")
 end _IsSignedWithTheKey
@@ -123,7 +130,7 @@ end _IsSignedWithTheKey
 private command _TestSigned pWhat, pKeyFile, pPassword
    TestAssertIs pWhat, _Sign(pKeyFile, pPassword), empty
    TestAssertIs "   the app is signed", _UpToTheTime(), kUpToTheTime
-   TestAssert "   with the key", _IsSignedWithTheKey()
+   TestAssert "   with the key", _IsSignedWithTheKey(kPublicKey, 64)
 end _TestSigned
 
 on TestAnAppIsSigned
@@ -131,6 +138,14 @@ on TestAnAppIsSigned
    _TestSigned "with an encrypted key and its password", "strong.pvk", "secret"
    _TestSigned "with one that is encrypted in the weak way", "weak.pvk", "secret"
 end TestAnAppIsSigned
+
+-- Its parts were taken from the wrong places, and the signature was no one's
+on TestAKeyWhoseHalfIsNoWholeNumberOfBytes
+   TestAssertIs "no error", _Sign("odd.pvk", empty, "app.exe", "odd.spc"), empty
+   TestAssert "   signed with the key", _IsSignedWithTheKey(kOddPublicKey, 65)
+   _Write "short.pvk", byte 1 to -2 of base64Decode(kOddKey)
+   TestAssertIs "one byte of it is missing", _Sign("short.pvk", empty, "app.exe", "odd.spc"), "could not decode private key"
+end TestAKeyWhoseHalfIsNoWholeNumberOfBytes
 
 on TestWhatCannotBeSignedWithIsAnError
    TestAssertIs "a wrong password", _Sign("strong.pvk", "Secret"), "bad password specified"
@@ -142,6 +157,7 @@ on TestWhatCannotBeSignedWithIsAnError
    TestAssertIs "a key that is cut off", _Sign("short.pvk"), "could not decode private key"
    _Write "short.pvk", byte 1 to 20 of base64Decode(kKey)
    TestAssertIs "   in its header", _Sign("short.pvk"), "could not decode private key"
+   TestAssertIs "the key of another certificate", _Sign("odd.pvk"), "private key does not match certificate"
 end TestWhatCannotBeSignedWithIsAnError
 
 on TestWhatCannotBeSignedIsAnError

@@ -75,7 +75,7 @@ on LayoutControl pControlRect
    set the left of group "connector2" of me to the right of group "connector1" of me
    
    local tNameFieldLeft
-   if revIDEGetPreference("pb_indicator") is "text" then
+   if oxtIDEGetPreference("pb_indicator") is "text" then
       show field "type" of me
       hide button "typeIcon" of me
       set the left of field "type" of me to the right of  group "connector2" of me
@@ -106,21 +106,21 @@ end dvRowControl
 
 setProp dvHilite[pHiliteColor] pBoolean
    -- OXT-Beyond: the hilited text contrasts with the hilite, on every platform
-   -- (revIDEHilitedTextColor)
+   -- (oxtIDEHilitedTextColor)
    # Override basic hilite feature...
    -- OXT-Beyond: script badges use a contrast-safe pair in both themes.
    if pBoolean then
-      set the foregroundColor of field "type" of me to revIDEHilitedTextColor(pHiliteColor)
-      set the foregroundColor of field "name" of me to  revIDEHilitedTextColor(pHiliteColor)
-      set the foregroundColor of field "scriptLines" of me to  revIDEColor("dataView_scriptBadgeTextColor")
-      set the backgroundColor of field "scriptLines" of me to  revIDEColor("dataView_scriptBadgeBackgroundColor")
-      set the foregroundColor of me to revIDEColor("dataView_disclosureIconHiliteColor")
+      set the foregroundColor of field "type" of me to oxtIDEHilitedTextColor(pHiliteColor)
+      set the foregroundColor of field "name" of me to  oxtIDEHilitedTextColor(pHiliteColor)
+      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_scriptBadgeTextColor")
+      set the backgroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_scriptBadgeBackgroundColor")
+      set the foregroundColor of me to oxtIDEColor("dataView_disclosureIconHiliteColor")
    else
-      set the foregroundColor of field "type" of me to revIDEColor("text_2")
-      set the foregroundColor of field "name" of me to revIDEColor("text_1")
-      set the foregroundColor of field "scriptLines" of me to  revIDEColor("dataView_scriptBadgeTextColor")
-      set the backgroundColor of field "scriptLines" of me to revIDEColor("dataView_scriptBadgeBackgroundColor")
-      set the foregroundColor of me to revIDEColor("dataView_disclosureIconColor")
+      set the foregroundColor of field "type" of me to oxtIDEColor("text_2")
+      set the foregroundColor of field "name" of me to oxtIDEColor("text_1")
+      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_scriptBadgeTextColor")
+      set the backgroundColor of field "scriptLines" of me to oxtIDEColor("dataView_scriptBadgeBackgroundColor")
+      set the foregroundColor of me to oxtIDEColor("dataView_disclosureIconColor")
    end if
 
    -- OXT-Beyond: the row's small pictures and the line under it, for light

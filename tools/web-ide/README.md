@@ -58,7 +58,7 @@ What works in it:
   reach, and curlxt has no web build: a call to TorrentXT or ENetXT
   throws an error a script can catch.
 
-What it leaves out (`revWebIDEMenu` in
+What it leaves out (`oxtWebIDEMenu` in
 [revwebidelibrary.livecodescript](../../ide/Toolset/libraries/revwebidelibrary.livecodescript)),
 because a browser cannot do it: building standalones, the Extension
 Builder (it runs `lc-compile`), quitting, update checks, the guides that
@@ -116,14 +116,14 @@ IDE with the commit's scripts over it, as the artifact
 | Part | Where |
 | --- | --- |
 | The engine, `development-community-<version>.js` and `.wasm` | `engine/engine.gyp`, targets `development-web` and `javascriptify-development`; `engine/src/em-development-startup.cpp` loads the IDE from `/boot` |
-| The IDE's web branches | `revEnvironmentIsWeb()` in `ide/Toolset/home.livecodescript`, and the library `revWebIDELibrary`, which Home loads only on the web |
+| The IDE's web branches | `oxtEnvironmentIsWeb()` in `ide/Toolset/home.livecodescript`, and the library `revWebIDELibrary`, which Home loads only on the web |
 | The page | [index.html](index.html) |
 | The site | [build_site.py](build_site.py): the page, the engine and `ide.zip` (the IDE, which the engine unpacks into `/boot`) |
 | The download | `build_site.py --zip`: the site in one folder, with [serve.py](serve.py), [Start Web IDE.bat](Start%20Web%20IDE.bat) and [README.txt](README.txt) |
 
 Every change to the engine for the web IDE is in code that only the web
 engine compiles, and every change to the IDE's scripts asks
-`revEnvironmentIsWeb()` first, so the desktop engines and the desktop IDE
+`oxtEnvironmentIsWeb()` first, so the desktop engines and the desktop IDE
 work as before. The page is the IDE's screen: no window manager keeps a
 window on it, so `revWebIDELibrary` keeps the palettes on the page and a
 stack the user opens below the menu bar. The bugs of the web engine that

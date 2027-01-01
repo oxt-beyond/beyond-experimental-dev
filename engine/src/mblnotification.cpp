@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "mblsyntax.h"
 #include "mblnotification.h"
+#include "mblnames.h"
 
 #include <stdarg.h>
 

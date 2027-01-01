@@ -4,7 +4,7 @@ script "stack_Report_Builder_card_id_1002"
 -- Made from the stack by tools/oxt/stack-scripts.sh; the stack holds
 -- the script that runs, so change it there, not here.
 
---in msg box: edit the script of stack "revPrintLibrary"  --copy revPrintField, revPrintText, and revPrintSetText handlers to modify for page break:
+--in msg box: edit the script of stack "revPrintLibrary"  --copy oxtPrintField, oxtPrintText, and oxtPrintSetText handlers to modify for page break:
 
 local lPageNumber, pageNumber --holds lPageNumber between handlers
 local lAnswerPrinter = "false", lPageSetup = "false"  --false for page break
@@ -20,22 +20,25 @@ on openPreviewPane
    set the scaleFactor of stack "Report" to 1
    -- OXT-Beyond: or where the user's preferences keep it, when this stack
    -- could not be saved (an install for all users)
-   if revIDEGetPreference("cOXTReportBuilderPosition") is not empty then
-      set the topLeft of stack "Report" to revIDEGetPreference("cOXTReportBuilderPosition")
+   if oxtIDEGetPreference("cOXTReportBuilderPosition") is not empty then
+      set the topLeft of stack "Report" to oxtIDEGetPreference("cOXTReportBuilderPosition")
    else
       set the topLeft of stack "Report" to the cPosition of stack "Report"  --position, custom prop
    end if
 end openPreviewPane
 
 
-on revPrintField pFieldRef,pHeader,pFooter
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtPrintField pFieldRef,pHeader,pFooter
    --pFieldRef contains a valid field descriptor
    --pHeader contains header text, either html or text
    --pFooter contains header text, either html or text
-  revPrintText the htmlText of pFieldRef,pHeader,pFooter,the long id of pFieldRef
-end revPrintField
+  oxtPrintText the htmlText of pFieldRef,pHeader,pFooter,the long id of pFieldRef
+end oxtPrintField
 
-on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRef
+on oxtPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRef
    local tTargetStack
    --pText contains the text, either html or text
    --pHeader contains header text, either html or text
@@ -76,7 +79,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
    -- prepare template for invisible stacks the width of the page
    set the backgroundColor of the templateStack to "white"
    if pSourceFieldRef is not empty then
-      put revTargetStack(pSourceFieldRef) into tTargetStack
+      put oxtTargetStack(pSourceFieldRef) into tTargetStack
       set the underLineLinks of the templateStack to the underLineLinks of stack tTargetStack
       set the linkColor of the templateStack to the linkColor of stack tTargetStack
       set the linkHiliteColor of the templateStack to the linkHiliteColor of stack tTargetStack
@@ -103,8 +106,8 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
       create stack "revTempHeader"
       set the defaultStack to "revTempHeader"
       set the backColor of this card to "white" -- work around 1955 unicode color issue
-      revSetPrintFont pHeaderFldRef
-      get revCreatePrintHeaderAndFooter(pHeader)
+      oxtSetPrintFont pHeaderFldRef
+      get oxtCreatePrintHeaderAndFooter(pHeader)
       -- if size of header or footer is greater then current margins will allow, then increase top or bottom margins.
       if it > tPrintMargins["top"] then put it into tPrintMargins["top"]
    end if
@@ -112,8 +115,8 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
       create stack "revTempFooter"
       set the defaultStack to "revTempFooter"
       set the backColor of this card to "white" -- work around 1955 unicode color issue  *forced page break update
-      revSetPrintFont pFooterFldRef
-      get revCreatePrintHeaderAndFooter(pFooter)
+      oxtSetPrintFont pFooterFldRef
+      get oxtCreatePrintHeaderAndFooter(pFooter)
       if it > tPrintMargins["bottom"] then put it into tPrintMargins["bottom"]
    end if
    --body initialization
@@ -122,7 +125,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
    create stack gREVPrintFileName
    set the defaultStack to gREVPrintFileName
    set the height of this stack to tPageHeight - tPrintMargins["bottom"] - tPrintMargins["top"]
-   revSetPrintFont pSourceFieldRef
+   oxtSetPrintFont pSourceFieldRef
    create field
    if pSourceFieldRef is not empty then
       set the tabStops of fld 1 to the tabStops of pSourceFieldRef
@@ -134,7 +137,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
       if version() >= "7.0" then set the tabAlign of fld 1 to the effective tabAlign of pSourceFieldRef --NEW
    end if
    set the rect of fld 1 to the rect of this card
-   revPrintSetText pText  --convert <%expression%> to value(expression)
+   oxtPrintSetText pText  --convert <%expression%> to value(expression)
    
    ----*start forced page break update
    local tPgHeight, tTxtHeight, tRowsInPg, tSkipC="0", tBreakChar, tRanges, tPage, tRowsToBreak, tReturns, tCount
@@ -176,7 +179,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
          set the defaultStack to "revTempHeader"
          repeat with lLoop = 1 to 3
             put item lLoop of pHeader into fld lLoop
-            if fld lLoop <> empty then revPrintSetText fld lLoop,lLoop
+            if fld lLoop <> empty then oxtPrintSetText fld lLoop,lLoop
          end repeat
          print this card into tPrintMargins["left"],kPo,tPageWidth-tPrintMargins["right"],kPo+the height of stack "revTempHeader"
       end if
@@ -184,7 +187,7 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
          set the defaultStack to "revTempFooter"
          repeat with lLoop = 1 to 3
             put item lLoop of pFooter into fld lLoop
-            if fld lLoop <> empty then revPrintSetText fld lLoop,lLoop
+            if fld lLoop <> empty then oxtPrintSetText fld lLoop,lLoop
          end repeat
          print this card into tPrintMargins["left"],tPageHeight-kPo-height of stack "revTempFooter",tPageWidth-tPrintMargins["right"],tPageHeight-kPo
       end if
@@ -207,9 +210,9 @@ on revPrintText pText,pHeader,pFooter,pSourceFieldRef,pHeaderFldRef,pFooterFldRe
    --delete stack gREVPrintFileName  --original
    reset the templateStack
    reset the templateField
-end revPrintText
+end oxtPrintText
 
-on revPrintSetText pTheText, pFldNum
+on oxtPrintSetText pTheText, pFldNum
   local tExpressionStart, tExpressionEnd
   if pFldNum = "" then put "1" into pFldNum
   if "<p>" is in pTheText or matchChunk(pTheText, "<(.+>.+</.+)>") is "true" then set the htmlText of fld pFldNum to pTheText
@@ -217,4 +220,4 @@ on revPrintSetText pTheText, pFldNum
   repeat until matchChunk(fld pFldNum, "<%(.[^<]*)%>", tExpressionStart, tExpressionEnd) is "false"
     put value(char tExpressionStart to tExpressionEnd of fld pFldNum) into char tExpressionStart-2 to tExpressionEnd+2 of fld pFldNum
   end repeat
-end revPrintSetText
+end oxtPrintSetText

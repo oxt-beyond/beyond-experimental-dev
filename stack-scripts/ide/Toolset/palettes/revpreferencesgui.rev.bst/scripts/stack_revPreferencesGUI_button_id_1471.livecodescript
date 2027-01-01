@@ -10,5 +10,5 @@ on mouseUp
    else
       set the cMiddleBtnToggle of stack "revPreferences" to false
    end if
-   revUpdateAB
+   oxtUpdateAB
 end mouseUp

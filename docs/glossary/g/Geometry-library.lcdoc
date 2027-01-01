@@ -8,10 +8,10 @@ Associations: geometry library
 
 Description:
 The <custom library> that supports the
-Geometry pane in the <property inspector>. The <revCacheGeometry> and
-<revUpdateGeometry> <command|commands> are part of the Geometry library.
+Geometry pane in the <property inspector>. The <oxtCacheGeometry> and
+<oxtUpdateGeometry> <command|commands> are part of the Geometry library.
 
-References: revCacheGeometry (command), revUpdateGeometry (command),
+References: oxtCacheGeometry (command), oxtUpdateGeometry (command),
 command (glossary), property inspector (glossary),
 custom library (glossary), geometry management (glossary)
 

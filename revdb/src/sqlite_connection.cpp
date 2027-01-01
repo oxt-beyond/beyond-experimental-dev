@@ -322,15 +322,12 @@ char *replaceString(const char *p_string, const char *p_find, const char *p_repl
 		t_current_string = t_matched_string + strlen(p_find);
 	}
 
-	int t_buffer_length;
 	char *t_output_buffer;
 	if (t_matches == 0)
-	{
-		t_buffer_length = (int)strlen(p_string + 1);
 		t_output_buffer = strdup(p_string);
-	}
 	else
 	{
+		int t_buffer_length;
 		t_buffer_length = (int)strlen(p_string) - (t_matches * (int)strlen(p_find)) + (t_matches * (int)strlen(p_replace)) + 1;
 		t_output_buffer = (char *)malloc(t_buffer_length);
 		t_output_buffer[t_buffer_length - 1] = '\0';

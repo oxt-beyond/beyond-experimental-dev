@@ -12,13 +12,13 @@ on preOpenCard
    put empty into field "filter"
    focus field "filter"
    
-   revIDEUpdateGlobalVariables
+   oxtIDEUpdateGlobalVariables
    
    set the hilitedLine of field "type" to the cREVHilitedVariable of field "type"
    if the hilitedLine of field "type" is empty 
    then disableFrameItem "removeSelected"
    else enableFrameItem "removeSelected"
-   send "revDisplayGlobals" to field "type"
+   send "oxtDisplayGlobals" to field "type"
    
    send "resizeStack" to me
    unlock screen

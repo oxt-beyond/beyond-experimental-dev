@@ -431,14 +431,13 @@ static bool get_link_path(const char *p_link, char *&r_path)
     
     char *t_buffer;
     t_buffer = nil;
-    uint32_t t_buffer_size;
-    t_buffer_size = 0;
     
     uint32_t t_link_size;
     t_success = get_link_size(p_link, t_link_size);
     
-    while (t_success && t_link_size + 1 > t_buffer_size)
+    while (t_success)
     {
+        uint32_t t_buffer_size;
         t_buffer_size = t_link_size + 1;
         t_success = OXTBrowserMemoryReallocate(t_buffer, t_buffer_size, t_buffer);
         
@@ -449,18 +448,20 @@ static bool get_link_path(const char *p_link, char *&r_path)
             
             t_success = t_read >= 0;
             t_link_size = t_read;
+            
+            // All of it was read if there is room left
+            if (t_success && t_link_size < t_buffer_size)
+            {
+                t_buffer[t_link_size] = '\0';
+                r_path = t_buffer;
+                return true;
+            }
         }
     }
     
-    if (t_success)
-    {
-        t_buffer[t_link_size] = '\0';
-        r_path = t_buffer;
-    }
-    else
-        OXTBrowserMemoryDeallocate(t_buffer);
+    OXTBrowserMemoryDeallocate(t_buffer);
     
-    return t_success;
+    return false;
 }
 
 static bool get_exe_path_from_proc_fs(char *&r_path)
@@ -2140,7 +2141,7 @@ void OXTCefBrowserBase::SetOverflowHidden(OXTCefScrollbarDirection p_direction, 
 	CefString t_return_value;
 	
 	if (t_success)
-		t_success = EvalJavaScript(t_overflow_script, t_return_value);
+		/* UNCHECKED */ EvalJavaScript(t_overflow_script, t_return_value);
 	
 	OXTCStringFree(t_overflow_script);
 }

@@ -3,7 +3,7 @@
 # object in #505050 and its line in #101010, made for the light
 # appearance; on the dark one the pane is dark and both were all but
 # invisible. The colours now follow the appearance
-# (revIDEAppearanceIsDark), and the light ones are as they were.
+# (oxtIDEAppearanceIsDark), and the light ones are as they were.
 file: Toolset/palettes/script editor/revscripteditor.8.rev
 object: group "Search Results" of group "Panes" of card "Main" of stack "revSETemplate"
 replace:
@@ -34,7 +34,7 @@ with:
 |   -- light appearance, as before; on the dark one those were all but|
 |   -- invisible on the dark pane, so they are light grey and near white|
 |   local tObjectInk, tLineInk|
-|   if revIDEAppearanceIsDark() then|
+|   if oxtIDEAppearanceIsDark() then|
 |      put "#AAAAAA" into tObjectInk|
 |      put "#E6E6E6" into tLineInk|
 |   else|

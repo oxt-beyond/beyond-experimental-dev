@@ -1448,7 +1448,7 @@ the layer on which <mOtherWidget> is placed, depending on which variant is used.
 
 
 syntax PlaceWidgetRelative is statement
-    "place" <mWidget: Expression> ( "below" <mIsBelow=true> | "above" <mIsAbove=false> ) <mOtherWidget: Expression>
+    "place" <mWidget: Expression> ( "below" <mIsBelow=true> | "above" <mIsBelow=false> ) <mOtherWidget: Expression>
 begin
     MCWidgetExecPlaceWidgetRelative(mWidget, mIsBelow, mOtherWidget)
 end syntax

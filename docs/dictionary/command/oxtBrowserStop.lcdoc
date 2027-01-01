@@ -1,0 +1,50 @@
+Name: oxtBrowserStop
+
+Synonyms: revBrowserStop, xbrowser_stop
+
+Type: command
+
+Syntax: oxtBrowserStop <instanceId>
+
+Syntax: XBrowser_Stop [ <instanceId>]
+
+Summary:
+Stops the specified browser.
+
+Introduced: 2.8.1
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+oxtBrowserStop tBrowserId
+
+Parameters:
+instanceId:
+The integer identifier of a browser object
+
+The result:
+The <oxtBrowserStop> command puts empty into the <result>.
+
+Description:
+The <oxtBrowserStop> command stops any page loading operation in
+progress in the browser specified by the <instanceId>. If no page is
+currently loading in the specified browser, then the oxtBrowserStop
+command has no effect.
+
+>*Note:* For general information on using the browser library, see the
+> notes in the <oxtBrowserOpen> <function> reference.
+
+>*Note:* The word <oxtBrowserStop> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtBrowserRefresh (command), oxtBrowserClose (command),
+oxtBrowserNavigate (command), oxtBrowserOpen (function),
+function (glossary), result (function)
+

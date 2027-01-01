@@ -58,7 +58,7 @@ command setCurrentTab pTab
    call "refreshCurrentPane" to group "Panes" of the long owner of me
    
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    
    sePrefSet (tMode & ",lastSelectedPane"), pTab

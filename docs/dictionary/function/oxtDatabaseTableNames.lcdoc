@@ -1,0 +1,66 @@
+Name: oxtDatabaseTableNames
+
+Synonyms: revDatabaseTableNames, revdb_tablenames
+
+Type: function
+
+Syntax: oxtDatabaseTableNames(<databaseID>)
+
+Summary:
+Returns a list of the table names in the current database.
+
+Associations: database library
+
+Introduced: 1.1.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+if tTableName is among the lines \
+      of oxtDatabaseTableNames(sgDatabaseId) then
+  insertData tTableName, tData
+end if
+
+Parameters:
+databaseID:
+The number returned by the oxtOpenDatabase function when the database
+was opened.
+
+Returns:
+The <oxtDatabaseTableNames> function returns a list (one per line) of
+table names. If an error was encountered, the result will be set to a
+string beginning with revdberr.
+
+The result:
+If an error was encountered, the result will be set to a string
+beginning with revdberr.
+
+Description:
+You can use the <oxtDatabaseTableNames> function to verify that a
+user-specified table name is correct or to display a list of tables for
+the user to choose between.
+
+>*Important:* The <oxtDatabaseTableNames> function is part of the
+> Database library. To ensure that the function works in a standalone
+> application, you must include this custom library when you create your
+> standalone. In the Inclusions section of the General screen of the
+> Standalone Application Settings window, make sure the
+> "Database Support" checkbox is checked and the database drivers you
+> are using are selected in the list of database drivers.
+
+>*Note:* The word <oxtDatabaseTableNames> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Changes:
+The oxtDatabaseTableNames synonym was added in version 2.0.
+
+References: oxtExecuteSQL (command), oxtOpenDatabase (function)
+

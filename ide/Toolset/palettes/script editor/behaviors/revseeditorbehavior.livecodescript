@@ -19,6 +19,9 @@ local sLastFindObject
 
 constant kMinGutterWidth = 16
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 # Description
 #   Sent by the parent when the rect of this group may have changed. Resizes / positions all the controls in this group
 #   according to the group's current rect.
@@ -219,13 +222,13 @@ local sReselect
 #   in memory as a script local. Thus full selections are remembered when switching tabs, but only
 #   the location of the selection is remembered when opening a new tab or after restarting rev.
 private command contextSave
-   revMetadataSet getObjectID(), "general", "scripteditorvscroll", the vScroll of field "Script" of me
+   oxtMetadataSet getObjectID(), "general", "scripteditorvscroll", the vScroll of field "Script" of me
    
    if the long id of the focusedObject is the long id of field "Script" of me then
       get the selectedChunk
       put word 2 of it & comma & word 4 of it into sLastSelections[getObjectID()]
       delete variable sReselect[getObjectID()]
-      revMetadataSet getObjectID(), "general", "scripteditorselection", word 4 of it
+      oxtMetadataSet getObjectID(), "general", "scripteditorselection", word 4 of it
    end if
 end contextSave
 
@@ -244,7 +247,7 @@ private command contextLoad
       # have not opened the object yet. In this case we only remember the location of the selection, not what was selected.
       # This information is stored as object metadata. In previous versions of the script editor, both the selection start and end
       # were stored, but this was changed to store only the selection end. This change is what warrants the extra check.
-      put revMetadataGet(getObjectID(), "general", "scripteditorselection") into tSelection
+      put oxtMetadataGet(getObjectID(), "general", "scripteditorselection") into tSelection
       
       # In case the object was last edited with an older version, get rid of any excess selection info.
       if the number of items of tSelection > 1 then
@@ -266,7 +269,7 @@ private command contextLoad
    end if
    
    local tScroll
-   put revMetadataGet(getObjectID(), "general", "scripteditorvscroll") into tScroll
+   put oxtMetadataGet(getObjectID(), "general", "scripteditorvscroll") into tScroll
    
    if tScroll is not empty then
       set the vScroll of field "Script" of me to tScroll
@@ -298,7 +301,7 @@ command loadScript
    
    # If the mode is edit then make sure the script is unlocked.
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    if tMode is "edit" then
       scriptUnlock
@@ -366,12 +369,12 @@ command selectionUpdate
    # OK-2009-10-05: Optimized this a little. The previous call to update was doing quite a bit of stuff
    # that is not required here. I factored out the stuff that we actually need into a new method, which
    # is now called instead.
-   -- send "update tTrueString" to group "Toolbar" of stack (revTargetStack(the long id of me))
-   send "updateSelectedHandler tTrueString" to group "Toolbar" of stack (revTargetStack(the long id of me))
+   -- send "update tTrueString" to group "Toolbar" of stack (oxtTargetStack(the long id of me))
+   send "updateSelectedHandler tTrueString" to group "Toolbar" of stack (oxtTargetStack(the long id of me))
    # Update the left bar in the same way as the toolbar is updated
    # OK-2009-10-05: Some more optimization here, the update method was doing a lot of stuff that is not
    # needed, so I added a more specific method to handle this situation.
-   send "updateSelectedHandler" to group "Left Bar" of stack (revTargetStack(the long id of me))
+   send "updateSelectedHandler" to group "Left Bar" of stack (oxtTargetStack(the long id of me))
    unlock screen
    pass selectionUpdate
 end selectionUpdate
@@ -386,7 +389,7 @@ command setObject pObjectId, pDontSendCallbacks
 
    if getObjectID() is not empty and tRuggedObjectId is getObjectID() then
       if not pDontSendCallbacks then
-         seSendCallbacks getObjectID(), the name of stack (revTargetStack(the long id of me))
+         seSendCallbacks getObjectID(), the name of stack (oxtTargetStack(the long id of me))
       end if
       exit setObject
    end if
@@ -416,7 +419,7 @@ command setObject pObjectId, pDontSendCallbacks
    unlock screen
    
    if not pDontSendCallbacks then
-      seSendCallbacks getObjectID(), the name of stack (revTargetStack(the long id of me))
+      seSendCallbacks getObjectID(), the name of stack (oxtTargetStack(the long id of me))
    end if
 end setObject
 
@@ -424,7 +427,7 @@ end setObject
 #   pObject : the rugged id of an object whose script is edited
 # Description
 #   OXT-Beyond: Shows the script pObject has now, after something else than this script editor set it. The caller
-#   (revSEReloadTargetObject) has seen that no unapplied changes are lost by it. The keyboard stays where it is, the
+#   (oxtSEReloadTargetObject) has seen that no unapplied changes are lost by it. The keyboard stays where it is, the
 #   script stays scrolled as far as it was, and what was selected in it, or the caret, stays at the same text: setting
 #   the whole text takes the caret to its end, where the next key would go.
 command scriptReload pObject
@@ -717,7 +720,7 @@ private function scriptProtected
    end if
    
    local tStack
-   put revTargetStack(getObjectID())  into tStack
+   put oxtTargetStack(getObjectID())  into tStack
    
    # think this may be wrong...
    --   if the passKey of stack tStack is not the password of stack tStack then
@@ -860,7 +863,7 @@ command scriptCompile pObject
       --! TODO remove use of revAvailableHandlers here (quite invasive)
       put the revAvailableHandlers of button "revCompileObject" of me into sHandlerList
       get getObjectID()
-      if exists(it) and revEnvironmentEditionProperty("autocomplete") then
+      if exists(it) and oxtEnvironmentEditionProperty("autocomplete") then
          ideAutocompleteUpdateScriptDescription it, the revScriptDescription of button "revCompileObject" of me
       end if
    end if
@@ -1168,10 +1171,10 @@ command deselectLastGoneToLine
       
       lock messages
       local tSelobj
-      put revIDESelectedObjects() into tSelobj
+      put oxtIDESelectedObjects() into tSelobj
       select empty
       if tSelobj is not the long id of field "Script" of me then
-         revIDESelectObjects tSelobj
+         oxtIDESelectObjects tSelobj
       end if
       set the backgroundColor of char (item 1 of sLastSelectedGoneToChunk) to (item 2 of sLastSelectedGoneToChunk) of field "Script" of me to empty
       unlock messages
@@ -1218,7 +1221,7 @@ private command prepareContextMenu
    put tGoToDefinition & return into tText
    put "Find in" & return after tText
    
-   if not revIDEBrowserWidgetUnavailable() then
+   if not oxtIDEBrowserWidgetUnavailable() then
       put tab & "Docs" & return after tText
    end if
    
@@ -1306,10 +1309,10 @@ on menuPick pItemName
             put textGetScript() into tScript
             
             local tLineNumber
-            put revDebuggerNextAvailableBreakpoint(tScript, sLastClickLine - 1) into tLineNumber
+            put oxtDebuggerNextAvailableBreakpoint(tScript, sLastClickLine - 1) into tLineNumber
             
-            revDebuggerAddBreakpoint getObjectID(), tLineNumber
-            revDebuggerActivateBreakpoint getObjectID(), tLineNumber
+            oxtDebuggerAddBreakpoint getObjectID(), tLineNumber
+            oxtDebuggerActivateBreakpoint getObjectID(), tLineNumber
             updateGutterRequest empty, empty, empty, empty, false, false, true
          end if
          break
@@ -1331,7 +1334,7 @@ on menuPick pItemName
                local tData
                put ideDocsFetchLCSData(tText) into tData
                if tData is not empty then
-                  revIDEGoToLCSDictionaryEntry tText, tData[1]["type"]
+                  oxtIDEGoToLCSDictionaryEntry tText, tData[1]["type"]
                end if
                break
             case "All tabs"
@@ -1360,7 +1363,7 @@ on menuPick pItemName
                break
          end switch
          if item 2 of pItemName is not "Docs" then
-            send "revSEFindAll tText, false, false, false, true, tTarget, tCallback, tCallbackTarget" to this stack
+            send "oxtSEFindAll tText, false, false, false, true, tTarget, tCallback, tCallbackTarget" to this stack
          end if
          break
       case "Cut"
@@ -1426,7 +1429,7 @@ private command goMatchingDefinition pMatch
    
    put item 4 of pMatch into tLine
    
-   revSEGoExecutionPoint tObject, tLine, true, true
+   oxtSEGoExecutionPoint tObject, tLine, true, true
 end goMatchingDefinition
 
 
@@ -1686,7 +1689,7 @@ command findMarkResult pStart, pEnd, pInteractive
    # OK-2009-02-20: Bug 7732 - The left bar needs updating as showing a find result can change the current handler.
    local tFalseString
    put false into tFalseString
-   send "update tFalseString" to group "Left Bar" of stack (revTargetStack(the long id of me))
+   send "update tFalseString" to group "Left Bar" of stack (oxtTargetStack(the long id of me))
    
    put getObjectID() into sLastFindObject
    put pStart & comma & pEnd into sLastFindLocation
@@ -1712,7 +1715,7 @@ end findClearResults
 private function findObjectList pTarget, pDirection, pCallback, pCallbackTarget, @rCancelled
    local tObjectList
    if pTarget is "all" then
-      revSEGetTargetObjects
+      oxtSEGetTargetObjects
       put the result into tObjectList
       
       if the number of lines of tObjectList <> 1 then
@@ -1769,7 +1772,7 @@ end findObjectList
 private function findGetObjectOwner pObject, pType
    # Start with the object itself
    local tObject
-   put revRuggedId(pObject) into tObject
+   put oxtRuggedId(pObject) into tObject
    
    repeat
       # First check if the current object is of the type we want, if so, return it
@@ -1787,7 +1790,7 @@ private function findGetObjectOwner pObject, pType
       end if
       
       # This means the object was not of the type we wanted, but it does have an owner, so we check its owner.
-      put revRuggedId(the long owner of tObject) into tObject
+      put oxtRuggedId(the long owner of tObject) into tObject
    end repeat
    
    # Should never get here...
@@ -1798,14 +1801,14 @@ private function findListObjectsOnCard pObject
    # pObject if pObject is a card, and the card owning pObject otherwise.
    local tCard
    if word 1 of the name of pObject is "stack" then
-      put revRuggedId(the long id of this card of pObject) into tCard
+      put oxtRuggedId(the long id of this card of pObject) into tCard
    else
       put findGetObjectOwner(pObject, "card") into tCard
    end if
    
    # List the controls owned by the card
    local tList
-   get revIDEListSearchObjectTree(tCard, false, empty, false, true, true, tList)
+   get oxtIDEListSearchObjectTree(tCard, false, empty, false, true, true, tList)
    return tList
 end findListObjectsOnCard
 
@@ -1821,7 +1824,7 @@ private function findListObjectsOnStack pObject
    
    # List the controls owned by the stack
    local tList
-   get revIDEListSearchObjectTree(tStack, false, empty, false, true, true, tList)
+   get oxtIDEListSearchObjectTree(tStack, false, empty, false, true, true, tList)
    return tList
 end findListObjectsOnStack
 
@@ -1838,11 +1841,11 @@ private function findListObjectsOnStackAndSubstacks pObject, pIncludeStackfiles,
       if the mainstack of tParentStack is the short name of tParentStack then
          put tParentStack into tMainstack
       else
-         put revRuggedId(the long id of stack (the mainstack of tParentStack)) into tMainstack
+         put oxtRuggedId(the long id of stack (the mainstack of tParentStack)) into tMainstack
       end if
    end if
    
-   findDispatchCallback pCallback, pCallbackTarget, "Listing: " & revRuggedId(the long id of stack tMainstack)
+   findDispatchCallback pCallback, pCallbackTarget, "Listing: " & oxtRuggedId(the long id of stack tMainstack)
    if the result is "cancel" then
       put the result into rCancelled
       return empty
@@ -1850,7 +1853,7 @@ private function findListObjectsOnStackAndSubstacks pObject, pIncludeStackfiles,
    
    # List the controls owned by the stack and its substacks
    local tList
-   get revIDEListSearchObjectTree(tMainstack, false, empty, true, true, true, tList)
+   get oxtIDEListSearchObjectTree(tMainstack, false, empty, true, true, true, tList)
    
    # If pIncludeStackFiles is true, list all the stackfiles as well.
    if pIncludeStackFiles then
@@ -1860,13 +1863,13 @@ private function findListObjectsOnStackAndSubstacks pObject, pIncludeStackfiles,
          
          lock messages
          if there is a stack tPath then
-            findDispatchCallback pCallback, pCallbackTarget, "Listing: " & revRuggedId(the long id of stack tPath)
+            findDispatchCallback pCallback, pCallbackTarget, "Listing: " & oxtRuggedId(the long id of stack tPath)
             if the result is "cancel" then
                put the result into rCancelled
                return empty
             end if
             
-            get revIDEListSearchObjectTree(the name of stack tPath, false, empty, true, true, true, tList)
+            get oxtIDEListSearchObjectTree(the name of stack tPath, false, empty, true, true, true, tList)
          end if
          unlock messages
          
@@ -1926,13 +1929,13 @@ private function findListObjectsOnAllAvailableStacks pCallback, pCallbackTarget,
    local tList
    repeat for each line tMainstack in tMainstacks
       
-      findDispatchCallback pCallback, pCallbackTarget, "Listing: " & revRuggedId(the long id of stack tMainstack)
+      findDispatchCallback pCallback, pCallbackTarget, "Listing: " & oxtRuggedId(the long id of stack tMainstack)
       if the result is "cancel" then
          put the result into rCancelled
          return empty
       end if
       
-      get revIDEListSearchObjectTree(the name of stack tMainstack, false, empty, true, true, true, tList)
+      get oxtIDEListSearchObjectTree(the name of stack tMainstack, false, empty, true, true, true, tList)
       
       # Next search the stackFiles property. Note here that a stack in the stackFiles may also be in the mainstacks
       # if it happens to be open, so we skip these to avoid searching them twice.
@@ -1952,13 +1955,13 @@ private function findListObjectsOnAllAvailableStacks pCallback, pCallbackTarget,
          
          lock messages
          if there is a stack tPath then
-            findDispatchCallback pCallback, pCallbackTarget, "Listing: " & revRuggedId(the long id of stack tPath)
+            findDispatchCallback pCallback, pCallbackTarget, "Listing: " & oxtRuggedId(the long id of stack tPath)
             if the result is "cancel" then
                put the result into rCancelled
                return empty
             end if
             
-            get revIDEListSearchObjectTree(the name of stack tPath, false, empty, true, true, true, tList)
+            get oxtIDEListSearchObjectTree(the name of stack tPath, false, empty, true, true, true, tList)
             
          end if
          
@@ -1979,13 +1982,13 @@ private function findListObjectsOnAllStacksAndSubstacks pCallback, pCallbackTarg
    
    local tList
    repeat for each line tMainstack in tMainstacks
-      findDispatchCallback pCallback, pCallbackTarget, "Listing: " & revRuggedId(the long id of stack tMainstack)
+      findDispatchCallback pCallback, pCallbackTarget, "Listing: " & oxtRuggedId(the long id of stack tMainstack)
       if the result is "cancel" then
          put the result into rCancelled
          return empty
       end if
       
-      get revIDEListSearchObjectTree(the name of stack tMainstack, false, empty, true, true, true, tList)
+      get oxtIDEListSearchObjectTree(the name of stack tMainstack, false, empty, true, true, true, tList)
    end repeat
    
    return tList
@@ -2024,7 +2027,7 @@ private function findBuildSearch pQuery, pIsRegExp, pUseWildcard, pWholeMatch, p
       put the long id of the focusedObject into tFocusedObject
       
       local tStack
-      put revTargetStack(tFocusedObject) into tStack
+      put oxtTargetStack(tFocusedObject) into tStack
       
       if tStack is "revSEFind" then
          send "getSearchString" to stack "revSEFind"
@@ -2161,7 +2164,7 @@ command showNextFindResult pQuery, pIsRegExp, pUseWildCards, pWholeMatch, pIgnor
    local tStart
    repeat for each line tObject in tObjectList
       if seGetRuggedId(tObject) is not seGetRuggedId(getObjectID()) then
-         revSESetCurrentObject tObject, empty, true
+         oxtSESetCurrentObject tObject, empty, true
          put 1 into tStart
       else
          if sLastFindLocation is empty then
@@ -2197,7 +2200,7 @@ command showNextFindResult pQuery, pIsRegExp, pUseWildCards, pWholeMatch, pIgnor
    end repeat
    
    if tResult is empty then
-      revSESetCurrentObject (line 1 of tObjectList), empty, true
+      oxtSESetCurrentObject (line 1 of tObjectList), empty, true
    end if
    
    if tResult is empty and tSearch["start"] > 1 then
@@ -2465,7 +2468,7 @@ command replaceAll pQuery, pString, pIsRegExp, pUseWildCards, pWholeMatch, pIgno
    
    repeat for each line tObject in tObjectList
       if pCallback is not empty then
-         findDispatchCallback pCallback, pCallbackTarget, "Replacing: " & revRuggedId(the long id of tObject)
+         findDispatchCallback pCallback, pCallbackTarget, "Replacing: " & oxtRuggedId(the long id of tObject)
          if the result is "cancel" then
             return tReplacementCount
          end if
@@ -2494,7 +2497,7 @@ command replaceAll pQuery, pString, pIsRegExp, pUseWildCards, pWholeMatch, pIgno
       #     meaning that the operation can still be undone when the replaced object's tab is opened.
       # 3. tObject is not open in the script editor. In this situation, we replace directly on the object's script and apply it, ignoring any errors. This cannot be undone.
       local tTargetObjects
-      revSEGetTargetObjects
+      oxtSEGetTargetObjects
       put the result into tTargetObjects
       if seGetRuggedId(tObject) is among the lines of tTargetObjects then
          textReplace tAt, tOldText, tNewText, seGetRuggedId(tObject)
@@ -2578,7 +2581,7 @@ end mouseLeave
 command tooltipUpdate
    # For now, tooltips are limited to debug mode- where we know the script has been compiled.
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    if tMode is not "debug" then
       exit tooltipUpdate
@@ -2618,12 +2621,12 @@ command tooltipUpdate
    global gREVDevelopment
    if gREVDevelopment then
       local tContexts
-      put revDebuggerContexts() into tContexts
+      put oxtDebuggerContexts() into tContexts
       
-      # Note that the calls here to revDebuggerGetcontext() and revDebuggerContexts() in the IF condition
+      # Note that the calls here to oxtDebuggerGetContext() and oxtDebuggerContexts() in the IF condition
       # have to be on the same line otherwise they won't match properly (because the line number will have changed).
-      if revDebuggerGetContext() is line 1 of revDebuggerContexts() then
-         revDebuggerSetContext line 2 of revDebuggerContexts()
+      if oxtDebuggerGetContext() is line 1 of oxtDebuggerContexts() then
+         oxtDebuggerSetContext line 2 of oxtDebuggerContexts()
       end if
    end if
    
@@ -2632,20 +2635,20 @@ command tooltipUpdate
    
    # Find out if the variable is an array
    local tKeys
-   put revDebuggerGetKeys(tMouseVariable, tContext) into tKeys
+   put oxtDebuggerGetKeys(tMouseVariable, tContext) into tKeys
    
    # Get its value in the curent debug context from the debugger. Truncate to make sure we don't try and 
    # display very large variables and format it for the tooltip.
    local tValue
    if tKeys is empty then
-      put tooltipTruncateValue(revDebuggerGetValue(tMouseVariable, tContext, empty, empty), empty, 500) into tValue
+      put tooltipTruncateValue(oxtDebuggerGetValue(tMouseVariable, tContext, empty, empty), empty, 500) into tValue
    else
       repeat for each line tKey in line 1 to kTooltipArrayKeyCount of tKeys
          --local tExpression
          --put tMouseVariable & "[" & quote & tKey & quote & "]" into tExpression
          local tElementList
          put tKey into tElementList[1]
-         put tKey & " = " & tooltipTruncateValue(revDebuggerGetValue(tMouseVariable, tContext, tElementList, empty), 1, 200) & return after tValue
+         put tKey & " = " & tooltipTruncateValue(oxtDebuggerGetValue(tMouseVariable, tContext, tElementList, empty), 1, 200) & return after tValue
       end repeat
       delete the last char of tValue
    end if
@@ -2935,7 +2938,7 @@ end EditorFieldCacheSwap
 #   If pRootObject is a stack, the object list is the stack, all its cards, and all objects on each card
 #   If pRootObject is a card the list is the card and all objects on it
 #   If pRootObject is any other control, the list is pRootObject.
-function revIDEListSearchObjectTree pRootObject, pObeyDontSearch, pMarked, pIncludeSubstacks, pIgnorePasswordProtected, pScriptsOnly, @xList
+function oxtIDEListSearchObjectTree pRootObject, pObeyDontSearch, pMarked, pIncludeSubstacks, pIgnorePasswordProtected, pScriptsOnly, @xList
    --delete variable sAddedObjects
    
    # Put the root object into the list first. If this is not possible because to dontSearch or card marking then
@@ -2948,8 +2951,8 @@ function revIDEListSearchObjectTree pRootObject, pObeyDontSearch, pMarked, pIncl
    # Set the HCAddressing property of the owning stack of pRootObject to false, as this will mess
    # up everything otherwise.
    local tOldHCAddressing
-   put the hcAddressing of stack revTargetStack(pRootObject) into tOldHCAddressing
-   set the hcAddressing of stack revTargetStack(pRootObject) to false
+   put the hcAddressing of stack oxtTargetStack(pRootObject) into tOldHCAddressing
+   set the hcAddressing of stack oxtTargetStack(pRootObject) to false
    
    # If the root object is a mainstack, we add the stack itself, then all its substacks if applicable
    local tResult
@@ -2990,10 +2993,10 @@ function revIDEListSearchObjectTree pRootObject, pObeyDontSearch, pMarked, pIncl
          break
    end switch
    
-   set the hcAddressing of stack revTargetStack(pRootObject) to tOldHCAddressing
+   set the hcAddressing of stack oxtTargetStack(pRootObject) to tOldHCAddressing
    
    return tResult
-end revIDEListSearchObjectTree
+end oxtIDEListSearchObjectTree
 
 private command addObject pObject, pObeyDontSearch, @xList, pScriptsOnly
    if pObeyDontSearch and word 1 of the name of pObject is among the words of "card group field" and the dontSearch of pObject then

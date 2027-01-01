@@ -32,7 +32,7 @@ end toolbarObjectAlignments
 
 private function toolbarObjectVisibility
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    if tMode is "edit" then
       # In edit mode, the compile, undo and redo buttons and the handler list are shown. Also the run button is shown
@@ -122,7 +122,7 @@ end resize
 #   Sent by the parent whenever something might have changed which could use the toolbar to need updating.
 command update pDontRecalculateSelectedHandler
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    
    if tMode is "debug" then
@@ -135,7 +135,7 @@ command update pDontRecalculateSelectedHandler
    
    # Update the compile button
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    if tObject is empty then
@@ -180,7 +180,7 @@ end update
 command updateSelectedHandler pDontRecalculate
    lock screen
    local tHandler
-   revSEGetSelectedHandler pDontRecalculate
+   oxtSEGetSelectedHandler pDontRecalculate
    put the result into tHandler
    if tHandler is not empty then
       set the label of button "Fake Handler Menu" of me to "TempLabel"
@@ -278,7 +278,7 @@ end debugControlsUpdate
 private function debugContextShort pContext
    # OK-2009-06-23 : Bug 7954 - Modified to use properly parsed execution context.
    local tArray
-   put revDebuggerParseExecutionContext(pContext) into tArray
+   put oxtDebuggerParseExecutionContext(pContext) into tArray
    
    local tName, tResult
    put seFriendlyObject(tArray["object"]) into tName
@@ -297,12 +297,12 @@ on menuPick pItemName
       
       local tSelectedContext
       put line tNumber of tContexts into tSelectedContext
-      revDebuggerSetContext tSelectedContext
+      oxtDebuggerSetContext tSelectedContext
       seSetDebugContext tSelectedContext
       
       # OK-2009-06-23 : Bug 7954 - Properly parse execution context and deal with the behavior situation.
       local tArray
-      put revDebuggerParseExecutionContext(tSelectedContext) into tArray
+      put oxtDebuggerParseExecutionContext(tSelectedContext) into tArray
       
       local tObject
       if tArray["behavior"] is not empty then
@@ -311,7 +311,7 @@ on menuPick pItemName
          put tArray["object"] into tObject
       end if
       
-      revSEGoExecutionPoint tObject, tArray["line number"], true, true
+      oxtSEGoExecutionPoint tObject, tArray["line number"], true, true
    end if
    unlock screen
 end menuPick
@@ -387,14 +387,14 @@ command showHandlerList
    set the cCallbackTarget of seHandlerListObject() to the long id of me
    
    local tHandler
-   revSEGetSelectedHandler
+   oxtSEGetSelectedHandler
    put the result into tHandler
    if tHandler is not empty then
       set the cSelectedHandler of seHandlerListObject() to tHandler
    end if
    
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    set the cObject of seHandlerListObject() to tObject

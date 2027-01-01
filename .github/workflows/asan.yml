@@ -63,9 +63,9 @@
 # tests, the server engine that some of the tests start (with the prebuilt
 # libraries built here, not the Linux builds', which are built in Ubuntu
 # 20.04), the externals whose tests free what the engine or libexternal
-# made, or the other way round (revdb, dbsqlite, revxml and revzip), and the
-# one that prints to a PDF (revpdfprinter), which reads the engine's text,
-# fonts and pictures. It takes the other externals and the extensions beside
+# made, or the other way round (revdb, dbsqlite, revxml, revzip and mergJSON),
+# and the one that prints to a PDF (revpdfprinter), which reads the engine's
+# text, fonts and pictures. It takes the other externals and the extensions beside
 # them from the newest Build (Linux) run on main, as the fuzzing does
 # (fuzz.yml), and the browser's (CEF) files its build links against and
 # copies from that run too. ASan checks that memory is freed with the
@@ -157,7 +157,8 @@ jobs:
       PREBUILT_LINUX_LIBS: Thirdparty OpenSSL Curl ICU
       SANITIZE: -fsanitize=address -fno-omit-frame-pointer --param asan-instrument-allocas=0
       # The externals built with ASan, each <target>.so but for "external-"
-      ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip external-revpdfprinter
+      # (mergJSON's file has the capitals of its name)
+      ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip external-revpdfprinter external-mergjson
     steps:
       # First, for its commit
       - name: Find the build
@@ -326,6 +327,7 @@ jobs:
           cp "$out"/standalone-community "$out"/server-community "$out"/LiveCode-Community linux-"$ARCH"-bin/
           for external in $ASAN_EXTERNALS; do
             file="${external#external-}.so"
+            [ "$external" != external-mergjson ] || file=mergJSON.so
             if [ ! -f "$out/$file" ]; then
               echo "::error::the build made no $file for $external"
               exit 1

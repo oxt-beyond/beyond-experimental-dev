@@ -235,3 +235,68 @@ on TestRightToLeft
    _IsAbout "so is the first one of the next line", \
          item 3 of the formattedRect of codepoint tFirst of field "Text", item 3 of tShort
 end TestRightToLeft
+
+-- A style of its own for one char makes a block of it: a line is broken from block to
+-- block, and a zero width space that is one is no wider than what is left of the line,
+-- even when nothing is
+on TestMarkWithAStyleOfItsOwn
+   local tText
+   put "abcdefghij" & numToCodepoint(kZeroWidthSpace) into tText
+   put tText & tText into tText
+   _Make "left", tText
+   set the width of field "Text" to the formattedWidth of field "Text"
+   TestAssertIs "the word is in two lines", the number of lines of the formattedText of field "Text", 2
+   set the textStyle of char -1 of field "Text" to "underline"
+   TestAssertIs "so it is when its last mark is underlined", the number of lines of the formattedText of field "Text", 2
+   TestAssert "no line is too wide", the formattedWidth of field "Text" <= the width of field "Text"
+end TestMarkWithAStyleOfItsOwn
+
+-- A line that begins with a space, in front of a word that is too wide
+on TestSpaceBeforeTheWord
+   local tText, tLines
+   put space & "abcdefghij" & numToCodepoint(kZeroWidthSpace) & kLetters & numToCodepoint(kZeroWidthSpace) into tText
+   _Make "left", tText
+   set the textStyle of char -4 to -2 of field "Text" to "underline"
+   put the formattedText of field "Text" into tLines
+   TestAssertIs "the line ends behind the mark", line 1 of tLines, codepoint 1 to 12 of tText
+   -- (without marks too, the spaces are a line of their own if the block ends in the word)
+   set the textStyle of field "Text" to "plain"
+   set the text of field "Text" to tText
+   set the textStyle of char 4 to 6 of field "Text" to "underline"
+   put the formattedText of field "Text" into tLines
+   TestAssertIs "the spaces end a line if their block has no other end", line 1 of tLines, space
+   TestAssertIs "and the next one ends behind the mark", line 2 of tLines, codepoint 2 to 12 of tText
+end TestSpaceBeforeTheWord
+
+-- The milliseconds that the field takes for a paragraph of pLength characters, the
+-- quickest of three
+private function _LayoutTime pWord, pLength
+   local tText, tStart, tTime
+   repeat until the length of tText >= pLength
+      put pWord after tText
+   end repeat
+   put 1000000 into tTime
+   repeat 3 times
+      _Make "left", empty
+      lock screen
+      put the long milliseconds into tStart
+      set the text of field "Text" to tText
+      get the formattedHeight of field "Text"
+      put min(tTime, the long milliseconds - tStart) into tTime
+      unlock screen
+   end repeat
+   return tTime
+end _LayoutTime
+
+-- All that was left of the paragraph was looked through for each line that began with a
+-- word that is too wide, and was measured if it had marks and no spaces. A long paragraph
+-- took many times as long as one whose words fit
+on TestLongParagraphs
+   local tFits, tWide, tMarked
+   put _LayoutTime("fox ", 64000) into tFits
+   put _LayoutTime(kLetters & kLetters & space, 64000) into tWide
+   put _LayoutTime("abcdefgh" & numToCodepoint(kEthiopicWordspace), 64000) into tMarked
+   TestDiagnostic "words that fit:" && tFits && "ms, too wide:" && tWide && "ms, with marks:" && tMarked && "ms"
+   TestAssert "words that are too wide take no longer than words that fit", tWide < tFits
+   TestAssert "words with marks and no spaces do not take many times as long", tMarked < tFits * 6
+end TestLongParagraphs

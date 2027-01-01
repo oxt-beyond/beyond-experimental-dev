@@ -95,7 +95,7 @@ The use of the effective keyword with the rectangle property was
 introduced in version 1.1. In previous versions, the rectangle of the 
 defaultButton included the heavy outline.
 
-References: revChangeWindowSize (command), export snapshot (command),
+References: oxtChangeWindowSize (command), export snapshot (command),
 crop (command), object (glossary), property (glossary),
 keyword (glossary), focus (glossary), vertex (glossary),
 stack window (glossary), integer (glossary), card (keyword),

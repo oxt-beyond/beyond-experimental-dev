@@ -2,7 +2,7 @@ script "oxt_lessons_check"
 -- Headless run of the examples of the website's lessons
 -- (tools/pages/lessons/src), each one as a reader runs it: pasted
 -- into the xTalk Academy's playground, with the Academy's own runner
--- (revAcademyRun of Toolset/palettes/academy/revacademy.livecodescript),
+-- (oxtAcademyRun of Toolset/palettes/academy/revacademy.livecodescript),
 -- so that what the page shows under "Output" is what the playground
 -- shows. tools/ci/lessons_check.py takes the examples out of the page,
 -- runs this script with an engine without the IDE (-ui) and compares what
@@ -30,7 +30,7 @@ script "oxt_lessons_check"
 -- folder of OXT_LESSONS_EXTENSIONS, or the path of a .lcm file) and the
 -- externals ("external:revdb"), which the IDE loads as it starts and
 -- this script loads before the example:
---    run      run with revAcademyRun, as the playground's Run does
+--    run      run with oxtAcademyRun, as the playground's Run does
 --    compile  set as an object's script (handlers only: what goes into a
 --             button or a stack, such as one that opens a dialog or needs
 --             the internet), which must compile, and is not run
@@ -91,12 +91,12 @@ on startup
    -- (the output a timer puts after the run comes here: see runExample)
    create invisible stack "oxtLessonsHost"
    set the script of stack "oxtLessonsHost" to \
-         "on revAcademyOutput pText" & return & \
+         "on oxtAcademyOutput pText" & return & \
          "   dispatch " & quote & "lessonsLate" & quote & " to stack " & quote & "oxt_lessons_check" & quote & " with pText" & return & \
-         "end revAcademyOutput" & return & \
-         "on revAcademyError pError" & return & \
+         "end oxtAcademyOutput" & return & \
+         "on oxtAcademyError pError" & return & \
          "   dispatch " & quote & "lessonsLateError" & quote & " to stack " & quote & "oxt_lessons_check" & quote & " with pError" & return & \
-         "end revAcademyError"
+         "end oxtAcademyError"
    put the long id of stack "oxtLessonsHost" into sHost
    put files(tDir) into tFiles
    sort lines of tFiles
@@ -136,7 +136,7 @@ command runExample pDir, pName
       end if
    else
       put empty into sLate
-      dispatch function "revAcademyRun" to stack "revAcademy" with tCode, false
+      dispatch function "oxtAcademyRun" to stack "revAcademy" with tCode, false
       put the result into tRun
       put tRun["output"] into tOut
       if tWait is a number and tWait > 0 then

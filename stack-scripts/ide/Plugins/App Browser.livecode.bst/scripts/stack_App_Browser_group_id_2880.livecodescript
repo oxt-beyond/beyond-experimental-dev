@@ -17,9 +17,9 @@ on mouseDown pButton
       unlock cursor
       if the platform is "MacOS" then
          put true into lDontDoSort 
-         revControlsPopup
+         oxtControlsPopup
       end if
-   else if revIsResizeWidget() then
+   else if oxtIsResizeWidget() then
       put true into lMoving
       put word 1 to -2 of the short name of the target into lTab
       
@@ -42,7 +42,7 @@ on mouseDown pButton
       delete the last line of lRightTabs
       
       put the right of button lTab of me - the mouseH into lHOffset
-      put revColWidth(the htmltext of fld "Controls", \
+      put oxtColWidth(the htmltext of fld "Controls", \
             itemOffset(lTab,kTabs)) into lColWidth
       
    end if
@@ -73,7 +73,7 @@ on mouseMove x
     end repeat
     
     set the rect of button lLastTab of me to tLeft, the top of button lLastTab of me, \
-        revLastTabRight(the long id of fld "Controls"), \
+        oxtLastTabRight(the long id of fld "Controls"), \
         the bottom of button lLastTab of me
     set the right of button (lLastTab && "Resize") of me to the right of button lLastTab of me
     set the hScrollBar of fld "Controls" to \
@@ -84,7 +84,7 @@ on mouseMove x
     put the hilitedLines of fld "Controls" into tHilitedLines
     unlock messages
     set the tabStops of fld "Controls" to \
-        revTabStops(lOffsetTabs, the long id of grp "Control Tabs")
+        oxtTabStops(lOffsetTabs, the long id of grp "Control Tabs")
     set the hilitedLines of fld "Controls" to tHilitedLines
     unlock screen
   end if
@@ -97,14 +97,14 @@ on mouseUp pButton
    
   global gREVControls, gREVStackName
   
-  revWidgetReleased
+  oxtWidgetReleased
   
   if the platform is not "MacOS" and pButton is 3 then 
-    revControlsPopup
+    oxtControlsPopup
   else
     if lDontDoSort then
       put false into lDontDoSort
-    else if not revIsResizeWidget() then
+    else if not oxtIsResizeWidget() then
       set the cursor to watch
       
       local tTabNum
@@ -114,16 +114,16 @@ on mouseUp pButton
           (item tTabNum of gREVControls is a number and tTabNum is not itemOffset("Control", kTabs))
       then sort lines of gREVControls numeric by item tTabNum of each
       else sort lines of gREVControls text by item tTabNum of each
-      revSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName
+      oxtSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName
       lock screen
-      revUpdateControlsField true
+      oxtUpdateControlsField true
       unlock screen
     end if
   end if
 end mouseUp
 
 on mouseRelease
-  revWidgetReleased
+  oxtWidgetReleased
 end mouseRelease
 
 on mouseDoubleUp
@@ -131,14 +131,17 @@ on mouseDoubleUp
       exit mouseDoubleUp
    end if
    
-  revWidgetReleased
+  oxtWidgetReleased
 end mouseDoubleUp
 
-on revWidgetReleased
-  put false into lMoving
-end revWidgetReleased
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
-function revIsResizeWidget
+on oxtWidgetReleased
+  put false into lMoving
+end oxtWidgetReleased
+
+function oxtIsResizeWidget
   local tTarget
   put the short name of the target into tTarget
   if word -1 of tTarget is not "Resize" then return false
@@ -150,14 +153,14 @@ function revIsResizeWidget
   put item tItem of kTabs into tLastTab
   if tLastTab is word 1 to -2 of tTarget then return false
   return true
-end revIsResizeWidget
+end oxtIsResizeWidget
 
 on mouseEnter
    if the owner of the target is not me then
       exit mouseEnter
    end if
    
-  if revIsResizeWidget() then
+  if oxtIsResizeWidget() then
     set the cursor to 81
     lock cursor
   end if
@@ -190,7 +193,7 @@ setProp cControlTabs pTabs
     set the rect of button tLastOldTab of me to the topLeft button tLastOldTab of me, \
         the left of button tLastOldTab of me + \
         max((the cMinWidth of button tLastOldTab of me + 6), \
-        revColWidth(the htmltext of fld "Controls" of cd "Cards and Controls", \
+        oxtColWidth(the htmltext of fld "Controls" of cd "Cards and Controls", \
         itemOffset(tLastOldTab,kTabs))), \
         the bottom of button tLastOldTab of me
   end if
@@ -241,7 +244,7 @@ setProp cControlTabs pTabs
   unlock messages
 end cControlTabs
 
-on revControlsPopup
+on oxtControlsPopup
   local tText
   put button "control tabs popup" into tText
   
@@ -256,4 +259,4 @@ on revControlsPopup
   end repeat
   set the text of button "control tabs popup" to tText
   popup button "control tabs popup" at the clickLoc
-end revControlsPopup
+end oxtControlsPopup

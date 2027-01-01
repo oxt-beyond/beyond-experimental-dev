@@ -56,7 +56,7 @@ class UninstallStacksTest(unittest.TestCase):
         self.text = read(LIBRARY)
 
     def test_uninstall_removes_the_stacks_after_unloading(self):
-        body = code(handler(self.text, 'revIDEExtensionUninstall'))
+        body = code(handler(self.text, 'oxtIDEExtensionUninstall'))
         unload = body.index('__extensionUnload tCacheIndex, tName, 80')
         remove = body.index('__extensionUninstallRemoveStacks tInstallPath')
         self.assertLess(unload, remove)
@@ -64,21 +64,21 @@ class UninstallStacksTest(unittest.TestCase):
 
     def test_only_the_user_extensions_folder(self):
         body = code(handler(self.text, '__extensionUninstallRemoveStacks'))
-        self.assertIn('begins with revIDESpecialFolderPath("user extensions") & slash', body)
+        self.assertIn('begins with oxtIDESpecialFolderPath("user extensions") & slash', body)
         self.assertIn('if tFile begins with pInstallPath & slash then', body)
         self.assertIn('repeat for each line tStack in the mainStacks', body)
 
     def test_removed_as_the_ide_purges_a_stack(self):
         body = code(handler(self.text, '__extensionUninstallRemoveStacks'))
         lock = body.index('lock messages')
-        self.assertLess(body.index('dispatch "revAOUpdateForDeleteStack" with tStack'), lock)
+        self.assertLess(body.index('dispatch "oxtAOUpdateForDeleteStack" with tStack'), lock)
         self.assertLess(lock, body.index('delete stack tStack'))
         self.assertLess(body.index('delete stack tStack'), body.index('set the lockMessages to tLock'))
 
     def test_turning_an_extension_off_is_unchanged(self):
-        # The Extension Manager's Unload (revIDEExtensionUnload) keeps the
+        # The Extension Manager's Unload (oxtIDEExtensionUnload) keeps the
         # stack in memory, as before: only an uninstall deletes its files
-        self.assertNotIn('__extensionUninstallRemoveStacks', handler(self.text, 'revIDEExtensionUnload'))
+        self.assertNotIn('__extensionUninstallRemoveStacks', handler(self.text, 'oxtIDEExtensionUnload'))
         self.assertNotIn('__extensionUninstallRemoveStacks', handler(self.text, '__UnloadExtension'))
 
     def test_ide_test_upgrades(self):

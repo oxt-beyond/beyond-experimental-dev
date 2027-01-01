@@ -39,7 +39,7 @@ created.
 
 If a folder contains any files or folders, it cannot be deleted with the
 <delete folder> <command> until the items inside it are deleted or
-moved. To delete a folder that is not empty, use the <revDeleteFolder>
+moved. To delete a folder that is not empty, use the <oxtDeleteFolder>
 <command>.
 
 This command can also be used to remove folders your stack did not
@@ -59,8 +59,8 @@ without obtaining explicit confirmation from the user.
 > include, allowing (read-only) manipulation with all the standard
 > file and folder handling syntax.
 
-References: revDeleteFolder (command), delete URL (command),
-delete (command), revMoveFolder (command), specialFolderPath (function),
+References: oxtDeleteFolder (command), delete URL (command),
+delete (command), oxtMoveFolder (command), specialFolderPath (function),
 command (glossary), folder (glossary)
 
 Tags: file system

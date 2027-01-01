@@ -4,8 +4,8 @@ script "stack_Quick_Dictionary_field_id_16434"
 -- Made from the stack by tools/oxt/stack-scripts.sh; the stack holds
 -- the script that runs, so change it there, not here.
 
---put revDatabaseTableNames(tID)  --apis, dictionary_data
---put revDatabaseColumnNames(tID, dictionary_data)  --apis_id, entry_data, entry_name, entry_type, library_name
+--put oxtDatabaseTableNames(tID)  --apis, dictionary_data
+--put oxtDatabaseColumnNames(tID, dictionary_data)  --apis_id, entry_data, entry_name, entry_type, library_name
 local tID, temp, tSQL, tRecords, tRiga
 
 
@@ -26,7 +26,12 @@ on SearchDB
    put the text of me into temp
    -- OXT-Beyond: LIKE, as in field "Cerca2" (it was !LIKE, which SQLite rejects)
    put "SELECT entry_name, entry_type FROM dictionary_data WHERE entry_name LIKE '%" & temp & "%' " into tSQL
-   --filter output by library
+   -- OXT-Beyond: the commands of the libraries begin with oxt now, and a name from before finds them too
+   if temp begins with "rev" then
+      replace "entry_name LIKE '%" & temp & "%'" with "(entry_name LIKE '%" & temp & \
+            "%' OR entry_name LIKE '%oxt" & char 4 to -1 of temp & "%')" in tSQL
+   end if
+   -- filter output by library
    -- OXT-Beyond: OXT-Beyond's api.sqlite names the libraries as LiveCode
    -- does ('LiveCode Script'), OpenXTalk Lite's 'Script': both are taken
    if the hilite of btn "Script" then put " AND library_name IN ('Script','LiveCode Script') " after tSQL
@@ -40,7 +45,7 @@ on SearchDB
    end repeat
    delete last char of tSQL
    put ")" after tSQL
-   put revDataFromQuery(tab,cr,tID,tSQL) into tRecords
+   put oxtDataFromQuery(tab,cr,tID,tSQL) into tRecords
    put urlDecode(tRecords) into tRecords 
    set the itemDel to tab   
    --version 1

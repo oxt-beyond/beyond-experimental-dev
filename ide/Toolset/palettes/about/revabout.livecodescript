@@ -46,15 +46,18 @@ local sVersionText
 # Opening and closing
 #
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- Opens the window, or brings it to the front
-command revAboutShow
+command oxtAboutShow
    if the mode of me is 0 then
       put "about" into sView
       modeless me
    else
       go me
    end if
-end revAboutShow
+end oxtAboutShow
 
 on preOpenStack
    abUseKit
@@ -149,7 +152,7 @@ private command abPlace
    set the topLeft of me to (item 1 of tScreen + item 3 of tScreen - the width of me) div 2, lkMiddleTop(the height of me, 20)
    if there is a stack "revWebIDELibrary" then
       try
-         revWebIDEKeepOnPage the long id of me, empty, true
+         oxtWebIDEKeepOnPage the long id of me, empty, true
       catch tError
       end try
    end if

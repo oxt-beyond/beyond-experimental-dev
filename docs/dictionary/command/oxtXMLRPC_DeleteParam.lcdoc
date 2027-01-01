@@ -1,0 +1,55 @@
+Name: oxtXMLRPC_DeleteParam
+
+Synonyms: revXMLRPC_DeleteParam
+
+Type: command
+
+Syntax: oxtXMLRPC_DeleteParam <XMLRPCdocumentID>,<paramNumber>
+
+Summary:
+Deletes a single parameter from an <XML-RPC document> structure.
+
+Associations: xml-rpc library
+
+Introduced: 2.5
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, process
+
+Example:
+oxtXMLRPC_DeleteParam theRequest,3
+
+Parameters:
+XMLRPCdocumentID (integer):
+The number returned by the <oxtXMLRPC_CreateRequest> when you
+created the <XML-RPC> request.
+
+paramNumber (integer):
+The number given to the parameter to be removed from the
+<XML-RPC document> structure.
+
+The result (string):
+If the <oxtXMLRPC_DeleteDocument> <command> encounters an error, the
+<result> is set to an error message beginning with "xmlerr" or
+"xmlrpcerr".
+
+Description:
+Use <oxtXMLRPC_DeleteParam> to delete a single parameter from an XML-RPC
+documents structure.
+
+>*Note:* The word <oxtXMLRPC_DeleteParam> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLRPC_DeleteAllDocuments (command), result (function),
+OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary),
+standalone application (glossary), command (glossary), XML-RPC (glossary),
+XML-RPC document (glossary), XML-RPC library (library),
+oxtXMLRPC_CreateRequest (function), oxtXMLRPC_Execute (function)

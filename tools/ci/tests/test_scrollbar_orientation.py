@@ -22,7 +22,7 @@ names a setter that swaps the width and height about the centre, and a
 getter that reads the orientation from the rect at once (the property
 itself catches up only when the scrollbar is drawn, which on macOS is after
 the script). The IDE tour's scrollbar-orientation step sets it through
-revIDEPropertySet, the Inspector's own call, and reads it back as the
+oxtIDEPropertySet, the Inspector's own call, and reads it back as the
 Inspector does and as a script does; these tests hold the pieces together.
 
   python3 -m unittest discover -s tools/ci/tests
@@ -60,7 +60,7 @@ class TheInspectorRow(unittest.TestCase):
 
     def test_it_names_a_getter_and_a_setter(self):
         self.assertEqual(self.row[0][0],
-                         'orientation:revIDEGetScrollbarOrientationProperty:revIDESetScrollbarOrientationProperty')
+                         'orientation:oxtIDEGetScrollbarOrientationProperty:oxtIDESetScrollbarOrientationProperty')
 
     def test_it_is_not_read_only(self):
         self.assertEqual(self.row[0][self.read_only], 'false')
@@ -75,7 +75,7 @@ class TheHandlers(unittest.TestCase):
         self.library = read(*LIBRARY)
 
     def test_the_setter_swaps_about_the_centre(self):
-        setter = handler(self.library, 'command', 'revIDESetScrollbarOrientationProperty')
+        setter = handler(self.library, 'command', 'oxtIDESetScrollbarOrientationProperty')
         self.assertIn('if word 1 of the name of pObject is not "scrollbar" then', setter)
         self.assertIn('if (pValue is "horizontal") is (tWidth > tHeight) then', setter)
         self.assertIn('set the width of pObject to tHeight', setter)
@@ -84,7 +84,7 @@ class TheHandlers(unittest.TestCase):
         self.assertIn('set the loc of pObject to tLoc', setter)
 
     def test_the_getter_reads_the_rect(self):
-        getter = handler(self.library, 'function', 'revIDEGetScrollbarOrientationProperty')
+        getter = handler(self.library, 'function', 'oxtIDEGetScrollbarOrientationProperty')
         self.assertIn('if the width of pObject > the height of pObject then', getter)
 
 
