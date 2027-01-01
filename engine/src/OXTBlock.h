@@ -224,6 +224,12 @@ public:
 	//   strings.
 	OXTStringRef getlinktext();
 	OXTStringRef getimagesource();
+
+	// OXT-Beyond: whether an image is shown in the place of its text
+	bool IsImage(void) const
+	{
+		return (flags & F_HAS_IMAGE) != 0 && atts->image != NULL;
+	}
 	OXTStringRef getmetadata(void);
 
 	void sethilite(Boolean on);
