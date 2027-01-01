@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 package com.runrev.android;
 
 import android.util.Log;
@@ -186,21 +190,21 @@ public class Contact
     {
         int t_contact_id = 0;
         Intent t_pick_intent = new Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI);
-        m_activity.startActivityForResult(t_pick_intent, PICK_CONTACT_RESULT);
+        m_engine.startActivityOrCancel(t_pick_intent, PICK_CONTACT_RESULT);
     }
     
     public void showContact(int p_contact_id)
     {
         int t_contact_id = 0;
         Intent t_view_intent = new Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, p_contact_id));
-        m_activity.startActivityForResult(t_view_intent, SHOW_CONTACT_RESULT);
+        m_engine.startActivityOrCancel(t_view_intent, SHOW_CONTACT_RESULT);
     }
     
     public void createContact()
     {
         int t_contact_id = 0;
         Intent t_create_intent = new Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI);
-        m_activity.startActivityForResult(t_create_intent, CREATE_CONTACT_RESULT);
+        m_engine.startActivityOrCancel(t_create_intent, CREATE_CONTACT_RESULT);
     }
     
 	private ContentValues valuesForCategory(Map p_contact, ContactCategory p_category)
@@ -481,7 +485,7 @@ public class Contact
 		}
 		
         // Launch the intent
-        m_activity.startActivityForResult(t_update_intent, CREATE_CONTACT_RESULT);
+        m_engine.startActivityOrCancel(t_update_intent, CREATE_CONTACT_RESULT);
 	}
 
 	private void addCursorDataToContact(Map p_contact, Cursor p_cursor, List<Pair<String, String>> p_properties)
@@ -510,9 +514,11 @@ public class Contact
 			if (t_category.label_map == null)
 			{
 				String t_query = ContactsContract.Data.MIMETYPE + " = '" + t_category.content_type + "' AND " + t_category.id_column + " = " + p_contact_id;
-				Cursor t_cursor = m_activity.getContentResolver().query(ContactsContract.Data.CONTENT_URI, null, t_query, null, null);
-				if (t_cursor != null && t_cursor.moveToFirst())
-					addCursorDataToContact(t_contact, t_cursor, t_category.properties);
+				try (Cursor t_cursor = m_activity.getContentResolver().query(ContactsContract.Data.CONTENT_URI, null, t_query, null, null))
+				{
+					if (t_cursor != null && t_cursor.moveToFirst())
+						addCursorDataToContact(t_contact, t_cursor, t_category.properties);
+				}
 			}
 			else
 			{
@@ -521,9 +527,10 @@ public class Contact
 				for (Pair<String, Integer> t_label : t_category.label_map)
 				{
 					String t_query = ContactsContract.Data.MIMETYPE + " = '" + t_category.content_type + "' AND " + t_category.id_column + " = " + p_contact_id + " and " + t_category.label_column + " = " + t_label.right;
-					Cursor t_cursor = m_activity.getContentResolver().query(ContactsContract.Data.CONTENT_URI, null, t_query, null, null);
-					if (t_cursor != null)
+					try (Cursor t_cursor = m_activity.getContentResolver().query(ContactsContract.Data.CONTENT_URI, null, t_query, null, null))
 					{
+						if (t_cursor == null)
+							continue;
 						HashMap t_entry_map = new HashMap();
 						
 						int t_index = 1;
@@ -675,10 +682,10 @@ public class Contact
             ContentProviderResult[] t_insert_result = m_activity.getContentResolver().applyBatch(ContactsContract.AUTHORITY, t_content_operations);
             if (t_insert_result.length > 0)
             {
-                Cursor t_database_cursor = m_activity.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI, null, null, null, null);
-                if (t_database_cursor.moveToLast() == true )
+                try (Cursor t_database_cursor = m_activity.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI, null, null, null, null))
                 {
-                    t_contact_id = t_database_cursor.getInt(t_database_cursor.getColumnIndex("_id"));
+                    if (t_database_cursor != null && t_database_cursor.moveToLast())
+                        t_contact_id = t_database_cursor.getInt(t_database_cursor.getColumnIndex("_id"));
                 }
             }
         }
@@ -692,28 +699,27 @@ public class Contact
     
     public void findContact(String p_contact_name)
     {
-        String t_contacts_found = null;
-        Cursor t_database_cursor = m_activity.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI, null, null, null, null);
-        if (t_database_cursor.getCount() > 0)
+        // OXT-Beyond: a contact can have no name. The search ended at it, and the engine gave what the
+        // search before had found
+        StringBuilder t_contacts_found = new StringBuilder();
+        String t_wanted = p_contact_name.toLowerCase();
+        try (Cursor t_cursor = m_activity.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI, null, null, null, null))
         {
-            while (t_database_cursor.moveToNext() == true)
+            while (t_cursor != null && t_cursor.moveToNext())
             {
-                String t_display_name = t_database_cursor.getString(t_database_cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME));
-
-                if (t_display_name.toLowerCase().indexOf(p_contact_name.toLowerCase()) >= 0)
-                {
-                    if (t_contacts_found == null)
-                    {
-                        t_contacts_found = "" + t_database_cursor.getLong(t_database_cursor.getColumnIndex("_id"));
-                    }
-                    else
-                    {
-                        t_contacts_found = t_contacts_found + "," + t_database_cursor.getLong(t_database_cursor.getColumnIndex("_id"));
-                    }
-                }
+                String t_name = t_cursor.getString(t_cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME));
+                if (t_name == null || !t_name.toLowerCase().contains(t_wanted))
+                    continue;
+                if (t_contacts_found.length() > 0)
+                    t_contacts_found.append(',');
+                t_contacts_found.append(t_cursor.getLong(t_cursor.getColumnIndex("_id")));
             }
         }
+        catch (RuntimeException e)
+        {
+            Log.w("revandroid", "can't read the contacts", e);
+        }
         // Get the contact IDs and return them here
-        m_engine.doFindContact(t_contacts_found);
+        m_engine.doFindContact(t_contacts_found.toString());
     }
 }
