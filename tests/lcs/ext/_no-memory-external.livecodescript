@@ -11,7 +11,7 @@ on startUp
    put $OXT_NO_MEMORY_LOG into sLog
    set the errorMode to "stderr"
    _log "started"
-   put "A" into sPiece
+   put numToByte(65) into sPiece
    repeat until the number of bytes of sPiece is 16777216
       put sPiece after sPiece
    end repeat
