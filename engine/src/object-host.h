@@ -56,6 +56,10 @@ public:
 	// The stack shows its menu bar, or no longer does: which it is depends on the tool, too
 	virtual void UpdateMenubar(OXTStack *p_stack) = 0;
 
+	// A card of the stack gets another id. What its fields and buttons show on that card is kept
+	// with the id, and goes along
+	virtual void CardGetsId(OXTStack *p_stack, uint4 p_from, uint4 p_to) = 0;
+
 protected:
 	// (nobody deletes one)
 	~OXTObjectHost(void) = default;
