@@ -1,0 +1,288 @@
+# For this branch only, not for main: stacks that are open as menus, with a real
+# mouse on a Mac and on Windows, in the engine of the last test version and in
+# this branch's (1)
+name: Popup trial
+
+on:
+  push:
+    branches: [claude/project-thread-b9v8b8]
+    paths: ['.github/workflows/popup-trial.yml']
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: v0.2.10-experimental.4
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  mac-released:
+    name: Mac, the released engine
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: The engine
+        run: |
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern '*-mac-universal-binaries.tar.xz' --dir old
+          tar -xJf old/*-mac-universal-binaries.tar.xz -C old
+          ls old old/Release | head -40
+      - name: A desktop that stays as it is
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall Dock WindowManager || true
+          sleep 5
+      - name: Popups
+        timeout-minutes: 20
+        run: python3 tools/ci/popup_trial.py --engine old/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community --record --folder rec
+      - name: What came
+        if: ${{ !cancelled() }}
+        run: cat rec/*.txt
+
+  mac:
+    name: Mac, this branch's engine
+    runs-on: macos-15
+    timeout-minutes: 200
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCH: arm64
+      TARGET_ARCH: arm64
+      XCODE_TARGET_SDK: macosx
+      XCODE_HOST_SDK: macosx
+      PREBUILT_MAC_ARCHS: arm64
+      MODE: release
+      BUILDTYPE: Release
+      XCODE_VERSION: '16.4'
+      XCODEBUILD_FLAGS: -IDEBuildingContinueBuildingAfterErrors=YES
+      E: _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Xcode and the JDK
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          for v in JAVA_HOME_17_arm64 JAVA_HOME_11_arm64 JAVA_HOME_21_arm64; do
+            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"; exit 0; fi
+          done
+          exit 1
+      - name: Key of the libraries
+        id: prebuilt-key
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi | shasum -a 256 | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+          echo "start=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-" >> "$GITHUB_OUTPUT"
+      - name: Restore the libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          # (those of main have the same OpenSSL and ICU)
+          restore-keys: ${{ steps.prebuilt-key.outputs.start }}
+      - name: Build OpenSSL and ICU from source
+        if: steps.prebuilt-cache.outputs.cache-matched-key == ''
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
+          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal > "$RUNNER_TEMP/libraries.log" 2>&1 || { tail -n 200 "$RUNNER_TEMP/libraries.log"; exit 1; }
+          ./package-libs.sh mac universal
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        env:
+          PREBUILT_MAC_LIBS: OpenSSL ICU
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          [ -d include/openssl ] || ./fetch-libraries.sh mac
+          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal > "$RUNNER_TEMP/thirdparty.log" 2>&1 || { grep -E " error: |error:" "$RUNNER_TEMP/thirdparty.log" | sort -u | head -n 40; tail -n 30 "$RUNNER_TEMP/thirdparty.log"; exit 1; }
+          ./package-libs.sh mac universal
+      - name: Save the libraries
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Configure
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          (cd prebuilt && PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac)
+          ./config.sh --platform mac
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target default \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E '(error|warning: unable|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |^ +[^ ].* in .*\.o$)' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
+      - name: Keep the engine
+        uses: actions/cache/save@v6
+        with:
+          path: _build/mac/Release/Standalone-Community.app
+          key: popup-trial-engine-${{ github.sha }}
+      - name: A desktop that stays as it is
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall Dock WindowManager || true
+          sleep 5
+      - name: Popups
+        timeout-minutes: 20
+        run: python3 tools/ci/popup_trial.py --engine "$E" --record --folder rec
+      - name: What came
+        if: ${{ !cancelled() }}
+        run: cat rec/*.txt
+      - name: Keys and mouse check
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/input_check.py --engine "$E"
+      - name: Windows of stacks check
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: python3 tools/ci/window_check.py --engine "$E"
+
+  windows-released:
+    name: Windows, the released engine
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: The engine
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern "*-win-x86_64-binaries.zip" --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          $old = (Get-ChildItem old -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
+          if (-not $old) { throw 'no engine in the release' }
+          "old=$old" >> $env:GITHUB_ENV
+      - name: Popups
+        timeout-minutes: 20
+        run: python tools/ci/popup_trial.py --engine "$env:old" --record --folder rec
+      - name: What came
+        if: ${{ !cancelled() }}
+        run: Get-Content rec\*.txt
+
+  windows:
+    name: Windows, this branch's engine
+    runs-on: windows-2022
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      BUILDTYPE: Release
+      BUILD_PLATFORM: win-x86_64
+      WINSDK_VERSION: 10.0.17763.0
+      WINSDK_COMPONENT: Microsoft.VisualStudio.Component.Windows10SDK.17763
+      CYGPATH: C:\cygwin64
+      PREBUILT_WIN32_SUBPLATFORMS: v143_static_release
+      PREBUILT_STRICT: '1'
+      ARCH: x86_64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Check Visual Studio 2022
+        id: vs
+        timeout-minutes: 45
+        run: ./tools/ci/install-vs-components.ps1 -WindowsSdkVersion $env:WINSDK_VERSION -WindowsSdkComponent $env:WINSDK_COMPONENT -LogDir "$env:RUNNER_TEMP\build-logs\vs-installer"
+      - name: Install Cygwin
+        timeout-minutes: 20
+        uses: cygwin/cygwin-install-action@v7
+        with:
+          platform: x86_64
+          install-dir: C:\cygwin64
+          add-to-path: 'false'
+          packages: flex bison m4 gawk sed grep curl tar bzip2 make
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        env:
+          SCRIPTS_HASH: ${{ hashFiles('prebuilt/versions/*', 'prebuilt/build-libraries-windows.ps1', 'prebuilt/cef-sha1sums', 'prebuilt/thirdparty.gyp', 'config/*.gypi', 'tools/ci/build-windows.ps1', 'make.cmd', 'gyp/pylib/**/*.py') }}
+        run: |
+          $thirdparty = (git rev-parse HEAD:thirdparty).Substring(0, 12)
+          if ($LASTEXITCODE -ne 0) { throw 'git rev-parse HEAD:thirdparty failed' }
+          $start = "prebuilt-win32-$env:ARCH-v143_static_release-$($env:SCRIPTS_HASH.Substring(0, 16))-"
+          Write-Host "Cache key: $start$thirdparty"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "key=$start$thirdparty" -Encoding utf8
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "start=$start" -Encoding utf8
+      - name: Restore prebuilt libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          # (those of main have the same OpenSSL, curl, ICU and CEF)
+          restore-keys: ${{ steps.prebuilt-key.outputs.start }}
+      - name: Install NASM
+        if: steps.prebuilt-cache.outputs.cache-matched-key == ''
+        timeout-minutes: 10
+        run: |
+          choco install nasm -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "choco install nasm exited with code $LASTEXITCODE" }
+      - name: Build OpenSSL, curl and ICU from source, repackage CEF
+        if: steps.prebuilt-cache.outputs.cache-matched-key == ''
+        timeout-minutes: 90
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: ./prebuilt/build-libraries-windows.ps1 -Libraries OpenSSL, Curl, ICU, CEF -Arch $env:ARCH -Mode release
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 90
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: |
+          Remove-Item prebuilt/packaged/Thirdparty-* -ErrorAction SilentlyContinue
+          ./prebuilt/build-libraries-windows.ps1 -Libraries Thirdparty -Arch $env:ARCH -Mode release
+          Get-ChildItem -LiteralPath prebuilt/packaged | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+      - name: Save prebuilt libraries to the cache
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Fetch prebuilt libraries
+        timeout-minutes: 30
+        shell: C:\cygwin64\bin\bash.exe --login -o igncr '{0}'
+        run: |
+          set -eo pipefail
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")/prebuilt"
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          echo "PREBUILT_LOCAL_DIR=$(cygpath -w "$PREBUILT_LOCAL_DIR")" >> "$GITHUB_ENV"
+          ./fetch-libraries.sh win32 "$ARCH"
+          ls -l fetched
+      - name: Configure (config.py and gyp)
+        timeout-minutes: 20
+        run: ./tools/ci/build-windows.ps1 -Stage configure
+      - name: Build (make.cmd)
+        timeout-minutes: 120
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: ./tools/ci/build-windows.ps1 -Stage build
+      - name: Popups
+        timeout-minutes: 20
+        run: python tools/ci/popup_trial.py --engine win-x86_64-bin\standalone-community.exe --record --folder rec
+      - name: What came
+        if: ${{ !cancelled() }}
+        run: Get-Content rec\*.txt
+      - name: Windows of stacks check
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: python tools/ci/window_check.py --engine win-x86_64-bin\standalone-community.exe
