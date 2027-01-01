@@ -58,6 +58,17 @@ public:
     const OXTPropertyTable *getmodepropertytable(void) const { return &kModePropertyTable; }
 
 private:
+	// OXT-Beyond: the parts of parse, in the order that they come in
+	bool parse_new_name(OXTScriptPoint& sp);
+	Parse_stat parse_name(OXTScriptPoint& sp, Boolean the);
+	Parse_stat parse_custom_index(OXTScriptPoint& sp);
+	Parse_stat parse_folder(OXTScriptPoint& sp);
+	Parse_stat parse_form(OXTScriptPoint& sp, Boolean the);
+	Parse_stat parse_form_of_function(OXTScriptPoint& sp, Functions p_function);
+	Parse_stat parse_key(OXTScriptPoint& sp);
+	Parse_stat parse_target(OXTScriptPoint& sp, Boolean the);
+	Parse_stat parse_count(OXTScriptPoint& sp, const LT *te, Boolean& r_the, bool& r_of_what);
+
     void eval_variable_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value);
     void eval_function_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value);
     void eval_global_property_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value);

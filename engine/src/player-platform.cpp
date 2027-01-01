@@ -57,6 +57,7 @@
 #include "player-platform.h"
 #include "player-controller.h"
 #include "player-popups.h"
+#include "nomemory.h"
 
 #include "exec-interface.h"
 
@@ -110,8 +111,8 @@ OXTPlayer::OXTPlayer()
 	flags |= F_TRAVERSAL_ON;
 	nextplayer = nil;
     rect.width = rect.height = 128;
-    filename = OXTValueRetain(kOXTEmptyString);
-    resolved_filename = OXTValueRetain(kOXTEmptyString);
+    filename = kOXTEmptyString;
+    resolved_filename = kOXTEmptyString;
 	istmpfile = False;
 	scale = 1.0;
 	rate = 1.0;
@@ -119,15 +120,11 @@ OXTPlayer::OXTPlayer()
 	starttime = endtime = MAXUINT4;
     
 	disposable = istmpfile = False;
-	userCallbackStr = OXTValueRetain(kOXTEmptyString);
+	userCallbackStr = kOXTEmptyString;
 	formattedwidth = formattedheight = 0;
 	loudness = 100;
     dontuseqt = OXTMultimediaDontUseQT();
     usingqt = False;
-    
-    // PM-2014-05-29: [[ Bugfix 12501 ]] Initialize m_callbacks/m_callback_count to prevent a crash when setting callbacks
-    m_callback_count = 0;
-    m_callbacks = NULL;
     
 	m_platform_player = nil;
     
@@ -150,8 +147,8 @@ OXTPlayer::OXTPlayer()
 OXTPlayer::OXTPlayer(const OXTPlayer &sref) : OXTControl(sref)
 {
     nextplayer = nil;
-    filename = OXTValueRetain(sref.filename);
-    resolved_filename = OXTValueRetain(sref.resolved_filename);
+    filename = *sref.filename;
+    resolved_filename = *sref.resolved_filename;
 	istmpfile = False;
 	scale = 1.0;
 	rate = sref.rate;
@@ -159,17 +156,13 @@ OXTPlayer::OXTPlayer(const OXTPlayer &sref) : OXTControl(sref)
 	starttime = sref.starttime;
 	endtime = sref.endtime;
 	disposable = istmpfile = False;
-	userCallbackStr = OXTValueRetain(sref.userCallbackStr);
+	userCallbackStr = *sref.userCallbackStr;
 	formattedwidth = formattedheight = 0;
 	loudness = sref.loudness;
     
     dontuseqt = sref.dontuseqt;
     usingqt = False;
     
-    // PM-2014-05-29: [[ Bugfix 12501 ]] Initialize m_callbacks/m_callback_count to prevent a crash when setting callbacks
-    m_callback_count = 0;
-    m_callbacks = NULL;
-	
 	m_platform_player = nil;
     
     m_grabbed_part = kOXTPlayerControllerPartUnknown;
@@ -194,10 +187,6 @@ OXTPlayer::~OXTPlayer()
     
 	if (m_platform_player != nil)
 		OXTPlatformPlayerRelease(m_platform_player);
-    
-	OXTValueRelease(filename);
-    OXTValueRelease(resolved_filename);
-    OXTValueRelease(userCallbackStr);
 }
 
 Chunk_term OXTPlayer::gettype() const
@@ -476,6 +465,7 @@ void OXTPlayer::deselect(void)
 OXTControl *OXTPlayer::clone(Boolean attach, Object_pos p, bool invisible)
 {
 	OXTPlayer *newplayer = new (nothrow) OXTPlayer(*this);
+	OXTMust(newplayer != nil);
 	if (attach)
 		newplayer->attach(p, invisible);
 	return newplayer;
@@ -510,8 +500,8 @@ void OXTPlayer::freetmp()
 {
 	if (istmpfile)
 	{
-		OXTS_unlink(filename);
-		OXTValueAssign(filename, kOXTEmptyString);
+		OXTS_unlink(*filename);
+		filename . Reset(kOXTEmptyString);
 	}
 }
 
@@ -852,22 +842,21 @@ Boolean OXTPlayer::prepare(OXTStringRef options)
     //  to the filename property. Use resolved_filename to set the "internal" absolute path
     OXTAutoStringRef t_resolved_filename;
     bool t_path_resolved = false;
-    t_path_resolved = resolveplayerfilename(filename, &t_resolved_filename);
+    t_path_resolved = resolveplayerfilename(*filename, &t_resolved_filename);
     
-    if (!t_path_resolved)
-        OXTValueAssign(resolved_filename, kOXTEmptyString);
-    else
-        OXTValueAssign(resolved_filename, *t_resolved_filename);
+    OXTStringRef t_path;
+    t_path = t_path_resolved ? *t_resolved_filename : kOXTEmptyString;
+    resolved_filename . Reset(t_path);
 
-    if (OXTStringBeginsWithCString(resolved_filename, (const char_t*)"https:", kOXTStringOptionCompareCaseless)
+    if (OXTStringBeginsWithCString(t_path, (const char_t*)"https:", kOXTStringOptionCompareCaseless)
             // SN-2014-08-14: [[ Bug 13178 ]] Check if the sentence starts with 'http:' instead of 'https'
-            || OXTStringBeginsWithCString(resolved_filename, (const char_t*)"http:", kOXTStringOptionCompareCaseless)
-            || OXTStringBeginsWithCString(resolved_filename, (const char_t*)"ftp:", kOXTStringOptionCompareCaseless)
-            || OXTStringBeginsWithCString(resolved_filename, (const char_t*)"file:", kOXTStringOptionCompareCaseless)
-            || OXTStringBeginsWithCString(resolved_filename, (const char_t*)"rtsp:", kOXTStringOptionCompareCaseless))
-        OXTPlatformSetPlayerProperty(m_platform_player, kOXTPlatformPlayerPropertyURL, kOXTPlatformPropertyTypeOXTString, &resolved_filename);
+            || OXTStringBeginsWithCString(t_path, (const char_t*)"http:", kOXTStringOptionCompareCaseless)
+            || OXTStringBeginsWithCString(t_path, (const char_t*)"ftp:", kOXTStringOptionCompareCaseless)
+            || OXTStringBeginsWithCString(t_path, (const char_t*)"file:", kOXTStringOptionCompareCaseless)
+            || OXTStringBeginsWithCString(t_path, (const char_t*)"rtsp:", kOXTStringOptionCompareCaseless))
+        OXTPlatformSetPlayerProperty(m_platform_player, kOXTPlatformPlayerPropertyURL, kOXTPlatformPropertyTypeOXTString, &t_path);
 	else
-		OXTPlatformSetPlayerProperty(m_platform_player, kOXTPlatformPlayerPropertyFilename, kOXTPlatformPropertyTypeOXTString, &resolved_filename);
+		OXTPlatformSetPlayerProperty(m_platform_player, kOXTPlatformPlayerPropertyFilename, kOXTPlatformPropertyTypeOXTString, &t_path);
 	
     if (!hasfilename())
         return True;
@@ -1081,12 +1070,7 @@ void OXTPlayer::setfilename(OXTStringRef vcname,
                            OXTStringRef fname, Boolean istmp)
 {
 	// AL-2014-05-27: [[ Bug 12517 ]] Incoming strings can be nil
-    OXTNewAutoNameRef t_vcname;
-    if (vcname != nil)
-        OXTNameCreate(vcname, &t_vcname);
-    else
-        t_vcname = kOXTEmptyName;
-	filename = OXTValueRetain(fname != nil ? fname : kOXTEmptyString);
+	filename . Reset(fname != nil ? fname : kOXTEmptyString);
 	istmpfile = istmp;
 	disposable = True;
 }
@@ -1303,7 +1287,7 @@ OXTRectangle OXTPlayer::resize(OXTRectangle movieRect)
 
 void OXTPlayer::setcallbacks(OXTStringRef p_callbacks)
 {
-    OXTValueAssign(userCallbackStr, p_callbacks);
+    userCallbackStr . Reset(p_callbacks);
     SynchronizeUserCallbacks();
 }
 
@@ -1401,9 +1385,9 @@ void OXTPlayer::gettracks(OXTStringRef &r_tracks)
 		uindex_t t_track_count;
 		OXTPlatformCountPlayerTracks(m_platform_player, t_track_count);
         OXTAutoListRef t_tracks_list;
-        /* UNCHECKED */ OXTListCreateMutable('\n', &t_tracks_list);
+        bool t_success = OXTListCreateMutable('\n', &t_tracks_list);
         
-        for(uindex_t i = 0; i < t_track_count; i++)
+        for(uindex_t i = 0; t_success && i < t_track_count; i++)
         {
             OXTAutoStringRef t_track;
             OXTAutoStringRef t_name;
@@ -1414,10 +1398,14 @@ void OXTPlayer::gettracks(OXTStringRef &r_tracks)
             OXTPlatformGetPlayerTrackProperty(m_platform_player, i, kOXTPlatformPlayerTrackPropertyMediaTypeName, kOXTPlatformPropertyTypeNativeCString, &(&t_name));
             OXTPlatformGetPlayerTrackProperty(m_platform_player, i, kOXTPlatformPlayerTrackPropertyOffset, kOXTPlatformPropertyTypeUInt32, &t_offset);
             OXTPlatformGetPlayerTrackProperty(m_platform_player, i, kOXTPlatformPlayerTrackPropertyDuration, kOXTPlatformPropertyTypeUInt32, &t_duration);
-            /* UNCHECKED */ OXTStringFormat(&t_track, "%u,%@,%u,%u", t_id, *t_name, t_offset, t_duration);
-            /* UNCHECKED */ OXTListAppend(*t_tracks_list, *t_track);
+            t_success = OXTStringFormat(&t_track, "%u,%@,%u,%u", t_id, *t_name, t_offset, t_duration) &&
+                OXTListAppend(*t_tracks_list, *t_track);
         }
-        /* UNCHECKED */ OXTListCopyAsString(*t_tracks_list, r_tracks);
+        if (!t_success || !OXTListCopyAsString(*t_tracks_list, r_tracks))
+        {
+            OXTNoMemoryTellScript();
+            r_tracks = OXTValueRetain(kOXTEmptyString);
+        }
     }
     // PM-2015-04-22: [[ Bug 15264 ]] In case of invalid/non-existent file, return empty (as in LC 6.7.x)
     else
@@ -1458,17 +1446,12 @@ void OXTPlayer::getconstraints(OXTMultimediaQTVRConstraints &r_constraints)
 
 void OXTPlayer::getenabledtracks(uindex_t &r_count, uint32_t *&r_tracks_id)
 {
-    uinteger_t *t_track_ids;
-    uindex_t t_count;
-    
-    t_track_ids = nil;
-    t_count = 0;
+    OXTAutoArray<uint32_t> t_track_ids;
     
     if (m_platform_player != nil)
     {
         uindex_t t_track_count;
         OXTPlatformCountPlayerTracks(m_platform_player, t_track_count);
-        t_count = 0;
         
         for(uindex_t i = 0; i < t_track_count; i++)
         {
@@ -1477,15 +1460,11 @@ void OXTPlayer::getenabledtracks(uindex_t &r_count, uint32_t *&r_tracks_id)
             OXTPlatformGetPlayerTrackProperty(m_platform_player, i, kOXTPlatformPlayerTrackPropertyId, kOXTPlatformPropertyTypeUInt32, &t_id);
             OXTPlatformGetPlayerTrackProperty(m_platform_player, i, kOXTPlatformPlayerTrackPropertyEnabled, kOXTPlatformPropertyTypeBool, &t_enabled);
             if (t_enabled)
-            {
-                OXTMemoryReallocate(t_track_ids, ++t_count * sizeof(uinteger_t), t_track_ids);
-                t_track_ids[t_count - 1] = t_id;
-            }
+                OXTOrTellScript(t_track_ids . Push(t_id));
         }
     }
     
-    r_count = t_count;
-    r_tracks_id = t_track_ids;
+    t_track_ids . Take(r_tracks_id, r_count);
 }
 
 void OXTPlayer::updatevisibility()
@@ -1504,15 +1483,16 @@ void OXTPlayer::updatetraversal()
 void OXTPlayer::markerchanged(OXTPlatformPlayerDuration p_time)
 {
     // Search for the first marker with the given time, and dispatch the message.
-    for(uindex_t i = 0; i < m_callback_count; i++)
+    for(uindex_t i = 0; i < m_callbacks . Size(); i++)
         if (p_time == m_callbacks[i] . time)
         {
             OXTExecContext ctxt(nil, nil, nil);
             
             OXTParameter *t_param;
             t_param = new (nothrow) OXTParameter;
-            t_param -> set_argument(ctxt, m_callbacks[i] . parameter);
-            OXTscreen -> addmessage(this, m_callbacks[i] . message, 0, t_param);
+            OXTMust(t_param != nil);
+            t_param -> set_argument(ctxt, *m_callbacks[i] . parameter);
+            OXTscreen -> addmessage(this, *m_callbacks[i] . message, 0, t_param);
             
             // MW-2014-08-25: [[ Bug 13267 ]] Make sure we terminate the current wait so updates and messages get sent.
             OXTPlatformBreakWait();
@@ -1552,6 +1532,7 @@ void OXTPlayer::currenttimechanged(void)
         
         OXTParameter *t_param;
         t_param = new (nothrow) OXTParameter;
+        OXTMust(t_param != nil);
         t_param -> setn_argument(getmoviecurtime());
         OXTscreen -> addmessage(this, OXTM_current_time_changed, 0, t_param);
         
@@ -1574,18 +1555,11 @@ void OXTPlayer::SynchronizeUserCallbacks(void)
         return;
     
     // Free the existing callback table.
-    for(uindex_t i = 0; i < m_callback_count; i++)
-    {
-        OXTValueRelease(m_callbacks[i] . message);
-        OXTValueRelease(m_callbacks[i] . parameter);
-    }
-    OXTMemoryDeleteArray(m_callbacks);
-    m_callbacks = nil;
-    m_callback_count = 0;
+    m_callbacks . Delete();
     
     // Now reparse the callback string and build the table.
     OXTAutoStringRef t_callback;
-    t_callback = userCallbackStr;
+    t_callback = *userCallbackStr;
     
     uindex_t t_start_index, t_length;
     
@@ -1609,19 +1583,20 @@ void OXTPlayer::SynchronizeUserCallbacks(void)
         if (!OXTStringFirstIndexOfChar(*t_callback, '\n', t_comma_index + 1, kOXTStringOptionCompareExact, t_end_index))
             t_end_index = OXTStringGetLength(*t_callback);
         
-        /* UNCHECKED */ OXTMemoryResizeArray(m_callback_count + 1, m_callbacks, m_callback_count);
-        // Converts the first part to a number.
-        OXTAutoNumberRef t_time;
-        
         // SN-2014-07-28: [[ Bug 12984 ]] OXTNumberParseOffset expects the string to finish after the number
         OXTAutoStringRef t_callback_substring;
-        /* UNCHECKED */ OXTStringCopySubstring(*t_callback, OXTRangeMakeMinMax(t_start_index, t_comma_index), &t_callback_substring);
+        if (!m_callbacks . Extend(m_callbacks . Size() + 1) ||
+            !OXTStringCopySubstring(*t_callback, OXTRangeMakeMinMax(t_start_index, t_comma_index), &t_callback_substring))
+            break;
+        OXTPlayerCallback& t_entry = m_callbacks[m_callbacks . Size() - 1];
         
+        // Converts the first part to a number.
         // SN-2014-07-28: [[ Bug 12984 ]] Mimic the strtol behaviour in case of a parsing failure
+        OXTAutoNumberRef t_time;
         if (OXTNumberParse(*t_callback_substring, &t_time))
-            m_callbacks[m_callback_count - 1] . time = OXTNumberFetchAsReal(*t_time);
+            t_entry . time = OXTNumberFetchAsReal(*t_time);
         else
-            m_callbacks[m_callback_count - 1] . time = 0;
+            t_entry . time = 0;
         
         t_callback_index = t_comma_index + 1;
         while (isspace(OXTStringGetCharAtIndex(*t_callback, t_callback_index))) //strip off preceding and trailing blanks
@@ -1631,45 +1606,42 @@ void OXTPlayer::SynchronizeUserCallbacks(void)
         uindex_t t_space_index;
         t_space_index = t_callback_index;
         
-        while (t_space_index < t_end_index)
-        {
-            if (isspace(OXTStringGetCharAtIndex(*t_callback, t_space_index)))
-            {
-                OXTAutoStringRef t_param;
-                /* UNCHECKED */ OXTStringCopySubstring(*t_callback, OXTRangeMakeMinMax(t_space_index, t_end_index), &t_param);
-                /* UNCHECKED */ OXTNameCreate(*t_param, m_callbacks[m_callback_count - 1] . parameter);
-                break;
-            }
+        while (t_space_index < t_end_index && !isspace(OXTStringGetCharAtIndex(*t_callback, t_space_index)))
             ++t_space_index;
-        }
-        
-        OXTAutoStringRef t_message;
-        /* UNCHECKED */ OXTStringCopySubstring(*t_callback, OXTRangeMakeMinMax(t_callback_index, t_space_index), &t_message);
-        /* UNCHECKED */ OXTNameCreate(*t_message, m_callbacks[m_callback_count - 1] . message);
         
         // If no parameter is specified, use the time.
-        if (m_callbacks[m_callback_count - 1] . parameter == nil)
-        {
-            OXTAutoStringRef t_param;
-            /* UNCHECKED */ OXTStringCopySubstring(*t_callback, OXTRangeMakeMinMax(t_start_index, t_comma_index), &t_param);
-            /* UNCHECKED */ OXTNameCreate(*t_param, m_callbacks[m_callback_count - 1] . parameter);
-        }
+        OXTAutoStringRef t_message, t_param;
+        if (!OXTStringCopySubstring(*t_callback, OXTRangeMakeMinMax(t_callback_index, t_space_index), &t_message) ||
+            !OXTNameCreate(*t_message, &t_entry . message) ||
+            !(t_space_index < t_end_index
+                ? OXTStringCopySubstring(*t_callback, OXTRangeMakeMinMax(t_space_index, t_end_index), &t_param)
+                : OXTStringCopy(*t_callback_substring, &t_param)) ||
+            !OXTNameCreate(*t_param, &t_entry . parameter))
+            break;
 		
         // Skip to the next callback, if there is one
         t_start_index = t_end_index + 1;
 	}
     
+    OXTPlatformPlayerDurationArray t_markers;
+    OXTAutoArray<OXTPlatformPlayerDuration> t_marker_times;
+    if (t_start_index < t_length || !t_marker_times . New(m_callbacks . Size()))
+    {
+        // (without some of them it would seem that the others are all there are)
+        m_callbacks . Delete();
+        OXTNoMemoryTellScript();
+        return;
+    }
+    
     if (!hasfilename())
         return;
     
     // Now set the markers in the player so that we get notified.
-    OXTPlatformPlayerDurationArray t_markers;
-    /* UNCHECKED */ OXTMemoryNewArray(m_callback_count, t_markers . ptr);
-    for(uindex_t i = 0; i < m_callback_count; i++)
-        t_markers . ptr[i] = m_callbacks[i] . time;
-    t_markers . count = m_callback_count;
+    for(uindex_t i = 0; i < m_callbacks . Size(); i++)
+        t_marker_times[i] = m_callbacks[i] . time;
+    t_markers . ptr = t_marker_times . Ptr();
+    t_markers . count = t_marker_times . Size();
     OXTPlatformSetPlayerProperty(m_platform_player, kOXTPlatformPlayerPropertyMarkers, kOXTPlatformPropertyTypePlayerDurationArray, &t_markers);
-    OXTMemoryDeleteArray(t_markers . ptr);
 }
 
 Boolean OXTPlayer::isbuffering(void)
@@ -2004,9 +1976,9 @@ void OXTPlayer::drawControllerThumbButton(OXTGContextRef p_gcontext)
     t_drawn_thumb_rect . height = 3 * CONTROLLER_HEIGHT / 7;
     t_drawn_thumb_rect . width = CONTROLLER_HEIGHT / 3;
        
-    OXTAutoMallocPointer<OXTGColor> t_colors;
-    OXTAutoMallocPointer<OXTGFloat> t_stops;
-    setRamp(&t_colors, &t_stops);
+    OXTGColor t_colors[3];
+    OXTGFloat t_stops[3];
+    setRamp(t_colors, t_stops);
     
     OXTGAffineTransform t_transform;
     
@@ -2023,7 +1995,7 @@ void OXTPlayer::drawControllerThumbButton(OXTGContextRef p_gcontext)
     
     ///////////////////////////////////////////////////////
     
-    OXTGContextSetFillGradient(p_gcontext, kOXTGGradientFunctionLinear, *t_stops, *t_colors, 3, false, false, 1, t_transform, kOXTGImageFilterNone);
+    OXTGContextSetFillGradient(p_gcontext, kOXTGGradientFunctionLinear, t_stops, t_colors, 3, false, false, 1, t_transform, kOXTGImageFilterNone);
     
     OXTGContextSetShouldAntialias(p_gcontext, true);
     

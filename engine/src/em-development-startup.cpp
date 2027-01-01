@@ -58,7 +58,7 @@ IO_stat OXTDispatch::startup(void)
 	OXTCachedImageRep::init();
 
 	startdir = OXTS_getcurdir();
-	/* UNCHECKED */ OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir);
+	OXTMust(OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir));
 	char *eptr = strrchr(enginedir, PATH_SEPARATOR);
 	if (eptr != NULL)
 		*eptr = '\0';

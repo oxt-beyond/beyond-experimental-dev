@@ -151,6 +151,8 @@ OXTRectangle OXTTileCacheGetViewport(OXTTileCacheRef self);
 
 // Set the compositor of the tilecache.
 void OXTTileCacheSetCompositor(OXTTileCacheRef self, OXTTileCacheCompositorType type);
+// Set the compositor that the tilecache gets when it is activated. It has none until then.
+void OXTTileCacheSetCompositorForLater(OXTTileCacheRef self, OXTTileCacheCompositorType type);
 // Fetch the type of compositor of the tilecache.
 OXTTileCacheCompositorType OXTTileCacheGetCompositor(OXTTileCacheRef self);
 

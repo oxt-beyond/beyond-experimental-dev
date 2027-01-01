@@ -90,6 +90,10 @@ Bool DBCursor_SQLITE::open(DBConnection *newconnection)
 	{
 		MDEBUG("***** Caught error [%s]\n", e.getMsg());
 		return False;
+	} catch(...) // (DbNoMemory, or C++'s own)
+	{
+		m_out_of_memory = true;
+		return False;
 	}
 
 	MDEBUG0("Cursor::open OK\n");
@@ -240,14 +244,14 @@ Bool DBCursor_SQLITE::getFieldsInformation()
 {
 	ENTER;
 	//create an array of columns
-	fields = new (nothrow) DBField *[fieldCount];
+	if (!makeFields())
+		return False;
 
 	Fields *t_fields_object;
 	t_fields_object = mDataset -> get_fields_object();
 
 	for(int i = 0 ; i < fieldCount; i++) {
-		DBField *tfield = new (nothrow) DBField();
-		fields[i] = tfield;
+		DBField *tfield = fields[i];
 		
 		const char *name = mDataset->fieldName(i);
 		if(name) {
@@ -265,10 +269,7 @@ Bool DBCursor_SQLITE::getFieldsInformation()
 
 			///////////////////
 			// TYPE
-			if (strlen(name) > F_NAMESIZE -6)
-				strncpy(tfield->fieldName, name, F_NAMESIZE-6);
-			else
-				strcpy(tfield->fieldName, name);
+			tfield->setName(name);
 
 			switch(type) {
 				case ft_Short :
@@ -331,78 +332,67 @@ Bool DBCursor_SQLITE::getRowData()
 {
 	ENTER;
 
-	Bool ret = true;
-
-	try {
-		for(int i = 0; i < fieldCount; i++) {
-
-			const field_value fv = mDataset->get_field_value_by_index(i);
-
-			// OK-2009-05-26: [[Bug 8065]] - Clear out any data from previous records, otherwise we no longer 
-			// have a pointer to it and the memory is lost.
-			// OXT-Beyond: C heap memory (malloc below), so free, not delete.
-			if (fields[i] -> data != NULL)
-			{
-				free(fields[i] -> data);
-				fields[i] -> data = NULL;
-			}
-
-			//distinguish between empty column and null column
-			fields[i]->isNull = fv.get_isNull();
-			
-			if(!fields[i]->isNull) {
-				
-				std::string tmp = fv.get_asString();
-				
-				// MW-2014-01-29: [[ Sqlite382 ]] If the field type is BLOB and we aren't in binary mode,
-				//   we must decode the data; otherwise we just use the contents directly.
-				if (fv.get_fType() == ft_Object && !m_enable_binary)
-				{
-					// This code has moved from libsqlite/sqlitedataset.cpp:callback().
-					int bufsize;
-					bufsize = (int)tmp.size();
-					
-					char *mybuff;
-					mybuff = (char *)malloc(bufsize);
-					memset(mybuff,0,bufsize);
-					bufsize = sqlite_decode_binary((const unsigned char *)tmp.c_str(), bufsize, ( unsigned char *)mybuff, bufsize);
-					if (bufsize == -1)
-					{
-						fields[i] -> data = NULL;
-						fields[i] -> dataSize = 0;
-						fields[i] -> isNull = True;
-						free(mybuff);
-					}
-					else
-					{
-						fields[i] -> data = mybuff;
-						fields[i] -> dataSize = bufsize;
-					}
-				}
-				else
-				{
-					int bufsize = (int)tmp.size();
-					// OXT-Beyond: malloc, as the decoded blob above, since
-					//   both are freed with free (DBField's destructor).
-					fields[i]->data = (char *)malloc(tmp.size() + 1);
-
-					memset(fields[i]->data,0,bufsize+1);
-					memcpy(fields[i]->data, tmp.data(), tmp.size());
-					fields[i]->dataSize = (long)tmp.size();
-				}
-				
-				// OK-2009-05-26: [[Bug 8065]] - Because we copied the data in the line above,
-				// We have to set FreeBuffer otherwise it will not be freed when the cursor is closed,
-				// leading to memory leaks.
-				fields[i] -> freeBuffer = True;
-			}
-
-			MDEBUG("getRowData() -- fv=[%s]\n", fields[i]->data);
+	for(int i = 0; i < fieldCount; i++) {
+		// (The values are the library's as it read them and as this driver gives them. If there
+		// is no memory for one, the others can still be read)
+		try {
+			getFieldData(i);
+		} catch(DbErrors &) {
+			return False;
+		} catch(...) {
+			fields[i] -> isMissing = True;
 		}
-
-	} catch(DbErrors &) {
-		ret = False;
 	}
 
-	return ret;
+	return True;
+}
+
+void DBCursor_SQLITE::getFieldData(int p_field)
+{
+	DBField *t_field = fields[p_field];
+
+	// OK-2009-05-26: [[Bug 8065]] - Clear out any data from previous records, otherwise we no longer
+	// have a pointer to it and the memory is lost.
+	t_field -> clearData();
+
+	// (until it is known to be null)
+	t_field -> isNull = False;
+
+	const field_value fv = mDataset->get_field_value_by_index(p_field);
+
+	//distinguish between empty column and null column
+	t_field->isNull = fv.get_isNull();
+	if(t_field->isNull)
+		return;
+
+	std::string tmp = fv.get_asString();
+
+	// (with a null char after it)
+	t_field -> data = (char *)calloc(tmp.size() + 1, 1);
+	if (t_field -> data == NULL)
+	{
+		t_field -> isMissing = True;
+		return;
+	}
+
+	// OK-2009-05-26: [[Bug 8065]] - The data is a copy, which has to be freed.
+	t_field -> freeBuffer = True;
+
+	// MW-2014-01-29: [[ Sqlite382 ]] If the field type is BLOB and we aren't in binary mode,
+	//   we must decode the data; otherwise we just use the contents directly.
+	if (fv.get_fType() == ft_Object && !m_enable_binary && !tmp.empty())
+	{
+		// This code has moved from libsqlite/sqlitedataset.cpp:callback().
+		int t_size;
+		t_size = sqlite_decode_binary((const unsigned char *)tmp.c_str(), (int)tmp.size(), (unsigned char *)t_field -> data, (int)tmp.size());
+		t_field -> isNull = t_size == -1;
+		t_field -> dataSize = t_size != -1 ? t_size : 0;
+	}
+	else
+	{
+		memcpy(t_field->data, tmp.data(), tmp.size());
+		t_field->dataSize = (long)tmp.size();
+	}
+
+	MDEBUG("getRowData() -- fv=[%s]\n", t_field->data);
 }

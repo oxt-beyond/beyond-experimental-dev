@@ -7140,12 +7140,45 @@ end xtbSomeNames
 -- or a command; "F", a function; "B" and "A", before and after. A private
 -- one counts only with pPrivateToo: no other script can call it.
 private function xtbScriptHas pObject, pName, pLetters, pPrivateToo
-   local tPrivate
+   local tPrivate, tHandlers, tWritten
    if pPrivateToo is true then
       put "P?" into tPrivate
    end if
-   return matchText(the revAvailableHandlers of pObject, "(?im)^" & tPrivate & "[" & pLetters & "] ?" & pName & "( |$)")
+   put the revAvailableHandlers of pObject into tHandlers
+   if matchText(tHandlers, "(?im)^" & tPrivate & "[" & pLetters & "] ?" & pName & "( |$)") then
+      return true
+   end if
+   -- It may be another name of one of them (xtbHandlersOf)
+   put the revScriptDescription of pObject into tWritten
+   put tWritten["aliases"][pName] into tWritten
+   return tWritten is not empty and matchText(tHandlers, "(?im)^[" & pLetters & "] ?\Q" & tWritten & "\E( |$)")
 end xtbScriptHas
+
+-- The handlers of the script of pObject, as the revAvailableHandlers has
+-- them, and a line like it for each other name that the script gives one
+-- of them: with the line alias "rev*" for "oxt*" in it, a command oxtFoo
+-- answers to revFoo too. A private one has no other name.
+private function xtbHandlersOf pObject
+   local tHandlers, tOthers, tOther, tByName, tLine, tMore
+   put the revAvailableHandlers of pObject into tHandlers
+   put the revScriptDescription of pObject into tOthers
+   put tOthers["aliases"] into tOthers
+   if tOthers is not an array then
+      return tHandlers
+   end if
+   repeat for each key tOther in tOthers
+      put tOther & return after tByName[tOthers[tOther]]
+   end repeat
+   repeat for each line tLine in tHandlers
+      if char 1 of tLine is "P" then
+         next repeat
+      end if
+      repeat for each line tOther in tByName[word 2 of tLine]
+         put return & word 1 of tLine && tOther && word 3 to 4 of tLine after tMore
+      end repeat
+   end repeat
+   return tHandlers & tMore
+end xtbHandlersOf
 
 -- The object that pObject, as code has it (a name or a number in each
 -- part, or nothing for the object the code runs as), is for code that runs
@@ -7319,7 +7352,7 @@ private command xtbAddHandlers pObject, pMain, @xOwn
    local tCount, tLine
    repeat with tCount = 1 to 32
       if tCount = 1 or xtbMainStackOf(pObject) is pMain then
-         repeat for each line tLine in the revAvailableHandlers of pObject
+         repeat for each line tLine in xtbHandlersOf(pObject)
             if word 1 of tLine is "M" or word 1 of tLine is "F" then
                put true into xOwn[word 1 of tLine && toLower(word 2 of tLine)]
             end if
@@ -9299,7 +9332,7 @@ private function xtbPropHandlersElsewhere pMain
       end if
       put the long id of tScript into tScript
       repeat with tCount = 1 to 32
-         repeat for each line tLine in the revAvailableHandlers of tScript
+         repeat for each line tLine in xtbHandlersOf(tScript)
             if word 1 of tLine is "G" or word 1 of tLine is "S" then
                put word 2 of tLine into tNames[toLower(word 2 of tLine)]
             end if

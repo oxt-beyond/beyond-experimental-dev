@@ -101,6 +101,7 @@ public:
     // right to left, whatever order its letters stand in. Returns false, and sets
     // neither, if the line has no such text: there the part begins and ends at the
     // cursor's place before its first and after its last letter.
+    bool GetExtents(findex_t si, findex_t ei, coord_t& r_left, coord_t& r_right, bool& r_right_to_left);
     bool GetRightToLeftExtents(findex_t si, findex_t ei, coord_t& r_left, coord_t& r_right);
 	
     ////////// Layout

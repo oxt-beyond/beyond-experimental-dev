@@ -208,7 +208,7 @@ class WidgetAsCef74(unittest.TestCase):
         self.assertIn('m_shows_error_page = true;', end)
         self.assertIn('m_shows_error_page = false;', end)
         self.assertIn('m_shows_error_page = false;', self.body('OnLoadStart'))
-        url = re.search(r'char \*OXTCefBrowserBase::GetURL\(void\)\n\{.*?\n\}', self.text, re.S).group(0)
+        url = re.search(r'bool OXTCefBrowserBase::GetURL\(char \*&r_url\)\n\{.*?\n\}', self.text, re.S).group(0)
         # an htmlText page's url stays empty, as CEF 74 left it
         self.assertLess(url.index('PageOrigin::kSetSource'), url.index('ShowsErrorPage()'))
         self.assertIn('t_url = kOXTCefErrorPageURL;', url)

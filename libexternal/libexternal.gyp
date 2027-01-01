@@ -36,6 +36,7 @@
 			[
 				'include/revolution/external.h',
 				'include/revolution/support.h',
+				'include/revolution/owned.h',
 				
 				'src/external.c',
 				'src/osxsupport.cpp',

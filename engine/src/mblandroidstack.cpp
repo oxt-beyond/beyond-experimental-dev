@@ -41,6 +41,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <android/bitmap.h>
 
+#include <algorithm>
+
 // How a stack gets into the window of the app: into its bitmap (mblandroidwindow.h), or onto the
 // view with OpenGL (mblandroidopengl.h). What else a window does with a stack is in mblstack.cpp
 
@@ -524,11 +526,11 @@ void OXTMobileStackWindow::PrepareForEffect(const OXTRectangle& p_rect)
 	OXTGIntegerRectangle t_rect;
 	t_rect = OXTGIntegerRectangleMake(0, 0, window_bitmap().width, window_bitmap().height);
 	
-	OXTGRegionRef t_actual_region;
-	OXTGRegionCreate(t_actual_region);
-	OXTGRegionSetRect(t_actual_region, t_rect);
+	OXTAutoCustomPointer<__OXTGRegion, OXTGRegionDestroy> t_actual_region;
+	OXTMust(OXTGRegionCreate(&t_actual_region));
+	OXTGRegionSetRect(*t_actual_region, t_rect);
 
-	OXTAndroidStackSurface t_surface(t_actual_region);
+	OXTAndroidStackSurface t_surface(*t_actual_region);
 
 	if (t_surface . Lock())
 	{
@@ -539,24 +541,19 @@ void OXTMobileStackWindow::PrepareForEffect(const OXTRectangle& p_rect)
 		{
 			// We need the contents of the last presented framebuffer. To ensure
 			// we get that, force an (OpenGL) update before reading the pixels.
-			DrawOnScreen((OXTRegionRef)t_actual_region);
+			DrawOnScreen((OXTRegionRef)*t_actual_region);
 
 			// Fetch the contents of the framebuffer.
 			glReadPixels(0, 0, window_bitmap().width, window_bitmap().height, GL_RGBA, GL_UNSIGNED_BYTE, t_raster . pixels);
 
 			// glReadPixels gives us the bitmap the wrong way up, so swap it round.
-			void *t_scanline;
-			/* UNCHECKED */ t_scanline = malloc(t_raster . stride);
 			for(int y = 0; y < window_bitmap().height / 2; y++)
 			{
-				memcpy(t_scanline, (char *)t_raster . pixels + y * t_raster . stride, t_raster . stride);
-				memcpy((char *)t_raster . pixels + y * t_raster . stride, (char *)t_raster . pixels + (window_bitmap().height - y - 1) * t_raster . stride, t_raster . stride);
-				memcpy((char *)t_raster . pixels + (window_bitmap().height - y - 1) * t_raster . stride, t_scanline, t_raster . stride);
+				char *t_above = (char *)t_raster . pixels + y * t_raster . stride;
+				char *t_below = (char *)t_raster . pixels + (window_bitmap().height - y - 1) * t_raster . stride;
+				std::swap_ranges(t_above, t_above + t_raster . stride, t_below);
 			}
-			free(t_scanline);
 		}
 		t_surface . Unlock();
 	}
-
-	OXTGRegionDestroy(t_actual_region);
 }

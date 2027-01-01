@@ -542,6 +542,16 @@ public:
 	void storeinventory(OXTStack *p_stack);
 	bool readsidecarresources();
 	OXTStack *build();
+	// the parts of build()
+	void readpages();
+	void buildcards(OXTStack *sptr);
+	static void putbackcards(OXTStack *sptr, OXTCard *t_made_cards);
+	void buildbkgds(OXTStack *sptr);
+	static void buildbitmaps(OXTHcbmap *&x_bitmaps, OXTObject *p_owner, OXTControl *&x_controls);
+	static uint4 getmaxid(OXTHcbmap *p_bitmaps);
+	static OXTGroup *buildgroup(const char *p_name, OXTStack *sptr);
+	void buildcolorlayers(OXTStack *sptr);
+	static void buildinstruments(OXTStack *sptr);
 	
 #ifdef _MAC_DESKTOP
 	IO_stat macreadresources(void);

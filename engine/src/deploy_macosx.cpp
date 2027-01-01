@@ -1209,7 +1209,7 @@ static bool OXTDeployToMacOSXFetchMinOSVersion(const OXTDeployParameters& p_para
     int t_unknown_index, t_found_index;
     t_unknown_index = -1;
     t_found_index = -1;
-    for(uindex_t i = 0; i < p_params . min_os_version_count; i++)
+    for(uindex_t i = 0; i < p_params . min_os_versions . Size(); i++)
         if (p_params . min_os_versions[i] . architecture == t_arch &&
             t_found_index < 0)
             t_found_index = (signed)i;
@@ -1269,12 +1269,13 @@ template<typename T> bool OXTDeployToMacOSXMainBody(const OXTDeployParameters& p
 				}
 			}
     
-	// Make sure we have both segments we think should be there
+	// Make sure we have both segments we think should be there, each with the section that
+	// what goes into it is in
 	if (t_success && t_linkedit_segment == NULL)
 		t_success = OXTDeployThrow(kOXTDeployErrorMacOSXNoLinkEditSegment);
-	if (t_success && t_project_segment == NULL)
+	if (t_success && (t_project_segment == NULL || t_project_segment -> nsects == 0))
 		t_success = OXTDeployThrow(kOXTDeployErrorMacOSXNoProjectSegment);
-	if (t_success && !(OXTStringIsEmpty(p_params . payload)) && t_payload_segment == NULL)
+	if (t_success && (t_payload_segment == NULL ? !OXTStringIsEmpty(*p_params . payload) : t_payload_segment -> nsects == 0))
 		t_success = OXTDeployThrow(kOXTDeployErrorMacOSXNoPayloadSegment);
 	
 	// MW-2013-05-04: [[ iOSDeployMisc ]] If 'misc' segment is present but not between
@@ -1327,7 +1328,7 @@ template<typename T> bool OXTDeployToMacOSXMainBody(const OXTDeployParameters& p
 	if (t_success && t_payload_segment != NULL)
 	{
 		t_payload_offset = x_offset + t_output_offset;
-		if (!OXTStringIsEmpty(p_params . payload))
+		if (!OXTStringIsEmpty(*p_params . payload))
 			t_success = OXTDeployWritePayload(p_params, p_big_endian, p_output, t_payload_offset, t_payload_size);
         // MW-2014-10-02: [[ Bug 13536 ]] Use macro to align to required alignment.
 		if (t_success)
@@ -1416,11 +1417,11 @@ template<typename T> bool OXTDeployToMacOSXMainBody(const OXTDeployParameters& p
                     
                 // Update the uuid, if one has been provided.
                 case LC_UUID:
-                    if (!OXTStringIsEmpty(p_params.uuid))
+                    if (!OXTStringIsEmpty(*p_params.uuid))
                     {
                         OXTAutoStringRefAsCString t_uuid_cstring;
                         OXTUuid t_uuid;
-                        if (t_uuid_cstring.Lock(p_params.uuid) &&
+                        if (t_uuid_cstring.Lock(*p_params.uuid) &&
                             OXTUuidFromCString(*t_uuid_cstring, t_uuid))
                         {
                             uuid_command *t_uuid_cmd = (uuid_command *)t_commands[i];
@@ -1503,20 +1504,59 @@ template<typename T> bool OXTDeployToMacOSXMainBody(const OXTDeployParameters& p
 	if (t_success)
 		x_offset += t_output_offset + t_project_size + (t_engine_size - t_old_linkedit_offset);
     
-	// Free the temporary data structures we needed.
-	if (t_commands != NULL)
-	{
-		for(uint32_t i = 0; i < t_command_count; i++)
-			free(t_commands[i]);
-		OXTMemoryDeleteArray(t_commands);
-	}
-    
 	return t_success;
 }
 
+// The load commands of a program, as OXTDeployToMacOSXReadHeader has read them
+typedef OXTAutoCustomPointerArray<load_command*, OXTMemoryDelete> OXTDeployLoadCommands;
+
 typedef bool (*OXTDeployValidateHeaderCallback)(const OXTDeployParameters& params, mach_header& header, load_command **commands);
 
-static bool OXTDeployToMacOSXReadHeader(bool p_big_endian, OXTDeployFileRef p_engine, uint32_t p_offset, mach_header& r_header, load_command**& r_commands)
+// The least that a command of this kind is long. All that looks at it, or changes it, goes by that
+static uint32_t OXTDeployGetLoadCommandSize(uint32_t p_type)
+{
+	switch(p_type)
+	{
+	case LC_SEGMENT:
+		return sizeof(segment_command);
+	case LC_SEGMENT_64:
+		return sizeof(segment_command_64);
+	case LC_TWOLEVEL_HINTS:
+		return sizeof(twolevel_hints_command);
+	case LC_SYMTAB:
+		return sizeof(symtab_command);
+	case LC_DYSYMTAB:
+		return sizeof(dysymtab_command);
+	case LC_LOAD_DYLIB:
+		return sizeof(dylib_command);
+	case LC_UUID:
+		return sizeof(uuid_command);
+	case LC_CODE_SIGNATURE:
+	case LC_FUNCTION_STARTS:
+	case LC_DYLIB_CODE_SIGN_DRS:
+	case LC_DATA_IN_CODE:
+	case LC_DYLD_EXPORTS_TRIE:
+	case LC_DYLD_CHAINED_FIXUPS:
+		return sizeof(linkedit_data_command);
+	case LC_DYLD_INFO:
+	case LC_DYLD_INFO_ONLY:
+		return sizeof(dyld_info_command);
+	case LC_VERSION_MIN_MACOSX:
+	case LC_VERSION_MIN_IPHONEOS:
+	case LC_BUILD_VERSION:
+		return sizeof(version_min_command);
+	default:
+		return sizeof(load_command);
+	}
+}
+
+// How many sections there are room for after a segment's command, in the bytes that are left of it
+static uint32_t OXTDeployGetMostSections(uint32_t p_type, uint32_t p_bytes)
+{
+	return p_bytes / (p_type == LC_SEGMENT ? sizeof(section) : sizeof(section_64));
+}
+
+static bool OXTDeployToMacOSXReadHeader(bool p_big_endian, OXTDeployFileRef p_engine, uint32_t p_offset, mach_header& r_header, OXTDeployLoadCommands& r_commands)
 {
 	// Read the mach-o header.
 	if (!OXTDeployFileReadAt(p_engine, &r_header, sizeof(mach_header), p_offset))
@@ -1530,9 +1570,15 @@ static bool OXTDeployToMacOSXReadHeader(bool p_big_endian, OXTDeployFileRef p_en
 		(r_header . filetype != MH_EXECUTE && r_header . filetype != MH_BUNDLE && r_header . filetype != MH_OBJECT))
 		return OXTDeployThrow(kOXTDeployErrorMacOSXBadHeader);
 
+	// (All of the commands are in the file)
+	uint32_t t_file_size;
+	if (!OXTDeployFileMeasure(p_engine, t_file_size))
+		return OXTDeployThrow(kOXTDeployErrorBadFile);
+	if (r_header . ncmds > t_file_size / sizeof(load_command))
+		return OXTDeployThrow(kOXTDeployErrorMacOSXBadCommand);
+
 	// Allocate memory for the load commands
-	OXTAutoCustomPointerArray<load_command*, OXTMemoryDelete> t_commands;
-	if (!t_commands.New(r_header . ncmds))
+	if (!r_commands.New(r_header . ncmds))
 		return OXTDeployThrow(kOXTDeployErrorNoMemory);
 
 	// And read them in
@@ -1550,25 +1596,39 @@ static bool OXTDeployToMacOSXReadHeader(bool p_big_endian, OXTDeployFileRef p_en
         if (p_big_endian)
             swap_load_command_hdr(p_big_endian, t_command);
 
+		uint32_t t_least_size;
+		t_least_size = OXTDeployGetLoadCommandSize(t_command . cmd);
+		if (t_command . cmdsize < t_least_size || t_command . cmdsize > t_file_size)
+			return OXTDeployThrow(kOXTDeployErrorMacOSXBadCommand);
+
 		// Now allocate memory for the full command record
-		if (!OXTMemoryAllocate(t_command . cmdsize, t_commands[i]))
+		if (!OXTMemoryAllocate(t_command . cmdsize, r_commands[i]))
 			return OXTDeployThrow(kOXTDeployErrorNoMemory);
 
 		// Read in all of it
-		if (!OXTDeployFileReadAt(p_engine, t_commands[i], t_command . cmdsize, t_offset))
+		if (!OXTDeployFileReadAt(p_engine, r_commands[i], t_command . cmdsize, t_offset))
 			return OXTDeployThrow(kOXTDeployErrorMacOSXBadCommand);
+
+		// The sections of a segment are in its command as well
+		if (t_command . cmd == LC_SEGMENT || t_command . cmd == LC_SEGMENT_64)
+		{
+			uint32_t t_sections;
+			t_sections = t_command . cmd == LC_SEGMENT ? ((segment_command *)r_commands[i]) -> nsects : ((segment_command_64 *)r_commands[i]) -> nsects;
+			if (p_big_endian)
+				swap_uint32(p_big_endian, t_sections);
+			if (t_sections > OXTDeployGetMostSections(t_command . cmd, t_command . cmdsize - t_least_size))
+				return OXTDeployThrow(kOXTDeployErrorMacOSXBadCommand);
+		}
 
 		// And swap if we are actually interested in the contents otherwise
 		// just swap the header.
         if (p_big_endian)
-            swap_load_command(p_big_endian, t_command . cmd, t_commands[i]);
+            swap_load_command(p_big_endian, t_command . cmd, r_commands[i]);
 
 		// Move to the next command
 		t_offset += t_command . cmdsize;
 	}
 
-	uindex_t t_command_count;
-	t_commands.Take(r_commands, t_command_count);
 	return true;
 }
 
@@ -1623,9 +1683,8 @@ static bool OXTDeployToMacOSXMain(const OXTDeployParameters& p_params, bool p_bi
 
 	// Read in the header and load command list
     mach_header t_header;
-	load_command **t_commands;
+	OXTDeployLoadCommands t_commands;
 	uint32_t t_command_count;
-	t_commands = NULL;
 	if (t_success)
 	{
 		t_success = OXTDeployToMacOSXReadHeader(p_big_endian, p_engine, p_engine_offset, t_header, t_commands);
@@ -1633,14 +1692,14 @@ static bool OXTDeployToMacOSXMain(const OXTDeployParameters& p_params, bool p_bi
 	}
 
 	if (t_success && p_validate_header_callback != nil)
-		t_success = p_validate_header_callback(p_params, t_header, t_commands);
+		t_success = p_validate_header_callback(p_params, t_header, t_commands . Ptr());
 
     if (t_success)
     {
         if ((t_header . cputype & CPU_ARCH_ABI64) == 0)
-            t_success = OXTDeployToMacOSXMainBody<mach_32bit>(p_params, p_big_endian, p_engine, p_engine_offset, t_engine_size, x_offset, p_output, t_header, t_commands, t_command_count);
+            t_success = OXTDeployToMacOSXMainBody<mach_32bit>(p_params, p_big_endian, p_engine, p_engine_offset, t_engine_size, x_offset, p_output, t_header, t_commands . Ptr(), t_command_count);
         else
-            t_success = OXTDeployToMacOSXMainBody<mach_64bit>(p_params, p_big_endian, p_engine, p_engine_offset, t_engine_size, x_offset, p_output, t_header, t_commands, t_command_count);
+            t_success = OXTDeployToMacOSXMainBody<mach_64bit>(p_params, p_big_endian, p_engine, p_engine_offset, t_engine_size, x_offset, p_output, t_header, t_commands . Ptr(), t_command_count);
     }
     
     return t_success;
@@ -1692,6 +1751,10 @@ static bool OXTDeployToMacOSXFat(const OXTDeployParameters& p_params, bool p_emb
             // Ensure the header has the appropriate byte order
             if (t_success)
                 swap_fat_arch(true, t_fat_arch);
+            
+            // (It says which power of two it starts at a multiple of)
+            if (t_success && t_fat_arch . align > 31)
+                t_success = OXTDeployThrow(kOXTDeployErrorMacOSXBadHeader);
             
             // Is this slice for an architecture we want to keep?
             bool t_want_slice = true;
@@ -1765,6 +1828,27 @@ static bool OXTDeployToMacOSXFat(const OXTDeployParameters& p_params, bool p_emb
 	return t_success;
 }
 
+// Whether a program needs the library whose file starts with this
+static bool OXTDeployNeedsLibrary(const mach_header& p_header, load_command **p_commands, const char *p_library)
+{
+	uint32_t t_length;
+	t_length = OXTCStringLength(p_library);
+	for(uint32_t i = 0; i < p_header . ncmds; i++)
+		if (p_commands[i] -> cmd == LC_LOAD_DYLIB)
+		{
+			dylib_command *t_command;
+			t_command = (dylib_command *)p_commands[i];
+
+			uint32_t t_at;
+			t_at = t_command -> dylib . name . offset;
+			if (t_at <= t_command -> cmdsize && t_length <= t_command -> cmdsize - t_at &&
+				OXTMemoryEqual((const char *)t_command + t_at, p_library, t_length))
+				return true;
+		}
+
+	return false;
+}
+
 // This method verifies that the given engine is for Mac. It checks the CPU is
 // is either PPC or x86, and that the executable loads Cocoa.
 static bool OXTDeployValidateMacEngine(const OXTDeployParameters& p_params, mach_header& p_header, load_command **p_commands)
@@ -1777,21 +1861,7 @@ static bool OXTDeployValidateMacEngine(const OXTDeployParameters& p_params, mach
 		return OXTDeployThrow(kOXTDeployErrorMacOSXBadCpuType);
 
 	// Check that Cocoa is one of the libraries linked to
-	bool t_found_cocoa;
-	t_found_cocoa = false;
-	for(uint32_t i = 0; i < p_header . ncmds; i++)
-		if (p_commands[i] -> cmd == LC_LOAD_DYLIB)
-		{
-			dylib_command *t_command;
-			t_command = (dylib_command *)p_commands[i];
-
-			const char *t_name;
-			t_name = (const char *)t_command + t_command -> dylib . name . offset;
-			if (OXTCStringBeginsWith(t_name, "/System/Library/Frameworks/Cocoa.framework"))
-				t_found_cocoa = true;
-		}
-
-	if (!t_found_cocoa)
+	if (!OXTDeployNeedsLibrary(p_header, p_commands, "/System/Library/Frameworks/Cocoa.framework"))
 		return OXTDeployThrow(kOXTDeployErrorMacOSXBadTarget);
 
 	return true;
@@ -1807,24 +1877,24 @@ Exec_stat OXTDeployToMacOSX(const OXTDeployParameters& p_params)
 
 	// MW-2013-06-13: First check that we either have 'engine' or (ppc and/or x86).
 	if (t_success &&
-		(!OXTStringIsEmpty(p_params . engine) && (!OXTStringIsEmpty(p_params . engine_ppc) || !OXTStringIsEmpty(p_params . engine_x86))))
+		(!OXTStringIsEmpty(*p_params . engine) && (!OXTStringIsEmpty(*p_params . engine_ppc) || !OXTStringIsEmpty(*p_params . engine_x86))))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
 	
 	// MW-2013-06-13: Next check that we have at least one engine.
 	if (t_success &&
-		(OXTStringIsEmpty(p_params . engine) && OXTStringIsEmpty(p_params . engine_ppc) && OXTStringIsEmpty(p_params . engine_x86)))
+		(OXTStringIsEmpty(*p_params . engine) && OXTStringIsEmpty(*p_params . engine_ppc) && OXTStringIsEmpty(*p_params . engine_x86)))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
 	
 	// Now open the files.
 	OXTDeployFileRef t_engine, t_engine_ppc, t_engine_x86, t_output;
 	t_engine = t_engine_ppc = t_engine_x86 = t_output = NULL;
     if (t_success &&
-		((!OXTStringIsEmpty(p_params . engine) && !OXTDeployFileOpen(p_params . engine, kOXTOpenFileModeRead, t_engine)) ||
-		 (!OXTStringIsEmpty(p_params . engine_ppc) && !OXTDeployFileOpen(p_params . engine_ppc, kOXTOpenFileModeRead, t_engine_ppc)) ||
-		 (!OXTStringIsEmpty(p_params . engine_x86) && !OXTDeployFileOpen(p_params . engine_x86, kOXTOpenFileModeRead, t_engine_x86))))
+		((!OXTStringIsEmpty(*p_params . engine) && !OXTDeployFileOpen(*p_params . engine, kOXTOpenFileModeRead, t_engine)) ||
+		 (!OXTStringIsEmpty(*p_params . engine_ppc) && !OXTDeployFileOpen(*p_params . engine_ppc, kOXTOpenFileModeRead, t_engine_ppc)) ||
+		 (!OXTStringIsEmpty(*p_params . engine_x86) && !OXTDeployFileOpen(*p_params . engine_x86, kOXTOpenFileModeRead, t_engine_x86))))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
 	
-	if (t_success && !OXTDeployFileOpen(p_params . output, kOXTOpenFileModeCreate, t_output))
+	if (t_success && !OXTDeployFileOpen(*p_params . output, kOXTOpenFileModeCreate, t_output))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoOutput);
 
 	// MW-2013-06-13:  If we have a single engine, process that in the appropriate
@@ -1901,19 +1971,8 @@ Exec_stat OXTDeployToMacOSX(const OXTDeployParameters& p_params)
 	OXTDeployFileClose(t_engine_x86);
 	OXTDeployFileClose(t_engine_ppc);
 	
-	// OK-2010-02-22: [[Bug 8624]] - Standalones not being made executable if they contain accented chars in path.
-	OXTStringRef t_path;
-	t_path = p_params.output;
-	
-	// If on Mac OS X or Linux, make the file executable
-#if defined(_MACOSX) || defined(_LINUX)
 	if (t_success)
-    {
-        OXTAutoStringRefAsUTF8String t_utf8_path;
-        /* UNCHECKED */ t_utf8_path . Lock(t_path);
-		chmod(*t_utf8_path, 0755);
-    }
-#endif
+		t_success = OXTDeployFileMakeExecutable(*p_params . output);
 
 	return t_success ? ES_NORMAL : ES_ERROR;
 }
@@ -1928,21 +1987,7 @@ static bool OXTDeployValidateIOSEngine(const OXTDeployParameters& p_params, mach
 		return OXTDeployThrow(kOXTDeployErrorMacOSXBadCpuType);
 
 	// Check that UIKit is one of the libraries linked to
-	bool t_found_uikit;
-	t_found_uikit = false;
-	for(uint32_t i = 0; i < p_header . ncmds; i++)
-		if (p_commands[i] -> cmd == LC_LOAD_DYLIB)
-		{
-			dylib_command *t_command;
-			t_command = (dylib_command *)p_commands[i];
-
-			const char *t_name;
-			t_name = (const char *)t_command + t_command -> dylib . name . offset;
-			if (OXTCStringBeginsWith(t_name, "/System/Library/Frameworks/UIKit.framework"))
-				t_found_uikit = true;
-		}
-
-	if (!t_found_uikit)
+	if (!OXTDeployNeedsLibrary(p_header, p_commands, "/System/Library/Frameworks/UIKit.framework"))
 		return OXTDeployThrow(kOXTDeployErrorMacOSXBadTarget);
 
 	return true;
@@ -1960,11 +2005,11 @@ Exec_stat OXTDeployToIOS(const OXTDeployParameters& p_params, bool p_embedded)
 	OXTDeployFileRef t_engine, t_output;
 	t_engine = t_output = NULL;
 	if (t_success &&
-		((OXTStringIsEmpty(p_params . engine)) || !OXTDeployFileOpen(p_params . engine, kOXTOpenFileModeRead, t_engine)))
+		((OXTStringIsEmpty(*p_params . engine)) || !OXTDeployFileOpen(*p_params . engine, kOXTOpenFileModeRead, t_engine)))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
 	
 	// Make sure we can open the output file.
-	if (t_success && !OXTDeployFileOpen(p_params . output, kOXTOpenFileModeCreate, t_output))
+	if (t_success && !OXTDeployFileOpen(*p_params . output, kOXTOpenFileModeCreate, t_output))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoOutput);
 	
 	// Generate the binary.
@@ -1974,19 +2019,8 @@ Exec_stat OXTDeployToIOS(const OXTDeployParameters& p_params, bool p_embedded)
 	OXTDeployFileClose(t_output);
 	OXTDeployFileClose(t_engine);
 	
-	// OK-2010-02-22: [[Bug 8624]] - Standalones not being made executable if they contain accented chars in path.
-	OXTStringRef t_path;
-	t_path = p_params.output;
-	
-	// If on Mac OS X or Linux, make the file executable
-#if defined(_MACOSX) || defined(_LINUX)
 	if (t_success)
-    {
-		OXTAutoStringRefAsUTF8String t_utf8_path;
-        /* UNCHECKED */ t_utf8_path . Lock(t_path);
-		chmod(*t_utf8_path, 0755);
-    }
-#endif
+		t_success = OXTDeployFileMakeExecutable(*p_params . output);
 	
 	return t_success ? ES_NORMAL : ES_ERROR;
 }
@@ -2106,20 +2140,22 @@ struct OXTDeployDietContext
 	OXTDeployFileRef output;
 };
 
+// (Every one of these is kept, whatever the command says of it: each is a value, and that the
+// value can be false has never been looked at)
 static bool diet_include_arch(const OXTDeployDietParameters *p_params, uint32_t p_cputype)
 {
 	switch(p_cputype)
 	{
 	case CPU_TYPE_X86:
-		return p_params -> keep_x86;
+		return p_params -> keep_x86 . IsSet();
 	case CPU_TYPE_X86_64:
-		return p_params -> keep_x86_64;
+		return p_params -> keep_x86_64 . IsSet();
 	case CPU_TYPE_ARM:
-		return p_params -> keep_arm;
+		return p_params -> keep_arm . IsSet();
 	case CPU_TYPE_POWERPC:
-		return p_params -> keep_ppc;
+		return p_params -> keep_ppc . IsSet();
 	case CPU_TYPE_POWERPC64:
-		return p_params -> keep_ppc64;
+		return p_params -> keep_ppc64 . IsSet();
 	default:
 		break;
 	}
@@ -2140,7 +2176,7 @@ static bool diet_count_archs(void *p_context, OXTDeployFileRef p_exe, const fat_
 }
 
 // This method adds a new string to the given string table.
-static bool diet_add_symbol_string(const char *p_string, char*& x_table, uint32_t& x_size, int32_t& r_offset)
+static bool diet_add_symbol_string(const char *p_string, OXTAutoArray<char>& x_table, int32_t& r_offset)
 {
 	uint32_t t_length;
 	t_length = OXTCStringLength(p_string) + 1;
@@ -2148,10 +2184,10 @@ static bool diet_add_symbol_string(const char *p_string, char*& x_table, uint32_
 	int32_t t_offset;
 	t_offset = 0;
 	if (t_length > 1)
-		while(t_offset + t_length <= x_size)
+		while(t_offset + t_length <= x_table . Size())
 		{
 			uint32_t t_next_length;
-			t_next_length = OXTCStringLength(x_table + t_offset) + 1;
+			t_next_length = OXTCStringLength(x_table . Ptr() + t_offset) + 1;
 			
 			if (t_next_length < t_length)
 			{
@@ -2162,7 +2198,7 @@ static bool diet_add_symbol_string(const char *p_string, char*& x_table, uint32_
 			if (t_next_length > t_length)
 				t_offset += t_next_length - t_length;
 
-			if (OXTMemoryEqual(p_string, x_table + t_offset, t_length))
+			if (OXTMemoryEqual(p_string, x_table . Ptr() + t_offset, t_length))
 			{
 				r_offset = t_offset;
 				return true;
@@ -2171,13 +2207,23 @@ static bool diet_add_symbol_string(const char *p_string, char*& x_table, uint32_
 			t_offset += t_length;
 		}
 
-	if (!OXTMemoryReallocate(x_table, x_size + t_length, x_table))
+	t_offset = x_table . Size();
+	if (!x_table . Extend(t_offset + t_length))
 		return false;
 
-	OXTMemoryCopy(x_table + x_size, p_string, t_length);
-	r_offset = x_size;
-	x_size += t_length;
+	OXTMemoryCopy(x_table . Ptr() + t_offset, p_string, t_length);
+	r_offset = t_offset;
 
+	return true;
+}
+
+// What a symbol's place is without the ones that are left out. A place that the program has
+// no symbol at is none of a program that can be made smaller
+static bool diet_map_symbol(const OXTAutoArray<uint32_t>& p_map, uint32_t& x_index)
+{
+	if (x_index >= p_map . Size())
+		return OXTDeployThrow(kOXTDeployErrorCannotDiet);
+	x_index = p_map[x_index];
 	return true;
 }
 
@@ -2190,8 +2236,7 @@ static bool diet_strip_symbols(OXTDeployDietContext& context, bool p_big_endian,
 
 	// First read the Mach-O header.
 	mach_header t_header;
-	load_command **t_commands;
-	t_commands = NULL;
+	OXTDeployLoadCommands t_commands;
 	if (t_success)
 		t_success = OXTDeployToMacOSXReadHeader(p_big_endian, p_input, p_input_offset, t_header, t_commands);
 
@@ -2240,51 +2285,57 @@ static bool diet_strip_symbols(OXTDeployDietContext& context, bool p_big_endian,
 	// relevant command updated appropriately.
 	
 	// If the exe contains a toc, modtab or extref table, we don't currently
-	// know how to strip it.
+	// know how to strip it. (Nor do we one that has not got all three of these:
+	// a 64-bit one has another kind of segment.)
 	if (t_success &&
-		(t_dysymtab_command -> ntoc != 0 ||
+		(t_linkedit_segment == nil || t_symtab_command == nil || t_dysymtab_command == nil ||
+			t_dysymtab_command -> ntoc != 0 ||
 			t_dysymtab_command -> nmodtab != 0 ||
 			t_dysymtab_command -> nextrefsyms != 0))
 		t_success = OXTDeployThrow(kOXTDeployErrorCannotDiet);
 
+	// (Both of its tables are in the file)
+	uint32_t t_file_size;
+	t_file_size = 0;
+	if (t_success && !OXTDeployFileMeasure(p_input, t_file_size))
+		t_success = OXTDeployThrow(kOXTDeployErrorBadFile);
+	if (t_success && (t_symtab_command -> nsyms > t_file_size / sizeof(nlist) || t_symtab_command -> strsize >= t_file_size))
+		t_success = OXTDeployThrow(kOXTDeployErrorBadRead);
+
 	// So next we load the symbol table - this is a list of 'nlist' structures. The
 	// table starts at the offset symoff (relative to input offset).
-	nlist *t_symbols;
-	t_symbols = nil;
+	OXTAutoArray<nlist> t_symbols;
 	if (t_success)
-		t_success = OXTMemoryNewArray(t_symtab_command -> nsyms, t_symbols);
+		t_success = t_symbols . New(t_symtab_command -> nsyms);
 	if (t_success)
-		t_success = OXTDeployFileReadAt(p_input, t_symbols, sizeof(nlist) * t_symtab_command -> nsyms, p_input_offset + t_symtab_command -> symoff);
+		t_success = OXTDeployFileReadAt(p_input, t_symbols . Ptr(), sizeof(nlist) * t_symtab_command -> nsyms, p_input_offset + t_symtab_command -> symoff);
 	if (t_success)
 		for(uint32_t i = 0; i < t_symtab_command -> nsyms; i++)
 			swap_nlist(p_big_endian, t_symbols[i]);
 
-	// Now load the string table.
-	char *t_strings;
-	t_strings = nil;
+	// Now load the string table. (There is always a zero after it)
+	OXTAutoArray<char> t_strings;
 	if (t_success)
 		t_success =
-			OXTMemoryNewArray(t_symtab_command -> strsize, t_strings) &&
-			OXTDeployFileReadAt(p_input, t_strings, t_symtab_command -> strsize, p_input_offset + t_symtab_command -> stroff);
+			t_strings . New(t_symtab_command -> strsize + 1) &&
+			OXTDeployFileReadAt(p_input, t_strings . Ptr(), t_symtab_command -> strsize, p_input_offset + t_symtab_command -> stroff);
 	
-	// The symbol map, is used to map old symbol indices to new ones.
-	uint32_t *t_symbol_map;
-	t_symbol_map = nil;
+	// The symbol map, is used to map old symbol indices to new ones. (Its last
+	// is for what starts after the last symbol, as none are undefined)
+	OXTAutoArray<uint32_t> t_symbol_map;
 	if (t_success)
-		t_success = OXTMemoryNewArray(t_symtab_command -> nsyms, t_symbol_map);
+		t_success = t_symbol_map . New(t_symtab_command -> nsyms + 1);
 	
 	// Now loop through the symbol table, removing any N_STAB entries. This is
 	// equivalent to doing 'strip -S'.
-	char *t_new_strings;
-	uint32_t t_new_symbol_count, t_new_strings_size;
+	OXTAutoArray<char> t_new_strings;
+	uint32_t t_new_symbol_count;
 	t_new_symbol_count = 0;
-	t_new_strings_size = 0;
-	t_new_strings = nil;
 	if (t_success)
 	{
 		int32_t t_offset;
 		for(uint32_t i = 0; i < 4 && t_success; i++)
-			t_success = diet_add_symbol_string("", t_new_strings, t_new_strings_size, t_offset);
+			t_success = diet_add_symbol_string("", t_new_strings, t_offset);
 		
 		for(uint32_t i = 0; i < t_symtab_command -> nsyms && t_success; i++)
 			if ((t_symbols[i] . n_type & N_STAB) == 0)
@@ -2293,13 +2344,18 @@ static bool diet_strip_symbols(OXTDeployDietContext& context, bool p_big_endian,
 				t_sym = t_symbols[i];
 
 				t_symbols[t_new_symbol_count] = t_sym;
-				t_success = diet_add_symbol_string(t_strings + t_sym . n_strx, t_new_strings, t_new_strings_size, t_symbols[t_new_symbol_count] . n_strx);
+				if ((uint32_t)t_sym . n_strx > t_symtab_command -> strsize)
+					t_success = OXTDeployThrow(kOXTDeployErrorCannotDiet);
+				else
+					t_success = diet_add_symbol_string(t_strings . Ptr() + t_sym . n_strx, t_new_strings, t_symbols[t_new_symbol_count] . n_strx);
 
 				t_symbol_map[i] = t_new_symbol_count++;
 			}
 		
+		t_symbol_map[t_symtab_command -> nsyms] = t_new_symbol_count;
+
 		if (t_success)
-			t_success = diet_add_symbol_string("", t_new_strings, t_new_strings_size, t_offset);
+			t_success = diet_add_symbol_string("", t_new_strings, t_offset);
 	}
 
 	// We now need to rebuild the output file:
@@ -2337,7 +2393,7 @@ static bool diet_strip_symbols(OXTDeployDietContext& context, bool p_big_endian,
 			swap_nlist(p_big_endian, t_symbols[i]);
 
 		// Append the symtab
-		t_success = OXTDeployFileWriteAt(context . output, t_symbols, sizeof(nlist) * t_new_symbol_count, t_offset);
+		t_success = OXTDeployFileWriteAt(context . output, t_symbols . Ptr(), sizeof(nlist) * t_new_symbol_count, t_offset);
 
 		t_symtab_command -> symoff = t_offset;
 		t_offset += sizeof(nlist) * t_new_symbol_count;
@@ -2356,10 +2412,16 @@ static bool diet_strip_symbols(OXTDeployDietContext& context, bool p_big_endian,
 			if (t_success)
 			{
 				swap_relocation_info(p_big_endian, t_info);
+				uint32_t t_symbol;
+				t_symbol = t_info . r_symbolnum;
 				if (t_info . r_extern)
-					t_info . r_symbolnum = t_symbol_map[t_info . r_symbolnum];
+				{
+					t_success = diet_map_symbol(t_symbol_map, t_symbol);
+					t_info . r_symbolnum = t_symbol;
+				}
 				swap_relocation_info(p_big_endian, t_info);
-				t_success = OXTDeployFileWriteAt(context . output, &t_info, sizeof(relocation_info), t_offset);
+				if (t_success)
+					t_success = OXTDeployFileWriteAt(context . output, &t_info, sizeof(relocation_info), t_offset);
 				t_offset += sizeof(relocation_info);
 			}
 		}
@@ -2381,9 +2443,10 @@ static bool diet_strip_symbols(OXTDeployDietContext& context, bool p_big_endian,
 			{
 				swap_uint32(p_big_endian, t_indsym);
 				if (t_indsym != INDIRECT_SYMBOL_LOCAL && t_indsym != (INDIRECT_SYMBOL_LOCAL | INDIRECT_SYMBOL_ABS))
-					t_indsym = t_symbol_map[t_indsym];
+					t_success = diet_map_symbol(t_symbol_map, t_indsym);
 				swap_uint32(p_big_endian, t_indsym);
-				t_success = OXTDeployFileWriteAt(context . output, &t_indsym, sizeof(uint32_t), t_offset);
+				if (t_success)
+					t_success = OXTDeployFileWriteAt(context . output, &t_indsym, sizeof(uint32_t), t_offset);
 				t_offset += sizeof(uint32_t);
 			}
 		}
@@ -2394,21 +2457,22 @@ static bool diet_strip_symbols(OXTDeployDietContext& context, bool p_big_endian,
 	// The new strings table
 	if (t_success)
 	{
-		t_success = OXTDeployFileWriteAt(context . output, t_new_strings, t_new_strings_size, t_offset);
+		t_success = OXTDeployFileWriteAt(context . output, t_new_strings . Ptr(), t_new_strings . Size(), t_offset);
 
 		t_symtab_command -> stroff = t_offset;
-		t_offset += t_new_strings_size;
+		t_offset += t_new_strings . Size();
 	}
 
 	// Now write out the updated segment commands
 	if (t_success)
+		t_success =
+			diet_map_symbol(t_symbol_map, t_dysymtab_command -> ilocalsym) &&
+			diet_map_symbol(t_symbol_map, t_dysymtab_command -> iextdefsym) &&
+			diet_map_symbol(t_symbol_map, t_dysymtab_command -> iundefsym);
+	if (t_success)
 	{
 		t_symtab_command -> nsyms = t_new_symbol_count;
-		t_symtab_command -> strsize = t_new_strings_size;
-
-		t_dysymtab_command -> ilocalsym = t_symbol_map[t_dysymtab_command -> ilocalsym];
-		t_dysymtab_command -> iextdefsym = t_symbol_map[t_dysymtab_command -> iextdefsym];
-		t_dysymtab_command -> iundefsym = t_symbol_map[t_dysymtab_command -> iundefsym];
+		t_symtab_command -> strsize = t_new_strings . Size();
 
 		t_dysymtab_command -> nlocalsym = t_dysymtab_command -> iextdefsym - t_dysymtab_command -> ilocalsym;
 		t_dysymtab_command -> nextdefsym = t_dysymtab_command -> iundefsym - t_dysymtab_command -> iextdefsym;
@@ -2432,18 +2496,6 @@ static bool diet_strip_symbols(OXTDeployDietContext& context, bool p_big_endian,
 
 	if (t_success)
 		r_output_size = t_offset;
-
-	// Free the temporary data structures we needed.
-	OXTMemoryDeallocate(t_new_strings);
-	OXTMemoryDeleteArray(t_symbol_map);
-	OXTMemoryDeleteArray(t_strings);
-	OXTMemoryDeleteArray(t_symbols);
-	if (t_commands != NULL)
-	{
-		for(uint32_t i = 0; i < t_command_count; i++)
-			free(t_commands[i]);
-		OXTMemoryDeleteArray(t_commands);
-	}
 
 	return t_success;
 }
@@ -2497,10 +2549,10 @@ Exec_stat OXTDeployDietMacOSX(const OXTDeployDietParameters& p_params)
 	// First thing we do is open the files.
 	OXTDeployFileRef t_engine, t_output;
 	t_engine = t_output = NULL;
-	if (t_success && !OXTDeployFileOpen(p_params . input, kOXTOpenFileModeRead, t_engine))
+	if (t_success && !OXTDeployFileOpen(*p_params . input, kOXTOpenFileModeRead, t_engine))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
 	
-	if (t_success && !OXTDeployFileOpen(p_params . output, kOXTOpenFileModeWrite, t_output))
+	if (t_success && !OXTDeployFileOpen(*p_params . output, kOXTOpenFileModeWrite, t_output))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoOutput);
 
 	// Next we count the number of architectures that we will be including in
@@ -2567,7 +2619,7 @@ struct OXTDeployExtractContext
 	bool error;
 };
 
-template<typename T> static bool OXTDeployExtractArchCallbackBody(OXTDeployExtractContext *context, OXTDeployFileRef, const fat_arch& p_header, mach_header& t_header, load_command **t_commands, uint32_t t_command_count)
+template<typename T> static bool OXTDeployExtractArchCallbackBody(OXTDeployExtractContext *context, OXTDeployFileRef, const fat_arch& p_header, mach_header& t_header, load_command **t_commands)
 {
 	typename T::section *t_section;
 	t_section = nil;
@@ -2603,13 +2655,6 @@ template<typename T> static bool OXTDeployExtractArchCallbackBody(OXTDeployExtra
 		context -> size = t_section -> size;
 	}
     
-	if (t_commands != NULL)
-	{
-		for(uint32_t i = 0; i < t_command_count; i++)
-			free(t_commands[i]);
-		OXTMemoryDeleteArray(t_commands);
-	}
-	
 	return context -> offset == 0;
 }
 
@@ -2620,21 +2665,17 @@ static bool OXTDeployExtractArchCallback(void *p_context, OXTDeployFileRef p_exe
 	
 	// First read the Mach-O header.
 	mach_header t_header;
-	load_command **t_commands;
-	t_commands = NULL;
+	OXTDeployLoadCommands t_commands;
 	if (!OXTDeployToMacOSXReadHeader(false, p_exe, p_header . offset, t_header, t_commands))
 	{
 		context -> error = true;
 		return false;
 	}
 	
-	uint32_t t_command_count;
-	t_command_count = t_header . ncmds;
-	
     if ((t_header . cputype & CPU_ARCH_ABI64) == 0)
-        return OXTDeployExtractArchCallbackBody<mach_32bit>(context, p_exe, p_header, t_header, t_commands, t_command_count);
+        return OXTDeployExtractArchCallbackBody<mach_32bit>(context, p_exe, p_header, t_header, t_commands . Ptr());
     
-    return OXTDeployExtractArchCallbackBody<mach_64bit>(context, p_exe, p_header, t_header, t_commands, t_command_count);
+    return OXTDeployExtractArchCallbackBody<mach_64bit>(context, p_exe, p_header, t_header, t_commands . Ptr());
 }
 
 // This method extracts a segment from a Mach-O file - if the file is a fat
@@ -2670,23 +2711,20 @@ Exec_stat OXTDeployExtractMacOSX(OXTStringRef p_filename, OXTStringRef p_segment
 			t_success = t_context . offset != 0 && !t_context . error;
 	}
 	
-	void *t_data;
-	t_data = nil;
+	OXTAutoMallocPointer<void> t_data;
 	if (t_success)
-		t_success = OXTMemoryAllocate(t_context . size, t_data);
+		t_success = OXTMemoryAllocate(t_context . size, &t_data);
 	
 	if (t_success)
-		t_success = OXTDeployFileReadAt(t_input, t_data, t_context . size, t_context . offset);
+		t_success = OXTDeployFileReadAt(t_input, *t_data, t_context . size, t_context . offset);
 	
 	OXTDeployFileClose(t_input);
 	
 	if (t_success)
 	{
-		r_data = t_data;
+		r_data = t_data . Release();
 		r_data_size = t_context . size;
 	}
-	else
-		OXTMemoryDeallocate(t_data);
 
 	return t_success ? ES_NORMAL : ES_ERROR;
 }

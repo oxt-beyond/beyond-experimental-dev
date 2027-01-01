@@ -20,6 +20,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <algorithm>
 #include <string>
+#include <thread>
 
 #include "newobj.h"
 #include "nomemory.h"
@@ -141,6 +142,22 @@ TEST_F(no_memory, the_script_is_told_what_was_left_out)
 	m_syntax.beep = []() { OXTOrTellScript(true); };
 	EXPECT_EQ(run("beep\nreturn \"went on\""), "went on");
 }
+
+#ifndef __EMSCRIPTEN__
+// A browser's page or a player can miss something in a thread of the system's
+TEST_F(no_memory, another_thread_can_tell_the_script)
+{
+	m_syntax.beep = []() { std::thread(OXTNoMemoryTellScriptFromThread).join(); };
+	EXPECT_EQ(number_of(run("beep\nreturn \"went on\"")), kNoMemory);
+	EXPECT_EQ(m_syntax.beeps, 1);
+	EXPECT_FALSE(OXTErrorIsPending());
+	EXPECT_FALSE(OXTMemoryHasFailed());
+
+	// once
+	m_syntax.beep = []() {};
+	EXPECT_EQ(run("beep\nreturn \"went on\""), "went on");
+}
+#endif
 
 TEST_F(no_memory, what_nobody_looks_at_is_no_error)
 {

@@ -24,6 +24,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <pwd.h>
 #include <CoreServices/CoreServices.h>
 
+#include <revolution/owned.h>
 #include <revolution/support.h>
 
 char *string_to_utf8(const char *p_string)
@@ -47,11 +48,12 @@ char *string_to_utf8(const char *p_string)
 		
 		// (Three bytes are the most that a character becomes: a dash, or a quotation mark)
 		t_result = (char *)malloc(t_string_length * 3 + 1);
+		if (t_result == NULL)
+			return NULL;
 		
 		ByteCount t_utf8_length = 0, t_processed = 0;
 		ConvertFromTextToUnicode(s_text_to_unicode_info, t_string_length, p_string, kUnicodeLooseMappingsMask, 0, NULL, NULL, NULL, t_string_length * 3, &t_processed, &t_utf8_length, (UniChar *)t_result);
 		t_result[t_utf8_length] = '\0';
-		t_result = (char *)realloc(t_result, t_utf8_length + 1);
 	}
 	else
 		t_result = strdup(p_string);
@@ -78,11 +80,12 @@ char *string_from_utf8(const char *p_utf8_string)
 		t_utf8_length = strlen(p_utf8_string);
 		
 		t_result = (char *)malloc(t_utf8_length + 1);
+		if (t_result == NULL)
+			return NULL;
 		
 		ByteCount t_string_length, t_processed;
 		ConvertFromUnicodeToText(s_unicode_to_text_info, t_utf8_length, (UniChar *)p_utf8_string, kUnicodeUseFallbacksMask | kUnicodeLooseMappingsMask, 0, NULL, 0, NULL, t_utf8_length, &t_processed, &t_string_length, t_result);
 		t_result[t_string_length] = '\0';
-		t_result = (char *)realloc(t_result, t_string_length + 1);
 	}
 	else
 		t_result = strdup(p_utf8_string);
@@ -102,6 +105,8 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length, int 
 	UniChar *s = (UniChar *)p_utf16_string;
 	int len = p_length * 2;
 	char *d = (char *)malloc(p_length);
+	if (d == NULL)
+		return NULL;
 	int destlen = 0;
     
     // Use separate pointer to d string so that we can return the original d
@@ -136,17 +141,6 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length, int 
 	return d;
 }
 
-static char *strclone(const char *one)
-{
-	char *two = NULL;
-	if (one != NULL)
-	{
-		two = (char *)malloc(strlen(one) + 1);
-		strcpy(two, one);
-	}
-	return two;
-}
-
 char *os_path_to_native(const char *p_path)
 {
 	return string_to_utf8(p_path);
@@ -166,91 +160,103 @@ char *os_path_from_native(const char *p_native_path)
 static char *get_current_directory(void)
 {
 	char namebuf[PATH_MAX + 2];
-	char *dptr = (char *)malloc(PATH_MAX + 2);
 	namebuf[0] = '\0';
 	getcwd(namebuf, PATH_MAX);
-	char *t_utf8_dpath;
-	t_utf8_dpath = string_from_utf8(namebuf);
-	strcpy(dptr, t_utf8_dpath);
-	free(t_utf8_dpath);
+	ExternalOwned<char> t_name(string_from_utf8(namebuf));
+	// (os_path_resolve adds to it)
+	char *dptr = (char *)malloc(PATH_MAX + 2);
+	if (!t_name || dptr == NULL)
+	{
+		free(dptr);
+		return NULL;
+	}
+	strcpy(dptr, t_name.get());
 	return dptr;
 }
 
-char *os_path_resolve(const char *p_native_path)
+// How many links os_path_resolve follows one after the other: as many as the
+//   system does. Links that lead back to themselves have no end.
+enum { kMaxLinks = 40 };
+
+static char *resolve_path(const char *p_native_path, int p_links)
 {
 	if (p_native_path == NULL)
 		return get_current_directory();
 
-	char *tildepath;
+	ExternalOwned<char> t_path;
 	if (p_native_path[0] == '~')
 	{
-		char *tpath = strclone(p_native_path);
-		char *tptr = strchr(tpath, '/');
+		ExternalOwned<char> t_user(strdup(p_native_path));
+		if (!t_user)
+			return NULL;
+		char *tptr = strchr(t_user.get(), '/');
 		if (tptr == NULL)
 		{
-			tpath[0] = '\0';
-			tptr = tpath;
+			t_user.get()[0] = '\0';
+			tptr = t_user.get();
 		}
 		else
 			*tptr++ = '\0';
 
 		struct passwd *pw;
-		if (*(tpath + 1) == '\0')
+		if (*(t_user.get() + 1) == '\0')
 			pw = getpwuid(getuid());
 		else
-			pw = getpwnam(tpath + 1);
+			pw = getpwnam(t_user.get() + 1);
 		if (pw == NULL)
 			return NULL;
-		tildepath = (char *)malloc(strlen(pw->pw_dir) + strlen(tptr) + 2);
-		strcpy(tildepath, pw->pw_dir);
+		t_path.reset((char *)malloc(strlen(pw->pw_dir) + strlen(tptr) + 2));
+		if (!t_path)
+			return NULL;
+		strcpy(t_path.get(), pw->pw_dir);
 		if (*tptr)
 		{
-			strcat(tildepath, "/");
-			strcat(tildepath, tptr);
+			strcat(t_path.get(), "/");
+			strcat(t_path.get(), tptr);
 		}
-		free(tpath);
 	}
 	else
-		tildepath = strclone(p_native_path);
+		t_path.reset(strdup(p_native_path));
+	if (!t_path)
+		return NULL;
 		
-	if (tildepath[0] != '/')
+	if (t_path.get()[0] != '/')
 	{
-		char *cstr = get_current_directory();
-		if (strlen(cstr) + strlen(tildepath) + 2 < PATH_MAX)
+		ExternalOwned<char> t_folder(get_current_directory());
+		if (!t_folder)
+			return NULL;
+		if (strlen(t_folder.get()) + strlen(t_path.get()) + 2 < PATH_MAX)
 		{
-			strcat(cstr, "/");
-			strcat(cstr, tildepath);
+			strcat(t_folder.get(), "/");
+			strcat(t_folder.get(), t_path.get());
 		}
-		free(tildepath);
-		tildepath = cstr;
+		t_path = std::move(t_folder);
 	}
 	struct stat buf;
-	if (lstat(tildepath, &buf) != 0 || !S_ISLNK(buf.st_mode))
-		return tildepath;
+	if (p_links >= kMaxLinks || lstat(t_path.get(), &buf) != 0 || !S_ISLNK(buf.st_mode))
+		return t_path.release();
 	int4 size;
-	char *newname = (char *)malloc(PATH_MAX + 2);
-	if ((size = readlink(tildepath, newname, PATH_MAX)) < 0)
-	{
-		free(tildepath);
-		free(newname);
+	ExternalOwned<char> t_target((char *)malloc(PATH_MAX + 2));
+	if (!t_target || (size = readlink(t_path.get(), t_target.get(), PATH_MAX)) < 0)
 		return NULL;
-	}
-	// OXT-Beyond: malloc made it, so free (not delete) frees it.
-	free(tildepath);
-	newname[size] = '\0';
-	if (newname[0] != '/')
-	{
-		char *fullpath = (char *)malloc(strlen(p_native_path) + strlen(newname) + 2);
-		strcpy(fullpath, p_native_path);
-		char *sptr = strrchr(fullpath, '/');
-		if (sptr == NULL)
-			sptr = fullpath;
-		else
-			sptr++;
-		strcpy(sptr, newname);
-		free(newname);
-		newname = os_path_resolve(fullpath);
-		free(fullpath);
-	}
-	return newname;
+	t_target.get()[size] = '\0';
+	if (t_target.get()[0] == '/')
+		return t_target.release();
+
+	ExternalOwned<char> t_full_path((char *)malloc(strlen(p_native_path) + strlen(t_target.get()) + 2));
+	if (!t_full_path)
+		return NULL;
+	strcpy(t_full_path.get(), p_native_path);
+	char *sptr = strrchr(t_full_path.get(), '/');
+	if (sptr == NULL)
+		sptr = t_full_path.get();
+	else
+		sptr++;
+	strcpy(sptr, t_target.get());
+	return resolve_path(t_full_path.get(), p_links + 1);
+}
+
+char *os_path_resolve(const char *p_native_path)
+{
+	return resolve_path(p_native_path, 0);
 }
