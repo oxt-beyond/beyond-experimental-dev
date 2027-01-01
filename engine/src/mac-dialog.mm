@@ -555,7 +555,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	}
 	
 	// Check the various HFS codes to see if they match any of the typesin the filter
-	if (!t_should_show && m_filters->filetypes_count > 0)
+	if (!t_should_show && m_filter->filetypes_count > 0)
 	{
 		// For regular files, extract any type and creator codes - these are four character codes e.g. REVO
 		char t_type[5];
