@@ -415,6 +415,9 @@ void OXTUIDC::setmouse(int2 x, int2 y)
 void OXTUIDC::platform_setmouse(int2 x, int2 y)
 { }
 
+void OXTUIDC::setscriptpress(bool p_presses)
+{ }
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // IM-2014-01-24: [[ HiDPI ]] Change to use logical coordinates - device coordinate conversion no longer needed

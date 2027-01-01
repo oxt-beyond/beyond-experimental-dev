@@ -36,7 +36,7 @@ constant kFront = "Menu messages front"
 
 global gMenuMessages
 
-local sTypingRate
+local sTypingRate, sMouse, sMouseRests
 
 on TestSetup
    TestSkipIfNot "ui"
@@ -45,12 +45,15 @@ on TestSetup
    put empty into gMenuMessages
    put the typingRate into sTypingRate
    set the typingRate to 0
+   put empty into sMouse
+   put false into sMouseRests
    _MakeFront
 end TestSetup
 
 on TestTeardown
    local tName
    if sTypingRate is not empty then set the typingRate to sTypingRate
+   if sMouse is not empty then set the screenMouseLoc to sMouse
    if the menuObject is not empty then type numToChar(27)
    lock messages
    if there is a stack kFront then remove script of button "Front" of stack kFront from front
@@ -205,6 +208,13 @@ private command _TestCases pMenus
          next repeat
       end if
       _Make tMenu
+      if sMouseRests then
+         -- (on the second item, when the menu is there)
+         if sMouse is empty then put the screenMouseLoc into sMouse
+         if tMenu begins with "popup" then set the screenMouseLoc to globalLoc("90,70")
+         else set the screenMouseLoc to globalLoc("50,90")
+         wait 50 milliseconds with messages
+      end if
       put empty into gMenuMessages
       click at 60,40
       TestAssertIs tMenu & "," && tWhat & ": it opens", _Logged(), tOpened
@@ -240,6 +250,15 @@ on TestMessagesOfAStackThatIsTheMenu
    TestSkipIf "platform", "android,iphone"
    _TestCases "pulldown stack" & return & "popup stack"
 end TestMessagesOfAStackThatIsTheMenu
+
+-- The mouse itself is somewhere while a script clicks: here it rests where the menu opens. What the script
+-- clicks and types is the same then. (On Windows the menu closed at once, or its item was chosen: Windows
+-- says where the mouse is when a window opens under it.)
+on TestTheMouseRestsWhereTheMenuOpens
+   TestSkipIf "platform", "android,iphone"
+   put true into sMouseRests
+   _TestCases "popup text" & return & "pulldown stack" & return & "popup stack"
+end TestTheMouseRestsWhereTheMenuOpens
 
 on TestMessagesOfAStackThatACommandOpens
    _TestCases "by popup stack" & return & "by pulldown stack" & return & "by option stack"
