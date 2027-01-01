@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stack.h"
 #include "dispatch.h"
 #include "exec.h"
+#include "param.h"
 #include "lockmessages.h"
 
 #include "em-font.h"
