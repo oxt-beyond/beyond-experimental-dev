@@ -295,6 +295,7 @@ class TheEngine(unittest.TestCase):
         self.behind = c_function(self.source, 'OXTObject::getbehindcolor')
         self.inside = c_function(self.source, 'OXTObjectGetInside')
         self.fore = c_function(self.source, 'OXTObject::getforecolor')
+        self.theme = c_function(self.source, 'OXTObject::getthemecolor')
 
     def test_declared_on_the_object(self):
         header = read('engine', 'src', 'object.h')
@@ -457,16 +458,19 @@ class TheEngine(unittest.TestCase):
         # pattern it inherits are found before the theme's
         inherit = self.fore.index('return parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected, '
                                   'past_patterns);')
-        theme = self.fore.index('if (which == P_FORE_COLOR && !selected && !rev)\n'
-                                '                o -> getlegacywords(p_di, dc_type, c);')
+        theme = self.fore.index('if (o->getthemecolor(t_which, p_di, rev, dc_type, selected, c))\n        return True;')
         end = self.fore.index('if (di == DI_FORE && !rev && !selected)\n'
                               '\t\to -> getlegacywords(p_di, dc_type, c);\n\treturn True;\n}')
         self.assertLess(inherit, theme)
         self.assertLess(theme, end)
-        self.assertEqual(self.fore.count('getlegacywords('), 2)
+        self.assertEqual(self.fore.count('getlegacywords('), 1)
         # the theme's colour, as it is returned
-        self.assertIn('if (OXTPlatformGetControlThemePropColor(t_control_type, t_control_part, t_control_state, '
-                      't_theme_prop, c))\n        {\n            // OXT-Beyond', self.fore)
+        self.assertEqual(self.theme.count('getlegacywords('), 1)
+        found = self.theme.index('if (!OXTPlatformGetControlThemePropColor(t_control_type, t_control_part, t_control_state, '
+                                 't_theme_prop, r_color))\n        return false;\n')
+        words = self.theme.index('if (p_which == P_FORE_COLOR && !p_selected && !p_reversed)\n'
+                                 '        getlegacywords(p_di, p_type, r_color);\n    return true;\n}')
+        self.assertLess(found, words)
 
     def test_the_effective_foregroundColor_is_the_colour_drawn(self):
         source = read('engine', 'src', 'exec-interface-object.cpp')
