@@ -248,3 +248,25 @@ on TestBytesOfALineThatIsNotThere
    set the textStyle of byte 1 of item 3 of line 1 of field "field" to "bold"
    TestAssertIs "the items are added where they belong", the text of field "field", replaceText(tText, return, ",," & return)
 end TestBytesOfALineThatIsNotThere
+
+-- (Bytes go on behind the part that they are counted in. Behind the last line the first one came again,
+-- so that it got what was set for them, and a large number went round and round)
+on TestBytesBehindTheEndOfTheText
+   local tBytes, tBold, tText, tChar
+   __Make
+   put "one" & return & "two" & return & "end" into tText
+   set the itemDelimiter to ":"
+   repeat for each item tBytes in "4:9:3 to 4:3 to 9:-2 to 9:2 to 3000000:3000000 to 4000000"
+      set the text of field "field" to tText
+      do "set the textStyle of byte" && tBytes && "of line 3 of field" && quote & "field" & quote && "to" && quote & "bold" & quote
+      put empty into tBold
+      repeat with tChar = 1 to the number of chars of tText
+         if the textStyle of char tChar of field "field" is "bold" then put char tChar of tText after tBold
+      end repeat
+      TestAssertIs "bold of byte" && tBytes, tBold, char (word 1 of tBytes) to (word -1 of tBytes) of "end"
+
+      do "set the hidden of byte" && tBytes && "of line 3 of field" && quote & "field" & quote && "to true"
+      TestAssertIs "hidden of byte" && tBytes, (the hidden of line 1 of field "field") & (the hidden of line 2 of field "field") & (the hidden of line 3 of field "field"), "falsefalsetrue"
+      TestAssertIs "the text with byte" && tBytes, the text of field "field", tText
+   end repeat
+end TestBytesBehindTheEndOfTheText

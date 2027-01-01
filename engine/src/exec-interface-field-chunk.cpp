@@ -3742,6 +3742,15 @@ void OXTExecResolveCharsOfObject(OXTExecContext& ctxt, OXTObject *p_object, uint
             static_cast<OXTField *>(p_object) -> settextindex(p_part, p_mark . added, p_mark . added, *t_forced_delimiters, false);
         }
     }
+
+    // OXT-Beyond: bytes can go on behind the end of the text ("byte 3 to 9 of line 2"). The first
+    //   paragraph comes after the last one there, and got what was set for them
+    if (p_object -> gettype() == CT_FIELD && p_mark . text != nil && OXTValueGetTypeCode(p_mark . text) == kOXTValueTypeCodeString)
+    {
+        int32_t t_end = OXTStringGetLength((OXTStringRef)p_mark . text);
+        r_start = OXTMin(r_start, t_end);
+        r_finish = OXTMin(r_finish, t_end);
+    }
     
     /*
     findex_t t_start = x_start;
