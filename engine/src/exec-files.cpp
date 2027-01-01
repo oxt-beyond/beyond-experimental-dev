@@ -2404,7 +2404,8 @@ void OXTFilesExecReadFromFileOrDriverUntil(OXTExecContext& ctxt, bool p_driver, 
 	
     OXTValueRef t_output;
     t_output = nil;
-	if (OXTStringGetLength(p_sentinel) == 1 && OXTStringGetNativeCharAtIndex(p_sentinel, 0) == '\004')
+	// ("until not empty" has no text: OXTFilesExecReadUntil knows that form)
+	if (p_sentinel != nil && OXTStringGetLength(p_sentinel) == 1 && OXTStringGetNativeCharAtIndex(p_sentinel, 0) == '\004')
 	{
 		OXTAutoDataRef t_data;
         t_stat = IO_read_to_eof(t_stream, &t_data);

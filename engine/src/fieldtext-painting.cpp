@@ -367,8 +367,9 @@ void OXTField::adjustpixmapoffset(OXTContext *dc, uint2 index, int4 dy)
 	dc -> getfillstyle(t_current_style, t_current_pixmap, t_current_x, t_current_y);
 	
 	// IM-2014-05-13: [[ HiResPatterns ]] Update to use pattern geometry function
+	// (A drawing can have no width or no height: then there is nothing to offset)
 	uint32_t t_width, t_height;
-	if (!OXTPatternGetGeometry(t_current_pixmap, t_width, t_height))
+	if (!OXTPatternGetGeometry(t_current_pixmap, t_width, t_height) || t_width == 0 || t_height == 0)
 		return;
 
 	int4 t_offset_x, t_offset_y;
