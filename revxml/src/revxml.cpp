@@ -3227,6 +3227,37 @@ void XML_xsltFreeStylesheet(char *args[], int nargs, char **retstring, Bool *pas
 		*retstring = istrdup(xmlerrors[XMLERR_BADARGUMENTS]);
 }
 
+// What a stylesheet made of a document, as a text: empty when the transform failed
+//   or made nothing. A stylesheet can ask for UTF-16, whose zero bytes end a text
+//   after its first character, so it is written in UTF-8 then.
+static char *revxml_text_of_result(xmlDocPtr p_result, xsltStylesheetPtr p_stylesheet)
+{
+	xmlChar *t_text;
+	t_text = NULL;
+	int t_length;
+	t_length = 0;
+	if (p_result != NULL)
+		xsltSaveResultToString(&t_text, &t_length, p_result, p_stylesheet);
+
+	if (t_text != NULL && memchr(t_text, '\0', t_length) != NULL)
+	{
+		xmlFree(t_text);
+		t_text = NULL;
+		xmlChar t_utf8[] = "UTF-8";
+		xmlChar *t_encoding;
+		t_encoding = p_stylesheet->encoding;
+		p_stylesheet->encoding = t_utf8;
+		xsltSaveResultToString(&t_text, &t_length, p_result, p_stylesheet);
+		p_stylesheet->encoding = t_encoding;
+	}
+
+	char *t_copy;
+	t_copy = istrdup(t_text != NULL ? (char *)t_text : "");
+	if (t_text != NULL)
+		xmlFree(t_text);
+	return t_copy;
+}
+
 /**
  * XML_xsltApplyStylesheet
  * @pDocID : xml tree id (already parsed)
@@ -3247,9 +3278,6 @@ void XML_xsltApplyStylesheet(char *args[], int nargs, char **retstring, Bool *pa
 	xsltStylesheetPtr cur = NULL;
 	int nbparams = 0;
 	const char *params[16 + 1];
-	
-	xmlChar *doc_txt_ptr;
-	int doc_txt_len;
 
 	if (2 <= nargs)
 	{
@@ -3281,15 +3309,7 @@ void XML_xsltApplyStylesheet(char *args[], int nargs, char **retstring, Bool *pa
 					}
 					res = xsltApplyStylesheet(cur, xmlDoc, params);
 
-					doc_txt_ptr = NULL;
-					if (res != NULL)
-						xsltSaveResultToString(&doc_txt_ptr, &doc_txt_len, res, cur);
-
-					// libxslt leaves doc_txt_ptr NULL when the transform failed
-					//   or made nothing, and the text is the caller's to free.
-					*retstring = istrdup(doc_txt_ptr != NULL ? (char *)doc_txt_ptr : "");
-					if (doc_txt_ptr != NULL)
-						xmlFree(doc_txt_ptr);
+					*retstring = revxml_text_of_result(res, cur);
 
 					// free the xml document - we're done with it
 					xmlFreeDoc(res);
@@ -3327,9 +3347,6 @@ void XML_xsltApplyStylesheetFile(char *args[], int nargs, char **retstring, Bool
 	int nbparams = 0;
 	const char *params[16 + 1];
 
-	xmlChar *doc_txt_ptr;
-	int doc_txt_len;
-
 	if (2 <= nargs)
 	{
 		int docID = atoi(args[0]);
@@ -3360,15 +3377,7 @@ void XML_xsltApplyStylesheetFile(char *args[], int nargs, char **retstring, Bool
 					}
 					res = xsltApplyStylesheet(cur, xmlDoc, params);
 
-					doc_txt_ptr = NULL;
-					if (res != NULL)
-						xsltSaveResultToString(&doc_txt_ptr, &doc_txt_len, res, cur);
-
-					// libxslt leaves doc_txt_ptr NULL when the transform failed
-					//   or made nothing, and the text is the caller's to free.
-					*retstring = istrdup(doc_txt_ptr != NULL ? (char *)doc_txt_ptr : "");
-					if (doc_txt_ptr != NULL)
-						xmlFree(doc_txt_ptr);
+					*retstring = revxml_text_of_result(res, cur);
 
 					// free the xsltStylesheetPtr we just created
 					xsltFreeStylesheet(cur);

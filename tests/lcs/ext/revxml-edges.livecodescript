@@ -143,3 +143,43 @@ on TestAnXPathThatIsNone
    end repeat
    TestAssertIs "one that is", revXMLEvaluateXPath(tTree, "//b"), "/a/b" & return
 end TestAnXPathThatIsNone
+
+-- The text of a document in UTF-16, which can only come from a file, ended at its
+-- first zero byte: three bytes of it were left. So did what a stylesheet makes
+-- when it asks for UTF-16.
+on TestTextsInUTF16
+   local tXML, tEncoding, tPath, tTree, tStylesheet
+   put the tempName into tPath
+   repeat for each item tEncoding in "UTF-16LE,UTF-16BE"
+      put "<?xml version='1.0' encoding='UTF-16'?><a b='1'>text<c/></a>" into tXML
+      put textEncode(numToCodepoint(0xFEFF) & tXML, tEncoding) into url ("binfile:" & tPath)
+      put revXMLCreateTreeFromFile(tPath, false, true, false) into tTree
+      TestAssertIs "a document in" && tEncoding, revXMLNodeContents(tTree, "/a/c"), empty
+      TestAssertIs "its text", _WithoutDeclaration(revXMLText(tTree, , false)), "<a b=`1`>text<c/></a>"
+      TestAssert "its text says that it is in UTF-8", revXMLText(tTree, , false) contains "UTF-8"
+      TestAssertIs "the text of its node", revXMLText(tTree, "/a", false), \
+            replaceText("<a b=`1`>text<c/></a>", "`", quote)
+   end repeat
+   delete file tPath
+
+   repeat for each item tEncoding in "UTF-16,UTF-8"
+      put "<xsl:stylesheet version='1.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>" & \
+            "<xsl:output encoding='" & tEncoding & "'/>" & \
+            "<xsl:template match='/'><made><xsl:value-of select='/a'/></made></xsl:template>" & \
+            "</xsl:stylesheet>" into tXML
+      put xsltLoadStylesheet(revXMLCreateTree(tXML, false, true, false)) into tStylesheet
+      TestAssertIs "what a stylesheet makes in" && tEncoding, \
+            _WithoutDeclaration(xsltApplyStylesheet(tTree, tStylesheet)), "<made>text</made>"
+      TestAssertIs "and once more", \
+            _WithoutDeclaration(xsltApplyStylesheet(tTree, tStylesheet)), "<made>text</made>"
+      put tXML into url ("binfile:" & tPath)
+      TestAssertIs "what one from a file makes in" && tEncoding, \
+            _WithoutDeclaration(xsltApplyStylesheetFile(tTree, tPath)), "<made>text</made>"
+      delete file tPath
+   end repeat
+end TestTextsInUTF16
+
+private function _WithoutDeclaration pText
+   replace quote with "`" in pText
+   return replaceText(pText, "<\?[^>]*\?>|\n", empty)
+end _WithoutDeclaration

@@ -642,6 +642,15 @@ void CXMLDocument::Write(char **data,int *tlength,Bool isformatted)
 {
 	if (!isinited()) return;
 	xmlDocDumpFormatMemory(doc,(unsigned char**)data,tlength,isformatted);
+	// A text ends at its first zero byte when a script gets it, and a document in
+	//   UTF-16 has them all over: no more than its first character got there. It
+	//   is written in UTF-8 then, and says so.
+	if (*data != NULL && memchr(*data, '\0', *tlength) != NULL)
+	{
+		xmlFree(*data);
+		*data = NULL;
+		xmlDocDumpFormatMemoryEnc(doc, (unsigned char **)data, tlength, "UTF-8", isformatted);
+	}
 }
 
 /*Free - frees xml document*/
