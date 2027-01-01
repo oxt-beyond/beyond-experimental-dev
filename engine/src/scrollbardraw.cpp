@@ -1067,6 +1067,8 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 	OXTPoint p[3];
 	OXTLineSegment grid[5];
 	uint2 gridpoints;
+	// The lines of the grip, of which the last one isn't drawn. A very small thumb has none
+	uint2 gridlines;
 	if (getstyleint(flags) == F_VERTICAL)
 	{
 		if (thumb.height <= 4)
@@ -1074,6 +1076,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 		gridpoints = OXTU_min(10, thumb.height - 4);
 		ty += ((thumb.height - gridpoints) >> 1) + 1;
 		gridpoints >>= 1;
+		gridlines = gridpoints > 0 ? gridpoints - 1 : 0;
 		uint2 offset = thumb.width >> 2;
 		uint2 i;
 		for (i = 0 ; i < gridpoints ; i++)
@@ -1085,7 +1088,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 		}
 		dc->setforeground(maccolors[MAC_THUMB_TOP + shift]);
 		dc->setfillstyle(FillSolid, nil, 0, 0);
-		dc->drawsegments(grid, gridpoints - 1);
+		dc->drawsegments(grid, gridlines);
 		for (i = 0 ; i < gridpoints ; i++)
 		{
 			grid[i].y1 = ++grid[i].y2;
@@ -1094,7 +1097,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 		}
 
 		dc->setforeground(maccolors[MAC_THUMB_GRIP + shift]);
-		dc->drawsegments(grid, gridpoints - 1);
+		dc->drawsegments(grid, gridlines);
 		ty = thumb.y;
 		by = thumb.y + thumb.height - 1;
 		p[0].x = lx;
@@ -1111,9 +1114,10 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 	{
 		if (thumb.height <= 6)
 			return;
-		gridpoints = OXTU_min(10, thumb.width - 6);
+		gridpoints = thumb.width > 6 ? OXTU_min(10, thumb.width - 6) : 0;
 		lx += ((thumb.width - gridpoints) >> 1) + 1;
 		gridpoints >>= 1;
+		gridlines = gridpoints > 0 ? gridpoints - 1 : 0;
 		uint2 offset = thumb.height >> 2;
 		uint2 i;
 		for (i = 0 ; i < gridpoints ; i++)
@@ -1125,7 +1129,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 		}
 		dc->setforeground(maccolors[MAC_THUMB_TOP + shift]);
 		dc->setfillstyle(FillSolid, nil, 0, 0);
-		dc->drawsegments(grid, gridpoints - 1);
+		dc->drawsegments(grid, gridlines);
 		for (i = 0 ; i < gridpoints ; i++)
 		{
 			grid[i].x1 = ++grid[i].x2;
@@ -1133,7 +1137,7 @@ void OXTScrollbar::drawmacthumb(OXTDC *dc, OXTRectangle &thumb)
 			grid[i].y2++;
 		}
 		dc->setforeground(maccolors[MAC_THUMB_GRIP + shift]);
-		dc->drawsegments(grid, gridpoints - 1);
+		dc->drawsegments(grid, gridlines);
 		lx = thumb.x;
 		rx = thumb.x + thumb.width - 1;
 		p[0].x = p[1].x = lx;
