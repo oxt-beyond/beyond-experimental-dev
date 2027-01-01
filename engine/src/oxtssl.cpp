@@ -46,15 +46,16 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 
 #ifdef OXTSSL
+#include <openssl/core_dispatch.h>
 #include <openssl/evp.h>
 #include <openssl/err.h>
+#include <openssl/params.h>
+#include <openssl/pem.h>
+#include <openssl/provider.h>
 #include <openssl/rand.h>
 #include <openssl/rsa.h>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
-#if OPENSSL_VERSION_NUMBER >= 0x30000000L
-#include <openssl/provider.h>
-#endif
 #endif
 
 #include "oxtssl.h"
@@ -115,7 +116,6 @@ Boolean InitSSLCrypt()
 #ifdef OXTSSL
         OPENSSL_init_ssl(0, NULL);
 
-#if OPENSSL_VERSION_NUMBER >= 0x30000000L
         // OXT-Beyond: OpenSSL 3 keeps the older ciphers that encrypt and
         // the cipherNames have always offered (bf, cast5, des, rc2, rc4,
         // idea, seed) in its "legacy" provider. It is built into
@@ -124,7 +124,6 @@ Boolean InitSSLCrypt()
         // own, so that one is loaded too.
         OSSL_PROVIDER_load(NULL, "legacy");
         OSSL_PROVIDER_load(NULL, "default");
-#endif
 
 		cryptinited = True;
 #endif
@@ -132,33 +131,6 @@ Boolean InitSSLCrypt()
 	}
 	return True;
 }
-
-// MW-2005-02-20: Seed RNG on Win32 with system events.
-//   This routine is called every time a message arrives.
-#ifdef _WINDOWS
-typedef int (*RAND_eventPTR)(UINT iMsg, WPARAM wParam, LPARAM lParam);
-
-void SeedSSL(UINT iMsg, WPARAM wParam, LPARAM lParam)
-{
-	static int s_no_crypto = FALSE;
-	static RAND_eventPTR RAND_eventDL = NULL;
-	if (!s_no_crypto && OXTModeCollectEntropy())
-	{
-		if (RAND_eventDL == NULL)
-		{
-			HMODULE t_library;
-			t_library = LoadLibraryA("revsecurity.dll");
-			if (t_library != NULL)
-				RAND_eventDL = (RAND_eventPTR)GetProcAddress(t_library, "RAND_event");
-
-			s_no_crypto = (RAND_eventDL == NULL);
-		}
-
-		if (RAND_eventDL != NULL)
-			RAND_eventDL(iMsg, wParam, lParam);
-	}
-}
-#endif
 
 //error buf should have a buffer of at least 256 bytes.
 unsigned long SSLError(OXTStringRef& errbuf)
@@ -192,76 +164,108 @@ unsigned long SSLError(OXTStringRef& errbuf)
 }
 
 #ifdef OXTSSL
-bool load_pem_key(const char *p_data, uint32_t p_length, RSA_KEYTYPE p_type, const char *p_passphrase, RSA *&r_rsa)
+// A public key as PKCS#1 has it ("RSA PUBLIC KEY": the two numbers alone, without
+// the name of their kind), or nil
+static EVP_PKEY *read_pkcs1_public_key(const char *p_data, uint32_t p_length, char *p_passphrase)
 {
-	bool t_success = true;
-	BIO *t_data = NULL;
+	BIO *t_bio = BIO_new_mem_buf(p_data, p_length);
+	if (t_bio == NULL)
+		return NULL;
+
 	EVP_PKEY *t_key = NULL;
-    RSA *t_rsa = NULL;
-	t_data = BIO_new_mem_buf((void*)p_data, p_length);
-	t_success = t_data != NULL;
+	unsigned char *t_der = NULL;
+	long t_der_length = 0;
+	if (PEM_bytes_read_bio(&t_der, &t_der_length, NULL, PEM_STRING_RSA_PUBLIC, t_bio, NULL, p_passphrase))
+	{
+		const unsigned char *t_numbers = t_der;
+		t_key = d2i_PublicKey(EVP_PKEY_RSA, NULL, &t_numbers, t_der_length);
+		OPENSSL_free(t_der);
+	}
+
+	BIO_free(t_bio);
+	return t_key;
+}
+
+// The RSA key with the numbers of one that is for RSA-PSS, or nil. Such a key is for
+// signatures of a newer kind, and OpenSSL 3 does nothing else with it. "encrypt" and
+// "decrypt" have always taken its numbers for those of any other RSA key.
+static EVP_PKEY *rsa_key_of_pss_key(EVP_PKEY *p_key)
+{
+	OSSL_PARAM *t_numbers = NULL;
+	if (!EVP_PKEY_todata(p_key, OSSL_KEYMGMT_SELECT_KEYPAIR, &t_numbers))
+		return NULL;
+
+	EVP_PKEY *t_key = NULL;
+	EVP_PKEY_CTX *t_context = EVP_PKEY_CTX_new_from_name(NULL, "RSA", NULL);
+	if (t_context == NULL ||
+		EVP_PKEY_fromdata_init(t_context) <= 0 ||
+		EVP_PKEY_fromdata(t_context, &t_key, EVP_PKEY_KEYPAIR, t_numbers) <= 0)
+		t_key = NULL;
+
+	EVP_PKEY_CTX_free(t_context);
+	OSSL_PARAM_free(t_numbers);
+	return t_key;
+}
+
+// Reads an RSA key. A key of another kind is none, and r_reason is then what OpenSSL
+// calls that.
+static bool load_pem_key(const char *p_data, uint32_t p_length, RSA_KEYTYPE p_type, const char *p_passphrase, EVP_PKEY *&r_key, unsigned long &r_reason)
+{
+	BIO *t_data = BIO_new_mem_buf(p_data, p_length);
+	if (t_data == NULL)
+		return false;
+
 	char t_empty_pass[] = "";
 	char *t_passphrase = (p_passphrase != NULL) ? (char*)p_passphrase : t_empty_pass;
 
-	if (t_success)
+	EVP_PKEY *t_key = NULL;
+	switch (p_type)
 	{
-		switch (p_type)
+	case RSAKEY_PUBKEY:
+		t_key = PEM_read_bio_PUBKEY(t_data, NULL, NULL, t_passphrase);
+		// There is no way to reset the BIO, so this has one of its own
+		if (t_key == NULL)
+			t_key = read_pkcs1_public_key(p_data, p_length, t_passphrase);
+		break;
+	case RSAKEY_PRIVKEY:
+		t_key = PEM_read_bio_PrivateKey(t_data, NULL, NULL, t_passphrase);
+		break;
+	case RSAKEY_CERT:
 		{
-		case RSAKEY_PUBKEY:
-            {
-                if (!PEM_read_bio_PUBKEY(t_data, &t_key, NULL, t_passphrase))
-                {
-                    // There is no way to reset the BIO so create a new one to check
-                    // for a PKCS#1 format key
-                    BIO *t_rsa_data = BIO_new_mem_buf((void*)p_data, p_length);
-                    if (t_rsa_data != NULL)
-                    {
-                        t_success = PEM_read_bio_RSAPublicKey(t_rsa_data, &t_rsa, NULL, t_passphrase);
-                        BIO_free(t_rsa_data);
-                    }
-                }
-            }
-			break;
-		case RSAKEY_PRIVKEY:
-			t_key = PEM_read_bio_PrivateKey(t_data, NULL, NULL, t_passphrase);
-			t_success = (t_key != NULL);
-			break;
-		case RSAKEY_CERT:
+			X509 *t_cert = PEM_read_bio_X509_AUX(t_data, NULL, NULL, t_passphrase);
+			if (t_cert != NULL)
 			{
-				X509* t_cert = NULL;
-				t_cert = PEM_read_bio_X509_AUX(t_data, NULL, NULL, t_passphrase);
-				t_success = (t_cert != NULL);
-				if (t_success)
-				{
-					t_key = X509_get_pubkey(t_cert);
-					t_success = (t_key != NULL);
-					X509_free(t_cert);
-				}
+				t_key = X509_get_pubkey(t_cert);
+				X509_free(t_cert);
 			}
-			break;
-		default:
-			// error: unknown key type
-			t_success = false;
 		}
+		break;
+	default:
+		// error: unknown key type
+		break;
+	}
+	BIO_free(t_data);
+
+	if (t_key == NULL)
+		return false;
+
+	if (EVP_PKEY_is_a(t_key, "RSA"))
+	{
+		r_key = t_key;
+		return true;
 	}
 
-	if (t_data != NULL)
-		BIO_free(t_data);
-	if (t_success && t_key != NULL)
-    {
-        if (t_rsa == NULL)
-            t_rsa = EVP_PKEY_get1_RSA(t_key);
-        
-        t_success = t_rsa != NULL;
-        
-        EVP_PKEY_free(t_key);
-    }
-    
-    if (t_success)
-        r_rsa = t_rsa;
+	EVP_PKEY *t_rsa_key = NULL;
+	if (EVP_PKEY_is_a(t_key, "RSA-PSS"))
+		t_rsa_key = rsa_key_of_pss_key(t_key);
+	else
+		r_reason = ERR_PACK(ERR_LIB_EVP, 0, EVP_R_EXPECTING_AN_RSA_KEY);
+	EVP_PKEY_free(t_key);
 
-	return t_success;
+	r_key = t_rsa_key;
+	return t_rsa_key != NULL;
 }
+
 /* WRAPPER */ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in, OXTStringRef p_key, OXTStringRef p_passphrase, OXTStringRef &r_message_out, OXTStringRef &r_result, uint32_t &r_error)
 {
 	char *t_message_out;
@@ -294,14 +298,17 @@ bool OXTCrypt_rsa_op(bool p_encrypt, RSA_KEYTYPE p_key_type, const char *p_messa
     ERR_clear_error();
     
     bool t_success = true;
-	RSA *t_rsa = NULL;
-	int32_t t_rsa_size;
+	EVP_PKEY *t_key = NULL;
+	EVP_PKEY_CTX *t_context = NULL;
+	uint32_t t_rsa_size = 0;
 	uint8_t *t_output_buffer = NULL;
-	int32_t t_output_length;
+	size_t t_output_length = 0;
+	// What is wrong, where OpenSSL itself has no error
+	unsigned long t_reason = 0;
 
 	if (t_success)
 	{
-		if (!load_pem_key(p_key, p_key_length, p_key_type, p_passphrase, t_rsa))
+		if (!load_pem_key(p_key, p_key_length, p_key_type, p_passphrase, t_key, t_reason))
 		{
 			t_success = false;
 			OXTCStringClone("error: invalid key", r_result);
@@ -310,23 +317,34 @@ bool OXTCrypt_rsa_op(bool p_encrypt, RSA_KEYTYPE p_key_type, const char *p_messa
 
 	if (t_success)
 	{
-		t_rsa_size = RSA_size(t_rsa);
+		t_rsa_size = EVP_PKEY_get_size(t_key);
 		if (!OXTMemoryAllocate(t_rsa_size, t_output_buffer))
 		{
 			t_success = false;
 			r_error = EE_NO_MEMORY;
 		}
 	}
-	int (*t_rsa_func)(int, const unsigned char*, unsigned char*, RSA*, int) = NULL;
+
+	// To "encrypt" with the private key is to sign, and to "decrypt" with the public
+	// one is to take what was signed out of the signature. No digest is named, so what
+	// is signed is the message as it is.
+	int (*t_init)(EVP_PKEY_CTX *) = NULL;
+	int (*t_operation)(EVP_PKEY_CTX *, unsigned char *, size_t *, const unsigned char *, size_t) = NULL;
 	if (t_success)
 	{
 		if (p_encrypt)
 		{
 			if (p_key_type == RSAKEY_PRIVKEY)
-				t_rsa_func = RSA_private_encrypt;
+			{
+				t_init = EVP_PKEY_sign_init;
+				t_operation = EVP_PKEY_sign;
+			}
 			else
-				t_rsa_func = RSA_public_encrypt;
-			if (p_message_in_length >= unsigned(t_rsa_size - 11))
+			{
+				t_init = EVP_PKEY_encrypt_init;
+				t_operation = EVP_PKEY_encrypt;
+			}
+			if (p_message_in_length >= t_rsa_size - 11)
 			{
 				t_success = false;
 				OXTCStringClone("error: message too large", r_result);
@@ -335,10 +353,16 @@ bool OXTCrypt_rsa_op(bool p_encrypt, RSA_KEYTYPE p_key_type, const char *p_messa
 		else
 		{
 			if (p_key_type == RSAKEY_PRIVKEY)
-				t_rsa_func = RSA_private_decrypt;
+			{
+				t_init = EVP_PKEY_decrypt_init;
+				t_operation = EVP_PKEY_decrypt;
+			}
 			else
-				t_rsa_func = RSA_public_decrypt;
-			if (p_message_in_length != (uint32_t)t_rsa_size)
+			{
+				t_init = EVP_PKEY_verify_recover_init;
+				t_operation = EVP_PKEY_verify_recover;
+			}
+			if (p_message_in_length != t_rsa_size)
 			{
 				t_success = false;
 				OXTCStringClone("error: invalid message size", r_result);
@@ -347,26 +371,32 @@ bool OXTCrypt_rsa_op(bool p_encrypt, RSA_KEYTYPE p_key_type, const char *p_messa
 	}
 	if (t_success)
 	{
-		t_output_length = t_rsa_func(p_message_in_length, (const uint8_t*)p_message_in, t_output_buffer, t_rsa, RSA_PKCS1_PADDING);
-		if (t_output_length < 0)
+		t_output_length = t_rsa_size;
+		t_context = EVP_PKEY_CTX_new_from_pkey(NULL, t_key, NULL);
+		if (t_context == NULL ||
+			t_init(t_context) <= 0 ||
+			EVP_PKEY_CTX_set_rsa_padding(t_context, RSA_PKCS1_PADDING) <= 0 ||
+			t_operation(t_context, t_output_buffer, &t_output_length, (const uint8_t*)p_message_in, p_message_in_length) <= 0)
 		{
 			t_success = false;
 			OXTCStringClone("error: SSL operation failed", r_result);
 		}
 	}
 
-	if (t_rsa != NULL)
-		RSA_free(t_rsa);
+	EVP_PKEY_CTX_free(t_context);
+	EVP_PKEY_free(t_key);
 	
 	if (t_success)
 	{
 		r_message_out = (char*)t_output_buffer;
-		r_message_out_length = t_output_length;
+		r_message_out_length = (uint32_t)t_output_length;
 	}
 	else
 	{
-		uint32_t t_err;
+		unsigned long t_err;
 		t_err = ERR_get_error();
+		if (t_err == 0)
+			t_err = t_reason;
 		if (t_err)
 		{
 			const char *t_ssl_error = ERR_reason_error_string(t_err);
@@ -436,6 +466,9 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 			// that are no number. (OpenSSL was not asked: an error that it has is
 			// of something before this, and was the result here.)
 			r_error = EE_OPEN_BADNAME;
+		else if (t_outlen == 793)
+			// (as OpenSSL says it of a length that the cipher does not have)
+			/* UNCHECKED */ OXTStringFormat(r_result, " (SSL error: %s)", ERR_reason_error_string(ERR_PACK(ERR_LIB_EVP, 0, EVP_R_INVALID_KEY_LENGTH)));
 		else
 		{
 			uint32_t t_err;
@@ -503,6 +536,12 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 	//try setting keylength if specified. This will fail for some ciphers.
 	if (keylen && EVP_CIPHER_CTX_set_key_length(*ctx, keylen/8) == 0)
 		return NULL;
+	// (OpenSSL 3 takes a key of no bytes for those that have keys of any length)
+	if (keylen && keylen < 8)
+	{
+		outlen = 793;
+		return NULL;
+	}
 	//get new keylength in bytes
 	int4 curkeylength = EVP_CIPHER_CTX_key_length(*ctx);
 	//zero key and iv
@@ -559,9 +598,12 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 	
 	// Re-initialise the cipher
 	EVP_CIPHER_CTX_reset(*ctx);
+	// OXT-Beyond: the length of the key was set once more here, now that the cipher has
+	// its key. Before OpenSSL 3 that did nothing: bf, cast5, rc2 and rc4 went on with the
+	// key that they had, which is as long as the cipher's name says (16 bytes of "key",
+	// with zeros behind a shorter one). OpenSSL 3 forgets the key then, and each of these
+	// failed "at 256 bit". What LiveCode encrypted is only read with the key as it was.
 	if (EVP_CipherInit(*ctx, cipher, key, iv, operation) == 0)
-		return NULL;
-	if (keylen && EVP_CIPHER_CTX_set_key_length(*ctx, keylen/8) == 0)
 		return NULL;
 	
 	int4 tmp, ol;

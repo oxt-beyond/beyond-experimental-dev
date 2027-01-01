@@ -134,8 +134,12 @@ average, from opened to merged.
 
 ### 4. Old system calls (about 3)
 
-* **OpenSSL's old calls** (`RSA_*` in `oxtssl.cpp` and `deploy_sign.cpp`) give way to those
-  of OpenSSL 3, with tests of old keys first (pull request 94).
+* **OpenSSL's old calls are gone.** `encrypt`, `decrypt` and the signing of an app for
+  Windows use the calls of OpenSSL 3. The results of some 50,000 cases are those of the
+  release before, bar ciphers that had stopped working at other sizes of key than 128 bits
+  and work again. The engine is compiled without the old calls (`OPENSSL_API_COMPAT` and
+  `OPENSSL_NO_DEPRECATED` in the kernel `.gyp` files), so a new one is an error on every
+  system. Only the code of MariaDB and PostgreSQL still has them.
 * **The Mac's old calls and Android's: done.** Where a new call gives the same answer, it
   has the old one's place. The Mac's are in `dskmacfiles.cpp` and `dskmacprograms.mm`, and
   `test_mac_files.cpp` and `test_mac_programs.cpp` ask both on every build. What has no

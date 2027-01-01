@@ -1019,6 +1019,7 @@ lcs: core/network/socket: TestReadWhileAWriteWaits  # 9.6.3 does not answer a re
 - lcs: core/network/socket: TestWriteOftenWithoutAWait  # 9.6.3 stands still for good after some 65,000 writes to a socket without a wait; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/url-own-server: TestGetUrlFromOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/url-own-server: TestPostToOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
+lcs: core/security/encrypt-with-rsa: TestAMessageOfAWrongSize  # 9.6.3 puts an error of OpenSSL's from an earlier call behind "message too large"; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/security/encrypt: TestEncryptWithTooManyBits  # 9.6.3's error for a key of more than 2048 bit is what was in memory, or an error of OpenSSL's from an earlier call; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/security/encrypt: TestEncryptWithTooManyBitsAfterAnError  # 9.6.3's error for a key of more than 2048 bit is what was in memory, or an error of OpenSSL's from an earlier call; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/server/sessioncookie: TestSessionCookieDefaults

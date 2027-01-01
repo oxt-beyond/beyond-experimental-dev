@@ -46,6 +46,14 @@
 				'include',
 				'src',
 			],
+
+			'defines':
+			[
+				# What OpenSSL 3 has put aside (OPENSSL_API_COMPAT says that
+				# it is that version: thirdparty/libopenssl/libopenssl.gyp)
+				# is not in its headers then, so that it cannot come back
+				'OPENSSL_NO_DEPRECATED',
+			],
 			
 			'sources':
 			[
@@ -141,7 +149,7 @@
 						[
 							# The OpenSSL API that libopenssl_stubs asks
 							# for, as on the desktop
-							'OPENSSL_API_COMPAT=0x10100000L',
+							'OPENSSL_API_COMPAT=0x30000000L',
 						],
 
 						# em-facecolors.cpp has what this one does not

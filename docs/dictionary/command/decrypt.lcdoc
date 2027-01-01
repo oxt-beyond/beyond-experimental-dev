@@ -76,7 +76,8 @@ may optionally be accompanied by a <saltvalue>. The bits specifies the
 key length in bits (for example, 64, 128, 192 or 256) and may be zero or
 empty for the default length (that is listed with the cipherNames
 function). Some ciphers have fixed key lengths and using an unsupported
-value will result in an error.
+value will result in an error. What it means for Blowfish, CAST5,
+RC2 and RC4 is described with the <encrypt> command.
 
 The key and IV value are the fundamental determiner in block ciphers.
 The IV value is typically the width (in bits) of the block associated

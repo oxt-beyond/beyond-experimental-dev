@@ -51,6 +51,12 @@
 			{
 				'mode_macro': 'MODE_DEVELOPMENT',
 			},
+
+			'defines':
+			[
+				# An older call of OpenSSL's does not compile, as in kernel.gyp
+				'OPENSSL_NO_DEPRECATED',
+			],
 			
 			'dependencies':
 			[

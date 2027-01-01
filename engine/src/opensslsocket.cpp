@@ -557,7 +557,7 @@ static bool ssl_is_own_issuer(X509 *p_cert)
 static long post_connection_check(SSL *ssl, char *host, bool p_is_client)
 {
 	X509 *cert;
-	cert = host != NULL ? SSL_get_peer_certificate(ssl) : NULL;
+	cert = host != NULL ? SSL_get1_peer_certificate(ssl) : NULL;
 	if (cert == NULL)
 		return X509_V_ERR_APPLICATION_VERIFICATION;
 

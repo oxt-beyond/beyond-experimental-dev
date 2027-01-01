@@ -36,6 +36,9 @@
 						{
 							'library_for_module': 1,
 							'silence_warnings': 1,
+
+							# Its TLS has calls that OpenSSL 3 calls old
+							'openssl_api_compat': '0x10100000L',
 						},
 
 						'dependencies':
