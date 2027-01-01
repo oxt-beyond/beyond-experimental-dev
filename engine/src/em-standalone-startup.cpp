@@ -79,8 +79,8 @@ OXTDispatch::startup()
 		return IO_ERROR;
 	}
 	
-	// Process the capsule
-	if (!OXTCapsuleProcess(t_capsule))
+	// Process the capsule. (One without a stack has nothing to open)
+	if (!OXTCapsuleProcess(t_capsule) || t_info . stack == nullptr)
 	{
 		OXTLog("failed to process startup data file");
 		OXTScriptResultSet("failed to process startup data file");

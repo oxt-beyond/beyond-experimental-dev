@@ -114,6 +114,11 @@ Boolean InitSSLCrypt()
 			return False;
 
 #ifdef OXTSSL
+        // OXT-Beyond: with the settings of the file that OPENSSL_CONF names, or with
+        // none. OpenSSL also looks for a file in the folder that it was built for,
+        // which means nothing on the computer that this runs on.
+        if (getenv("OPENSSL_CONF") == NULL)
+            OPENSSL_init_crypto(OPENSSL_INIT_NO_LOAD_CONFIG, NULL);
         OPENSSL_init_ssl(0, NULL);
 
         // OXT-Beyond: OpenSSL 3 keeps the older ciphers that encrypt and
@@ -122,10 +127,10 @@ Boolean InitSSLCrypt()
         // revsecurity (no-module), but not loaded by default. Loading a
         // provider by name stops the "default" one from loading on its
         // own, so that one is loaded too.
-        OSSL_PROVIDER_load(NULL, "legacy");
-        OSSL_PROVIDER_load(NULL, "default");
-
-		cryptinited = True;
+        // (Where there was no memory for one, the next call tries again.)
+        bool t_has_legacy = OSSL_PROVIDER_load(NULL, "legacy") != NULL;
+        bool t_has_default = OSSL_PROVIDER_load(NULL, "default") != NULL;
+        cryptinited = t_has_legacy && t_has_default;
 #endif
 
 	}
@@ -148,9 +153,9 @@ unsigned long SSLError(OXTStringRef& errbuf)
     //  errbuf won't be nil, but will always be empty though.
     if (ecode)
     {
-        /* UNCHECKED */ OXTAutoPointer<char[]> t_errbuf = new (nothrow) char[256];
-        ERR_error_string_n(ecode,&t_errbuf,255);
-        /* UNCHECKED */ OXTStringCreateWithCString(*t_errbuf, errbuf);
+        char t_errbuf[256];
+        ERR_error_string_n(ecode, t_errbuf, sizeof(t_errbuf));
+        /* UNCHECKED */ OXTStringCreateWithCString(t_errbuf, errbuf);
     }
     else
         errbuf = OXTValueRetain(kOXTEmptyString);
@@ -271,17 +276,27 @@ static bool load_pem_key(const char *p_data, uint32_t p_length, RSA_KEYTYPE p_ty
 	char *t_message_out;
 	uint32_t t_message_out_length;
     char *t_result = nil;
+
+	// OXT-Beyond: (what fails without a text in r_result fails for want of memory)
+	r_error = EE_NO_MEMORY;
+
 	OXTAutoMallocPointer<char>t_message_in, t_key, t_passphrase;
-    /* UNCHECKED */ OXTStringConvertToCString(p_message_in, &t_message_in);
-    /* UNCHECKED */ OXTStringConvertToCString(p_key, &t_key);
-    /* UNCHECKED */ OXTStringConvertToCString(p_passphrase, &t_passphrase);
+	if (!OXTStringConvertToCString(p_message_in, &t_message_in) ||
+		!OXTStringConvertToCString(p_key, &t_key) ||
+		(p_passphrase != nil && !OXTStringConvertToCString(p_passphrase, &t_passphrase)))
+		return false;
     
-    bool t_success = OXTCrypt_rsa_op(p_encrypt, p_is_public ? RSAKEY_PUBKEY : RSAKEY_PRIVKEY, *t_message_in, OXTStringGetLength(p_message_in),*t_key, OXTStringGetLength(p_key), p_passphrase != nil ? *t_passphrase : nil, t_message_out, t_message_out_length, t_result, r_error);
-	if (t_success)
-		/* UNCHECKED */ OXTStringCreateWithNativeCharsAndRelease((char_t *) t_message_out, t_message_out_length, r_message_out);
-	else
-		/* UNCHECKED */ OXTStringCreateWithNativeCharsAndRelease((char_t *) t_result, OXTCStringLength(t_result), r_result);
-	return t_success;
+	if (OXTCrypt_rsa_op(p_encrypt, p_is_public ? RSAKEY_PUBKEY : RSAKEY_PRIVKEY, *t_message_in, OXTStringGetLength(p_message_in),*t_key, OXTStringGetLength(p_key), p_passphrase != nil ? *t_passphrase : nil, t_message_out, t_message_out_length, t_result, r_error))
+	{
+		if (OXTStringCreateWithNativeCharsAndRelease((char_t *) t_message_out, t_message_out_length, r_message_out))
+			return true;
+		OXTMemoryDeallocate(t_message_out);
+		return false;
+	}
+
+	if (t_result != nil && !OXTStringCreateWithNativeCharsAndRelease((char_t *) t_result, OXTCStringLength(t_result), r_result))
+		OXTMemoryDeallocate(t_result);
+	return false;
 }
 
 bool OXTCrypt_rsa_op(bool p_encrypt, RSA_KEYTYPE p_key_type, const char *p_message_in, uint32_t p_message_in_length,
@@ -367,6 +382,14 @@ bool OXTCrypt_rsa_op(bool p_encrypt, RSA_KEYTYPE p_key_type, const char *p_messa
 				t_success = false;
 				OXTCStringClone("error: invalid message size", r_result);
 			}
+			else if (p_key_type == RSAKEY_PRIVKEY && t_rsa_size < RSA_PKCS1_PADDING_SIZE)
+			{
+				// The padding alone is longer than this. (Before OpenSSL 3 this was the
+				// error that OpenSSL had for it.)
+				t_success = false;
+				t_reason = ERR_PACK(ERR_LIB_RSA, 0, RSA_R_PKCS_DECODING_ERROR);
+				OXTCStringClone("error: SSL operation failed", r_result);
+			}
 		}
 	}
 	if (t_success)
@@ -442,15 +465,16 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 	ERR_clear_error();
 
     OXTAutoMallocPointer<char>t_data, t_key, t_salt, t_iv, t_cipher;
-    /* UNCHECKED */ OXTStringConvertToCString(OXTNameGetString(p_cipher), &t_cipher);
-    /* UNCHECKED */ OXTStringConvertToCString(p_data, &t_data);
-    /* UNCHECKED */ OXTStringConvertToCString(p_key, &t_key);
+	if (!OXTStringConvertToCString(OXTNameGetString(p_cipher), &t_cipher) ||
+		!OXTStringConvertToCString(p_data, &t_data) ||
+		!OXTStringConvertToCString(p_key, &t_key) ||
+		(p_salt != nil && !OXTStringConvertToCString(p_salt, &t_salt)) ||
+		(p_iv != nil && !OXTStringConvertToCString(p_iv, &t_iv)))
+	{
+		r_error = EE_NO_MEMORY;
+		return false;
+	}
 
-    if (p_salt != nil)
-        /* UNCHECKED */ OXTStringConvertToCString(p_salt, &t_salt);
-    if (p_iv != nil)
-        /* UNCHECKED */ OXTStringConvertToCString(p_iv, &t_iv);
-    
     t_ssl_encode = SSL_encode(p_is_decrypt, *t_cipher, *t_data, OXTStringGetLength(p_data), t_outlen, *t_key, OXTStringGetLength(p_key), p_is_password, p_bit_rate, p_salt != nil ? *t_salt : nil, p_salt != nil ? OXTStringGetLength(p_salt) : 0, p_iv != nil ? *t_iv : nil, p_iv != nil ? OXTStringGetLength(p_iv) : 0);
 
 	if (!t_ssl_encode)
@@ -477,21 +501,59 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 			if (t_err)
 			{
 				const char *t_ssl_error = ERR_reason_error_string(t_err);
-				OXTCStringAppendFormat(t_result, " (SSL error: %s)", t_ssl_error);
-				/* UNCHECKED */ OXTStringCreateWithNativeCharsAndRelease((char_t *) t_result, OXTCStringLength(t_result), r_result);
+				// OXT-Beyond: (where there is no memory for the text, that is the error)
+				r_error = EE_NO_MEMORY;
+				if (OXTCStringAppendFormat(t_result, " (SSL error: %s)", t_ssl_error) &&
+					!OXTStringCreateWithNativeCharsAndRelease((char_t *) t_result, OXTCStringLength(t_result), r_result))
+					OXTMemoryDeallocate(t_result);
 			}
 		}
 		return false;
 	}
 	else
 	{
-		/* UNCHECKED */ OXTStringCreateWithNativeCharsAndRelease((char_t *)t_ssl_encode, t_outlen, r_output);
+		if (!OXTStringCreateWithNativeCharsAndRelease((char_t *)t_ssl_encode, t_outlen, r_output))
+		{
+			OXTMemoryDeallocate(t_ssl_encode);
+			r_error = EE_NO_MEMORY;
+			return false;
+		}
 		return true;
 	}
 #else
 	return false;
 #endif
 }
+
+#ifdef OXTSSL
+// Some ciphers are two things in one for TLS, a cipher and a digest. "encrypt" and
+// "decrypt" never used the digest: what they gave is what the cipher alone gives.
+// OpenSSL 3 pads nothing for these, so they took only data of whole blocks, and what
+// LiveCode had encrypted came back with its padding. (Where the processor cannot do
+// both at once OpenSSL does not have them, and the name is that of no cipher.)
+static const EVP_CIPHER *cipher_without_digest(const EVP_CIPHER *p_cipher)
+{
+	static const struct
+	{
+		const char *both;
+		const char *cipher;
+	}
+	s_ciphers[] =
+	{
+		{ "aes-128-cbc-hmac-sha1", "aes-128-cbc" },
+		{ "aes-256-cbc-hmac-sha1", "aes-256-cbc" },
+		{ "aes-128-cbc-hmac-sha256", "aes-128-cbc" },
+		{ "aes-256-cbc-hmac-sha256", "aes-256-cbc" },
+		{ "rc4-hmac-md5", "rc4" },
+	};
+
+	for (const auto& t_cipher : s_ciphers)
+		if (p_cipher == EVP_get_cipherbyname(t_cipher.both))
+			return EVP_get_cipherbyname(t_cipher.cipher);
+
+	return p_cipher;
+}
+#endif
 
 char *SSL_encode(Boolean isdecrypt, const char *ciphername,
                  const char *data, uint4 inlen, uint4 &outlen, //data to decrypt, length of that data, and pointer to descypted data length
@@ -522,11 +584,17 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 		outlen = 789;
 		return NULL;
 	}
+	cipher = cipher_without_digest(cipher);
 
 	static const char magic[]="Salted__";
 
 	//set up cipher context
     OXTAutoCustomPointer<EVP_CIPHER_CTX, EVP_CIPHER_CTX_free> ctx = EVP_CIPHER_CTX_new();
+	if (*ctx == NULL)
+	{
+		outlen = 791;
+		return NULL;
+	}
 	EVP_CIPHER_CTX_reset(*ctx);
 	
 	//init context with cipher and specify operation
@@ -534,10 +602,10 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 		return NULL;
 
 	//try setting keylength if specified. This will fail for some ciphers.
-	if (keylen && EVP_CIPHER_CTX_set_key_length(*ctx, keylen/8) == 0)
-		return NULL;
-	// (OpenSSL 3 takes a key of no bytes for those that have keys of any length)
-	if (keylen && keylen < 8)
+	// OXT-Beyond: there is no other reason for it to fail, but OpenSSL 3 does not
+	// always name it (not for aes-128-xts). It also takes a key of no bytes for the
+	// ciphers that have keys of any length.
+	if (keylen && (keylen < 8 || EVP_CIPHER_CTX_set_key_length(*ctx, keylen/8) == 0))
 	{
 		outlen = 793;
 		return NULL;
@@ -560,7 +628,11 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 	if (ispassword)
 	{
 		if (saltstr == NULL)
-			RAND_bytes(saltbuf, sizeof(saltbuf));
+		{
+			// OXT-Beyond: (where there is no random one there is none at all)
+			if (RAND_bytes(saltbuf, sizeof(saltbuf)) != 1 && !isdecrypt)
+				return NULL;
+		}
 		else
 			memcpy(saltbuf,saltstr,OXTU_min(saltlen,PKCS5_SALT_LEN));
 
@@ -569,14 +641,27 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 		{
 			data += sizeof(magic) - 1;
 
+			// OXT-Beyond: (of data that ends within its salt, no more than there is)
+			uint32_t t_salt_length = OXTU_min((uint32_t)(tend - data), (uint32_t)sizeof(saltbuf));
 			if (saltstr == NULL || saltlen == 0)
-				memcpy(saltbuf,data,sizeof(saltbuf));
+				memcpy(saltbuf,data,t_salt_length);
 
-			data += sizeof(saltbuf);
+			data += t_salt_length;
+		}
+
+		// OXT-Beyond: (OpenSSL counts the bytes of a password with an int)
+		if (keystrlen < 0)
+		{
+			outlen = 790;
+			return NULL;
 		}
 
 		curkeylength =	EVP_BytesToKey(cipher,EVP_md5(),(const unsigned char *)saltbuf,(unsigned char *)keystr,
 		                              keystrlen,1,key,iv);
+
+		// OXT-Beyond: (there is no key where OpenSSL's settings leave it without MD5)
+		if (curkeylength <= 0)
+			return NULL;
 	}
 	else
 	{//otherwise copy to key
@@ -606,12 +691,17 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 	if (EVP_CipherInit(*ctx, cipher, key, iv, operation) == 0)
 		return NULL;
 	
-	int4 tmp, ol;
+	// OXT-Beyond: (what is written so far can be more bytes than an int4 counts)
+	int4 tmp;
+	size_t ol;
 	ol = 0;
 
 	//allocate memory to hold encrypted/decrypted data + an extra block + null terminator for block ciphers.
+	// OXT-Beyond: with room for two of the largest blocks that there are (and no more
+	// than outlen can count)
+	const size_t t_extra = 2 * EVP_MAX_BLOCK_LENGTH + 1 + sizeof(magic) + sizeof(saltbuf);
 	unsigned char *outdata = nil;
-	if (!OXTMemoryAllocate(inlen + EVP_CIPHER_CTX_block_size(*ctx) + 1 + sizeof(magic) + sizeof(saltbuf), outdata))
+	if (inlen > UINT32_MAX - t_extra || !OXTMemoryAllocate(inlen + t_extra, outdata))
 	{
 		outlen = 791;
 		return NULL;
@@ -629,14 +719,23 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 
 
 	// MW-2007-02-13: [[Bug 4258]] - SSL now fails an assertion if datalen == 0
-	if (tend - data > 0)
+	while (tend - data > 0)
 	{
-		if (EVP_CipherUpdate(*ctx, &outdata[ol], &tmp, (unsigned char *)data, tend-data) == 0)
+		// OXT-Beyond: OpenSSL counts with an int, so more data than that goes to it in
+		// pieces. (Not for the ciphers that want it all at once, as those that encrypt
+		// keys do: they have OpenSSL's error for a length that is none.)
+		int t_length;
+		if (tend - data <= INT32_MAX)
+			t_length = (int)(tend - data);
+		else
+			t_length = EVP_CIPHER_get_mode(cipher) <= EVP_CIPH_CTR_MODE ? 1 << 30 : -1;
+		if (EVP_CipherUpdate(*ctx, &outdata[ol], &tmp, (unsigned char *)data, t_length) == 0)
 		{
 			OXTMemoryDeallocate(outdata);
 			return NULL;
 		}
 		ol += tmp;
+		data += t_length;
 	}
 
 	//for padding
@@ -645,7 +744,7 @@ char *SSL_encode(Boolean isdecrypt, const char *ciphername,
 		OXTMemoryDeallocate(outdata);
 		return NULL;
 	}
-	outlen = ol + tmp;
+	outlen = (uint4)(ol + tmp);
 
 	//cleam up context and return data
 	EVP_CIPHER_CTX_reset(*ctx);
@@ -763,41 +862,31 @@ bool OXTSSLContextLoadCertificates(SSL_CTX *p_ssl_ctx, OXTStringRef *r_error)
 	
 	const char *t_certificates;
 	t_certificates = OXTSecuritySslCertificates();
-	if (t_certificates != nil && OXTCStringLength(t_certificates) > 0)
+	if (t_certificates != nil && *t_certificates != '\0')
 	{
-		OXTString *certs = NULL;
-		uint2 ncerts = 0;
-
-		/* UNCHECKED */ OXTU_break_string(t_certificates, certs, ncerts);
-		if (t_success && ncerts > 0)
+		// One file or folder on each line
+		while (t_success && *t_certificates != '\0')
 		{
-			uint2 i;
-			for (i = 0; t_success && i < ncerts; i++)
-			{
-                OXTAutoStringRef t_oldcertpath;
-                if (t_success)
-                    t_success = OXTStringCreateWithOldString(certs[i], &t_oldcertpath);
-				
-                OXTAutoStringRef t_certpath;
-                if (t_success)
-                    t_success = OXTS_resolvepath(*t_oldcertpath, &t_certpath);
-                
-                OXTAutoStringRefAsUTF8String t_certpath_utf8;
-                if (t_success)
-                    t_success = t_certpath_utf8.Lock(*t_certpath);
-                
-                if (t_success)
-                    t_success = (OXTS_exists(*t_certpath, True) && load_ssl_ctx_certs_from_file(p_ssl_ctx, *t_certpath_utf8)) ||
-                    (OXTS_exists(*t_certpath, False) && load_ssl_ctx_certs_from_folder(p_ssl_ctx, *t_certpath));
-				
-				if (!t_success)
-				{
-					if (r_error != nil)
-						OXTStringFormat(*r_error, "Error loading CA file and/or directory %@", *t_certpath);
-				}
-			}
+			size_t t_length;
+			t_length = strcspn(t_certificates, "\n");
+
+			OXTAutoStringRef t_path, t_certpath;
+			OXTAutoStringRefAsUTF8String t_certpath_utf8;
+			t_success = OXTStringCreateWithNativeChars((const char_t *)t_certificates, (uindex_t)t_length, &t_path) &&
+					OXTS_resolvepath(*t_path, &t_certpath) &&
+					t_certpath_utf8.Lock(*t_certpath);
+
+			if (t_success)
+				t_success = (OXTS_exists(*t_certpath, True) && load_ssl_ctx_certs_from_file(p_ssl_ctx, *t_certpath_utf8)) ||
+						(OXTS_exists(*t_certpath, False) && load_ssl_ctx_certs_from_folder(p_ssl_ctx, *t_certpath));
+
+			if (!t_success && r_error != nil)
+				/* UNCHECKED */ OXTStringFormat(*r_error, "Error loading CA file and/or directory %@", *t_certpath);
+
+			t_certificates += t_length;
+			if (*t_certificates == '\n')
+				t_certificates++;
 		}
-		delete[] certs;
 	}
 	else
 	{

@@ -479,7 +479,7 @@ public:
     
 private:
     uint32_t m_references;
-    char* m_string_conversion;
+    OXTAutoMallocPointer<char> m_string_conversion;
 };
 
 class OXTTransientExternalVariable: public OXTExternalVariable
@@ -494,7 +494,7 @@ public:
     virtual void SetValueRef(OXTValueRef value);
     
 private:
-    OXTValueRef m_value;
+    OXTAutoValueRef m_value;
 };
 
 class OXTTemporaryExternalVariable: public OXTTransientExternalVariable

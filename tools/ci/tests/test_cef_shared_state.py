@@ -144,11 +144,9 @@ class SharedState(unittest.TestCase):
 class ClosedBrowser(unittest.TestCase):
     def setUp(self):
         self.source = libbrowser('libbrowser_cef.cpp')
+        self.header = libbrowser('libbrowser_cef.h')
         start = self.source.index('class OXTCefBrowserClient :')
         self.client = self.source[start:self.source.index('\n};\n', start)]
-        # (never compiled)
-        self.client, cut = re.subn(r'\n#if CEF_ON_DOWNLOAD_CALLBACK\n.*?\n#endif\n', '\n', self.client, flags=re.S)
-        self.assertEqual(cut, 1)
 
     def test_a_callback_keeps_the_browser_as_long_as_it_uses_it(self):
         uses = [use.start() for use in re.finditer(r'\bm_owner->', self.client)]
@@ -168,8 +166,10 @@ class ClosedBrowser(unittest.TestCase):
         start = self.source.index('void OXTCefBrowserBase::Finalize()')
         ending = self.source[start:self.source.index('\n}\n', start)]
         told = ending.index('m_client->OnOwnerClosed();')
-        for given_up in ('OXTCStringFree(m_javascript_handlers);', 'm_browser = nil;', 'm_client = nil;'):
+        for given_up in ('m_browser = nil;', 'm_client = nil;'):
             self.assertLess(told, ending.index(given_up))
+        # (the names of the handlers go with the object itself)
+        self.assertIn('OXTBrowserAutoString m_javascript_handlers;', self.header)
         start = self.source.index('void OXTCefBrowserBase::Destroy()')
         ending = self.source[start:self.source.index('\n}\n', start)]
         self.assertLess(ending.index('Finalize();'), ending.index('OXTBrowserRefCounted::Destroy();'))

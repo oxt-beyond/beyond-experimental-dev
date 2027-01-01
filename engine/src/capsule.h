@@ -208,6 +208,10 @@ typedef struct OXTCapsule *OXTCapsuleRef;
 // The capsule callback definition.
 typedef bool (*OXTCapsuleCallback)(void *state, const uint8_t *digest, OXTCapsuleSectionType type, uint32_t length, IO_handle stream);
 
+// For the callback: a section that is a text, which goes up to its first null character. (The
+// deploy module writes one after each.) False when it can't be read, or there is no memory for it.
+bool OXTCapsuleReadString(IO_handle stream, uint32_t length, OXTStringRef& r_string);
+
 // Where the capsule of a program is. The structure is in an executable 'section'
 // of its own, which the deploy command can locate and modify: it puts the capsule
 // there when it builds a standalone or an installer. (When it is in a file beside

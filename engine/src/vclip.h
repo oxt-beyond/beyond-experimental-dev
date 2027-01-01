@@ -39,7 +39,7 @@ private:
     
 	real8 scale;
 	uint2 framerate;
-	uint1 *frames;
+	OXTAutoPointer<uint1[]> frames;
 	uint4 size;
 
 	static OXTPropertyInfo kProperties[];
@@ -71,7 +71,7 @@ public:
 	const uint1 *getdata(uint4 &r_size)
 	{
 		r_size = size;
-		return frames;
+		return *frames;
 	}
 	
 	IO_stat load(IO_handle stream, uint32_t version);

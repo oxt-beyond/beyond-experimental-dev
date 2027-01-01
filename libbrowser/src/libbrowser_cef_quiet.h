@@ -140,7 +140,8 @@ inline void OXTCefCheckSpelling(CefRefPtr<CefBrowser> p_browser)
 	CefRefPtr<CefValue> t_true = CefValue::Create();
 	t_true->SetBool(true);
 	CefString t_error;
-	/* UNCHECKED */ CefRequestContext::GetGlobalContext()->SetPreference("browser.enable_spellchecking", t_true, t_error);
+	// (there are no red marks where it can't be set)
+	CefRequestContext::GetGlobalContext()->SetPreference("browser.enable_spellchecking", t_true, t_error);
 	
 	// The preference alone changes nothing: Chromium makes what checks the
 	// spelling with its profile, or when someone needs it. This does. (A space

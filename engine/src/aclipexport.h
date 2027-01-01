@@ -56,8 +56,9 @@ OXTAudioFileContainer OXTAudioFileContainerForName(const char *p_name);
 // part frame is left out. Mu-law samples stay mu-law in an AU file and
 // become 16-bit linear in WAV and AIFF, which have no mu-law that every
 // player reads. False, with nothing allocated, for a clip that cannot be
-// written: no channels, a sample width other than 1, 2 or 3 bytes, a
-// rate of 0, or no memory.
+// written: no channels, a sample width other than 1, 2 or 3 bytes, or a
+// rate of 0. r_file_size is 0 then. False too if there is no memory for
+// the file, and r_file_size says how much it needed.
 bool OXTAudioEncodeFile(OXTAudioFileContainer p_container,
                        const uint8_t *p_samples, uint32_t p_size,
                        int p_format, uint32_t p_channels, uint32_t p_width,

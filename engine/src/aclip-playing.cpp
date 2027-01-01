@@ -88,7 +88,7 @@ Boolean OXTAudioClip::play()
 	if (playingsound == nil)
 	{
 		OXTClipSamples t_samples;
-		t_samples . data = (const uint8_t *)samples;
+		t_samples . data = (const uint8_t *)*samples;
 		t_samples . size = size;
 		t_samples . format = format;
 		t_samples . channels = nchannels;
@@ -99,6 +99,7 @@ Boolean OXTAudioClip::play()
 		{
 			// (It cannot be heard, but the script hears of it when it would have ended)
 			OXTParameter *newparam = new (nothrow) OXTParameter;
+			OXTMust(newparam != nil);
 			newparam->setvalueref_argument(getname());
 			OXTscreen->addmessage(OXTDefaultStackGet()->getcurcard(), OXTM_play_stopped, OXTS_time() + t_samples . seconds(), newparam);
 			return False;

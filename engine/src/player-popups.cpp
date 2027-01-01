@@ -171,9 +171,9 @@ public:
     {
         OXTRectangle t_volume_selector_rect = getVolumeBarPartRect(dirty, kOXTPlayerControllerPartVolumeSelector);
         
-        OXTAutoMallocPointer<OXTGColor> t_colors;
-        OXTAutoMallocPointer<OXTGFloat> t_stops;
-        setRamp(&t_colors, &t_stops);
+        OXTGColor t_colors[3];
+        OXTGFloat t_stops[3];
+        setRamp(t_colors, t_stops);
         
         OXTGAffineTransform t_transform;
         float origin_x = t_volume_selector_rect.x + t_volume_selector_rect.width / 2.0;
@@ -185,7 +185,7 @@ public:
         
         setTransform(t_transform, origin_x, origin_y, primary_x, primary_y, secondary_x, secondary_y);
         
-        OXTGContextSetFillGradient(p_gcontext, kOXTGGradientFunctionLinear, *t_stops, *t_colors, 3, false, false, 1, t_transform, kOXTGImageFilterNone);
+        OXTGContextSetFillGradient(p_gcontext, kOXTGGradientFunctionLinear, t_stops, t_colors, 3, false, false, 1, t_transform, kOXTGImageFilterNone);
         
         OXTGContextSetShouldAntialias(p_gcontext, true);
         OXTGContextAddArc(p_gcontext, OXTRectangleScalePoints(t_volume_selector_rect, 0.5, 0.5), OXTGSizeMake(0.7 * t_volume_selector_rect . width, 0.7 * t_volume_selector_rect . height), 0, 0, 360);
@@ -498,9 +498,9 @@ public:
     {
         OXTRectangle t_rate_selector_rect = getRateBarPartRect(dirty, kOXTPlayerControllerPartRateSelector);
         
-        OXTAutoMallocPointer<OXTGColor> t_colors;
-        OXTAutoMallocPointer<OXTGFloat> t_stops;
-        setRamp(&t_colors, &t_stops);
+        OXTGColor t_colors[3];
+        OXTGFloat t_stops[3];
+        setRamp(t_colors, t_stops);
         
         OXTGAffineTransform t_transform;
         float origin_x = t_rate_selector_rect.x + t_rate_selector_rect.width / 2.0;
@@ -512,7 +512,7 @@ public:
         
         setTransform(t_transform, origin_x, origin_y, primary_x, primary_y, secondary_x, secondary_y);
         
-        OXTGContextSetFillGradient(p_gcontext, kOXTGGradientFunctionLinear, *t_stops, *t_colors, 3, false, false, 1, t_transform, kOXTGImageFilterNone);
+        OXTGContextSetFillGradient(p_gcontext, kOXTGGradientFunctionLinear, t_stops, t_colors, 3, false, false, 1, t_transform, kOXTGImageFilterNone);
         
         OXTGContextSetShouldAntialias(p_gcontext, true);
         OXTGContextAddArc(p_gcontext, OXTRectangleScalePoints(t_rate_selector_rect, 0.5, 0.5), OXTGSizeMake(0.7 * t_rate_selector_rect . width, 0.7 * t_rate_selector_rect . height), 0, 0, 360);
@@ -701,6 +701,7 @@ public:
 		if (s_volume_popup == nil)
 		{
 			s_volume_popup = new (nothrow) OXTPlayerVolumePopup;
+			OXTMust(s_volume_popup != nil);
 			s_volume_popup -> setparent(OXTdispatcher);
 			OXTdispatcher -> add_transient_stack(s_volume_popup);
 		}
@@ -719,6 +720,7 @@ public:
 		if (s_rate_popup == nil)
 		{
 			s_rate_popup = new (nothrow) OXTPlayerRatePopup;
+			OXTMust(s_rate_popup != nil);
 			s_rate_popup -> setparent(OXTdispatcher);
 			OXTdispatcher -> add_transient_stack(s_rate_popup);
 		}

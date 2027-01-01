@@ -23,9 +23,6 @@
             'src/large_buffer.h',
         
 			'src/revdb.cpp',
-			'src/osxsupport.cpp',
-			'src/unxsupport.cpp',
-			'src/w32support.cpp',
 			'src/database.cpp',
 			'src/dbdrivercommon.cpp',
 		],
@@ -70,21 +67,6 @@
 			'src/dbsqliteapi.cpp',
 			'src/sqlite_connection.cpp',
 			'src/sqlite_cursor.cpp',
-		],
-	},
-	
-	'target_defaults':
-	{
-		'conditions':
-		[	[
-				'OS == "mac" or OS == "win"',
-				{
-					'sources!':
-					[
-						'src/unxsupport.cpp',
-					],
-				},
-			]
 		],
 	},
 	
@@ -762,15 +744,6 @@
 						'product_extension': '',
 					},
 				],
-				[
-					'OS == "mac"',
-					{
-						'sources!': 
-						[
-							'src/unxsupport.cpp',
-						],
-					},
-				],
 			],
 		},
 		{
@@ -882,7 +855,6 @@
 							'src/unxsupport.h',
 							'src/large_buffer.h',
 							'src/revdb.cpp',
-							'src/unxsupport.cpp',
 							'src/database.cpp',
 							'src/dbdrivercommon.cpp',
 						],

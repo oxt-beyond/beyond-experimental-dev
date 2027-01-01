@@ -24,15 +24,6 @@ extern bool load_ssl_library();
 
 /*DBCONNECTION_POSTGRESQL - CONNECTION OBJECT FOR MYSQL DATABASES CHILD OF DBCONNECTION*/
 
-char *strndup(const char *p_string, int p_length)
-{
-	char *t_result;
-	t_result = new (nothrow) char[p_length + 1];
-	memcpy(t_result, p_string, p_length);
-	t_result[p_length] = '\0';
-	return t_result;
-}
-
 Bool DBConnection_POSTGRESQL::connect(char **args, int numargs)
 {
 	if (isConnected)
@@ -236,51 +227,38 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer &p_output)
 	DBString t_parameter_value;
 	t_parameter_value = t_query_metadata -> arguments[p_placeholder - 1];
 
-	void *t_escaped_string;
-	t_escaped_string = NULL;
+	if (!p_output . append("'", 1))
+		return false;
 
-	size_t t_escaped_string_length;
-	t_escaped_string_length = 0;
-	
 	if (t_parameter_value . isbinary)
 	{
-		t_escaped_string = PQescapeBytea((const unsigned char *)t_parameter_value . sptr, t_parameter_value . length, &t_escaped_string_length);
-		if (t_escaped_string == NULL)
+		size_t t_escaped_string_length;
+		t_escaped_string_length = 0;
+
+		std::unique_ptr<unsigned char, decltype(&PQfreemem)> t_escaped_string(
+			PQescapeBytea((const unsigned char *)t_parameter_value . sptr, t_parameter_value . length, &t_escaped_string_length),
+			PQfreemem);
+		if (!t_escaped_string)
+		{
+			p_output . setFailed();
 			return false;
+		}
 
 		// PQescapeBytea appends an extra null char to the end of the escaped string, disregard this.
-		t_escaped_string_length--;
+		p_output . append((const char *)t_escaped_string . get(), (int)t_escaped_string_length - 1);
 	}
-	else
+	else if (t_parameter_value . length != 0)
 	{
-		if (t_parameter_value . length != 0)
-		{
-			t_escaped_string = malloc((t_parameter_value . length * 2) + 1);
-			t_escaped_string_length = PQescapeString((char *)t_escaped_string, t_parameter_value . sptr, t_parameter_value . length);
-		}
+		// (PQescapeString ends it with a null char)
+		if (!p_output . ensure((t_parameter_value . length * 2) + 1))
+			return false;
+		p_output . advance((int)PQescapeString(p_output . getFrontier(), t_parameter_value . sptr, t_parameter_value . length));
 	}
 
-	p_output . ensure((int)t_escaped_string_length + 2);
-	memcpy(p_output . getFrontier(), "'", 1);
-	p_output . advance(1);
-
-	if (t_escaped_string != NULL)
-	{
-		memcpy(p_output . getFrontier(), t_escaped_string, t_escaped_string_length);
-		p_output . advance((int)t_escaped_string_length);
-	}
-
-	memcpy(p_output . getFrontier(), "'", 1);
-	p_output . advance(1);
-
-	if (t_parameter_value . isbinary)
-		PQfreemem(t_escaped_string);
-	else
-		free(t_escaped_string);
-	
-	return true;
+	return p_output . append("'", 1);
 }
 
+// (Gives NULL, and sets the error, if it can't send the query)
 PGresult *DBConnection_POSTGRESQL::ExecuteQuery(char *p_query, DBString *p_arguments, int p_argument_count)
 {
 	if (!isConnected)
@@ -292,6 +270,7 @@ PGresult *DBConnection_POSTGRESQL::ExecuteQuery(char *p_query, DBString *p_argum
 	char *t_parsed_query;
 	t_parsed_query = p_query;
 
+	ExternalOwned<char> t_made_query;
 	if (p_argument_count != 0)
 	{
 		QueryMetadata t_query_metadata;
@@ -302,22 +281,21 @@ PGresult *DBConnection_POSTGRESQL::ExecuteQuery(char *p_query, DBString *p_argum
 		DBBuffer t_query_buffer(t_query_length + 1);
 
 		// (A placeholder that has no value is left out, which the server gives an error for)
-		processQuery(p_query, t_query_buffer, queryCallback, &t_query_metadata);
+		if (!processQuery(p_query, t_query_buffer, queryCallback, &t_query_metadata) ||
+			!t_query_buffer . append("\0", 1))
+		{
+			errorMessageSet(DBNoMemory);
+			return NULL;
+		}
 
-		t_query_buffer . ensure(1);
-		*t_query_buffer . getFrontier() = '\0';
-		t_query_buffer . advance(1);
-
-		t_parsed_query = t_query_buffer . grab();
+		t_made_query . reset(t_query_buffer . grab());
+		t_parsed_query = t_made_query . get();
 	}
 
 	PGresult *t_query_result;
 	t_query_result = PQexec(dbconn, t_parsed_query);
-
-	if (p_argument_count != 0)
-	{
-		free(t_parsed_query);
-	}
+	if (t_query_result == NULL)
+		errorMessageSet(PQerrorMessage(dbconn));
 
 	return t_query_result;
 }
@@ -384,12 +362,16 @@ DBCursor *DBConnection_POSTGRESQL::sqlQuery(char *p_query, DBString *p_arguments
 {
 	PGresult *t_postgres_result;
 	t_postgres_result = ExecuteQuery(p_query, p_arguments, p_argument_count);
+	if (t_postgres_result == NULL)
+		return NULL;
 
 	ExecStatusType t_status;
 	t_status = PQresultStatus(t_postgres_result);
 
 	DBCursor_POSTGRESQL *t_cursor;
 	t_cursor = NULL;
+	bool t_out_of_memory;
+	t_out_of_memory = false;
 
 	if (t_status == PGRES_TUPLES_OK)
 	{
@@ -398,20 +380,32 @@ DBCursor *DBConnection_POSTGRESQL::sqlQuery(char *p_query, DBString *p_arguments
 		if (t_column_count != 0)
 		{
 			t_cursor = new (nothrow) DBCursor_POSTGRESQL();
-			if (!t_cursor -> open((DBConnection *)this, t_postgres_result))
+			if (t_cursor == NULL)
+				t_out_of_memory = true;
+			else
 			{
-				delete t_cursor;
-				t_cursor = NULL;
+				// (the result is the cursor's from here)
+				bool t_opened;
+				t_opened = t_cursor -> open((DBConnection *)this, t_postgres_result);
+				t_postgres_result = NULL;
+				if (t_opened)
+					addCursor(t_cursor);
+				else
+				{
+					t_out_of_memory = t_cursor -> isOutOfMemory();
+					delete t_cursor;
+					t_cursor = NULL;
+				}
 			}
-			else 
-				addCursor(t_cursor); 
 		}
-		t_postgres_result = NULL;
 	}
+	PQclear(t_postgres_result);
 
 	// OK-2007-09-10 : Bug 5360, if the query succeeded, we clear the error message, otherwise we set it.
 	if (t_cursor != NULL)
 		errorMessageSet(NULL);
+	else if (t_out_of_memory)
+		errorMessageSet(DBNoMemory);
 	else
 		errorMessageSet(PQerrorMessage(dbconn));
 
@@ -422,7 +416,7 @@ DBCursor *DBConnection_POSTGRESQL::sqlQuery(char *p_query, DBString *p_arguments
 Bool DBConnection_POSTGRESQL::IsError()
 {
 	char *errmsg = PQerrorMessage(dbconn);
-	return *errmsg != '\0';
+	return *errmsg != '\0' || m_error == DBNoMemory;
 }
 
 /*getErrorMessage- return error string*/
@@ -442,42 +436,8 @@ char *DBConnection_POSTGRESQL::getErrorMessage(Bool p_last)
 
 void DBConnection_POSTGRESQL::getTables(char *buffer, int *bufsize)
 {
-	if (!buffer)
-    {
-        if (!m_internal_buffer)
-        {
-            m_internal_buffer = new large_buffer_t;
-        }
-        
-        long buffersize = 0;
-        char tsql[] = "SELECT tablename FROM pg_tables WHERE tablename NOT LIKE 'pg%'";
-        DBCursor *newcursor = sqlQuery(tsql, NULL, 0, 0);
-        if (newcursor) 
-        {
-            if (!newcursor->getEOF())
-            {
-                while (True)
-                {
-                    unsigned int colsize;
-                    char *coldata = newcursor->getFieldDataBinary(1,colsize);
-                    colsize = (unsigned int)strlen(coldata);
-                    m_internal_buffer->append(coldata, colsize);
-                    m_internal_buffer->append('\n');
-                    buffersize += colsize + 1;
-                    newcursor->next();
-                    if (newcursor->getEOF()) 
-                        break;
-                }
-            }
-            deleteCursor(newcursor->GetID());
-            *bufsize = buffersize+1;
-            m_internal_buffer->append('\0');
-        }
-        return;
-    }
-    memcpy((void *) buffer, m_internal_buffer->ptr(), m_internal_buffer->length());
-    delete m_internal_buffer;
-    m_internal_buffer = nullptr;
+	char tsql[] = "SELECT tablename FROM pg_tables WHERE tablename NOT LIKE 'pg%'";
+	getTablesOfQuery(tsql, buffer, bufsize);
 }
 
 void DBConnection_POSTGRESQL::transBegin()

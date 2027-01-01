@@ -934,6 +934,36 @@ public class Engine extends View implements EngineApi
 
 	// string utility functions
 
+	// Only the engine of LiveCode 9.6.3 asks this, which an app can be built with
+	// too. OXT-Beyond's takes the length of what convertCharset gives.
+	public int conversionByteCount(byte[] p_input, String p_in_charset, String p_out_charset)
+	{
+		Charset t_in_charset = Charset.forName(p_in_charset);
+		Charset t_out_charset = Charset.forName(p_out_charset);
+
+		if (t_in_charset == null || t_out_charset == null)
+			return 0;
+
+		CharsetDecoder t_decode = t_in_charset.newDecoder();
+		CharsetEncoder t_encode = t_out_charset.newEncoder();
+		t_decode.replaceWith("?");
+
+		try
+		{
+			CharBuffer t_utf16;
+			t_utf16 = t_decode.decode(ByteBuffer.wrap(p_input));
+
+			ByteBuffer t_encoded;
+			t_encoded = t_encode.encode(t_utf16);
+
+			return t_encoded.limit();
+		}
+		catch (CharacterCodingException e)
+		{
+			return 0;
+		}
+	}
+
 	public byte[] convertCharset(byte[] p_input, String p_in_charset, String p_out_charset)
 	{
 		Charset t_in_charset = Charset.forName(p_in_charset);

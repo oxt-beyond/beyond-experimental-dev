@@ -50,10 +50,8 @@ extern void send_startup_message(bool p_do_relaunch = true);
 
 IO_stat OXTDispatch::startup(void)
 {
-    char *t_mccmd;
-    /* UNCHECKED */ OXTStringConvertToCString(OXTStartupGetEnginePath(), t_mccmd);
+	OXTMust(OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir));
 	startdir = OXTS_getcurdir();
-	enginedir = t_mccmd;
 	char *eptr = strrchr(enginedir, PATH_SEPARATOR);
 	if (eptr != NULL)
 		*eptr = '\0';
@@ -139,16 +137,16 @@ IO_stat OXTDispatch::startup(void)
 			//   spill file
 			//   rest from project section
 			OXTAutoStringRef t_spill;
-			/* UNCHECKED */ OXTStringFormat(&t_spill, "%@.dat", OXTStartupGetEnginePath());
-			if (!OXTCapsuleFillFromFile(t_capsule, *t_spill, 0, true))
+			if (!OXTStringFormat(&t_spill, "%@.dat", OXTStartupGetEnginePath()) ||
+				!OXTCapsuleFillFromFile(t_capsule, *t_spill, 0, true))
 			{
 				OXTCapsuleClose(t_capsule);
 				return IO_ERROR;
 			}
 		}
 
-		// Process the capsule
-		if (!OXTCapsuleProcess(t_capsule))
+		// Process the capsule. (One without a stack has nothing to open)
+		if (!OXTCapsuleProcess(t_capsule) || t_info . stack == nullptr)
 		{
 			OXTCapsuleClose(t_capsule);
 			return IO_ERROR;

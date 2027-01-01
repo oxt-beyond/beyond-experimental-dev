@@ -368,19 +368,9 @@ static void dump_stack(OXTStack *p_stack, const char *p_parent_path,
 // Command implementation
 ////////////////////////////////////////////////////////////////////////////////
 
-OXTInternalDumpStack::OXTInternalDumpStack(void)
-{
-	m_path_expr = nil;
-}
-
-OXTInternalDumpStack::~OXTInternalDumpStack(void)
-{
-	delete m_path_expr;
-}
-
 Parse_stat OXTInternalDumpStack::parse(OXTScriptPoint& sp)
 {
-	if (sp.parseexp(False, True, &m_path_expr) != PS_NORMAL)
+	if (sp.parseexp(False, True, &(&m_path_expr)) != PS_NORMAL)
 	{
 		sp.adderror(PE_PUT_BADEXP);
 		return PS_ERROR;
@@ -391,7 +381,7 @@ Parse_stat OXTInternalDumpStack::parse(OXTScriptPoint& sp)
 void OXTInternalDumpStack::exec_ctxt(OXTExecContext &ctxt)
 {
 	OXTAutoStringRef t_path;
-	if (!ctxt.EvalExprAsStringRef(m_path_expr, EE_UNDEFINED, &t_path))
+	if (!ctxt.EvalExprAsStringRef(*m_path_expr, EE_UNDEFINED, &t_path))
 		return;
 
 	IO_handle t_stream = OXTS_open(*t_path, kOXTOpenFileModeRead, False, False, 0);

@@ -213,7 +213,7 @@ class Sources(unittest.TestCase):
             self.assertEqual(text.count('OXTCefAppendQuietSwitches(p_command_line);'), 1, path)
             self.assertTrue(outside_ifs(body, body.index('OXTCefAppendQuietSwitches(p_command_line);')), path)
             # and the class that has the method is what Chromium is started with
-            app = re.search(r'CefRefPtr<CefApp> t_app = new (?:\(nothrow\) )?(\w+)\(\);', text).group(1)
+            app = re.search(r'\bt_app = new (?:\(nothrow\) )?(\w+)\(\)', text).group(1)
             start = text.index('class %s : public CefApp' % app)
             self.assertLess(start, text.index('OXTCefAppendQuietSwitches(p_command_line);'))
             initialise = text.index('CefInitialize(t_args, t_settings, t_app, nil)')

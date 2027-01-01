@@ -191,58 +191,6 @@ Boolean OXTString::operator !=(const OXTString &two) const
 	return (Boolean)(OXTU_strncasecmp(sptr, two.sptr, length) != 0);
 }
 
-void OXTU_break_string(const OXTString &s, OXTString *&ptrs, uint2 &nptrs,
-                      Boolean isunicode)
-{
-	delete[] ptrs;
-	ptrs = NULL;
-	nptrs = 0;
-	uint4 len = s.getlength();
-	if (isunicode && (long)len & 1)
-		len--;
-	const char *string = s.getstring();
-	if (string == NULL)
-		return;
-	const char *sptr = string;
-	// (They are counted in 16 bits: the lines behind the last that can be counted are left out)
-	uint2 t_count = 1;
-	uint4 tlen = len;
-	while (tlen && t_count < UINT16_MAX)
-	{
-		tlen -= OXTU_charsize(isunicode);
-		if (OXTU_comparechar(sptr, '\n', isunicode) && tlen)
-			t_count++;
-		sptr += OXTU_charsize(isunicode);
-	}
-	ptrs = new (nothrow) OXTString[t_count];
-	if (ptrs == NULL)
-	{
-		OXTNoMemoryTellScript();
-		return;
-	}
-	nptrs = t_count;
-	uint2 curptr = 0;
-	sptr = string;
-	const char *eptr =  sptr;
-	Boolean wasfound = False;
-	uint4 l = len;
-	ptrs[0].set(sptr, len);
-	while (l && curptr < nptrs)
-	{
-		if (((wasfound = OXTU_strchr(eptr, l, '\n', isunicode)) == True && l)
-		        || sptr != NULL)
-		{
-			uint4 length = wasfound ? eptr - sptr : (string + len) - sptr ;
-			ptrs[curptr++].set(sptr, length);
-			if (!wasfound)
-				break;
-			eptr += OXTU_charsize(isunicode);
-			l -= OXTU_charsize(isunicode);
-			sptr = eptr;
-		}
-	}
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTU_tryrealloc(char **data, uint4 osize, uint4 nsize, uint4 csize)

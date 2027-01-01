@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "exec.h"
 #include "printer.h"
+#include "nomemory.h"
 #include "customprinter.h"
 #include "customprinter-context.h"
 #include "textlayout.h"
@@ -92,6 +93,8 @@ const char *OXTCustomPrinterDevice::Error(void) const
 	return m_device -> GetError();
 }
 
+typedef OXTAutoCustomPointerArray<char *, OXTMemoryDeleteArray> OXTCustomPrinterOptionTexts;
+
 struct convert_options_array_t
 {
 	uindex_t index;
@@ -141,15 +144,14 @@ OXTPrinterResult OXTCustomPrinterDevice::Start(const char *p_title, const char *
 	t_document . filename = p_filename;
 
 	// Extract the option strings
-	char **t_option_keys, **t_option_values;
+	OXTCustomPrinterOptionTexts t_option_keys, t_option_values;
 	uint32_t t_option_count;
-	t_option_keys = t_option_values = nil;
 	t_option_count = 0;
 	if (t_result == PRINTER_RESULT_SUCCESS && p_options != nil)
 	{
 		t_option_count = OXTArrayGetCount(p_options);
-		if (!OXTMemoryNewArray(t_option_count, t_option_keys) ||
-			!OXTMemoryNewArray(t_option_count, t_option_values))
+		if (!t_option_keys . New(t_option_count) ||
+			!t_option_values . New(t_option_count))
 			t_result = PRINTER_RESULT_ERROR;
 	}
 	
@@ -157,8 +159,8 @@ OXTPrinterResult OXTCustomPrinterDevice::Start(const char *p_title, const char *
 	{
 		convert_options_array_t ctxt;
 		ctxt . index = 0;
-		ctxt . option_keys = t_option_keys;
-		ctxt . option_values = t_option_values;
+		ctxt . option_keys = t_option_keys . Ptr();
+		ctxt . option_values = t_option_values . Ptr();
         
         // FG-2014-05-23: [[ Bugfix 12502 ]] Don't try to convert empty options
         if (p_options != nil && !OXTArrayIsEmpty(p_options))
@@ -171,25 +173,11 @@ OXTPrinterResult OXTCustomPrinterDevice::Start(const char *p_title, const char *
 	if (t_result == PRINTER_RESULT_SUCCESS)
 	{
 		t_document . option_count = t_option_count;
-		t_document . option_keys = t_option_keys;
-		t_document . option_values = t_option_values;
+		t_document . option_keys = t_option_keys . Ptr();
+		t_document . option_values = t_option_values . Ptr();
 		if (!m_device -> BeginDocument(t_document))
 			t_result = PRINTER_RESULT_ERROR;
 	}
-
-	// OXT-Beyond: the strings are made with malloc, so they are freed with
-	//   OXTMemoryDeallocate, and whether or not the document could begin. (They
-	//   were freed with delete, and not at all if an option's value could not
-	//   be converted.)
-	if (t_option_keys != nil && t_option_values != nil)
-		for(uint32_t i = 0; i < t_option_count; i++)
-		{
-			OXTMemoryDeallocate(t_option_keys[i]);
-			OXTMemoryDeallocate(t_option_values[i]);
-		}
-
-	OXTMemoryDeleteArray(t_option_values);
-	OXTMemoryDeleteArray(t_option_keys);
 
 	// No page has been started yet.
 	m_page_started = false;
@@ -309,7 +297,8 @@ OXTPrinterResult OXTCustomPrinterDevice::Begin(const OXTPrinterRectangle& p_src_
 
 OXTPrinterResult OXTCustomPrinterDevice::End(OXTContext *p_raw_context)
 {
-	OXTCustomMetaContext *t_context;
+	// (It is ours, as Begin made it)
+	OXTAutoPointer<OXTCustomMetaContext> t_context;
 	t_context = static_cast<OXTCustomMetaContext *>(p_raw_context);
 
 	OXTPrinterResult t_result;
@@ -328,10 +317,6 @@ OXTPrinterResult OXTCustomPrinterDevice::End(OXTContext *p_raw_context)
 	if (t_result == PRINTER_RESULT_SUCCESS &&
 		!t_context -> render(m_device, m_src_rect, m_dst_rect, m_page_rect))
 		t_result = PRINTER_RESULT_ERROR;
-
-	// Delete the context (since we 'own' it by virtue of creating it
-	// in ::Begin)
-	delete t_context;
 
 	// Return the result
 	return t_result;
@@ -443,8 +428,7 @@ bool OXTCustomPrinterDevice::StartPage(void)
 
 OXTCustomPrinter::OXTCustomPrinter(OXTStringRef p_name, OXTCustomPrintingDevice *p_device)
 {
-	m_device_options = nil;
-	m_device_name = OXTValueRetain(p_name);
+	m_device_name = p_name;
 	m_device = p_device;
 }
 
@@ -455,18 +439,14 @@ OXTCustomPrinter::~OXTCustomPrinter(void)
 	// We do this here since the OXTCustomPrinter instance has a limited lifetime - the
 	// scope of a single print loop.
 	Finalize();
-
-	OXTValueRelease(m_device_name);
-	OXTValueRelease(m_device_options);
 }
 
 void OXTCustomPrinter::SetDeviceOptions(OXTArrayRef p_options)
 {
-	OXTValueRelease(m_device_options);
-	m_device_options = nil;
-
+	// (A copy of an array that can still be changed can fail. The document has no options then.)
+	m_device_options . Reset();
 	if (p_options != nil)
-		/* UNCHECKED */ OXTArrayCopy(p_options, m_device_options);
+		OXTOrTellScript(OXTArrayCopy(p_options, &m_device_options));
 }
 
 void OXTCustomPrinter::DoInitialize(void)
@@ -479,7 +459,7 @@ void OXTCustomPrinter::DoFinalize(void)
 
 bool OXTCustomPrinter::DoReset(OXTStringRef p_name)
 {
-	return OXTStringIsEqualTo(p_name, m_device_name, kOXTStringOptionCompareCaseless);
+	return OXTStringIsEqualTo(p_name, *m_device_name, kOXTStringOptionCompareCaseless);
 }
 
 bool OXTCustomPrinter::DoResetSettings(OXTDataRef p_settings)
@@ -489,7 +469,7 @@ bool OXTCustomPrinter::DoResetSettings(OXTDataRef p_settings)
 
 bool OXTCustomPrinter::DoFetchName(OXTStringRef& r_name)
 {
-    return OXTStringCopy(m_device_name, r_name);
+    return OXTStringCopy(*m_device_name, r_name);
 }
 
 void OXTCustomPrinter::DoResync(void)
@@ -517,43 +497,35 @@ OXTPrinterResult OXTCustomPrinter::DoBeginPrint(OXTStringRef p_document, OXTPrin
 	OXTPrinterResult t_result;
 	t_result = PRINTER_RESULT_SUCCESS;
 
-	OXTCustomPrinterDevice *t_printer_device;
-	t_printer_device = nil;
+	OXTAutoPointer<OXTCustomPrinterDevice> t_printer_device;
 	if (t_result == PRINTER_RESULT_SUCCESS)
 	{
 		t_printer_device = new (nothrow) OXTCustomPrinterDevice(m_device);
-		if (t_printer_device == nil)
+		if (!t_printer_device)
 			t_result = PRINTER_RESULT_ERROR;
 	}
 	
 	if (t_result == PRINTER_RESULT_SUCCESS)
     {
         OXTAutoStringRefAsUTF8String t_doc;
-        /* UNCHECKED */ t_doc . Lock(p_document);
+        if (!t_doc . Lock(p_document))
+            return PRINTER_RESULT_ERROR;
         // OXT-Beyond: the file is this printer's own. (It was that of the script's
         //   printer, which is another when Linux's has its pages made by this one)
-        t_result = t_printer_device -> Start(*t_doc, GetDeviceOutputLocation(), m_device_options);
+        t_result = t_printer_device -> Start(*t_doc, GetDeviceOutputLocation(), *m_device_options);
     }
 
 	if (t_result == PRINTER_RESULT_SUCCESS)
-		r_device = t_printer_device;
-	else
-		delete t_printer_device;
+		r_device = t_printer_device . Release();
 
 	return t_result;
 }
 
 OXTPrinterResult OXTCustomPrinter::DoEndPrint(OXTPrinterDevice* p_device)
 {
-	OXTCustomPrinterDevice *t_device;
+	OXTAutoPointer<OXTCustomPrinterDevice> t_device;
 	t_device = static_cast<OXTCustomPrinterDevice *>(p_device);
-
-	OXTPrinterResult t_result;
-	t_result = t_device -> Finish();
-
-	delete t_device;
-
-	return t_result;
+	return t_device -> Finish();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -605,11 +577,16 @@ bool MCCustomPrinterCreate(OXTStringRef p_destination, OXTStringRef p_filename, 
 		if (OXTStringIsEmpty(p_filename) ||
 			!OXTS_resolvepath(p_filename, &t_resolved_path))
 			t_resolved_path = p_filename;
-		/* UNCHECKED */ OXTS_pathtonative(*t_resolved_path, &t_native_path);
+		if (!OXTS_pathtonative(*t_resolved_path, &t_native_path))
+		{
+			t_device -> Destroy();
+			return false;
+		}
 	}
 
 	OXTCustomPrinter *t_printer;
 	t_printer = new (nothrow) OXTCustomPrinter(p_destination, t_device);
+	OXTMust(t_printer != nil);
 	t_printer -> Initialize();
 	t_printer -> SetDeviceName(p_destination);
 	t_printer -> SetDeviceOutput(PRINTER_OUTPUT_FILE, *t_native_path);

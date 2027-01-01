@@ -196,10 +196,12 @@ void OXTRevRelicense::exec_ctxt(OXTExecContext& ctxt)
 	OXTEngineSetExitStatus(0);
 	OXTEngineQuitAndExitHandlers();
     
+    // (Without memory for the whole path it is the one that the engine was started with)
     OXTAutoStringRef t_command_path;
-    OXTS_resolvepath(OXTStartupGetEnginePath(), &t_command_path);
-	
-	s_command_path = OXTValueRetain(*t_command_path);
+    if (OXTS_resolvepath(OXTStartupGetEnginePath(), &t_command_path))
+        s_command_path = OXTValueRetain(*t_command_path);
+    else
+        s_command_path = OXTValueRetain(OXTStartupGetEnginePath());
 
 	atexit(restart_livecode);
 }
@@ -317,12 +319,7 @@ void OXTModeSetRevCrashReportSettings(OXTExecContext& ctxt, OXTArrayRef p_settin
     
     if (OXTArrayFetchValue(p_settings, t_case_sensitive, OXTNAME("filename"), t_filename))
     {
-        if (OXTcrashreportfilename != nil)
-            OXTValueRelease(OXTcrashreportfilename);
-        if (OXTStringIsEmpty((OXTStringRef)t_filename))
-            OXTcrashreportfilename = nil;
-        else
-            OXTcrashreportfilename = OXTValueRetain((OXTStringRef)t_filename);
+        OXTValueAssign(OXTcrashreportfilename, (OXTStringRef)t_filename);
     }
 }
             
