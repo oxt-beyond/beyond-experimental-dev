@@ -99,6 +99,17 @@ class CheckVerdicts(unittest.TestCase):
         self.assertFalse(gmc.popup_verdict(['MOUSESTACK [GrabMenu]'] + good[2:], None)[0][0])
         self.assertFalse(gmc.popup_verdict(good, 255)[3][0])
 
+    def test_menu_in_a_dialog_that_a_script_clicked_open(self):
+        held = ['DIALOG opening', 'PICK Item 3']
+        self.assertTrue(all(ok for ok, _, _ in gmc.clicked_verdict(held, held + ['PICK Item 5'], None)))
+        # the engine takes each press for one of the script's click: the menu stays open
+        self.assertEqual([ok for ok, _, _ in gmc.clicked_verdict(held[:1], held[:1], None)], [True, False, False, True])
+        # only the two clicks pick nothing
+        self.assertEqual([ok for ok, _, _ in gmc.clicked_verdict(held, held, None)], [True, True, False, True])
+        # the click was over before: the run proved nothing
+        self.assertFalse(gmc.clicked_verdict(held, held + ['CLICK returned', 'PICK Item 5'], None)[0][0])
+        self.assertFalse(gmc.clicked_verdict(held, held, 255)[3][0])
+
     def test_a_failed_run_keeps_what_the_script_wrote(self):
         # a note, not a check: it is not counted, and a passing run has none
         lines = ['READY', 'ALIVE 125,165', 'ALIVE 125,165', 'ALIVE 125,165', 'MOUSESTACK []', 'POPUP opening']
