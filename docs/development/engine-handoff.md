@@ -135,13 +135,15 @@ average, from opened to merged.
   memory that the engine keeps back. `nomemory.h` has what the engine's code needs for it.
 * The core of the engine is done: libfoundation, fields, files and the network, pictures and
   the canvas, and all the rest that is not one system's or a window's. So are stacks, their
-  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 520 are
-  left. `python3 tools/ci/unchecked_calls.py count` says how many, and CI fails if a pull
-  request adds one.
+  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 80 are
+  left, most of them in `revbrowser`. `python3 tools/ci/unchecked_calls.py count` says how
+  many, and CI fails if a pull request adds one.
 * Printing, clips, sensors, dates, the players, externals, databases (`revdb`), the browser
   (`libbrowser`), the installer's mode and the builders (`deploy*.cpp`) are done. A build that
   fails has one reason, and no memory stays the reason (`OXTDeployThrow` in `deploy_file.cpp`).
-* What is left is the files that talk to the system.
+* The system's own files (Windows, macOS, Linux, Android, iOS and the web) are done. Besides the
+  calls with a note, the compiler was asked for those without one: every function of a header
+  that gives back a `bool` got `warn_unused_result`, and what it then named was answered too.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
@@ -242,6 +244,11 @@ To the keys by words, the word that the insertion point is in, or at, is the nex
 one before (`IsInWord`). A key out of a selection goes to the end that is seen on its side
 (`GoesToEndOfSelection`). The press of a scrollbar ends with the button whatever a handler did
 (`ispressed` in `scrolbar.cpp`), and a key opens a menu wherever the mouse is (`openmenu`).
+
+Places down a paragraph have 32 bits, and so have the keys' (`OXTParagraphCursorRect` in
+`paragraf.h`), so a paragraph can be higher than 32,767 pixels. What is drawn is cropped first
+(`OXTParagraphFillRect`), as a canvas takes rectangles of 16 bits. Places along a line still
+have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 again there.
 
 ## What stays as it is, on purpose
 

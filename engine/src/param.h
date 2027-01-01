@@ -118,4 +118,8 @@ private:
 	OXTExecValue value;
 };
 
+// Gives a list of parameters back, from this one to its last. It is what their owner calls:
+//     OXTAutoCustomPointer<OXTParameter, OXTEngineFreeScriptParameters> t_params;
+void OXTEngineFreeScriptParameters(OXTParameter *p_params);
+
 #endif

@@ -67,7 +67,8 @@ class TheCheck(unittest.TestCase):
     def test_each_is_known_and_has_words_of_its_own(self):
         # (what is no name of a key of X11's is done by the check)
         done = {part for _, _, keys, _ in imc.CASES for is_named, part in imc.parts(keys) if is_named and not part.isalpha()}
-        self.assertEqual(done, {'field two'} | set(imc.DOES))
+        self.assertEqual(done, {'field two', 'start of field one'} | set(imc.DOES))
+        self.assertLessEqual(done, set(imc.CLICKS) | set(imc.DOES))
         names = [what for how in ('a', 'b') for what, _ in imc.checks(how)]
         self.assertEqual(len(set(names)), len(names))
         # (every input method is used, and the text of both fields is looked at)

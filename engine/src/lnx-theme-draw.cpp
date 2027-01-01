@@ -207,7 +207,10 @@ static OXTThemePixbufs::PictureRef OXTThemeGtkMakePicture(const OXTThemeDrawInfo
 bool OXTThemeDraw(OXTGContextRef p_context, OXTThemeDrawType p_type, OXTThemeDrawInfo *p_info)
 {
 	if (s_pictures == nil)
+	{
 		s_pictures = new (nothrow) OXTThemePixbufs;
+		OXTMust(s_pictures != nil);
+	}
 
 	// (Check boxes and radio buttons are drawn anew each time)
 	bool t_keep;

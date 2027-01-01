@@ -53,8 +53,8 @@ const uint32_t kHelloChecksum = 0x3610a686;
 std::string number(uint32_t p_value, int p_bytes)
 {
 	std::string t_bytes;
-	for (int i = 0; i < p_bytes; i++)
-		t_bytes += (char)(p_value >> (8 * i));
+	for (int i = 0; i < p_bytes; i++, p_value >>= 8)
+		t_bytes += (char)p_value;
 	return t_bytes;
 }
 

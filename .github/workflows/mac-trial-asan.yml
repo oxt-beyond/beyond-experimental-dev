@@ -156,7 +156,10 @@ jobs:
       - name: Engine tests
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
         timeout-minutes: 180
-        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 3 --log engine-tests.log
+        run: |
+          # (dlopen goes through the sanitizer's library, for which the system's folder of frameworks is none to look in)
+          export DYLD_FALLBACK_FRAMEWORK_PATH=/System/Library/Frameworks
+          python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 3 --log engine-tests.log
       - name: What the checkers found
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

@@ -461,7 +461,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_ScrollerControl_doS
 
 jobject OXTAndroidScrollerControl::CreateView(void)
 {
-    jobject t_view;
+    jobject t_view = nil;
     OXTAndroidEngineRemoteCall("createScrollerControl", "o", &t_view);
     return t_view;
 }
@@ -479,7 +479,7 @@ void OXTAndroidScrollerControl::DeleteView(jobject p_view)
 bool OXTNativeScrollerControlCreate(OXTNativeControl *&r_control)
 {
     r_control = new (nothrow) OXTAndroidScrollerControl();
-    return true;
+    return r_control != nil;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

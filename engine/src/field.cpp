@@ -58,7 +58,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 int2 OXTField::clickx;
 int2 OXTField::clicky;
-int2 OXTField::goalx;
+int4 OXTField::goalx;
 
 OXTRectangle OXTField::cursorrectp;
 OXTRectangle OXTField::cursorrects;

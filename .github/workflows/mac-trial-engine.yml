@@ -187,6 +187,11 @@ jobs:
           [ "$status" = 0 ] || {
             grep -A 8 ': Failure$' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 | head -n 400 || true
             for log in _build/mac/Release/test-*.log; do if [ -s "$log" ]; then echo "== $log"; tail -n 5 "$log"; fi; done
+            ls -la _build/mac/Release | grep test-kernel; ls -la ~/Library/Logs/DiagnosticReports | tail -n 20
+            for p in test-kernel-standalone test-kernel-development; do for f in '*' 'mac_dialog*'; do
+              echo "== $p, $f, in the debugger"
+              (cd _build/mac/Release && perl -e 'alarm shift; exec @ARGV' 300 lldb -b -o run -k 'bt 60' -k 'quit 1' -- "./$p" --gtest_filter="$f" 2>&1 | tail -n 110 | cut -c 1-300) || true
+            done; done
             exit 1
           }
       - name: Engine tests

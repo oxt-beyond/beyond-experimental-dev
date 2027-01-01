@@ -64,12 +64,15 @@ bool OXTTileCacheCoreGraphicsCompositor_AllocateTile(void *p_context, int32_t p_
 	self = (OXTTileCacheCoreGraphicsCompositorContext *)p_context;
 	
 	// If the stride is exactly one tile wide, we don't need a copy.
+	OXTAutoMallocPointer<void> t_copy;
 	void *t_data;
 	t_data = nil;
 	if (p_stride == p_size * sizeof(uint32_t))
 		t_data = (void *)p_bits;
-	else if (OXTMemoryAllocate(p_size * p_size * sizeof(uint32_t), t_data))
+	else if (OXTMemoryAllocate(p_size * p_size * sizeof(uint32_t), &t_copy))
 	{
+		t_data = *t_copy;
+
 		// Copy across each scanline of the tile into the buffer.
 		for(int32_t y = 0; y < p_size; y++)
 			memcpy((uint8_t *)t_data + y * p_size * sizeof(uint32_t), (uint8_t *)p_bits + p_stride * y, p_size * sizeof(uint32_t));
@@ -92,9 +95,6 @@ bool OXTTileCacheCoreGraphicsCompositor_AllocateTile(void *p_context, int32_t p_
 		}
 	}
 	
-	if (t_data != p_bits)
-		OXTMemoryDeallocate(t_data);
-		
 	if (t_tile == nil)
 		return false;
 
@@ -259,7 +259,11 @@ bool OXTTileCacheCoreGraphicsCompositorConfigure(OXTTileCacheRef p_tilecache, OX
 		return false;
 	
 	t_context -> tilecache = p_tilecache;
-	/* UNCHECKED */ OXTImageGetCGColorSpace(t_context -> colorspace);
+	if (!OXTImageGetCGColorSpace(t_context -> colorspace))
+	{
+		OXTMemoryDelete(t_context);
+		return false;
+	}
 	
 	r_compositor . context = t_context;
 	r_compositor . cleanup = OXTTileCacheCoreGraphicsCompositor_Cleanup;

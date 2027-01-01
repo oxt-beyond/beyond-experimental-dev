@@ -341,7 +341,45 @@ on TestCopyResource
    TestAssertIs "all of them", __CopyResource(tFrom, tTo, "", ""), empty
    TestAssertIs "all are there", __GetResources(tTo), __GetResources(tFrom)
    TestAssertIs "what is in one of them", __GetResource(tTo, "TEXT", "second"), "two"
+   -- (It got whatever number was in memory)
+   put __File("named") into tTo
+   __MakeFork tTo
+   TestAssertIs "by name, with no new number", __CopyResource(tFrom, tTo, "TEXT", "second"), empty
+   TestAssertIs "has the number that it had", __GetResources(tTo), "TEXT,129,second,7," & return
 end TestCopyResource
+
+-- A name has 255 characters at the most in such a file. (copyResource and deleteResource
+-- ended the engine with a longer one)
+on TestResourceNamesThatAreTooLong
+   local tFile, tName, tSaid
+   TestSkipIfNot "platform", "MacOS"
+   put __File("file") into tFile
+   __MakeFork tFile
+   TestAssertIs "one is made", __SetResource(tFile, "TXET", 128, "first", "", "one"), empty
+   repeat 256 times
+      put "n" after tName
+   end repeat
+   repeat for each item tWhat in "getResource,copyResource,deleteResource"
+      put false into tSaid
+      try
+         switch tWhat
+            case "getResource"
+               get getResource(tFile, "TEXT", tName)
+               break
+            case "copyResource"
+               get copyResource(tFile, __File("to"), "TEXT", tName)
+               break
+            case "deleteResource"
+               get deleteResource(tFile, "TEXT", tName)
+               break
+         end switch
+      catch tError
+         put true into tSaid
+      end try
+      TestAssert tWhat && "says so", tSaid
+   end repeat
+   TestAssertIs "the one is there still", __GetResources(tFile), "TEXT,128,first,7," & return
+end TestResourceNamesThatAreTooLong
 
 -- What a stack's file has in its resource fork is kept when it is saved
 on TestSaveKeepsTheResourceFork

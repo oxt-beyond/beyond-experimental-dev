@@ -175,9 +175,9 @@ void OXTSensorInitialize(void)
 
 void OXTSensorFinalize(void)
 {
-    /* UNCHECKED */ OXTMemoryDelete(s_last_heading_reading);
-    /* UNCHECKED */ OXTMemoryDelete(s_last_acceleration_reading);
-    /* UNCHECKED */ OXTMemoryDelete(s_last_rotation_rate_reading);
+    OXTMemoryDelete(s_last_heading_reading);
+    OXTMemoryDelete(s_last_acceleration_reading);
+    OXTMemoryDelete(s_last_rotation_rate_reading);
     OXTSystemSensorFinalize();
 }
 
@@ -332,7 +332,7 @@ public:
                         OXTDefaultStackGet()->getcurcard()->message(OXTM_heading_changed, &p1);
 
                         if (s_last_heading_reading == nil)
-                            /* UNCHECKED */ OXTMemoryNew(s_last_heading_reading);
+                            OXTMust(OXTMemoryNew(s_last_heading_reading));
                     
                         *s_last_heading_reading = t_reading;
                     }
@@ -357,7 +357,7 @@ public:
                         OXTDefaultStackGet()->getcurcard()->message(OXTM_acceleration_changed, &p1);
 
                         if (s_last_acceleration_reading == nil)
-                        /* UNCHECKED */ OXTMemoryNew(s_last_acceleration_reading);
+                            OXTMust(OXTMemoryNew(s_last_acceleration_reading));
                         
                         *s_last_acceleration_reading = t_reading;
                     }
@@ -382,7 +382,7 @@ public:
                         OXTDefaultStackGet()->getcurcard()->message(OXTM_rotation_rate_changed, &p1);
                         
                         if (s_last_rotation_rate_reading == nil)
-                        /* UNCHECKED */ OXTMemoryNew(s_last_rotation_rate_reading);
+                            OXTMust(OXTMemoryNew(s_last_rotation_rate_reading));
                         
                         *s_last_rotation_rate_reading = t_reading;
                     }
