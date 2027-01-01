@@ -68,11 +68,11 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 
 - [libfoundation/include/system-commandline.h:85](libfoundation/include/system-commandline.h#L85) `FIXME support for getting the command filename isn't implemented`
 - [libfoundation/src/foundation-handler.cpp:556](libfoundation/src/foundation-handler.cpp#L556) `FIXME Should include information about arguments and return`
-- [libfoundation/src/foundation-private.h:917](libfoundation/src/foundation-private.h#L917) `define __OXTAssertIsLocale(x)   OXTAssert(nil != (x)) /* FIXME`
+- [libfoundation/src/foundation-private.h:922](libfoundation/src/foundation-private.h#L922) `define __OXTAssertIsLocale(x)   OXTAssert(nil != (x)) /* FIXME`
 - [libfoundation/src/system-commandline.cpp:292](libfoundation/src/system-commandline.cpp#L292) `return false; /* FIXME proper error`
-- [libfoundation/src/system-file-w32.cpp:295](libfoundation/src/system-file-w32.cpp#L295) `FIXME Remaining weaknesses:`
-- [libfoundation/src/system-file-w32.cpp:461](libfoundation/src/system-file-w32.cpp#L461) `FIXME[2017-04-20] there should be a "basename" function`
-- [libfoundation/src/system-file-w32.cpp:517](libfoundation/src/system-file-w32.cpp#L517) `FIXME Currently, this function -- and thus the files API on Windows`
+- [libfoundation/src/system-file-w32.cpp:297](libfoundation/src/system-file-w32.cpp#L297) `FIXME Remaining weaknesses:`
+- [libfoundation/src/system-file-w32.cpp:463](libfoundation/src/system-file-w32.cpp#L463) `FIXME[2017-04-20] there should be a "basename" function`
+- [libfoundation/src/system-file-w32.cpp:519](libfoundation/src/system-file-w32.cpp#L519) `FIXME Currently, this function -- and thus the files API on Windows`
 - [libfoundation/src/system-stream.cpp:65](libfoundation/src/system-stream.cpp#L65) `FIXME known issues:`
 - [libfoundation/src/system-stream.cpp:239](libfoundation/src/system-stream.cpp#L239) `FIXME see the "known issues" at the top of this file.`
 - [libfoundation/src/system-stream.cpp:298](libfoundation/src/system-stream.cpp#L298) `FIXME see the "known issues" at the top of this file.`
@@ -169,7 +169,7 @@ Workarounds their authors were not happy with. 29 notes, by part of the reposito
 ### HACK: libfoundation (3)
 
 - [libfoundation/include/foundation.h:371](libfoundation/include/foundation.h#L371) `Nasty, evil hack -- remove me`
-- [libfoundation/src/foundation-locale.cpp:248](libfoundation/src/foundation-locale.cpp#L248) `This is a really nasty hack used to work around the fact that nativising`
+- [libfoundation/src/foundation-locale.cpp:252](libfoundation/src/foundation-locale.cpp#L252) `This is a really nasty hack used to work around the fact that nativising`
 - [libfoundation/src/system-file-posix.cpp:298](libfoundation/src/system-file-posix.cpp#L298) `OXTAutoStringRefAsSysString instance, so this is a bit of a hack`
 
 <a id="hack-prebuilt"></a>
@@ -301,8 +301,8 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/java/com/runrev/android/nativecontrol/NativeControl.java:84](engine/src/java/com/runrev/android/nativecontrol/NativeControl.java#L84) `TODO - rework and implement`
 - [engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java:1150](engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java#L1150) `TODO 삭제 대상`
 - [engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java:1439](engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java#L1439) `TODO  삭제 대상`
-- [engine/src/lnx-window.cpp:702](engine/src/lnx-window.cpp#L702) `TODO: initial input focus`
-- [engine/src/lnx-window.cpp:710](engine/src/lnx-window.cpp#L710) `TODO: is this just another way of ensuring on-top-ness?`
+- [engine/src/lnx-window.cpp:703](engine/src/lnx-window.cpp#L703) `TODO: initial input focus`
+- [engine/src/lnx-window.cpp:711](engine/src/lnx-window.cpp#L711) `TODO: is this just another way of ensuring on-top-ness?`
 - [engine/src/lnxans.cpp:588](engine/src/lnxans.cpp#L588) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
 - [engine/src/lnxcursor.cpp:119](engine/src/lnxcursor.cpp#L119) `TODO: do we need to do this?`
 - [engine/src/lnxdcs.cpp:674](engine/src/lnxdcs.cpp#L674) `TODO - We may need to do clipboard persistance here`
@@ -391,7 +391,7 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/paragraf.cpp:1211](engine/src/paragraf.cpp#L1211) `TODO: find out if ICU break iterator makes this redundant`
 - [engine/src/paragraf.cpp:1388](engine/src/paragraf.cpp#L1388) `TODO: is this necessary with the ICU break iterator?`
 - [engine/src/paragraf.cpp:1406](engine/src/paragraf.cpp#L1406) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:873](engine/src/paragraf.h#L873) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.h:874](engine/src/paragraf.h#L874) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
@@ -409,8 +409,8 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/sha1.cpp:24](engine/src/sha1.cpp#L24) `TODO: can we do this in an endian-proof way?`
 - [engine/src/socket_events-win32.cpp:118](engine/src/socket_events-win32.cpp#L118) `TODO - look in to this further:`
 - [engine/src/srvcgi.cpp:1090](engine/src/srvcgi.cpp#L1090) `TODO: currently we assume that urlencoded form data is small enough to fit into memory,`
-- [engine/src/stack.cpp:1616](engine/src/stack.cpp#L1616) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/stack2.cpp:997](engine/src/stack2.cpp#L997) `COCOA-TODO: Make sure contained views also scroll (?)`
+- [engine/src/stack.cpp:1573](engine/src/stack.cpp#L1573) `TODO[19681]: This can be removed when all engine messages are sent with`
+- [engine/src/stack2.cpp:998](engine/src/stack2.cpp#L998) `COCOA-TODO: Make sure contained views also scroll (?)`
 - [engine/src/stackcache.cpp:219](engine/src/stackcache.cpp#L219) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackcache.cpp:281](engine/src/stackcache.cpp#L281) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackfileformat.cpp:29](engine/src/stackfileformat.cpp#L29) `TODO: change this, and comparisons for version >= 7000 / 5500, etc`
@@ -429,10 +429,10 @@ Work left for later. 388 notes, by part of the repository:
 - [engine/src/w32-ds-player.cpp:2093](engine/src/w32-ds-player.cpp#L2093) `TODO implement offscreen rendering`
 - [engine/src/w32-keyboard.cpp:592](engine/src/w32-keyboard.cpp#L592) `TODO: pay attention to the CS_INSERTCHAR and CS_NOMOVECARET flags`
 - [engine/src/w32-screens.cpp:57](engine/src/w32-screens.cpp#L57) `TODO - determine the correct value on Win8.1 - this may depend on the display in question`
-- [engine/src/w32-window.cpp:493](engine/src/w32-window.cpp#L493) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
-- [engine/src/w32-window.cpp:883](engine/src/w32-window.cpp#L883) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
+- [engine/src/w32-window.cpp:494](engine/src/w32-window.cpp#L494) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
+- [engine/src/w32-window.cpp:898](engine/src/w32-window.cpp#L898) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
 - [engine/src/w32color.cpp:106](engine/src/w32color.cpp#L106) `TODO - This isn't quite right, disable for now`
-- [engine/src/w32stack.cpp:260](engine/src/w32stack.cpp#L260) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
+- [engine/src/w32stack.cpp:265](engine/src/w32stack.cpp#L265) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
 - [engine/src/widget-events.cpp:212](engine/src/widget-events.cpp#L212) `WIDGET-TODO: Reinstate FocusEnter`
 - [engine/src/widget-events.cpp:218](engine/src/widget-events.cpp#L218) `WIDGET-TODO: Reinstate FocusLeave`
 - [engine/src/widget-events.cpp:252](engine/src/widget-events.cpp#L252) `WIDGET-TODO: Reinstate keyDown`
@@ -463,8 +463,8 @@ Work left for later. 388 notes, by part of the repository:
 - [libfoundation/include/foundation-span.h:126](libfoundation/include/foundation-span.h#L126) `TODO[C++14] Make these operators constexpr`
 - [libfoundation/include/foundation-span.h:376](libfoundation/include/foundation-span.h#L376) `TODO[C++17] Remove when we have class and struct template type inference`
 - [libfoundation/include/foundation-span.h:446](libfoundation/include/foundation-span.h#L446) `TODO[C++11] Enable this assertion once all our C++ compilers support it.`
-- [libfoundation/include/foundation.h:805](libfoundation/include/foundation.h#L805) `TODO: re-write when we adopt C++11`
-- [libfoundation/include/foundation.h:813](libfoundation/include/foundation.h#L813) `TODO: re-write when we adopt C++11`
+- [libfoundation/include/foundation.h:806](libfoundation/include/foundation.h#L806) `TODO: re-write when we adopt C++11`
+- [libfoundation/include/foundation.h:814](libfoundation/include/foundation.h#L814) `TODO: re-write when we adopt C++11`
 - [libfoundation/src/foundation-array.cpp:1118](libfoundation/src/foundation-array.cpp#L1118) `if defined(__ARM__) && 0 // TODO`
 - [libfoundation/src/foundation-bidi.cpp:401](libfoundation/src/foundation-bidi.cpp#L401) `TODO`
 - [libfoundation/src/foundation-data.cpp:882](libfoundation/src/foundation-data.cpp#L882) `TODO: Shrink the buffer if its too big.`
@@ -473,7 +473,7 @@ Work left for later. 388 notes, by part of the repository:
 - [libfoundation/src/foundation-hash.h:163](libfoundation/src/foundation-hash.h#L163) `TODO[C++11] Enable this assertion once all our C++ compilers support it.`
 - [libfoundation/src/foundation-locale.cpp:118](libfoundation/src/foundation-locale.cpp#L118) `TODO: ability to cache multiple if it turns out these change frequently`
 - [libfoundation/src/foundation-locale.cpp:122](libfoundation/src/foundation-locale.cpp#L122) `TODO: maybe a smarter way of caching pattern-based formatters to allow`
-- [libfoundation/src/foundation-locale.cpp:464](libfoundation/src/foundation-locale.cpp#L464) `TODO: implement`
+- [libfoundation/src/foundation-locale.cpp:468](libfoundation/src/foundation-locale.cpp#L468) `TODO: implement`
 - [libfoundation/src/foundation-objc.mm:967](libfoundation/src/foundation-objc.mm#L967) `TODO: Check how things work with protocol class methods`
 - [libfoundation/src/foundation-pickle.cpp:259](libfoundation/src/foundation-pickle.cpp#L259) `TODO: Implement record typeinfo reader.`
 - [libfoundation/src/foundation-pickle.cpp:260](libfoundation/src/foundation-pickle.cpp#L260) `TODO: Implement error typeinfo reader.`
@@ -482,10 +482,10 @@ Work left for later. 388 notes, by part of the repository:
 - [libfoundation/src/foundation-pickle.cpp:334](libfoundation/src/foundation-pickle.cpp#L334) `r_value = OXTValueRetain(kOXTMinusOne); // TODO - this needs to be real minus one`
 - [libfoundation/src/foundation-pickle.cpp:699](libfoundation/src/foundation-pickle.cpp#L699) `TODO: Write out record typeinfo.`
 - [libfoundation/src/foundation-pickle.cpp:700](libfoundation/src/foundation-pickle.cpp#L700) `TODO: Write out error typeinfo.`
-- [libfoundation/src/foundation-private.h:934](libfoundation/src/foundation-private.h#L934) `TODO[C++11] Obsolete this macro by using std::reverse from`
-- [libfoundation/src/foundation-string.cpp:1825](libfoundation/src/foundation-string.cpp#L1825) `TODO[2017-03-29] This could be optimised by _not_ copying the`
-- [libfoundation/src/foundation-string.cpp:4024](libfoundation/src/foundation-string.cpp#L4024) `TODO: Implement properly, based on properties of the needle string.`
-- [libfoundation/src/foundation-string.cpp:6549](libfoundation/src/foundation-string.cpp#L6549) `TODO: Shrink the buffer if its too big.`
+- [libfoundation/src/foundation-private.h:939](libfoundation/src/foundation-private.h#L939) `TODO[C++11] Obsolete this macro by using std::reverse from`
+- [libfoundation/src/foundation-string.cpp:1826](libfoundation/src/foundation-string.cpp#L1826) `TODO[2017-03-29] This could be optimised by _not_ copying the`
+- [libfoundation/src/foundation-string.cpp:4025](libfoundation/src/foundation-string.cpp#L4025) `TODO: Implement properly, based on properties of the needle string.`
+- [libfoundation/src/foundation-string.cpp:6554](libfoundation/src/foundation-string.cpp#L6554) `TODO: Shrink the buffer if its too big.`
 - [libfoundation/src/foundation-unicodechars.cpp:30](libfoundation/src/foundation-unicodechars.cpp#L30) `TODO: use ICU`
 - [libfoundation/src/foundation-unicodechars.cpp:57](libfoundation/src/foundation-unicodechars.cpp#L57) `TODO: use ICU`
 - [libfoundation/src/foundation-unicodechars.cpp:84](libfoundation/src/foundation-unicodechars.cpp#L84) `TODO: use ICU`
