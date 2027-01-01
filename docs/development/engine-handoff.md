@@ -217,8 +217,10 @@ Arabic, cells and lines (`fmovefocus_visual` and `MoveAsSeen` in `paragraf.cpp`)
 places in the text are seen at one point, a key keeps the one that it went to (`keepfocus`).
 Two things were looked at and stay: a stack can't be deleted while one of its groups is edited
 and says so with an error, and a scrollbar's thumb that is let go outside of it says `mouseUp`.
-One is left: to the keys, a word of one letter and the one behind it are one word
-(`EndOfNextWord`).
+To the keys by words, the word that the insertion point is in, or at, is the next one and the
+one before (`IsInWord`). A key out of a selection goes to the end that is seen on its side
+(`GoesToEndOfSelection`). The press of a scrollbar ends with the button whatever a handler did
+(`ispressed` in `scrolbar.cpp`), and a key opens a menu wherever the mouse is (`openmenu`).
 
 ## What stays as it is, on purpose
 
