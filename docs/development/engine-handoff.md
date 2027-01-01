@@ -37,7 +37,7 @@ numbers are those of 1 January 2027.
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |
 | Calls whose failure is not looked at (`UNCHECKED`) | 1,829 | 0 |
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
-| Functions longer than 400 lines | 1, of 438 lines (there were 18, the longest 878) | 0 |
+| Functions longer than 400 lines | None (there were 18, the longest 878) | Done, `test_function_lengths.py` holds it |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
 | Lines that the tests run | 78.7% (1 January 2027; 73% on 28 December) | 85% |
 
@@ -171,13 +171,12 @@ average, from opened to merged.
   more in the engine: a script is told "alternate language not found". More of these dates
   are in section 2.9 of the [plan](engine-modernization-plan.md).
 
-### 5. The longest functions (done but for one)
+### 5. The longest functions (done)
 
-There were 18 functions of more than 400 lines. They are taken apart after tests cover them,
-with a function for each thing that they did, and what the engine does stays the same. One is
-left: `OXTField::importhtmltext` in `fieldhtml.cpp`, which waits for the memory work in the
-same file. `tools/ci/tests/test_function_lengths.py` stops a new one, and lists those over any
-length: `python3 tools/ci/tests/test_function_lengths.py 300`.
+There were 18 functions of more than 400 lines. They were taken apart after tests covered them,
+with a function for each thing that they did, and what the engine does stayed the same.
+`tools/ci/tests/test_function_lengths.py` stops a new one, and lists those over any length:
+`python3 tools/ci/tests/test_function_lengths.py 300`.
 
 ### Beside the stages: tests for 85% of the lines
 

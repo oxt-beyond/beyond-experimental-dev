@@ -13,8 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
-"""No function of the engine has more than 400 lines, but for the few below,
-which only get shorter.
+"""No function of the engine has more than 400 lines.
 
   python3 -m unittest discover -s tools/ci/tests
   python3 tools/ci/tests/test_function_lengths.py 200    (lists those over 200)
@@ -28,12 +27,6 @@ import unittest
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 SOURCES = os.path.join(ROOT, 'engine', 'src')
 LIMIT = 400
-
-# The ones that are still longer, and how long each may be. When one of them
-# is taken apart, its line goes; none is added.
-LONGER = {
-    'fieldhtml.cpp: OXTField::importhtmltext': 460,
-}
 
 NOT_A_FUNCTION = re.compile(r'(typedef|struct|class|enum|union|namespace|extern "C"$|@)|.*=$')
 
@@ -84,15 +77,7 @@ class Functions(unittest.TestCase):
 
     def test_none_is_too_long(self):
         for name, count in longer_than(LIMIT).items():
-            self.assertLessEqual(
-                count, LONGER.get(name, LIMIT),
-                '%s has %d lines. Give its parts functions of their own: %d is the most.'
-                % (name, count, LONGER.get(name, LIMIT)))
-
-    def test_the_list_is_up_to_date(self):
-        found = longer_than(LIMIT)
-        for name in LONGER:
-            self.assertIn(name, found, name + ' is not that long any more: take it out of LONGER')
+            self.fail('%s has %d lines. Give its parts functions of their own: %d is the most.' % (name, count, LIMIT))
 
 
 class Reading(unittest.TestCase):
