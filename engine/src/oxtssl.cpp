@@ -534,10 +534,13 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 // both at once OpenSSL does not have them, and the name is that of no cipher.)
 static const EVP_CIPHER *cipher_without_digest(const EVP_CIPHER *p_cipher)
 {
-	static const struct
+	static struct
 	{
 		const char *both;
 		const char *cipher;
+		// What OpenSSL has for "both". It is the same each time, and is looked up once:
+		// to look for five names took as long as to encrypt a line of text.
+		const EVP_CIPHER *found = NULL;
 	}
 	s_ciphers[] =
 	{
@@ -548,8 +551,16 @@ static const EVP_CIPHER *cipher_without_digest(const EVP_CIPHER *p_cipher)
 		{ "rc4-hmac-md5", "rc4" },
 	};
 
+	static bool s_looked_up = false;
+	if (!s_looked_up)
+	{
+		for (auto& t_cipher : s_ciphers)
+			t_cipher.found = EVP_get_cipherbyname(t_cipher.both);
+		s_looked_up = true;
+	}
+
 	for (const auto& t_cipher : s_ciphers)
-		if (p_cipher == EVP_get_cipherbyname(t_cipher.both))
+		if (p_cipher == t_cipher.found)
 			return EVP_get_cipherbyname(t_cipher.cipher);
 
 	return p_cipher;
