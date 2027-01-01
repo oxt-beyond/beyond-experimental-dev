@@ -704,8 +704,7 @@ bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_ha
 	if (t_success)
 		t_success = OXTMemoryNew(t_list_item);
 	
-	// OXT-Beyond: (without a folder, or in one that is not to be written to, there is no
-	// file to close below)
+	// OXT-Beyond: (there may be no folder at all)
 	if (t_success)
 	{
 		t_success = p_temp_folder != nil && OXTS_create_temporary_file(p_temp_folder, OXTSTR(TEMP_PREFIX), t_file_handle, &t_temp_name_string);
@@ -723,7 +722,9 @@ bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_ha
 	else
 	{
 		OXTMemoryDelete (t_list_item);
-		if (t_file_handle != NULL)
+		// (There is no file to close when it could not be made: the folder is not for this user, or
+		// the disk is full. The engine ended with signal 11.)
+		if (t_file_handle != nil)
 			OXTS_close(t_file_handle);
 	}
 	
