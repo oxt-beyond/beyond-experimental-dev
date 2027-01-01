@@ -161,6 +161,7 @@ OXTWidgetEventManager::OXTWidgetEventManager() :
   m_doubleclick_time(OXTInterfacePointerSettings() . double_time),
   m_doubleclick_distance(OXTInterfacePointerSettings() . double_delta),
   m_check_mouse_focus(false),
+  m_cancelling(false),
   m_touches(),
   m_touch_count(0),
   m_touch_sequence(0),
@@ -587,7 +588,11 @@ bool OXTWidgetEventManager::event_touch(OXTWidget* p_widget, uint32_t p_id, OXTE
     if (p_phase == kOXTEventTouchPhaseEnded ||
         p_phase == kOXTEventTouchPhaseCancelled)
     {
-        freeTouchSlot(t_slot);
+        /* OXT-Beyond: the widget's handler can have ended it, by hiding the
+         * widget for one. It was counted twice then, and the widget had every
+         * finger that came after it, wherever that was */
+        if (m_touches[t_slot].m_active && m_touches[t_slot].m_id == p_id)
+            freeTouchSlot(t_slot);
         if (m_touch_count == 0)
         {
             OXTValueAssignOptional(m_touched_widget, nullptr);
@@ -616,6 +621,22 @@ void OXTWidgetEventManager::event_cancel_touches(OXTWidgetRef p_widget)
             }
         }
     }
+}
+
+void OXTWidgetEventManager::event_cancel_all(void)
+{
+    /* (What a widget does when it is told of this can ask for it again) */
+    if (m_cancelling)
+        return;
+    m_cancelling = true;
+
+    if (m_mouse_grab != nil)
+        mouseCancel(m_mouse_grab, 0);
+
+    if (m_touched_widget != nil)
+        event_cancel_touches(m_touched_widget);
+
+    m_cancelling = false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

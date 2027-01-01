@@ -39,6 +39,7 @@
 
 
 #include "image.h"
+#include "widget-events.h"
 
 #include "mblsyntax.h"
 #include "mbltouch.h"
@@ -244,6 +245,9 @@ void OXTMiscExecClearTouches(OXTExecContext& ctxt)
     static_cast<OXTScreenDC *>(OXTscreen) -> clear_touches();
     OXTTouchForgetAll();
     OXTEventQueueClearTouches();
+
+    // OXT-Beyond: and a widget that has fingers or the mouse doesn't wait for the end of it
+    OXTWidgetGetEventManager() -> event_cancel_all();
 
     // PM-2015-03-16: [[ Bug 14333 ]] Make sure the object that triggered a mouse down msg is not focused, as this stops later mouse downs from working
     if (OXTMessagePathGetTarget())
