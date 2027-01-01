@@ -338,7 +338,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(sorted(externals), ['dbsqlite', 'external-mergjson', 'external-revdb', 'external-revpdfprinter',
                                              'external-revxml', 'external-revzip'])
         build = self.steps[BUILD]['run']
-        self.assertIn('standalone server $ASAN_EXTERNALS ', build)
+        self.assertIn('standalone server installer $ASAN_EXTERNALS ', build)
         # each target's file is the one the copy step looks for
         products = {}
         for gyp in ('mergjson/mergjson.gyp', 'revdb/revdb.gyp', 'revpdfprinter/revpdfprinter.gyp', 'revxml/revxml.gyp',
@@ -534,7 +534,7 @@ class Workflow(unittest.TestCase):
 
     def test_the_engines_are_copied_into_the_bin_folder_not_linked(self):
         run = self.steps[COPY]['run']
-        self.assertIn('cp "$out"/standalone-community "$out"/server-community "$out"/LiveCode-Community linux-', run)
+        self.assertIn('cp "$out"/standalone-community "$out"/server-community "$out"/installer "$out"/LiveCode-Community linux-', run)
         self.assertIn('cp "$out/$file" linux-', run)
         self.assertNotIn('ln ', run)
 
@@ -543,6 +543,8 @@ class Workflow(unittest.TestCase):
         # is downloaded may be older: end-signals failed on such a server
         # engine, which still ended at the second of its hundred TERMs. A
         # server engine packs the test extensions too (run_engine_tests.py).
+        # (In January 2027 the installer was the older one, and wrote the list
+        # of its files as no script reads it any more.)
         named = {'server'}
         for folder, _, files in os.walk(os.path.join(ROOT, 'tests', 'lcs')):
             for name in files:
@@ -556,6 +558,32 @@ class Workflow(unittest.TestCase):
             self.assertIn(' %s ' % engine, build)
             self.assertIn(engine + '-community', looked_at)
             self.assertIn('"$out"/%s-community ' % engine, self.steps[COPY]['run'])
+        self.assertIn(' installer ', build)
+        self.assertIn('installer', looked_at)
+        self.assertIn('"$out"/installer ', self.steps[COPY]['run'])
+
+    @POSIX
+    def test_the_tests_extensions_are_compiled_with_this_commits_compiler(self):
+        # lc-compile has the words of the engine's modules built in. The older
+        # one of the downloaded build still took "place widget above" wrongly,
+        # and the engine could not load the test's extension
+        folder = tempfile.mkdtemp(prefix='asan-compiler-test-')
+        self.addCleanup(shutil.rmtree, folder)
+        out = os.path.join(folder, 'build-linux-x86_64', 'livecode', 'out', 'Release')
+        there = os.path.join(folder, 'linux-x86_64-bin')
+        for base, text in ((out, 'new'), (there, 'old')):
+            os.makedirs(os.path.join(base, 'modules', 'lci'))
+            for name in ('standalone-community', 'server-community', 'installer', 'LiveCode-Community', 'lc-compile',
+                         os.path.join('modules', 'lci', 'com.livecode.widget.lci')):
+                with open(os.path.join(base, name), 'w', encoding='utf-8') as f:
+                    f.write(text)
+        env = dict(os.environ, ARCH='x86_64', ASAN_EXTERNALS='', SANITIZE_MARK='x')
+        p = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', self.steps[COPY]['run']], cwd=folder, env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8')
+        self.assertEqual(p.returncode, 0, p.stdout)
+        for name in ('installer', 'lc-compile', os.path.join('modules', 'lci', 'com.livecode.widget.lci')):
+            with open(os.path.join(there, name), encoding='utf-8') as f:
+                self.assertEqual(f.read(), 'new', name)
 
     def test_at_night_the_commit_of_the_build_is_checked_out(self):
         # main is built once a night: what was merged since has tests that may

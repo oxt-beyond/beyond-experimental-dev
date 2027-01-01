@@ -16,7 +16,7 @@ git grep -n -I -i -w -E 'FIXME|TODO|HACK' -- . ':!thirdparty' ':!prebuilt/fetche
 | --- | --- |
 | [FIXME](#fixme) | 62 |
 | [HACK](#hack) | 30 |
-| [TODO](#todo) | 401 |
+| [TODO](#todo) | 400 |
 
 ## FIXME
 
@@ -146,8 +146,8 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 - [engine/src/fonttext-freetype.cpp:34](engine/src/fonttext-freetype.cpp#L34) `Another ugly hack - this time, to avoid incoming strings being coerced`
 - [engine/src/fonttext-win32.cpp:39](engine/src/fonttext-win32.cpp#L39) `Another ugly hack - this time, to avoid incoming strings being coerced`
 - [engine/src/line.h:53](engine/src/line.h#L53) `Dirty hack`
-- [engine/src/mac-dialog.mm:435](engine/src/mac-dialog.mm#L435) `MW-2014-07-25: [[ Bug 12250 ]] Hack to find tableview inside the savepanel so we can force`
-- [engine/src/mac-dialog.mm:456](engine/src/mac-dialog.mm#L456) `MW-2014-07-25: [[ Bug 12250 ]] Use the hack from:`
+- [engine/src/mac-dialog.mm:452](engine/src/mac-dialog.mm#L452) `MW-2014-07-25: [[ Bug 12250 ]] Hack to find tableview inside the savepanel so we can force`
+- [engine/src/mac-dialog.mm:473](engine/src/mac-dialog.mm#L473) `MW-2014-07-25: [[ Bug 12250 ]] Use the hack from:`
 - [engine/src/paragraf.h:192](engine/src/paragraf.h#L192) `Dirty hack until we have a proper styled text object...`
 
 <a id="hack-ide"></a>
@@ -214,13 +214,13 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 
 ## TODO
 
-Work left for later. 401 notes, by part of the repository:
+Work left for later. 400 notes, by part of the repository:
 
-[engine](#todo-engine) (221), [libfoundation](#todo-libfoundation) (43), [tests](#todo-tests) (33), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libbrowser](#todo-libbrowser) (9), [libgraphics](#todo-libgraphics) (9), [stack-scripts](#todo-stack-scripts) (8), [libscript](#todo-libscript) (7), [tools](#todo-tools) (7), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revvideograbber](#todo-revvideograbber) (1)
+[engine](#todo-engine) (220), [libfoundation](#todo-libfoundation) (43), [tests](#todo-tests) (33), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libbrowser](#todo-libbrowser) (9), [libgraphics](#todo-libgraphics) (9), [stack-scripts](#todo-stack-scripts) (8), [libscript](#todo-libscript) (7), [tools](#todo-tools) (7), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revvideograbber](#todo-revvideograbber) (1)
 
 <a id="todo-engine"></a>
 
-### TODO: engine (221)
+### TODO: engine (220)
 
 - [engine/exec-tests/filters/EvalUniDecode.test:35](engine/exec-tests/filters/EvalUniDecode.test#L35) `TODO - add this platform :)`
 - [engine/exec-tests/filters/EvalUniEncode.test:35](engine/exec-tests/filters/EvalUniEncode.test#L35) `TODO - add this platform :)`
@@ -239,8 +239,7 @@ Work left for later. 401 notes, by part of the repository:
 - [engine/src/canvas.lcb:2349](engine/src/canvas.lcb#L2349) `TODO - implement image operations`
 - [engine/src/clipboardlock.cpp:42](engine/src/clipboardlock.cpp#L42) `TODO: atomic operations`
 - [engine/src/clipboardlock.cpp:57](engine/src/clipboardlock.cpp#L57) `TODO: atomic operations`
-- [engine/src/customprinter-context.cpp:308](engine/src/customprinter-context.cpp#L308) `TODO - fix half pixels lost when insetting by odd integers`
-- [engine/src/customprinter-context.cpp:542](engine/src/customprinter-context.cpp#L542) `TODO: Make the rasterization scale depend in some way on current scaling,`
+- [engine/src/customprinter-context.cpp:577](engine/src/customprinter-context.cpp#L577) `TODO: Make the rasterization scale depend in some way on current scaling,`
 - [engine/src/desktop-dc.cpp:147](engine/src/desktop-dc.cpp#L147) `COCOA-TODO: Is this still needed?`
 - [engine/src/desktop-dc.cpp:221](engine/src/desktop-dc.cpp#L221) `COCOA-TODO: This is Mac specific`
 - [engine/src/desktop-dc.cpp:225](engine/src/desktop-dc.cpp#L225) `COCOA-TODO: These values should be queryable (once we figure out what`
@@ -251,10 +250,10 @@ Work left for later. 401 notes, by part of the repository:
 - [engine/src/dispatch.cpp:235](engine/src/dispatch.cpp#L235) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:520](engine/src/dispatch.cpp#L520) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
 - [engine/src/dispatchsearch.cpp:87](engine/src/dispatchsearch.cpp#L87) `TODO: what about other 'special' chars added by unicode?`
-- [engine/src/dskmac.cpp:1267](engine/src/dskmac.cpp#L1267) `TODO assign relevant error code`
-- [engine/src/dskmac.cpp:1274](engine/src/dskmac.cpp#L1274) `void OXTS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
-- [engine/src/dskmac.cpp:1579](engine/src/dskmac.cpp#L1579) `TODO Add OXTSystemFileHandle::SetStream(char *newptr) ?`
-- [engine/src/dskmac.cpp:3133](engine/src/dskmac.cpp#L3133) `TODO: Report errno appropriately.`
+- [engine/src/dskmac.cpp:1262](engine/src/dskmac.cpp#L1262) `TODO assign relevant error code`
+- [engine/src/dskmac.cpp:1269](engine/src/dskmac.cpp#L1269) `void OXTS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
+- [engine/src/dskmac.cpp:1574](engine/src/dskmac.cpp#L1574) `TODO Add OXTSystemFileHandle::SetStream(char *newptr) ?`
+- [engine/src/dskmac.cpp:3128](engine/src/dskmac.cpp#L3128) `TODO: Report errno appropriately.`
 - [engine/src/dskmain.cpp:254](engine/src/dskmain.cpp#L254) `TODO Remove -g,-geometry flag because it's not used any more`
 - [engine/src/dskw32path.cpp:156](engine/src/dskw32path.cpp#L156) `TODO: still necessary with GetFileAttributes instead of stat?`
 - [engine/src/dskw32path.cpp:166](engine/src/dskw32path.cpp#L166) `TODO: still necessary with GetFileAttributes instead of stat?`
@@ -302,9 +301,9 @@ Work left for later. 401 notes, by part of the repository:
 - [engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java:1439](engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java#L1439) `TODO  삭제 대상`
 - [engine/src/lnx-window.cpp:725](engine/src/lnx-window.cpp#L725) `TODO: initial input focus`
 - [engine/src/lnx-window.cpp:733](engine/src/lnx-window.cpp#L733) `TODO: is this just another way of ensuring on-top-ness?`
-- [engine/src/lnxans.cpp:588](engine/src/lnxans.cpp#L588) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
+- [engine/src/lnxans.cpp:631](engine/src/lnxans.cpp#L631) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
 - [engine/src/lnxcursor.cpp:119](engine/src/lnxcursor.cpp#L119) `TODO: do we need to do this?`
-- [engine/src/lnxdcs.cpp:674](engine/src/lnxdcs.cpp#L674) `TODO - We may need to do clipboard persistance here`
+- [engine/src/lnxdcs.cpp:756](engine/src/lnxdcs.cpp#L756) `TODO - We may need to do clipboard persistance here`
 - [engine/src/lnxflst.cpp:49](engine/src/lnxflst.cpp#L49) `TODO: We need to revise the situation periodically and implement`
 - [engine/src/locale-android.cpp:30](engine/src/locale-android.cpp#L30) `TODO: doing this properly requires a JNI call`
 - [engine/src/mac-av-player.mm:1547](engine/src/mac-av-player.mm#L1547) `TODO: Add more types??`
@@ -317,7 +316,7 @@ Work left for later. 401 notes, by part of the repository:
 - [engine/src/mac-surface.mm:223](engine/src/mac-surface.mm#L223) `COCOA-TODO: Getting the height to flip round is dependent on a friend.`
 - [engine/src/mac-surface.mm:265](engine/src/mac-surface.mm#L265) `COCOA-TODO: Getting the height to flip round is dependent on a friend.`
 - [engine/src/mac-surface.mm:298](engine/src/mac-surface.mm#L298) `COCOA-TODO: Getting the height to flip round is dependent on a friend.`
-- [engine/src/mac-window.mm:594](engine/src/mac-window.mm#L594) `COCOA-TODO: Make sure this is necessary, apparantly things should`
+- [engine/src/mac-window.mm:590](engine/src/mac-window.mm#L590) `COCOA-TODO: Make sure this is necessary, apparantly things should`
 - [engine/src/mac-window.mm:1405](engine/src/mac-window.mm#L1405) `COCOA-TODO: Sort out changes that affect window type (not needed at the moment`
 - [engine/src/mac-window.mm:1442](engine/src/mac-window.mm#L1442) `COCOA-TODO: At the moment force a re-display here to stop redraw artifacts.`
 - [engine/src/mac-window.mm:1732](engine/src/mac-window.mm#L1732) `COCOA-TODO: Make display update more specific.`
@@ -595,15 +594,15 @@ Work left for later. 401 notes, by part of the repository:
 
 ### TODO: libbrowser (9)
 
-- [libbrowser/src/libbrowser_android.cpp:576](libbrowser/src/libbrowser_android.cpp#L576) `TODO - implement (not needed when used with native layers)`
-- [libbrowser/src/libbrowser_android.cpp:582](libbrowser/src/libbrowser_android.cpp#L582) `TODO - implement (not needed when used with native layers)`
+- [libbrowser/src/libbrowser_android.cpp:577](libbrowser/src/libbrowser_android.cpp#L577) `TODO - implement (not needed when used with native layers)`
+- [libbrowser/src/libbrowser_android.cpp:583](libbrowser/src/libbrowser_android.cpp#L583) `TODO - implement (not needed when used with native layers)`
 - [libbrowser/src/libbrowser_cef.cpp:440](libbrowser/src/libbrowser_cef.cpp#L440) `TODO[Bug 19381] On Linux and Windows, the in-git-checkout`
 - [libbrowser/src/libbrowser_cef.cpp:2031](libbrowser/src/libbrowser_cef.cpp#L2031) `TODO - IMPLEMENT`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:189](libbrowser/src/libbrowser_cef_lnx.cpp#L189) `TODO - implement`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:199](libbrowser/src/libbrowser_cef_lnx.cpp#L199) `TODO - implement`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:206](libbrowser/src/libbrowser_cef_lnx.cpp#L206) `TODO - implement`
 - [libbrowser/src/libbrowser_cefprocess.cpp:169](libbrowser/src/libbrowser_cefprocess.cpp#L169) `TODO - IMPLEMENT`
-- [libbrowser/src/libbrowser_osx_webview.mm:454](libbrowser/src/libbrowser_osx_webview.mm#L454) `TODO - obtain directly from mainFrame dataSource data`
+- [libbrowser/src/libbrowser_osx_webview.mm:466](libbrowser/src/libbrowser_osx_webview.mm#L466) `TODO - obtain directly from mainFrame dataSource data`
 
 <a id="todo-libgraphics"></a>
 
@@ -678,9 +677,9 @@ Work left for later. 401 notes, by part of the repository:
 
 ### TODO: revxml (3)
 
-- [revxml/src/revxml.cpp:2527](revxml/src/revxml.cpp#L2527) `TODO !!!`
-- [revxml/src/revxml.cpp:2530](revxml/src/revxml.cpp#L2530) `TODO !!!`
 - [revxml/src/revxml.cpp:2533](revxml/src/revxml.cpp#L2533) `TODO !!!`
+- [revxml/src/revxml.cpp:2536](revxml/src/revxml.cpp#L2536) `TODO !!!`
+- [revxml/src/revxml.cpp:2539](revxml/src/revxml.cpp#L2539) `TODO !!!`
 
 <a id="todo-prebuilt"></a>
 

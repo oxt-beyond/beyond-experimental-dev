@@ -150,7 +150,7 @@ static const char *OXTLinuxWindowManagerName(void)
 			x11::XFree(t_data);
 	}
 	gdk_flush();
-	gdk_error_trap_pop();
+	OXTLinuxForgetTrappedErrors();
 
 	return s_name;
 }
@@ -256,7 +256,7 @@ static bool OXTLinuxWindowHasFrameElsewhere(x11::Window p_window)
 		x11::XFree(t_windows);
 	}
 	gdk_flush();
-	gdk_error_trap_pop();
+	OXTLinuxForgetTrappedErrors();
 	return t_found;
 }
 
@@ -561,7 +561,7 @@ static bool OXTLinuxWindowHasKeyboard(x11::Window p_window)
 		if (t_children != nil)
 			x11::XFree(t_children);
 		gdk_flush();
-		gdk_error_trap_pop();
+		OXTLinuxForgetTrappedErrors();
 	}
 	return t_focus == p_window;
 }

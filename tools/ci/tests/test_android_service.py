@@ -175,17 +175,105 @@ STAND_INS = {
     }
 }''',
 }
+
+# The part of Engine.java that starts and stops the service for who listens, over
+# the same classes and what Android does with a service: it is made, started and
+# ended on the main thread, once the script waits ("turn"), each in its turn
+ENGINE_PART = (r'(?ms)^    public interface ServiceListener$.*?^    public Class getServiceClass\(\)$.*?^    \}$')
+AGAIN = dict(STAND_INS, **{
+    'android/content/Context': STAND_INS['android/content/Context'].rstrip('}') + '''
+    public static boolean s_refused;
+    static java.util.ArrayDeque<Runnable> s_later = new java.util.ArrayDeque<Runnable>();
+    static android.app.Service s_service;
+    public void startService(Intent p_intent)
+    {
+        if (s_refused) throw new IllegalStateException("not allowed");
+        if (s_service == null) s_service = com.runrev.android.Driver.newService();
+        final android.app.Service t_service = s_service;
+        s_later.add(new Runnable() { public void run() { t_service.onStartCommand(null, 0, 1); } });
+    }
+    public void stopService(Intent p_intent)
+    {
+        if (s_service == null) return;
+        final android.app.Service t_service = s_service;
+        s_service = null;
+        s_later.add(new Runnable() { public void run() { t_service.onDestroy(); System.out.println("ended"); } });
+    }
+    public static void turn() { while (!s_later.isEmpty()) s_later.poll().run(); }
+}''',
+    'android/content/Intent': 'public class Intent { public Intent() {} public Intent(Context p_context, Class p_class)'
+                              ' {} }',
+    'com/runrev/android/LiveCodeActivity': 'class LiveCodeActivity extends android.content.Context'
+                                           ' { Class getServiceClass() { return LiveCodeService.class; } }',
+    # the library as androidbgaudio.lcb has it, and another one that only listens
+    'com/runrev/android/Driver': '''public class Driver
+{
+    public static android.app.Service newService() { return new LiveCodeService(); }
+    static Engine.ServiceListener s_listener; static boolean s_plays; static String s_audio;
+    static class Listener implements Engine.ServiceListener
+    {
+        // (a script's listener answers nothing but these)
+        public boolean equals(Object p_other) { throw new IllegalStateException("equals"); }
+        public int hashCode() { throw new IllegalStateException("hashCode"); }
+        public void onStart(android.content.Context p_context)
+        {
+            if (s_listener == null) return;
+            s_plays = true;
+            System.out.println("plays " + s_audio + " " + (p_context == Engine.getEngine().m_service_context));
+        }
+        public void onFinish(android.content.Context p_context)
+        {
+            if (s_plays) System.out.println("silent");
+            s_plays = false; s_listener = null;
+        }
+    }
+    public static void main(String[] args)
+    {
+        android.os.Build.VERSION.SDK_INT = 30;
+        Engine t_engine = Engine.s_engine = new Engine();
+        for (int i = 0; i < args.length; i++)
+        {
+            System.out.println("> " + args[i]);
+            if (args[i].equals("turn")) android.content.Context.turn();
+            else if (args[i].equals("stop"))
+            {
+                if (s_listener != null) t_engine.stopService(s_listener);
+                s_listener = null;
+            }
+            else if (args[i].equals("end")) t_engine.getContext().stopService(null);
+            else if (args[i].equals("away")) android.content.Context.s_refused = true;
+            else if (args[i].equals("back")) android.content.Context.s_refused = false;
+            else if (args[i].equals("other")) t_engine.startService(new Engine.ServiceListener()
+            {
+                public void onStart(android.content.Context p_context) { System.out.println("other"); }
+                public void onFinish(android.content.Context p_context) { System.out.println("other ends"); }
+            });
+            else if (s_plays) System.out.println("plays " + args[i]);
+            else
+            {
+                s_audio = args[i];
+                if (s_listener != null) continue;
+                Engine.ServiceListener t_listener = new Listener();
+                try { t_engine.startService(t_listener); s_listener = t_listener; }
+                catch (IllegalStateException e) { System.out.println("error"); }
+            }
+        }
+    }
+}''',
+})
 FOREGROUND = 'foreground true 2 Radio true'
 BACKGROUND = 'background 1'
 
 
-@unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
-class ServiceTest(unittest.TestCase):
+class JavaTest(unittest.TestCase):
+    """compiles the service over its stand-ins"""
+    STAND_INS = {}
+
     @classmethod
     def setUpClass(cls):
         cls.folder = tempfile.mkdtemp()
         files = [os.path.join(JAVA, 'LiveCodeService.java')]
-        for name, source in STAND_INS.items():
+        for name, source in cls.STAND_INS.items():
             path = os.path.join(cls.folder, 'src', *name.split('/')) + '.java'
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w', encoding='utf-8') as f:
@@ -200,12 +288,21 @@ class ServiceTest(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.folder)
 
-    def run_service(self, *words, sdk=37, plays=2):
-        """what the service did at each word: [(word, what it said), ...]"""
-        r = subprocess.run(['java', '-cp', self.folder, 'com.runrev.android.Driver', str(sdk), str(plays)] + list(words),
+    def run_driver(self, *words):
+        """what was done at each word: [(word, what it said), ...]"""
+        r = subprocess.run(['java', '-cp', self.folder, 'com.runrev.android.Driver'] + list(words),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         return [(part.split('\n', 1)[0], part.split('\n')[1:-1]) for part in r.stdout.split('> ')[1:]]
+
+
+@unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
+class ServiceTest(JavaTest):
+    STAND_INS = STAND_INS
+
+    def run_service(self, *words, sdk=37, plays=2):
+        """what the service did at each word"""
+        return self.run_driver(str(sdk), str(plays), *words)
 
     def did(self, *words, **options):
         """only the words at which it did something"""
@@ -265,6 +362,62 @@ class ServiceTest(unittest.TestCase):
             library = f.read()
         self.assertEqual(re.findall(r'(?m)^metadata android\.permissions is "(.*)"$', library),
                          ['FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK'])
+
+
+def engine_part():
+    with open(os.path.join(JAVA, 'Engine.java'), encoding='utf-8') as f:
+        part = re.search(ENGINE_PART, f.read())
+    return ('import android.app.*; import android.content.*; import java.util.*;\npublic class Engine\n{\n'
+            '    static Engine s_engine; static Engine getEngine() { return s_engine; }\n'
+            '    Context m_context = new LiveCodeActivity(); Context getContext() { return m_context; }\n%s\n}'
+            % part.group(0))
+
+
+@unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
+class StartedAgainTest(JavaTest):
+    STAND_INS = dict(AGAIN, **{'com/runrev/android/Engine': engine_part()})
+
+    def said(self, *words):
+        return [(word, said) for word, said in self.run_driver(*words) if said]
+
+    def test_right_after_it_was_stopped(self):
+        # Android ends the old service only when the script waits
+        self.assertEqual(self.said('a', 'turn', 'stop', 'b', 'turn', 'c'),
+                         [('turn', ['plays a true']), ('stop', ['silent']), ('turn', ['ended', 'plays b true']),
+                          ('c', ['plays c'])])
+        # again and again, and with the last one asked for
+        self.assertEqual(self.said('a', 'turn', 'stop', 'b', 'stop', 'c', 'd', 'turn', 'stop', 'e', 'turn'),
+                         [('turn', ['plays a true']), ('stop', ['silent']), ('turn', ['ended', 'plays d true']),
+                          ('stop', ['silent']), ('turn', ['ended', 'plays e true'])])
+
+    def test_stopped_before_it_has_started(self):
+        self.assertEqual(self.said('a', 'stop', 'turn', 'turn', 'b', 'turn'),
+                         [('turn', ['ended']), ('turn', ['plays b true'])])
+        self.assertEqual(self.said('a', 'turn', 'stop', 'b', 'stop', 'turn', 'c', 'turn'),
+                         [('turn', ['plays a true']), ('stop', ['silent']), ('turn', ['ended', 'ended']),
+                          ('turn', ['plays c true'])])
+
+    def test_after_android_has_ended_it(self):
+        self.assertEqual(self.said('a', 'turn', 'end', 'turn', 'b', 'turn'),
+                         [('turn', ['plays a true']), ('turn', ['silent', 'ended']), ('turn', ['plays b true'])])
+
+    def test_two_that_wait_for_it(self):
+        self.assertEqual(self.said('other', 'a', 'turn', 'stop', 'b', 'turn'),
+                         [('turn', ['other', 'plays a true']), ('stop', ['silent']), ('turn', ['plays b true'])])
+
+    def test_after_android_has_refused_it(self):
+        # the first is an error, and the next one plays
+        self.assertEqual(self.said('away', 'a', 'back', 'b', 'turn', 'stop', 'turn'),
+                         [('a', ['error']), ('turn', ['plays b true']), ('stop', ['silent']), ('turn', ['ended'])])
+
+    def test_the_library_listens_once_the_service_is_asked_for(self):
+        path = os.path.join(ROOT, 'extensions', 'libraries', 'androidbgaudio', 'androidbgaudio.lcb')
+        with open(path, encoding='utf-8') as f:
+            library = f.read()
+        asked = library.index('_JNI_EngineStartService(_JNI_EngineGet(), tListener)')
+        self.assertEqual(library.count('into mListener\n'), 3)     # and two that put nothing into it
+        self.assertEqual(library.index('put tListener into mListener', asked),
+                         asked + len('_JNI_EngineStartService(_JNI_EngineGet(), tListener)\n\t\t'))
 
 
 if __name__ == '__main__':

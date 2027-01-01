@@ -4017,13 +4017,13 @@ jobs:
       # as well as the letter that has it. A session of GNOME without a screen
       # shows the engine beside a program for Wayland (tools/ci/gnome_check.py).
       # Its packages (about 120 MB) come after the other checks, which are of a
-      # machine without GNOME
+      # machine without GNOME. The last ones are for the step after it
       - name: Install GNOME for its check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 20
         run: |
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" gnome-shell gnome-settings-daemon \
-            ibus ibus-gtk python3-gi gir1.2-gtk-3.0
+            ibus ibus-gtk python3-gi gir1.2-gtk-3.0 ibus-hangul ibus-m17n m17n-db
 
       - name: GNOME check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
@@ -4032,6 +4032,19 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/gnome_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/gnome-check.log"
+
+      # Korean, Hindi and other languages are typed with a program that makes
+      # the letters of several keys, and gives them to the engine when it has
+      # them: in the middle of a script too. Up to 0.2.10 letters changed places
+      # then, where a field's handlers take their time
+      # (tools/ci/input_method_check.py)
+      - name: Input method check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/input_method_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/input-method-check.log"
 
       # Learn Box2D's lessons, run by the package's engine with the
       # package's Box2Dxt: every lesson runs, every button works, and the

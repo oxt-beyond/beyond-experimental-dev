@@ -77,7 +77,7 @@ end TestAppWithWhatIsNoModule
 -- it, or a part is not what it says, the app cannot start, and says so
 on TestAppWithoutItsStack
    local tWhat
-   repeat for each item tWhat in "no stack,script first,less than it says"
+   repeat for each item tWhat in "no stack,script first,less than it says,a second that is none,a second script that is none"
       MakeAndRun tWhat, "standalone-community"
       TestAssert tWhat & ": it is changed", "changed" is among the keys of sFound and sFound["changed"] is empty
       TestAssert "   it says that it cannot start", sSaid contains "Startup error"

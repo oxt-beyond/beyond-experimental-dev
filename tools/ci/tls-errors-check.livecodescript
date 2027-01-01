@@ -54,6 +54,12 @@ on startup
       teCertificates "FOLDER"
       set the sslCertificates to sFolder & "/others"
       teCertificates "FOLDER-WITHOUT-THE-ONE"
+      set the sslCertificates to sFolder & "/others/stranger.pem" & return & return & sFolder & "/ca.pem"
+      teCertificates "LIST"
+      -- More lines than 16 bits count. (It takes a while to go through them)
+      set the socketTimeoutInterval to 30000
+      set the sslCertificates to teManyLines(sFolder & "/nothing", 65540) & sFolder & "/ca.pem"
+      teCertificates "LONG-LIST"
    catch tError
       teLog "SCRIPT-ERROR" && line 1 of tError
    end try
@@ -210,6 +216,14 @@ command teAtOnce pCase
    teGot tSocket, it
    teEnd pCase & "/FIRST", tSocket
 end teAtOnce
+
+function teManyLines pLine, pCount
+   local tLines
+   repeat pCount times
+      put pLine & return after tLines
+   end repeat
+   return tLines
+end teManyLines
 
 command teCertificates pCase
    local tSocket
