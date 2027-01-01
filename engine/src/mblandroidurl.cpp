@@ -97,6 +97,11 @@ void OXTSystemForgetUrl(void *p_context)
 	removeURLInfo(t_info);
 }
 
+bool OXTSystemWaitForUrl(void)
+{
+	return OXTAndroidWaitForAnswer(true);
+}
+
 void OXTAndroidForgetUrls(void)
 {
 	while (s_urlinfo_list != nil)
