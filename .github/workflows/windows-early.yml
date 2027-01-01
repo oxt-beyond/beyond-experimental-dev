@@ -1,5 +1,6 @@
-# For this branch only, not for main: what the engine leaves behind of its
-# windows on Windows, at once, with an engine that a run has uploaded (5).
+# For this branch only, not for main: does the memory go on growing when a
+# script puts text into a field again and again on Windows, and who asks for it,
+# with the newest release and its symbols (6).
 name: Windows engine, early
 
 on:
@@ -12,18 +13,13 @@ permissions:
   actions: read
 
 env:
-  RUN: '53107776901'
   RELEASE: v0.2.10-experimental.4
   GH_TOKEN: ${{ github.token }}
 
 jobs:
   tests:
-    name: What is left on ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [windows-2022, windows-2025]
-    runs-on: ${{ matrix.runner }}
+    name: What a put into a field keeps
+    runs-on: windows-2022
     timeout-minutes: 40
     defaults:
       run:
@@ -35,15 +31,18 @@ jobs:
         run: |
           Set-Service -Name Themes -StartupType Automatic
           Start-Service -Name Themes
-      - name: The engines
+      - name: The engine
         run: |
           $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
-          gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name OXT-Beyond-win-x86-bin --dir dl
-          & $seven x -y (Get-ChildItem dl -Recurse -Filter '*.zip').FullName | Select-Object -Last 3
-          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-runtime-windows-x86-32.zip' --dir dl-old
-          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
-          # (it has no .exe there)
-          $old = (Get-ChildItem old -Recurse -File -Filter 'Standalone*' | Sort-Object Length -Descending | Select-Object -First 1).FullName
-          Copy-Item $old old.exe
-      - name: Does it go on growing
-        run: python tools/ci/hidden-desktop/long_typing.py 40 win-x86-bin/standalone-community.exe old.exe
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-binaries.zip' --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*-binaries.zip).FullName | Select-Object -Last 3
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-symbols.zip' --dir dl-old
+          & $seven x -y -osymbols (Get-ChildItem dl-old\*-symbols.zip).FullName | Select-Object -Last 3
+          Get-ChildItem symbols -Recurse -File | Select-Object -First 40 FullName, Length | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+          Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64' -Filter *.exe | Select-Object -ExpandProperty Name | Write-Host
+      - name: Does it go on growing, and where
+        run: |
+          $engine = (Get-ChildItem old -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
+          $pdb = (Get-ChildItem symbols -Recurse -File -Filter 'standalone-community*.pdb' | Select-Object -First 1)
+          if (-not $pdb) { $pdb = (Get-ChildItem symbols -Recurse -File -Filter '*.pdb' | Select-Object -First 1) }
+          python tools/ci/hidden-desktop/where_put_goes.py $engine 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64' $pdb.DirectoryName
