@@ -25,6 +25,7 @@
 
 #include "foundation-auto.h"
 #include "util.h"
+#include "nomemory.h"
 
 
 // Table mapping OXTRawClipboardKnownType constants to UTIs
@@ -319,7 +320,7 @@ OXTStringRef OXTMacRawClipboard::CopyAsUTI(OXTStringRef p_key)
     
     // Convert the UTI to a StringRef
     OXTStringRef t_return = NULL;
-    OXTStringCreateWithCFStringRef(t_uti, t_return);
+    OXTOrTellScript(OXTStringCreateWithCFStringRef(t_uti, t_return));
     CFRelease(t_uti);
     return t_return;
 }
@@ -360,13 +361,8 @@ OXTMacRawClipboardItem::OXTMacRawClipboardItem(OXTMacRawClipboard* p_clipboard, 
     
     // Initialise the representation cache to be empty
     //
-    // This result isn't checked as a failure to allocate the memory for the
-    // array will leave it with a zero size, making the item look as if it has
-    // no representations. But that is probably fine, as if we don't have enough
-    // heap available for this small array, we won't have enough for actually
-    // copying data from the clipboard...
-    //
-    /* UNCHECKED */ m_rep_cache.Resize(t_rep_count);
+    // (With no memory for the array the item looks as if it had no representations)
+    OXTOrTellScript(m_rep_cache.Resize(t_rep_count));
 }
 
 OXTMacRawClipboardItem::~OXTMacRawClipboardItem()
@@ -396,7 +392,7 @@ const OXTMacRawClipboardItemRep* OXTMacRawClipboardItem::FetchRepresentationAtIn
     // If there isn't a representation object for this index yet, create it now
     if (m_rep_cache[p_index] == NULL)
     {
-        m_rep_cache[p_index] = new OXTMacRawClipboardItemRep(m_item, p_index);
+        m_rep_cache[p_index] = new (nothrow) OXTMacRawClipboardItemRep(m_item, p_index);
     }
     
     return m_rep_cache[p_index];
@@ -442,7 +438,7 @@ bool OXTMacRawClipboardItem::AddRepresentation(OXTStringRef p_type, OXTDataRef p
         // If this fails to allocate a new item, we ignore the failure. This is safe
         // as the cache can be re-generated on demand from the data stored in the
         // NSPasteboardItem itself.
-        m_rep_cache[t_index] = t_rep = new OXTMacRawClipboardItemRep(m_item, t_index, p_type, p_bytes);
+        m_rep_cache[t_index] = new (nothrow) OXTMacRawClipboardItemRep(m_item, t_index, p_type, p_bytes);
     }
     
     // Convert the RawClipboardData-style key into a UTI

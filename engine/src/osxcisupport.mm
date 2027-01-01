@@ -69,7 +69,9 @@ static coreimage_visualeffect_ref_t coreimage_visualeffect_create(NSString *p_na
 	NSDictionary *t_attributes = nil;
 	int t_index;
 	
-	/* UNCHECKED */ OXTMemoryNew(t_effect);
+	// (An effect there is no memory for is not in the list)
+	if (!OXTMemoryNew(t_effect))
+		t_effect = NULL;
 	
 	if (t_effect != NULL)
 		t_filter = [CIFilter filterWithName: p_name];
@@ -80,8 +82,9 @@ static coreimage_visualeffect_ref_t coreimage_visualeffect_create(NSString *p_na
 	if (t_parameters != NULL)
 		t_attributes = [t_filter attributes];
 	
-	if (t_parameters != NULL)
-		/* UNCHECKED */ OXTMemoryAllocate(sizeof(rei_visualeffect_info_t) + sizeof(rei_visualeffect_parameter_info_t) * [t_parameters count], t_info);
+	if (t_parameters != NULL &&
+		!OXTMemoryAllocate(sizeof(rei_visualeffect_info_t) + sizeof(rei_visualeffect_parameter_info_t) * [t_parameters count], t_info))
+		t_info = NULL;
 	
 	if (t_info != NULL)
 	{
@@ -140,7 +143,6 @@ static coreimage_visualeffect_ref_t coreimage_visualeffect_create(NSString *p_na
 	}
 	else
 	{
-		free(t_info);
 		free(t_effect);
 		t_effect = NULL;
 	}
@@ -376,7 +378,11 @@ rei_boolean_t coreimage_visualeffect_begin(rei_handle_t p_handle, OXTGImageRef p
 					t_height = p_parameters -> entries[t_index] . value . image . height;
 					t_data = p_parameters -> entries[t_index] . value . image . data;
 					CGColorSpaceRef t_color_space;
-					/* UNCHECKED */ OXTMacPlatformGetImageColorSpace(t_color_space);
+					if (!OXTMacPlatformGetImageColorSpace(t_color_space))
+					{
+						free(t_data);
+						break;
+					}
 					t_value = [CIImage imageWithBitmapData: [NSData dataWithBytesNoCopy: t_data length: t_width * t_height * 4] bytesPerRow: t_width * 4 size: CGSizeMake(t_width, t_height) format: kCIFormatARGB8 colorSpace: t_color_space];
 					CGColorSpaceRelease(t_color_space);
 				}

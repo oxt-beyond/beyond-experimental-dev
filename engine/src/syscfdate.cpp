@@ -216,9 +216,9 @@ static bool osx_cf_format_time(CFLocaleRef p_locale, CFStringRef p_format, CFAbs
 	{
 		CFDateFormatterSetFormat(t_formatter, p_format);
 		CFStringRef cfstr = CFDateFormatterCreateStringWithAbsoluteTime(NULL, t_formatter, p_time);
-		if (!OXTStringCreateWithCFStringRef(cfstr, t_formatted_time))
-			t_success = false;
-		CFRelease(cfstr);
+		t_success = cfstr != NULL && OXTStringCreateWithCFStringRef(cfstr, t_formatted_time);
+		if (cfstr != NULL)
+			CFRelease(cfstr);
 	}
 	
 	if (t_gmt_timezone != NULL)
@@ -286,6 +286,8 @@ static CFAbsoluteTime osx_cf_datetime_to_time(int p_year, int p_month, int p_day
 	return t_time;
 }
 
+// The names and the forms of a language. Without all of them it is not used: a date has to be
+// read as it was written
 static bool osx_cf_fetch_locale(CFLocaleRef p_locale, OXTDateTimeLocale& r_locale)
 {
 	if (!osx_cf_fetch_format(p_locale, kCFDateFormatterNoStyle, kCFDateFormatterShortStyle, &r_locale . time_formats[0]) ||
@@ -298,8 +300,9 @@ static bool osx_cf_fetch_locale(CFLocaleRef p_locale, OXTDateTimeLocale& r_local
 	{
 		CFAbsoluteTime t_time;
 		t_time = osx_cf_datetime_to_time(2001, t_month, 1, 12, 0, 0);
-		/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("MMMM"), t_time, &r_locale . month_names[t_month - 1]);
-		/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("MMM"), t_time, &r_locale . abbrev_month_names[t_month - 1]);
+		if (!osx_cf_format_time(p_locale, CFSTR("MMMM"), t_time, &r_locale . month_names[t_month - 1]) ||
+			!osx_cf_format_time(p_locale, CFSTR("MMM"), t_time, &r_locale . abbrev_month_names[t_month - 1]))
+			return false;
 	}
 
 	// The names of the days are those in the long date. Finnish has others there than beside
@@ -317,27 +320,26 @@ static bool osx_cf_fetch_locale(CFLocaleRef p_locale, OXTDateTimeLocale& r_local
 	{
 		CFAbsoluteTime t_time;
 		t_time = osx_cf_datetime_to_time(2007, 4, 7 + t_day, 12, 0, 0);
-		/* UNCHECKED */ osx_cf_format_time(p_locale, t_alone ? CFSTR("cccc") : CFSTR("EEEE"), t_time, &r_locale . weekday_names[t_day - 1]);
-		/* UNCHECKED */ osx_cf_format_time(p_locale, t_alone ? CFSTR("ccc") : CFSTR("EEE"), t_time, &r_locale . abbrev_weekday_names[t_day - 1]);
+		if (!osx_cf_format_time(p_locale, t_alone ? CFSTR("cccc") : CFSTR("EEEE"), t_time, &r_locale . weekday_names[t_day - 1]) ||
+			!osx_cf_format_time(p_locale, t_alone ? CFSTR("ccc") : CFSTR("EEE"), t_time, &r_locale . abbrev_weekday_names[t_day - 1]))
+			return false;
 	}
 
 	// The abbreviated date is the long one with the abbreviated names
 	OXTAutoStringRef t_abbreviated;
-	if (OXTStringMutableCopy(*r_locale . date_formats[2], &t_abbreviated))
-	{
-		/* UNCHECKED */ OXTStringFindAndReplace(*t_abbreviated, OXTSTR("%A"), OXTSTR("%a"), kOXTStringOptionCompareExact);
-		/* UNCHECKED */ OXTStringFindAndReplace(*t_abbreviated, OXTSTR("%B"), OXTSTR("%b"), kOXTStringOptionCompareExact);
-		/* UNCHECKED */ OXTStringCopy(*t_abbreviated, &r_locale . date_formats[1]);
-	}
+	if (!OXTStringMutableCopy(*r_locale . date_formats[2], &t_abbreviated) ||
+		!OXTStringFindAndReplace(*t_abbreviated, OXTSTR("%A"), OXTSTR("%a"), kOXTStringOptionCompareExact) ||
+		!OXTStringFindAndReplace(*t_abbreviated, OXTSTR("%B"), OXTSTR("%b"), kOXTStringOptionCompareExact) ||
+		!OXTStringCopy(*t_abbreviated, &r_locale . date_formats[1]))
+		return false;
 
 	// Without the twelveHourTime a language that has AM and PM is written as Linux does it
 	bool t_has_words = OXTStringContains(*r_locale . time_formats[0], OXTSTR("%p"), kOXTStringOptionCompareExact);
 	r_locale . time24_formats[0] = t_has_words ? OXTSTR("!%H:%M") : *r_locale . time_formats[0];
 	r_locale . time24_formats[1] = t_has_words ? OXTSTR("!%H:%M:%S") : *r_locale . time_formats[1];
 
-	/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("a"), osx_cf_datetime_to_time(2001, 1, 1, 6, 0, 0), &r_locale . time_morning_suffix);
-	/* UNCHECKED */ osx_cf_format_time(p_locale, CFSTR("a"), osx_cf_datetime_to_time(2001, 1, 1, 18, 0, 0), &r_locale . time_evening_suffix);
-	return true;
+	return osx_cf_format_time(p_locale, CFSTR("a"), osx_cf_datetime_to_time(2001, 1, 1, 6, 0, 0), &r_locale . time_morning_suffix) &&
+		osx_cf_format_time(p_locale, CFSTR("a"), osx_cf_datetime_to_time(2001, 1, 1, 18, 0, 0), &r_locale . time_evening_suffix);
 }
 
 // The user's language and region where macOS says another language for this app: since macOS

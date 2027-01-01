@@ -144,7 +144,7 @@ static void OXTPlatformBeginPrintDialog(OXTPlatformWindowRef p_owner, void *p_se
 		s_print_dialog_delegate = [[OXTPrintDialogDelegate alloc] init];
 	
 	OXTMacPlatformPrintDialogNest *t_nest;
-	/* UNCHECKED */ OXTMemoryNew(t_nest);
+	OXTMust(OXTMemoryNew(t_nest));
     
     t_nest -> info = t_info;
     t_nest -> session = p_session;
