@@ -648,6 +648,7 @@ public:
 	bool decompressbrush(OXTGImageRef &r_brush);
 	void openimage();
 	void closeimage();
+	void releasepictures();
 	void prepareimage();
 	void reopen(bool p_newfile, bool p_lock_size = false);
 	// in iimport.cc

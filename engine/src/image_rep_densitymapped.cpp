@@ -167,6 +167,12 @@ uint32_t OXTDensityMappedImageRep::GetDataCompression()
 	return m_sources[t_match]->GetDataCompression();
 }
 
+void OXTDensityMappedImageRep::WasClosed()
+{
+	for (uindex_t i = 0; i < m_source_count; i++)
+		m_sources[i]->WasClosed();
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTDensityMappedImageRep::AddImageSourceWithDensity(OXTReferencedImageRep *p_source, OXTGFloat p_density)
