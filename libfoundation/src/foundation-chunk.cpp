@@ -28,32 +28,27 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// How many of p_length there are in a range, which may begin behind them: a part that
+// a script names need not be there ("byte -1 of item 10 of x").
+static uinteger_t __OXTChunkCountInRange(uinteger_t p_length, const OXTRange *p_range)
+{
+    if (p_range == nil)
+        return p_length;
+    
+    if (p_range -> offset >= p_length)
+        return 0;
+    
+    return OXTMin(p_range -> length, p_length - p_range -> offset);
+}
+
 uinteger_t OXTChunkCountByteChunkCallback(void *context, OXTRange *p_range)
 {
-    uinteger_t t_length;
-    t_length = OXTDataGetLength(*(OXTDataRef *)context);
-    
-    if (p_range == nil)
-        return t_length;
-
-    OXTRange t_range;
-    t_range = *p_range;
-    
-    return t_range . offset + t_range . length > t_length ? t_length - t_range . offset : t_range . length;
+    return __OXTChunkCountInRange(OXTDataGetLength(*(OXTDataRef *)context), p_range);
 }
 
 uinteger_t OXTChunkCountCodeunitChunkCallback(void *context, OXTRange *p_range)
 {
-    uinteger_t t_length;
-    t_length = OXTStringGetLength(*(OXTStringRef *)context);
-    
-    if (p_range == nil)
-        return t_length;
-    
-    OXTRange t_range;
-    t_range = *p_range;
-    
-    return t_range . offset + t_range . length > t_length ? t_length - t_range . offset : t_range . length;
+    return __OXTChunkCountInRange(OXTStringGetLength(*(OXTStringRef *)context), p_range);
 }
 
 uinteger_t OXTChunkCountGraphemeChunkCallback(void *context, OXTRange *p_range)
@@ -71,16 +66,7 @@ uinteger_t OXTChunkCountGraphemeChunkCallback(void *context, OXTRange *p_range)
 
 uinteger_t OXTChunkCountElementChunkCallback(void *context, OXTRange *p_range)
 {
-    uinteger_t t_length;
-    t_length = OXTProperListGetLength(*(OXTProperListRef *)context);
-    
-    if (p_range == nil)
-        return t_length;
-    
-    OXTRange t_range;
-    t_range = *p_range;
-    
-    return t_range . offset + t_range . length > t_length ? t_length - t_range . offset : t_range . length;
+    return __OXTChunkCountInRange(OXTProperListGetLength(*(OXTProperListRef *)context), p_range);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -100,12 +86,12 @@ bool OXTChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool
 
     /* Helper closure for making sure that the chunk counting callback
      * is called exactly once. */
-    int32_t t_count = 0;
+    int64_t t_count = 0;
     bool t_counted = false;
     auto t_get_count = [&] {
         if (!t_counted)
         {
-            t_count = OXTMin<uinteger_t>(INT32_MAX, p_callback(p_context, p_range));
+            t_count = p_callback(p_context, p_range);
             t_counted = true;
         }
         return t_count;
@@ -163,12 +149,14 @@ bool OXTChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool
 
 // AL-2015-03-03: Add booleans to allow chunk ranges to be out of range by 1 in strict mode.
 //  This is so that executing things like 'the offset of x after 0 in x' doesn't throw an error.
-bool OXTChunkGetExtentsByExpressionInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, integer_t p_first, OXTChunkCountCallback p_callback, void *p_context, OXTRange *p_range, uindex_t& r_first, uindex_t& r_chunk_count)
+bool OXTChunkGetExtentsByExpressionInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, integer_t p_index, OXTChunkCountCallback p_callback, void *p_context, OXTRange *p_range, uindex_t& r_first, uindex_t& r_chunk_count)
 {
-    int32_t t_chunk_count;
+    // (OXT-Beyond: in 64 bits, as there may be more of them than an integer_t counts)
+    int64_t p_first = p_index;
+    int64_t t_chunk_count;
     t_chunk_count = 1;
     
-    uinteger_t t_count;
+    int64_t t_count = 0;
     bool t_counted;
     t_counted = false;
     
@@ -195,7 +183,7 @@ bool OXTChunkGetExtentsByExpressionInRange(bool p_strict, bool p_boundary_start,
         
         // If the range extends beyond the number of chunks, the end index is out of range unless we are
         // looking for an end boundary, in which case it can exceed the end index by 1.
-        if ((uinteger_t)(p_first + t_chunk_count) > t_count + 1 || (!p_boundary_end && (uinteger_t)(p_first + t_chunk_count) == t_count + 1))
+        if (p_first + t_chunk_count > t_count + 1 || (!p_boundary_end && p_first + t_chunk_count == t_count + 1))
             return false;
     }
     
@@ -205,8 +193,8 @@ bool OXTChunkGetExtentsByExpressionInRange(bool p_strict, bool p_boundary_start,
         p_first = 0;
     }
     
-    r_first = p_first;
-    r_chunk_count = t_chunk_count;
+    r_first = (uindex_t)p_first;
+    r_chunk_count = (uindex_t)t_chunk_count;
     return true;
 }
 

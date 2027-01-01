@@ -366,6 +366,62 @@ static int ByExpression(OXTProperListRef p_list, bool p_in_range, integer_t p_fi
     return t_count == 0 ? -2 : int(t_first);
 }
 
+TEST(chunk, a_range_behind_the_end_has_none)
+{
+    // "byte -1 of item 10 of x" looks there when x has less than ten items. What was
+    // counted was minus that many, without its sign: some four billion
+    OXTAutoDataRef t_data;
+    ASSERT_TRUE(OXTDataCreateWithBytes((const byte_t *)"a,b,c", 5, &t_data));
+    OXTAutoStringRef t_string;
+    ASSERT_TRUE(OXTStringCreateWithCString("a,b,c", &t_string));
+    OXTAutoProperListRef t_list;
+    ASSERT_TRUE(OXTProperListCreateMutable(&t_list));
+    for (int i = 0; i < 5; i++)
+        ASSERT_TRUE(OXTProperListPushElementOntoBack(*t_list, kOXTTrue));
+
+    for (uindex_t t_offset : {0u, 3u, 4u, 5u, 6u, 12u, uindex_t(UINDEX_MAX)})
+        for (uindex_t t_length : {0u, 1u, 2u, 5u, 6u, uindex_t(UINDEX_MAX)})
+        {
+            SCOPED_TRACE(testing::Message() << t_length << " from " << t_offset);
+            OXTRange t_range = OXTRangeMake(t_offset, t_length);
+            uindex_t t_there = t_offset < 5 ? OXTMin(t_length, 5 - t_offset) : 0;
+            uindex_t t_first[3], t_count[3];
+            ASSERT_TRUE(OXTChunkGetExtentsOfByteChunkByRangeInRange(*t_data, &t_range, -1, -1, false, false, false,
+                                                                   t_first[0], t_count[0]));
+            ASSERT_TRUE(OXTChunkGetExtentsOfCodeunitChunkByRangeInRange(*t_string, &t_range, -1, -1, false, false, false,
+                                                                       t_first[1], t_count[1]));
+            ASSERT_TRUE(OXTChunkGetExtentsOfElementChunkByRangeInRange(*t_list, &t_range, -1, -1, false, false, false,
+                                                                      t_first[2], t_count[2]));
+            for (int i = 0; i < 3; i++)
+            {
+                // the last one, if there is one
+                EXPECT_EQ(t_there == 0 ? 0u : t_there - 1, t_first[i]) << i;
+                EXPECT_EQ(t_there == 0 ? 0u : 1u, t_count[i]) << i;
+            }
+        }
+}
+
+// A text or a list may have more parts than an integer_t counts
+TEST(chunk, of_more_than_two_billion)
+{
+    struct Many
+    {
+        static uinteger_t Count(void *, OXTRange *) { return 3000000000u; }
+    };
+    uindex_t t_first, t_count;
+    ASSERT_TRUE(OXTChunkGetExtentsByRangeInRange(true, false, false, -2, -1, Many::Count, nullptr, nullptr, t_first, t_count));
+    EXPECT_EQ(2999999998u, t_first);
+    EXPECT_EQ(2u, t_count);
+    ASSERT_TRUE(OXTChunkGetExtentsByRangeInRange(true, false, false, 1, -1, Many::Count, nullptr, nullptr, t_first, t_count));
+    EXPECT_EQ(0u, t_first);
+    EXPECT_EQ(3000000000u, t_count);
+    ASSERT_TRUE(OXTChunkGetExtentsByExpressionInRange(true, false, false, -1, Many::Count, nullptr, nullptr, t_first, t_count));
+    EXPECT_EQ(2999999999u, t_first);
+    EXPECT_EQ(1u, t_count);
+    ASSERT_TRUE(OXTChunkGetExtentsByExpressionInRange(false, false, false, INTEGER_MIN, Many::Count, nullptr, nullptr, t_first, t_count));
+    EXPECT_EQ(852516352u, t_first);
+}
+
 TEST(chunk, which_ones)
 {
     OXTAutoProperListRef t_list;
