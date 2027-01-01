@@ -15,13 +15,15 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""Fetch Ubuntu 26.04's Pango and the libraries under it into a folder, for
-a check to run an engine with them (LD_LIBRARY_PATH).
+"""Fetch Ubuntu 26.04's Pango, the libraries under it and libX11 into a
+folder, for a check to run an engine with them (LD_LIBRARY_PATH).
 
   python3 tools/ci/ubuntu_pango.py --out DIR
 
 Issue #639: the IDE crashed on Ubuntu 26.04, in Pango 1.57, where the
-Pango of the CI runners (1.52, Ubuntu 24.04) did not. The packages are
+Pango of the CI runners (1.52, Ubuntu 24.04) did not. And what is typed by
+way of X11's own input methods came one text too late with libX11 1.8.13,
+not with theirs (1.8.7). The packages are
 taken from snapshot.ubuntu.com at one moment, so they never change under
 the check, and each is held to its SHA-256. Their libraries need glibc
 2.38 or later (Ubuntu 24.04's runners have 2.39). The folder gets the
@@ -76,11 +78,13 @@ PACKAGES = (
      '525ab7b5ad6529ea35aa09308ddd1fd2325c85ad70e7483ba66b526d8ee9f7a7'),
     ('f/freetype/libfreetype6_2.14.2+dfsg-1_amd64.deb',
      'a76ad9102039122ef72b01c9c364e7d8967331414cbe19151c01d1391ff9fe25'),
+    ('libx/libx11/libx11-6_1.8.13-1_amd64.deb',
+     '7e643e76063b94df9159c8b8fd4b8bf53d2fbf119c9889a5cc6842b6be272e4f'),
 )
 
 # The libraries the engine must find in the folder (their sonames)
 SONAMES = ('libpango-1.0.so.0', 'libpangoft2-1.0.so.0', 'libpangocairo-1.0.so.0', 'libfontconfig.so.1',
-           'libharfbuzz.so.0', 'libcairo.so.2', 'libfreetype.so.6')
+           'libharfbuzz.so.0', 'libcairo.so.2', 'libfreetype.so.6', 'libX11.so.6')
 
 
 # Where a package is asked for, in order: the URL of a PACKAGES path at each
