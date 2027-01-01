@@ -703,7 +703,9 @@ coord_t OXTLine::GetCursorXHelper(findex_t fi, bool prefer_forward)
     while (bptr != lastblock
            // SN-2014-08-11: [[ Bug 13124 ]] If we are the last visual block of the segment,
            //  we don't split the cursor
-           && (((bptr == sgptr -> GetLastVisualBlock() || prefer_forward) && fi >= i + l)
+           // OXT-Beyond: the last block, which is where the next segment starts. In text from right to left
+           //  the one that is seen last is another, and the end of that was drawn at the far side of the next.
+           && (((bptr == sgptr -> GetLastBlock() || prefer_forward) && fi >= i + l)
            || (!prefer_forward && fi > i + l)))
     {
         bptr = bptr -> next();

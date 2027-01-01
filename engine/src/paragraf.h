@@ -177,6 +177,8 @@ class OXTParagraph : public OXTDLlist
 	// OXT-Beyond: whether one of the lines has a word that is wider than the
 	//   width the text wraps at (see computelineinneroffset)
 	bool has_word_too_wide : 1;
+	// OXT-Beyond: whether the insertion point is where it has to be already (see keepfocus)
+	bool keeps_focus : 1;
 	// MW-2012-01-25: [[ ParaStyles ]] This paragraphs collection of attrs.
 	OXTParagraphAttrs *attrs;
     OXTTextDirection base_direction;
@@ -430,7 +432,29 @@ public:
 	// Called by:
 	//   OXTField::fmove
 	uint1 fmovefocus(Field_translations type, bool force_logical = false);
+
+	// OXT-Beyond: while this is set, the place that a key went to stays when setfocus is given its point. It was
+	// looked for again there, and another one was found where Hebrew or Arabic stands beside other text, before
+	// a tab behind text of another style and before a line break: the key led nowhere then (inherited from
+	// LiveCode). Only a char without a width is gone over together with the one before it.
+	// Called by:
+	//   OXTField::fmove
+	void keepfocus(bool p_keep)
+	{
+		keeps_focus = p_keep;
+	}
+
+    void EnterAsSeen(bool p_to_right, bool p_from_above);
+
     uint1 fmovefocus_visual(Field_translations type);
+    bool MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there, OXTBlock *p_block, findex_t p_index);
+    findex_t EndOfNextWord(findex_t p_in);
+    findex_t StartOfPrevWord(findex_t p_in);
+    bool IsSeenAt(findex_t p_index, findex_t p_other, uint2 fixedheight);
+    bool IsSeenInOrder() const;
+    bool IsReadToRight() const;
+    OXTBlock *GetBlockBeside(OXTBlock *p_block, bool p_to_right) const;
+    bool MoveOverWord(bool p_to_right, OXTBlock*& x_block, findex_t& x_index);
 
 	// Initialize the text buffer
 	// Called by:

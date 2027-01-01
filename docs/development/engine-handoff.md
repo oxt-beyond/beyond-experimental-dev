@@ -198,6 +198,16 @@ and keys, and then RTF, HTML and server pages each have a pull request of their 
 that would change what scripts rely on is not made; it goes on the list that the next section
 speaks of.
 
+### Beside the stages: old faults with the keys, menus and scrollbars
+
+The arrow keys, by chars and by words, now follow the text as it is seen, through Hebrew and
+Arabic, cells and lines (`fmovefocus_visual` and `MoveAsSeen` in `paragraf.cpp`). Where two
+places in the text are seen at one point, a key keeps the one that it went to (`keepfocus`).
+Two things were looked at and stay: a stack can't be deleted while one of its groups is edited
+and says so with an error, and a scrollbar's thumb that is let go outside of it says `mouseUp`.
+One is left: to the keys, a word of one letter and the one behind it are one word
+(`EndOfNextWord`).
+
 ## What stays as it is, on purpose
 
 * **Old behavior that stacks rely on.** Six old faults change what scripts get when they

@@ -265,6 +265,14 @@ enum OXTUnicodeJoining
     kOXTUnicodeJoiningTransparent        // a mark: the letters beside it are joined past it
 };
 
+// What a char is to where sentences end (kOXTUnicodePropertySentenceBreak, of whose values these are the two
+// that can end one)
+enum OXTUnicodeSentenceBreak
+{
+    kOXTUnicodeSentenceBreakFullStop = 1,       // a full stop, which can stand in a number or a name as well
+    kOXTUnicodeSentenceBreakTerminal = 9        // a question mark, an exclamation mark and others like them
+};
+
 // Types used when retrieving properties
 enum OXTUnicodePropertyType
 {

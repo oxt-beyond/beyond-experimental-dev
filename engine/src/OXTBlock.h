@@ -339,9 +339,13 @@ public:
         tabpos = offset;
     }
     
-    // Returns the next/previous block in visual order (or nil if none)
-    OXTBlock *GetNextBlockVisualOrder();
-    OXTBlock *GetPrevBlockVisualOrder();
+    // Returns the block with text that is seen to the right or to the left of this one in its segment (or nil
+    // if none)
+    OXTBlock *GetBlockBeside(bool p_to_right);
+
+    // Whether this index, which is in the block or at its end, is seen at the start of the next segment: that is
+    // where the end of a cell and of a line are
+    bool IsSeenInNextSegment(findex_t p_index) const;
 	
     void SetSegment(OXTSegment *p_segment)
     {
@@ -360,6 +364,14 @@ public:
 	
 	// Returns only the "length" component of the range
 	findex_t GetLength();
+
+	// Returns the index at the end of its text, which is before the tab that ends a cell, or at its start
+	findex_t GetEdge(bool p_end) const
+	{
+		if (!p_end)
+			return m_index;
+		return HasTrailingTab() ? m_index + m_size - 1 : m_index + m_size;
+	}
 	
 	// Returns the range of text covered by the block
 	void GetRange(findex_t &r_index, findex_t &r_length);

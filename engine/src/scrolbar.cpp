@@ -51,7 +51,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <float.h>
 
 real8 OXTScrollbar::markpos;
-uint2 OXTScrollbar::mode = SM_CLEARED;
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -73,6 +72,7 @@ OXTScrollbar::OXTScrollbar()
 	nfforce = 0;
 	
 	hover_part = WTHEME_PART_UNDEFINED;
+	mode = SM_CLEARED;
 
 	linked_control = NULL;
 	
@@ -95,6 +95,7 @@ OXTScrollbar::OXTScrollbar(const OXTScrollbar &sref) : OXTControl(sref)
 	nfforce = sref.nfforce;
 
 	hover_part = WTHEME_PART_UNDEFINED;
+	mode = SM_CLEARED;
 
 	linked_control = NULL;
 

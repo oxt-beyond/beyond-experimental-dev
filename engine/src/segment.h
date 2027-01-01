@@ -106,6 +106,9 @@ public:
         return m_LastVisualBlock;
     }
     
+    // The block with text that is seen at the right or the left edge, or the first block if none has any
+    OXTBlock* GetBlockAtEdge(bool p_right) const;
+    
     void SetParent(OXTLine *parent)
     {
         m_Parent = parent;

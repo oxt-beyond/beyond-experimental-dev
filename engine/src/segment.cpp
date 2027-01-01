@@ -499,3 +499,11 @@ void OXTSegment::ResolveDisplayOrder()
     m_FirstVisualBlock = t_visual_order[0];
     m_LastVisualBlock = t_visual_order[t_block_count - 1];
 }
+
+OXTBlock* OXTSegment::GetBlockAtEdge(bool p_right) const
+{
+    OXTBlock *t_block = p_right ? m_LastVisualBlock : m_FirstVisualBlock;
+    if (t_block->GetEdge(false) == t_block->GetEdge(true))
+        t_block = t_block->GetBlockBeside(!p_right);
+    return t_block != nil ? t_block : m_FirstBlock;
+}
