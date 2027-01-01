@@ -3031,8 +3031,8 @@ class OneSystem(unittest.TestCase):
                 count = len(re.findall(r'OXTscreen\s*->\s*wait\s*\(', code))
                 if count:
                     waits[name] = count
-        self.assertEqual(waits, {'mblandroiddc.cpp': 1, 'mblandroidevents.cpp': 1})
-        wait = re.search(r'(?s)\nbool OXTAndroidWaitForAnswer\(.*?\n}\n', read(engine, 'mblandroiddc.cpp')).group(0)
+        self.assertEqual(waits, {'mblandroidevents.cpp': 1, 'mblandroidthreads.cpp': 1})
+        wait = re.search(r'(?s)\nbool OXTAndroidWaitForAnswer\(.*?\n}\n', read(engine, 'mblandroidthreads.cpp')).group(0)
         self.assertLess(wait.index('OXTscreen -> wait('), wait.index('if (OXTAndroidEngineIsRunning())'))
         self.assertLess(wait.index('if (OXTAndroidEngineIsRunning())'), wait.index('OXTExitToTop::SetAsked(true);'))
         # a library's call of an activity (runActivity) ends then too
