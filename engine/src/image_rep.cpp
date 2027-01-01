@@ -93,6 +93,11 @@ OXTLoadableImageRep::OXTLoadableImageRep()
 OXTLoadableImageRep::~OXTLoadableImageRep()
 {
 	ReleaseFrames();
+
+	// (ReleaseFrames leaves these where there are no others: when only the
+	// durations of the frames were asked for)
+	OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
+
 	OXTMemoryDeleteArray(m_frame_durations);
 }
 

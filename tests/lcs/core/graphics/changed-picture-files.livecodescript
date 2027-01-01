@@ -18,7 +18,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 -- An image shows the picture that its file had when it was read, until its filename is set
 -- again. These tests give the file a picture of another size, or of another number of frames,
--- while an image shows the first one.
+-- while an image shows the first one. And what an image read of a file goes with the image.
 
 -- GIFs, whose pixels are of four colours in turn: one of 5 by 4 pixels, one of 3 by 2, and
 -- two of 5 by 4 with three frames and with five, each of 100 milliseconds
@@ -161,3 +161,51 @@ on TestFramesThatAreReadAgain
    TestAssert "the first frame is the same in both", _Pixels() is tPixels
    TestAssertIs "how long the frames of now are shown", _Durations(), "100,100,100,100,100"
 end TestFramesThatAreReadAgain
+
+-- The resident memory of this engine, in KB, as Linux tells it
+private function _Resident
+   local tStatus
+   open file "/proc/self/status" for binary read
+   if the result is not empty then return empty
+   read from file "/proc/self/status" for 4000
+   put it into tStatus
+   close file "/proc/self/status"
+   filter tStatus with "VmRSS:*"
+   return word 2 of tStatus
+end _Resident
+
+-- To know how long each frame is shown, all of them are read: they must go with the image
+on TestFrameDurationsLeaveNoMemoryBehind
+   if the platform is not "Linux" or _Resident() is empty then
+      TestSkip "how long frames are shown leaves no memory behind", "the memory in use is read from /proc"
+      return empty
+   end if
+
+   -- a GIF of 400 by 300 pixels, and the same frame once more
+   local tPixels, tGIF, tStart, tBefore, tLeft
+   _Start
+   repeat 400 * 300
+      put numToByte(0) & numToByte(90) & numToByte(60) & numToByte(30) after tPixels
+   end repeat
+   set the rect of image "shown" to 0, 0, 400, 300
+   set the imageData of image "shown" to tPixels
+   export image "shown" to tGIF as GIF
+   put 13 + 3 * 2 ^ ((byteToNum(byte 11 of tGIF) bitAnd 7) + 1) into tStart
+   put byte 1 to -2 of tGIF & byte tStart + 1 to -1 of tGIF into tGIF
+
+   -- (An engine built with ASan holds on to the last 256 MB that it freed, so what it has in
+   -- use grows until then. Each image has 938 KB of pixels, so 30 of them would be 28 MB.)
+   repeat 20 times
+      put _Resident() into tBefore
+      repeat 30 times
+         create image "leaves"
+         set the text of image "leaves" to tGIF
+         if the number of lines of the frameDurations of image "leaves" is not 2 then throw "not two frames"
+         delete image "leaves"
+      end repeat
+      put _Resident() - tBefore into tLeft
+      if tLeft < 5000 then exit repeat
+   end repeat
+   TestDiagnostic tLeft && "KB"
+   TestAssert "how long frames are shown leaves no memory behind", tLeft < 5000
+end TestFrameDurationsLeaveNoMemoryBehind
