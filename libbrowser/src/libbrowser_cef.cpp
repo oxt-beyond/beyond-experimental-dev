@@ -2140,8 +2140,9 @@ void OXTCefBrowserBase::SetOverflowHidden(OXTCefScrollbarDirection p_direction, 
 	
 	CefString t_return_value;
 	
+	// (What the page says back is nothing)
 	if (t_success)
-		/* UNCHECKED */ EvalJavaScript(t_overflow_script, t_return_value);
+		EvalJavaScript(t_overflow_script, t_return_value);
 	
 	OXTCStringFree(t_overflow_script);
 }
