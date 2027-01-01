@@ -614,6 +614,14 @@ static void ExpectReleased(const PickledRecord& p_record)
 	EXPECT_EQ(p_record.types, nullptr);
 	EXPECT_EQ(p_record.parts, nullptr);
 	EXPECT_EQ(p_record.shapes, nullptr);
+	// (who has the record may go through its arrays once more)
+	EXPECT_EQ(p_record.byte_count, 0u);
+	EXPECT_EQ(p_record.number_count, 0u);
+	EXPECT_EQ(p_record.value_count, 0u);
+	EXPECT_EQ(p_record.name_count, 0u);
+	EXPECT_EQ(p_record.type_count, 0u);
+	EXPECT_EQ(p_record.part_count, 0u);
+	EXPECT_EQ(p_record.shape_count, 0u);
 }
 
 // A record with made-up fields of every kind comes back the same. When it is cut
