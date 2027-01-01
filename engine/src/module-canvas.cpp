@@ -5987,7 +5987,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTCanvasGetPixelDataOfCanvas(OXTCanvasRef p_c
 #endif
     
     if (!OXTDataCreateWithBytesAndRelease((byte_t *)t_my_pixels, t_width * t_height * sizeof(uint32_t), r_data))
-        return;
+        OXTMemoryDeallocate(t_my_pixels);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTCanvasGetPixelWidthOfCanvas(OXTCanvasRef p_canvas, uinteger_t& r_width)

@@ -1544,6 +1544,7 @@
 			'test/test_linux_screens.cpp',
 			'test/test_linux_theme.cpp',
 			'test/test_mac_clipboard.mm',
+			'test/test_mac_colors.mm',
 			'test/test_mac_keyboard.mm',
 			'test/test_mac_paper.mm',
 			'test/test_mac_theme.cpp',

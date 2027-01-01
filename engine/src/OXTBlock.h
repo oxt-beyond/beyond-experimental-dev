@@ -125,7 +125,7 @@ public:
 	bool fitinword(coord_t width, findex_t end, bool at_end, findex_t& r_break_index);
 
 	// OXT-Beyond: goes along the word that the block begins with, up to the first
-	// of those marks that no longer fits in width (OXTSegment::FindBreakAtMark).
+	// of those marks that is far from fitting in width (OXTSegment::FindBreakAtMark).
 	// Any that fits on the way is put in x_break_index, and x_found is set
 	enum WordEnd
 	{
@@ -133,7 +133,7 @@ public:
 		kWordGoesOn,
 		// It ended in this one, or the block is an image or begins with a space
 		kWordEnded,
-		// It goes on behind a mark that does not fit
+		// It goes on behind a mark that is far from fitting
 		kWordTooWide
 	};
 	WordEnd followword(coord_t width, findex_t& x_break_index, bool& x_found);

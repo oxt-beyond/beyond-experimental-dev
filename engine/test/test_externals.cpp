@@ -96,6 +96,15 @@ protected:
 		EngineWithObjects::TearDown();
 	}
 
+	// What the last handler or external returned
+	std::string the_result(void)
+	{
+		OXTAutoStringRef t_text;
+		OXTExecContext ctxt(nil, nil, nil);
+		EXPECT_TRUE(ctxt.ConvertToString(OXTScriptResultGetVariable()->getvalueref(), &t_text));
+		return text_of(*t_text);
+	}
+
 	// A control of the card, with this name
 	template <class T> T *add(T *p_control, const char *p_name)
 	{
@@ -865,16 +874,16 @@ TEST_F(externals, script_that_an_external_asks_for_fails)
 	OXTeerror->clear();
 }
 
+// (The engine keeps what it gives the first who asks, as its result has one
+// variable from its start to its end. Here each test has another one, so no
+// other test asks for it)
 TEST_F(externals, result_of_the_script)
 {
 	OXTExternalVariableRef t_result = nil;
 	ASSERT_EQ(kOXTExternalErrorNone, engine.context_query(kOXTExternalContextQueryResult, 0, &t_result));
 	const char *t_text = "done";
 	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_store(t_result, kOXTExternalValueOptionAsCString, &t_text));
-	OXTAutoStringRef t_is;
-	OXTExecContext ctxt(nil, nil, nil);
-	EXPECT_TRUE(ctxt.ConvertToString(OXTScriptResultGetVariable()->getvalueref(), &t_is));
-	EXPECT_EQ("done", text_of(*t_is));
+	EXPECT_EQ("done", the_result());
 	bool t_answer = true;
 	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_query(t_result, kOXTExternalVariableQueryIsTemporary, &t_answer));
 	EXPECT_FALSE(t_answer);
@@ -1019,12 +1028,7 @@ TEST_F(externals, object_gets_a_message)
 	EXPECT_EQ(kOXTExternalDispatchStatusHandled, t_status);
 	EXPECT_EQ(kOXTExternalErrorNone, engine.object_dispatch(t_object, kOXTExternalDispatchFunction, "whatWasHeard", nil, 0, &t_status));
 	EXPECT_EQ(kOXTExternalDispatchStatusHandled, t_status);
-	OXTExternalVariableRef t_result = nil;
-	ASSERT_EQ(kOXTExternalErrorNone, engine.context_query(kOXTExternalContextQueryResult, 0, &t_result));
-	const char *t_text = nil;
-	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_fetch(t_result, kOXTExternalValueOptionAsCString, &t_text));
-	EXPECT_STREQ("one two", t_text);
-	EXPECT_EQ(kOXTExternalErrorNone, engine.variable_release(t_result));
+	EXPECT_EQ("one two", the_result());
 	EXPECT_EQ(kOXTExternalErrorNone, engine.object_dispatch(t_object, kOXTExternalDispatchCommand, "notThere", nil, 0, &t_status));
 	EXPECT_EQ(kOXTExternalDispatchStatusNotHandled, t_status);
 	EXPECT_EQ(kOXTExternalErrorNone, engine.object_dispatch(t_object, kOXTExternalDispatchCommand, "passes", nil, 0, &t_status));

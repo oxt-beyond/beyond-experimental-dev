@@ -71,6 +71,10 @@ class Wrong(Exception):
     pass
 
 
+class Silent(Wrong):
+    """The other program runs, and has not said one word: it hangs before it has done anything"""
+
+
 def same(got, wanted, what='it'):
     if got != wanted:
         raise Wrong('%s is %s, not %s' % (what, short(got), short(wanted)))
@@ -140,7 +144,10 @@ class Other:
             if has_ended:
                 break
             time.sleep(0.02)
-        raise Wrong('the other program never said %s but %s' % (word, short('; '.join(self.lines()))))
+        said = self.lines()
+        if not said and self.proc.poll() is None:
+            raise Silent('the other program hangs: it has said nothing in %s seconds' % seconds)
+        raise Wrong('the other program never said %s but %s' % (word, short('; '.join(said))))
 
     def end(self):
         self.proc.stdin.close()
@@ -219,6 +226,10 @@ class Engine:
 class Test:
     """An engine on a screen, and the other program beside it. Each platform's says
     how the two are started, and what the other program is asked."""
+    # What to do before a check is made once more, where the other program can hang before its
+    # first word and nothing that the engine does is the reason (None: that is a failure)
+    after_a_hang = None
+
     def __init__(self, engine, data):
         self.work = tempfile.mkdtemp(prefix='oxt-exchange-')
         self.engine_path = engine
@@ -299,7 +310,14 @@ def run(test, checks, only=None):
             if only and not any(words in what or words in function.__name__ for words in only):
                 continue
             try:
-                note = function(test)
+                try:
+                    note = function(test)
+                except Silent as e:
+                    if test.after_a_hang is None:
+                        raise
+                    log('NOTE %s: %s. It is made once more.' % (what, e))
+                    test.after_a_hang()
+                    note = function(test)
                 yield result(True, what + (', ' + note if note else ''), '')
             except Wrong as e:
                 yield result(False, what, str(e))

@@ -283,14 +283,15 @@ public:
 		return gettextlength() == 0;
 	}
 	
-	// Returns the mutable stringref that is used internally by hte paragraph.
-	// Note that this string ref is volatile across any calls that modify the
-	// paragraph in any way and should not be retained.
+	// OXT-Beyond: see has_marks_in_words
 	bool HasMarksInWords() const
 	{
 		return has_marks_in_words;
 	}
 
+	// Returns the mutable stringref that is used internally by hte paragraph.
+	// Note that this string ref is volatile across any calls that modify the
+	// paragraph in any way and should not be retained.
 	OXTStringRef GetInternalStringRef() const
 	{
 		return *m_text;

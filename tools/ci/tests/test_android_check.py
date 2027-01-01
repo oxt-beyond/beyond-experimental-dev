@@ -1923,7 +1923,8 @@ class Phone(object):
       and the right one once the keyboard has gone, which is allowed
     - no keyboard, stays: the keyboard never comes, or never goes
     - goes unsaid, goes said late: the keyboard goes, and the log has no line
-      of it, or has it a moment after
+      of it, or has it a moment after. (Android has that line since API 35)
+    - comes unsaid: the keyboard comes, and the log has no line of it
     - closes for the fold: the log has that line for the window's new size,
       and none for the tap that sends the keyboard away
     - settles: the bars have their new size a moment after the window, and it
@@ -1994,7 +1995,12 @@ class Phone(object):
         if self.does == 'no keyboard' or (self.does == 'stays' and not shown):
             return
         self.keyboard = shown
-        if not shown and self.does == 'goes said late':
+        if shown and self.does != 'comes unsaid':
+            self.closings += '1798774880.404  %s  %s D InsetsController: show(ime(), fromIme=true)\n' % (
+                self.pid, self.pid)
+        elif not shown and int(self.api) < 35:
+            pass
+        elif not shown and self.does == 'goes said late':
             self.late = 3
         elif not shown and self.does not in ('goes unsaid', 'closes for the fold'):
             self.closes()
@@ -2223,6 +2229,13 @@ class DeviceSizes(unittest.TestCase):
         self.assertEqual(problems, ['the keyboard went, and the log has no "InsetsController: hide(ime()" of the '
                                     "probe's, by which a back key that the keyboard had is known"])
         self.assertIn("What the log has of the keyboard (the probe's process is 3475):\n", out)
+
+    def test_an_older_android_says_only_that_the_keyboard_comes(self):
+        problems, out = self.run_sizes(Phone(api='33'))
+        self.assertEqual(problems, [], out)
+        self.assertEqual(self.run_sizes(Phone('comes unsaid', api='34'))[0],
+                         ['the keyboard came, and the log has no "InsetsController: show(ime()" of the probe\'s, by '
+                          'which a back key that the keyboard had is known'])
 
     def test_a_keyboard_that_says_it_late_passes(self):
         # Android told of a keyboard that is not shown before the app had
@@ -2832,6 +2845,26 @@ class DestroyHeld(unittest.TestCase):
         # an activity that finished had the key, and its window's keyboard
         # goes with it: a process that stays then is the app's own
         events += finish
+        self.assertEqual(ac.back_lost(a, before, '3475'), [])
+
+    def test_a_back_key_the_keyboard_had_on_an_older_android(self):
+        # which says only that the keyboard comes: one that came since the
+        # key, or just before it, and is not up any more, had it
+        shown = '        1798774882.%s  3475  3475 D InsetsController: show(ime(), fromIme=true)\n'
+        log, up = shown % '101', False
+
+        def a(*cmd, timeout=180):
+            if cmd[:2] == ('logcat', '-d'):
+                return 0, '' if 'events' in cmd else log
+            return 0, '  mInputShown=%s\n' % str(up).lower() if cmd[-1] == 'input_method' else ''
+        before = ac.press_back(a, '3475')
+        self.assertEqual(before, (None, '', False, {'1798774882.101'}, 0))
+        self.assertEqual(ac.back_lost(a, before, '3475'), [])
+        log += shown % '906'
+        self.assertEqual(ac.back_lost(a, before, '3475'),
+                         ['the soft keyboard came up just then and closed, and Android gives it a back key first'])
+        # one that is still up came after the key
+        up = True
         self.assertEqual(ac.back_lost(a, before, '3475'), [])
 
     def test_the_pauses(self):
