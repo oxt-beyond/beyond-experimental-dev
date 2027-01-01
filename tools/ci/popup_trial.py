@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """For this branch only, not for main: stacks that are open as menus, and what a user does
 with a real mouse (window_check.py has the rest: --engine, --record, --folder)."""
+import base64
+import os
+import subprocess
 import sys
+import tempfile
 import window_check as wc
 M, O, T, D, P = wc.MAIN, wc.OTHER, wc.THIRD, wc.DIALOG, wc.PALETTE
 NL = '\n'
@@ -46,18 +50,33 @@ def press(kind):
 def what(kind): return S + press(kind)
 
 
+class Shots(wc.Windows):
+    """With a picture of the screen where an action asks for one, in the log"""
+    def act(self, action):
+        if not action.startswith('shot '):
+            return super().act(action)
+        name = action[5:]
+        place = os.path.join(tempfile.mkdtemp(), name)
+        subprocess.run(['screencapture', '-x', '-R', '180,130,480,320', place + '.png'], check=False)
+        subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '50', '-Z', '480', place + '.png', '--out', place + '.jpg'],
+                       check=False, stdout=subprocess.DEVNULL)
+        with open(place + '.jpg', 'rb') as f:
+            print('SHOT %s %s' % (name, base64.b64encode(f.read()).decode()), file=sys.stderr, flush=True)
+
+
 def all_of(kind):
-    some = ('a popup with a button, and a user clicks that', 'a popup of a stack itself, and a user clicks in another',
-            'a popup that is a palette by now, and a user closes it')
-    out = []
-    for name, actions in [one for one in wc.scenarios('web') if one[0] in some] + what(kind):
-        out.append((name, actions))
-        if name.startswith(('stack', 'a popup of a stack', 'a popup that is', 'card, a')):
-            # (an engine in which the menu stays for good fails here, and the next one has an engine of its own)
-            out.append(('after: ' + name, wc.make('Main', 'Other', 'Third')))
-    return out
+    """With a look at each step of the way to the submenu"""
+    steps = ['move 340 260', 'wait 300', 'move 350 265', 'wait 500', 'shot NAME-over-more', 'look', 'move 440 268', 'wait 50', 'move 470 270', 'wait 100',
+             'shot NAME-in-it', 'look', 'move 480 283', 'wait 100', 'shot NAME-on-two', 'look']
+    def named(name): return [one.replace('NAME', name) for one in steps]
+    some = [one for one in S if one[0].startswith(('card, a', 'stack, a'))]
+    return some + [
+        ('dragged', two + [IN, CASC, OPENER, 'move 270 190', 'press 1', 'wait 300', 'look'] + named('drag') +
+         ['release 1', 'wait 200', 'shot drag-after', 'look', 'click Other 250,150', 'look']),
+        ('clicked', two + [IN, CASC, OPENER, 'move 270 190', 'press 1', 'wait 20', 'release 1', 'look'] + named('click') +
+         ['press 1', 'wait 20', 'release 1', 'wait 200', 'shot click-after', 'look', 'click Other 250,150', 'look'])]
 
 
 if __name__ == '__main__':
-    wc.TIMES = 2
-    sys.exit(wc.main(what=all_of))
+    wc.TIMES = 1
+    sys.exit(wc.main(what=all_of, windows=Shots))
