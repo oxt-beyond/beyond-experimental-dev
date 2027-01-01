@@ -29,7 +29,7 @@ const char DBNullValue[] = "";
 char *longtostring(long inValue)
 {
 	static char numstring[32];
-	sprintf(numstring, "%lu", inValue );
+	snprintf(numstring, sizeof(numstring), "%lu", inValue);
 	return numstring;
 }
 

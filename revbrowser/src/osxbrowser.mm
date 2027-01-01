@@ -571,9 +571,11 @@ char *TAltBrowser::ExecuteScript(const char *p_javascript_string)
 		// To be consistent with the Windows implementation, we return the value of the "result" global variable.
 		// In order to do this, we simply put "result;" at the end of the string to execute, and it will be evaluated
 		// as an expression and returned.
+		static const char s_result[] = "\nresult;";
+		size_t t_size = strlen(p_javascript_string) + sizeof(s_result);
 		char *t_script;
-		t_script = (char *)malloc(strlen(p_javascript_string) + 7 + 1);
-		sprintf(t_script, "%s\n%s", p_javascript_string, "result;");
+		t_script = (char *)malloc(t_size);
+		snprintf(t_script, t_size, "%s%s", p_javascript_string, s_result);
 		
 		NSString *t_javascript;
 		t_javascript = [[NSString alloc] initWithCString:t_script];
