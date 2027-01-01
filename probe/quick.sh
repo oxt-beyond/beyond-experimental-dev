@@ -6,6 +6,5 @@ mkdir -p /tmp/released; gh release download --repo SethMorrowSoftware/OpenXTalk-
 E=$(find /tmp/released -name Standalone-Community -type f | head -1); lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 $C -dynamiclib probe/spy.mm -framework Cocoa -o $W/spy.dylib
 printf '#!/bin/bash\nexport DYLD_INSERT_LIBRARIES=%s SPY=%s\nexec "%s" "$@"\n' $W/spy.dylib $W/spy.txt "$E" > $W/engine; printf '#!/bin/bash\nexport FIX=1 DYLD_INSERT_LIBRARIES=%s SPY=%s\nexec "%s" "$@"\n' $W/spy.dylib $W/fix.txt "$E" > $W/engine-fix; chmod +x $W/engine $W/engine-fix
-echo "=== the released engine"; lim 300 python3 probe/keys.py "$E" colour front 2>&1 | grep -v "to the front" | cut -c1-400
-echo "=== with the view in front"; SPY=$W/fix.txt lim 300 python3 probe/keys.py $W/engine-fix colour front 2>&1 | grep -v "to the front" | cut -c1-400; echo "--- what the spy saw"; grep -v "over:\|(key up)" $W/fix.txt | cut -c1-330 | head -200
+for x in "$E" $W/engine-fix; do echo "=== Escape after a colour panel, $x"; lim 200 python3 probe/keys.py "$x" escape 2>&1 | cut -c1-300; done
 echo "=== end"
