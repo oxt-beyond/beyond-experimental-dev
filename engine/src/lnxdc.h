@@ -86,8 +86,8 @@ public:
     std::unique_ptr<OXTLinuxInputText> said;
     // Whether the event is a key that it has had already
     bool had_by_input_method = false;
-    // Whether this is an answer of an input method that is another program, or a key that it
-    // gives back. It is older than all that waits, as it is for a key that has had its turn
+    // Whether this is an answer of the input method, or a key that it gives back. It is older
+    // than all that waits, as it is for a key that has had its turn
     bool is_answer = false;
 
 	OXTEventnode(GdkEvent* e)
@@ -300,12 +300,12 @@ class OXTScreenDC : public OXTUIDC
     // that it does not show it
     bool m_im_has_said = false;
     bool m_im_composes = false;
-    // How long the next event waits for what another program says to the last key (0: not at all)
-    double m_im_awaited_until = 0.0;
-    // Whether it is one of X11 itself, or another program that answers later (those that GTK
-    // brings along are neither: they answer at once)
-    bool m_im_is_of_x11 = false;
+    // Whether it is another program, which answers later (those that GTK brings along answer at
+    // once), and whether it is one of X11 itself, which answers with keys
     bool m_im_answers_later = false;
+    bool m_im_is_of_x11 = false;
+    // How long the next event waits for what it says to the last key (0: not at all)
+    double m_im_awaited_until = 0.0;
     // Whether it has had the key that is dealt with, or has given it back
     bool m_im_had_key = false;
     bool m_im_gave_key = false;
@@ -506,7 +506,6 @@ public:
     void IME_Compose(OXTStringRef p_text, int32_t p_caret);
     static OXTField *IME_GetField(void);
     bool IME_FilterKey(GdkEventKey& p_event, bool p_given_back);
-    bool IME_HasKeyWhenItComes(const GdkEvent *p_event);
     bool IME_GivesBack(const GdkEvent *p_event);
     void IME_AwaitAnswer(void);
     void IME_TakeBack(GdkEventKey& p_event);
