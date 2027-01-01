@@ -34,7 +34,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTUnixCheckProcesses(void)
+void OXTUnixNoteEndedProcesses(void)
 {
 	if (OXTprocesses.PutOffCheck())
 		return;
@@ -50,12 +50,27 @@ void OXTUnixCheckProcesses(void)
 		if (waitpid(t_process.pid, &t_status, WNOHANG) != t_process.pid)
 			continue;
 
-		// What it has written can still be read, after an end that was seen
-		// too early
-		if (t_process.ihandle != nullptr)
-			clearerr(static_cast<FILE *>(t_process.ihandle->GetFilePointer()));
 		t_process.pid = 0;
 		t_process.retcode = WEXITSTATUS(t_status);
+		t_process.has_just_ended = true;
+	}
+}
+
+void OXTUnixCheckProcesses(void)
+{
+	OXTUnixNoteEndedProcesses();
+
+	for (uindex_t i = 0; i < OXTprocesses.GetCount(); i++)
+	{
+		Streamnode& t_process = OXTprocesses[i];
+		if (!t_process.has_just_ended)
+			continue;
+
+		// What it has written can still be read, after an end that was seen
+		// too early
+		t_process.has_just_ended = false;
+		if (t_process.ihandle != nullptr)
+			clearerr(static_cast<FILE *>(t_process.ihandle->GetFilePointer()));
 	}
 }
 

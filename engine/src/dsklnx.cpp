@@ -592,7 +592,7 @@ static void handle_signal(int sig, siginfo_t *, void *p_context)
             // own child, which a check from here could reap first.)
             s_child_exited = 1;
             if (OXTPlayer::getplayers() == nil && MPlayer::getlastwindow() == DNULL)
-                OXTS_checkprocesses();
+                OXTUnixNoteEndedProcesses();
 #endif /* LINUX_DESKTOP */
             errno = t_saved_errno;
         }

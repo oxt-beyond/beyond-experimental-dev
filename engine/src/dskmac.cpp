@@ -1194,8 +1194,13 @@ static void handle_signal(int sig)
             errno = EDOM;
             break;
         case SIGCHLD:
-            OXTS_checkprocesses();
+        {
+            // (What it interrupts may be about to look at errno, as on Linux)
+            int t_saved_errno = errno;
+            OXTUnixNoteEndedProcesses();
+            errno = t_saved_errno;
             break;
+        }
         case SIGALRM:
         case SIGPIPE:
         default:
