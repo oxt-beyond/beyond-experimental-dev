@@ -2134,6 +2134,12 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
 		// Set the clip temporarily.
 		dc->save();
         dc->setclip(t_clip);
+
+		// OXT-Beyond: where a pixel of the stack is not a whole number of the
+		//   screen's, as with the 125 to 175% of Windows, a clip is a little
+		//   larger once it has been read and set again. The lines of the box
+		//   went on into the field's frame.
+		dc->cliprect(f->getshownrect());
 		
 		if (fontstyle & FA_BOX)
 		{

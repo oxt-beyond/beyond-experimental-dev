@@ -403,6 +403,7 @@ lcs: core/field/joined-letters: TestWidthsInTheSystemsFont  # in text from right
 lcs: core/field/layout-after-edits: TestBaselineOfAllLines  # 9.6.3 moves only some of the lines when the deepest one of them changes; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/field/layout-after-edits: TestBothScrollbars  # not drawn as from anew once, at the scale of this screen (2.75), when all tests ran before it; the same with OXT-Beyond's engine. Alone it passes
 lcs: core/field/layout-after-edits: TestBoxStaysInTheField  # 9.6.3 draws the box of text that is partly out of view across the card; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/layout-after-edits: TestBoxStaysInTheFieldAtAScale  # 9.6.3 draws the lines of a box on into the frame of the field, at a scale such as that of this screen (2.75); fixed in OXT-Beyond's engine (January 2027)
 ? lcs: core/field/layout-after-edits: TestEditsDrawn  # a line with a box beside an edit is not drawn right at the scale of this screen (2.75); the same with OXT-Beyond's engine
 - lcs: core/field/layout-after-edits: TestEditsLaidOut  # an edit of this test can end 9.6.3's engine: it lays out too little of a field again; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestFieldWithoutABorder  # 9.6.3 leaves text at the edge of a field without a border on the screen; fixed in OXT-Beyond's engine (December 2026)
