@@ -19,10 +19,10 @@
 
   python3 tools/ci/input_method_check.py --engine FILE [--log FILE] [--only WORDS]
 
-An input method is a program of the desktop (here IBus) that makes the letters of several keys. It
+An input method is a program of the desktop that makes the letters of several keys: IBus or Fcitx. It
 gives them to the engine when it has them, which may be in the middle of a script. GTK has two ways
-to it, and each is checked: the bus of the session (GTK_IM_MODULE=ibus), as the desktops of today
-set it, and the display (GTK_IM_MODULE=xim), which is older. The keys of the two fields have a
+to each, and all are checked: the bus of the session (GTK_IM_MODULE=ibus or fcitx), as the desktops of
+today set it, and the display (GTK_IM_MODULE=xim), which is older. The keys of the two fields have a
 handler that is not done when the next key comes, as those of many stacks have.
 
 Up to 0.2.10 letters changed places then: what the input method gave while a handler ran was in
@@ -31,8 +31,15 @@ and a click in another field that came right after them was there before them, s
 one. Over the display nothing could be typed in a window that had been made anew, nor with an input
 method that was started after the app, and the engine stood still for good now and then.
 
-Needs Xvfb, openbox, xdotool, dbus-daemon, and ibus with its part for the engine's GTK (ibus-gtk or
-ibus-gtk3), ibus-hangul, ibus-m17n and m17n-db. Exit status 0 when every check passed, 1 otherwise.
+The Fcitx of Ubuntu 24.04 (5.1.7) does not always see at once what it is told over the display. An
+app stood still then until something else happened on the screen: now and then when the user went to
+another of its windows, or quit it. (An app of GTK 2 goes over the display there, as Fcitx is
+installed: it brings its part for GTK 3 along, and not the one for GTK 2.)
+
+Needs Xvfb, openbox, xdotool, dbus-daemon and dbus-send, m17n-db, and both input methods: ibus with
+its part for the engine's GTK (ibus-gtk or ibus-gtk3), ibus-hangul and ibus-m17n, and fcitx5 with its
+part (fcitx5-frontend-gtk2 or fcitx5-frontend-gtk3), fcitx5-hangul and fcitx5-m17n. Exit status 0
+when every check passed, 1 otherwise.
 """
 
 import os
@@ -49,14 +56,17 @@ sys.path.insert(0, HERE)
 from clipboard_exchange import WINDOW, Test, Wrong, arguments, log, report, run  # noqa: E402
 from grab_menu_check import start_xvfb  # noqa: E402
 
-NEEDED = ('Xvfb', 'openbox', 'xdotool', 'dbus-daemon', 'ibus-daemon', 'ibus')
-WAYS = (('ibus', 'over the bus'), ('xim', 'over the display'))
+NEEDED = ('Xvfb', 'openbox', 'xdotool', 'dbus-daemon', 'dbus-send', 'ibus-daemon', 'ibus', 'fcitx5', 'fcitx5-remote')
 # What IBus calls them
 PLAIN, KOREAN, HINDI, ETHIOPIC = 'xkb:us::eng', 'hangul', 'm17n:hi:itrans', 'm17n:am:sera'
 # How long there is from one key to the next, and how much longer the handler of a key takes, in milliseconds
 DELAY, LONGER = 50, 20
 # How often something is typed before what comes of it counts: a busy computer can be late once
 TRIES = 3
+
+# How often the user goes from one window to the other, how long the engine may take for that (in
+# seconds), and how often an app is quit
+CHANGES, ANSWERS, QUITS = 100, 10, 8
 
 # Where the fields are clicked, from the window's corner
 CLICKS = {'field one': (100, 50), 'field two': (100, 250), 'start of field one': (13, 28)}
@@ -75,6 +85,14 @@ START = ('set the rect of field "Words" to 10,10,390,200\n'
          ' & return & "end keyDown"\n')
 CLEAR = 'put empty into field "Words"\nput empty into field "More"\n'
 SEEN = 'say textEncode(field "Words" & "|" & field "More", "UTF-8")\n'
+# A second window, beside the first one
+SECOND = ('create stack "Second"\n'
+          'set the rect of stack "Second" to 600,100,1000,400\n'
+          'create field "Words" in card 1 of stack "Second"\n'
+          'set the rect of field "Words" of card 1 of stack "Second" to 10,10,390,200\n'
+          'open stack "Second"\n'
+          'set the defaultStack to "%s"\n'
+          'say the windowId of stack "Second"\n' % WINDOW)
 # What a stack does meanwhile
 DOES = {
     'made anew': 'set the decorations of stack "%s" to "title,close"\nset the decorations of stack "%s" to "default"\n'
@@ -111,7 +129,10 @@ def parts(keys):
 
 
 class InputMethodTest(Test):
-    """An engine on a screen of its own that is told to use one of the two ways"""
+    """An engine on a screen of its own that is told to use IBus, by one of the two ways"""
+    # As XMODIFIERS has it, and the keys that are others than with IBus
+    NAME, KEYS = 'ibus', {}
+
     def __init__(self, engine, way):
         self.way = way
         self.programs = []
@@ -127,7 +148,8 @@ class InputMethodTest(Test):
             os.mkdir(self.path(name), 0o700)
         bus = self.path(os.path.join('run', 'bus'))
         self.env.update(HOME=self.path('home'), XDG_RUNTIME_DIR=self.path('run'), LANG='C.UTF-8',
-                        DBUS_SESSION_BUS_ADDRESS='unix:path=' + bus, GTK_IM_MODULE=self.way, XMODIFIERS='@im=ibus')
+                        DBUS_SESSION_BUS_ADDRESS='unix:path=' + bus, GTK_IM_MODULE=self.way,
+                        XMODIFIERS='@im=' + self.NAME)
         self.log = open(self.path('programs.log'), 'wb')
         xvfb, self.env['DISPLAY'] = start_xvfb()
         self.programs.append(xvfb)
@@ -217,7 +239,7 @@ class InputMethodTest(Test):
                 window = self.window()
                 self.has_keyboard(window)
             else:
-                self.xdotool('key', '--delay', DELAY, part)
+                self.xdotool('key', '--delay', DELAY, self.KEYS.get(part, part))
 
     def click(self, window, place):
         self.xdotool('mousemove', '--window', window, *CLICKS[place], 'click', 1)
@@ -231,6 +253,40 @@ class InputMethodTest(Test):
             if before == seen == wanted:
                 break
         return seen
+
+
+class FcitxTest(InputMethodTest):
+    """The same with Fcitx"""
+    NAME = 'fcitx'
+    # (Korean is switched on with this one, the first of Fcitx's own)
+    KEYS = {'Hangul': 'ctrl+space'}
+    NAMES = {PLAIN: 'keyboard-us', KOREAN: 'hangul', HINDI: 'm17n_hi_itrans', ETHIOPIC: 'm17n_am_sera'}
+
+    def start_input_method(self):
+        if self.has_input_method:
+            return
+        folder = self.path(os.path.join('home', '.config', 'fcitx5'))
+        os.makedirs(folder)
+        with open(os.path.join(folder, 'profile'), 'w') as f:
+            f.write('[Groups/0]\nName=Default\nDefault Layout=us\nDefaultIM=hangul\n\n%s[GroupOrder]\n0=Default\n' % ''.join(
+                '[Groups/0/Items/%d]\nName=%s\nLayout=\n\n' % item for item in enumerate(self.NAMES.values())))
+        self.start('fcitx5')
+        # (fcitx5-remote would have the bus start a second one, as long as this one is not there)
+        self.wait_until(lambda: 'true' in self.tool(
+            'dbus-send', '--session', '--print-reply', '--dest=org.freedesktop.DBus', '/org/freedesktop/DBus',
+            'org.freedesktop.DBus.NameHasOwner', 'string:org.fcitx.Fcitx5'), 'Fcitx')
+        self.has_input_method = True
+
+    def use(self, name):
+        """(Korean is there when it is switched on)"""
+        for one in (KOREAN, PLAIN) if name == KOREAN else (PLAIN, name):
+            for _ in range(50):
+                self.tool('fcitx5-remote', '-s', self.NAMES[one])
+                if self.tool('fcitx5-remote', '-n') == self.NAMES[one]:
+                    break
+                time.sleep(0.1)
+            else:
+                raise Wrong('Fcitx does not use %s' % self.NAMES[one])
 
 
 def types(name, keys, wanted):
@@ -253,10 +309,56 @@ def comes_later(t):
     return note
 
 
-def checks(how):
-    """What run() wants, for one way"""
+def goes_to_and_fro(t):
+    """Two windows of the app are clicked in turn"""
+    t.start_input_method()
+    t.start_engine()
+    windows = (t.window(), t.do(SECOND).decode())
+    t.has_keyboard(windows[0])
+    for n in range(CHANGES):
+        t.click(windows[n % 2], 'field one')
+        try:
+            t.do('say "here"', ANSWERS)
+        except Wrong as e:
+            raise Wrong('after %d of %d changes: %s' % (n, CHANGES, e))
+
+
+def is_quit(t):
+    """Apps that are quit while a field has the keyboard"""
+    t.start_input_method()
+    for n in range(QUITS):
+        t.start_engine()
+        window = t.window()
+        t.has_keyboard(window)
+        t.click(window, 'field one')
+        t.do('say "here"', ANSWERS)
+        try:
+            code = t.engine.quit()
+        except (Wrong, subprocess.TimeoutExpired):
+            raise Wrong('it has not ended after %d that have' % n)
+        if code != 0:
+            raise Wrong('exit code %s after %d that have quit' % (code, n))
+
+
+# The input method, the way to it (GTK_IM_MODULE), and what that is called here
+WAYS = ((InputMethodTest, 'ibus', 'IBus over the bus'), (InputMethodTest, 'xim', 'IBus over the display'),
+        (FcitxTest, 'fcitx', 'Fcitx over the bus'), (FcitxTest, 'xim', 'Fcitx over the display'))
+
+
+def keeps(name, keys):
+    """Whether Fcitx gives what it composes over the display too. It shows that in a window of its
+    own then, and forgets it when another place is clicked (in GTK's own fields as well)."""
+    return name == PLAIN or not any(is_named and part in CLICKS for is_named, part in parts(keys))
+
+
+def checks(kind, way, how):
+    """What run() wants, for one of them"""
     out = [('a Korean word, with one that is started after the app', comes_later)]
-    out += [(what, types(name, keys, wanted)) for what, name, keys, wanted in CASES]
+    out += [(what, types(name, keys, wanted)) for what, name, keys, wanted in CASES
+            if (kind, way) != (FcitxTest, 'xim') or keeps(name, keys)]
+    if way == 'xim':
+        # (where the engine waits for what the input method answers to this)
+        out += [('two windows are clicked in turn', goes_to_and_fro), ('the app is quit', is_quit)]
     return [('%s: %s' % (how, what), check) for what, check in out]
 
 
@@ -269,8 +371,8 @@ def main(argv=None):
     engine = os.path.abspath(args.engine)
 
     def results():
-        for way, how in WAYS:
-            yield from run(InputMethodTest(engine, way), checks(how), args.only)
+        for kind, way, how in WAYS:
+            yield from run(kind(engine, way), checks(kind, way, how), args.only)
     return report(results(), args.log)
 
 

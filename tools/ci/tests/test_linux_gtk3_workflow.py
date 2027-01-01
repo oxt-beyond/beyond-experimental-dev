@@ -187,7 +187,8 @@ def text_of(step):
 
 def as_gtk2(text):
     """A text of linux-gtk3.yml as build-linux.yml has it."""
-    text = text.replace('-gtk3', '')
+    # (Fcitx has a package for each GTK, and the names of both say which)
+    text = text.replace('fcitx5-frontend-gtk3', 'fcitx5-frontend-gtk2').replace('-gtk3', '')
     return re.sub(r"matrix\.part == '(\w+)'", r"contains(matrix.checks, ' \1 ')", text)
 
 

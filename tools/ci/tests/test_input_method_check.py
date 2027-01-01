@@ -25,6 +25,7 @@ import contextlib
 import io
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -38,6 +39,7 @@ sys.path.insert(0, os.path.join(REPO, 'tools', 'ci'))
 import input_method_check as imc  # noqa: E402
 
 INSTALL, STEP = 'Install GNOME for its check', 'Input method check'
+GNOME, FCITX = 'GNOME check', 'Install Fcitx for the input method check'
 FETCH, NEWER = "Font file check with Ubuntu 26.04's Pango", "Input method check with Ubuntu 26.04's libX11"
 WORKFLOWS = ('build-linux.yml', 'linux-gtk3.yml')
 
@@ -45,6 +47,10 @@ WORKFLOWS = ('build-linux.yml', 'linux-gtk3.yml')
 def package_steps(name):
     with open(os.path.join(REPO, '.github', 'workflows', name), encoding='utf-8') as f:
         return {step['name']: step for step in yaml.safe_load(f)['jobs']['package']['steps']}
+
+
+def words(script):
+    return set(re.split(r'[\s()\\]+', script))
 
 
 class Typed:
@@ -60,6 +66,42 @@ class Typed:
         return self.texts.pop(0)
 
 
+class Windows:
+    """An app that answers so often, and that quits with these exit codes"""
+    def __init__(self, answers=None, codes=()):
+        self.answers = answers
+        self.codes = list(codes)
+        self.clicked = []
+        self.engine = self
+
+    def start_input_method(self):
+        pass
+
+    def start_engine(self):
+        pass
+
+    def has_keyboard(self, window):
+        pass
+
+    def window(self):
+        return 'one'
+
+    def click(self, window, place):
+        self.clicked.append(window)
+
+    def do(self, script, seconds=60):
+        if script == imc.SECOND:
+            return b'two'
+        if len(self.clicked) - 1 == self.answers:
+            raise imc.Wrong('the script did not end')
+
+    def quit(self):
+        code = self.codes.pop(0)
+        if isinstance(code, Exception):
+            raise code
+        return code
+
+
 class TheCheck(unittest.TestCase):
     def test_what_is_typed(self):
         self.assertEqual(imc.parts('<Hangul>gks<field two>rmf '),
@@ -71,7 +113,7 @@ class TheCheck(unittest.TestCase):
         done = {part for _, _, keys, _ in imc.CASES for is_named, part in imc.parts(keys) if is_named and not part.isalpha()}
         self.assertEqual(done, {'field two', 'start of field one'} | set(imc.DOES))
         self.assertLessEqual(done, set(imc.CLICKS) | set(imc.DOES))
-        names = [what for how in ('a', 'b') for what, _ in imc.checks(how)]
+        names = [what for way in imc.WAYS for what, _ in imc.checks(*way)]
         self.assertEqual(len(set(names)), len(names))
         # (every input method is used, and the text of both fields is looked at)
         self.assertEqual({name for _, name, _, _ in imc.CASES}, {imc.PLAIN, imc.KOREAN, imc.HINDI, imc.ETHIOPIC})
@@ -97,6 +139,37 @@ class TheCheck(unittest.TestCase):
         self.assertEqual(str(e.exception), '"ㄱ한\\nㄹㅡ |" comes of gks<Return>rmf , not "한\\n글 |"')
         self.assertEqual(t.texts, [])
 
+    def test_what_fcitx_forgets_over_the_display(self):
+        def of(way):
+            return {what.partition(': ')[2] for what, _ in imc.checks(*way)}
+        ibus, _, _, fcitx = imc.WAYS
+        names = {what for what, name, keys, _ in imc.CASES if name != imc.PLAIN and '<field two>' in keys}
+        self.assertEqual(of(ibus) - of(fcitx), names | {'a Korean word, and the text before it is clicked'})
+        # (and more is checked where the engine waits for it)
+        self.assertEqual(of(fcitx) - of(ibus), {'two windows are clicked in turn', 'the app is quit'})
+
+    def test_an_app_that_stands_still_between_two_windows(self):
+        t = Windows(answers=7)
+        with self.assertRaises(imc.Wrong) as e:
+            imc.goes_to_and_fro(t)
+        self.assertEqual(str(e.exception), 'after 7 of %d changes: the script did not end' % imc.CHANGES)
+        self.assertEqual(t.clicked, ['one', 'two'] * 4)
+        t = Windows()
+        imc.goes_to_and_fro(t)
+        self.assertEqual(t.clicked, ['one', 'two'] * (imc.CHANGES // 2))
+
+    def test_an_app_that_does_not_quit(self):
+        stands_still = subprocess.TimeoutExpired('engine', 20)
+        for codes, said in (([0, stands_still], 'it has not ended after 1 that have'),
+                            ([imc.Wrong('the script did not end')], 'it has not ended after 0 that have'),
+                            ([0, 0, 1], 'exit code 1 after 2 that have quit')):
+            with self.subTest(said=said), self.assertRaises(imc.Wrong) as e:
+                imc.is_quit(Windows(codes=codes))
+            self.assertEqual(str(e.exception), said)
+        t = Windows(codes=[0] * imc.QUITS)
+        imc.is_quit(t)
+        self.assertEqual(t.codes, [])
+
     def test_a_machine_without_it(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {'PATH': folder}), \
                 mock.patch.object(imc, 'NEEDED', ('xdotool', 'ibus')), contextlib.redirect_stdout(io.StringIO()) as out:
@@ -111,8 +184,15 @@ class TheWorkflows(unittest.TestCase):
                 steps = package_steps(workflow)
                 self.assertIn('tools/ci/input_method_check.py --engine "$OXT_ROOT/', steps[STEP]['run'])
                 self.assertEqual(steps[STEP]['if'], steps[INSTALL]['if'])
-                self.assertLessEqual({'ibus', 'ibus-hangul', 'ibus-m17n', 'm17n-db'},
-                                     set(re.split(r'[\s()\\]+', steps[INSTALL]['run'])))
+                self.assertEqual(steps[STEP]['if'], steps[FCITX]['if'])
+                gtk = '3' if workflow == 'linux-gtk3.yml' else ''
+                self.assertLessEqual({'ibus', 'ibus-gtk' + gtk, 'ibus-hangul', 'ibus-m17n', 'm17n-db'},
+                                     words(steps[INSTALL]['run']))
+                self.assertLessEqual({'fcitx5', 'fcitx5-frontend-gtk' + (gtk or '2'), 'fcitx5-hangul', 'fcitx5-m17n'},
+                                     words(steps[FCITX]['run']))
+                # (GNOME's check is of a desktop that has IBus alone)
+                order = [list(steps).index(name) for name in (INSTALL, GNOME, FCITX, STEP)]
+                self.assertEqual(order, sorted(order))
 
     def test_the_display_once_more_with_a_newer_libx11(self):
         for workflow in WORKFLOWS:
@@ -122,7 +202,8 @@ class TheWorkflows(unittest.TestCase):
                 self.assertEqual(steps[NEWER]['if'], steps[FETCH]['if'])
                 folder = re.search(r'ubuntu_pango\.py --out "([^"]+)"', steps[FETCH]['run'])[1]
                 self.assertIn('"%s"/libX11.so*' % folder, steps[NEWER]['run'])
-                self.assertIn('--only "%s"' % imc.WAYS[1][1], steps[NEWER]['run'])
+                only = re.search(r'--only "([^"]+)"', steps[NEWER]['run'])[1]
+                self.assertEqual([way for _, way, how in imc.WAYS if only in how], ['xim', 'xim'])
 
 
 if __name__ == '__main__':
