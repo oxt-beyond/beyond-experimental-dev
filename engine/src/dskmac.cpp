@@ -1273,9 +1273,7 @@ static OSStatus OXTS_mac_pathtoref(OXTStringRef p_path, FSRef& r_ref)
 
 void OXTS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?
 {
-	OSErr t_err;
 	CloseResFile(p_ref);
-	t_err = ResError();
 }
 
 bool OXTS_mac_openresourcefile_with_path(OXTStringRef p_path, SInt8 p_permissions, bool p_create, ResFileRefNum& r_fileref_num, OXTStringRef& r_error)
@@ -3376,8 +3374,6 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         if (!OXTListCreateMutable('\n', &t_list))
             return false;
         
-        uint2 portCount = 0;
-        
         bool t_success = true;
         if (SerialPortIterator != 0)
         {
@@ -3413,7 +3409,6 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
                     t_success = OXTListAppend(*t_list, *t_result_string);
                 
                 IOObjectRelease(thePort);
-                portCount++;
             }
             IOObjectRelease(SerialPortIterator);
         }

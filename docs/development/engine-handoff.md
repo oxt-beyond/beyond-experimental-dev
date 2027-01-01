@@ -32,7 +32,7 @@ numbers are those of 1 January 2027.
 | Layers: a file needs only what is below it | 407 of the 453 files on Linux, and about nine of ten on every other system; the rest stands above on purpose | Done, `engine_links.py` holds it in the build of every system |
 | Compiler warnings in our own code | None (there were 304 on the Mac and up to 697 on Android) | Done, `compiler_warnings.py` stops a new one |
 | A tool that searches the code for faults | One runs on every change; 236 findings are left | One runs on every change, with no open finding |
-| A stack's window, written into the stack itself | 161 functions, 62 of them empty | One window class with a version for each system |
+| A stack's window, written into the stack itself | None (there were 161 functions, 62 of them empty) | Done: `OXTStackWindow`, with a class for each system |
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |
 | Calls whose failure is not looked at (`UNCHECKED`) | 1,852 | 0 |
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
@@ -50,15 +50,27 @@ grep -rnE '^\s*delete\b|OXTValueRelease\(' engine/src | wc -l
 
 ## What is open now, and in which order it goes in
 
-| Order | Pull request | What it is | Waits for |
+Since 1 January 2027 many parts are worked on at the same time. A pull request in group A
+goes in as soon as all its checks are green. One in B, C or D waits for what its last column
+names, because it has those commits in it or changes the same lines.
+
+| Group | Pull request | What it is | Waits for |
 | --- | --- | --- | --- |
-| 1 | [85](https://github.com/oxt-beyond/beyond-experimental-dev/pull/85) | The layers are the same on every system, Android too, and are checked on each | Its checks |
-| 2 | [91](https://github.com/oxt-beyond/beyond-experimental-dev/pull/91) | Stage 1: no compiler warnings, the fault finder, and the faults that both showed | 85 and 95, which it has in it, and its checks |
-| 3 | [90](https://github.com/oxt-beyond/beyond-experimental-dev/pull/90) | The commands and functions of the libraries get OXT names | 85 |
-| 4 | [94](https://github.com/oxt-beyond/beyond-experimental-dev/pull/94) | Stage 4: encryption and signing use the calls of OpenSSL 3. It has the commits of 91 in it | 91 |
-| 5 | [95](https://github.com/oxt-beyond/beyond-experimental-dev/pull/95) | Stage 4: old calls of the Mac and of Java | Its checks; it may go in before 91 |
-| Any time | [93](https://github.com/oxt-beyond/beyond-experimental-dev/pull/93), [96](https://github.com/oxt-beyond/beyond-experimental-dev/pull/96) | More of the engine's lines are tested | Their checks |
-| After 85 and 90 | Written, not open yet: branch `claude/project-thread-hkkb1r` | Stage 2: files that nothing uses, 17 places that were there twice, the window of a stack, and code for one system in shared files | 91, 85 and 90 |
+| A | [85](https://github.com/oxt-beyond/beyond-experimental-dev/pull/85) | The layers are the same on every system, Android too, and are checked on each | Its checks |
+| A | [95](https://github.com/oxt-beyond/beyond-experimental-dev/pull/95) | Stage 4: old calls of the Mac and of Java | Its checks |
+| A | [93](https://github.com/oxt-beyond/beyond-experimental-dev/pull/93), [96](https://github.com/oxt-beyond/beyond-experimental-dev/pull/96) | More of the engine's lines are tested | Their checks |
+| A | Not open yet | Tests of files, commands and picture formats | Its checks |
+| A | Not open yet, one or more each | Faults that the new tests found: older ones, the canvas and painting, menus and the keyboard, RTF and server pages | Their checks, and 96 or 91 where they stand on it |
+| A | Not open yet | What a script gets when Windows has no VBScript; how fast the engine is beside Experimental 4 | Their checks |
+| B | [91](https://github.com/oxt-beyond/beyond-experimental-dev/pull/91) | Stage 1: no compiler warnings, the fault finder, and the faults that both showed. It has 85 and 95 in it | Its checks |
+| B | [94](https://github.com/oxt-beyond/beyond-experimental-dev/pull/94) | Stage 4: encryption and signing use the calls of OpenSSL 3 | 91 |
+| B | Not open yet | Stage 3: memory and failures. One for the engine, one for the files that talk to the system, one for printing, players, externals and the builders | 91 |
+| B | Not open yet | The fault finder's results outside `engine/`, and a run of everything under the sanitizer for undefined behavior | 91 |
+| C | [90](https://github.com/oxt-beyond/beyond-experimental-dev/pull/90) | The commands and functions of the libraries get OXT names | 91 |
+| C | Written, not open yet | Stage 2: the window of a stack, what was there twice, code for one system in shared files, and what nothing uses | 91, and 90 if that is green in time |
+| D | Not open yet | Stage 5: the longest functions | Stage 2 |
+| D | Nobody has begun | The fault finder's results in `engine/` | Stage 2 |
+| Not decided | Prepared, not to be merged without a decision | GTK 3 as Linux's default | The decision, and releases |
 
 The pull requests that went in before these are 79 (the engine's files have OXT names)
 and 82 (the script language is a library).
@@ -93,18 +105,18 @@ average, from opened to merged.
   The rest is a list that only gets shorter: mostly ways that need a computer without memory
   (stage 3 ends those), or that something else in the engine rules out.
 
-### 2. The stack window, and code that is there twice (about 10)
+### 2. The stack window, and code that is there twice (done with stage 2's pull request)
 
-* **The window** leaves `OXTStack` for a class of its own, with a version for each system
-  and one without any window for the server and for tests. Six pull requests: tests first
-  (the web page has none, and Android only checks sizes), the class with Linux and the
-  server, Windows, macOS, the web page and phones, and the places outside that ask for the
-  window's handle. The stack keeps its functions and passes the question on, so the 92
-  places in 25 files need not change at once. It is written for all five systems and is
-  tried on Linux and in the web page.
-* **Code that is there twice:** 18 files have a function once for macOS and once for the
-  other systems, though both do the same but for a few lines. They get one.
-* **Code for one system in shared files** goes to that system's files.
+* **The window** has a class of its own, `OXTStackWindow` (`stack-window.h`), with a class made
+  from it for Windows, macOS, Linux, the web page and phones. The server has the plain one,
+  which answers everything and does nothing, and a test can give a stack a window that only
+  notes what it is asked for. The stack keeps its functions and asks its window.
+* **Code that was there twice:** where the Mac had a function of its own that did the same as
+  the other systems', there is one. Where they differ in a few lines, those lines stay apart
+  and the rest is there once.
+* **Code for one system** that stood in shared files is in that system's files. The guide has
+  [a table of them](engine-guide.md).
+* **What nothing uses** is gone: 210 functions and the files that had nothing else in them.
 
 ### 3. Memory and failures (about 8, one part of the engine at a time)
 
@@ -141,7 +153,7 @@ average, from opened to merged.
 
 The 17 functions of more than 400 lines are taken apart after tests cover them:
 `exec-property.cpp`, `property.cpp`, `buttondraw.cpp`, `stack2.cpp`, `chunk.cpp`,
-`deploy_dmg.cpp`, `scriptpt.cpp` and `osxprinter-drawing.cpp` have the longest. This gains
+`scriptpt.cpp` and `osxprinter-drawing.cpp` have the longest. This gains
 the least, so it is the stage to drop if something more useful comes up.
 
 ## What stays as it is, on purpose
