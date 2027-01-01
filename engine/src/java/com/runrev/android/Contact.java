@@ -680,12 +680,15 @@ public class Contact
         try
         {
             ContentProviderResult[] t_insert_result = m_activity.getContentResolver().applyBatch(ContactsContract.AUTHORITY, t_content_operations);
-            if (t_insert_result.length > 0)
+            // OXT-Beyond: the contact that has what was added now. It was the last one in the list, which is
+            // somebody else when Android adds it to a contact that is there already, as it does with the
+            // same name in another account
+            if (t_insert_result.length > 0 && t_insert_result[0].uri != null)
             {
-                try (Cursor t_database_cursor = m_activity.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI, null, null, null, null))
+                try (Cursor t_cursor = m_activity.getContentResolver().query(t_insert_result[0].uri, new String[] { ContactsContract.RawContacts.CONTACT_ID }, null, null, null))
                 {
-                    if (t_database_cursor != null && t_database_cursor.moveToLast())
-                        t_contact_id = t_database_cursor.getInt(t_database_cursor.getColumnIndex("_id"));
+                    if (t_cursor != null && t_cursor.moveToFirst())
+                        t_contact_id = t_cursor.getInt(0);
                 }
             }
         }
