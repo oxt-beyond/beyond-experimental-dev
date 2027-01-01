@@ -2860,7 +2860,7 @@ void OXTParagraph::DoGetTabStops(OXTExecContext &ctxt, bool p_is_relative, vecto
 
 void OXTParagraph::GetTabStops(OXTExecContext& ctxt, vector_t<uinteger_t> &r_tabs)
 {
-    if (attrs == nil || (attrs -> flags & PA_HAS_TABS) == 0)
+    if (!hastabs())
     {
         r_tabs . count = 0;
         r_tabs . elements = nil;
@@ -2881,7 +2881,7 @@ void OXTParagraph::SetTabStops(OXTExecContext& ctxt, const vector_t<uinteger_t>&
 
 void OXTParagraph::GetTabWidths(OXTExecContext& ctxt, vector_t<uinteger_t> &r_tabs)
 {
-    if (attrs == nil || (attrs -> flags & PA_HAS_TABS) == 0)
+    if (!hastabs())
     {
         r_tabs . count = 0;
         r_tabs . elements = nil;

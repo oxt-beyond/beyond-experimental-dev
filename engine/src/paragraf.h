@@ -741,7 +741,9 @@ public:
 	// Get the (effective) width of any list label.
 	int32_t getlistlabelwidth(void) const;
 
-	// Fetch the (effective) tabs for the paragraph.
+	// Whether the paragraph has tabs of its own.
+	bool hastabs(void) const;
+	// Fetch the (effective) tabs for the paragraph: at least one.
 	void gettabs(uint16_t*& r_tabs, uint16_t& r_tab_count, Boolean& r_fixed) const;
     void gettabaligns(intenum_t*& r_tabaligns, uint16_t& r_tab_count) const;
 	// Get the (effective) hGrid.
