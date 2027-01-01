@@ -475,6 +475,7 @@ lcs: core/field/rtf-round-trips: TestRtfListsOfSeveralKinds  # 9.6.3 loses a lis
 lcs: core/field/rtf-round-trips: TestRtfNumbersOfLists  # 9.6.3 writes the numbers of lists without their backslashes; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfRaisedAndLoweredText  # 9.6.3 writes raised text as lowered in the rtfText, and lowered text as neither; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfSpaceInsideOfABorder  # 9.6.3 does not know RTF's word for the space inside a border; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/rtf-texts: TestRtfOfSkippedListItems  # 9.6.3 writes what was in memory as the font, the size and the colors of a line whose listStyle is "skip", when no line has another one; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/rtf-texts: TestRtfTexts  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfBytesThatAreNoCharacter  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)

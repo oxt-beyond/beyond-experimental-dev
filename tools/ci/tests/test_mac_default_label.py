@@ -52,13 +52,13 @@ class TheDefaultLabelInTheBackground(unittest.TestCase):
 
     def setUp(self):
         source = read('engine', 'src', 'buttondraw.cpp')
-        start = source.index('bool t_should_use_white_text = false;')
-        self.branch = source[start:source.index('if (t_should_use_white_text)', start)]
+        start = source.index('bool OXTButton::haswhitelabel(')
+        self.branch = source[start:source.index('\n}\n', start)]
         self.source = source
 
     def conditions(self):
-        """Each `if (...)` that sets t_should_use_white_text, as one line."""
-        found = re.findall(r'if \((.*?)\)\s*\n\s*(?:\{\s*\n\s*)?t_should_use_white_text = true;',
+        """Each `if (...)` that makes the label white, as one line."""
+        found = re.findall(r'if \((.*?)\)\s*\n\s*(?:\{\s*\n\s*)?return true;',
                            self.branch, re.S)
         return [' '.join(c.split()) for c in found]
 

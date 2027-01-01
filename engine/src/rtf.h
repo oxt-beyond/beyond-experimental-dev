@@ -997,6 +997,14 @@ private:
 	RTFStatus Parse(void);
 	RTFStatus ParseToken(RTFToken& r_token, int4& r_value);
 	RTFStatus ParseDocument(RTFToken p_token, int4 p_value);
+	RTFStatus EndLine(void);
+	RTFStatus EndCell(void);
+	RTFStatus WriteChar(int p_char, OXTTextEncoding p_encoding);
+	RTFStatus WriteUnicodeChar(int4 p_value);
+	void ChangeFont(int4 p_value);
+	void ChangeFontStyle(RTFToken p_token, bool p_turn_off);
+	void ResetParagraphStyle(void);
+	void SetParagraphStyle(RTFToken p_token, int4 p_value);
 	RTFStatus ParseFontTable(RTFToken p_token, int4 p_value);
 	RTFStatus ParseColorTable(RTFToken p_token, int4 p_value);
 

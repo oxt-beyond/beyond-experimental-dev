@@ -1479,13 +1479,558 @@ bool OXTScriptPoint::istoodeep(void *p_here)
 	return true;
 }
 
-// OXT-Beyond: Where an expression ends that has so many tokens. A long row of operators can
-//   take more of the stack than there is. (Each comes with an operand.)
-static Parse_stat OXTScriptEndExpression(OXTExpression *&x_expression, uindex_t p_token_count)
+// OXT-Beyond: an expression while parseexp reads it. Each function parseexp_... below reads
+//   one thing of it: PS_BREAK is where the expression ends, before the token that was read last
+//   (which is read again then, by what comes after the expression)
+struct OXTScriptPoint::Expression
 {
-	if (p_token_count > 2 * OXTOperatorChain::kMostOnStack && x_expression != nil)
-		OXTOperatorChain::Shorten(x_expression);
+	// where all of it goes
+	OXTExpression **top;
+	// what the next thing is put at: the operator that has been read last, or the only value
+	OXTExpression *curfact;
+	// "the" comes before what is read next
+	Boolean doingthe;
+	// a value has to come next, and no operator
+	Boolean needfact;
+	// how many brackets are open
+	uindex_t depth;
+	// whether a comma is part of it: outside of its brackets, and here
+	Boolean items;
+	Boolean litems;
+};
+
+// Puts a value that has been read into the expression
+void OXTScriptPoint::parseexp_add(Expression& x_exp, OXTExpression *p_value)
+{
+	insertfactor(p_value, x_exp . curfact, x_exp . top);
+	x_exp . doingthe = x_exp . needfact = False;
+}
+
+// OXT-Beyond: HyperXTalk's "matches wildcard" and "matches regex"
+// operators (OXTMatches)
+Parse_stat OXTScriptPoint::parseexp_matches(Expression& x_exp)
+{
+	OXTExpression *newfact = new (nothrow) OXTMatches;
+	if (newfact->parse(*this, x_exp . doingthe) != PS_NORMAL)
+	{
+		delete newfact;
+		return PS_ERROR;
+	}
+	if (insertbinop(newfact, x_exp . curfact, x_exp . top) == NULL)
+		return PS_ERROR;
+	x_exp . needfact = True;
 	return PS_NORMAL;
+}
+
+// OXT-Beyond: LiveCode 11's "<value> as a <kind>" (OXTAsType). Its one
+// operand is the value before it, which it takes as the validation
+// operators do ("x is a number"): it sits on the right, and the
+// expression may end or go on after it
+Parse_stat OXTScriptPoint::parseexp_as(Expression& x_exp)
+{
+	OXTExpression *newfact = new (nothrow) OXTAsType;
+	if (newfact == nil)
+	{
+		adderror(PE_OUTOFMEMORY);
+		return PS_ERROR;
+	}
+	if (newfact->parse(*this, x_exp . doingthe) == PS_ERROR)
+	{
+		delete newfact;
+		return PS_ERROR;
+	}
+	if (insertbinop(newfact, x_exp . curfact, x_exp . top) == NULL)
+		return PS_ERROR;
+	newfact->setright(newfact->getleft());
+	newfact->setleft(NULL);
+	x_exp . needfact = False;
+	return PS_NORMAL;
+}
+
+Parse_stat OXTScriptPoint::parseexp_number(Expression& x_exp)
+{
+	// It is absolutely *vital* that we use the same method here for
+	// parsing numbers as OXTExecContext::ConvertToNumber. If we don't,
+	// very strange inconsistencies occur depending on whether the
+	// number is used in an arithmetic context or not (for an example,
+	// see bug #17338 in Bugzilla).
+	real8 nvalue;
+	if (!OXTTypeConvertStringToReal(gettoken_stringref(), nvalue, false))
+	{
+		adderror(PE_EXPRESSION_NOTLITERAL);
+		return PS_ERROR;
+	}
+
+	OXTStringSetNumericValue(OXTNameGetString(gettoken_nameref()), nvalue);
+	return parseexp_text(x_exp);
+}
+
+Parse_stat OXTScriptPoint::parseexp_text(Expression& x_exp)
+{
+	OXTExpression *newfact = insertfactor(new OXTLiteral(gettoken_nameref()), x_exp . curfact, x_exp . top);
+	newfact->parse(*this, x_exp . doingthe);
+	x_exp . needfact = False;
+	return PS_NORMAL;
+}
+
+Parse_stat OXTScriptPoint::parseexp_comma(Expression& x_exp)
+{
+	if (!x_exp . litems)
+	{
+		if (x_exp . needfact)
+			insertfactor(new OXTLiteral(kOXTEmptyName), x_exp . curfact, x_exp . top);
+		backup();
+		return PS_BREAK;
+	}
+
+	if (x_exp . needfact)
+	{
+		adderror(PE_EXPRESSION_DOUBLEBINOP);
+		return PS_ERROR;
+	}
+	OXTExpression *newfact = insertbinop(new OXTItem, x_exp . curfact, x_exp . top);
+	if (newfact == NULL)
+		return PS_ERROR;
+	newfact->parse(*this, x_exp . doingthe);
+	x_exp . needfact = True;
+	return PS_NORMAL;
+}
+
+// OXT-Beyond: a literal array, "[...]" or "{...}"
+Parse_stat OXTScriptPoint::parseexp_array(Expression& x_exp, bool p_with_keys)
+{
+	OXTExpression *newfact = new (nothrow) OXTArrayLiteral(p_with_keys);
+	if (newfact == nil)
+	{
+		adderror(PE_OUTOFMEMORY);
+		return PS_ERROR;
+	}
+	if (newfact->parse(*this, x_exp . doingthe) != PS_NORMAL)
+	{
+		delete newfact;
+		return PS_ERROR;
+	}
+	insertfactor(newfact, x_exp . curfact, x_exp . top);
+	x_exp . needfact = False;
+	return PS_NORMAL;
+}
+
+Parse_stat OXTScriptPoint::parseexp_closing_bracket(Expression& x_exp)
+{
+	if (x_exp . depth == 0)
+	{
+		if (x_exp . needfact)
+		{
+			adderror(PE_EXPRESSION_NOFACT);
+			return PS_ERROR;
+		}
+		backup();
+		return PS_BREAK;
+	}
+
+	OXTExpression*& curfact = x_exp . curfact;
+	if (curfact->getright() == NULL)
+	{
+		adderror(PE_EXPRESSION_NOFACT);
+		return PS_ERROR;
+	}
+	while (curfact->getroot() != NULL
+			&& curfact->getrank() != FR_GROUPING)
+		curfact = curfact->getroot();
+	curfact->setrank(FR_VALUE);
+	if (--x_exp . depth == 0)
+		x_exp . litems = x_exp . items;
+	if (curfact->getroot() != NULL)
+		curfact = curfact->getroot();
+	return PS_NORMAL;
+}
+
+// "not", "there", or a bracket that opens, which holds what is in it as an operator does
+Parse_stat OXTScriptPoint::parseexp_unary(Expression& x_exp, uint2 p_which)
+{
+	OXTExpression *newfact = OXTN_new_operator(p_which);
+	Parse_stat pstat = newfact->parse(*this, x_exp . doingthe);
+	if (pstat == PS_ERROR)
+	{
+		delete newfact;
+		return PS_ERROR;
+	}
+	x_exp . needfact = pstat != PS_BREAK;
+	if (x_exp . curfact == NULL)
+		*x_exp . top = newfact;
+	else if (x_exp . curfact->getright() == NULL)
+	{
+		x_exp . curfact->setright(newfact);
+		newfact->setroot(x_exp . curfact);
+	}
+	else
+	{
+		delete newfact;
+		adderror(PE_EXPRESSION_NOBINOP);
+		return PS_ERROR;
+	}
+	x_exp . curfact = newfact;
+	return PS_NORMAL;
+}
+
+// A "-" or "+" that is the sign of what comes after it
+Parse_stat OXTScriptPoint::parseexp_sign(Expression& x_exp, uint2 p_which)
+{
+	OXTExpression *newfact = OXTN_new_operator(p_which);
+	newfact->parse(*this, x_exp . doingthe);
+	newfact->setrank(FR_UNARY);
+	if (x_exp . curfact == NULL)
+		*x_exp . top = newfact;
+	else if (x_exp . curfact->getright() == NULL)
+	{
+		x_exp . curfact->setright(newfact);
+		newfact->setroot(x_exp . curfact);
+	}
+	x_exp . curfact = newfact;
+	x_exp . needfact = True;
+	return PS_NORMAL;
+}
+
+Parse_stat OXTScriptPoint::parseexp_binary(Expression& x_exp, uint2 p_which)
+{
+	if (x_exp . needfact)
+	{
+		adderror(PE_EXPRESSION_DOUBLEBINOP);
+		return PS_ERROR;
+	}
+	OXTExpression *newfact = OXTN_new_operator(p_which);
+	Parse_stat pstat = newfact->parse(*this, x_exp . doingthe);
+	if (pstat == PS_ERROR)
+	{
+		delete newfact;
+		return PS_ERROR;
+	}
+	x_exp . needfact = pstat != PS_BREAK;
+	if (insertbinop(newfact, x_exp . curfact, x_exp . top) == NULL)
+		return PS_ERROR;
+	if (!x_exp . needfact)
+	{ // switch sides for validation operators
+		newfact->setright(newfact->getleft());
+		newfact->setleft(NULL);
+	}
+	return PS_NORMAL;
+}
+
+Parse_stat OXTScriptPoint::parseexp_chunk(Expression& x_exp)
+{
+	OXTExpression *newfact = OXTN_new_chunk();
+	backup();
+	if (newfact->parse(*this, x_exp . doingthe) != PS_NORMAL)
+	{
+		delete newfact;
+		adderror(PE_EXPRESSION_BADCHUNK);
+		return PS_ERROR;
+	}
+	parseexp_add(x_exp, newfact);
+	return PS_NORMAL;
+}
+
+// A function of the engine, or if it is not whole, and has no "the", a variable or a word that has
+// its name
+Parse_stat OXTScriptPoint::parseexp_function(Expression& x_exp, uint2 p_which)
+{
+	OXTExpression *newfact = OXTN_new_function(p_which);
+	// SN-2014-11-25: [[ Bug 14088 ]] OXTN_new_function returns NULL in case the function doesn't exist
+	if (newfact == NULL)
+	{
+		adderror(PE_EXPRESSION_BADFUNCTION);
+		return PS_ERROR;
+	}
+	OXTScriptPoint thesp(*this);
+	thesp.backup();
+	if (newfact->parse(*this, x_exp . doingthe) != PS_NORMAL)
+	{
+		delete newfact;
+		if (x_exp . doingthe || !OXTperror->isempty())
+		{
+			adderror(PE_EXPRESSION_BADFUNCTION);
+			return PS_ERROR;
+		}
+		*this = thesp;
+		OXTVarref *newvar;
+		// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
+		//   execution outwith a handler.
+		if (gethandler() != NULL && findvar(gettoken_nameref(), &newvar) == PS_NORMAL)
+		{
+			newvar->parsearray(*this);
+			newfact = newvar;
+		}
+		else if (OXTEngineScriptSettings() . explicit_variables)
+		{
+			adderror(PE_EXPRESSION_NOTLITERAL);
+			return PS_ERROR;
+		}
+		else
+			newfact = new (nothrow) OXTLiteral(gettoken_nameref());
+		newfact->parse(*this, x_exp . doingthe);
+	}
+	parseexp_add(x_exp, newfact);
+	return PS_NORMAL;
+}
+
+// Tries a property, from the token on that is read next. If it is none, nothing has been read
+OXTExpression *OXTScriptPoint::parseexp_try_property(Expression& x_exp, const OXTScriptPoint& p_start)
+{
+	OXTExpression *newfact = OXTN_new_property();
+	bool t_is_property;
+	{
+		OXTErrorsLocked t_locked;
+		t_is_property = newfact->parse(*this, x_exp . doingthe) == PS_NORMAL;
+	}
+	if (t_is_property)
+		return newfact;
+	delete newfact;
+	*this = p_start;
+	return NULL;
+}
+
+// A property, or if it is not whole, and has no "the", a word that has its name
+Parse_stat OXTScriptPoint::parseexp_property(Expression& x_exp)
+{
+	OXTScriptPoint thesp(*this);
+	backup();
+	OXTExpression *newfact = parseexp_try_property(x_exp, thesp);
+	if (newfact == NULL)
+	{
+		if (x_exp . doingthe || OXTEngineScriptSettings() . explicit_variables)
+		{
+			adderror(PE_PROPERTY_NOTOF);
+			return PS_ERROR;
+		}
+		newfact = new (nothrow) OXTLiteral(gettoken_nameref());
+	}
+	parseexp_add(x_exp, newfact);
+	return PS_NORMAL;
+}
+
+// A word that means something in an expression
+Parse_stat OXTScriptPoint::parseexp_keyword(Expression& x_exp, const LT *te)
+{
+	Properties t_property;
+	if (x_exp . doingthe && lookup_property_override(*te, t_property))
+		return parseexp_property(x_exp);
+
+	OXTExpression *curfact = x_exp . curfact;
+	switch (te->type)
+	{
+	case TT_THE:
+		x_exp . doingthe = True;
+		return PS_NORMAL;
+	case TT_RPAREN:
+		return parseexp_closing_bracket(x_exp);
+	case TT_LPAREN:
+		x_exp . depth++;
+		x_exp . litems = True;
+		return parseexp_unary(x_exp, te->which);
+	case TT_UNOP:
+		return parseexp_unary(x_exp, te->which);
+	case TT_BIN_OR_UNOP:
+		if (curfact == NULL
+			|| (curfact->getrank() == FR_GROUPING
+				&& curfact->getright() == NULL)
+			|| (curfact->getright() == NULL && curfact->getleft() != NULL))
+			return parseexp_sign(x_exp, te->which);
+		return parseexp_binary(x_exp, te->which);
+	case TT_BINOP:
+		return parseexp_binary(x_exp, te->which);
+	case TT_CHUNK:
+		return parseexp_chunk(x_exp);
+	case TT_FUNCTION:
+		return parseexp_function(x_exp, te->which);
+	case TT_PROPERTY:
+		return parseexp_property(x_exp);
+	default:
+		backup();
+		adderror(PE_EXPRESSION_NOTFACT);
+		return PS_ERROR;
+	}
+}
+
+// A name after "the" that is no keyword: a custom property, or a function of a script
+Parse_stat OXTScriptPoint::parseexp_name_after_the(Expression& x_exp)
+{
+	backup();
+	OXTScriptPoint thesp(*this);
+	OXTExpression *newfact = parseexp_try_property(x_exp, thesp);
+	if (newfact == NULL)
+	{
+		// OXT-Beyond: HyperXTalk's "the microseconds" (and
+		// its other names: token_is_microseconds). As they are
+		// no keywords, the property parse above claims them
+		// first ("the microseconds of me" is the custom
+		// property it was), and what it leaves failed here,
+		// where a statement could still end and another
+		// begin ("beep the microseconds" was "beep", then a
+		// call of a handler named the): so it is read only
+		// where what holds it did not compile without it
+		// (OXTNewSyntax)
+		OXTScriptPoint t_name(*this);
+		Symbol_type type;
+		if (t_name.next(type) == PS_NORMAL && type == ST_ID &&
+			t_name.token_is_microseconds() && OXTNewSyntax::Read())
+		{
+			next(type);
+			newfact = OXTN_new_function(F_MICROSECS);
+		}
+		else
+		{
+			if (OXTStringIsEmpty(gettoken_stringref()))
+			{
+				adderror(PE_EXPRESSION_NOTFACT);
+				return PS_ERROR;
+			}
+
+			newfact = new (nothrow) OXTFuncref(gettoken_nameref());
+		}
+		newfact->parse(*this, x_exp . doingthe);
+	}
+	parseexp_add(x_exp, newfact);
+	return PS_NORMAL;
+}
+
+// A name that is no keyword: a constant, a variable, or a function of a script with its brackets.
+// What is none of these is a variable from here on, if variables need not be declared
+Parse_stat OXTScriptPoint::parseexp_name(Expression& x_exp)
+{
+	OXTExpression *newfact = NULL;
+	if (lookupconstant(&newfact) != PS_NORMAL)
+	{
+		OXTVarref *newvar;
+		newfact = NULL;
+
+		OXTNewAutoNameRef t_name = gettoken_nameref();
+
+		Symbol_type type;
+		if (next(type) == PS_NORMAL)
+			backup();
+		else
+			type = ST_ERR;
+		// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
+		//   execution outwith a handler.
+		if (type != ST_LP && findvar(*t_name, &newvar) == PS_NORMAL)
+		{
+			newvar->parsearray(*this);
+			newfact = newvar;
+		}
+		else if (type == ST_LP)
+			newfact = new (nothrow) OXTFuncref(*t_name);
+		else if (OXTEngineScriptSettings() . explicit_variables)
+		{
+			adderror(PE_EXPRESSION_NOTLITERAL);
+			return PS_ERROR;
+		}
+		else if ((type == ST_LB ? findnewvar(*t_name, kOXTEmptyName, &newvar) : finduqlvar(*t_name, &newvar)) == PS_NORMAL)
+		{
+			newvar->parsearray(*this);
+			newfact = newvar;
+		}
+		else
+		{
+			adderror(PE_EXPRESSION_NOTFACT);
+			return PS_ERROR;
+		}
+	}
+	// MW-2007-08-30: [[ Bug 2633 ]] Things such as sum2(1, 2+) don't flag a parse error this is
+	//   because this parse method could fail - we now produce an error in this case.
+	if (newfact->parse(*this, x_exp . doingthe) != PS_NORMAL)
+	{
+		delete newfact;
+		adderror(PE_EXPRESSION_NOTFACT);
+		return PS_ERROR;
+	}
+	parseexp_add(x_exp, newfact);
+	return PS_NORMAL;
+}
+
+// The next thing of the expression
+Parse_stat OXTScriptPoint::parseexp_next(Expression& x_exp)
+{
+	Symbol_type type;
+	const LT *te;
+	if (next(type) != PS_NORMAL)
+	{
+		if (!x_exp . needfact && x_exp . depth == 0)
+			return PS_BREAK;
+		adderror(x_exp . needfact ? PE_EXPRESSION_NOFACT : PE_EXPRESSION_NORPAR);
+		return PS_ERROR;
+	}
+
+	if (!x_exp . needfact)
+	{
+		// OXT-Beyond: a colon ends the key of an element of a literal
+		// array, as a comma ends its value (OXTArrayLiteral)
+		if (x_exp . depth == 0 && m_key_colon && type == ST_OP &&
+			token_is_cstring(":"))
+		{
+			backup();
+			return PS_BREAK;
+		}
+		// OXT-Beyond: "matches" is no keyword, so variables,
+		// handlers and custom properties keep the name: it is the operator
+		// only after an operand and before "wildcard" or "regex", where the
+		// expression ended before. That was an error, or the rest of the
+		// line was a statement of its own, a call of a handler named
+		// matches: so it is read only where what holds it did not compile
+		// without it (OXTNewSyntax)
+		if (type == ST_ID && OXTMatches::isahead(*this) && OXTNewSyntax::Read())
+			return parseexp_matches(x_exp);
+		// OXT-Beyond: "as"
+		// is no keyword either, and it already follows an expression in
+		// statements ("do x as appleScript", "save stack x as y", "go stack
+		// x as palette"): it is the operator only where "a" or "an" and one
+		// of its kinds come next (OXTAsType::isahead), and only where what
+		// holds it did not compile without it (OXTNewSyntax)
+		if (type == ST_ID && OXTAsType::isahead(*this) && OXTNewSyntax::Read())
+			return parseexp_as(x_exp);
+		if (type != ST_OP && type != ST_MIN && type != ST_RP
+				&& !(type == ST_SEP && x_exp . litems)
+				&& !(type == ST_ID && lookup(SP_FACTOR, te) == PS_NORMAL
+					&& (te->type == TT_UNOP || te->type == TT_BINOP)))
+		{
+			if (x_exp . depth == 0)
+			{
+				backup();
+				return PS_BREAK;
+			}
+			adderror(PE_EXPRESSION_WANTRPAR);
+			return PS_ERROR;
+		}
+	}
+
+	switch (type)
+	{
+	case ST_NUM:
+		return parseexp_number(x_exp);
+	case ST_LIT:
+		return parseexp_text(x_exp);
+	case ST_SEP:
+		return parseexp_comma(x_exp);
+	case ST_LB:
+	case ST_LC:
+		// OXT-Beyond: neither began an expression before, so a literal array is
+		// read only where what
+		// holds it did not compile without it (OXTNewSyntax), and never in
+		// text that is worked out only if it compiles (m_literal_arrays)
+		if (x_exp . needfact && !x_exp . doingthe && m_literal_arrays && OXTNewSyntax::Read())
+			return parseexp_array(x_exp, type == ST_LC);
+		break;
+	default:
+		break;
+	}
+
+	if (lookup(SP_FACTOR, te) == PS_NORMAL)
+		return parseexp_keyword(x_exp, te);
+	if (x_exp . doingthe)
+		return parseexp_name_after_the(x_exp);
+	if (type == ST_ID)
+		return parseexp_name(x_exp);
+	adderror(PE_EXPRESSION_NOTFACT);
+	return PS_ERROR;
 }
 
 Parse_stat OXTScriptPoint::parseexp(Boolean single, Boolean items,
@@ -1494,506 +2039,23 @@ Parse_stat OXTScriptPoint::parseexp(Boolean single, Boolean items,
 	if (istoodeep())
 		return PS_ERROR;
 
-	Symbol_type type;
-	const LT *te;
-	OXTExpression *newfact = NULL;
-	OXTExpression *curfact = NULL;
-	Boolean doingthe = False;
-	Boolean needfact = True;
-	uindex_t depth = 0;
+	Expression t_exp = { top, NULL, False, True, 0, items, items };
+	Parse_stat t_stat;
 	uindex_t t_token_count = 0;
-	OXTScriptPoint thesp(*this);
-	Parse_stat pstat;
-	Boolean litems = items;
-
-	while (True)
+	do
 	{
 		t_token_count += 1;
-		if (next(type) != PS_NORMAL)
-		{
-			if (needfact)
-			{
-				adderror(PE_EXPRESSION_NOFACT);
-				return PS_ERROR;
-			}
-			else if (depth == 0)
-					return OXTScriptEndExpression(*top, t_token_count);
-				else
-				{
-					adderror(PE_EXPRESSION_NORPAR);
-					return PS_ERROR;
-				}
-		}
-		// OXT-Beyond: a colon ends the key of an element of a literal
-		// array, as a comma ends its value (OXTArrayLiteral)
-		if (!needfact && depth == 0 && m_key_colon && type == ST_OP &&
-			token_is_cstring(":"))
-		{
-			backup();
-			return OXTScriptEndExpression(*top, t_token_count);
-		}
-		// OXT-Beyond: HyperXTalk's "matches wildcard" and "matches regex"
-		// operators (OXTMatches). "matches" is no keyword, so variables,
-		// handlers and custom properties keep the name: it is the operator
-		// only after an operand and before "wildcard" or "regex", where the
-		// expression ended before. That was an error, or the rest of the
-		// line was a statement of its own, a call of a handler named
-		// matches: so it is read only where what holds it did not compile
-		// without it (OXTNewSyntax)
-		if (!needfact && type == ST_ID && OXTMatches::isahead(*this) &&
-			OXTNewSyntax::Read())
-		{
-			newfact = new (nothrow) OXTMatches;
-			if (newfact->parse(*this, doingthe) != PS_NORMAL)
-			{
-				delete newfact;
-				return PS_ERROR;
-			}
-			if (insertbinop(newfact, curfact, top) == NULL)
-				return PS_ERROR;
-			needfact = True;
-			continue;
-		}
-		// OXT-Beyond: LiveCode 11's "<value> as a <kind>" (OXTAsType). "as"
-		// is no keyword either, and it already follows an expression in
-		// statements ("do x as appleScript", "save stack x as y", "go stack
-		// x as palette"): it is the operator only where "a" or "an" and one
-		// of its kinds come next (OXTAsType::isahead), and only where what
-		// holds it did not compile without it (OXTNewSyntax). Its one
-		// operand is the value before it, which it takes as the validation
-		// operators do ("x is a number"): it sits on the right, and the
-		// expression may end or go on after it
-		if (!needfact && type == ST_ID && OXTAsType::isahead(*this) &&
-			OXTNewSyntax::Read())
-		{
-			newfact = new (nothrow) OXTAsType;
-			if (newfact == nil)
-			{
-				adderror(PE_OUTOFMEMORY);
-				return PS_ERROR;
-			}
-			if (newfact->parse(*this, doingthe) == PS_ERROR)
-			{
-				delete newfact;
-				return PS_ERROR;
-			}
-			if (insertbinop(newfact, curfact, top) == NULL)
-				return PS_ERROR;
-			newfact->setright(newfact->getleft());
-			newfact->setleft(NULL);
-			needfact = False;
-			continue;
-		}
-		if (!needfact && type != ST_OP && type != ST_MIN && type != ST_RP
-		        && !(type == ST_SEP && litems)
-		        && !(type == ST_ID && lookup(SP_FACTOR, te) == PS_NORMAL
-		             && (te->type == TT_UNOP || te->type == TT_BINOP)))
-		{
-			if (depth == 0)
-			{
-				backup();
-				return OXTScriptEndExpression(*top, t_token_count);
-			}
-			else
-			{
-				adderror(PE_EXPRESSION_WANTRPAR);
-				return PS_ERROR;
-			}
-		}
-		switch (type)
-		{
-		case ST_NUM:
-        {
-            // It is absolutely *vital* that we use the same method here for
-            // parsing numbers as OXTExecContext::ConvertToNumber. If we don't,
-            // very strange inconsistencies occur depending on whether the
-            // number is used in an arithmetic context or not (for an example,
-            // see bug #17338 in Bugzilla).
-            real8 nvalue;
-            if (!OXTTypeConvertStringToReal(gettoken_stringref(), nvalue, false))
-			{
-				adderror(PE_EXPRESSION_NOTLITERAL);
-				return PS_ERROR;
-            }
-
-            OXTStringSetNumericValue(OXTNameGetString(gettoken_nameref()), nvalue);
-
-			newfact = insertfactor(new OXTLiteral(gettoken_nameref()), curfact, top);
-			newfact->parse(*this, doingthe);
-			needfact = False;
-        }
-			break;
-		case ST_LIT:
-			newfact = insertfactor(new OXTLiteral(gettoken_nameref()), curfact, top);
-			newfact->parse(*this, doingthe);
-			needfact = False;
-			break;
-		case ST_SEP:
-			if (litems)
-			{
-				if (needfact)
-				{
-					adderror(PE_EXPRESSION_DOUBLEBINOP);
-					return PS_ERROR;
-				}
-				if ((newfact = insertbinop(new OXTItem, curfact, top)) == NULL)
-					return PS_ERROR;
-				newfact->parse(*this, doingthe);
-				needfact = True;
-			}
-			else
-			{
-				if (needfact)
-					newfact = insertfactor(new OXTLiteral(kOXTEmptyName), curfact, top);
-				backup();
-				return OXTScriptEndExpression(*top, t_token_count);
-			}
-			break;
-		// OXT-Beyond: a literal array, "[...]" or "{...}" (OXTArrayLiteral).
-		// Neither began an expression before, so it is read only where what
-		// holds it did not compile without it (OXTNewSyntax), and never in
-		// text that is worked out only if it compiles (m_literal_arrays)
-		case ST_LB:
-		case ST_LC:
-			if (needfact && !doingthe && m_literal_arrays && OXTNewSyntax::Read())
-			{
-				newfact = new (nothrow) OXTArrayLiteral(type == ST_LC);
-				if (newfact == nil)
-				{
-					adderror(PE_OUTOFMEMORY);
-					return PS_ERROR;
-				}
-				if (newfact->parse(*this, doingthe) != PS_NORMAL)
-				{
-					delete newfact;
-					return PS_ERROR;
-				}
-				insertfactor(newfact, curfact, top);
-				needfact = False;
-				break;
-			}
-			/* FALLTHROUGH */
-		default:
-			if (lookup(SP_FACTOR, te) == PS_NORMAL)
-			{
-				Properties t_property;
-				
-				Token_type t_type;
-				t_type = te->type;
-				if (doingthe && lookup_property_override(*te, t_property))
-				{
-					t_type = TT_PROPERTY;
-				}
-				switch (t_type)
-				{
-				case TT_THE:
-					doingthe = True;
-					break;
-				case TT_RPAREN:
-					if (depth == 0)
-					{
-						if (needfact)
-						{
-							adderror(PE_EXPRESSION_NOFACT);
-							return PS_ERROR;
-						}
-						backup();
-						return OXTScriptEndExpression(*top, t_token_count);
-					}
-					if (curfact->getright() == NULL)
-					{
-						adderror(PE_EXPRESSION_NOFACT);
-						return PS_ERROR;
-					}
-					while (curfact->getroot() != NULL
-					        && curfact->getrank() != FR_GROUPING)
-						curfact = curfact->getroot();
-					curfact->setrank(FR_VALUE);
-					if (--depth == 0)
-						litems = items;
-					if (curfact->getroot() != NULL)
-						curfact = curfact->getroot();
-					break;
-				case TT_LPAREN:
-					depth++;
-					litems = True;
-					[[fallthrough]];
-				case TT_UNOP:
-					newfact = OXTN_new_operator(te->which);
-					if ((pstat = newfact->parse(*this, doingthe)) == PS_ERROR)
-					{
-						delete newfact;
-						return PS_ERROR;
-					}
-					needfact = pstat != PS_BREAK;
-					if (curfact == NULL)
-						*top = newfact;
-					else
-						if (curfact->getright() == NULL)
-						{
-							curfact->setright(newfact);
-							newfact->setroot(curfact);
-						}
-						else
-						{
-							delete newfact;
-							adderror(PE_EXPRESSION_NOBINOP);
-							return PS_ERROR;
-						}
-					curfact = newfact;
-					break;
-				case TT_BIN_OR_UNOP:
-					if (curfact == NULL
-					    || (curfact->getrank() == FR_GROUPING
-					        && curfact->getright() == NULL)
-					    || (curfact->getright() == NULL && curfact->getleft() != NULL))
-					{
-						newfact = OXTN_new_operator(te->which);
-						newfact->parse(*this, doingthe);
-						newfact->setrank(FR_UNARY);
-						if (curfact == NULL)
-							*top = newfact;
-						else
-							if (curfact->getright() == NULL)
-							{
-								curfact->setright(newfact);
-								newfact->setroot(curfact);
-							}
-						curfact = newfact;
-						needfact = True;
-						break;
-					}
-					[[fallthrough]];
-				case TT_BINOP:
-					if (needfact)
-					{
-						adderror(PE_EXPRESSION_DOUBLEBINOP);
-						return PS_ERROR;
-					}
-					newfact = OXTN_new_operator(te->which);
-					if ((pstat = newfact->parse(*this, doingthe)) == PS_ERROR)
-					{
-						delete newfact;
-						return PS_ERROR;
-					}
-					needfact = pstat != PS_BREAK;
-					if (insertbinop(newfact, curfact, top) == NULL)
-						return PS_ERROR;
-					if (!needfact)
-					{ // switch sides for validation operators
-						newfact->setright(newfact->getleft());
-						newfact->setleft(NULL);
-					}
-					break;
-				case TT_CHUNK:
-					newfact = OXTN_new_chunk();
-					backup();
-					if (newfact->parse(*this, doingthe) != PS_NORMAL)
-					{
-						delete newfact;
-						adderror(PE_EXPRESSION_BADCHUNK);
-						return PS_ERROR;
-					}
-					insertfactor(newfact, curfact, top);
-					doingthe = needfact = False;
-					break;
-				case TT_FUNCTION:
-					newfact = OXTN_new_function(te->which);
-                    // SN-2014-11-25: [[ Bug 14088 ]] OXTN_new_function returns NULL in case the function doesn't exist
-                    if (newfact == NULL)
-                    {
-                        adderror(PE_EXPRESSION_BADFUNCTION);
-                        return PS_ERROR;
-                    }
-					thesp = *this;
-					thesp.backup();
-					if (newfact->parse(*this, doingthe) != PS_NORMAL)
-					{
-						delete newfact;
-						if (doingthe || !OXTperror->isempty())
-						{
-							adderror(PE_EXPRESSION_BADFUNCTION);
-							return PS_ERROR;
-						}
-						*this = thesp;
-						OXTVarref *newvar;
-						// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
-						//   execution outwith a handler.
-						if (gethandler() != NULL && findvar(gettoken_nameref(), &newvar) == PS_NORMAL)
-						{
-							newvar->parsearray(*this);
-							newfact = newvar;
-						}
-						else
-							if (OXTEngineScriptSettings() . explicit_variables)
-							{
-								adderror(PE_EXPRESSION_NOTLITERAL);
-								return PS_ERROR;
-							}
-							else
-								newfact = new (nothrow) OXTLiteral(gettoken_nameref());
-						newfact->parse(*this, doingthe);
-					}
-					insertfactor(newfact, curfact, top);
-					doingthe = needfact = False;
-					break;
-				case TT_PROPERTY:
-					thesp = *this;
-					backup();
-					newfact = OXTN_new_property();
-					bool t_is_property;
-					{
-						OXTErrorsLocked t_locked;
-						t_is_property = newfact->parse(*this, doingthe) == PS_NORMAL;
-					}
-					if (!t_is_property)
-					{
-						delete newfact;
-						*this = thesp;
-						if (doingthe || OXTEngineScriptSettings() . explicit_variables)
-						{
-							adderror(PE_PROPERTY_NOTOF);
-							return PS_ERROR;
-						}
-						newfact = new (nothrow) OXTLiteral(gettoken_nameref());
-					}
-					insertfactor(newfact, curfact, top);
-					doingthe = needfact = False;
-					break;
-				default:
-					backup();
-					adderror(PE_EXPRESSION_NOTFACT);
-					return PS_ERROR;
-				}
-			}
-			else
-			{
-				if (doingthe)
-				{
-					backup();
-					thesp = *this;
-					newfact = OXTN_new_property();
-					bool t_is_property;
-					{
-						OXTErrorsLocked t_locked;
-						t_is_property = newfact->parse(*this, doingthe) == PS_NORMAL;
-					}
-					if (!t_is_property)
-					{
-						delete newfact;
-						*this = thesp;
-
-						// OXT-Beyond: HyperXTalk's "the microseconds" (and
-						// its other names: token_is_microseconds). As they are
-						// no keywords, the property parse above claims them
-						// first ("the microseconds of me" is the custom
-						// property it was), and what it leaves failed here,
-						// where a statement could still end and another
-						// begin ("beep the microseconds" was "beep", then a
-						// call of a handler named the): so it is read only
-						// where what holds it did not compile without it
-						// (OXTNewSyntax)
-						OXTScriptPoint t_name(*this);
-						Symbol_type t_name_type;
-						if (t_name.next(t_name_type) == PS_NORMAL && t_name_type == ST_ID &&
-							t_name.token_is_microseconds() && OXTNewSyntax::Read())
-						{
-							next(type);
-							newfact = OXTN_new_function(F_MICROSECS);
-							newfact->parse(*this, doingthe);
-						}
-						else
-						{
-							if (OXTStringIsEmpty(gettoken_stringref()))
-							{
-								adderror(PE_EXPRESSION_NOTFACT);
-								return PS_ERROR;
-							}
-
-							newfact = new (nothrow) OXTFuncref(gettoken_nameref());
-							newfact->parse(*this, doingthe);
-						}
-					}
-				}
-				else
-				{
-					if (type != ST_ID) 
-					{
-						adderror(PE_EXPRESSION_NOTFACT);
-						return PS_ERROR;
-					}
-
-					if (lookupconstant(&newfact) != PS_NORMAL)
-					{
-						OXTVarref *newvar;
-						newfact = NULL;
-
-						OXTNewAutoNameRef t_name = gettoken_nameref();
-
-						if (next(type) == PS_NORMAL)
-							backup();
-						else
-							type = ST_ERR;
-						// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
-						//   execution outwith a handler.
-						if (type != ST_LP && findvar(*t_name, &newvar) == PS_NORMAL)
-						{
-							newvar->parsearray(*this);
-							newfact = newvar;
-						}
-						else if (type == ST_LB && !OXTEngineScriptSettings() . explicit_variables)
-							{
-								// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
-								//   execution outwith a handler.
-							if (findnewvar(*t_name, kOXTEmptyName, &newvar) != PS_NORMAL)
-								{
-									adderror(PE_EXPRESSION_NOTFACT);
-									return PS_ERROR;
-								}
-								newvar->parsearray(*this);
-								newfact = newvar;
-							}
-						else if (type == ST_LP)
-								newfact = new (nothrow) OXTFuncref(*t_name);
-						if (newfact == NULL)
-						{
-							if (OXTEngineScriptSettings() . explicit_variables)
-							{
-								adderror(PE_EXPRESSION_NOTLITERAL);
-								return PS_ERROR;
-							}
-							else
-							{
-								// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
-								//   execution outwith a handler.
-								if (finduqlvar(*t_name, &newvar) != PS_NORMAL)
-								{
-									adderror(PE_EXPRESSION_NOTFACT);
-									return PS_ERROR;
-								}
-								newvar->parsearray(*this);
-								newfact = newvar;
-							}
-						}
-					}
-					// MW-2007-08-30: [[ Bug 2633 ]] Things such as sum2(1, 2+) don't flag a parse error this is
-					//   because this parse method could fail - we now produce an error in this case.
-					if (newfact->parse(*this, doingthe) != PS_NORMAL)
-					{
-						delete newfact;
-						adderror(PE_EXPRESSION_NOTFACT);
-						return PS_ERROR;
-					}
-				}
-				insertfactor(newfact, curfact, top);
-				doingthe = needfact = False;
-			}
-			break;
-		}
-		if (single && !needfact && depth == 0)
-			break;
+		t_stat = parseexp_next(t_exp);
 	}
-	return OXTScriptEndExpression(*top, t_token_count);
+	while (t_stat == PS_NORMAL && !(single && !t_exp . needfact && t_exp . depth == 0));
+	if (t_stat == PS_ERROR)
+		return PS_ERROR;
+
+	// OXT-Beyond: a long row of operators can take more of the stack than there is.
+	//   (Each comes with an operand.)
+	if (t_token_count > 2 * OXTOperatorChain::kMostOnStack && *top != nil)
+		OXTOperatorChain::Shorten(*top);
+	return PS_NORMAL;
 }
 
 Parse_stat OXTScriptPoint::findvar(OXTNameRef p_name, OXTVarref** r_var)

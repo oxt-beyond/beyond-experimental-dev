@@ -33,15 +33,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 enum OXTEventType
 {
-	kOXTEventTypeNotify,
-	
-	kOXTEventTypeQuitApp,
-	kOXTEventTypeSuspendApp,
-	kOXTEventTypeResumeApp,
-	
-	kOXTEventTypeUpdateMenu,
-	kOXTEventTypeMenuPick,
-	
 	kOXTEventTypeWindowReshape,
 
 	kOXTEventTypeMouseFocus,
@@ -72,29 +63,9 @@ struct OXTEvent
 	{
 		struct
 		{
-			OXTEventQueueNotifyCallback callback;
-			void *state;
-		} notify;
-
-		struct
-		{
 			OXTObjectProxy<OXTStack>* stack;
 			OXTGFloat scale;
 		} window;
-		
-		struct
-		{
-            
-            OXTObjectProxy<>* target;
-			union 
-			{
-				struct
-				{
-                    // SN-2014-06-23: pick updated to StringRef
-					OXTStringRef string;
-				} pick;
-			};
-		} menu;
 		
 		struct
 		{
