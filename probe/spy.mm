@@ -42,7 +42,7 @@ static NSString *State(void)
 @end
 __attribute__((constructor)) static void start(void)
 {
-	const char *name = getenv("SPY"); if (name == NULL) return; out = fopen(name, "a");
+	const char *name = getenv("SPY"); if (name == NULL) return; out = fopen(name, "a"); say([NSString stringWithFormat: @"in %@", [[NSProcessInfo processInfo] processName]]);
 	@autoreleasepool {
 		SWAP([NSApplication class], sendEvent:, spy_sendEvent:); SWAP([NSApplication class], sendAction:to:from:, spy_sendAction:to:from:);
 		SWAP([NSWindow class], performKeyEquivalent:, spy_performKeyEquivalent:); SWAP([NSWindow class], keyDown:, spy_keyDown:);

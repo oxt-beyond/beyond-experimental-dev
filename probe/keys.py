@@ -76,6 +76,13 @@ if 'rest' in part:
     show('new, there already', 'ask file "Where?" with ' + at('save/there.txt'), R)
     show('the last folder', 'answer file "Which?"', DOWN, R)
 if 'colour' in part:
-    for what, keys in (('Return by System Events', (('key code 36',),)), ('Return', (R,)), ('Enter', (76,)), ('Return twice', (R, R)), ('Escape', (E,)), ('a Tab and Return', (TAB, R))):
-        show('colour: ' + what, 'answer color with "10,120,230"', *keys, kind='colours')
+    FRONT = 'on run argv\ntell application "System Events" to set frontmost of (first application process whose unix id is (item 1 of argv as integer)) to true\nend run'
+    for front in (False, True):
+        for what, keys in (('Return by System Events', (('key code 36',),)), ('Return', (R,)), ('Enter', (76,)), ('Return twice', (R, R)), ('Escape', (E,)), ('a Tab and Return', (TAB, R))):
+            if front:
+                test.do('say 1')
+                print('   to the front:', test.desk.script(FRONT, test.engine.proc.pid), flush=True)
+            if 'SPY' in os.environ:
+                open(os.environ['SPY'], 'a').write('### %s%s\n' % (what, ', in front before' if front else ''))
+            show('colour: ' + what + (', in front before' if front else ''), 'answer color with "10,120,230"', *keys, kind='colours')
 test.close()
