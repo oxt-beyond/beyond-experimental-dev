@@ -163,7 +163,7 @@ void OXTControl::DoSetHScroll(OXTExecContext& ctxt, int4 tx, integer_t scroll)
 {
 	if (opened)
 	{
-		if (hscroll(scroll - tx, True) == ES_ERROR)
+		if (hscroll(OXTU_wrapped_difference(scroll, tx), True) == ES_ERROR)
 			ctxt . Throw();
 		resetscrollbars(True);
 	}
@@ -173,7 +173,7 @@ void OXTControl::DoSetVScroll(OXTExecContext& ctxt, int4 ty, integer_t scroll)
 {
 	if (opened)
 	{
-		if (vscroll(scroll - ty, True) == ES_ERROR)
+		if (vscroll(OXTU_wrapped_difference(scroll, ty), True) == ES_ERROR)
 			ctxt . Throw();
 		resetscrollbars(True);
 	}	

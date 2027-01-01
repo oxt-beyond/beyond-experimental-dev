@@ -1038,8 +1038,8 @@ void OXTGroup::applyrect(const OXTRectangle &nrect)
 		{
 			if (flags & F_HSCROLLBAR || flags & F_VSCROLLBAR)
 			{
-				scrollx += rect.x - nrect.x;
-				scrolly += rect.y - nrect.y;
+				scrollx = OXTU_wrapped_sum(scrollx, rect.x - nrect.x);
+				scrolly = OXTU_wrapped_sum(scrolly, rect.y - nrect.y);
 			}
 			rect = nrect;
 			setsbrects();
@@ -1051,8 +1051,8 @@ void OXTGroup::applyrect(const OXTRectangle &nrect)
 			opened = 0;  // suppress all updates and messages
 			int4 oldx = scrollx;
 			int4 oldy = scrolly;
-			hscroll(-scrollx, False);
-			vscroll(-scrolly, False);
+			hscroll(OXTU_wrapped_difference(0, scrollx), False);
+			vscroll(OXTU_wrapped_difference(0, scrolly), False);
 			int2 dx = rect.x - nrect.x;
 			int2 dy = rect.y - nrect.y;
 			
@@ -1502,7 +1502,7 @@ void OXTGroup::resetfontindex(OXTStack *oldstack)
 Exec_stat OXTGroup::hscroll(int4 offset, Boolean doredraw)
 {
 	int4 oldx = scrollx;
-	scrollx += offset;
+	scrollx = OXTU_wrapped_sum(scrollx, offset);
 	
 	// MW-2010-12-10: [[ Out-of-bound Scroll ]] Only bound the scroll values if the
 	//   relevant scrollbar is showing or unboundedHScroll is false.
@@ -1514,14 +1514,14 @@ Exec_stat OXTGroup::hscroll(int4 offset, Boolean doredraw)
 		else if (scrollx > minrect.width - grect.width)
 			scrollx = minrect.width - grect.width;
 	}
-	offset = scrollx - oldx;
+	offset = OXTU_wrapped_difference(scrollx, oldx);
 	if (offset == 0 || controls == NULL)
 		return ES_NORMAL;
 	OXTControl *cptr = controls;
 	do
 	{
 		OXTRectangle crect = cptr->getrect();
-		crect.x -= offset;
+		crect.x = OXTU_wrapped_difference(crect.x, offset);
 		if (opened)
 			cptr->dirtyhandles();
 		cptr->setrect(crect);
@@ -1530,7 +1530,7 @@ Exec_stat OXTGroup::hscroll(int4 offset, Boolean doredraw)
 		cptr = cptr->next();
 	}
 	while (cptr != controls);
-	minrect.x -= offset;
+	minrect.x = OXTU_wrapped_difference(minrect.x, offset);
 	if (opened && doredraw)
 	{
 		// MW-2011-09-07: [[ Layers ]] Notify that the layer has scrolled.
@@ -1544,7 +1544,7 @@ Exec_stat OXTGroup::hscroll(int4 offset, Boolean doredraw)
 Exec_stat OXTGroup::vscroll(int4 offset, Boolean doredraw)
 {
 	int4 oldy = scrolly;
-	scrolly += offset;
+	scrolly = OXTU_wrapped_sum(scrolly, offset);
 	
 	// MW-2010-12-10: [[ Out-of-bound Scroll ]] Only bound the scroll values if the
 	//   relevant scrollbar is showing or unboundedVScroll is false.
@@ -1556,14 +1556,14 @@ Exec_stat OXTGroup::vscroll(int4 offset, Boolean doredraw)
 		else if (scrolly > minrect.height - grect.height)
 			scrolly = minrect.height - grect.height;
 	}
-	offset = scrolly - oldy;
+	offset = OXTU_wrapped_difference(scrolly, oldy);
 	if (offset == 0 || controls == NULL)
 		return ES_NORMAL;
 	OXTControl *cptr = controls;
 	do
 	{
 		OXTRectangle crect = cptr->getrect();
-		crect.y -= offset;
+		crect.y = OXTU_wrapped_difference(crect.y, offset);
 		if (opened)
 			cptr->dirtyhandles();
 		cptr->setrect(crect);
@@ -1572,7 +1572,7 @@ Exec_stat OXTGroup::vscroll(int4 offset, Boolean doredraw)
 		cptr = cptr->next();
 	}
 	while (cptr != controls);
-	minrect.y -= offset;
+	minrect.y = OXTU_wrapped_difference(minrect.y, offset);
 	if (opened && doredraw)
 	{
 		// MW-2011-09-07: [[ Layers ]] Notify that the layer has scrolled.
@@ -1594,12 +1594,12 @@ void OXTGroup::readscrollbars()
 	if (flags & F_HSCROLLBAR)
 	{
 		hscrollbar->getthumb(pos);
-		hscroll(OXTRealToInteger<int4>(pos) - scrollx, True);
+		hscroll(OXTU_wrapped_difference(OXTRealToInteger<int4>(pos), scrollx), True);
 	}
 	if (flags & F_VSCROLLBAR)
 	{
 		vscrollbar->getthumb(pos);
-		vscroll(OXTRealToInteger<int4>(pos) - scrolly, True);
+		vscroll(OXTU_wrapped_difference(OXTRealToInteger<int4>(pos), scrolly), True);
 	}
 }
 

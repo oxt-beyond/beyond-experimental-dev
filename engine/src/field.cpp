@@ -1827,7 +1827,7 @@ void OXTField::resetfontindex(OXTStack *oldstack)
 Exec_stat OXTField::hscroll(int4 offset, Boolean doredraw)
 {
 	int4 oldx = textx;
-	textx += offset;
+	textx = OXTU_wrapped_sum(textx, offset);
 	OXTRectangle drect = getfrect();
 	if (!borderwidth)
 	{
@@ -1884,7 +1884,7 @@ Exec_stat OXTField::hscroll(int4 offset, Boolean doredraw)
 Exec_stat OXTField::vscroll(int4 offset, Boolean doredraw)
 {
 	int4 oldy = texty;
-	texty += offset;
+	texty = OXTU_wrapped_sum(texty, offset);
 	OXTRectangle drect = getfrect();
 	if (!borderwidth)
 	{
@@ -1971,12 +1971,12 @@ void OXTField::readscrollbars()
 	if (flags & F_HSCROLLBAR || getstate(CS_FOREIGN_HSCROLLBAR))
 	{
 		hscrollbar->getthumb(pos);
-		hscroll(OXTRealToInteger<int4>(pos) - textx, True);
+		hscroll(OXTU_wrapped_difference(OXTRealToInteger<int4>(pos), textx), True);
 	}
 	if (flags & F_VSCROLLBAR || getstate(CS_FOREIGN_VSCROLLBAR))
 	{
 		vscrollbar->getthumb(pos);
-		vscroll(OXTRealToInteger<int4>(pos) - texty, True);
+		vscroll(OXTU_wrapped_difference(OXTRealToInteger<int4>(pos), texty), True);
 	}
 	replacecursor(False, True);
 }
