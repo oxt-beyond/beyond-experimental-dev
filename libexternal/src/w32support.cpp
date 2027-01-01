@@ -20,6 +20,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <windows.h>
 #include <cstring>
+#include <revolution/owned.h>
 #include <revolution/support.h>
 #include <core.h>
 
@@ -40,33 +41,28 @@ char *string_to_utf8(const char *p_native_path)
 	int t_length;
 	t_length = (int)strlen(p_native_path) + 1;
 
-	WCHAR *t_utf16_path;
-	t_utf16_path = (WCHAR *)malloc(sizeof(WCHAR) * t_length);
-	MultiByteToWideChar(1252, MB_PRECOMPOSED, p_native_path, t_length, t_utf16_path, t_length);
+	ExternalOwned<WCHAR> t_utf16_path((WCHAR *)malloc(sizeof(WCHAR) * t_length));
+	if (!t_utf16_path)
+		return NULL;
+	MultiByteToWideChar(1252, MB_PRECOMPOSED, p_native_path, t_length, t_utf16_path.get(), t_length);
 
 	int t_utf8_length;
-	t_utf8_length = WideCharToMultiByte(CP_UTF8, 0, t_utf16_path, t_length, NULL, 0, NULL, NULL);
+	t_utf8_length = WideCharToMultiByte(CP_UTF8, 0, t_utf16_path.get(), t_length, NULL, 0, NULL, NULL);
 
 	char *t_utf8_path;
 	t_utf8_path = (char *)malloc(t_utf8_length);
+	if (t_utf8_path == NULL)
+		return NULL;
 
-	WideCharToMultiByte(CP_UTF8, 0, t_utf16_path, t_length, t_utf8_path, t_utf8_length, NULL, NULL);
-
-	free(t_utf16_path);
+	WideCharToMultiByte(CP_UTF8, 0, t_utf16_path.get(), t_length, t_utf8_path, t_utf8_length, NULL, NULL);
 
 	return t_utf8_path;
 }
 
 char *os_path_to_native_utf8(const char *p_path)
 {
-	char *t_native_path;
-	t_native_path = os_path_to_native(p_path);
-
-	char *t_native_utf8_path;
-	t_native_utf8_path = string_to_utf8(t_native_path);
-	free(t_native_path);
-
-	return t_native_utf8_path;
+	ExternalOwned<char> t_native_path(os_path_to_native(p_path));
+	return t_native_path ? string_to_utf8(t_native_path.get()) : NULL;
 }
 
 char *os_path_to_native(const char *p_path)
@@ -77,7 +73,7 @@ char *os_path_to_native(const char *p_path)
 	char *dptr;
 	dptr = t_path;
 
-	if (!*dptr)
+	if (dptr == NULL || !*dptr)
 		return dptr;
 
 	do {
@@ -97,7 +93,7 @@ char *os_path_from_native(const char *p_native_path)
 	char *dptr;
 	dptr = t_path;
 
-	if (!*dptr)
+	if (dptr == NULL || !*dptr)
 		return dptr;
 
 	do {
@@ -109,34 +105,19 @@ char *os_path_from_native(const char *p_native_path)
 }
 
 
-char *strclone(const char *one)
+static char *get_current_directory()
 {
-	char *two = NULL;
-	if (one != NULL)
-	{
-		two = new (nothrow) char[strlen(one) + 1];
-		strcpy(two, one);
-	}
-	return two;
-}
-
-char *get_currrent_directory()
-{
-	char *dptr = new (nothrow) char[PATH_MAX + 2];
-	GetCurrentDirectoryA(PATH_MAX +1, (LPSTR)dptr);
-	dptr = os_path_to_native(dptr);
+	char *dptr = (char *)malloc(PATH_MAX + 2);
+	if (dptr != NULL && GetCurrentDirectoryA(PATH_MAX + 1, dptr) == 0)
+		dptr[0] = '\0';
 	return dptr;
 }
 
 char *os_path_resolve(const char *p_native_path)
 {
-	if (p_native_path == NULL)
-	{
-		char *tpath = get_currrent_directory();
-		tpath = os_path_to_native(tpath);
-		return tpath;
-	}
-	char *cstr = strclone(p_native_path);
-	cstr = os_path_to_native(cstr);
-	return cstr;
+	if (p_native_path != NULL)
+		return os_path_to_native(p_native_path);
+
+	ExternalOwned<char> t_path(get_current_directory());
+	return t_path ? os_path_to_native(t_path.get()) : NULL;
 }
