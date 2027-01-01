@@ -41,7 +41,8 @@
 # the same IDE once with LiveCode 9.6.3's engine and once with this one,
 # each against its baseline (tools/ci/android-tests-baseline-<engine>.txt),
 # and the two engines' results compared: what a stack would see
-# differently built with the other engine.
+# differently built with the other engine. Then those of what Java writes for
+# something else to read run once more with the app in Arabic.
 #
 # What a change needs is the first job's to say (the gate,
 # tools/ci/android_runs.py, which says how): the engine is built, and run
@@ -127,6 +128,13 @@ on:
         type: boolean
         required: false
         default: false
+      locale:
+        description: >-
+          Run the script tests with the app in this language (ar-EG), and make
+          no drawing diff. Empty: in the emulator's, English
+        type: string
+        required: false
+        default: ''
 
 # (actions: to take an earlier run's engine, when this run builds none)
 permissions:
@@ -935,13 +943,30 @@ jobs:
         env:
           MEMORY_CHECK: ${{ inputs.memory_check }}
           JNI_CHECK: ${{ inputs.jni_check }}
+          IN_LANGUAGE: ${{ inputs.locale }}
         run: |
           flag=(--timeout 60)
           [ "$MEMORY_CHECK" = true ] && flag=(--timeout 240 --memory-check)
           [ "$JNI_CHECK" = true ] && flag+=(--check-jni)
+          [ -n "$IN_LANGUAGE" ] && flag+=(--locale "$IN_LANGUAGE")
           [ "$ENGINE" = beyond ] && flag+=(--check-engine "$WORK/engine")
           python3 tools/ci/android_tests.py run --work "$WORK/tests-$ENGINE" --serial emulator-5554 --sdk "$SDK" \
             --engine "$ENGINE" --again-check "${flag[@]}"
+
+      # The same app in Arabic. What Java writes for something else to read
+      # has to be the same in every language of the phone: the size of the
+      # screen, which the engine reads, the number of a notification, which
+      # SQLite does, and the one that a page's answer is found by. Java by
+      # itself writes a number in the digits of the phone's language. (Not
+      # with LiveCode 9.6.3's engine, whose own Java layer does)
+      - name: Run the tests of what Java writes again, in Arabic
+        if: >-
+          ${{ !cancelled() && matrix.engine == 'beyond' && env.IDE != '' &&
+              !inputs.filter && !inputs.locale && !inputs.memory_check }}
+        timeout-minutes: 15
+        run: |
+          python3 tools/ci/android_tests.py run --work "$WORK/tests-$ENGINE" --serial emulator-5554 --sdk "$SDK" \
+            --engine "$ENGINE" --timeout 60 --locale ar-EG --only '^lcs: core/engine/android-(languages|browsers): '
 
       # The drawing diff on Android (tools/ci/drawing_diff_android.py): the
       # cases of tools/ci/drawing-diff.livecodescript, the same as on the
@@ -958,7 +983,7 @@ jobs:
       # alone. The steps run when the script tests failed too: one says
       # nothing about the other.
       - name: Unpack the newest release's IDE, for the drawing diff
-        if: ${{ !cancelled() && matrix.engine == 'beyond' && !inputs.filter && env.IDE != '' }}
+        if: ${{ !cancelled() && matrix.engine == 'beyond' && !inputs.filter && !inputs.locale && env.IDE != '' }}
         timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}

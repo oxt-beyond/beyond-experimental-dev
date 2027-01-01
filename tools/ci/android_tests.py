@@ -23,8 +23,8 @@ known ones, one for each engine.
   python3 tools/ci/android_check.py ide --install DIR --work DIR --sdk SDK --jdk JDK \\
       --no-units --builds debug --probe tests [--android-engine beyond]
   python3 tools/ci/android_tests.py run --work DIR --serial SERIAL --sdk SDK --engine NAME \\
-      [--timeout SECONDS] [--again-check] [--memory-check] [--check-jni] [--baseline FILE]
-      [--update-baseline] [--results FILE]
+      [--timeout SECONDS] [--again-check] [--memory-check] [--check-jni] [--locale TAG]
+      [--only REGEX] [--baseline FILE] [--update-baseline] [--results FILE]
   python3 tools/ci/android_tests.py compare --old FILE --new FILE
 
 prepare puts into --work what the standalone is built from, beside the
@@ -96,6 +96,15 @@ events buffer), and under GitHub Actions a summary to the job summary.
 With --memory-check Android's C library checks the app's memory as it runs,
 and with --check-jni its Java each call that the app makes into it: a wrong
 one stops the app at once. Both need an emulator whose adb can be root.
+
+With --locale (ar-EG, say) the app alone is in that language, which Android
+can do from version 13 on, and the app's own word for it is required. Java
+writes some things as the phone's language has them, where nobody asks it
+for anything else: a number in Arabic has other digits than those which the
+engine, SQLite and a page read. With --only it runs only those tests of the
+package whose "lcs: <test>" matches, as it runs tests again. The results of
+a run in another language go to files of their own (the language in their
+names), as those of the run of all tests are compared later.
 
 compare reads two runs' results (LiveCode 9.6.3's engine and OXT-Beyond's,
 say) and says which tests fail with the second engine and not with the
@@ -416,6 +425,7 @@ class Run:
         self.resumed = []        # the RESUME lines
         self.again = []          # the lines run again (their lines were lost)
         self.pids = set()        # the app's processes, as pidof saw them
+        self.languages = set()   # what the app said it is in (LANGUAGE), over every start
         self.again_said = None   # the lines the app said it runs again (AGAIN), this start
         self.begun = []          # the lines that began, this start
         self.finished = []       # the lines that said DONE, this start
@@ -434,6 +444,9 @@ class Run:
             self.count = number
         elif kind == 'RESUME' and number is not None:
             self.resumed.append(number)
+        elif kind == 'LANGUAGE' and len(words) > 1:
+            # (Java's own name for it, ar_EG, as mobileCurrentLocale() has it)
+            self.languages.add(words[1].replace('_', '-'))
         elif kind == 'AGAIN':
             # AGAIN <line>,<line>,...: started with tests to run again, the
             # app runs those alone (none: no test, then END)
@@ -583,19 +596,20 @@ def mark_app(lines, pids):
     return marked
 
 
-def lost_lines(run_, count):
+def lost_lines(run_, count, only=None):
     """The tests that said nothing, or not all they said, while the app
     went on past them, the lines of which the device's log lost: those with
     no DONE that no stop of the app accounts for, or with a DONE and fewer
     lines of output than it says, below a test that began after them (or
     all, once the app said END). A test after the last one that began did
-    not run."""
+    not run. only: the lines of the tests that were to run, where those are
+    not all."""
     if run_.ended:
         past = count + 1
     else:
         past = max(run_.started) if run_.started else 0
-    return [n for n in range(1, min(count, past - 1) + 1)
-            if not run_.whole(n) and not run_.details.get(n)]
+    return [n for n in (range(1, count + 1) if only is None else sorted(only))
+            if n < past and not run_.whole(n) and not run_.details.get(n)]
 
 
 # ---------------------------------------------------------------------------
@@ -653,6 +667,17 @@ class Device:
         runs somewhere else. It takes what check_memory does."""
         self.have('JNI', JNI_CHECK, wait, sleep)
         log("The device checks the app's calls into Java (CheckJNI)")
+
+    def speak(self, tag):
+        """Has the app, and nothing else on the device, in the language tag
+        (ar-EG), from its next start on. (An app that is installed anew is
+        in the device's)"""
+        self.a('shell', 'cmd', 'locale', 'set-app-locales', IDENTIFIER, '--user', '0', '--locales', tag)
+        _, said = self.a('shell', 'cmd', 'locale', 'get-app-locales', IDENTIFIER, '--user', '0')
+        if '[%s]' % tag not in said:
+            raise CheckError('the app is not in the language %s (Android can do that from version 13 on): %s' % (
+                tag, said.strip()[-300:]))
+        log('The app is in the language %s' % tag)
 
     def have(self, what, properties, wait, sleep):
         """Gives the device these properties, as root."""
@@ -749,7 +774,7 @@ class Device:
 
 
 def run_tests(device, count, timeout, restarts, start_timeout=START_TIMEOUT, clock=time.monotonic,
-              sleep=time.sleep, report=None, again_starts=AGAIN_STARTS, again_check=False, expected=()):
+              sleep=time.sleep, report=None, again_starts=AGAIN_STARTS, again_check=False, expected=(), only=None):
     """Starts the app and follows it until it has said END, starting it
     again after each stop (a crash, a quit, or a test that did not end
     within timeout seconds, when it is stopped), at most restarts times
@@ -763,7 +788,9 @@ def run_tests(device, count, timeout, restarts, start_timeout=START_TIMEOUT, clo
     END, at most again_starts times, each time with those still lost. With
     again_check and none lost, it is started once to run again the first
     test that passed, whose result stays that of its first run, so that a
-    run shows that the way back in works. Returns the Run, with elapsed
+    run shows that the way back in works. only: the lines of the tests to
+    run, where not all are: the app is given those (as it is given tests to
+    run again), and after a stop those that are left. Returns the Run, with elapsed
     (seconds) and starts; report is called with each test's line and result
     as it ends."""
     r = Run()
@@ -794,7 +821,7 @@ def run_tests(device, count, timeout, restarts, start_timeout=START_TIMEOUT, clo
                 finish(line)
         return began
 
-    def follow(again=None):
+    def follow(again=None, what='to run again'):
         """Starts the app (again: with those tests to run again) and follows
         it until it says END (True) or stops, or is stopped (the test it
         stopped in, or None)."""
@@ -819,8 +846,8 @@ def run_tests(device, count, timeout, restarts, start_timeout=START_TIMEOUT, clo
             device.start(again)
         state['starts'] += 1
         start = r.last = alive_at = clock()
-        log('Started the app (%d)%s' % (state['starts'], '' if again is None else ', to run again: %s' % (
-            ', '.join(str(n) for n in again) or 'none')))
+        log('Started the app (%d)%s' % (state['starts'], '' if again is None else ', %s: %s' % (
+            what, ', '.join(str(n) for n in again) or 'none')))
         pid = ''
         began = False
         asked = False
@@ -884,11 +911,17 @@ def run_tests(device, count, timeout, restarts, start_timeout=START_TIMEOUT, clo
             raise CheckError('the app began no test in two starts in a row (%s)' % why)
         return stopped_test
 
+    left = None if only is None else sorted(only)
     while True:
-        stopped_test = follow()
+        stopped_test = follow(left, 'to run')
         if stopped_test is True:
             break
-        if count and r.started and max(r.started) >= count and stopped_test is None:
+        if only is None:
+            ran_all = count and r.started and max(r.started) >= count and stopped_test is None
+        else:
+            left = [n for n in left if n not in r.done and not r.details.get(n)]
+            ran_all = not left
+        if ran_all:
             # the last test ended, and the app stopped before its END
             break
         if stopped_test is not None and stopped_test in expected:
@@ -901,7 +934,7 @@ def run_tests(device, count, timeout, restarts, start_timeout=START_TIMEOUT, clo
             break
 
     ended = r.ended
-    lost = lost_lines(r, count or r.count or 0)
+    lost = lost_lines(r, count or r.count or 0, only)
     r.again = list(lost)
     if lost:
         log("%d test(s) said nothing while the app went on past them (the device's log lost their lines), "
@@ -966,10 +999,17 @@ def run_command(args):
     engine = args.engine
     baseline = args.baseline or baseline_path(engine)
     apk = os.path.abspath(args.apk or os.path.join(work, 'out', 'debug.apk'))
-    log_path = os.path.abspath(args.log or os.path.join(work, 'android-tests-%s.log' % engine))
-    results_path = os.path.abspath(args.results or os.path.join(work, 'android-tests-%s.json' % engine))
+    # (the results of the run of all tests, in the device's language, are compared with the other engine's)
+    name = os.path.join(work, 'android-tests-%s%s' % (engine, '-' + args.locale if args.locale else ''))
+    log_path = os.path.abspath(args.log or name + '.log')
+    results_path = os.path.abspath(args.results or name + '.json')
     with open(os.path.join(work, TESTS_JSON), encoding='utf-8') as f:
         idents = json.load(f)
+    only = None
+    if args.only:
+        only = [n for n, test in enumerate(idents, 1) if re.search(args.only, 'lcs: ' + test)]
+        if not only:
+            raise CheckError('no test of the package matches %s' % args.only)
     known = read_baseline(baseline)
     not_run = sorted(k for k in left_out(baseline) if k[len('lcs: '):] not in idents)
     adb = adb_path(args.sdk)
@@ -989,8 +1029,11 @@ def run_command(args):
     device = Device(adb, args.serial)
     try:
         device.install(apk)
-        log('Installed %s on %s (the %s engine); %d tests' % (os.path.basename(apk), args.serial, engine,
-                                                               len(idents)))
+        log('Installed %s on %s (the %s engine); %d tests%s' % (
+            os.path.basename(apk), args.serial, engine, len(idents),
+            '' if only is None else ', of which %d run now' % len(only)))
+        if args.locale:
+            device.speak(args.locale)
         if args.memory_check:
             device.check_memory()
         if args.check_jni:
@@ -1010,7 +1053,7 @@ def run_command(args):
         # not count
         expected = set(n for n, name in enumerate(idents, 1) if 'lcs: ' + name in known)
         r = run_tests(device, len(idents), args.timeout, args.restarts, report=report,
-                      again_starts=args.again_starts, again_check=args.again_check, expected=expected)
+                      again_starts=args.again_starts, again_check=args.again_check, expected=expected, only=only)
         # (never a run that says it checked, and did not)
         unchecked = args.check_jni and not device.jni_checked(r.pids)
         try:
@@ -1025,6 +1068,8 @@ def run_command(args):
     rows = []
     outcomes = {}
     for line, name in enumerate(idents, 1):
+        if only is not None and line not in only:
+            continue
         outcome, counts, text, details, failures = result_of(r, line)
         ident = 'lcs: ' + name
         outcomes[ident] = outcome
@@ -1051,8 +1096,9 @@ def run_command(args):
 
     line = ', '.join('%d %s' % (totals[k], k) for k in RESULT_ORDER)
     log('')
-    log('%d tests with the %s engine in %.0f s, the app started %d time(s): %s' % (
-        len(rows), engine, r.elapsed, r.starts, line))
+    language = ', in the language %s' % args.locale if args.locale else ''
+    log('%d tests with the %s engine%s in %.0f s, the app started %d time(s): %s' % (
+        len(rows), engine, language, r.elapsed, r.starts, line))
     log('Failures: %d in the baseline, %d new' % (len(failing) - len(new), len(new)))
     if not_run:
         log('Not run with this engine, as its baseline says: %s' % ', '.join(k[len('lcs: '):] for k in not_run))
@@ -1088,7 +1134,7 @@ def run_command(args):
     if args.update_baseline:
         write_baseline(baseline, engine, failing, run_engine_tests.baseline_entries(baseline))
         log('Wrote %s' % baseline)
-    md = ['### Android script tests (the %s engine)' % engine, '',
+    md = ['### Android script tests (the %s engine%s)' % (engine, language), '',
           '%d LiveCode Script tests in an Android standalone in %.0f s: %s.' % (len(rows), r.elapsed, line),
           '%d failure(s) in the baseline, **%d new**.' % (len(failing) - len(new), len(new))]
     if not_run:
@@ -1117,6 +1163,10 @@ def run_command(args):
         problems.append('faults that the memory check found')
     if unchecked:
         problems.append("Android does not say that it checked the app's calls into Java")
+    if args.locale and r.languages != {args.locale}:
+        # (never a run that says it was in that language, and was not)
+        problems.append('the app does not say that it is in the language %s: %s' % (
+            args.locale, ', '.join(sorted(r.languages)) or 'it says none'))
     return problems
 
 
@@ -1196,6 +1246,9 @@ def main(argv=None):
     r.add_argument('--check-jni', action='store_true',
                    help="have the device check the app's calls into Java: a wrong one stops the app at once (an "
                         'emulator without Google Play)')
+    r.add_argument('--locale', metavar='TAG',
+                   help='have the app, and nothing else on the device, in this language (ar-EG); Android 13 and newer')
+    r.add_argument('--only', metavar='REGEX', help='only the tests of the package whose "lcs: <test>" matches')
     r.add_argument('--results')
     r.add_argument('--log')
     r.add_argument('--log-all', action='store_true', help='log the output of every test, not only the failed')
