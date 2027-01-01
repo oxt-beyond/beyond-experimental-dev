@@ -364,9 +364,16 @@ void OXTEncryptionOp::exec_ctxt(OXTExecContext &ctxt)
             return;
 		
         uinteger_t keybits;
-        if (!ctxt . EvalOptionalExprAsUInt(keylen, 0, EE_OPEN_BADNAME, keybits)
-                || keybits > 65535) // Ensure that keybits is an uint2
+        if (!ctxt . EvalOptionalExprAsUInt(keylen, 0, EE_OPEN_BADNAME, keybits))
             return;
+        // Ensure that keybits is an uint2
+        // OXT-Beyond: with the error that any other number over 2048 has. Nothing was
+        // encrypted, and "it" stayed as it was, without a word.
+        if (keybits > 65535)
+        {
+            ctxt . LegacyThrow(EE_OPEN_BADNAME);
+            return;
+        }
 
 		OXTAutoStringRef t_iv;
 		OXTAutoStringRef t_salt;

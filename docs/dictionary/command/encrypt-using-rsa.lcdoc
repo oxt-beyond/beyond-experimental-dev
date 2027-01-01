@@ -38,18 +38,18 @@ public key encryption.
 To encode a message that you only want to be decoded by the holder of
 the private key, use the form:
 
-    encrypt <message> with public key <key> 
+    encrypt <message> using rsa with public key <key>
 
 As a signing operation, to encode a message that a receiver can then verify 
 has come from one of the holders of the private key, use the form:
 
-    encrypt <message> with private key <key> 
+    encrypt <message> using rsa with private key <key>
 
 #### Generating key pairs
 Public-private key pairs can be generated using the OpenSSL suite of
-command-line tools. For example: openssl genrsa -out private_key.pem 512
+command-line tools. For example: openssl genrsa -out private_key.pem 2048
 openssl rsa -pubout -in private_key.pem -out public_key.pem
-Will generate a key pair of size 512-bits, placing the private key in
+Will generate a key pair of size 2048 bits, placing the private key in
 private_key.pem and the public key in public_key.pem.
 
 For more information on these utilities see
@@ -57,8 +57,8 @@ https://www.openssl.org/docs/manmaster/man1/rsa.html and
 https://www.openssl.org/docs/manmaster/man1/genrsa.html. 
 
 >*Note:*  The maximum length of a message that can be encrypted using
-> RSA is the size of the key in bytes -11. So, for a 512-bit key pair,
-> the maximum encryptable message size is 53 bytes.
+> RSA is the size of the key in bytes -12. So, for a 2048-bit key pair,
+> the maximum encryptable message size is 244 bytes.
 
 For signing, the maximum length of an encryptable message isn't really
 an issue since typically in that scenario it will be some sort of hash
