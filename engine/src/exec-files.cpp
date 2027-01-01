@@ -2971,8 +2971,9 @@ typedef struct
 }
 ST;
 
+// (Of the server engine too: there "kill HUP process" sent a TERM)
 static ST signal_table[] = {
-#if defined(TARGET_PLATFORM_LINUX)
+#if defined(_LINUX)
                                {"abrt", SIGABRT}, {"alrm", SIGALRM}, {"bus", SIGBUS}, {"chld", SIGCHLD},
                                {"cld", SIGCLD}, {"cont", SIGCONT}, {"emt", SIGBOGUS}, {"fpe", SIGFPE},
                                {"hup", SIGHUP}, {"ill", SIGILL}, {"info", SIGBOGUS}, {"int", SIGINT},
@@ -3028,6 +3029,9 @@ void OXTFilesExecKillProcess(OXTExecContext& ctxt, OXTStringRef p_process, OXTSt
 		{
 			while (--t_count)
 			{
+				// (The server engine hears of no process that ends: each "kill process"
+				// took a second there, and the result was "process didn't die")
+				OXTS_checkprocesses();
 				if (OXTprocesses[t_index].pid == 0)
 					break;
 				if (OXTscreen->wait(SHELL_INTERVAL, False, False))
