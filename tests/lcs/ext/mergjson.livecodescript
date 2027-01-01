@@ -141,6 +141,23 @@ on TestEncodeArrays
          "  ]," & return & q("  'y': {") & return & q("    'k': 'c'") & return & "  }" & return & "}"
 end TestEncodeArrays
 
+on TestEncodeKeysThatAreOneNumber
+   local tA
+   put "a" into tA["1"]
+   put "b" into tA["01"]
+   -- pretty printing sorts the keys, which makes the order known
+   TestAssert "the keys 1 and 01 make an object", ArrayToJSON(tA, , true) is \
+         "{" & return & q("  '01': 'b',") & return & q("  '1': 'a'") & return & "}"
+   put "c" into tA["001"]
+   TestAssert "and so are three", ArrayToJSON(tA, , true) is \
+         "{" & return & q("  '001': 'c',") & return & q("  '01': 'b',") & return & \
+         q("  '1': 'a'") & return & "}"
+   put empty into tA
+   put "a" into tA["4294967297"]
+   TestAssert "a number that is too large for an element is a key", \
+         ArrayToJSON(tA) is q("{'4294967297':'a'}")
+end TestEncodeKeysThatAreOneNumber
+
 on TestEncodeValues
    local tA
    put 1 into tA["n"]

@@ -38,6 +38,19 @@ end if
 
 end TestMultimedia1
 
+-- "the mciSendString" without a command ended the engine
+on TestTheMciSendString
+   local tResult, tError
+   try
+      put value("the mciSendString") into tResult
+   catch tError
+   end try
+   TestAssert "without a command", tError is not empty and tResult is empty
+   if the platform is not "win32" then
+      TestAssertIs "with one", value("the mciSendString of" && quote & "play x" & quote), "not supported"
+   end if
+end TestTheMciSendString
+
 private function HasQT
     if the platform is not "MacOS" and the platform is not "Win32" then
        return false

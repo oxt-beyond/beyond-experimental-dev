@@ -39,7 +39,7 @@ numbers are those of 1 January 2027.
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
 | Functions longer than 400 lines | None (there were 18, the longest 878) | Done, `test_function_lengths.py` holds it |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
-| Lines that the tests run | 78.7% (1 January 2027; 73% on 28 December) | 85% |
+| Lines that the tests run | 87% (there were 73% on 28 December) | Done: 85% was the goal |
 
 To count some of them again:
 
@@ -167,8 +167,9 @@ average, from opened to merged.
   * `exchangedata`, which swaps what is in two files on HFS+, where each stays the file it is;
   * the Folder Manager, for the folder codes that `dskmacfiles.cpp` doesn't know;
   * the Process Manager's names of programs (`send ... to program`), which nothing else
-    gives, and its call that brings the engine to the front after it was a background
-    program;
+    gives, and its call that brings the engine to the front: with all of its windows, and
+    also before it has any, or after it was a background program. Each of the newer ones
+    lacks one of these;
   * `AuthorizationExecuteWithPrivileges` (`open elevated process`);
   * `dragImage`, as the newer call doesn't wait for the end of a drag;
   * `NSDisableScreenUpdates`, which keeps all windows still while the run loop runs;
@@ -198,17 +199,30 @@ each thing that they did, and what the engine does stayed the same.
 
 ### Beside the stages: tests for 85% of the lines
 
-Tests only, in new files of `tests/lcs` and `engine/test`, so that they get in the way of no
-other part. The number is that of the script tests and the IDE's tests together, counted as
-["What the tests run"](../../BUILDING.md#what-the-tests-run) says. With the C++ tests counted too it is
-81.7%. The databases and the windows of a web page get their tests with the stages.
+Done: the script tests and the IDE's tests run 87% of the engine's lines, counted as
+["What the tests run"](../../BUILDING.md#what-the-tests-run) says, and 90% with the C++ tests.
+They are in new files of `tests/lcs` and `engine/test` only.
+
+What a script does with `click`, `drag` and `type` does not come from the system. A test that
+needs the system's own keys and mouse, a window manager, a panel or another screen uses
+`tests/lcs/core/interface/_keys-and-mouse`, and `_other-program` beside it is a second program
+for the clipboard and for drags. Both need Linux, an X server and Python. What comes from
+another program takes its time: such a test waits for what it expects (`WhatHappens`), never
+for a set time. `engine/test/test_phone_commands.cpp` runs the phones' commands on a computer,
+with a stand-in for each function of a phone. Who changes one of those changes its stand-in.
 
 ### Beside the stages: old faults that the tests found
 
 The tests for more of the engine showed faults that are older than this work. Those of RTF, of
 HTML lists, of server pages and of the script editor's colours are repaired, each with a test
-that fails on the released engine. One is open: the metadata of a line is not in a field's
-`rtfText`. It follows the work on the memory of fields (stage 3), which changes the same code.
+that fails on the released engine. The metadata of a line is in a field's `rtfText` too, in a
+group of its own (`{\*\oxtlinemetadata ...}`) that other programs and older engines pass over.
+After that, random RTF, HTML and server requests went through the released engine, the new one
+and one built with AddressSanitizer, and random fields through their own `htmlText` and
+`rtfText`, and the texts were drawn too. What that showed is repaired, with a test for each
+fault. Then each request for memory that RTF, HTML and a server page make failed in turn. A
+script now gets error 1 wherever something would be missing, and the field it was for stays as
+it is.
 
 ### Beside the stages: repairs of the canvas, pictures and paint tools
 
@@ -250,6 +264,20 @@ Places down a paragraph have 32 bits, and so have the keys' (`OXTParagraphCursor
 (`OXTParagraphFillRect`), as a canvas takes rectangles of 16 bits. Places along a line still
 have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 again there.
 
+### Beside the stages: faster fields
+
+A field lays out again only what an edit has changed. What it knows of its whole text is kept
+up by hand: how high it is (`textheight`), how wide (`gettextwidth()`, which looks for the
+widest line again when that one has changed or gone), how far letters and the labels of lists
+go beyond their lines (`gettextoverhang()`), and how far down the insertion point and the
+first selected line are (`findfocusedy()`). Call `uncountparagraph()` before a paragraph, or
+its lines, are taken out of an open field.
+
+The rule for all of it: after an edit, a field measures and looks as a fresh copy of it does.
+The test `core/field/layout-after-edits` holds it to that with edits by chance, and is the
+first one to run after a change there. A layout that gets faster also has to put each line's
+end where it was: `core/field/words-too-wide` looks at that.
+
 ## What stays as it is, on purpose
 
 * **Old behavior that stacks rely on.** Six old faults change what scripts get when they
@@ -270,7 +298,6 @@ have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 a
 
 The tests of what was not tested before found about 60. These are left:
 
-* The metadata of a line is not in a field's `rtfText`.
 * A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
   rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
   4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When

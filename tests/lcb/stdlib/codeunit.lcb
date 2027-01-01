@@ -1,0 +1,214 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond, a fork of LiveCode Community.
+
+LiveCode is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+LiveCode is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
+
+/* The codeunits of a string (com.livecode.codeunit): what UTF-16 is made of. A
+char can be two of them or more, and these statements take it apart. */
+
+module com.livecode.codeunit.tests
+
+use com.livecode.codeunit
+use com.livecode.__INTERNAL._testlib
+
+-- "a", a char of two codeunits, "b", "a", "b"
+constant kString is "a\u{1d11e}bab"
+
+public handler TestCount()
+	test "count" when the number of codeunits in kString is 6
+	test "count (empty)" when the number of codeunits in "" is 0
+end handler
+
+----------------------------------------------------------------
+
+public handler TestFetch()
+	test "first of all" when codeunit 1 of kString is "a"
+	test "behind the large char" when codeunit 4 of kString is "b"
+	test "from the end" when codeunit -2 of kString is "a"
+	test "a range is a char" when codeunit 2 to 3 of kString is "\u{1d11e}"
+	test "a range from the end" when codeunit -3 to -1 of kString is "bab"
+	test "half a char" when codeunit 2 of kString & codeunit 3 of kString is "\u{1d11e}"
+	test "half a char is no char" when codeunit 2 of kString is not "\u{1d11e}"
+	test "the first" when the first codeunit of kString is "a"
+	test "the last" when the last codeunit of kString is "b"
+end handler
+
+handler TestFetch_Zero()
+	get codeunit 0 of kString
+end handler
+handler TestFetch_Past()
+	get codeunit 7 of kString
+end handler
+handler TestFetch_Before()
+	get codeunit -7 of kString
+end handler
+handler TestFetch_RangePast()
+	get codeunit 5 to 7 of kString
+end handler
+handler TestFetch_FirstOfNone()
+	get the first codeunit of ""
+end handler
+handler TestFetch_LastOfNone()
+	get the last codeunit of ""
+end handler
+
+public handler TestFetchThrows()
+	MCUnitTestHandlerThrows(TestFetch_Zero, "codeunit 0")
+	MCUnitTestHandlerThrows(TestFetch_Past, "a codeunit past the last")
+	MCUnitTestHandlerThrows(TestFetch_Before, "a codeunit before the first")
+	MCUnitTestHandlerThrows(TestFetch_RangePast, "a range past the last")
+	MCUnitTestHandlerThrows(TestFetch_FirstOfNone, "the first codeunit of none")
+	MCUnitTestHandlerThrows(TestFetch_LastOfNone, "the last codeunit of none")
+end handler
+
+----------------------------------------------------------------
+
+public handler TestStore()
+	variable tString as String
+
+	put kString into tString
+	put "xy" into codeunit 1 of tString
+	test "more into one" when tString is "xy\u{1d11e}bab"
+
+	put "" into codeunit 3 to 4 of tString
+	test "nothing into a range" when tString is "xybab"
+
+	put "F" into the first codeunit of tString
+	test "into the first" when tString is "Fybab"
+
+	put "L" into the last codeunit of tString
+	test "into the last" when tString is "FybaL"
+
+	put "\u{20ac}" into codeunit -2 of tString
+	test "from the end" when tString is "Fyb\u{20ac}L"
+end handler
+
+public handler TestDelete()
+	variable tString as String
+
+	put "abcdefg" into tString
+	delete codeunit 2 of tString
+	test "delete one" when tString is "acdefg"
+
+	delete codeunit 2 to 3 of tString
+	test "delete a range" when tString is "aefg"
+
+	delete the first codeunit of tString
+	test "delete the first" when tString is "efg"
+
+	delete the last codeunit of tString
+	test "delete the last" when tString is "ef"
+
+	delete codeunit -1 of tString
+	test "delete from the end" when tString is "e"
+
+	delete codeunit 1 of tString
+	test "delete all there is" when tString is ""
+end handler
+
+handler TestStore_Past()
+	variable tString as String
+	put kString into tString
+	put "x" into codeunit 7 of tString
+end handler
+handler TestDelete_Past()
+	variable tString as String
+	put kString into tString
+	delete codeunit 7 of tString
+end handler
+handler TestDelete_FirstOfNone()
+	variable tString as String
+	put "" into tString
+	delete the first codeunit of tString
+end handler
+handler TestDelete_LastOfNone()
+	variable tString as String
+	put "" into tString
+	delete the last codeunit of tString
+end handler
+
+public handler TestStoreThrows()
+	MCUnitTestHandlerThrows(TestStore_Past, "into a codeunit past the last")
+	MCUnitTestHandlerThrows(TestDelete_Past, "delete a codeunit past the last")
+	MCUnitTestHandlerThrows(TestDelete_FirstOfNone, "delete the first codeunit of none")
+	MCUnitTestHandlerThrows(TestDelete_LastOfNone, "delete the last codeunit of none")
+end handler
+
+----------------------------------------------------------------
+
+public handler TestOffset()
+	test "offset" when the offset of codeunits "b" in kString is 4
+	test "first offset" when the first offset of codeunits "b" in kString is 4
+	test "last offset" when the last offset of codeunits "b" in kString is 6
+	test "offset (missing)" when the offset of codeunits "x" in kString is 0
+	test "offset (of nothing)" when the offset of codeunits "" in kString is 0
+	test "offset (another case)" when the offset of codeunits "B" in kString is 0
+	test "offset (the large char)" when the offset of codeunits "\u{1d11e}" in kString is 2
+	-- (A search finds whole codepoints only)
+	test "offset (half of it)" when the offset of codeunits (codeunit 3 of kString) in kString is 0
+end handler
+
+public handler TestOffsetAfter()
+	test "offset after" when the offset of codeunits "b" after 4 in kString is 2
+	test "first offset after" when the first offset of codeunits "b" after 1 in kString is 3
+	test "last offset after" when the last offset of codeunits "b" after 1 in kString is 5
+	test "offset after 0" when the offset of codeunits "a" after 0 in kString is 1
+	test "offset after (from the end)" when the offset of codeunits "b" after -2 in kString is 1
+	test "offset after the last" when the offset of codeunits "a" after -1 in kString is 0
+end handler
+
+public handler TestOffsetBefore()
+	test "offset before" when the offset of codeunits "b" before 6 in kString is 4
+	test "first offset before" when the first offset of codeunits "a" before 6 in kString is 1
+	test "last offset before" when the last offset of codeunits "a" before 6 in kString is 5
+	test "offset before the first" when the offset of codeunits "a" before 1 in kString is 0
+end handler
+
+handler TestOffsetAfter_Past()
+	get the offset of codeunits "a" after 7 in kString
+end handler
+handler TestOffsetBefore_Past()
+	get the offset of codeunits "a" before 8 in kString
+end handler
+
+public handler TestOffsetThrows()
+	MCUnitTestHandlerThrows(TestOffsetAfter_Past, "offset after one that is not there")
+	MCUnitTestHandlerThrows(TestOffsetBefore_Past, "offset before one that is not there")
+end handler
+
+----------------------------------------------------------------
+
+public handler TestRepeatForEach()
+	variable tCodeunit as String
+	variable tCount as Number
+	variable tJoined as String
+	put 0 into tCount
+	put "" into tJoined
+	repeat for each codeunit tCodeunit in kString
+		add 1 to tCount
+		test "each codeunit" when tCodeunit is codeunit tCount of kString
+		put tCodeunit after tJoined
+	end repeat
+	test "as many as there are" when tCount is 6
+	test "together they are the string" when tJoined is kString
+
+	put 0 into tCount
+	repeat for each codeunit tCodeunit in ""
+		add 1 to tCount
+	end repeat
+	test "none of none" when tCount is 0
+end handler
+
+end module

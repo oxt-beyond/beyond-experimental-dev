@@ -553,6 +553,10 @@ public:
 	//   OXTField::recompute
 	void getmaxline(uint2 &width, uint2 &aheight, uint2 &dheight);
 
+	// OXT-Beyond: as high as its label is too, if it has one, and how much higher
+	// that is than the line it stands in
+	void includelabel(uint2& x_ascent, uint2& x_descent, uint2& r_label_overhang);
+
 	// Calculate the height of the paragraph, using the given fixedheight
 	// if non-zero.
 	// Called in a great many places!!
@@ -751,7 +755,9 @@ public:
 	// Get the (effective) width of any list label.
 	int32_t getlistlabelwidth(void) const;
 
-	// Fetch the (effective) tabs for the paragraph.
+	// Whether the paragraph has tabs of its own.
+	bool hastabs(void) const;
+	// Fetch the (effective) tabs for the paragraph: at least one.
 	void gettabs(uint16_t*& r_tabs, uint16_t& r_tab_count, Boolean& r_fixed) const;
     void gettabaligns(intenum_t*& r_tabaligns, uint16_t& r_tab_count) const;
 	// Get the (effective) hGrid.
@@ -808,7 +814,7 @@ public:
 	
 	// Draw the paragraph
 	void draw(OXTDC *dc, int32_t x, int32_t y,
-	          uint2 fa, uint2 fd,
+	          int32_t fixeda, int32_t fixedd,
 			  findex_t fstart, findex_t fend,
 	          findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend,
 			  uint2 textwidth, int32_t pgheight, uint2 sx, uint2 swidth,
@@ -846,7 +852,7 @@ public:
 	void indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, coord_t &y);
 	// OXT-Beyond: the y, from the top of the paragraph, of the baseline of the
 	//   line holding tindex: where draw() puts that line's text
-	coord_t indextobaseline(findex_t tindex, uint2 fixedheight, uint2 fixedascent);
+	coord_t indextobaseline(findex_t tindex, uint2 fixedheight, int32_t fixedascent);
 
 	// Compute the left and right hand side of the range of indices (si..ei)
 	// Called by:

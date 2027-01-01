@@ -881,7 +881,7 @@ OXTScriptBytecodeDecodeArgument(const byte_t*& x_bytecode_ptr)
 	{
 		byte_t t_next;
 		t_next = *x_bytecode_ptr++;
-		t_value |= (t_next & 0x7f) << t_shift;
+		t_value |= (uindex_t)(t_next & 0x7f) << t_shift;
 		if ((t_next & 0x80) == 0)
 			break;
 		t_shift += 7;

@@ -854,7 +854,7 @@ Exec_stat OXTField::settextindex(uint4 parid, findex_t si, findex_t ei, OXTStrin
 	// MM-2014-04-09: [[ Bug 12088 ]] Get the width of the paragraph before insertion and layout.
 	//  If as a result of the update the width of the field has changed, we need to recompute.
     // MW-2014-06-06: [[ Bug 12385 ]] Don't do anything layout related if not open.
-	int2 t_initial_width = 0;
+	uint2 t_initial_width = 0;
     if (opened != 0)
         t_initial_width = pgptr -> getwidth();
 	
@@ -2105,7 +2105,7 @@ findex_t OXTField::insertparagraph(OXTParagraph *newtext)
     //   If we don't do this portions of the paragraph will still think they are
     //   selected causing strange behavior.
     focusedparagraph -> deleteselection();
-	textheight -= focusedparagraph->getheight(fixedheight);
+	uncountparagraph(focusedparagraph);
 	focusedparagraph->split();
 	OXTParagraph *oldend = focusedparagraph->next();
 	OXTParagraph *pgptr = newtext;
@@ -2128,7 +2128,7 @@ findex_t OXTField::insertparagraph(OXTParagraph *newtext)
 		focusedparagraph = focusedparagraph->next();
 		updateparagraph(True, False, False);
 	}
-	textheight -= focusedparagraph->getheight(fixedheight);
+	uncountparagraph(focusedparagraph);
 	findex_t si = focusedparagraph->gettextlength();
 	focusedparagraph->join();
 	firstparagraph = lastparagraph = NULL;
