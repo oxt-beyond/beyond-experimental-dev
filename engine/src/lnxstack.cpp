@@ -159,25 +159,13 @@ void OXTLinuxStackWindow::Draw(OXTRegionRef p_region)
 	OXTGRegionDestroy(t_scaled_region);
 }
 
-static bool filter_expose(GdkEvent *p_event, void *p_window)
-{
-    return p_event->any.window == p_window && (p_event->type == GDK_EXPOSE || p_event->type == GDK_DAMAGE);
-}
-
 void OXTLinuxStackWindow::DrawOnScreen(OXTRegionRef p_region)
 {
 	OXTRegionRef t_update_region;
 	t_update_region = nil;
 
-    GdkEvent *t_event;
-    while (((OXTScreenDC*)OXTscreen)->GetFilteredEvent(filter_expose, t_event, m_handle))
-    {
-        if (t_update_region == nil)
-            OXTRegionCreate(t_update_region);
-        
-        OXTRegionIncludeRect(t_update_region, OXTU_make_rect(t_event->expose.area.x, t_event->expose.area.y, t_event->expose.area.width, t_event->expose.area.height));
-    }
-    
+	static_cast<OXTScreenDC *>(OXTscreen)->TakeExposed(m_handle, t_update_region);
+
 	if (t_update_region != nil)
 		OXTRegionAddRegion(t_update_region, p_region);
 	else

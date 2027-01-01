@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "inputstate.h"
 #include "engine-settings.h"
 #include "alarm.h"
+#include "region.h"
 
 #include "lnxdc.h"
 
@@ -113,6 +114,27 @@ bool OXTScreenDC::TakeFilteredEvent(bool (*p_filterfn)(GdkEvent*, void*), GdkEve
     }
     
     return false;
+}
+
+static bool is_exposed(GdkEvent *p_event, void *p_window)
+{
+    return p_event->any.window == p_window && (p_event->type == GDK_EXPOSE || p_event->type == GDK_DAMAGE);
+}
+
+void OXTScreenDC::TakeExposed(GdkWindow *p_window, OXTRegionRef& x_region)
+{
+    GdkEvent *t_event;
+    while (GetFilteredEvent(is_exposed, t_event, p_window))
+    {
+        if (x_region == nil)
+            OXTRegionCreate(x_region);
+        
+        const GdkRectangle& t_area = t_event->expose.area;
+        OXTRegionIncludeRect(x_region, OXTU_make_rect(t_area.x, t_area.y, t_area.width, t_area.height));
+        
+        // (It has a hold on the window, which never went when nobody let go of it)
+        gdk_event_free(t_event);
+    }
 }
 
 // Whether the event is the key press that stops a script: Control-period or

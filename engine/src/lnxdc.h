@@ -203,6 +203,8 @@ class OXTScreenDC : public OXTUIDC
     
     // Input context for IME integration
     GtkIMContext *m_im_context = nullptr;
+    // The window that it was last told to type in
+    GdkWindow *m_im_window = nullptr;
 
 public:
 	
@@ -352,6 +354,9 @@ public:
     bool GetFilteredEvent(event_filter, GdkEvent* &r_event, void *, bool p_may_block = false);
     // The same, for the events that are in the queue already
     bool TakeFilteredEvent(event_filter, GdkEvent* &r_event, void *);
+    // What the events that wait say is to be drawn of this window, added to the region,
+    // which is made with the first of them. They are done with then
+    void TakeExposed(GdkWindow *p_window, OXTRegionRef& x_region);
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);
@@ -384,6 +389,8 @@ public:
     virtual void configureIME(int32_t x, int32_t y);
 	virtual void activateIME(Boolean activate);
 	//virtual void closeIME();
+    // This window goes
+    void LetGoOfIMEWindow(GdkWindow *p_window);
     
     virtual bool loadfont(OXTStringRef p_path, bool p_globally, void*& r_loaded_font_handle);
     virtual bool unloadfont(OXTStringRef p_path, bool p_globally, void *r_loaded_font_handle);

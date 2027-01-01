@@ -975,6 +975,7 @@ void OXTLinuxStackWindow::DoTakeKeyboard(void)
 
 void OXTLinuxStackWindow::DoDestroy(void)
 {
+	static_cast<OXTScreenDC *>(OXTscreen)->LetGoOfIMEWindow(m_handle);
 	gdk_window_destroy(m_handle);
 }
 

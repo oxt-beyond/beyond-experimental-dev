@@ -344,7 +344,8 @@ void OXTScreenDC::activateIME(Boolean activate)
     OXTField *t_field = OXTField::getactive();
     if (activate && t_field != nil)
     {
-        gtk_im_context_set_client_window(m_im_context, t_field->getstack()->getwindow());
+        m_im_window = t_field->getstack()->getwindow();
+        gtk_im_context_set_client_window(m_im_context, m_im_window);
         gtk_im_context_focus_in(m_im_context);
         
         if (OXTInterfaceControlSettings() . allow_inline_input)
@@ -356,6 +357,16 @@ void OXTScreenDC::activateIME(Boolean activate)
     {
         gtk_im_context_focus_out(m_im_context);
     }
+}
+
+// GTK only keeps the address of the window that is typed in
+void OXTScreenDC::LetGoOfIMEWindow(GdkWindow *p_window)
+{
+    if (m_im_window != p_window)
+        return;
+    
+    gtk_im_context_set_client_window(m_im_context, NULL);
+    m_im_window = nullptr;
 }
 
 void OXTScreenDC::configureIME(int32_t x, int32_t y)
