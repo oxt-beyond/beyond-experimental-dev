@@ -212,6 +212,31 @@ on TestALineThatIsVeryWide
    delete field "wide"
 end TestALineThatIsVeryWide
 
+-- The card as a picture, from its upper left corner down to this place
+private function _PictureOfCard pRight, pBottom
+   local tPicture
+   export snapshot from rect ("0,0," & pRight & comma & pBottom) of card 1 of stack kStack to tPicture as PNG
+   return tPicture
+end _PictureOfCard
+
+-- The lower edge of a control can be farther down than a point can be. The edges of its border
+-- with a 3D look went up from the control then, so it had none at its left and its right.
+on TestTheBorderOfAVeryHighControl
+   local tPicture, tUsual, tHigh
+   set the defaultStack to kStack
+   create field "high"
+   set the threeD of field "high" to true
+   set the borderWidth of field "high" to 6
+   set the rect of field "high" to 20,20,180,420
+   put _PictureOfCard(200, 300) into tUsual
+   set the height of field "high" to 40000
+   set the topLeft of field "high" to 20,20
+   TestAssertIs "it is as high as it was told", the height of field "high", 40000
+   put _PictureOfCard(200, 300) into tHigh
+   TestAssert "its border is that of a field that ends below the card", tHigh is tUsual
+   delete field "high"
+end TestTheBorderOfAVeryHighControl
+
 -- (A curve of it was worked out with a number of more than 2147483647. The oval showed a
 -- line across, inside of its border)
 on TestAnOvalThatIsVeryWide

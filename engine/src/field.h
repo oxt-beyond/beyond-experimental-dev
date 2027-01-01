@@ -482,7 +482,7 @@ public:
 	void dragtext();
 	void computedrag();
 	void drawrect(OXTDC *dc, const OXTRectangle &dirty);
-	void draw3dhilite(OXTDC *dc, const OXTRectangle &trect);
+	void draw3dhilite(OXTDC *dc, const OXTRectangle32 &trect);
 	// (These three take a place in card coords that a key goes to, too, and that can be far
 	// out of the field: where the caret is when the text was scrolled away from it)
 	void setfocus(int4 x, int4 y);

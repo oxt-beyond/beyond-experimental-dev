@@ -715,7 +715,10 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 	}
 }
 
-void OXTField::draw3dhilite(OXTDC *dc, const OXTRectangle &trect)
+// (The rect is what is selected beside the text of a line. Where the text goes on behind the
+// edge of the field, the right edge of the rect is that of the field, and its left one is the
+// end of the text: so there is an edge at the side of the field)
+void OXTField::draw3dhilite(OXTDC *dc, const OXTRectangle32 &trect)
 {
 	if (flags & F_3D_HILITE)
 	{
@@ -732,11 +735,13 @@ void OXTField::draw3dhilite(OXTDC *dc, const OXTRectangle &trect)
 //   that the cell has no room for. Nothing of such a part is seen. When all that
 //   follows it in the row is selected too, the row is filled up to the edge of
 //   the field.
-static void OXTParagraphFillSelection(OXTDC *dc, OXTRectangle32& x_rect, bool p_to_end)
+static void OXTParagraphFillSelection(OXTDC *dc, const OXTRectangle32& p_rect, bool p_to_end)
 {
-	if (x_rect.width < 0)
-		x_rect.width = p_to_end ? UINT16_MAX : 0;
-	OXTParagraphFillRect(dc, x_rect);
+	int32_t t_width;
+	t_width = p_rect.width;
+	if (t_width < 0)
+		t_width = p_to_end ? UINT16_MAX : 0;
+	OXTParagraphFillRect(dc, p_rect.x, p_rect.y, t_width, p_rect.height);
 }
 
 // MW-2008-04-02: [[ Bug 6259 ]] Make sure front and back hilites are only
@@ -966,7 +971,8 @@ void OXTParagraph::fillselect(OXTDC *dc, OXTLine *lptr, int32_t x, int32_t y, in
 			OXTParagraphFillRect(dc, OXTRectangle32Make(sx, y + height, swidth, t_space_height));
 		}
 		parent->setforeground(dc, DI_FORE, False, True);
-		parent->draw3dhilite(dc, OXTRectangle32CropToOXTRectangle(srect));
+		if (srect.width >= 0 || t_to_end)
+			parent->draw3dhilite(dc, srect);
 	}
 }
 

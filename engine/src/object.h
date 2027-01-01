@@ -837,6 +837,8 @@ public:
 	void drawshadow(OXTDC *dc, const OXTRectangle &drect, int2 soffset);
 	void draw3d(OXTDC *dc, const OXTRectangle &drect,
 	            Etch style, uint2 bwidth);
+	void draw3d(OXTDC *dc, const OXTRectangle32 &drect,
+	            Etch style, uint2 bwidth);
 	void drawborder(OXTDC *dc, const OXTRectangle &drect, uint2 bwidth);
 	void positionrel(const OXTRectangle &dptr, Object_pos xpos, Object_pos ypos);
     void drawmarquee(OXTContext *p_context, const OXTRectangle &p_rect);
