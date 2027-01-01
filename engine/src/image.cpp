@@ -120,9 +120,7 @@ OXTImage::OXTImage()
 	m_flip_x = false;
 	m_flip_y = false;
 
-	m_locked_rep = nil;
-	m_locked_image = nil;
-	m_locked_bitmap = nil;
+	m_locked_bitmaps = nil;
 
 	m_needs = nil;
 	m_tells_needs = true;
@@ -157,9 +155,7 @@ OXTImage::OXTImage(const OXTImage &iref) : OXTControl(iref)
 	m_flip_x = false;
 	m_flip_y = false;
 	
-	m_locked_rep = nil;
-	m_locked_image = nil;
-	m_locked_bitmap = nil;
+	m_locked_bitmaps = nil;
 	m_needs = nil;
 	m_tells_needs = true;
     
@@ -1535,7 +1531,10 @@ bool OXTImage::setrlebitmap(OXTImageBitmap *p_bitmap)
 // IM-2024-09-02: [[ Bug 13295 ]] Replace scale param with optional target size.
 bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const OXTGIntegerSize *p_size, OXTImageBitmap *&r_bitmap)
 {
+	LockedBitmap *t_lock = nil;
+	
 	bool t_success;
+	t_success = OXTMemoryNew(t_lock);
 	
 	if (p_update_transform)
 		apply_transform();
@@ -1551,7 +1550,8 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
 	uint32_t t_width, t_height;
 	OXTGFloat t_transform_scale;
 	
-	t_success = get_rep_and_transform(t_rep, t_has_transform, t_transform);
+	if (t_success)
+		t_success = get_rep_and_transform(t_rep, t_has_transform, t_transform);
 	
 	if (t_success)
 		t_success = t_rep != nil;
@@ -1621,14 +1621,14 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
                 OXTImageBitmapUnpremultiply(t_bitmap);
             }
             
-            r_bitmap = t_bitmap;
+            t_lock->bitmap = t_bitmap;
         }
         else
         {
             OXTImageFreeBitmap(t_bitmap);
         }
         
-        return t_success;
+        return keeplock(t_success, t_lock, r_bitmap);
     }
 
 	if (t_success)
@@ -1667,8 +1667,9 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
 			
 			if (t_success)
 			{
-				m_locked_bitmap = t_bitmap;
-				m_locked_rep = t_rep;
+				t_lock->bitmap = t_bitmap;
+				t_lock->rep = t_rep;
+				t_lock->frame = currentframe;
 			}
 		}
 		else if (t_copy_pixels && p_premultiplied)
@@ -1677,12 +1678,12 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
 			t_success = OXTGImageGetRaster(t_frame.image, t_raster);
 
 			if (t_success)
-				t_success = OXTMemoryNew(m_locked_bitmap);
+				t_success = OXTMemoryNew(t_lock->bitmap);
 
 			if (t_success)
 			{
-				*m_locked_bitmap = OXTImageBitmapFromOXTGRaster(t_raster);
-				m_locked_image = OXTGImageRetain(t_frame.image);
+				*t_lock->bitmap = OXTImageBitmapFromOXTGRaster(t_raster);
+				t_lock->image = OXTGImageRetain(t_frame.image);
 			}
 		
 			t_rep->UnlockImageFrame(currentframe, t_frame);
@@ -1694,19 +1695,32 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
 			OXTGImageFilter t_filter;
 			t_filter = getimagefilter();
 			
-			t_success = OXTImageBitmapCreateWithTransformedOXTGImage(t_frame.image, t_transform, t_filter, &t_size, m_locked_bitmap);
+			t_success = OXTImageBitmapCreateWithTransformedOXTGImage(t_frame.image, t_transform, t_filter, &t_size, t_lock->bitmap);
 			
 			if (t_success && !p_premultiplied)
-				OXTImageBitmapUnpremultiply(m_locked_bitmap);
+				OXTImageBitmapUnpremultiply(t_lock->bitmap);
 			
 			t_rep->UnlockImageFrame(currentframe, t_frame);
 		}
 	}
 	
-	if (t_success)
-		r_bitmap = m_locked_bitmap;
+	return keeplock(t_success, t_lock, r_bitmap);
+}
 
-	return t_success;
+// The end of lockbitmap(): unlockbitmap() needs what it gave, if it did
+bool OXTImage::keeplock(bool p_is_locked, LockedBitmap *p_lock, OXTImageBitmap *&r_bitmap)
+{
+	if (!p_is_locked)
+	{
+		OXTMemoryDelete(p_lock);
+		return false;
+	}
+
+	p_lock->next = m_locked_bitmaps;
+	m_locked_bitmaps = p_lock;
+	r_bitmap = p_lock->bitmap;
+
+	return true;
 }
 
 // IM-2014-05-12: [[ ImageRepUpdate ]] Reimplement by locking the bitmap and taking
@@ -1725,10 +1739,13 @@ bool OXTImage::copybitmap(bool p_premultiplied, OXTImageBitmap *&r_bitmap)
 
 	if (t_success)
 	{
-		if (m_locked_rep == nil && m_locked_image == nil)
+		LockedBitmap *t_lock;
+		t_lock = m_locked_bitmaps;
+		if (t_lock->rep == nil && t_lock->image == nil)
 		{
 			r_bitmap = t_bitmap;
-			m_locked_bitmap = nil;
+			m_locked_bitmaps = t_lock->next;
+			OXTMemoryDelete(t_lock);
 		}
 		else
 		{
@@ -1747,24 +1764,28 @@ bool OXTImage::lockbitmap(OXTImageBitmap *&r_bitmap, bool p_premultiplied, bool 
 
 void OXTImage::unlockbitmap(OXTImageBitmap *p_bitmap)
 {
-	if (m_locked_rep != nil)
+	LockedBitmap **t_link;
+	t_link = &m_locked_bitmaps;
+	while (*t_link != nil && (*t_link)->bitmap != p_bitmap)
+		t_link = &(*t_link)->next;
+
+	LockedBitmap *t_lock;
+	t_lock = *t_link;
+	if (t_lock == nil)
+		return;
+	*t_link = t_lock->next;
+
+	if (t_lock->rep != nil)
+		t_lock->rep->UnlockBitmap(t_lock->frame, t_lock->bitmap);
+	else if (t_lock->image != nil)
 	{
-		m_locked_rep->UnlockBitmap(currentframe, m_locked_bitmap);
-		m_locked_rep = nil;
-		m_locked_bitmap = nil;
+		OXTGImageRelease(t_lock->image);
+		OXTMemoryDelete(t_lock->bitmap);
 	}
-	else if (m_locked_image != nil)
-	{
-		OXTGImageRelease(m_locked_image);
-		m_locked_image = nil;
-		OXTMemoryDelete(m_locked_bitmap);
-		m_locked_bitmap = nil;
-	}
-	else if (m_locked_bitmap != nil)
-	{
-		OXTImageFreeBitmap(m_locked_bitmap);
-		m_locked_bitmap = nil;
-	}
+	else
+		OXTImageFreeBitmap(t_lock->bitmap);
+
+	OXTMemoryDelete(t_lock);
 }
 
 ///////////////////////////////////////////////////////////////////////////////

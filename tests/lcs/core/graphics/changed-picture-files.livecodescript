@@ -187,6 +187,31 @@ on TestPixelsInAnotherSizeWithNoRoomInMemory
    TestAssert "are the same with room for them", the imageData of image "shown" is tPixels
 end TestPixelsInAnotherSizeWithNoRoomInMemory
 
+-- With the resizeQuality "best" a flipped picture is resampled for what reads its pixels. An
+-- image whose file is not there can be flipped as well, and has none
+on TestAFlippedImageWhoseFileIsNotThere
+   TestSkipIf "mobile"
+   local tQuality, tExported
+   repeat for each item tQuality in "good,best"
+      _Start
+      set the filename of image "shown" to "no-such-folder/picture.png"
+      TestAssert tQuality & ": the file is not there", the result is not empty
+      set the resizeQuality of image "shown" to tQuality
+      flip image "shown" vertical
+
+      put "as it was" into tExported
+      export image "shown" to tExported as PNG
+      TestAssertIs tQuality & ": nothing is exported", tExported, "as it was"
+
+      copy image "shown"
+      create card
+      paste
+      TestAssertIs tQuality & ": a copy of the image", the filename of image 1 of this card && \
+            the resizeQuality of image 1 of this card, "no-such-folder/picture.png" && tQuality
+      delete stack "Changed files"
+   end repeat
+end TestAFlippedImageWhoseFileIsNotThere
+
 -- The resident memory of this engine, in KB, as Linux tells it
 private function _Resident
    local tStatus
