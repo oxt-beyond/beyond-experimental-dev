@@ -273,8 +273,8 @@ Work left for later. 397 notes, by part of the repository:
 - [engine/src/fieldh.cpp:456](engine/src/fieldh.cpp#L456) `TODO: TextIsExplicitLineBreak`
 - [engine/src/fieldh.cpp:520](engine/src/fieldh.cpp#L520) `TODO: the kOXTFieldExportEvent{Unicode,Native}Run constants should be merged`
 - [engine/src/fields.cpp:335](engine/src/fields.cpp#L335) `TODO: this will become useful again for surrogate pairs`
-- [engine/src/fieldtext-painting.cpp:1437](engine/src/fieldtext-painting.cpp#L1437) `TODO: vertical alignment`
-- [engine/src/fieldtext-painting.cpp:2223](engine/src/fieldtext-painting.cpp#L2223) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
+- [engine/src/fieldtext-painting.cpp:1446](engine/src/fieldtext-painting.cpp#L1446) `TODO: vertical alignment`
+- [engine/src/fieldtext-painting.cpp:2232](engine/src/fieldtext-painting.cpp#L2232) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
 - [engine/src/fieldtext-places.cpp:890](engine/src/fieldtext-places.cpp#L890) `into its middle (inherited from LiveCode, whose TODO this was).`
 - [engine/src/graphicscontext.cpp:543](engine/src/graphicscontext.cpp#L543) `TODO`
 - [engine/src/ibmp.cpp:2256](engine/src/ibmp.cpp#L2256) `TODO - color parsing code is incomplete - ignores the key type`
@@ -379,7 +379,7 @@ Work left for later. 397 notes, by part of the repository:
 - [engine/src/paragraf.cpp:1115](engine/src/paragraf.cpp#L1115) `TODO: truncation if the paragraph would be too long`
 - [engine/src/paragraf.cpp:1361](engine/src/paragraf.cpp#L1361) `TODO: is this necessary with the ICU break iterator?`
 - [engine/src/paragraf.cpp:1372](engine/src/paragraf.cpp#L1372) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:923](engine/src/paragraf.h#L923) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.h:925](engine/src/paragraf.h#L925) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`

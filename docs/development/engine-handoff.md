@@ -211,9 +211,10 @@ that fails on the released engine. The metadata of a line is in a field's `rtfTe
 group of its own (`{\*\oxtlinemetadata ...}`) that other programs and older engines pass over.
 After that, random RTF, HTML and server requests went through the released engine, the new one
 and one built with AddressSanitizer, and random fields through their own `htmlText` and
-`rtfText`. What that showed is repaired too, with a test for each fault. Then each request for
-memory that RTF, HTML and a server page make failed in turn. A script now gets error 1 wherever
-something would be missing, and the field it was for stays as it is.
+`rtfText`, and the texts were drawn too. What that showed is repaired, with a test for each
+fault. Then each request for memory that RTF, HTML and a server page make failed in turn. A
+script now gets error 1 wherever something would be missing, and the field it was for stays as
+it is.
 
 ### Beside the stages: repairs of the canvas, pictures and paint tools
 
