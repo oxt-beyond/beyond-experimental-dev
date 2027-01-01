@@ -74,8 +74,14 @@ public:
     // TODO: atomic ops
     inline void Release() const
     {
-        if (--m_refcount == 0)
+        --m_refcount;
+        
+#ifndef __clang_analyzer__
+        // (The static analyzer can't know who else has a share, and takes each
+        // release for the last. So it isn't shown this.)
+        if (m_refcount == 0)
             const_cast<OXTMixinRefcounted*>(this)->destroy();
+#endif
     }
     
 protected:

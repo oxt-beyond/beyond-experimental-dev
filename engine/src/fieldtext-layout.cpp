@@ -605,6 +605,7 @@ int32_t OXTParagraph::getdirtyheight(uint2 fixedheight)
     // If we don't have any lines, do a layout
     if (lines == nil)
         layout(false);
+    OXTAssert(lines != nil);
     
 	// MW-2012-01-08: [[ ParaStyles ]] Text starts after the spacing.
 	int32_t y;

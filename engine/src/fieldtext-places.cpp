@@ -624,9 +624,6 @@ void OXTParagraph::getclickindex(int2 x, int2 y,
             theight = OXTRealToInteger<uint2>(ceilf(lptr->GetHeight()));
 	};
 
-	// MW-2012-01-08: [[ ParaStyles ]] Text finishes before spacing below.
-	ty += computebottommargin();
-
 	// MW-2012-01-08: [[ Paragraph Align ]] Adjust the x start taking into account
 	//   indents, list indents and alignment. (Field to Paragraph so -ve)
     // SN-2014-08-14: [[ Bug 13106 ]] Having a Vgrid discards the line offsets
