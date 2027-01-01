@@ -44,8 +44,6 @@ LISTS = {
     'the Extension Manager': ('extension manager/revideextensionmanagerlistbehavior', 'setUpExtensionList'),
     'the Message Box': ('message box/behaviors/revmessageboxbehavior', 'setUpDataView'),
     'the Project Browser': ('project browser/revprojectbrowserbehavior', None),
-    "Standalone Settings' Inclusions": ('standalone settings/revstandalonesettingsinclusionsbehavior',
-                                        'setUpExtensionList'),
     "the Script Editor's errors": ('script editor/behaviors/revseerrorspanebehavior', 'ensureListObject'),
     "the Script Editor's breakpoints": ('script editor/behaviors/revsebreakpointpanebehavior', 'ensureListObject'),
 }

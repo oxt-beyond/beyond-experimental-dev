@@ -60,7 +60,6 @@ revChangeMenuItemName
 revChangeMenuName
 revCheckandChangeMenuItemName
 revCheckAndChangeMenuName
-revCheckAutoFill
 revCheckClose
 revCheckDelete
 revCheckEdit
@@ -337,7 +336,6 @@ revGenerateItemsField
 revGenerateTree
 revGetEmscriptenFiles
 revGetOwnerReference
-revGetProfileList
 revGetProperties
 revGetPropertyProfilesList
 revGoScriptEditor
@@ -999,7 +997,6 @@ revIDEWindowList
 revIDEXfceSession
 revImageType
 revImportImageFile
-revIncludeStackFiles
 revInIcon
 revInitAppBrowser
 revInitialise
@@ -1182,11 +1179,9 @@ revRefreshControls
 revRefreshMenuField
 revRefreshTree
 revRefreshvideo
-revRelativePath
 revReleaseNotesShow
 revReloadBreakpoints
 revRemoveRevOnlineKey
-revRemoveStackFiles
 revReplicateLockIconColours
 revReselectLine
 revReset
@@ -1403,7 +1398,6 @@ revSetBlankLeft
 revSetControlCache
 revSetControlsLeft
 revSetDiscreteProperty
-revSetEdit
 revSetEnabled
 revSetHilite
 revSetHtml

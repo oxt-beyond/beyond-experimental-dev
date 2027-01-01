@@ -40,12 +40,6 @@ PREFERENCES = os.path.join(REPO, 'ide', 'Toolset', 'palettes', 'preferences')
 
 # patch file: (stack, the controls whose own text colour it clears)
 CLEARED = {
-    'revstandalonesettings-own-text-colours.txt': (
-        'Toolset/palettes/standalone settings/revstandalonesettings.8.rev',
-        ['button "UAC Execution Level" of group "Windows" of card "Windows"',
-         'field "Required label" of card "Android"', 'field "Used label" of card "Android"',
-         'field "n/a label" of card "Android"',
-         'field id 3617 of card "iOS"', 'field id 3618 of card "iOS"', 'field id 3619 of card "iOS"']),
     'revimagelibrary-library-menu-text-colour.txt': (
         'Toolset/palettes/revimagelibrary.rev', ['button "library chooser" of card "Objects"']),
     'report-builder-font-menu-text-colour.txt': (

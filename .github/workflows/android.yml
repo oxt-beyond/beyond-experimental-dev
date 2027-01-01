@@ -101,7 +101,7 @@ on:
       - tools/ci/android-xtalk-tests.livecodescript
       - ide-support/revsaveasandroidstandalone.livecodescript
       - ide-support/revdeploylibraryandroid.livecodescript
-      - 'ide/Toolset/palettes/standalone settings/revstandalonesettingsandroidbehavior.livecodescript'
+      - 'ide/Toolset/palettes/standalone settings/revstandalonesettingsrows.livecodescript'
       - tools/ci/android_java.py
       - engine/engine-sources.gypi
       - 'engine/src/java/**'

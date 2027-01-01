@@ -160,18 +160,10 @@ class OneFolderAndValue(unittest.TestCase):
                       script)
         self.assertIn('oxtZipAddUncompressedItemWithFile pBuildZip, "boot/standalone/" & tFile', script)
 
-    def test_the_pane_sets_it(self):
-        pane = read('ide', 'Toolset', 'palettes', 'standalone settings',
-                    'revstandalonesettingsemscriptenbehavior.livecodescript')
-        self.assertIn('constant kFontsValues = ",desktop"', pane)
-        # as many menu items as values: the menu is the items, a line each
-        items = re.search(r'^constant kFontsItems = "([^"]+)"', pane, re.M).group(1).split(',')
-        self.assertEqual(len(items), 2)
-        self.assertTrue(items[1].startswith('Desktop fonts'))
-        self.assertIn('setSetting "emscripten,fonts", item (the menuHistory of the target) of kFontsValues', pane)
-        controls = re.search(r'^constant kWebSettingsControls = "([^"]+)"', pane, re.M).group(1).split(',')
-        self.assertIn('emscriptenFonts', controls)
-        self.assertIn('emscriptenFontsLabel', controls)
+    def test_the_settings_have_it(self):
+        rows = read('ide', 'Toolset', 'palettes', 'standalone settings', 'revstandalonesettingsrows.livecodescript')
+        self.assertIn('saRow "web_fonts", "menu", "emscripten,fonts", ', rows)
+        self.assertRegex(rows, r'saItems "web_fonts", "\|[^;|"]+;desktop\|[^;|"]+"')
 
     def test_the_player_asks_for_them(self):
         script = read('tools', 'web-player', 'build-player.livecodescript')

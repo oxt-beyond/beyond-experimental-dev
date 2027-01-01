@@ -77,7 +77,7 @@ Use the <androidHasPermission> function to find out if permission <permissionNam
 >*Note:* Android 13 and newer refuse "android.permission.WRITE_EXTERNAL_STORAGE"
 > without asking the user, and it gives an application that targets Android 11
 > or newer nothing that it does not have already. For an application that has
-> "Write External Storage" checked in its standalone settings, it counts as
+> "External storage" turned on in its standalone settings, it counts as
 > granted there: <androidRequestPermission> asks the user nothing and
 > <androidHasPermission> returns true (OXT-Beyond 0.2.7-rc.6.18 and later;
 > older versions returned false there).

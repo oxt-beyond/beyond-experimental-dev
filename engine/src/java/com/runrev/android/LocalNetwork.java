@@ -157,7 +157,7 @@ public class LocalNetwork
         Log.w("revandroid.LocalNetwork", "Android keeps this app from " + p_host + ", on the local network: " +
               (Utils.declaresPermission(t_app, ACCESS_LOCAL_NETWORK) ? "its user has not allowed it" :
                "its manifest does not declare " + ACCESS_LOCAL_NETWORK +
-               " (Local Network among the Application Permissions of the Android standalone settings)"));
+               " (Local network among the Permissions of the Android standalone settings)"));
     }
     
     // The pages and videos that wait for the answer, in their order

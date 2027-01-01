@@ -59,8 +59,8 @@ operating sytem and delivers the <alertPayload> to the application. The
 message. 
 
 On Android 13 and newer, an app shows its notifications only once the
-user allows it to post them. Tick "Post Notifications" among the
-Application Permissions of the Android standalone settings: the app then
+user allows it to post them. Turn on "Notifications" among the
+Permissions on the Android page of the standalone settings: the app then
 asks the user the first time in each run that it schedules a
 notification and may not post them yet. The notification is scheduled
 either way, and an app without the permission is never asked. (This

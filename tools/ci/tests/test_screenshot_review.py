@@ -329,30 +329,6 @@ class TheSparkles(unittest.TestCase):
         self.assertIn('the formattedWidth of field tName of this card', check)
 
 
-class TheInclusionIcons(unittest.TestCase):
-    """The Inclusions card's icons are in the colour of their row's name."""
-
-    def test_the_row(self):
-        layout = handler(read(INCLUSIONS_ROW), 'on', 'LayoutControl')
-        name = 'set the textColor of line 1 of field "description" of me to oxtIDEColor("text_1")'
-        icon = 'set the foregroundColor of widget "icon" of me to oxtIDEColor("text_1")'
-        self.assertIn(name, layout)
-        self.assertIn(icon, layout)
-        self.assertLess(layout.index(name), layout.index(icon))
-
-    def test_the_tour_measures_it(self):
-        tour = read(TOUR)
-        step = handler(tour, 'on', 'tour_standalone_settings')
-        self.assertIn('if tCard is "Inclusions" then\n         get tourInclusionIcons(tStack)\n'
-                      '         if it is not empty then put it & return after tFails', step)
-        self.assertIn('if tFails is not empty then throw line 1 to -1 of tFails\nend tour_standalone_settings', step)
-        check = handler(tour, 'function', 'tourInclusionIcons')
-        self.assertIn('if the name of control i is not ("widget" && quote & "icon" & quote) then next repeat', check)
-        self.assertIn('export snapshot from rect tRect to tData as PNG', check)
-        self.assertIn('if tMax < 64 then', check)
-        self.assertIn('if tRects is empty then return "the Inclusions card shows no icons"', check)
-
-
 class TheUpdateSummary(unittest.TestCase):
     """Preferences shows no summary of OpenXTalk Lite's last update."""
 
@@ -480,114 +456,17 @@ class TheLinuxFonts(unittest.TestCase):
 
 
 class TheStandaloneSettings(unittest.TestCase):
-    """The Standalone Settings' options have room for their words in
-    DejaVu Sans. NEEDS holds what the tour measured on the released rc.6.11
-    IDE: the right edge each option's words reach."""
+    """The tour takes a picture of each page of Standalone Settings, and
+    measures whether its words have the room that they need."""
 
-    PATCH = 'standalone-settings-fit-linux.txt'
-    NEEDS = [
-        ('button id 1267 of card "General"', 430),   # Include profiles on objects and the profile library
-        ('button id 1210 of card "General"', 551),   # Only include profiles selected below
-        ('button id 2064 of card "Android"', 232),   # Android armv7
-        ('button id 2247 of card "Android"', 187),   # Visible
-        ('button id 2403 of card "Android"', 585),   # Write External Storage
-        ('button id 2821 of card "Android"', 704),   # Coarse Location, 704 of 703 before
-        ('button id 1187 of card "Bug Reports"', 373),  # Allow user to save report to file
-        ('button id 1189 of card "Bug Reports"', 365),  # Allow user to enter comments, 365 of 364 before
-    ]
-
-    def test_the_patch(self):
-        self.assertIn('file: Toolset/palettes/standalone settings/revstandalonesettings.8.rev\n',
-                      read(PATCHES + (self.PATCH,)))
-
-    def test_each_has_room(self):
-        patched = rects(self.PATCH)
-        for obj, need in self.NEEDS:
-            frm, to = patched[obj]
-            self.assertGreaterEqual(to[2], need, obj)
-        # each that was cut off beyond the tour's 2 points
-        for obj, need in self.NEEDS[:5] + self.NEEDS[6:7]:
-            self.assertLess(patched[obj][0][2] + 2, need, obj)
-
-    def test_the_moved_keep_their_size_and_clear_the_next(self):
-        patched = rects(self.PATCH)
-        # "Hidden" moves right of "Visible", and the check box of "In App
-        # Purchasing" right of its label's words (which end at 147)
-        hidden, visible = patched['button id 2248 of card "Android"'][1], patched['button id 2247 of card "Android"'][1]
-        self.assertGreaterEqual(hidden[0], visible[2])
-        box = patched['button id 3193 of card "Android"']
-        self.assertEqual(box[0][2] - box[0][0], box[1][2] - box[1][0])
-        self.assertGreater(box[1][0], 147)
-        # the right column of permissions starts after "Write External
-        # Storage", each still as wide as its words (Fine Location 686,
-        # Vibration 659, Idle Timer 666, Ad Support 671, all + 10)
-        write = patched['button id 2403 of card "Android"'][1]
-        for obj, need in (('button id 2820 of card "Android"', 696), ('button id 2821 of card "Android"', 714),
-                          ('button id 2831 of card "Android"', 669), ('button id 2833 of card "Android"', 676),
-                          ('button id 2854 of card "Android"', 681)):
-            to = patched[obj][1]
-            self.assertGreaterEqual(to[0], write[2], obj)
-            self.assertGreaterEqual(to[2] + 2, need, obj)
-        # armv7 ends before arm64 (243) starts
-        self.assertLess(patched['button id 2064 of card "Android"'][1][2], 243)
-        # the groups round the moved radio buttons grow with them
-        self.assertEqual(patched['group id 1220 of card "General"'][1][2], patched['button id 1210 of card "General"'][1][2] + 4)
-        self.assertEqual(patched['group id 2246 of card "Android"'][1][2], hidden[2] + 4)
-
-    def test_the_tour_measures_each_card(self):
+    def test_the_tour_measures_each_page(self):
         step = handler(read(TOUR), 'on', 'tour_standalone_settings')
-        self.assertIn('      put tourButtonsWhole(tStack) after tFails\n'
+        self.assertIn('      tourShotStack tStack, tName\n'
+                      '      put tourKitWords(tStack) after tFails\n'
                       '      put tourFieldsWhole(tStack) after tFails\n', step)
-        self.assertLess(step.index('tourShotStack tStack, "15-standalone-"'), step.index('put tourButtonsWhole(tStack)'))
-
-
-class TheDisabledLabels(unittest.TestCase):
-    """A disabled check box's words are drawn like every other disabled
-    one's: none has a background colour or pattern saved on it that is
-    never painted, and the tour measures each one's words against the
-    enabled ones'."""
-
-    PATCHES = {
-        'revstandalonesettings-rename-files-disabled-label.txt': (
-            'file: Toolset/palettes/standalone settings/revstandalonesettings.8.rev\n',
-            ['object: button "renameFiles" of group "moveSubstacks" of group "Advanced Options" of card "Stacks"\n'
-             'property: backgroundPattern\nfrom: 200921\nto: \n']),
-    }
-
-    def test_the_patches(self):
-        for name, (stack, objects) in self.PATCHES.items():
-            patch = read(PATCHES + (name,))
-            self.assertIn(stack, patch, name)
-            for obj in objects:
-                self.assertIn(obj, patch, name)
-
-    def test_the_tour_measures_the_window(self):
-        body = handler(read(TOUR), 'on', 'tour_standalone_settings')
-        # none kept from a step before, each card measured as it shows, and
-        # compared once all are
-        compare = 'put tourDisabledLabels("Standalone Settings") after tFails'
-        self.assertLess(body.index('tourLabelInksReset'), body.index('tourLabelInks tStack'))
-        self.assertLess(body.index('tourLabelInks tStack'), body.index(compare))
-        self.assertLess(body.index(compare), body.rindex('if tFails is not empty then throw'))
-
-    def test_the_measure(self):
-        tour = read(TOUR)
-        inks = handler(tour, 'command', 'tourLabelInks')
-        # check boxes and radio buttons that are not opaque, whose words show
-        self.assertIn('is not among the items of "checkbox,radioButton"', inks)
-        self.assertIn('if the opaque of tControl or not the showName of tControl then next repeat', inks)
-        self.assertIn('if not tourControlShown(tControl) then next repeat', inks)
-        # its words, clear of its box, against the window behind it
-        self.assertIn('put tourLum(1, 1) into tBack', inks)
-        self.assertIn('tourMaxDiff(26, 3, tRight, sPixHeight - 3, tBack)', inks)
-        check = handler(tour, 'function', 'tourDisabledLabels')
-        self.assertIn('item 2 of tLine > tMedian * 0.7', check)
-        self.assertIn('item 2 of tLine < 24', check)
-        self.assertIn('put empty into sLabelInks', check)
-        # declared before the handlers that use it
-        self.assertLess(tour.index('\nlocal sLabelInks\n'), tour.index('\ncommand tourLabelInks pStack\n'))
-        self.assertLess(tour.index('\nlocal sCtlChecks, sCtlFails, sPixWidth, sPixHeight, sPixData\n'),
-                        tour.index('\ncommand tourLabelInks pStack\n'))
+        self.assertIn('if the number of lines of tSections is not 10 then', step)
+        self.assertIn('if tMacNow is not "false,true,true" then', step)
+        self.assertIn('if tFails is not empty then throw line 1 to -1 of tFails\nend tour_standalone_settings', step)
 
 
 class TheWindowInFront(unittest.TestCase):

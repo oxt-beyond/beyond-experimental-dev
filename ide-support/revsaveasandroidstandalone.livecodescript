@@ -1980,7 +1980,7 @@ end androidRuntimeFolder
 
 -- OXT-Beyond: the engine ("android,engine") a stack has once its first
 -- Android architecture is ticked on the Android card (updateAndroidArch in
--- revstandalonesettingsandroidbehavior.livecodescript), from its standalone
+-- revstandalonesettingsrows.livecodescript), from its standalone
 -- settings as they were before that tick. A stack set up for Android now,
 -- with runtimes that carry OXT-Beyond's own engine (Runtime/Android/Beyond),
 -- gets "beyond". Every other stack keeps what it has, so it is built as

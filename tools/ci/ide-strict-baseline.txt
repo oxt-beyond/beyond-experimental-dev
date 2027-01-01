@@ -17,7 +17,6 @@ Toolset/libraries/revtablelibrary.livecodescript | stack "revtablelibrary" | 15
 Toolset/palettes/inspector/revinspector.livecodescript | stack "revInspector" | 2
 Toolset/palettes/inspector/revinspectortemplate.livecodescript | stack "revInspectorTemplate" | 2
 Toolset/palettes/revdatagridlibrary/behaviorsheaderbuttonbehavior.livecodescript | stack "RevDataGridLibraryBehaviorsHeaderButtonBehavior" | 1
-Toolset/palettes/standalone settings/revstandalonesettingsmacbehavior.livecodescript | stack "revStandaloneSettingsMacBehavior" | 1
 Toolset/palettes/tools/revtools.livecodescript | stack "revTools" | 18
 Plugins/App Browser.livecode | stack "App Browser" > card "Cards and Controls" (id 1002) > group "common menus" (id 1606) > button "Stack Popup" (id 1607) | 2
 Plugins/App Browser.livecode | stack "App Browser" > card "Cards and Controls" (id 1002) > group "Card Tabs" (id 1642) | 2
@@ -83,11 +82,6 @@ Toolset/palettes/revresourcecenter.rev | stack "revResourceCenter" > card "Respo
 Toolset/palettes/revresourcecenter.rev | stack "revResourceCenter" > card "Printingallthefieldsonacard" (id 78001) > group "mainContent" (id 78015) > group (id 579890) > group "Example" (id 577044) > button "Print This Card" (id 579884) | 1
 Toolset/palettes/revsaving.livecode | stack "revSaving" > card (id 1001) | 2
 Toolset/palettes/revvariablewatcher.rev | stack "revVariableWatcher" > card "home" (id 1002) > button "Execution Contexts" (id 1033) | 1
-Toolset/palettes/standalone settings/revstandalonesettings.8.rev | stack "revStandaloneSettings" > card "Copy Files" (id 1027) > button "Add File..." (id 1051) | 1
-Toolset/palettes/standalone settings/revstandalonesettings.8.rev | stack "revStandaloneSettings" > card "OS X" (id 1015) > group "OSX" (id 1221) > group "choose" (id 1284) > button "Choose..." (id 1107) | 1
-Toolset/palettes/standalone settings/revstandalonesettings.8.rev | stack "revStandaloneSettings" > card "Android" (id 2060) | 2
-Toolset/palettes/standalone settings/revstandalonesettings.8.rev | stack "revStandaloneSettings" > card "Android" (id 2060) > group "Android Settings" (id 2072) | 1
-Toolset/palettes/standalone settings/revstandalonesettings.8.rev | stack "revStandaloneSettings" > substack "revErrorReport" > card (id 1002) | 1
 Toolset/palettes/tools/toolsPopupOptions.oxtstack | stack "toolsPopupOptions" > card (id 1002) | 1
 Toolset/palettes/tools/toolsPopupOptions.oxtstack | stack "toolsPopupOptions" > card (id 1002) > group "colGroup" (id 1021) > button "otherCol" (id 1028) | 1
 Toolset/palettes/updates/updates.livecode | stack "updater" > card (id 1002) | 24

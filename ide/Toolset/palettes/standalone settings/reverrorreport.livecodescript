@@ -117,7 +117,7 @@ on mouseUp pButton
          close me
          break
       case "Email"
-         revMail the cEmail of me, empty, "Error Report", replaceText(tText, quote, "'")
+         oxtMail the cEmail of me, empty, "Error Report", replaceText(tText, quote, "'")
          break
       case "Save"
          ask file "Save the error report:"

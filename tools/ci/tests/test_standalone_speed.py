@@ -286,7 +286,7 @@ class SearchForInclusions(unittest.TestCase):
 
 
 SETTINGS_BEHAVIOR = os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'standalone settings',
-                                 'revstandalonesettingsbehavior.livecodescript')
+                                 'revstandalonesettings.livecodescript')
 
 
 class ProgressOnTheMac(unittest.TestCase):

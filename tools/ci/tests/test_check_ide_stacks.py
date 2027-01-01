@@ -39,13 +39,6 @@ sys.path.insert(0, CI)
 import check_ide_stacks as cis  # noqa: E402
 
 PATCHES = os.path.join(REPO, 'tools', 'oxt', 'ide-stack-patches')
-SETTINGS = 'Toolset/palettes/standalone settings/revstandalonesettings.8.rev'
-CARD_BOX = 'android-card-post-notifications-1.txt'
-CARD_GROUPS = 'android-card-post-notifications-2.txt'
-LAN_BOX = 'android-card-local-network.txt'
-SCRIPTS = os.path.join(REPO, 'stack-scripts', 'ide', 'Toolset', 'palettes', 'standalone settings',
-                       'revstandalonesettings.8.rev.bst', 'scripts')
-
 CLONE = ('file: Toolset/x.rev\n'
          'object: button "A" of card 1\n'
          'clone: B\n'
@@ -59,10 +52,6 @@ CLONE = ('file: Toolset/x.rev\n'
 def read(*path):
     with open(os.path.join(REPO, *path), encoding='utf-8') as f:
         return f.read()
-
-
-def rect(text):
-    return [int(v) for v in text.split(',')]
 
 
 class ReadClonePatch(unittest.TestCase):
@@ -92,14 +81,6 @@ class ReadClonePatch(unittest.TestCase):
                           [('label', 'Bee'), ('rect', '1,2,3,4')]))
         # no properties: the copy where clone puts it
         self.assertEqual(self.patch(CLONE.split('property:')[0])[5], [])
-
-    def test_the_android_card_patch(self):
-        self.assertEqual(cis.read_patch(os.path.join(PATCHES, CARD_BOX)), (
-            'clone', SETTINGS,
-            'button "AD" of group "permissions" of group "Application Permissions" of group "Android Settings" '
-            'of card "Android"',
-            'POST_NOTIFICATIONS', '1793989825265',
-            [('label', 'Post Notifications'), ('rect', '589,643,728,666')]))
 
     def test_refusals(self):
         for text, says in (
@@ -435,150 +416,39 @@ class LaterPatchOfTheSameText(unittest.TestCase):
         self.assertEqual([f.split(' ')[0] for f in failures], ['a-1.txt', 'a-2.txt', 'b-1.txt', 'b-2.txt'])
 
 
-class AndroidCardBox(unittest.TestCase):
-    """The Android card's "Post Notifications" box: the patch makes it in
-    the group that stores each box under its name, the builder declares
-    that name as android.permission.<name>, and it is the permission the
-    Java layer asks for; the groups around it grow to hold it"""
+class AndroidPermissions(unittest.TestCase):
+    """The permissions that the Android page of Standalone Settings offers
+    under "Notifications" and "Local network": each is kept under the name
+    that the builder declares as android.permission.<name>, and it is the one
+    the Java layer asks for (the local network's for an app that targets API
+    37 or newer, test_android_builder.py)"""
 
-    def test_the_stack_has_it(self):
-        failures = []
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            cis.check_patches(REPO, failures)
-        self.assertEqual(failures, [])
-        self.assertIn('ok      %s: POST_NOTIFICATIONS, the copy of button "AD"' % CARD_BOX, out.getvalue())
-
-    def test_it_is_a_permission_box(self):
-        _, stack, obj, name, _, props = cis.read_patch(os.path.join(PATCHES, CARD_BOX))
-        # a copy of another box of the group "permissions"
-        self.assertTrue(obj.startswith('button "AD" of group "permissions" of '), obj)
-        # whose mouseUp stores every box by its short name
-        group = read(SCRIPTS, 'stack_revStandaloneSettings_group_id_2401.livecodescript')
-        self.assertIn('group "permissions" (id 2401)', group)
-        for part in ('repeat with i = 1 to the number of buttons of me',
-                     'get the short name of button i of me', 'put "true" into tArray[it]',
-                     'storeSetting "application permissions", tArray'):
-            self.assertIn(part, group)
-        # the card sets each box from the stack's settings by its name
-        card = read('ide', 'Toolset', 'palettes', 'standalone settings',
-                    'revstandalonesettingsandroidbehavior.livecodescript')
-        self.assertIn('set the hilite of button i of group "permissions" to '
-                      'computeDefault(tSettings["android,application permissions"][it], false)', card)
-        # the builder declares every name as android.permission.<name>
+    def test_each_is_the_one_the_java_layer_asks_for(self):
+        rows = read('ide', 'Toolset', 'palettes', 'standalone settings', 'revstandalonesettingsrows.livecodescript')
+        offered = dict(one.split('|')[:2] for one in
+                       re.search(r'^constant kPermissions = "([^"]+)"', rows, re.M).group(1).split(';'))
+        self.assertEqual(offered['POST_NOTIFICATIONS'], 'Notifications')
+        self.assertEqual(offered['ACCESS_LOCAL_NETWORK'], 'Local network')
+        self.assertIn('saNamedRows kPermissions, "perm_", "android,application permissions"', rows)
         builder = read('ide-support', 'revsaveasandroidstandalone.livecodescript')
         self.assertIn('repeat for each key tPermission in pSettings["android,application permissions"]', builder)
         self.assertIn('"android.permission."&tPermission&quote', builder)
-        # the permission the Java layer asks for, and the one the Java
-        # layer's probe declares
-        java = read('engine', 'src', 'java', 'com', 'runrev', 'android', 'NotificationModule.java')
-        self.assertIn('POST_NOTIFICATIONS = "android.permission.%s";' % name, java)
+        folder = ('engine', 'src', 'java', 'com', 'runrev', 'android')
+        self.assertIn('POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS";',
+                      read(*folder, 'NotificationModule.java'))
+        self.assertIn('ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";',
+                      read(*folder, 'LocalNetwork.java'))
         probe = read('tools', 'ci', 'android-check.livecodescript')
-        self.assertIn('tSettings["android,application permissions"]["%s"]' % name, probe)
-        self.assertEqual(dict(props)['label'], 'Post Notifications')
-        self.assertEqual(stack, SETTINGS)
+        self.assertIn('tSettings["android,application permissions"]["POST_NOTIFICATIONS"]', probe)
 
-    def test_the_docs_name_it(self):
-        label = dict(cis.read_patch(os.path.join(PATCHES, CARD_BOX))[5])['label']
+    def test_the_docs_name_them(self):
         guide = read('ide', 'Documentation', 'guides', 'Deploying Your Application.md')
-        rows = [line for line in guide.split('\n') if line.startswith('| **')]
-        row = [line for line in rows if line.startswith('| **%s**' % label)]
-        self.assertEqual(len(row), 1)
-        self.assertIn('Android 13 and newer', row[0])
-        # a row of the table as wide as the others, after "Ad Support"
-        self.assertEqual(len(row[0]), len([r for r in rows if r.startswith('| **Ad Support**')][0]))
-        self.assertEqual(rows.index(row[0]), [i for i, r in enumerate(rows) if r.startswith('| **Ad Support**')][0] + 1)
+        for label, since in (('Notifications', 'Android 13 and newer'), ('Local network', 'Android 17')):
+            row = [line for line in guide.split('\n') if line.startswith('| **%s**' % label)]
+            self.assertEqual(len(row), 1, label)
+            self.assertIn(since, row[0])
         entry = read('docs', 'dictionary', 'command', 'mobileCreateLocalNotification.lcdoc')
-        self.assertIn('Tick "%s" among the\nApplication Permissions of the Android standalone settings' % label, entry)
-
-    def test_it_lines_up_and_its_groups_hold_it(self):
-        box = rect(dict(cis.read_patch(os.path.join(PATCHES, CARD_BOX))[5])['rect'])
-        # the right-hand column of the permissions, as the Linux fit patch
-        # left "Ad Support" (button id 2854), one row below it
-        fit = cis.read_patch(os.path.join(PATCHES, 'standalone-settings-fit-linux.txt'))[2]
-        ad = rect([to for obj, prop, _, to in fit if obj == 'button id 2854 of card "Android"' and prop == 'rect'][0])
-        self.assertEqual((box[0], box[2]), (ad[0], ad[2]))
-        self.assertEqual(box[3] - box[1], ad[3] - ad[1])
-        self.assertEqual(box[1], ad[1] + 19)
-        # each group's bottom edge is the bottom of the lowest box, "Local
-        # Network" (below), plus its margins of 4; nothing else of a group
-        # moves
-        lan = rect(dict(cis.read_patch(os.path.join(PATCHES, LAN_BOX))[5])['rect'])
-        self.assertGreater(lan[3], box[3])
-        _, stack, groups = cis.read_patch(os.path.join(PATCHES, CARD_GROUPS))
-        self.assertEqual(stack, SETTINGS)
-        self.assertEqual([g[0].split(' of ')[0] for g in groups],
-                         ['group "permissions"', 'group "Application Permissions"', 'group "Android Settings"'])
-        inner = lan[3]
-        for obj, prop, old, new in groups:
-            self.assertEqual(prop, 'rect')
-            old, new = rect(old), rect(new)
-            # "Android Settings" is also as wide as the window (754), for
-            # the "Target" menu (android-card-target-api-5.txt), as one
-            # patch holds each property
-            if obj.startswith('group "Android Settings"'):
-                self.assertEqual((old[2], new[2]), (740, 754))
-                old[2] = new[2]
-            self.assertEqual(old[:3], new[:3], obj)
-            self.assertEqual(new[3], inner + 4, obj)
-            self.assertGreater(new[3], old[3], obj)
-            inner = new[3]
-        # inside the window, which the card makes 700 high
-        self.assertLessEqual(inner, 700)
-        settings = read('ide', 'Toolset', 'palettes', 'standalone settings', 'revstandalonesettingsbehavior.livecodescript')
-        self.assertRegex(settings, r'if tSelectedOpt is "Android" then\s+set the rect of stack "revStandaloneSettings" to .* \+700\)\n')
-        # the boxes come first (patches apply in name order)
-        self.assertLess(CARD_BOX, CARD_GROUPS)
-        self.assertLess(LAN_BOX, CARD_GROUPS)
-
-
-class LocalNetworkBox(unittest.TestCase):
-    """The Android card's "Local Network" box, made as "Post Notifications"
-    is: the permission the Java layer asks for, which the builder declares for
-    an app that targets API 37 or newer (test_android_builder.py)"""
-
-    def test_the_stack_has_it(self):
-        failures = []
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            cis.check_patches(REPO, failures)
-        self.assertEqual(failures, [])
-        self.assertIn('ok      %s: ACCESS_LOCAL_NETWORK, the copy of button "AD"' % LAN_BOX, out.getvalue())
-
-    def test_it_is_the_permission_the_java_layer_asks_for(self):
-        kind, stack, obj, name, unique, props = cis.read_patch(os.path.join(PATCHES, LAN_BOX))
-        self.assertEqual((kind, stack), ('clone', SETTINGS))
-        # beside "Post Notifications": what the card and the group do with it
-        # they do with every box (AndroidCardBox.test_it_is_a_permission_box)
-        post = cis.read_patch(os.path.join(PATCHES, CARD_BOX))
-        self.assertEqual(obj, post[2])
-        self.assertNotEqual(unique, post[4])
-        self.assertEqual(dict(props)['label'], 'Local Network')
-        java = read('engine', 'src', 'java', 'com', 'runrev', 'android', 'LocalNetwork.java')
-        self.assertIn('ACCESS_LOCAL_NETWORK = "android.permission.%s";' % name, java)
-        self.assertIn('(Local Network among the Application Permissions of the Android standalone settings)', java)
-
-    def test_it_has_the_next_row_of_the_left_hand_column(self):
-        box = rect(dict(cis.read_patch(os.path.join(PATCHES, LAN_BOX))[5])['rect'])
-        post = rect(dict(cis.read_patch(os.path.join(PATCHES, CARD_BOX))[5])['rect'])
-        # one row (19) below "NFC Tag Reading" (the stack's dump: 418,643,570,666),
-        # which is beside "Post Notifications", at the left-hand column's edge
-        self.assertEqual((post[1], post[3]), (643, 666))
-        self.assertEqual(box[:2], [418, 643 + 19])
-        self.assertEqual((box[2] - box[0], box[3] - box[1]), (post[2] - post[0], post[3] - post[1]))
-        self.assertLess(box[2], post[0])
-
-    def test_the_documents_name_it(self):
-        guide = read('ide', 'Documentation', 'guides', 'Deploying Your Application.md')
-        rows = [line for line in guide.split('\n') if line.startswith('| **')]
-        at = [i for i, r in enumerate(rows) if r.startswith('| **Local Network**')]
-        self.assertEqual(len(at), 1)
-        self.assertTrue(rows[at[0] - 1].startswith('| **Post Notifications**'))
-        self.assertEqual(len(rows[at[0]]), len(rows[at[0] - 1]))
-        self.assertIn('for an application that is made for API 37, and for no other', rows[at[0]])
-        for text in guide, read('docs', 'dictionary', 'command', 'androidRequestPermission.lcdoc'):
-            self.assertIn('android.permission.ACCESS_LOCAL_NETWORK', text)
-        self.assertIn('Tick **Local Network** among the Application Permissions', ' '.join(guide.split()))
+        self.assertIn('Turn on "Notifications" among the\nPermissions on the Android page of the standalone settings', entry)
 
 
 if __name__ == '__main__':

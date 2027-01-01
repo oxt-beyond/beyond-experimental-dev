@@ -9,7 +9,7 @@ script "revStandaloneSettings"
 -- while it works: its progress, and its question about an inclusion.
 --
 -- This is a new window for the one LiveCode had
--- (oxtStandaloneSettings.8.rev). It keeps what one knew of it: the stack's
+-- (a stack file of its own format). It keeps what one knew of it: the stack's
 -- name, oxtStandaloneSettings, the property cRevTargetStack, navigateToCard
 -- with the names of the old cards, and every setting under its name.
 

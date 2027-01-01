@@ -350,7 +350,7 @@ class MainsOtherChecks(unittest.TestCase):
                               (['tests/lcs/core/math.livecodescript'], ['android-engine.yml']),
                               (['tools/ci/android_check.py'], ['android-engine.yml', 'android.yml']),
                               (['ide/Toolset/palettes/standalone settings/'
-                                'revstandalonesettingsandroidbehavior.livecodescript'],
+                                'revstandalonesettingsrows.livecodescript'],
                                ['web-ide.yml', 'android-engine.yml', 'android.yml']),
                               (['.github/workflows/web-ide.yml'], ['web-ide.yml']),
                               (['README.md', 'changelog/9.md', 'docs/guides/a.md', 'Installer/x.txt'], [])):
