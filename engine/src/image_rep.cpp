@@ -85,9 +85,6 @@ OXTLoadableImageRep::OXTLoadableImageRep()
 	m_frame_count = 0;
 
 	m_frames_premultiplied = false;
-	
-	m_next = m_prev = nil;
-    
 }
 
 OXTLoadableImageRep::~OXTLoadableImageRep()
@@ -576,6 +573,12 @@ OXTCachedImageRep *OXTCachedImageRep::s_tail = nil;
 uint32_t OXTCachedImageRep::s_cache_size = 0;
 uint32_t OXTCachedImageRep::s_cache_limit = DEFAULT_IMAGE_REP_CACHE_SIZE;
 
+OXTCachedImageRep::OXTCachedImageRep()
+{
+	m_next = m_prev = nil;
+	m_is_beyond_tail = false;
+}
+
 OXTCachedImageRep::~OXTCachedImageRep()
 {
 	RemoveRep(this);
@@ -584,16 +587,43 @@ OXTCachedImageRep::~OXTCachedImageRep()
 void OXTCachedImageRep::FlushCacheToLimit()
 {
 	// allow tail to move forward - anything beyond the tail will have no frames
-	// loaded or is locked & will move to head on unlock
+	// loaded or is locked & will move to head on unlock. (Or it is the head,
+	// and stays beyond the tail until the image that shows it is closed: there
+	// is no room in the cache for a picture that is larger than all of it, and
+	// it would be read again each time that it is drawn)
 
     //OXTLog("OXTImageRep::FlushCacheToLimit() - %d bytes", s_cache_size);
 	while (s_cache_size > s_cache_limit && s_tail != nil)
 	{
 		s_tail->ReleaseFrames();
+		s_tail->m_is_beyond_tail = true;
 
 		s_tail = s_tail->m_prev;
 	}
     //OXTLog("%d bytes remaining", s_cache_size);
+}
+
+// One that is beyond the tail becomes the tail, which is the next whose frames go
+void OXTCachedImageRep::WasClosed()
+{
+	if (!m_is_beyond_tail)
+		return;
+
+	RemoveRep(this);
+
+	if (s_tail == nil)
+	{
+		AddRep(this);
+		return;
+	}
+
+	m_prev = s_tail;
+	m_next = s_tail->m_next;
+	if (m_next != nil)
+		m_next->m_prev = this;
+	s_tail->m_next = this;
+	s_tail = this;
+	m_is_beyond_tail = false;
 }
 
 void OXTCachedImageRep::init()
@@ -627,6 +657,7 @@ void OXTCachedImageRep::AddRep(OXTCachedImageRep *p_rep)
 
 	p_rep->m_next = s_head;
 	p_rep->m_prev = nil;
+	p_rep->m_is_beyond_tail = false;
 	s_head = p_rep;
 
 	if (s_tail == nil)

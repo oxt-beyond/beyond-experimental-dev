@@ -2626,10 +2626,18 @@ void OXTCard::drawbackground(OXTContext *p_context, const OXTRectangle &p_dirty)
 	bool t_opaque;
 	t_opaque = getforecolor(DI_BACK, False, t_hilite, color, t_pattern, x, y, p_context -> gettype(), this) || OXTPatternIsOpaque(t_pattern);
 	
+	// OXT-Beyond: a pattern whose image is missing isn't drawn, and no color comes with it. So
+	// the background is the stack's then, and that of a stack is the color that it has without
+	// its pattern. (The color was one that nothing had set, and could be another one each time.)
+	bool t_missing;
+	t_missing = !t_opaque && t_pattern == nil;
+	
 	// If the card background is a pattern with transparency, then draw the stack background first
 	if (!t_opaque)
 	{
 		t_opaque = parent->getforecolor(DI_BACK, False, t_hilite, color, t_stack_pattern, t_stack_x, t_stack_y, p_context -> gettype(), parent) || OXTPatternIsOpaque(t_stack_pattern);
+		if (!t_opaque && t_stack_pattern == nil)
+			t_opaque = parent->getforecolor(DI_BACK, False, t_hilite, color, t_stack_pattern, t_stack_x, t_stack_y, p_context -> gettype(), parent, false, true) || OXTPatternIsOpaque(t_stack_pattern);
 		
 		// And if the stack background is a pattern with transparency, then fill with black first
 		if (!t_opaque)
@@ -2649,6 +2657,9 @@ void OXTCard::drawbackground(OXTContext *p_context, const OXTRectangle &p_dirty)
 		
 		p_context->fillrect(p_dirty);
 	}
+	
+	if (t_missing)
+		return;
 	
 	if (t_pattern != nil)
 		p_context->setfillstyle(FillTiled, t_pattern, x, y);

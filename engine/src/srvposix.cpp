@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "engine-stop.h"
 #include "srvdebug.h"
 #include "srvmain.h"
+#include "dskunxprocesstable.h"
 
 #undef isatty
 #include <unistd.h>
@@ -203,6 +204,13 @@ static void handle_backtrace(void)
 	}
 }
 
+static void end_after_crash(int p_signal)
+{
+	fprintf(stderr, "livecode-server exited due to fatal signal %d\n", p_signal);
+	handle_backtrace();
+	exit(-1);
+}
+
 // What ends the server, or asks it for something, comes as a signal
 
 static void handle_signal(int p_signal)
@@ -224,9 +232,7 @@ static void handle_signal(int p_signal)
 		case SIGSEGV:
 		case SIGBUS:
 		case SIGABRT:
-			fprintf(stderr, "livecode-server exited due to fatal signal %d\n", p_signal);
-			handle_backtrace();
-			exit(-1);
+			end_after_crash(p_signal);
 			break;
 		case SIGINT:
 			// We received an interrupt so let the debugger (if present) handle it.
@@ -236,9 +242,6 @@ static void handle_signal(int p_signal)
 		case SIGQUIT:
 			fprintf(stderr, "livecode-server exited due to termination signal %d\n", p_signal);
 			exit(1);
-			break;
-		case SIGFPE:
-			OXTS_seterrno(EDOM);
 			break;
 		case SIGCHLD:
 			break;
@@ -251,8 +254,21 @@ static void handle_signal(int p_signal)
 	}
 }
 
+static void handle_arithmetic_signal(int p_signal, siginfo_t *p_info, void *)
+{
+	if (OXTUnixIsFailedDivision(p_info))
+		end_after_crash(p_signal);
+	OXTS_seterrno(EDOM);
+}
+
 void OXTServerCatchSignals(void)
 {
+	struct sigaction t_action;
+	memset(&t_action, 0, sizeof(t_action));
+	t_action.sa_sigaction = handle_arithmetic_signal;
+	t_action.sa_flags = SA_RESTART | SA_SIGINFO;
+	sigaction(SIGFPE, &t_action, nullptr);
+
 	signal(SIGUSR1, handle_signal);
 	signal(SIGUSR2, handle_signal);
 	signal(SIGBUS, handle_signal);
@@ -266,5 +282,4 @@ void OXTServerCatchSignals(void)
 	signal(SIGSEGV, handle_signal);
 	signal(SIGINT, handle_signal);
 	signal(SIGABRT, handle_signal);
-	signal(SIGFPE, handle_signal);
 }

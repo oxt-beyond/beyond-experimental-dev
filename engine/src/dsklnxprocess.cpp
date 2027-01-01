@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "engine-stop.h"
 #include "dskunxwait.h"
 #include "files-settings.h"
+#include "nomemory.h"
 #include "processtable.h"
 
 #include "dsklnxprocess.h"
@@ -296,6 +297,19 @@ void OXTLinuxProcesses::CheckProcesses(void)
     OXTUnixCheckProcesses();
 }
 
+// In the place of a program whose name, or what it is to open, could not be put into
+// the system's encoding
+static bool start_no_program(const OXTUnixProgram& p_program, OXTUnixPipe *x_input, OXTUnixPipe *x_output, pid_t& r_pid)
+{
+    // There was no memory for it: nothing is started, and the script is told
+    if (OXTNoMemoryIsWhy())
+        return OXTOrTellScript(false);
+
+    // OXT-Beyond: with a character that the system's encoding does not have,
+    // this is a program that is not there. The engine ended.
+    return OXTUnixStartProgramWithPipes(p_program, x_input, x_output, r_pid);
+}
+
 // Starts p_name, a command line. With p_doc, p_name is a program, and p_doc the
 // one argument it gets.
 static bool start_program(OXTNameRef p_name, OXTStringRef p_doc, OXTUnixPipe *x_input, OXTUnixPipe *x_output, pid_t& r_pid)
@@ -303,18 +317,15 @@ static bool start_program(OXTNameRef p_name, OXTStringRef p_doc, OXTUnixPipe *x_
     OXTUnixProgram t_program;
     t_program.search_path = true;
 
-    // OXT-Beyond: with a character that the system's encoding does not have,
-    // this is a program that is not there. The engine ended.
     OXTAutoStringRefAsSysString t_name_sys;
     if (!t_name_sys.Lock(OXTNameGetString(p_name)))
-        return OXTUnixStartProgramWithPipes(t_program, x_input, x_output, r_pid);
+        return start_no_program(t_program, x_input, x_output, r_pid);
 
     if (p_doc != NULL && OXTStringGetNativeCharAtIndex(p_doc, 0) != '\0')
     {
-        // (the same for what it is to open)
         OXTAutoStringRefAsSysString t_doc_sys;
         if (!t_doc_sys.Lock(p_doc))
-            return OXTUnixStartProgramWithPipes(t_program, x_input, x_output, r_pid);
+            return start_no_program(t_program, x_input, x_output, r_pid);
 
         const char *t_arguments[] = { *t_name_sys, *t_doc_sys, NULL };
         t_program.path = t_arguments[0];
@@ -325,8 +336,8 @@ static bool start_program(OXTNameRef p_name, OXTStringRef p_doc, OXTUnixPipe *x_
     OXTAutoCustomPointer<char, OXTCStringFree> t_line;
     char **t_arguments;
     uint32_t t_count;
-    if (!OXTCStringClone(*t_name_sys, &t_line) ||
-        !OXTUnixSplitCommandLine(*t_line, t_arguments, t_count))
+    if (!OXTOrTellScript(OXTCStringClone(*t_name_sys, &t_line) &&
+                         OXTUnixSplitCommandLine(*t_line, t_arguments, t_count)))
         return false;
     t_program.path = t_arguments[0];
     t_program.arguments = t_arguments;
@@ -366,8 +377,14 @@ bool OXTLinuxProcesses::StartProcess(OXTNameRef p_name, OXTStringRef p_doc, inte
     }
 
     uindex_t index;
-    if (!OXTprocesses.Add(p_name, (Open_mode)p_mode, index))
+    if (!OXTOrTellScript(OXTprocesses.Add(p_name, (Open_mode)p_mode, index)))
+    {
+        if (t_reading)
+            close(t_from_program);
+        if (t_writing)
+            close(t_to_program);
         return false;
+    }
     // (-1 when there could be no process: it is in the list all the same, as
     // one that has ended)
     OXTprocesses[index].pid = t_pid == -1 ? 0 : t_pid;
@@ -412,13 +429,14 @@ void OXTLinuxProcesses::SetEnv(OXTStringRef p_name, OXTStringRef p_value)
     // OXT-Beyond: with a character that the system's encoding does not
     // have (a Chinese one, where that is ISO-8859-1) nothing is set, and
     // GetEnv below has no such variable. The engine ended.
+    // (Without memory for it nothing is set either, and the script is told.)
     OXTAutoStringRefAsSysString t_name, t_value;
-    if (!t_name.Lock(p_name))
-        return;
-    if (p_value == nil)
+    if (!t_name.Lock(p_name) || (p_value != nil && !t_value.Lock(p_value)))
+        OXTOrTellIfNoMemory(false);
+    else if (p_value == nil)
         unsetenv(*t_name);
-    else if (t_value.Lock(p_value))
-        setenv(*t_name, *t_value, True);
+    else
+        OXTOrTellScript(setenv(*t_name, *t_value, True) == 0 || errno != ENOMEM);
 }
 
 bool OXTLinuxProcesses::GetEnv(OXTStringRef p_name, OXTStringRef& r_value)
@@ -433,5 +451,5 @@ bool OXTLinuxProcesses::GetEnv(OXTStringRef p_name, OXTStringRef& r_value)
     // was unset
     // OXT-Beyond: a value that is no text in the system's encoding was as
     // none, and $_GET empty for a page whose address had such bytes
-    return t_env_value != nil && OXTStringCreateWithSysStringLossy(t_env_value, r_value);
+    return t_env_value != nil && OXTOrTellScript(OXTStringCreateWithSysStringLossy(t_env_value, r_value));
 }

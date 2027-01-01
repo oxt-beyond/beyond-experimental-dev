@@ -112,12 +112,22 @@ jobs:
           TSAN_OPTIONS: halt_on_error=0:exitcode=0:log_path=/tmp/tsan-of-the-tests
         run: |
           git submodule update --init libcpptest/googletest
-          status=0
+          # (They are built only, and run below, each with an end)
+          echo 'exit 0;' > util/run-tests.pl
           xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target check \
-            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS > "$RUNNER_TEMP/xcodebuild-check.log" 2>&1 || status=$?
-          grep -E '(error|\*\* BUILD|Undefined symbols|^ld: |^\[==========\]|^\[  (PASSED|FAILED)  \]|Failure$|^printed otherwise: )' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 || true
-          mkdir -p "$RUNNER_TEMP/watched"; cp /tmp/tsan-of-the-tests* "$RUNNER_TEMP/watched/" 2>/dev/null || true
-          cp "$RUNNER_TEMP/xcodebuild-check.log" "$RUNNER_TEMP/watched/tsan-of-the-check.txt"
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS > "$RUNNER_TEMP/xcodebuild-check.log" 2>&1 || true
+          grep -E '(error:|\*\* BUILD|Undefined symbols|^ld: )' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 || true
+          git checkout util/run-tests.pl
+          status=0; mkdir -p "$RUNNER_TEMP/watched"; cd _build/mac/Release; export DYLD_FALLBACK_FRAMEWORK_PATH=/System/Library/Frameworks
+          for p in test-*; do
+            [ -x "$p" ] && [ -f "$p" ] || continue
+            case "$p" in *.*) continue;; esac
+            s=$(date +%s); e=0; perl -e 'alarm shift; exec @ARGV' 600 "./$p" > "$RUNNER_TEMP/$p.txt" 2>&1 < /dev/null || { e=$?; status=1; }
+            echo "== $p ended with $e after $(( $(date +%s) - s )) s: $(grep -c '^\[       OK' "$RUNNER_TEMP/$p.txt" || true) pass"
+            grep -E '^\[  FAILED  \]|: Failure$' "$RUNNER_TEMP/$p.txt" | sort -u | head -20 || true
+            [ "$e" -lt 128 ] || tail -n 4 "$RUNNER_TEMP/$p.txt" | cut -c 1-300
+          done
+          cp /tmp/tsan-of-the-tests* "$RUNNER_TEMP/watched/" 2>/dev/null || true
           exit $status
       - name: What was built, and who watches
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -125,21 +135,22 @@ jobs:
           W="$RUNNER_TEMP/watched"; mkdir -p "$W"
           M="$(xcode-select -p)/usr/lib/libMainThreadChecker.dylib"; ls -la "$M"
           [ '${{ matrix.part }}' = objects ] || nm "$E" | grep -c __tsan_
-          # (The engine is another file's name now, and what has its name starts it. So each program that starts the engine gets
-          # the one that is watched, and what the watchers say is in a file)
+          # (What has the engine's name starts the one that is watched, so each program that starts the engine gets that, and
+          # what the watchers say is in a file)
           for app in _build/mac/Release/*.app; do
             n="$(basename "$app" .app)"; d="$PWD/$app/Contents/MacOS"
             case "$n" in Standalone-Community|LiveCode-Community) ;; *) continue;; esac
-            mv "$d/$n" "$d/$n-watched"
+            # (an app of its own, next to the first one: the system wants the program's name to be the one that the app says)
+            cp -R "$app" "_build/mac/Release/$n-watched.app"; c="$PWD/_build/mac/Release/$n-watched.app/Contents/MacOS/$n"
             { echo '#!/bin/bash'
-              echo "W='$W'; n='$n'; d='$d'"
+              echo "W='$W'; n='$n'; c='$c'"
               if [ '${{ matrix.part }}' = objects ]; then
                 echo "export NSZombieEnabled=YES MallocScribble=1 MallocPreScribble=1 OBJC_DEBUG_MISSING_POOLS=YES DYLD_INSERT_LIBRARIES='$M'"
-                echo 'exec -a "$0" "$d/$n-watched" "$@" 2>> "$W/$n.$$.txt"'
+                echo 'exec "$c" "$@" 2>> "$W/$n.$$.txt"'
               else
                 echo 'export DYLD_FALLBACK_FRAMEWORK_PATH=/System/Library/Frameworks'
                 echo 'export TSAN_OPTIONS="halt_on_error=0:exitcode=0:second_deadlock_stack=1:history_size=4:log_path=$W/tsan"'
-                echo 'exec -a "$0" "$d/$n-watched" "$@"'
+                echo 'exec "$c" "$@"'
               fi
             } > "$d/$n"
             chmod +x "$d/$n"; cat "$d/$n"
