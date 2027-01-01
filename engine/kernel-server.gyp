@@ -11,12 +11,18 @@
 			'kernel-server',
 			'../libfoundation/libfoundation.gyp:libFoundation',
 			'../libgraphics/libgraphics.gyp:libGraphics',
+			# (for the tests that call OpenSSL)
+			'../prebuilt/libopenssl.gyp:libopenssl_headers',
 		],
 		'module_test_sources':
 		[
 			'<@(engine_test_source_files)',
 			'<@(engine_language_test_source_files)',
 			'<@(engine_security_source_files)',
+			# These call OpenSSL, which the server engine has in it. The other kinds
+			# load what the engine needs of it, and have no more
+			'test/test_android_certificates.cpp',
+			'test/test_system_certificates.cpp',
 		],
 		'module_test_include_dirs':
 		[

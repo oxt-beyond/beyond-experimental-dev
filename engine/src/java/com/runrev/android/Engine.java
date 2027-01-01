@@ -4172,7 +4172,8 @@ public class Engine extends View implements EngineApi
         if (!p_cert_host_name . contains("*"))
             return p_host_name . equals(p_cert_host_name);
 
-        if (p_cert_host_name . startsWith("*.") && p_host_name . regionMatches(0, p_cert_host_name, 2, p_cert_host_name . length() - 2))
+        // OXT-Beyond: (a name for all of a domain's hosts is for the domain as well)
+        if (p_cert_host_name . startsWith("*.") && p_host_name . equals(p_cert_host_name . substring(2)))
             return true;
         
         String t_cert_host_name_prefix;
