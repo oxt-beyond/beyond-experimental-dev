@@ -1,0 +1,413 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- A widget that says what happens to it, and has others like it inside it
+-- (widget-parts.livecodescript). Each says it to its script object, which is
+-- that of the outermost one, as the message "partsSay".
+widget com.livecode.lcs_tests.core.engine_lcb.widget_parts
+
+use com.livecode.canvas
+use com.livecode.engine
+use com.livecode.widget
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond"
+metadata title is "Widget Parts"
+
+constant kKind is "com.livecode.lcs_tests.core.engine_lcb.widget_parts"
+
+private variable mLabel as String
+private variable mAnswer as String
+private variable mGoesOn as Boolean
+private variable mQuiet as Boolean
+private variable mChildren as Array
+private variable mHides as Boolean
+private variable mPreferred as optional any
+
+property label get mLabel set mLabel
+property goesOn get mGoesOn set mGoesOn
+property quiet get mQuiet set mQuiet
+property hides get mHides set mHides
+property answer get mAnswer set mAnswer
+property preferredSize get mPreferred set mPreferred
+
+-- "add" makes a child and places it; what follows the name is where
+property addPart get mAnswer set DoAddPart
+property addAtTop get mAnswer set DoAddAtTop
+property addAtBottom get mAnswer set DoAddAtBottom
+property addBelowFirst get mAnswer set DoAddBelowFirst
+property placeFirstAgain get mAnswer set DoPlaceFirstAgain
+property unplacePart get mAnswer set DoUnplacePart
+property placeInsideFirst get mAnswer set DoPlaceInsideFirst
+property doing get mAnswer set DoThing
+
+private variable mFirst as optional Widget
+
+private handler Say(in pWhat as String)
+	if not mQuiet then
+		send "partsSay" with [mLabel & ":" && pWhat]
+	end if
+end handler
+
+private handler BooleanText(in pValue as Boolean) returns String
+	if pValue then
+		return "true"
+	end if
+	return "false"
+end handler
+
+private handler PointText(in pPoint as Point) returns String
+	variable tX as Number
+	variable tY as Number
+	put the x of pPoint into tX
+	put the y of pPoint into tY
+	round tX
+	round tY
+	return tX formatted as string & "," & tY formatted as string
+end handler
+
+private handler RectText(in pRect as Rectangle) returns String
+	return PointText(point [the left of pRect, the top of pRect]) & "," & PointText(point [the right of pRect, the bottom of pRect])
+end handler
+
+public handler OnCreate()
+	put "outer" into mLabel
+	put "" into mAnswer
+	put false into mGoesOn
+	put false into mQuiet
+	put false into mHides
+	put the empty array into mChildren
+end handler
+
+public handler OnSave(out rProperties as Array)
+	put the empty array into rProperties
+	put mLabel into rProperties["label"]
+end handler
+
+public handler OnLoad(in pProperties as Array)
+	put pProperties["label"] into mLabel
+end handler
+
+------------------------------------------------ what it is made of
+
+private handler Named(in pName as String) returns Widget
+	return mChildren[pName]
+end handler
+
+private handler NewPart(in pName as String) returns Widget
+	variable tPart as Widget
+	put a new widget kKind into tPart
+	set property "label" of tPart to pName
+	set annotation "name" of tPart to pName
+	put tPart into mChildren[pName]
+	if mFirst is nothing then
+		put tPart into mFirst
+	end if
+	return tPart
+end handler
+
+private handler DoAddPart(in pName as String)
+	place NewPart(pName)
+end handler
+
+private handler DoAddAtTop(in pName as String)
+	place NewPart(pName) at top
+end handler
+
+private handler DoAddAtBottom(in pName as String)
+	place NewPart(pName) at bottom
+end handler
+
+private handler DoAddBelowFirst(in pName as String)
+	place NewPart(pName) below mFirst
+end handler
+
+private handler DoPlaceFirstAgain(in pWhere as String)
+	if pWhere is "top" then
+		place mFirst at top
+	else if pWhere is "bottom" then
+		place mFirst at bottom
+	else if pWhere is "itself" then
+		place mFirst below mFirst
+	else
+		place mFirst below Named(pWhere)
+	end if
+end handler
+
+private handler DoUnplacePart(in pName as String)
+	unplace Named(pName)
+end handler
+
+private handler DoPlaceInsideFirst(in pName as String)
+	set property "takePart" of mFirst to Named(pName)
+end handler
+
+private handler DoTakePart(in pPart as Widget)
+	place pPart
+end handler
+property takePart get mAnswer set DoTakePart
+
+property partNames get NamesOfParts
+private handler NamesOfParts() returns String
+	variable tPart as Widget
+	variable tNames as String
+	put "" into tNames
+	repeat for each element tPart in my children
+		if tNames is not "" then
+			put "," after tNames
+		end if
+		put annotation "name" of tPart after tNames
+	end repeat
+	return tNames
+end handler
+
+-- "name:left,top,right,bottom" says where a part is
+property partRect get mAnswer set DoPutPart
+private handler DoPutPart(in pWhere as String)
+	variable tAt as List
+	variable tNumbers as List
+	split pWhere by ":" into tAt
+	split element 2 of tAt by "," into tNumbers
+	set the rectangle of Named(element 1 of tAt) to rectangle [element 1 of tNumbers parsed as number, element 2 of tNumbers parsed as number, element 3 of tNumbers parsed as number, element 4 of tNumbers parsed as number]
+end handler
+
+property partGeometry get Geometry
+private handler Geometry() returns String
+	variable tPart as Widget
+	variable tText as String
+	variable tWidth as Number
+	variable tHeight as Number
+	put "" into tText
+	repeat for each element tPart in my children
+		put the width of tPart into tWidth
+		put the height of tPart into tHeight
+		put property "label" of tPart & "=" & RectText(the rectangle of tPart) after tText
+		put "/" & tWidth formatted as string & "x" & tHeight formatted as string after tText
+		put "@" & PointText(the location of tPart) & ";" after tText
+	end repeat
+	return tText
+end handler
+
+private handler DoThing(in pThing as String)
+	variable tList as List
+	variable tPart
+	put "" into mAnswer
+	if pThing is "timer" then
+		schedule timer in 0.01 seconds
+	else if pThing is "part's timer" then
+		set property "doing" of mFirst to "timer"
+	else if pThing is "no timer" then
+		schedule timer in 0.05 seconds
+		cancel timer
+	else if pThing is "trigger" then
+		trigger all
+	else if pThing is "redraw" then
+		redraw all
+	else if pThing is "larger" then
+		set the width of mFirst to 50
+		set the height of mFirst to 40
+	else if pThing is "elsewhere" then
+		set the location of mFirst to point [60, 50]
+	else if pThing is "off" then
+		set the disabled of mFirst to true
+		put BooleanText(the disabled of mFirst) & "," & BooleanText(the enabled of mFirst) into mAnswer
+	else if pThing is "on" then
+		set the enabled of mFirst to true
+		put BooleanText(the disabled of mFirst) & "," & BooleanText(the enabled of mFirst) into mAnswer
+	else if pThing is "annotations" then
+		put annotation "name" of mFirst into mAnswer
+		set annotation "name" of mFirst to "renamed"
+		put "," & annotation "name" of mFirst after mAnswer
+	else if pThing is "no annotation" then
+		put annotation "none" of mFirst into tPart
+		if tPart is nothing then
+			put "nothing" into mAnswer
+		end if
+	else if pThing is "this widget" then
+		put RectText(the rectangle of this widget) into mAnswer
+	else if pThing is "close no popup" then
+		close popup returning "x"
+		put "goes on" into mAnswer
+	else if pThing is "not pressed" then
+		put the current click button into mAnswer
+	else if pThing is "current count" then
+		put the current click count into mAnswer
+	else if pThing is "touches" then
+		put the number of touches into tPart
+		put tPart formatted as string into mAnswer
+		if the touch id is nothing then
+			put " no id" after mAnswer
+		end if
+		if the touch position is nothing then
+			put " no position" after mAnswer
+		end if
+		if the position of touch 1 is nothing then
+			put " no first" after mAnswer
+		end if
+		if the touch ids is nothing then
+			put " no ids" after mAnswer
+		end if
+	else if pThing is "goes on" then
+		set property "goesOn" of mFirst to true
+	else if pThing is "hide at a click" then
+		set property "hides" of mFirst to true
+	else if pThing is "within" then
+		put BooleanText(point [5, 5] is within my bounds) into mAnswer
+		put "," & BooleanText(point [5, 5] is not within my bounds) after mAnswer
+		put "," & BooleanText(point [-5, 5] is within my bounds) after mAnswer
+		put "," & BooleanText(point [-5, 5] is not within my bounds) after mAnswer
+	else if pThing is "unknown property" then
+		put property "none" of mFirst into mAnswer
+	else
+		put "what is" && pThing into mAnswer
+	end if
+end handler
+
+property popupAnswer get mAnswer set AskPopup
+private handler AskPopup(in pProperties as Array)
+	popup widget kKind at point [10, 10] with properties pProperties
+	if the result is nothing then
+		put "nothing" into mAnswer
+	else
+		put the result into mAnswer
+	end if
+end handler
+
+property menuPick get mAnswer set AskMenu
+private handler AskMenu(in pMenu as String)
+	popup menu pMenu at point [5, 5]
+	if the result is nothing then
+		put "nothing" into mAnswer
+	else
+		put the result into mAnswer
+	end if
+end handler
+
+------------------------------------------------ what happens to it
+
+private handler Where() returns String
+	return PointText(the mouse position)
+end handler
+
+public handler OnPaint()
+	variable tColour as Color
+	put color [0, 0, 0] into tColour
+	if mLabel is "a" then
+		put color [1, 0, 0] into tColour
+	else if mLabel is "b" then
+		put color [0, 1, 0] into tColour
+	else if mLabel is "c" then
+		put color [0, 0, 1] into tColour
+	end if
+	set the paint of this canvas to solid paint with tColour
+	fill rectangle path of my bounds on this canvas
+end handler
+
+public handler OnOpen()
+	Say("open")
+	if currently popped up then
+		schedule timer in 0.05 seconds
+	end if
+end handler
+
+public handler OnClose()
+	Say("close")
+end handler
+
+public handler OnGeometryChanged()
+	Say("size" && RectText(my bounds))
+end handler
+
+public handler OnVisibilityChanged(in pVisible as Boolean)
+	Say("visible" && BooleanText(pVisible))
+end handler
+
+public handler OnLayerChanged()
+	Say("layer")
+end handler
+
+public handler OnParentPropertyChanged()
+	Say("parent's property")
+end handler
+
+public handler OnStartEditing()
+	Say("edit" && BooleanText(in edit mode))
+end handler
+
+public handler OnStopEditing()
+	Say("run" && BooleanText(in edit mode))
+end handler
+
+public handler OnTimer()
+	Say("timer")
+	if currently popped up then
+		if mAnswer is "" then
+			close popup
+		else
+			close popup returning mAnswer
+		end if
+	end if
+end handler
+
+public handler OnMouseEnter()
+	Say("enter" && Where())
+end handler
+
+public handler OnMouseLeave()
+	Say("leave")
+end handler
+
+public handler OnMouseMove()
+	Say("move" && Where() & "/" & PointText(the current mouse position))
+end handler
+
+public handler OnMouseDown() returns Boolean
+	Say("down" && (the click button) formatted as string && PointText(the click position) && "times" && (the click count) formatted as string)
+	if mHides then
+		execute script "set the visible of widget" && "\q" & "Parts" & "\q" && "of stack" && "\q" & "Parts" & "\q" && "to false"
+	end if
+	return mGoesOn
+end handler
+
+public handler OnPartClicked(in pWhere as String)
+	Say("is told of a click at" && pWhere && "on" && property "label" of the target)
+end handler
+
+public handler OnMouseUp() returns Boolean
+	Say("up" && PointText(the current click position))
+	return mGoesOn
+end handler
+
+public handler OnMouseCancel() returns Boolean
+	Say("cancel")
+	return mGoesOn
+end handler
+
+public handler OnClick() returns Boolean
+	Say("click")
+	if mLabel is not "outer" then
+		post "PartClicked" with [Where()]
+	end if
+	return mGoesOn
+end handler
+
+public handler OnMouseScroll(in pX as Number, in pY as Number) returns Boolean
+	Say("scroll" && pX formatted as string & "," & pY formatted as string)
+	return mGoesOn
+end handler
+
+end widget
