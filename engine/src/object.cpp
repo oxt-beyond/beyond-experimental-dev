@@ -283,6 +283,13 @@ OXTObject::OXTObject(const OXTObject &oref)
     OXTDeletedObjectsOnObjectCreated(this);
 }
 
+bool OXTObject::hasroomforcopy(void)
+{
+	size_t t_largest = 0;
+	size_t t_size = getsizeofcopy(t_largest);
+	return OXTMemoryHasRoomFor(t_size, t_largest);
+}
+
 OXTObject::~OXTObject()
 {
     OXTAssert(!m_in_id_cache);
@@ -312,7 +319,7 @@ OXTObject::~OXTObject()
 	}
 
 	OXTMemoryDeleteArray(patterns);
-	deletepropsets();
+	deletepropsets(props);
 	OXTValueRelease(tooltip);
     
     // If this object is a parent-script make sure we flush it from the table.
@@ -2571,49 +2578,59 @@ void OXTObject::drawshadow(OXTDC *dc, const OXTRectangle &drect, int2 soffset)
 	dc->fillrect(trect);
 }
 
-static inline void gen_3d_top_points(OXTPoint p_points[6], int32_t p_left, int32_t p_top, int32_t p_right, int32_t p_bottom, uint32_t p_width)
+// OXT-Beyond: a place that a point has no room for is outside of every window, and the
+// point is as far out as one can be. Such a place came back in from the other side: a
+// control that ends more than 32,767 pixels down had no edges at its left and its right.
+static inline OXTPoint make_3d_point(int32_t x, int32_t y)
 {
-	p_points[0].x = p_left;
-	p_points[0].y = p_top;
-	p_points[1].x = p_right;
-	p_points[1].y = p_top;
-	p_points[2].x = p_right;
-	p_points[2].y = p_top + p_width;
-	p_points[3].x = p_left + p_width;
-	p_points[3].y = p_top + p_width;
-	p_points[4].x = p_left + p_width;
-	p_points[4].y = p_bottom;
-	p_points[5].x = p_left;
-	p_points[5].y = p_bottom;
+	return OXTPointMake(OXTClamp(x, INT16_MIN, INT16_MAX), OXTClamp(y, INT16_MIN, INT16_MAX));
 }
 
-static inline void gen_3d_bottom_points(OXTPoint p_points[6], int32_t p_left, int32_t p_top, int32_t p_right, int32_t p_bottom, uint32_t p_width)
+static inline void gen_3d_top_points(OXTPoint p_points[6], int32_t p_left, int32_t p_top, int32_t p_right, int32_t p_bottom, int32_t p_width)
 {
-	p_points[0].x = p_right;
-	p_points[0].y = p_bottom;
-	p_points[1].x = p_left;
-	p_points[1].y = p_bottom;
-	p_points[2].x = p_left + p_width;
-	p_points[2].y = p_bottom - p_width;
-	p_points[3].x = p_right - p_width;
-	p_points[3].y = p_bottom - p_width;
-	p_points[4].x = p_right - p_width;
-	p_points[4].y = p_top + p_width;
-	p_points[5].x = p_right;
-	p_points[5].y = p_top;
+	p_points[0] = make_3d_point(p_left, p_top);
+	p_points[1] = make_3d_point(p_right, p_top);
+	p_points[2] = make_3d_point(p_right, p_top + p_width);
+	p_points[3] = make_3d_point(p_left + p_width, p_top + p_width);
+	p_points[4] = make_3d_point(p_left + p_width, p_bottom);
+	p_points[5] = make_3d_point(p_left, p_bottom);
 }
 
-// IM-2013-09-06: [[ RefactorGraphics ]] Render all emulated theme 3D borders as polygons
+static inline void gen_3d_bottom_points(OXTPoint p_points[6], int32_t p_left, int32_t p_top, int32_t p_right, int32_t p_bottom, int32_t p_width)
+{
+	p_points[0] = make_3d_point(p_right, p_bottom);
+	p_points[1] = make_3d_point(p_left, p_bottom);
+	p_points[2] = make_3d_point(p_left + p_width, p_bottom - p_width);
+	p_points[3] = make_3d_point(p_right - p_width, p_bottom - p_width);
+	p_points[4] = make_3d_point(p_right - p_width, p_top + p_width);
+	p_points[5] = make_3d_point(p_right, p_top);
+}
+
+// What is inside of the borders of a very small control, or beside a label or a scrollbar
+// that is wider than its control, can be less than nothing. A rect has a size of up to 65,535
+// for it, which no border has, and its edges are drawn to the left or up from it.
+static inline int32_t get_3d_size(uint2 p_size)
+{
+	return p_size < 0xC000 ? p_size : int32_t(p_size) - 0x10000;
+}
+
 void OXTObject::draw3d(OXTDC *dc, const OXTRectangle &drect,
                       Etch style, uint2 bwidth)
 {
+	draw3d(dc, OXTRectangle32Make(drect.x, drect.y, get_3d_size(drect.width), get_3d_size(drect.height)), style, bwidth);
+}
+
+// IM-2013-09-06: [[ RefactorGraphics ]] Render all emulated theme 3D borders as polygons
+// (The right edge can be to the left of the left one: see OXTField::draw3dhilite and get_3d_size)
+void OXTObject::draw3d(OXTDC *dc, const OXTRectangle32 &drect,
+                      Etch style, uint2 bwidth)
+{
 	// MW-2013-10-29: [[ Bug 11324 ]] If the border width is zero, then don't render.
-	if (bwidth == 0)
+	if (bwidth == 0 || drect.height == 0 || drect.height == 1)
 		return;
 	
-	bwidth = OXTU_min(bwidth, drect.height >> 1);
-	if (bwidth == 0)
-		return;
+	if (drect.height > 0)
+		bwidth = OXTU_min(bwidth, drect.height >> 1);
 	OXTLineSegment tb[DEFAULT_BORDER * 2];
 	OXTLineSegment bb[DEFAULT_BORDER * 2];
 	OXTLineSegment *t = tb;
@@ -2623,10 +2640,10 @@ void OXTObject::draw3d(OXTDC *dc, const OXTRectangle &drect,
 		t = new (nothrow) OXTLineSegment[bwidth * 2];
 		b = new (nothrow) OXTLineSegment[bwidth * 2];
 	}
-	int2 lx = drect.x;
-	int2 rx = drect.x + drect.width;
-	int2 ty = drect.y;
-	int2 by = drect.y + drect.height;
+	int32_t lx = drect.x;
+	int32_t rx = drect.x + drect.width;
+	int32_t ty = drect.y;
+	int32_t by = drect.y + drect.height;
 	
 	Boolean reversed = style == ETCH_SUNKEN || style == ETCH_SUNKEN_BUTTON;
 	switch (OXTThemeGetLook())
@@ -2995,6 +3012,9 @@ OXTImageBitmap *OXTObject::snapshot(const OXTRectangle *p_clip, const OXTPoint *
 	// MW-2013-03-25: [[ Bug ]] Make sure use appropriate methods to open/close the objects.
 	if (t_opened_control != nil)
 	{
+        // (the owners opened above are closed below, a template's card among them)
+		OXTObject *t_owner;
+		t_owner = getparent();
         // SN-2014-01-30: [[ Bug 11721 ]] Remove the temporary added parent for the parentless object (template)
         if (t_parent_added)
             setparent(nil);
@@ -3003,7 +3023,8 @@ OXTImageBitmap *OXTObject::snapshot(const OXTRectangle *p_clip, const OXTPoint *
 		t_closing_control -> close();
 		while(t_closing_control != t_opened_control)
 		{
-			t_closing_control = t_closing_control -> getparent();
+			t_closing_control = t_owner;
+			t_owner = t_closing_control -> getparent();
 			t_closing_control -> OXTObject::close();
 		}
 	}
@@ -3281,6 +3302,9 @@ static bool compute_objectshape_mask(OXTObject *p_object, const OXTObjectShape& 
 
 	delete t_gfxcontext;
 	OXTGContextRelease(t_context);
+
+	// (Without all of what there is to see, this can be wrong about what touches what)
+	OXTOrTellIfNoMemory(false);
 
 	// IM-2013-08-15: [[ ResIndependence ]] Use bitmap as soft mask instead of extracting sharp mask
 	r_mask . temp_bitmap = t_snapshot;
@@ -3584,6 +3608,10 @@ void OXTObject::takecontrol(OXTControl *p_control)
 bool OXTObject::dropcontrol(OXTControl *p_control)
 {
 	OXTUnreachableReturn(false);
+}
+
+void OXTObject::idchanges(uint4 p_new_id)
+{
 }
 
 void OXTObject::drawsnapshot(OXTDC *dc, const OXTRectangle& p_rect)

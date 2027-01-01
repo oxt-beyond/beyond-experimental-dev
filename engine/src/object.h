@@ -446,6 +446,12 @@ public:
 	// the object can't be deleted, or if a handler of the message has deleted it
 	// already (isdeleted()).
 	virtual Boolean del(bool p_check_flag);
+	// How much memory a copy takes, with all that is in the object: no less than it does. The largest
+	// block of it goes into x_largest, if that is less
+	virtual size_t getsizeofcopy(size_t& x_largest);
+	// Whether that is there. A copy is made in one go, and what makes it has no way to stop halfway.
+	// So whoever makes one of an object that can be large looks at this first
+	bool hasroomforcopy(void);
 	virtual void paste(void);
 	virtual void undo(Ustruct *us);
 	virtual void freeundo(Ustruct *us);
@@ -556,6 +562,10 @@ public:
 	// dropcontrol is false if a handler of what this sends has deleted the control already
 	virtual void takecontrol(OXTControl *p_control);
 	virtual bool dropcontrol(OXTControl *p_control);
+
+	// The object is about to get another id: what others keep for it by the number it has so far is
+	// kept by the new one (the texts that the fields of a stack have for a card).
+	virtual void idchanges(uint4 p_new_id);
 
 	// Draw a card or a control into a picture of its own (snapshot()).
 	virtual void drawsnapshot(OXTDC *dc, const OXTRectangle& p_rect);
@@ -836,6 +846,8 @@ public:
 	}
 	void drawshadow(OXTDC *dc, const OXTRectangle &drect, int2 soffset);
 	void draw3d(OXTDC *dc, const OXTRectangle &drect,
+	            Etch style, uint2 bwidth);
+	void draw3d(OXTDC *dc, const OXTRectangle32 &drect,
 	            Etch style, uint2 bwidth);
 	void drawborder(OXTDC *dc, const OXTRectangle &drect, uint2 bwidth);
 	void positionrel(const OXTRectangle &dptr, Object_pos xpos, Object_pos ypos);
@@ -1406,7 +1418,7 @@ protected:
     
 private:
 	bool clonepropsets(OXTObjectPropertySet*& r_new_props) const;
-	void deletepropsets(void);
+	static void deletepropsets(OXTObjectPropertySet*& x_props);
 
 	// Find the propset with the given name.
 	bool findpropset(OXTNameRef name, bool p_empty_is_default, OXTObjectPropertySet*& r_set);

@@ -315,8 +315,12 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 	
 	for (OXTEffectList *t_effect = *t_effects; t_effect != nil; t_effect = t_effect -> next)
 	{
-		uint32_t t_duration;
-		t_duration = OXTU_max(1, OXTInterfaceRateSettings() . effect_rate / (t_effect -> speed - VE_VERY));
+		// ("very" without "fast" or "slow" after it is no speed. Such an effect takes no time, as
+		// it always did with an ARM processor. Others cannot divide by zero, and the engine stood
+		// still.)
+		uint32_t t_duration = 1;
+		if (t_effect -> speed > VE_VERY)
+			t_duration = OXTU_max(1, OXTInterfaceRateSettings() . effect_rate / (t_effect -> speed - VE_VERY));
 		if (t_effect -> type == VE_DISSOLVE)
 			t_duration *= 2;
 		
@@ -413,8 +417,9 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 		{
 			OXTAudioClip *acptr;
             OXTNewAutoNameRef t_sound;
-            OXTMust(OXTNameCreate(t_effect->sound, &t_sound));
-			if ((acptr = (OXTAudioClip *)getobjname(CT_AUDIO_CLIP, *t_sound)) == NULL)
+			if (!OXTOrTellScript(OXTNameCreate(t_effect->sound, &t_sound)))
+				acptr = NULL;
+			else if ((acptr = (OXTAudioClip *)getobjname(CT_AUDIO_CLIP, *t_sound)) == NULL)
 			{
 				IO_handle stream;
 				if ((stream = OXTS_open(t_effect->sound, kOXTOpenFileModeRead, True, False, 0)) != NULL)

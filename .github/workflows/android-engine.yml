@@ -520,6 +520,7 @@ jobs:
           REPO: SethMorrowSoftware/beyond-experimental
           UPSTREAM: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           # (|| true: with pipefail, a grep that finds no tag would end the step here)
           tag=$(gh release list --repo "$REPO" --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -n 1) || true
           # beyond-experimental: before its first release there is no IDE
@@ -821,6 +822,7 @@ jobs:
           REPO: SethMorrowSoftware/beyond-experimental
           UPSTREAM: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           # (|| true: with pipefail, a grep that finds no tag would end the step here)
           tag=$(gh release list --repo "$REPO" --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -n 1) || true
           # beyond-experimental: before its first release there is no IDE
@@ -992,6 +994,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           base="$RUNNER_TEMP/drawing-base"
           mkdir -p "$base"
           tag=

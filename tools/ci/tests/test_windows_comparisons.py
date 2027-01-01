@@ -83,7 +83,7 @@ class WithTheRelease(unittest.TestCase):
     def test_no_release_is_a_failure(self):
         self.assertIn('if (-not $found) { throw ', self.steps[RELEASE]['run'])
         self.assertNotIn('continue-on-error', self.steps[RELEASE])
-        self.assertIn('if (-not $tag) { throw ', self.steps[DRAWING]['run'])
+        self.assertIn('if (-not $found) { throw ', self.steps[DRAWING]['run'])
 
     def test_every_comparison_runs_with_the_release_first(self):
         for name, command in COMPARED.items():

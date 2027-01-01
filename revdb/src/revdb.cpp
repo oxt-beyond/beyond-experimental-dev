@@ -565,9 +565,9 @@ public:
 	}
 	bool add(const ExternalString& p_value, Bool p_is_binary)
 	{
-		// (an empty one has a buffer, too)
+		// (an empty one has a buffer, too. One of 2 GB or more has a length below 0 here)
 		char *t_copy;
-		t_copy = (char *)malloc((size_t)p_value . length + 1);
+		t_copy = p_value . length >= 0 ? (char *)malloc((size_t)p_value . length + 1) : NULL;
 		if (t_copy == NULL)
 			return false;
 		memcpy(t_copy, p_value . buffer, p_value . length);
@@ -901,11 +901,10 @@ void REVDB_Connect(char *utf8_args[], int nargs, char **retstring, Bool *pass, B
 			if (newconnection != NULL)
 			{
 				// (A driver of an older version has no number for its version, as isLegacy knows)
-				bool t_is_file = nargs >= 2 &&
-					!static_cast<CDBConnection *>(newconnection)->isLegacy() &&
+				bool t_takes_utf8 = !static_cast<CDBConnection *>(newconnection)->isLegacy() &&
 					static_cast<DBConnection2 *>(newconnection)->getVersion() >= 3;
-				if (t_is_file ?
-					static_cast<DBConnection3 *>(newconnection)->connectToFile(utf8_args[1], &args[1], nargs - 1) :
+				if (t_takes_utf8 ?
+					static_cast<DBConnection3 *>(newconnection)->connectUTF8(&utf8_args[1], &args[1], nargs - 1) :
 					newconnection->connect(&args[1],nargs-1))
 				{
 					connectionlist.add(newconnection);
@@ -1923,7 +1922,7 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 
 		if (t_cursor == NULL)
 		{
-			if (strcmp(t_connection -> getErrorMessage(), DBNoMemory) == 0)
+			if (strcmp(t_connection -> getErrorMessage(kDBErrorStaysUnread), DBNoMemory) == 0)
 			{
 				GiveResult(NULL, p_return_string, p_error);
 				return;

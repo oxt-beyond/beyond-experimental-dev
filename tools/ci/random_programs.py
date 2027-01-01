@@ -37,10 +37,16 @@ CONTRIBUTING.md):
 
   python3 tools/ci/random_programs.py NEW/standalone-community --against OLD/standalone-community --programs 5000
 
-There are programs of two kinds. "language" (random_language.py) changes the
+There are programs of five kinds. "language" (random_language.py) changes the
 values of variables with all that the language has for it. "behaviors"
 (random_behaviors.py) changes objects and their behaviors in the middle of
-their handlers.
+their handlers. "files" (random_files.py) opens, reads, writes, renames and
+deletes a few files and folders in every order, each program in a folder of
+its own. "pictures" (random_pictures.py) gives images damaged pictures, turns
+and crops these, writes them in other formats, and shows them in fields,
+buttons and graphics. "objects" (random_objects.py) changes groups, fields,
+pictures, menus and windows. An engine has no windows here, but with --xvfb
+(on Linux) it has a screen of its own for them.
 
 Each finding is written to --out as the shortest program that still shows
 it, with what the engines gave, and the run exits 1. To run one program
@@ -51,21 +57,28 @@ again and see what it gives:
 
 import argparse
 import concurrent.futures
+import contextlib
 import itertools
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 
 import random_behaviors
+import random_files
 import random_language
+import random_objects
+import random_pictures
+import run_engine_tests
 
 CI = os.path.dirname(os.path.abspath(__file__))
 
-KINDS = {'language': random_language, 'behaviors': random_behaviors}
+KINDS = {'language': random_language, 'behaviors': random_behaviors, 'files': random_files,
+         'pictures': random_pictures, 'objects': random_objects}
 
 # What an engine with address checks needs (.github/workflows/asan.yml says why), and
 # two for this: the checks report a signal themselves, before the engine's own handler
@@ -123,21 +136,23 @@ def run(engine, kind, programs, args):
             with open(path, 'w', encoding='utf-8', newline='\n') as f:
                 f.write('\n' + ''.join('@@@ %s %s\n%s\n' % (name, how, kind.text_of(how, lines))
                                        for name, how, lines in todo))
-            try:
-                result = subprocess.run([engine, '-ui', os.path.join(CI, kind.RUNNER)], stdin=subprocess.DEVNULL,
-                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder,
-                                        env=dict(environment, RANDOM_PROGRAMS=path), timeout=args.timeout)
-                output, said, status = result.stdout, result.stderr, result.returncode
-            except subprocess.TimeoutExpired as e:
-                output, said = e.stdout or b'', e.stderr or b''
+            with run_engine_tests.Screen() if args.xvfb else contextlib.nullcontext() as screen:
+                own = {'RANDOM_PROGRAMS': path}
+                if screen:
+                    own['DISPLAY'] = screen
+                try:
+                    result = subprocess.run([engine] + ([] if screen else ['-ui']) + [os.path.join(CI, kind.RUNNER)],
+                                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                            cwd=folder, env=dict(environment, **own), timeout=args.timeout)
+                    output, said, status = result.stdout, result.stderr, result.returncode
+                except subprocess.TimeoutExpired as e:
+                    output, said = e.stdout or b'', e.stderr or b''
             at = ''
             if os.path.exists(path + '.at'):
                 with open(path + '.at', encoding='utf-8') as f:
                     at = f.read()
         finally:
-            for name in os.listdir(folder):
-                os.unlink(os.path.join(folder, name))
-            os.rmdir(folder)
+            shutil.rmtree(folder)
         output = output.decode('utf-8', 'backslashreplace').replace('\r\n', '\n')
         # (The folder has another name each time, and a program can write it: it is in the long id of
         # an object. That is no difference between two engines)
@@ -277,6 +292,8 @@ def parse_args(argv):
     ap.add_argument('--only', metavar='SEED:NUMBER', help='run this program alone, and print what it gives')
     ap.add_argument('--forms', action='store_true', help='tell also whether a text is held as native characters '
                     'or as Unicode, which a script can notice in a few places')
+    ap.add_argument('--xvfb', action='store_true', help='with windows, each start of the engine on a screen of its own '
+                    '(Linux)')
     ap.add_argument('--out', default='random-programs-findings', help='the folder for what is found')
     args = ap.parse_args(argv)
     args.engine = os.path.abspath(args.engine)

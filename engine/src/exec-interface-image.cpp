@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "module-canvas.h"
 #include "interface-settings.h"
 #include "nomemory.h"
+#include "scrollmessages.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -182,6 +183,8 @@ void OXTImage::GetFileName(OXTExecContext& ctxt, OXTStringRef& r_name)
 
 void OXTImage::SetFileName(OXTExecContext& ctxt, OXTStringRef p_name)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -586,6 +589,8 @@ void OXTImage::GetText(OXTExecContext& ctxt, OXTDataRef& r_text)
 
 void OXTImage::SetText(OXTExecContext& ctxt, OXTDataRef p_text)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -733,6 +738,8 @@ void OXTImage::GetImageData(OXTExecContext& ctxt, OXTDataRef& r_data)
 
 void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -757,7 +764,9 @@ void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
                 OXTImageBitmapSet(t_copy, OXTGPixelPackNative(0, 0, 0, 255)); // set to opaque black
 		}
 		
-		if (t_success)
+		// OXT-Beyond: an image without a size has no rows to share the data out to (see
+		//   OXTImageSetMask)
+		if (t_success && t_copy->height != 0)
 		{
 			uint32_t t_stride = OXTMin(t_length / t_copy->height, t_copy->width * 4);
 			uint32_t t_width = t_stride / 4;
@@ -766,12 +775,16 @@ void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
 			uint8_t *t_dst_ptr = (uint8_t*)t_copy->data;
 			for (uindex_t y = 0; y < t_copy->height; y++)
 			{
-                uint32_t *t_src_row = (uint32_t*)t_src_ptr;
                 uint32_t *t_dst_row = (uint32_t*)t_dst_ptr;
 				for (uindex_t x = 0; x < t_width; x++)
 				{
+					// OXT-Beyond: (with data of another size than the image's, a row begins
+					//   anywhere, and not only where an integer may)
+					uint32_t t_pixel;
+					OXTMemoryCopy(&t_pixel, t_src_ptr + x * 4, sizeof(t_pixel));
+
 					uint8_t a, r, g, b;
-                    OXTGPixelUnpack(kOXTGPixelFormatARGB, *t_src_row++, r, g, b, a);
+                    OXTGPixelUnpack(kOXTGPixelFormatARGB, t_pixel, r, g, b, a);
                     
                     // IM-2013-10-25: [[ Bug 11314 ]] Preserve current alpha values when setting the imagedata
                     *t_dst_row = OXTGPixelPackNative(r, g, b, OXTGPixelGetNativeAlpha(*t_dst_row));
@@ -889,6 +902,8 @@ void OXTImage::GetTransparencyData(OXTExecContext &ctxt, bool p_flatten, OXTData
 extern void OXTImageSetMask(OXTImageBitmap *p_bitmap, uint8_t *p_mask_data, uindex_t p_mask_size, bool p_is_alpha);
 void OXTImage::SetTransparencyData(OXTExecContext &ctxt, bool p_flatten, OXTDataRef p_data)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);

@@ -503,8 +503,17 @@ public class SoundModule
             return k_channel_status_stopped;
         }
         
-        private void playerComplete(long p_callback_handle)
+        private void playerComplete(SoundPlayer p_player, long p_callback_handle)
         {
+            // OXT-Beyond: a sound that waits for its turn is over when Android finds that it can't play it.
+            // (The one that played ended with it, and the channel said that it played, without a sound)
+            if (p_player == m_next_player)
+            {
+                m_next_player.release();
+                m_next_player = null;
+                return;
+            }
+
             if (m_current_player != null)
             {
                 doSoundFinishedOnChannel(m_name, m_current_player.getSound(), p_callback_handle);
@@ -553,7 +562,7 @@ public class SoundModule
                 {
                     public void onCompletion(MediaPlayer p_player)
                     {
-                        playerComplete(m_callback_handle);
+                        playerComplete(SoundPlayer.this, m_callback_handle);
                     }
                 });                
                 m_player.setOnInfoListener(new MediaPlayer.OnInfoListener()

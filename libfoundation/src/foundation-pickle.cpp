@@ -971,6 +971,8 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
             *(OXTValueRef *)p_field_ptr = nil;
             break;
             
+        // (An array that there was no memory for has its number of elements all the same. It
+        // has to be 0 afterwards, as whoever has the record can look at it.)
         case kOXTPickleFieldTypeArrayOfByte:
         case kOXTPickleFieldTypeArrayOfUIndex:
             free(*(void **)p_field_ptr);

@@ -28,6 +28,13 @@ class CWebBrowserBase
 public:
 	virtual ~CWebBrowserBase(void) {};
 
+	// OXT-Beyond: while a browser waits for its page, other handlers run, and one
+	// of them can close it. What waits ends then, and the last one that is in the
+	// browser deletes it (BrowserInUse in revbrowser.cpp).
+	virtual void Close(void) {}
+	int m_users = 0;
+	bool m_is_to_be_deleted = false;
+
 	virtual void SetVisible(bool p_visible) = 0;
 	virtual void SetBrowser(const char *p_type) = 0;
 	virtual void SetMessages(bool p_value) = 0;

@@ -82,7 +82,7 @@ class DBConnection_SQLITE : public CDBConnection
 		bool IsBinaryEnabled(void);
 	
 		Bool connect(char **args, int numargs);
-		Bool connectToFile(const char *p_utf8_file, char **args, int numargs);
+		Bool connectUTF8(char **utf8_args, char **args, int numargs);
 
 		void disconnect();
 

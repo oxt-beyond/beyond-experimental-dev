@@ -81,6 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: SethMorrowSoftware/beyond-experimental
         run: |
+          . tools/ci/gh-tries.sh
           echo "Machine: $(uname -m), macOS $(sw_vers -productVersion)"
           for tag in $TAGS; do
             dl="$RUNNER_TEMP/dl-$tag"

@@ -35,17 +35,40 @@ void surface_extract_mask(void *p_pixels, uint4 p_pixel_stride, void *p_mask, ui
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: a buffer for the runs of a picture, which can be p_size bytes at the most. For a
+//   very large picture that is more than fits in 32 bits. Nearly every picture gets smaller, so
+//   such a one is tried with the largest buffer, and given up when that gets full. (What is not
+//   used of it takes no memory)
+static bool rle_new_buffer(uint64_t p_size, uint4& r_size, uint1*& r_buffer)
+{
+	r_size = uint4(OXTMin(p_size, uint64_t(UINT32_MAX)));
+	return OXTMemoryAllocate(r_size, r_buffer);
+}
+
+static inline bool rle_buffer_is_full(uint4 p_size, uint4 p_used, uint4 p_longest_run)
+{
+	return p_size == UINT32_MAX && p_size - p_used < p_longest_run;
+}
+
 bool rle_true_encode(const uint4 *sptr, uint4 ssize, uint1 *&dptr, uint4 &dsize)
 {
-	uint4 osize = ssize + (ssize / 127);
-	uint1 *destptr = nil;
-	if (!OXTMemoryNewArray(osize, destptr))
+	// (At most a byte for every 127 pixels, and for two runs more than it takes for them all)
+	static const uint4 kLongestRun = 1 + 127 * sizeof(uint4);
+	uint4 osize;
+	uint1 *destptr;
+	if (!rle_new_buffer(uint64_t(ssize) + ssize / 127 + 2, osize, destptr))
 		return false;
 	const uint4 *eptr = sptr + ssize / sizeof(uint4);
 	dsize = 0;
 	uint2 run;
 	do
 	{
+		if (rle_buffer_is_full(osize, dsize, kLongestRun))
+		{
+			OXTMemoryDeallocate(destptr);
+			return OXTErrorThrowOutOfMemory();
+		}
+
 		run = 1;
 		if (sptr < (eptr - 1) && *sptr == *(sptr + 1))
 		{
@@ -84,7 +107,7 @@ bool rle_true_encode(const uint4 *sptr, uint4 ssize, uint1 *&dptr, uint4 &dsize)
 
 	if (!OXTMemoryReallocate(destptr, dsize, dptr))
 	{
-		OXTMemoryDeleteArray(destptr);
+		OXTMemoryDeallocate(destptr);
 		return false;
 	}
 
@@ -99,9 +122,10 @@ bool rle_true_encode(const uint4 *sptr, uint4 ssize, uint1 *&dptr, uint4 &dsize)
 // zeroed, so the last one is never read from past its end.
 bool rle_run_encode(const uint1 *sptr, uint4 ssize, uint1 *&dptr, uint4 &dsize)
 {
-	uint4 osize = ssize + (ssize >> 1);
-	uint1 *destptr = nil;
-	if (!OXTMemoryNewArray(osize, destptr))
+	static const uint4 kLongestRun = 1 + 127;
+	uint4 osize;
+	uint1 *destptr;
+	if (!rle_new_buffer(uint64_t(ssize) + (ssize >> 1), osize, destptr))
 		return false;
 
 	const uint1 *eptr = sptr + ssize;
@@ -109,6 +133,12 @@ bool rle_run_encode(const uint1 *sptr, uint4 ssize, uint1 *&dptr, uint4 &dsize)
 	uint2 run;
 	do
 	{
+		if (rle_buffer_is_full(osize, dsize, kLongestRun))
+		{
+			OXTMemoryDeallocate(destptr);
+			return OXTErrorThrowOutOfMemory();
+		}
+
 		run = 1;
 		if (*sptr == *(sptr + 1))
 		{
@@ -132,7 +162,7 @@ bool rle_run_encode(const uint1 *sptr, uint4 ssize, uint1 *&dptr, uint4 &dsize)
 
 	if (!OXTMemoryReallocate(destptr, dsize, dptr))
 	{
-		OXTMemoryDeleteArray(destptr);
+		OXTMemoryDeallocate(destptr);
 		return false;
 	}
 
@@ -166,6 +196,8 @@ bool rle_plane_encode(const uint8_t *sptr, uindex_t p_stride, uindex_t p_height,
 
 //////////
 
+// OXT-Beyond: where the data of a picture ends too early there is nothing in the rest of it.
+//   (What the memory for it had been used for before was seen there)
 bool rle_true_decode(const uint8_t *sptr, uindex_t ssize, uint32_t *dptr, uindex_t dsize)
 {
 	const uint1 *eptr = sptr + ssize;
@@ -201,9 +233,11 @@ bool rle_true_decode(const uint8_t *sptr, uindex_t ssize, uint32_t *dptr, uindex
 		sptr += t_consumed;
 	}
 
+	OXTMemoryClear(dptr, dsize);
 	return true;
 }
 
+// OXT-Beyond: (the same here)
 bool rle_run_decode(const uint8_t *sptr, uindex_t ssize, uint8_t *dptr, uindex_t dsize)
 {
 	const uint1 *eptr = sptr + ssize;
@@ -226,7 +260,8 @@ bool rle_run_decode(const uint8_t *sptr, uindex_t ssize, uint8_t *dptr, uindex_t
 		dsize -= count;
 	}
 
-	return true; //dsize == 0;
+	OXTMemoryClear(dptr, dsize);
+	return true;
 }
 
 bool rle_plane_decode(uint1 *sptr, uint4 ssize, uindex_t p_stride, uindex_t p_height, uint8_t *p_dptr, uindex_t p_dsize)
@@ -652,6 +687,9 @@ bool OXTImageDecompressRLE(OXTImageCompressedBitmap *p_compressed, OXTImageBitma
 			uint8_t *t_plane = nil;
 			uindex_t t_stride = (((p_compressed->width + 7) / 8) + 3) & ~0x3;
 			uindex_t t_plane_size = t_stride * p_compressed->height;
+
+			// (A point can be in none of the planes, as the data of one can end too early)
+			OXTImageBitmapClear(t_bitmap);
 
 			t_success = OXTMemoryAllocate(t_plane_size, t_plane);
 			for (uindex_t i = 0; t_success && i < p_compressed->color_count; i++)

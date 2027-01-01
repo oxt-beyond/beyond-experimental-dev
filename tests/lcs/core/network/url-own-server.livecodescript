@@ -35,6 +35,8 @@ local sPort, sRequests, sOldTimeout
 
 on TestSetup
    local tLibUrl
+   -- a "get url" of the server engine sends no messages while it waits
+   TestSkipIf "environment", "server"
    if not TestIsInStandalone() then
       put TestGetEngineRepositoryPath() & "/ide-support/revliburl.livecodescript" into tLibUrl
       send "extensionInitialize" to stack tLibUrl

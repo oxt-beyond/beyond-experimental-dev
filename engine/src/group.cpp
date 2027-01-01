@@ -62,6 +62,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "context.h"
 #include "exec.h"
+#include "nomemory.h"
 
 
 uint2 OXTGroup::labeloffset = 6;
@@ -987,14 +988,19 @@ Boolean OXTGroup::doubledown(uint2 which)
 	// (A handler of what this sends may delete the group)
 	OXTObjectKeeper t_keeper(this);
 	mgrabbed = True;
+	// (As in mdown: a handler that hides or deletes what was clicked resets 'mgrabbed', and the
+	// card must not get the message once more then)
+	bool t_handled = false;
 	state |= CS_MFOCUSED;
 	if (!mfocused.IsValid() || !OXTKeptControl(mfocused)->doubledown(which))
 	{
 		mgrabbed = False;
 		state &= ~CS_MFOCUSED;
 	}
+	else
+		t_handled = true;
 
-	return mgrabbed;
+	return t_handled;
 }
 
 // MW-2010-10-15: [[ Bug 9055 ]] Restructured to mimic mup behavior in pointer tool mode.
@@ -1038,8 +1044,8 @@ void OXTGroup::applyrect(const OXTRectangle &nrect)
 		{
 			if (flags & F_HSCROLLBAR || flags & F_VSCROLLBAR)
 			{
-				scrollx += rect.x - nrect.x;
-				scrolly += rect.y - nrect.y;
+				scrollx = OXTU_wrapped_sum(scrollx, rect.x - nrect.x);
+				scrolly = OXTU_wrapped_sum(scrolly, rect.y - nrect.y);
 			}
 			rect = nrect;
 			setsbrects();
@@ -1051,8 +1057,8 @@ void OXTGroup::applyrect(const OXTRectangle &nrect)
 			opened = 0;  // suppress all updates and messages
 			int4 oldx = scrollx;
 			int4 oldy = scrolly;
-			hscroll(-scrollx, False);
-			vscroll(-scrolly, False);
+			hscroll(OXTU_wrapped_difference(0, scrollx), False);
+			vscroll(OXTU_wrapped_difference(0, scrolly), False);
 			int2 dx = rect.x - nrect.x;
 			int2 dy = rect.y - nrect.y;
 			
@@ -1236,6 +1242,38 @@ OXTControl *OXTGroup::clone(Boolean attach, Object_pos p, bool invisible)
 	return doclone(attach, p, false, invisible);
 }
 
+size_t OXTGroup::getsizeofcopy(size_t& x_largest)
+{
+	size_t t_size = OXTControl::getsizeofcopy(x_largest);
+	if (controls != NULL)
+	{
+		OXTControl *t_control = controls;
+		do
+		{
+			t_size += t_control -> getsizeofcopy(x_largest);
+			t_control = t_control -> next();
+		}
+		while (t_control != controls);
+	}
+	return t_size;
+}
+
+size_t OXTGroup::getsizeofcarddata(uint4 p_card_id, size_t& x_largest)
+{
+	size_t t_size = OXTControl::getsizeofcarddata(p_card_id, x_largest);
+	if (controls != NULL)
+	{
+		OXTControl *t_control = controls;
+		do
+		{
+			t_size += t_control -> getsizeofcarddata(p_card_id, x_largest);
+			t_control = t_control -> next();
+		}
+		while (t_control != controls);
+	}
+	return t_size;
+}
+
 OXTControl *OXTGroup::doclone(Boolean attach, Object_pos p, bool p_copy_ids, bool invisible)
 {
 	OXTGroup *newgroup;
@@ -1279,6 +1317,21 @@ void OXTGroup::ensureids(void)
 		t_control = t_control -> next();
 	}
 	while(t_control != controls);
+}
+
+uint4 OXTGroup::highestid()
+{
+	uint4 t_highest = 0;
+	if (controls == NULL)
+		return t_highest;
+	OXTControl *t_control = controls;
+	do
+	{
+		t_highest = OXTMax(t_highest, OXTMax(t_control->getid(), t_control->highestid()));
+		t_control = t_control->next();
+	}
+	while (t_control != controls);
+	return t_highest;
 }
 
 OXTControl *OXTGroup::findnum(Chunk_term type, uint2 &num)
@@ -1502,7 +1555,7 @@ void OXTGroup::resetfontindex(OXTStack *oldstack)
 Exec_stat OXTGroup::hscroll(int4 offset, Boolean doredraw)
 {
 	int4 oldx = scrollx;
-	scrollx += offset;
+	scrollx = OXTU_wrapped_sum(scrollx, offset);
 	
 	// MW-2010-12-10: [[ Out-of-bound Scroll ]] Only bound the scroll values if the
 	//   relevant scrollbar is showing or unboundedHScroll is false.
@@ -1514,14 +1567,14 @@ Exec_stat OXTGroup::hscroll(int4 offset, Boolean doredraw)
 		else if (scrollx > minrect.width - grect.width)
 			scrollx = minrect.width - grect.width;
 	}
-	offset = scrollx - oldx;
+	offset = OXTU_wrapped_difference(scrollx, oldx);
 	if (offset == 0 || controls == NULL)
 		return ES_NORMAL;
 	OXTControl *cptr = controls;
 	do
 	{
 		OXTRectangle crect = cptr->getrect();
-		crect.x -= offset;
+		crect.x = OXTU_wrapped_difference(crect.x, offset);
 		if (opened)
 			cptr->dirtyhandles();
 		cptr->setrect(crect);
@@ -1530,7 +1583,7 @@ Exec_stat OXTGroup::hscroll(int4 offset, Boolean doredraw)
 		cptr = cptr->next();
 	}
 	while (cptr != controls);
-	minrect.x -= offset;
+	minrect.x = OXTU_wrapped_difference(minrect.x, offset);
 	if (opened && doredraw)
 	{
 		// MW-2011-09-07: [[ Layers ]] Notify that the layer has scrolled.
@@ -1544,7 +1597,7 @@ Exec_stat OXTGroup::hscroll(int4 offset, Boolean doredraw)
 Exec_stat OXTGroup::vscroll(int4 offset, Boolean doredraw)
 {
 	int4 oldy = scrolly;
-	scrolly += offset;
+	scrolly = OXTU_wrapped_sum(scrolly, offset);
 	
 	// MW-2010-12-10: [[ Out-of-bound Scroll ]] Only bound the scroll values if the
 	//   relevant scrollbar is showing or unboundedVScroll is false.
@@ -1556,14 +1609,14 @@ Exec_stat OXTGroup::vscroll(int4 offset, Boolean doredraw)
 		else if (scrolly > minrect.height - grect.height)
 			scrolly = minrect.height - grect.height;
 	}
-	offset = scrolly - oldy;
+	offset = OXTU_wrapped_difference(scrolly, oldy);
 	if (offset == 0 || controls == NULL)
 		return ES_NORMAL;
 	OXTControl *cptr = controls;
 	do
 	{
 		OXTRectangle crect = cptr->getrect();
-		crect.y -= offset;
+		crect.y = OXTU_wrapped_difference(crect.y, offset);
 		if (opened)
 			cptr->dirtyhandles();
 		cptr->setrect(crect);
@@ -1572,7 +1625,7 @@ Exec_stat OXTGroup::vscroll(int4 offset, Boolean doredraw)
 		cptr = cptr->next();
 	}
 	while (cptr != controls);
-	minrect.y -= offset;
+	minrect.y = OXTU_wrapped_difference(minrect.y, offset);
 	if (opened && doredraw)
 	{
 		// MW-2011-09-07: [[ Layers ]] Notify that the layer has scrolled.
@@ -1594,12 +1647,12 @@ void OXTGroup::readscrollbars()
 	if (flags & F_HSCROLLBAR)
 	{
 		hscrollbar->getthumb(pos);
-		hscroll(OXTRealToInteger<int4>(pos) - scrollx, True);
+		hscroll(OXTU_wrapped_difference(OXTRealToInteger<int4>(pos), scrollx), True);
 	}
 	if (flags & F_VSCROLLBAR)
 	{
 		vscrollbar->getthumb(pos);
-		vscroll(OXTRealToInteger<int4>(pos) - scrolly, True);
+		vscroll(OXTU_wrapped_difference(OXTRealToInteger<int4>(pos), scrolly), True);
 	}
 }
 
@@ -1739,11 +1792,12 @@ OXTControl *OXTGroup::getchild(Chunk_term etype, OXTStringRef p_expression, Chun
 		}
 		else
 		{
+			OXTNewAutoNameRef t_name;
+			if (!OXTOrTellScript(OXTNameCreate(p_expression, &t_name)))
+				return NULL;
 			do
 			{
 				OXTControl *foundobj;
-				OXTNewAutoNameRef t_name;
-				OXTMust(OXTNameCreate(p_expression, &t_name));
 				if ((foundobj = cptr->findname(otype, *t_name)) != NULL)
 					return foundobj;
 				cptr = cptr->next();

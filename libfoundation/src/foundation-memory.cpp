@@ -30,6 +30,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #   include <Windows.h>
 #elif defined(__ANDROID__)
 #   include <android/log.h>
+#elif defined(__GLIBC__)
+#   include <malloc.h>
 #endif
 
 // What a program of ours does when there is no memory left is written down in
@@ -66,18 +68,118 @@ static const size_t kReserveSize = 1024 * 1024;
 static const size_t kReserveSize = 4 * 1024 * 1024;
 #endif
 
-static std::atomic<void *> s_reserve(nullptr);
+// It is one block, or several of which each has the place of the one before it. After a failure there
+// is often enough for a reserve again, but not in one piece: it is between what is in use.
+static std::atomic<void **> s_reserve(nullptr);
 
 std::atomic<bool> __OXTMemoryHasFailed(false);
+
+static void give_back_pieces(void **p_pieces)
+{
+	while (p_pieces != nullptr)
+	{
+		void **t_before = (void **)*p_pieces;
+		free(p_pieces);
+		p_pieces = t_before;
+	}
+}
 
 // Whether there was something to give up. (Any thread can be the one that does it.)
 static bool give_up_reserve(void)
 {
-	void *t_reserve = s_reserve.exchange(nullptr);
+	void **t_reserve = s_reserve.exchange(nullptr);
 	if (t_reserve == nullptr)
 		return false;
 	__OXTMemoryHasFailed = true;
-	free(t_reserve);
+	give_back_pieces(t_reserve);
+	return true;
+}
+
+// Whether a block of this size is to be had now. (A compiler leaves out a malloc that only a free
+// comes after, and takes it that it worked, unless something else can look at the block)
+static bool is_to_be_had(size_t p_size)
+{
+	void *volatile t_block = malloc(p_size);
+	void *t_had = t_block;
+	free(t_had);
+	return t_had != nullptr;
+}
+
+// Whether it is worth to ask once more for a block that there was no memory for.
+//
+// The malloc of glibc looks at 10,000 of the blocks that were freed before a request at most, and
+// puts those where the next one finds them. So when many thousand small ones were freed together,
+// those of a long text, it can say that there is no memory for a larger one while most of it is
+// free. Each request gets further. This makes as many as it takes to get to the end, for what
+// nobody can have
+//
+// To count the blocks takes time for each of them, and something that gets larger bit by bit can
+// ask for too much each time. So when this was of no use it is done again after some more
+// failures, or when all was well in between.
+static std::atomic<int32_t> s_failures_to_ignore(0);
+
+static bool look_at_all_freed_blocks(void)
+{
+#if defined(__GLIBC__)
+	if (s_failures_to_ignore.fetch_sub(1, std::memory_order_relaxed) > 0)
+		return false;
+
+	static const size_t kBlocksForARequest = 10000;
+#   if __GLIBC_PREREQ(2, 33)
+	size_t t_blocks = mallinfo2() . ordblks;
+#   else
+	size_t t_blocks = size_t(mallinfo() . ordblks);
+#   endif
+	s_failures_to_ignore = int32_t(OXTMin(t_blocks / 64, size_t(INT32_MAX)));
+	for (size_t i = 0; i < t_blocks / kBlocksForARequest; i++)
+		is_to_be_had(SIZE_MAX / 4);
+	return t_blocks >= kBlocksForARequest;
+#else
+	return false;
+#endif
+}
+
+// The same request once more, if it is worth it
+static void *reallocate_after_look(void *p_block, size_t p_size)
+{
+	if (!look_at_all_freed_blocks())
+		return nullptr;
+	void *t_block = realloc(p_block, p_size);
+	if (t_block != nullptr)
+		s_failures_to_ignore = 0;
+	return t_block;
+}
+
+// So much memory in blocks that are just small ones, or nil if there is not so much. The first one
+// can be larger.
+static void **take_pieces(size_t p_size, size_t p_first_piece = kOXTMemorySmallBlock)
+{
+	void **t_pieces = nullptr;
+	size_t t_piece_size = p_first_piece;
+	for (size_t t_size = 0; t_size < p_size; t_piece_size = kOXTMemorySmallBlock)
+	{
+		void **t_piece = (void **)malloc(t_piece_size);
+		if (t_piece == nullptr)
+			t_piece = (void **)reallocate_after_look(nullptr, t_piece_size);
+		if (t_piece == nullptr)
+		{
+			give_back_pieces(t_pieces);
+			return nullptr;
+		}
+		*t_piece = t_pieces;
+		t_pieces = t_piece;
+		t_size += t_piece_size;
+	}
+	return t_pieces;
+}
+
+// Whether that is to be had now
+static bool are_pieces_to_be_had(size_t p_size, size_t p_first_piece = kOXTMemorySmallBlock)
+{
+	void **t_pieces = take_pieces(p_size, p_first_piece);
+	if (t_pieces == nullptr)
+		return OXTErrorThrowOutOfMemory();
+	give_back_pieces(t_pieces);
 	return true;
 }
 
@@ -85,6 +187,10 @@ static bool give_up_reserve(void)
 // it from the reserve. As realloc, it leaves the old block alone when there is still none.
 static void *reallocate_from_reserve(void *p_block, size_t p_size)
 {
+	void *t_found = reallocate_after_look(p_block, p_size);
+	if (t_found != nullptr)
+		return t_found;
+
 	if (p_size > kOXTMemorySmallBlock)
 		return nullptr;
 
@@ -106,16 +212,17 @@ static void *reallocate_from_reserve(void *p_block, size_t p_size)
 // there is a handler
 static void no_memory_for_new(void)
 {
+	// (There can be enough without the reserve. But whether this was for the same block the last
+	// time isn't known here, and with the reserve it goes on for sure.)
+	look_at_all_freed_blocks();
 	if (give_up_reserve())
 		return;
 
 	// This doesn't know for how much there is no memory. Much of what is made with "new" is
 	// small and nobody looks whether it is there. If not even a small block is to be had, it ends
 	// here. If one is, a large one was asked for, and who did looks for nil.
-	void *t_small = malloc(kOXTMemorySmallBlock);
-	if (t_small == nullptr)
+	if (!is_to_be_had(kOXTMemorySmallBlock))
 		OXTMemoryNoneLeft();
-	free(t_small);
 	OXTErrorThrowOutOfMemory();
 	std::set_new_handler(nullptr);
 }
@@ -127,17 +234,37 @@ bool OXTMemoryRecover(void)
 
 	if (s_reserve.load() == nullptr)
 	{
-		void *t_reserve = malloc(kReserveSize);
+		void **t_reserve = take_pieces(kReserveSize, kReserveSize);
+		if (t_reserve == nullptr)
+			t_reserve = take_pieces(kReserveSize);
 		if (t_reserve == nullptr)
 		{
 			__OXTMemoryHasFailed = true;
 			return false;
 		}
-		free(s_reserve.exchange(t_reserve));
+		give_back_pieces(s_reserve.exchange(t_reserve));
 	}
 
+	s_failures_to_ignore = 0;
 	std::set_new_handler(no_memory_for_new);
 	return true;
+}
+
+OXT_DLLEXPORT_DEF
+bool __OXTMemoryHasRoom(void)
+{
+	// (When only a large block could not be had, the reserve is still there)
+	return s_reserve.load() != nullptr || are_pieces_to_be_had(kReserveSize / 4);
+}
+
+OXT_DLLEXPORT_DEF
+bool OXTMemoryHasRoomFor(size_t p_size, size_t p_largest)
+{
+	// (So few have the reserve)
+	if (p_size <= kOXTMemorySmallBlock)
+		return OXTMemoryHasRoom();
+
+	return are_pieces_to_be_had(p_size, OXTMax(kOXTMemorySmallBlock, p_largest));
 }
 
 OXT_DLLEXPORT_DEF
@@ -165,7 +292,7 @@ bool __OXTMemoryInitialize(void)
 void __OXTMemoryFinalize(void)
 {
 	std::set_new_handler(nullptr);
-	free(s_reserve.exchange(nullptr));
+	give_back_pieces(s_reserve.exchange(nullptr));
 	__OXTMemoryHasFailed = false;
 }
 
@@ -340,26 +467,33 @@ bool OXTMemoryExtendArray(uindex_t p_new_count, size_t p_size, void*& x_array, u
 	// (An array of no elements is one too, and has a pointer.)
 	if (x_array == nil || p_new_count > x_room)
 	{
-		uindex_t t_room;
-		t_room = p_new_count;
-		if (p_new_count > x_count && p_new_count - x_count < x_count / 2 &&
-			x_count / 2 <= UINDEX_MAX - x_count &&
-			x_count + x_count / 2 <= SIZE_MAX / p_size)
-			t_room = x_count + x_count / 2;
+		// Room for half as many more. Where there is no memory for that it is less: who adds one
+		// element at a time would ask for too much with each of them otherwise.
+		void *t_array = nil;
+		uindex_t t_more = p_new_count > x_count ? x_count / 2 : 0;
+		for (; t_more > p_new_count - x_count; t_more /= 8)
+		{
+			if (t_more <= UINDEX_MAX - x_count && x_count + t_more <= SIZE_MAX / p_size)
+				t_array = realloc(x_array, (x_count + t_more) * p_size);
+			if (t_array != nil)
+				break;
+		}
 
-		uindex_t t_count;
-		t_count = x_count;
-		if (!OXTMemoryResizeArray(t_room, p_size, x_array, t_count))
+		if (t_array != nil)
+		{
+			OXTMemoryClear(static_cast<char *>(t_array) + x_count * p_size, t_more * p_size);
+			x_array = t_array;
+			x_room = x_count + t_more;
+		}
+		else
 		{
 			// What was asked for can still fit.
-			if (t_room == p_new_count)
+			uindex_t t_count;
+			t_count = x_count;
+			if (!OXTMemoryResizeArray(p_new_count, p_size, x_array, t_count))
 				return false;
-			OXTErrorReset();
-			t_room = p_new_count;
-			if (!OXTMemoryResizeArray(t_room, p_size, x_array, t_count))
-				return false;
+			x_room = p_new_count;
 		}
-		x_room = t_room;
 	}
 	x_count = p_new_count;
 	return true;

@@ -86,6 +86,9 @@ IO_stat OXTCard::load(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_PTR)
 		{
+			// (The file says how many there are)
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 			OXTAutoPointer<OXTObjptr> t_new_ptr = new (nothrow) OXTObjptr;
 			if ((stat = t_new_ptr->load(stream)) != IO_NORMAL)
 				return checkloadstat(stat);
@@ -115,6 +118,8 @@ IO_stat OXTCard::loadobjects(IO_handle stream, uint32_t version)
 			uint1 t_object_type;
 			if ((stat = IO_read_uint1(&t_object_type, stream)) != IO_NORMAL)
 				return checkloadstat(stat);
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
 
 			OXTAutoPointer<OXTControl> t_control;
 			switch(t_object_type)
@@ -205,8 +210,11 @@ IO_stat OXTCard::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t
 		OXTObjptr *tptr = objptrs;
 		do
 		{
-			if ((stat = tptr->save(stream, p_part)) != IO_NORMAL)
-				return stat;
+			// (A card has a place for a group that was ungrouped on another card. What is
+			// on a card that is copied comes after it, so that goes without this place)
+			if (p_part == 0 || tptr->getref() != NULL)
+				if ((stat = tptr->save(stream, p_part)) != IO_NORMAL)
+					return stat;
 			tptr = tptr->next();
 		}
 		while (tptr != objptrs);
@@ -224,7 +232,10 @@ IO_stat OXTCard::saveobjects(IO_handle p_stream, uint4 p_part, uint32_t p_versio
 		t_objptr = objptrs;
 		do
 		{
-			if ((t_stat = t_objptr -> getref() -> save(p_stream, p_part, false, p_version)) != IO_NORMAL)
+			OXTControl *t_control;
+			t_control = t_objptr -> getref();
+			if (t_control != NULL &&
+			    (t_stat = t_control -> save(p_stream, p_part, false, p_version)) != IO_NORMAL)
 				return t_stat;
 			t_objptr = t_objptr -> next();
 		}

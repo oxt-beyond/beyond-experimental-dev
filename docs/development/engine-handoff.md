@@ -36,7 +36,7 @@ numbers are those of 1 January 2027.
 | A stack's window, written into the stack itself | None (there were 161 functions, 62 of them empty) | Done: `OXTStackWindow`, with a class for each system |
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |
 | Calls whose failure is not looked at (`UNCHECKED`) | None in the engine, its libraries and its externals (there were 1,829 in the engine alone) | Done, `unchecked_calls.py` stops a new one |
-| Memory released by hand | About 2,100 places | Only in classes whose job it is |
+| Memory released by hand | About 1,770 places | Only in classes whose job it is |
 | Functions longer than 400 lines | None (there were 18, the longest 878) | Done, `test_function_lengths.py` holds it |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
 | Lines that the tests run | 87% (there were 73% on 28 December) | Done: 85% was the goal |
@@ -90,8 +90,9 @@ for GTK 3 as Linux's default (stage 4).
   and calls that the systems and libraries call old. Where a number can fail to fit, that is
   repaired; the rest says that it converts.
 * **The lists of accepted warnings are empty** on every system, and a new warning stops a
-  build. What to do about one is at the top of `tools/ci/compiler_warnings.py`. (Java has its
-  own compiler, which still marks five calls of `new Integer()` and `new Long()` as old.)
+  build. What to do about one is at the top of `tools/ci/compiler_warnings.py`. Java has its
+  own compiler: what it marks as old, and why each of these stays, is in `OUTDATED` of
+  `tools/ci/android_java.py`.
 * **The fault finder** is Clang's static analyzer. A job of "Build (Linux)" runs it over
   every file of ours. Everything that it found was read. About 30 were faults, others were ways
   that need a computer without memory, which stage 3 has ended, and where something else in the
@@ -159,8 +160,9 @@ for GTK 3 as Linux's default (stage 4).
   * `exchangedata`, which swaps what is in two files on HFS+, where each stays the file it is;
   * the Folder Manager, for the folder codes that `dskmacfiles.cpp` doesn't know;
   * the Process Manager's names of programs (`send ... to program`), which nothing else
-    gives, and its call that brings the engine to the front after it was a background
-    program;
+    gives, and its call that brings the engine to the front: with all of its windows, and
+    also before it has any, or after it was a background program. Each of the newer ones
+    lacks one of these;
   * `AuthorizationExecuteWithPrivileges` (`open elevated process`);
   * `dragImage`, as the newer call doesn't wait for the end of a drag;
   * `NSDisableScreenUpdates`, which keeps all windows still while the run loop runs;
@@ -242,7 +244,8 @@ A new statement of that kind needs one too.
 
 The arrow keys, by chars and by words, now follow the text as it is seen, through Hebrew and
 Arabic, cells and lines (`fmovefocus_visual` and `MoveAsSeen` in `paragraf.cpp`). Where two
-places in the text are seen at one point, a key keeps the one that it went to (`keepfocus`).
+places in the text are seen at one point, a key keeps the one that it went to (`keepfocus`),
+and the next press goes on to another point.
 Two things were looked at and stay: a stack can't be deleted while one of its groups is edited
 and says so with an error, and a scrollbar's thumb that is let go outside of it says `mouseUp`.
 To the keys by words, the word that the insertion point is in, or at, is the next one and the
@@ -250,10 +253,13 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 (`GoesToEndOfSelection`). The press of a scrollbar ends with the button whatever a handler did
 (`ispressed` in `scrolbar.cpp`), and a key opens a menu wherever the mouse is (`openmenu`).
 
-Places down a paragraph have 32 bits, and so have the keys' (`OXTParagraphCursorRect` in
-`paragraf.h`), so a paragraph can be higher than 32,767 pixels. What is drawn is cropped first
-(`OXTParagraphFillRect`), as a canvas takes rectangles of 16 bits. Places along a line still
-have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 again there.
+Places in the text of a field have 32 bits, down a paragraph and along a line, and so have the
+keys' (`OXTParagraphCursorRect` in `paragraf.h`), so a paragraph can be higher, and a line that
+is not wrapped wider, than 32,767 pixels. `OXTFieldPlaceFromReal` (`field.h`) makes such a place
+from a real number, and keeps it within what can be added up. What is drawn is cropped first
+(`OXTParagraphFillRect`, `OXTParagraphDrawEdge`), as a canvas takes places of 16 bits. A width can
+be less than nothing in between, as that of an empty line with a `firstIndent` below 0 is, so it
+has a sign everywhere. The test `core/field/long-texts` holds this.
 
 ### Beside the stages: faster fields
 
@@ -268,6 +274,12 @@ The rule for all of it: after an edit, a field measures and looks as a fresh cop
 The test `core/field/layout-after-edits` holds it to that with edits by chance, and is the
 first one to run after a change there. A layout that gets faster also has to put each line's
 end where it was: `core/field/words-too-wide` looks at that.
+
+Where a point is not a whole number of the screen's pixels, as at 150%, a field that is drawn
+in part looks as one that is drawn whole, but for shades that nobody sees: the pictures of a
+GTK theme (the frame, the scrollbars) differ by up to 16 of 255 there, and lines by 1. On
+Linux each letter goes to a whole pixel, so `OXTGContextDrawPlatformText` works out where
+a text is in all of the window, however little of it is drawn.
 
 ## What stays as it is, on purpose
 
@@ -287,18 +299,13 @@ end where it was: `core/field/words-too-wide` looks at that.
 
 ## Older faults that are known, and not repaired yet
 
-The tests of what was not tested before found about 60. These are left:
+The tests of what was not tested before found about 60. One is left:
 
 * On Windows, Linux, Android and the web, text of an odd size loses a pixel on its way through
   a field's `rtfText`: 13 pixels are written as 9.5 points, and those are read as 12. Written
   as 10 points they would stay 13 (`pixels_to_half_points` in `fieldrtf.cpp`, rounded up, and
   `core/field/rtf-round-trips` looks at it). But then nearly every `rtfText` has another number
   in it than it always had, and other programs show that text half a point larger.
-* A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
-  rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
-  4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When
-  it was compared or added to before, 2.7 is kept, and then that place is char 2 and no longer
-  char 3. Every repair changes one of these answers, and scripts may rely on it.
 
 ## How a step is done
 

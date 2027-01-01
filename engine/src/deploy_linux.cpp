@@ -802,7 +802,7 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
         t_end_offset = t_project_section->sh_offset + t_project_section->sh_size;
             
         t_end_size = 0;
-        for (size_t i = 0; i < t_header.e_shnum; i++)
+        for (uindex_t i = 0; i < t_header.e_shnum; i++)
         {
             uint32_t t_section_end = t_section_headers[i].sh_offset + t_section_headers[i].sh_size;
             if (t_section_end > t_end_offset + t_end_size)

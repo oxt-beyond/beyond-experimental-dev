@@ -161,6 +161,8 @@ BY_TIME = {
     'core/interface/scrollbar-mouse.livecodescript:TestAButtonHeldDown',
     # (20,000 calls in less than 20 seconds)
     'ext:script-libraries/worker/tests/worker.livecodescript:TestManyCallsAtOnce',
+    # (a question is given up in less than a second and a half)
+    'xtalkassistant/plugin.livecodescript:TestAskingAgainGivesUp',
     # (Stop is pressed after 400 milliseconds)
     'xtalkassistant/plugin.livecodescript:TestStopEndsTheWaitToAskAgain',
     'xtalkassistant/plugin.livecodescript:TestStopInTheLastToolSaysWhy',

@@ -261,6 +261,12 @@ private handler DoThing(in pThing as String)
 		if the touch ids is nothing then
 			put " no ids" after mAnswer
 		end if
+	else if pThing is "whose" then
+		if the target is nothing then
+			put "nobody's" into mAnswer
+		else
+			put property "label" of the target into mAnswer
+		end if
 	else if pThing is "goes on" then
 		set property "goesOn" of mFirst to true
 	else if pThing is "hide at a click" then

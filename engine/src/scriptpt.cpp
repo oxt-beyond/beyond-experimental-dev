@@ -851,6 +851,17 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 	
 	cleartoken();
 
+	// A script can be longer than there is memory for what is made of it. Then the next token is a
+	// mistake, and the one after it the end. (Who is to tell this from a mistake in the script looks at
+	// OXTNoMemoryGetCount.)
+	if (curptr < endptr && !OXTOrTellScript(OXTMemoryHasRoom()))
+	{
+		setcurptr(endptr);
+		token.setstring((const char *)curptr);
+		type = ST_ERR;
+		return PS_ERROR;
+	}
+
 	const unichar_t *startptr = curptr;
 	
 	// MW-2011-06-23: [[ SERVER ]] If we are in tagged mode and not in a tag, we
@@ -927,17 +938,17 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 			}
 
 			// Check for and advance past any newlines
-			if (getcurrent() == 13)
+			// OXT-Beyond: what comes after one is at the position 1 (it was
+			//   at 2)
+			if (getcurrent() == 13 || getcurrent() == 10)
 			{
-				if (getnext() == 10)
+				if (getcurrent() == 13 && getnext() == 10)
 					advance();
 
 				pos = 1, line += 1;
 			}
-			else if (getcurrent() == 10)
-				pos = 1, line += 1;
-			
-			pos += 1;
+			else
+				pos += 1;
 			advance();
 		}
 		
@@ -957,8 +968,13 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 			token.setlength(curptr - tokenptr);
 			
 			// If we aren't looking at the end of the data, then advance by 5 to skip '<?rev'.
+			// OXT-Beyond: and the position with it (below it is a part of
+			//   the token after the tag)
 			if (*curptr != '\0')
+			{
+				pos += t_tag_length;
 				advance(t_tag_length);
+			}
 			
 			// Return our token.
 			return PS_NORMAL;
@@ -977,6 +993,10 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 	{
 		if (stat == PS_ERROR)
 			adderror(PE_PARSE_BADCHAR);
+		// OXT-Beyond: the white space before a "?>" is a part of the line
+		//   that goes on after it
+		if (tagged && stat == PS_EOL)
+			pos += curptr - startptr;
 		token.setstring((const char *)curptr);
 		return stat;
 	}
@@ -1484,10 +1504,8 @@ OXTExpression *OXTScriptPoint::insertbinop(OXTExpression *nfact,
 	return nfact;
 }
 
-bool OXTScriptPoint::istoodeep(void *p_here)
+bool OXTScriptPoint::errortoodeep(void)
 {
-	if (!OXTCallStackIsNearlyFull(p_here))
-		return false;
 	adderror(PE_OUTOFMEMORY);
 	return true;
 }

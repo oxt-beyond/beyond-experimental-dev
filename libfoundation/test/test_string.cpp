@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <algorithm>
 #include <map>
 #include <set>
+#include <string>
 #include <vector>
 
 #if defined(__linux__)
@@ -227,6 +228,40 @@ TEST(string, not_numeric_mark)
     ASSERT_FALSE(OXTStringIsNotNumeric(*t_mutable));
 }
 
+TEST(string, rounded_mark)
+//
+// OXTStringSetIsRounded marks only an immutable string. The mark stays with the
+// string's characters, goes with any change to them, and goes when the string is
+// given a number.
+//
+{
+    OXTAutoStringRef t_string;
+    ASSERT_TRUE(OXTStringCreateWithCString("2.7", &t_string));
+    EXPECT_FALSE(OXTStringIsRounded(*t_string));
+    ASSERT_TRUE(OXTStringSetNumericValue(*t_string, 2.7));
+    ASSERT_TRUE(OXTStringSetIsRounded(*t_string));
+    EXPECT_TRUE(OXTStringIsRounded(*t_string));
+
+    // Its number is still there, and it is still marked when it has been asked for
+    double t_number;
+    ASSERT_TRUE(OXTStringGetNumericValue(*t_string, t_number));
+    EXPECT_EQ(2.7, t_number);
+    EXPECT_TRUE(OXTStringIsRounded(*t_string));
+
+    // A mutable string made of it, which shares its characters, and can't be marked itself
+    OXTAutoStringRef t_mutable;
+    ASSERT_TRUE(OXTStringMutableCopy(*t_string, &t_mutable));
+    EXPECT_TRUE(OXTStringIsRounded(*t_mutable));
+    ASSERT_TRUE(OXTStringAppendNativeChars(*t_mutable, (const char_t *)"5", 1));
+    EXPECT_FALSE(OXTStringIsRounded(*t_mutable));
+    EXPECT_FALSE(OXTStringSetIsRounded(*t_mutable));
+    EXPECT_FALSE(OXTStringIsRounded(*t_mutable));
+    EXPECT_TRUE(OXTStringIsRounded(*t_string));
+
+    ASSERT_TRUE(OXTStringSetNumericValue(*t_string, 2.7));
+    EXPECT_FALSE(OXTStringIsRounded(*t_string));
+}
+
 // Make an immutable string with one reference, give it a number or the
 // not-numeric mark, turn it mutable in place (as OXTStringMutableCopyAndRelease
 // does when it holds the only reference), change it with p_change and make it
@@ -295,6 +330,35 @@ TEST(string, number_forgotten_after_find_and_replace_char)
     EXPECT_FALSE(OXTStringGetNumericValue(t_string, t_number));
     EXPECT_TRUE(OXTStringIsEqualToCString(t_string, "16", kOXTStringOptionCompareExact));
     OXTValueRelease(t_string);
+}
+
+TEST(string, rounding_forgotten_after_a_change)
+//
+// And for the mark that it is rounded, with each of the ways of changing it.
+//
+{
+    auto change_rounded = [](void (*p_change)(OXTStringRef)) {
+        OXTStringRef t_string = change_in_place("2.7", true, 2.7, [&](OXTStringRef s) {
+            p_change(s);
+        });
+        EXPECT_FALSE(OXTStringIsRounded(t_string));
+        OXTValueRelease(t_string);
+
+        EXPECT_TRUE(OXTStringCreateWithCString("2.7", t_string));
+        EXPECT_TRUE(OXTStringSetIsRounded(t_string));
+        OXTStringRef t_mutable = nullptr;
+        EXPECT_TRUE(OXTStringMutableCopyAndRelease(t_string, t_mutable));
+        EXPECT_TRUE(OXTStringIsRounded(t_mutable));
+        p_change(t_mutable);
+        EXPECT_FALSE(OXTStringIsRounded(t_mutable));
+        OXTValueRelease(t_mutable);
+    };
+    change_rounded([](OXTStringRef s) { ASSERT_TRUE(OXTStringSubstring(s, OXTRangeMake(1, 2))); });
+    change_rounded([](OXTStringRef s) { ASSERT_TRUE(OXTStringAppendNativeChars(s, (const char_t *)"1", 1)); });
+    change_rounded([](OXTStringRef s) { ASSERT_TRUE(OXTStringRemove(s, OXTRangeMake(0, 1))); });
+    change_rounded([](OXTStringRef s) {
+        ASSERT_TRUE(OXTStringFindAndReplaceChar(s, (codepoint_t)'7', (codepoint_t)'2', kOXTStringOptionCompareExact));
+    });
 }
 
 TEST(string, number_forgotten_after_append)
@@ -909,6 +973,67 @@ TEST(string, letter_that_is_two_when_normalized)
     }
 }
 
+TEST(string, utf8_of_ascii_and_of_others)
+//
+// Bytes that are all ASCII become a text in one go, and such a text becomes
+// bytes in one go. They are looked at eight at a time, so one that is not ASCII
+// is tried at every place of a text of up to 25 letters.
+//
+{
+    static const struct { std::string bytes; std::vector<unichar_t> chars; bool is_letter; } t_others[] =
+    {
+        {"x", {'x'}, true},
+        {std::string(1, '\0'), {0}, true},
+        {"\x7F", {0x7F}, true},
+        {"\xC2\x80", {0x80}, true},
+        {"\xC3\xBF", {0xFF}, true},
+        {"\xE2\x98\x83", {0x2603}, true},
+        {"\xF0\x9F\x98\x80", {0xD83D, 0xDE00}, true},
+        // (These belong to no letter, and are left out)
+        {"\x80", {}, false},
+        {"\xFF", {}, false},
+    };
+    for (const auto& t_other : t_others)
+        for (uindex_t t_before = 0; t_before <= 24; t_before++)
+            for (uindex_t t_behind = 0; t_before + t_behind <= 24; t_behind++)
+            {
+                SCOPED_TRACE(::testing::Message() << std::hex << int(byte_t(t_other.bytes[0])) << std::dec
+                             << " behind " << t_before << " and in front of " << t_behind);
+                const std::string t_front = std::string("The quick brown fox jumps").substr(0, t_before);
+                const std::string t_back = std::string("over the lazy dog, twice.").substr(0, t_behind);
+                const std::string t_bytes = t_front + t_other.bytes + t_back;
+                const std::string t_wanted = t_other.is_letter ? t_bytes : t_front + t_back;
+                std::vector<unichar_t> t_chars(t_front.begin(), t_front.end());
+                t_chars.insert(t_chars.end(), t_other.chars.begin(), t_other.chars.end());
+                t_chars.insert(t_chars.end(), t_back.begin(), t_back.end());
+                
+                OXTAutoStringRef t_string, t_expected;
+                ASSERT_TRUE(OXTStringCreateWithBytes((const byte_t *)t_bytes.data(), uindex_t(t_bytes.size()),
+                                                    kOXTStringEncodingUTF8, false, &t_string));
+                ASSERT_TRUE(OXTStringCreateWithChars(t_chars.data(), uindex_t(t_chars.size()), &t_expected));
+                EXPECT_EQ(OXTStringGetLength(*t_string), t_chars.size());
+                EXPECT_TRUE(OXTStringIsEqualTo(*t_string, *t_expected, kOXTStringOptionCompareExact));
+                EXPECT_EQ(OXTStringIsNative(*t_string), OXTStringIsNative(*t_expected));
+                
+                // The text, one that has its characters from another, and one of 16 bits
+                OXTAutoStringRef t_shared, t_in_16_bits;
+                ASSERT_TRUE(OXTStringMutableCopy(*t_string, &t_shared));
+                if (!t_chars.empty())
+                    t_in_16_bits.Give(string_in_16_bits(t_chars));
+                for (OXTStringRef t_text : {*t_string, *t_shared, *t_in_16_bits})
+                {
+                    if (t_text == nil)
+                        continue;
+                    char *t_utf8 = nil;
+                    uindex_t t_count = 0;
+                    ASSERT_TRUE(OXTStringConvertToUTF8(t_text, t_utf8, t_count));
+                    EXPECT_EQ(std::string(t_utf8, t_count), t_wanted);
+                    EXPECT_EQ(t_utf8[t_count], '\0');
+                    OXTMemoryDeleteArray(t_utf8);
+                }
+            }
+}
+
 TEST(string, sys_string_lossy)
 {
     static const struct { const char *bytes; const char *utf8; } t_names[] =
@@ -1282,4 +1407,103 @@ TEST(string, a_value_that_cannot_be_described_has_a_text)
 	EXPECT_FALSE(OXTStringFormat(&t_no_text, "[%@]", *t_failing_value));
 	EXPECT_TRUE(OXTErrorIsPending());
 	OXTErrorReset();
+}
+
+// A text with more characters than an uindex_t can say, or as many, can't be made: with the NUL
+// behind them they came out as few, or none, and the characters were copied behind that block.
+// (There is no such number of them here. They are not looked at.)
+TEST(string, no_more_chars_than_can_be_counted)
+{
+	static const char_t kNative[] = "abcd";
+	static const unichar_t kChars[] = {'a', 'b', 'c', 'd'};
+
+	OXTStringRef t_text = nil;
+	EXPECT_FALSE(OXTStringCreateWithNativeChars(kNative, UINDEX_MAX, t_text));
+	EXPECT_TRUE(OXTErrorIsPending());
+	OXTErrorReset();
+	EXPECT_FALSE(OXTStringCreateWithChars(kChars, UINDEX_MAX, t_text));
+	OXTErrorReset();
+	EXPECT_FALSE(OXTStringCreateUnicodeWithChars(kChars, UINDEX_MAX, t_text));
+	OXTErrorReset();
+	EXPECT_EQ(nullptr, t_text);
+
+	char_t *t_block = nil;
+	ASSERT_TRUE(OXTMemoryNewArray(4, t_block));
+	EXPECT_FALSE(OXTStringCreateWithNativeCharsAndRelease(t_block, UINDEX_MAX, t_text));
+	OXTErrorReset();
+	EXPECT_FALSE(OXTStringCreateWithBytesAndRelease(t_block, UINDEX_MAX, kOXTStringEncodingNative, false, t_text));
+	OXTErrorReset();
+	OXTMemoryDeleteArray(t_block);
+
+	OXTAutoStringRef t_mutable;
+	ASSERT_TRUE(OXTStringMutableCopy(OXTSTR("0123456789"), &t_mutable));
+	for (uindex_t t_count : {UINDEX_MAX, UINDEX_MAX - 1, UINDEX_MAX - 5, UINDEX_MAX - 10})
+	{
+		EXPECT_FALSE(OXTStringAppendNativeChars(*t_mutable, kNative, t_count)) << t_count;
+		EXPECT_FALSE(OXTStringPrependNativeChars(*t_mutable, kNative, t_count)) << t_count;
+		EXPECT_FALSE(OXTStringInsertNativeChars(*t_mutable, 5, kNative, t_count)) << t_count;
+		OXTErrorReset();
+	}
+	EXPECT_TRUE(OXTStringIsEqualTo(*t_mutable, OXTSTR("0123456789"), kOXTStringOptionCompareExact));
+}
+
+// How many characters there are, and how much room, was looked at as a number of bytes in 32 bits
+// with a sign. Of a text with 1,073,741,824 characters or more UTF-8 was nothing at all, and what
+// was made from so much UTF-8 was NULs. (Here only the first few are there, and the room is for these.)
+TEST(string, utf8_of_more_than_a_gigabyte)
+{
+	static const size_t kMany = 0x40000001;
+
+	static const unichar_t kChars[] = {'a', 'b', 'c', 'd'};
+	byte_t t_bytes[3] = {0, 0, 0};
+	EXPECT_EQ(3u, OXTUnicodeCharsMapToUTF8(kChars, kMany, t_bytes, 3));
+	EXPECT_EQ(0, memcmp(t_bytes, "abc", 3));
+
+	unichar_t t_chars[4] = {0, 0, 0, 0};
+	EXPECT_EQ(4u, OXTUnicodeCharsMapFromUTF8((const byte_t *)"abcd", 4, t_chars, kMany));
+	EXPECT_EQ(0, memcmp(t_chars, kChars, sizeof(kChars)));
+}
+
+// Every character of UTF-16 as UTF-8 and back, and what fits where there is less room
+TEST(string, utf8_there_and_back)
+{
+	static const struct { std::vector<unichar_t> chars; std::string bytes; } kTexts[] = {
+		{{}, ""},
+		{{'a'}, "a"},
+		{{0x7f, 0x80}, "\x7f\xc2\x80"},
+		{{0x7ff, 0x800}, "\xdf\xbf\xe0\xa0\x80"},
+		{{0xffff, 'x'}, "\xef\xbf\xbfx"},
+		{{0xd800, 0xdc00}, "\xf0\x90\x80\x80"},
+		{{0xdbff, 0xdfff, '.'}, "\xf4\x8f\xbf\xbf."},
+		// the half of a pair alone
+		{{0xd800}, "\xed\xa0\x80"},
+		{{'a', 0xd800, 'b'}, "a\xed\xa0\x80""b"},
+		{{0xdc00, 0xd800}, "\xed\xb0\x80\xed\xa0\x80"},
+	};
+	for (const auto& t_text : kTexts)
+	{
+		const size_t t_char_count = t_text.chars.size(), t_byte_count = t_text.bytes.size();
+		std::vector<unichar_t> t_chars(t_char_count + 1, 0xabcd);
+		std::string t_bytes(t_byte_count + 1, '?');
+		EXPECT_EQ(t_byte_count, OXTUnicodeCharsMapToUTF8(t_text.chars.data(), t_char_count, nil, 0));
+		EXPECT_EQ(t_char_count, OXTUnicodeCharsMapFromUTF8((const byte_t *)t_text.bytes.data(), t_byte_count, nil, 0));
+		if (t_char_count == 0)
+			continue;
+		EXPECT_EQ(t_byte_count, OXTUnicodeCharsMapToUTF8(t_text.chars.data(), t_char_count, (byte_t *)&t_bytes[0], t_byte_count));
+		EXPECT_EQ(t_text.bytes + "?", t_bytes);
+		EXPECT_EQ(t_char_count, OXTUnicodeCharsMapFromUTF8((const byte_t *)t_text.bytes.data(), t_byte_count, t_chars.data(), t_char_count));
+		EXPECT_EQ(0xabcd, t_chars.back());
+		t_chars.pop_back();
+		EXPECT_EQ(t_text.chars, t_chars);
+
+		// (A character that there is no room for is left out, and all after it)
+		for (size_t t_room = 1; t_room < t_byte_count; t_room++)
+		{
+			std::string t_short(t_room + 1, '?');
+			size_t t_count = OXTUnicodeCharsMapToUTF8(t_text.chars.data(), t_char_count, (byte_t *)&t_short[0], t_room);
+			EXPECT_LE(t_count, t_room);
+			EXPECT_EQ(t_text.bytes.substr(0, t_count), t_short.substr(0, t_count));
+			EXPECT_EQ(std::string(t_room + 1 - t_count, '?'), t_short.substr(t_count));
+		}
+	}
 }

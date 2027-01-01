@@ -27,13 +27,16 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxtio.h"
 
 #include "object.h"
+#include "stack.h"
 #include "cdata.h"
+#include "button.h"
 #include "field.h"
 #include "paragraf.h"
 #include "nomemory.h"
 
 OXTCdata::OXTCdata() :
   id(0),
+  compact(false),
   data(nil)
 {
 }
@@ -56,9 +59,10 @@ OXTCdata::OXTCdata(const OXTCdata& cref, OXTField* p_new_owner) :
 void OXTCdata::CloneData(const OXTCdata& cref, OXTField* p_new_owner)
 {
 	id = cref.id;
+	compact = cref.compact;
 	if (cref.data != NULL && cref.data != (void *)1)
 	{
-		if (id & COMPACT_PARAGRAPHS)
+		if (compact)
 		{
 			// OXT-Beyond: the compact text is a C string from the C heap
 			//   (IO_read_cstring_legacy), as is this copy of it; it was a
@@ -74,6 +78,10 @@ void OXTCdata::CloneData(const OXTCdata& cref, OXTField* p_new_owner)
 			OXTParagraph *tptr = (OXTParagraph *)cref.data;
 			do
 			{
+				// (As much of the text as there is memory for)
+				if (!OXTOrTellScript(OXTMemoryHasRoom()))
+					break;
+
 				// Clone the paragraph
 				// (Or one without text if there is no memory for that)
 				OXTParagraph *newparagraph = new (nothrow) OXTParagraph(*tptr);
@@ -93,6 +101,7 @@ void OXTCdata::CloneData(const OXTCdata& cref, OXTField* p_new_owner)
 OXTCdata::OXTCdata(uint4 newid)
 {
 	id = newid;
+	compact = false;
 	data = NULL;
 }
 
@@ -100,7 +109,7 @@ OXTCdata::~OXTCdata()
 {
 	if (data != NULL && data != (void *)1)
 	{
-		if (id & COMPACT_PARAGRAPHS)
+		if (compact)
 			OXTMemoryDeallocate(data);
 		else
 		{
@@ -118,7 +127,7 @@ OXTCdata::~OXTCdata()
 OXTParagraph *OXTCdata::getparagraphs()
 {
 	OXTParagraph *paragraphs;
-	if (id & COMPACT_PARAGRAPHS)
+	if (compact)
 	{
 		paragraphs = NULL;
 		// OXT-Beyond: An empty string is read as nil. With no string there is no
@@ -141,7 +150,7 @@ OXTParagraph *OXTCdata::getparagraphs()
 		}
 		OXTMemoryDeallocate(data);
 		data = paragraphs;
-		id &= ~COMPACT_PARAGRAPHS;
+		compact = false;
 	}
 	if (data == NULL)
 		data = paragraphs = new (nothrow) OXTParagraph;
@@ -152,7 +161,7 @@ OXTParagraph *OXTCdata::getparagraphs()
 
 void OXTCdata::setparagraphs(OXTParagraph *&newpar)
 {
-	id &= ~COMPACT_PARAGRAPHS;
+	compact = false;
 	data = newpar;
 }
 
@@ -164,4 +173,79 @@ Boolean OXTCdata::getset()
 void OXTCdata::setset(Boolean newset)
 {
 	data = (void *)(newset != 0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+OXTCdata *OXTCdata::find(OXTCdata *p_list, uint4 p_id)
+{
+	OXTCdata *t_data = p_list;
+	if (t_data != nil)
+		do
+		{
+			if (t_data->id == p_id)
+				return t_data;
+			t_data = t_data->next();
+		}
+		while (t_data != p_list);
+	return nil;
+}
+
+void OXTCdata::setcard(OXTCdata *&x_list, uint4 p_from, uint4 p_to)
+{
+	OXTCdata *t_left = find(x_list, p_to);
+	if (t_left != nil)
+		delete t_left->remove(x_list);
+	OXTCdata *t_data = find(x_list, p_from);
+	if (t_data != nil)
+		t_data->setid(p_to);
+}
+
+struct OXTCdataCardVisitor: public OXTObjectVisitor
+{
+	uint4 from;
+	uint4 to;
+
+	bool OnField(OXTField *p_field)
+	{
+		p_field->resetcardid(from, to);
+		return true;
+	}
+
+	bool OnButton(OXTButton *p_button)
+	{
+		OXTCdata::setcard(p_button->getcdata(), from, to);
+		return true;
+	}
+};
+
+void OXTCdataSetCard(OXTStack *p_stack, uint4 p_from, uint4 p_to)
+{
+	OXTCdataCardVisitor t_visitor;
+	t_visitor . from = p_from;
+	t_visitor . to = p_to;
+	p_stack->visit(VISIT_STYLE_DEPTH_FIRST, 0, &t_visitor);
+}
+
+struct OXTCdataCopyVisitor: public OXTObjectVisitor
+{
+	uint4 card;
+
+	bool OnField(OXTField *p_field)
+	{
+		if (!p_field->getflag(F_SHARED_TEXT))
+		{
+			OXTCdata *t_data = p_field->getcarddata(0);
+			if (t_data != nil)
+				t_data->setid(card);
+		}
+		return true;
+	}
+};
+
+void OXTCdataSetCardOfCopy(OXTObject *p_copy, uint4 p_card)
+{
+	OXTCdataCopyVisitor t_visitor;
+	t_visitor . card = p_card;
+	p_copy->visit(VISIT_STYLE_DEPTH_LAST, 0, &t_visitor);
 }

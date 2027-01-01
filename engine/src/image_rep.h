@@ -86,6 +86,9 @@ public:
     
     virtual bool IsLocked(void) const;
     
+    // An image that showed it is closed
+    virtual void WasClosed() {}
+    
 protected:
     OXTImageMetadata m_metadata;
 
@@ -99,6 +102,7 @@ private:
 class OXTCachedImageRep : public OXTImageRep
 {
 public:
+	OXTCachedImageRep();
 	virtual ~OXTCachedImageRep();
 
 	static void init();
@@ -123,9 +127,14 @@ public:
 
 	static void FlushCacheToLimit();
     
+	virtual void WasClosed();
+
 protected:
 	OXTCachedImageRep *m_next;
 	OXTCachedImageRep *m_prev;
+	
+	// Whether it is beyond the tail, where no flush takes its frames
+	bool m_is_beyond_tail;
 	
 	static OXTCachedImageRep *s_head;
 	static OXTCachedImageRep *s_tail;
@@ -181,6 +190,8 @@ private:
 	bool EnsureBitmapFrames();
 	// IM-2014-11-25: [[ ImageRep ]] Try to obtain premultiplied image frames if not available.
 	bool EnsureImageFrames();
+
+	bool IsLikeImageFrames(const OXTBitmapFrame *p_frames, uindex_t p_frame_count) const;
 	
 	bool m_have_header;
 	bool m_have_frame_durations;
@@ -428,6 +439,7 @@ public:
 	
 	uint32_t GetFrameByteCount() { return 0; }
 	void ReleaseFrames() {};
+	void WasClosed();
 	
 	//////////
 	

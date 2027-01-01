@@ -750,6 +750,53 @@ on TestPDFPrinterTextBehindTheLetters
    delete stack tStack
 end TestPDFPrinterTextBehindTheLetters
 
+-- A text of any length is printed, in a field and as a label. The length was
+-- kept in 16 bits: of a line of 65,536 letters none was printed, and of one
+-- of 65,540 only four.
+on TestPDFPrinterManyLettersInALine
+   TestSkipIfNot "external", "revpdfprinter"
+
+   local tFile, tStack, tText, tSizes, tLength
+   put TestGetTestBuildFolder() & slash & "test-long-line.pdf" into tFile
+   create stack
+   put it into tStack
+   set the defaultStack to the short name of tStack
+   create field "Words"
+   set the dontWrap of field "Words" to true
+   set the rect of field "Words" to 20, 20, 380, 80
+   create graphic "Label"
+   set the rect of graphic "Label" to 20, 100, 380, 160
+   set the showName of graphic "Label" to true
+   repeat for each item tLength in "60000,65536,65540"
+      put empty into tText
+      repeat tLength times
+         put "x" after tText
+      end repeat
+      set the text of field "Words" to tText
+      set the label of graphic "Label" to "none"
+      open printing to pdf tFile
+      print card 1 of tStack
+      close printing
+      put the number of bytes of url ("binfile:" & tFile) into tSizes["a field", tLength]
+      set the text of field "Words" to empty
+      set the label of graphic "Label" to tText
+      open printing to pdf tFile
+      print card 1 of tStack
+      close printing
+      put the number of bytes of url ("binfile:" & tFile) into tSizes["a label", tLength]
+   end repeat
+   -- (Each letter takes the same room, and the pdf is packed. Without the
+   -- letters, or with four of them, it is less than half as large.)
+   repeat for each item tText in "a field,a label"
+      repeat for each item tLength in "65536,65540"
+         TestAssert tText && "prints" && tLength && "letters in a line", \
+               tSizes[tText, tLength] > 0.9 * tSizes[tText, 60000]
+      end repeat
+   end repeat
+   delete file tFile
+   delete stack tStack
+end TestPDFPrinterManyLettersInALine
+
 -- OXT-Beyond: an option is the text of its value: of a number, true or
 -- false that the script computed, and of binary data. An option of these
 -- made the whole print fail until 2026-12, and so did one that is an

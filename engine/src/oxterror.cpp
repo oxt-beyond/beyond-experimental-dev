@@ -248,6 +248,13 @@ void OXTError::geterrorloc(uint2 &line, uint2 &pos)
 	pos = errorpos;
 }
 
+bool OXTError::saysnomemory(void) const
+{
+	char t_line[I4L + 1];
+	snprintf(t_line, sizeof(t_line), "%d,", nomemory());
+	return !thrown && OXTStringBeginsWithCString(*buffer, (const char_t *)t_line, kOXTStringOptionCompareExact);
+}
+
 void OXTError::adderrorowner(const OXTObjectHandle &p_owner)
 {
 	// (What is locked is not written down, as in add, but a throw always is)
@@ -284,6 +291,11 @@ void OXTErrorKeyCapture::Begin(void)
 
 void OXTErrorKeyCapture::End(bool p_success)
 {
+	// (A sort goes on without a key whose function fails, but not for want of memory. It sees
+	// that with OXTNoMemoryIsWhy.)
+	if (!p_success && (OXTNoMemoryIsWhy() || m_current . saysnomemory()))
+		OXTNoMemoryTellScript();
+
 	if (!p_success && !m_have_first && !m_current . isempty())
 	{
 		m_first . copyfrom(m_current);

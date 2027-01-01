@@ -222,11 +222,13 @@ unichar_t OXTUnicodeCharUppercase(unichar_t p_char)
 */
 ////////////////////////////////////////////////////////////////////////////////
 
-// Convert the given UTF-8 string to Unicode. Both counts are in bytes.
-// Returns the number of bytes used.
-static int32_t UTF8ToUnicode(const byte_t *p_src, int32_t p_src_count, unichar_t *p_dst, int32_t p_dst_count)
+// If wchars is nil, returns the size of the buffer (in wchars needed)
+// If wchars is not nil, does the conversion into wchars, as far as there is room
+// OXT-Beyond: (The counts were in bytes and 32 bits with a sign. A text of 1,073,741,824
+// characters came out as so many NULs here, and as nothing at all in the one below.)
+size_t OXTUnicodeCharsMapFromUTF8(const byte_t *p_src, size_t p_src_count, unichar_t *p_dst, size_t p_dst_count)
 {
-	int32_t t_made;
+	size_t t_made;
 	t_made = 0;
 	
 	for(;;)
@@ -302,7 +304,7 @@ static int32_t UTF8ToUnicode(const byte_t *p_src, int32_t p_src_count, unichar_t
 			{
 				if (p_dst_count != 0)
 				{
-					if ((t_made + 1) * 2 > p_dst_count)
+					if (t_made + 1 > p_dst_count)
 						break;
 					
 					p_dst[t_made] = t_codepoint;
@@ -314,7 +316,7 @@ static int32_t UTF8ToUnicode(const byte_t *p_src, int32_t p_src_count, unichar_t
 			{
 				if (p_dst_count != 0)
 				{
-					if ((t_made + 2) * 2 > p_dst_count)
+					if (t_made + 2 > p_dst_count)
 						break;
 					
 					t_codepoint -= 0x10000;
@@ -333,36 +335,36 @@ static int32_t UTF8ToUnicode(const byte_t *p_src, int32_t p_src_count, unichar_t
 		p_src_count -= t_consumed;
 	}
 	
-	return t_made * 2;
+	return t_made;
 }
 
-// Converts the given UTF-16 string to UTF-8. Both counts are in bytes.
-// Returns the number of bytes generated.
-static int32_t UnicodeToUTF8(const unichar_t *p_src, int32_t p_src_count, byte_t *p_dst, int32_t p_dst_count)
+// If utf8bytes is nil, returns the number of bytes needed to convert the chars
+// If utf8bytes is not nil, does the conversion, as far as there is room
+size_t OXTUnicodeCharsMapToUTF8(const unichar_t *p_src, size_t p_src_count, byte_t *p_dst, size_t p_dst_count)
 {
-	int32_t t_made;
+	size_t t_made;
 	t_made = 0;
 	
 	for(;;)
 	{
-		if (p_src_count < 2)
+		if (p_src_count == 0)
 			break;
 		
 		uint32_t t_codepoint;
 		t_codepoint = p_src[0];
 		if (t_codepoint < 0xD800 ||
 			t_codepoint >= 0xDC00 ||
-			p_src_count < 4 ||
+			p_src_count < 2 ||
 			p_src[1] < 0xDC00 ||
 			p_src[1] >= 0xE000)
 		{
-			p_src_count -= 2;
+			p_src_count -= 1;
 			p_src += 1;
 		}
 		else
 		{
 			t_codepoint = 0x10000 + ((t_codepoint - 0xD800) << 10) + (p_src[1] - 0xDC00);
-			p_src_count -= 4;
+			p_src_count -= 2;
 			p_src += 2;
 		}
 		
@@ -425,19 +427,6 @@ static int32_t UnicodeToUTF8(const unichar_t *p_src, int32_t p_src_count, byte_t
 	return t_made;
 }
 
-// If utf8bytes is nil, returns the number of bytes needed to convert the chars
-// If utf8bytes is not nil, does the conversion
-uindex_t OXTUnicodeCharsMapToUTF8(const unichar_t *wchars, uindex_t wchar_count, byte_t *utf8bytes, uindex_t utf8byte_count)
-{
-    return UnicodeToUTF8(wchars, wchar_count * 2, utf8bytes, utf8byte_count);
-}
-
-// If wchars is nil, returns the size of the buffer (in wchars needed)
-// If wchars is not nil, does the conversion into wchars
-uindex_t OXTUnicodeCharsMapFromUTF8(const byte_t *utf8bytes, uindex_t utf8byte_count, unichar_t *wchars, uindex_t wchar_count)
-{
-    return UTF8ToUnicode(utf8bytes, utf8byte_count, wchars, wchar_count * 2) / 2;
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 

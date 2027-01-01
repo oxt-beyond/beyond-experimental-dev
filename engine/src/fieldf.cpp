@@ -50,35 +50,67 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 #include "scrollmessages.h"
 #include "line.h"
+#include "nomemory.h"
 #include "graphics_util.h"
 
 #include "context.h"
+
+#include <algorithm>
 
 OXTCdata *OXTField::getcarddata(OXTCdata *&list, uint4 parid, Boolean create)
 {
 	if (flags & F_SHARED_TEXT)
 		parid = 0;
-	OXTCdata *foundptr = NULL;
-	if (list != NULL)
-	{
-		OXTCdata *tptr = list;
-		do
-		{
-			if (tptr->getid() == parid)
-			{
-				foundptr = tptr;
-				break;
-			}
-			tptr = tptr->next();
-		}
-		while (tptr != list);
-	}
+	OXTCdata *foundptr = OXTCdata::find(list, parid);
 	if (foundptr == NULL && create)
 	{
 		foundptr = new (nothrow) OXTCdata(parid);
 		foundptr->appendto(list);
 	}
 	return foundptr;
+}
+
+// Closes the text of a card when it is open besides the one that is shown
+void OXTField::closetextof(uint4 p_card)
+{
+	std::vector<uint4>::iterator t_other = std::find(m_other_texts.begin(), m_other_texts.end(), p_card);
+	if (t_other == m_other_texts.end())
+		return;
+	m_other_texts.erase(t_other);
+	// (It can be gone. And when a handler has gone back to the card, it is also the one that
+	// is shown: that one is open twice)
+	OXTCdata *t_data = OXTCdata::find(fdata, p_card);
+	if (t_data != NULL)
+		closeparagraphs(t_data == fdata ? paragraphs : t_data->getparagraphs());
+}
+
+// Closes the text of a card that has closed, while the field is still open for another one
+void OXTField::closeothertext(void)
+{
+	if (m_other_texts.empty())
+		return;
+	uint4 t_closed = m_other_texts.back();
+	if (m_other_texts.size() > 1)
+		for (uint4 t_id : m_other_texts)
+		{
+			OXTCard *t_card = getstack()->findcardbyid(t_id);
+			if (t_card == NULL || !t_card->getopened())
+			{
+				t_closed = t_id;
+				break;
+			}
+		}
+	closetextof(t_closed);
+}
+
+// A card has another id: what this has for it is for that one. (What there was for the new id is
+// from a card that was deleted, and goes)
+void OXTField::resetcardid(uint4 p_from, uint4 p_to)
+{
+	OXTCdata::setcard(fdata, p_from, p_to);
+	OXTCdata::setcard(scrolls, p_from, p_to);
+	m_other_texts.erase(std::remove(m_other_texts.begin(), m_other_texts.end(), p_to), m_other_texts.end());
+	std::replace(m_other_texts.begin(), m_other_texts.end(), p_from, p_to);
 }
 
 void OXTField::openparagraphs()
@@ -1626,6 +1658,10 @@ void OXTField::typetext(OXTStringRef newtext)
 
 	if (OXTStringIsEmpty(newtext))
 		return;
+	
+	// (It is what somebody has selected in another program, and can be long)
+	if (!OXTOrTellScript(hasroomfortext(newtext, true)))
+		return;
     
 	// (A handler of the messages may delete the field)
 	OXTObjectKeeper t_keeper(this);
@@ -1783,6 +1819,6 @@ Boolean OXTField::getcompositionrect(OXTRectangle &r, findex_t offset)
 	// MW-2012-01-25: [[ FieldMetrics ]] Conver the rect to card coords.
 	t_rect.x += getcontentx();
 	t_rect.y += getcontenty() + paragraphtoy(pgptr);
-	r = OXTRectangle32ToOXTRectangle(OXTRectangle32Make(t_rect.x, t_rect.y, t_rect.width, t_rect.height));
+	r = OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(t_rect.x, t_rect.y, t_rect.width, t_rect.height));
 	return True;
 }

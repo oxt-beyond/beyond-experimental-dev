@@ -82,7 +82,7 @@ SKIA = os.path.join(REPO, 'thirdparty', 'libskia')
 
 # libgraphics' sources that are not a platform's text
 GRAPHICS_SOURCES = ('context', 'path', 'image', 'drawing', 'blur', 'legacygradients', 'region', 'utils', 'spread',
-                    'cachetable', 'SkStippleMaskFilter')
+                    'cachetable', 'SkStippleMaskFilter', 'skia-memory')
 # What Skia's Linux build is linked with here: the system's
 SYSTEM_PACKAGES = ('fontconfig', 'freetype2', 'libpng', 'libjpeg', 'expat', 'zlib')
 SYSTEM_LIBRARIES = ['-lfontconfig', '-lfreetype', '-lpng', '-ljpeg', '-lexpat', '-lz', '-lpthread', '-ldl']
@@ -101,6 +101,14 @@ RED = call('fill color', 1, 0, 0, 1)
 SQUARE = call('rectangle', 2, 2, 50, 50) + call('fill')
 TRIANGLE = call('move to', 2, 2) + call('line to', 60, 5) + call('line to', 30, 60) + call('close')
 TWO_STOPS = [(0, 0xff0000ff), (1, 0xffff0000)]
+
+
+def picture_with_centre(centre, rect):
+    """image() with the part of the picture that is stretched, which the
+    call after image()'s takes before the rectangle."""
+    out = fuzz_graphics.image(centre)
+    return bytes([out[0] + 1]) + out[1:] + b''.join(fuzz_graphics.number(v) for v in rect)
+
 
 # name: (the calls, what the library of before did with them)
 FAULTS = {
@@ -157,6 +165,19 @@ FAULTS = {
         call('stroke color', 1, 0, 0, 1) + call('stroke width', 5) + call('cap', 1) + fuzz_graphics.dashes([0, 0.1])
         + call('line', 2, 20, 60000, 30) + call('stroke'),
         'went through all of the dots again for each of them, which took minutes'),
+    'effects of a size and with offsets that no int has room for': (
+        fuzz_graphics.effects([8, 8, 32, 32], which=31, size=1e20, offset=(1e20, -1e20))
+        + call('rectangle', 8, 8, 32, 32) + call('fill') + call('end'),
+        'left it to the compiler what int comes of 1e20'),
+    'a picture that ends where no int reaches': (
+        fuzz_graphics.image([4, 4, 1e20, 1e20], image_filter=2),
+        'left it to the compiler what int comes of 1e20'),
+    'a picture whose middle is where no int reaches': (
+        picture_with_centre([1e20, -1e20, 1e20, 4], [4, 4, 20, 20]),
+        'left it to the compiler what int comes of 1e20'),
+    'a gradient under a transform of 1e20': (
+        fuzz_graphics.gradient(TWO_STOPS, function=5, transform=(1e20, 0, 0, 1e20, 1e20, 1e20)) + SQUARE,
+        'left it to the compiler what int comes of 1e20'),
 }
 
 # An arc below the size at which the old loop stopped ending is what it
@@ -230,7 +251,10 @@ def build_graphics(work, root, checks=True):
     checks in libgraphics and the program; Skia has the address checks
     either way."""
     address = ['-g1', '-fsanitize=address', '-fno-omit-frame-pointer']
-    undefined = ['-fsanitize=undefined', '-fno-sanitize=vptr', '-fno-sanitize-recover=undefined'] if checks else []
+    # (float-cast-overflow: a number that is made an int that has no room
+    # for it. -fsanitize=undefined leaves this check out.)
+    undefined = ['-fsanitize=undefined', '-fsanitize=float-cast-overflow', '-fno-sanitize=vptr',
+                 '-fno-sanitize-recover=undefined,float-cast-overflow'] if checks else []
     skia = os.path.join(root, 'thirdparty', 'libskia')
     sources, defines = skia_sources(root)
     defines = ['-D' + define for define in defines]
@@ -266,8 +290,11 @@ def build_graphics(work, root, checks=True):
                        + [os.path.join(root, 'libgraphics', 'src', name + '.cpp'), '-o', obj], check=True)
         return obj
 
+    # (One from before has Skia's own in the place of skia-memory)
+    names = [name for name in GRAPHICS_SOURCES
+             if os.path.exists(os.path.join(root, 'libgraphics', 'src', name + '.cpp'))]
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
-        objects = list(pool.map(own, GRAPHICS_SOURCES))
+        objects = list(pool.map(own, names))
     program = os.path.join(work, 'graphics_ops')
     subprocess.run([libraries.cxx_compiler()] + graphics + address + undefined
                    + [os.path.join(FIXTURES, 'graphics_ops.cpp')] + objects + [archive] + SYSTEM_LIBRARIES

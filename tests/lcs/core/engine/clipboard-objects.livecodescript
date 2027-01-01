@@ -64,58 +64,67 @@ private command _ButForItself @xHas
    end if
 end _ButForItself
 
+-- The number of the card that is pMore after the card pCard, and that is the first one after the last
+private function _CardAfter pCard, pMore
+   return (pCard + pMore - 1) mod the number of cards of stack "Everything" + 1
+end _CardAfter
+
 on TestEachControl
-   local tCard, tControl, tMade, tPasted, tNotKept, tCount
+   local tShown, tCard, tControl, tMade, tPasted, tNotKept, tCount
    get MakeStackWithEverything("Everything", TestGetInputFilesFolder())
    lock messages
    create invisible stack "Pasted"
-   repeat with tCard = 1 to the number of cards of stack "Everything"
-      -- (what a card has of its own of a shared group is copied from the card
-      -- that is open)
-      go to card tCard of stack "Everything"
-      repeat with tControl = 1 to the number of controls of card tCard of stack "Everything"
-         add 1 to tCount
-         put WhatAControlHas("Everything", tCard, tControl) into tMade[tCount]
-         _ButForItself tMade[tCount]
-         set the defaultStack to "Everything"
-         copy control tControl of card tCard of stack "Everything"
-         set the defaultStack to "Pasted"
-         paste
-         put WhatAControlHas("Pasted", 1, the number of it) into tPasted[tCount]
-         if word 1 of it is "group" then
-            set the cantDelete of it to false
-         end if
-         delete it
+   -- (A field of a shared group can have a text of its own on each card. The one
+   -- that is copied is the card's, whether that one is shown or the next one)
+   repeat with tShown = 0 to 1
+      repeat with tCard = 1 to the number of cards of stack "Everything"
+         go to card _CardAfter(tCard, tShown) of stack "Everything"
+         repeat with tControl = 1 to the number of controls of card tCard of stack "Everything"
+            add 1 to tCount
+            put WhatAControlHas("Everything", tCard, tControl) into tMade[tCount]
+            _ButForItself tMade[tCount]
+            set the defaultStack to "Everything"
+            copy control tControl of card tCard of stack "Everything"
+            set the defaultStack to "Pasted"
+            paste
+            put WhatAControlHas("Pasted", 1, the number of it) into tPasted[tCount]
+            if word 1 of it is "group" then
+               set the cantDelete of it to false
+            end if
+            delete it
+         end repeat
       end repeat
    end repeat
    unlock messages
    put _NotKept() into tNotKept
    get WhatDiffers("8.1", tMade, tPasted, tNotKept)
    TestDiagnostic it
-   TestAssert "each of" && tCount && "controls is pasted with all that it had", it is empty
+   TestAssert "each of" && tCount / 2 && "controls is pasted with all that it had", it is empty
 end TestEachControl
 
 on TestEachCard
-   local tCard, tControl, tMade, tPasted, tNotKept, tCount, tNew
+   local tShown, tCard, tControl, tMade, tPasted, tNotKept, tCount, tNew
    get MakeStackWithEverything("Everything", TestGetInputFilesFolder())
    lock messages
    create invisible stack "Pasted"
-   repeat with tCard = 1 to the number of cards of stack "Everything"
-      go to card tCard of stack "Everything"
-      copy card tCard of stack "Everything"
-      set the defaultStack to "Pasted"
-      go to the last card of stack "Pasted"
-      paste
-      put the number of cards of stack "Pasted" into tNew
-      add 1 to tCount
-      put WhatACardHas("Everything", tCard) into tMade[tCount]
-      put WhatACardHas("Pasted", tNew) into tPasted[tCount]
-      _ButForItself tMade[tCount]
-      repeat with tControl = 1 to the number of controls of card tCard of stack "Everything"
+   repeat with tShown = 0 to 1
+      repeat with tCard = 1 to the number of cards of stack "Everything"
+         go to card _CardAfter(tCard, tShown) of stack "Everything"
+         copy card tCard of stack "Everything"
+         set the defaultStack to "Pasted"
+         go to the last card of stack "Pasted"
+         paste
+         put the number of cards of stack "Pasted" into tNew
          add 1 to tCount
-         put WhatAControlHas("Everything", tCard, tControl) into tMade[tCount]
+         put WhatACardHas("Everything", tCard) into tMade[tCount]
+         put WhatACardHas("Pasted", tNew) into tPasted[tCount]
          _ButForItself tMade[tCount]
-         put WhatAControlHas("Pasted", tNew, tControl) into tPasted[tCount]
+         repeat with tControl = 1 to the number of controls of card tCard of stack "Everything"
+            add 1 to tCount
+            put WhatAControlHas("Everything", tCard, tControl) into tMade[tCount]
+            _ButForItself tMade[tCount]
+            put WhatAControlHas("Pasted", tNew, tControl) into tPasted[tCount]
+         end repeat
       end repeat
    end repeat
    unlock messages

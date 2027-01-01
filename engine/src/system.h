@@ -204,14 +204,21 @@ public:
 		if (m_buffer != NULL && m_capacity == 0)
 			return false;
 		
-		// If there isn't enough room, extend
+		// If there isn't enough room, extend. (By half of what there is, or more:
+		// Windows copies all of it each time)
 		if (m_pointer + p_length > m_capacity)
 		{
-			size_t t_new_capacity;
-			t_new_capacity = (m_pointer + p_length + 4096) & ~4095;
+			size_t t_needed_capacity, t_new_capacity;
+			t_needed_capacity = (m_pointer + p_length + 4096) & ~4095;
+			t_new_capacity = OXTMax(t_needed_capacity, (m_capacity + m_capacity / 2) & ~4095);
 			
 			void *t_new_buffer;
 			t_new_buffer = realloc(m_buffer, t_new_capacity);
+			if (t_new_buffer == NULL && t_new_capacity > t_needed_capacity)
+			{
+				t_new_capacity = t_needed_capacity;
+				t_new_buffer = realloc(m_buffer, t_new_capacity);
+			}
 			if (t_new_buffer == NULL)
 			{
 				OXTErrorThrowOutOfMemory();
@@ -755,6 +762,13 @@ bool OXTSystemPutUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, O
 // The callback with this context is not called again, whatever still comes of the URL that it was
 // given for: for whoever stops waiting before the URL is there, or can't be
 void OXTSystemForgetUrl(void *p_context);
+
+// Waits a while for what comes of a URL. Scripts can run in that time. False when nothing comes while
+// somebody waits here: on the web in a handler that the page itself calls, as nothing can come there
+// before the handler is over, and while the engine quits; on Android when the activity is gone, where
+// all handlers end then. Each wait is over at once there, so that whoever went on waiting would stand
+// still for good, and the page or the app with it
+bool OXTSystemWaitForUrl(void);
 
 void OXTSystemSetUrlSSLVerification(bool enabled);
 

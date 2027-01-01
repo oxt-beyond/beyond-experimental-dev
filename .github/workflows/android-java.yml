@@ -30,7 +30,8 @@
 #     android_java.py's EXPECTED names, with its reason (the "no breaking
 #     changes" record of CLAUDE.md);
 #   - jni: the engines' Java_* functions against the jar's native methods,
-#     the engine's C++ calls into Java against the jar's methods and
+#     the engine's C++ calls into Java, and those of LiveCode 9.6.3's
+#     engine (android-calls-9.6.3.txt), against the jar's methods and
 #     signatures, the LCB extensions' bindings to the jar, the classes the
 #     manifest and the builder name, and the OpenGL ES version of the
 #     contexts against the library the engine draws with. The shipped
@@ -55,6 +56,7 @@ on:
     paths: &java-paths
       - .github/workflows/android-java.yml
       - tools/ci/android_java.py
+      - tools/ci/android-calls-9.6.3.txt
       - tools/oxt/external-assets.json
       - engine/engine-sources.gypi
       - 'engine/src/java/**'

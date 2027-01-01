@@ -820,10 +820,10 @@ bool OXTPrinter::CalculateLayout(const OXTRectangle& p_src_rect, OXTRectangle& r
 	t_dst_height = OXTRealToInteger<int32_t>(ceil(m_layout_scale * p_src_rect . height));
 	
 	int32_t t_maximum_x;
-	t_maximum_x = m_page_width - m_page_right_margin;
+	t_maximum_x = OXTU_wrapped_difference(m_page_width, m_page_right_margin);
 	
 	int32_t t_maximum_y;
-	t_maximum_y = m_page_height - m_page_bottom_margin;
+	t_maximum_y = OXTU_wrapped_difference(m_page_height, m_page_bottom_margin);
 	
 	bool t_require_break;
 	t_require_break = false;
@@ -832,23 +832,23 @@ bool OXTPrinter::CalculateLayout(const OXTRectangle& p_src_rect, OXTRectangle& r
 	{
 		if (m_layout_rows_first)
 		{
-			if (m_loop_layout_x + t_dst_width > t_maximum_x)
+			if (OXTU_wrapped_sum(m_loop_layout_x, t_dst_width) > t_maximum_x)
 			{
 				m_loop_layout_x = m_page_left_margin;
-				m_loop_layout_y += m_layout_row_spacing + m_loop_layout_delta;
+				m_loop_layout_y = OXTU_wrapped_sum(m_loop_layout_y, OXTU_wrapped_sum(m_layout_row_spacing, m_loop_layout_delta));
 				m_loop_layout_delta = t_dst_height;
-				if (m_loop_layout_y + t_dst_height > t_maximum_y)
+				if (OXTU_wrapped_sum(m_loop_layout_y, t_dst_height) > t_maximum_y)
 					t_require_break = true;
 			}
 		}
 		else
 		{
-			if (m_loop_layout_y + t_dst_height > t_maximum_y)
+			if (OXTU_wrapped_sum(m_loop_layout_y, t_dst_height) > t_maximum_y)
 			{
 				m_loop_layout_y = m_page_top_margin;
-				m_loop_layout_x += m_layout_column_spacing + m_loop_layout_delta;
+				m_loop_layout_x = OXTU_wrapped_sum(m_loop_layout_x, OXTU_wrapped_sum(m_layout_column_spacing, m_loop_layout_delta));
 				m_loop_layout_delta = t_dst_width;
-				if (m_loop_layout_x + t_dst_width > t_maximum_x)
+				if (OXTU_wrapped_sum(m_loop_layout_x, t_dst_width) > t_maximum_x)
 					t_require_break = true;
 			}
 		}
@@ -868,12 +868,12 @@ bool OXTPrinter::CalculateLayout(const OXTRectangle& p_src_rect, OXTRectangle& r
 	if (m_layout_rows_first)
 	{
 		m_loop_layout_delta = OXTU_max(m_loop_layout_delta, t_dst_height);
-		m_loop_layout_x += m_layout_column_spacing + t_dst_width;
+		m_loop_layout_x = OXTU_wrapped_sum(m_loop_layout_x, OXTU_wrapped_sum(m_layout_column_spacing, t_dst_width));
 	}
 	else
 	{
 		m_loop_layout_delta = OXTU_max(m_loop_layout_delta, t_dst_width);
-		m_loop_layout_y += m_layout_row_spacing + t_dst_height;
+		m_loop_layout_y = OXTU_wrapped_sum(m_loop_layout_y, OXTU_wrapped_sum(m_layout_row_spacing, t_dst_height));
 	}
 			
 	return t_require_break;
