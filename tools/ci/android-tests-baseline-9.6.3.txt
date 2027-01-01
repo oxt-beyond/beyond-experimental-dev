@@ -722,6 +722,7 @@ lcs: core/interface/cards-of-a-background: TestCountingInAFunction  # 9.6.3 goes
 lcs: core/interface/cards-of-a-background: TestGoToACardOfABackground  # 9.6.3 goes on counting only the cards of a background after card x of background y; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/choose-tool: TestChosenToolEndsTheInsertionPoint  # a field keeps its insertion point when a tool is chosen; the same with OXT-Beyond's engine
 lcs: core/interface/clone-stack: TestCloneStackLinkColors  # 9.6.3's engine stops the app: a clone of a stack with a linkHiliteColor and no linkVisitedColor; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/interface/control-looks: TestLooksOfScrollbars  # 9.6.3 fills a progress bar that stands wrongly; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/cursor: TestCursorOfImageWithNoPicture  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/delete: TestDeletePastedCard  # 9.6.3 cannot delete a card that was pasted into a stack that is not open when its last object is a group; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/drag-settings: TestThePlaceInTheImage  # 9.6.3's dragImageOffset is what is in memory; fixed in OXT-Beyond's engine (December 2026)

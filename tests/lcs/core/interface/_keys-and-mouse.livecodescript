@@ -25,12 +25,15 @@ A test starts using this stack and calls KeysAndMouseStart, and KeysAndMouseStop
 
 local sProgram, sLog, sUnread
 
--- Returns why there is none
-function KeysAndMouseStart
+-- Returns why there is none. (Of another screen than the one of this program, if one is given)
+function KeysAndMouseStart pDisplay
    put the filename of me into sProgram
    set the itemDelimiter to slash
    put "_keys-and-mouse.py" into item -1 of sProgram
    put "python3" && quote & sProgram & quote into sProgram
+   if pDisplay is not empty then
+      put "env DISPLAY=" & pDisplay & space before sProgram
+   end if
    put empty into sLog
    put 0 into sUnread
    open process sProgram for text update
@@ -68,6 +71,12 @@ command KeysAndMouse pWhat
    filter tAnswer without "done"
    return line 1 of tAnswer
 end KeysAndMouse
+
+-- what it says when it was asked for something
+function KeysAndMouseAsked pWhat
+   KeysAndMouse pWhat
+   return word 2 to -1 of the result
+end KeysAndMouseAsked
 
 -- what happens while the script waits for something else, such as a menu that it opens
 command KeysAndMouseMeanwhile pWhat
