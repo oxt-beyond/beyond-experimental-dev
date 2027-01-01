@@ -158,13 +158,16 @@ bool OXTScreenDC::platform_getdisplays(bool p_effective, OXTDisplayList& x_displ
 		OXTAndroidEngineCall("getEffectiveWorkareaAsString", "x", &(&t_rect_string));
 	else
         OXTAndroidEngineCall("getWorkareaAsString", "x", &(&t_rect_string));
-	OXTU_stoi2x4(*t_rect_string, t_left, t_top, t_right, t_bottom);
+	// (An area that Java can't say is empty)
+	if (!t_rect_string . IsSet() || !OXTU_stoi2x4(*t_rect_string, t_left, t_top, t_right, t_bottom))
+		t_left = t_top = t_right = t_bottom = 0;
 
 	t_workarea = OXTRectangleMake(t_left, t_top, t_right - t_left, t_bottom - t_top);
 
     OXTAutoStringRef t_viewport_string;
 	OXTAndroidEngineCall("getViewportAsString", "x", &(&t_viewport_string));
-	OXTU_stoi2x4(*t_viewport_string, t_left, t_top, t_right, t_bottom);
+	if (!t_viewport_string . IsSet() || !OXTU_stoi2x4(*t_viewport_string, t_left, t_top, t_right, t_bottom))
+		t_left = t_top = t_right = t_bottom = 0;
 
 	t_viewport = OXTRectangleMake(t_left, t_top, t_right - t_left, t_bottom - t_top);
 

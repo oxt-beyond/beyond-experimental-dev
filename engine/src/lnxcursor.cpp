@@ -48,6 +48,7 @@ static OXTCursorRef create_cursor(Pixmap_ids p_id, GdkCursor *p_cursor)
 {
 	OXTCursorRef t_cursor;
 	t_cursor = new (nothrow) OXTCursor;
+	OXTMust(t_cursor != nil);
 	t_cursor -> id = p_id;
 	t_cursor -> handle = p_cursor;
 	return t_cursor;

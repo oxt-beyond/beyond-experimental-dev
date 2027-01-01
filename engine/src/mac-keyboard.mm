@@ -654,20 +654,20 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
 	NSUInteger t_length;
 	t_length = [t_string length];
 	
-	unichar_t *t_chars;
-	t_chars = new unichar_t[t_length];
+	// (What there is no memory for is not typed)
+	OXTAutoArray<unichar_t> t_chars;
+	if (!t_chars . New(t_length))
+		return;
 	
-	[t_string getCharacters: t_chars range: NSMakeRange(0, t_length)];
+	[t_string getCharacters: t_chars . Ptr() range: NSMakeRange(0, t_length)];
 	
 	// Insert the text replacing the given range and setting the selection after
 	// it... (It isn't clear what should - if anything - be selected after insert!).
 	OXTPlatformCallbackSendTextInputInsertText(t_window,
-											  t_chars, t_length,
+											  t_chars . Ptr(), t_length,
 											  OXTRangeMake(replacementRange . location, replacementRange . length),
 											  OXTRangeMake(replacementRange . location + t_length, 0),
 											  false);
-	
-	delete[] t_chars;
 	
 	// It appears that 'insert' is a commit operation - we've already told the input field to
 	// not mark text, so now we just need to tell the input context.
@@ -736,19 +736,19 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
 	NSUInteger t_length;
 	t_length = [t_string length];
 	
-	unichar_t *t_chars;
-	t_chars = new unichar_t[t_length];
+	// (What there is no memory for is not typed)
+	OXTAutoArray<unichar_t> t_chars;
+	if (!t_chars . New(t_length))
+		return;
 	
-	[t_string getCharacters: t_chars range: NSMakeRange(0, t_length)];
+	[t_string getCharacters: t_chars . Ptr() range: NSMakeRange(0, t_length)];
 
 	OXTPlatformCallbackSendTextInputInsertText(t_window,
-											  t_chars, t_length,
+											  t_chars . Ptr(), t_length,
 											  OXTRangeMake(replacementRange . location, replacementRange . length),
 											  OXTRangeMake(replacementRange . location + newSelection . location, newSelection . length),
 											  true);
 
-	delete[] t_chars;
-	
 	// If the operation had a zero length string, it means remove markedText
 	// (it seems!).
 	if (t_length == 0)
@@ -826,17 +826,20 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
 	if (t_window == nil)
 		return nil;
 	
-	unichar_t *t_chars;
+	// (the text is ours, or there is none)
+	OXTAutoMallocPointer<unichar_t> t_chars;
 	uindex_t t_char_count;
 	OXTRange t_actual_range;
 	OXTPlatformCallbackSendTextInputQueryText(t_window,
 											 OXTRangeMake(aRange . location, aRange . length),
-											 t_chars, t_char_count,
+											 &t_chars, t_char_count,
 											 t_actual_range);
+	if (!t_chars)
+		return nil;
 	
 	NSString *t_string;
 	NSAttributedString *t_attr_string;
-	t_string = [[NSString alloc] initWithCharacters: t_chars length: t_char_count];
+	t_string = [[NSString alloc] initWithCharacters: *t_chars length: t_char_count];
 	t_attr_string = [[[NSAttributedString alloc] initWithString: t_string] autorelease];
 	[t_string release];
 	

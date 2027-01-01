@@ -43,7 +43,9 @@
 #include "oxtio.h"
 #include "variable.h"
 #include "uidc.h"
+#include "nomemory.h"
 
+#include "dskmacfiles.h"
 #include "dskmacprocess.h"
 #include "dskmacprograms.h"
 #include "dskunxprocess.h"
@@ -189,8 +191,10 @@ bool OXTMacProcesses::Shell(OXTStringRef p_command, OXTDataRef& r_data, int& r_r
 {
     IO_cleanprocesses();
 
-    OXTAutoStringRefAsUTF8String t_shellcmd;
-    /* UNCHECKED */ t_shellcmd . Lock(OXTFilesProcessSettings() . shell_command);
+    OXTAutoStringRefAsUTF8String t_shellcmd, t_utf_path;
+    if (!t_shellcmd . Lock(OXTFilesProcessSettings() . shell_command) ||
+        !t_utf_path . Lock(p_command))
+        return false;
 
     // [[ Bug 13622 ]] Make sure environ is appropriate (on Yosemite it can
     //    be borked).
@@ -216,9 +220,6 @@ bool OXTMacProcesses::Shell(OXTStringRef p_command, OXTDataRef& r_data, int& r_r
     OXTprocesses[index].pid = t_shell_pid;
     CheckProcesses();
 
-    OXTAutoStringRefAsUTF8String t_utf_path;
-    /* UNCHECKED */ t_utf_path . Lock(p_command);
-
     // The shell reads the command as it comes to each line of it, and what
     // it runs may write meanwhile
     OXTUnixOutput t_output;
@@ -243,7 +244,10 @@ bool OXTMacProcesses::Shell(OXTStringRef p_command, OXTDataRef& r_data, int& r_r
     size_t t_length = 0;
     byte_t *t_bytes = (byte_t *)t_output.Take(t_length);
     if (t_bytes == NULL || !OXTDataCreateWithBytesAndRelease(t_bytes, t_length, r_data))
+    {
         free(t_bytes);
+        return false;
+    }
 
     CheckProcesses();
     if (OXTprocesses[index].pid != 0)
@@ -332,32 +336,36 @@ void OXTMacProcesses::KillAll(void)
 
 ///////////////////////////////////////////////////////////////////////////////
 
+// (A long argument comes in several pieces)
+static bool startprocess_read_from_fd(int fd, void *p_buffer, size_t p_size)
+{
+	size_t t_read;
+	return OXTMacReadFully(fd, p_buffer, p_size, t_read) && t_read == p_size;
+}
+
 static bool startprocess_write_uint32_to_fd(int fd, uint32_t value)
 {
 	value = OXTSwapInt32HostToNetwork(value);
-	if (write(fd, &value, sizeof(uint32_t)) != sizeof(uint32_t))
-		return false;
-	return true;
+	return OXTMacWriteFully(fd, &value, sizeof(uint32_t));
 }
 
 static bool startprocess_write_cstring_to_fd(int fd, char *string)
 {
-	if (!startprocess_write_uint32_to_fd(fd, strlen(string) + 1))
-		return false;
-	if (write(fd, string, strlen(string) + 1) != (ssize_t)(strlen(string) + 1))
-		return false;
-	return true;
+	size_t t_size = strlen(string) + 1;
+	return startprocess_write_uint32_to_fd(fd, uint32_t(t_size)) &&
+		OXTMacWriteFully(fd, string, t_size);
 }
 
 static bool startprocess_read_uint32_t_from_fd(int fd, uint32_t& r_value)
 {
 	uint32_t value;
-	if (read(fd, &value, sizeof(uint32_t)) != sizeof(uint32_t))
+	if (!startprocess_read_from_fd(fd, &value, sizeof(uint32_t)))
 		return false;
 	r_value = OXTSwapInt32NetworkToHost(value);
 	return true;
 }
 
+// (The string is for free())
 static bool startprocess_read_cstring_from_fd(int fd, char*& r_cstring)
 {
 	uint32_t t_length;
@@ -365,12 +373,13 @@ static bool startprocess_read_cstring_from_fd(int fd, char*& r_cstring)
 		return false;
 	
 	char *t_string;
-	t_string = (char *)malloc(t_length);
-	if (read(fd, t_string, t_length) != t_length)
+	t_string = (char *)malloc(size_t(t_length) + 1);
+	if (t_string == nil || !startprocess_read_from_fd(fd, t_string, t_length))
 	{
 		free(t_string);
 		return false;
 	}
+	t_string[t_length] = '\0';
 	
 	r_cstring = t_string;
 	
@@ -379,17 +388,22 @@ static bool startprocess_read_cstring_from_fd(int fd, char*& r_cstring)
 
 bool OXTS_mac_elevation_bootstrap_main(int argc, char *argv[])
 {
-	// Read the argument count
+	// Read the argument count. (The first is the program)
 	uint32_t t_arg_count;
-	startprocess_read_uint32_t_from_fd(fileno(stdin), t_arg_count);
+	if (!startprocess_read_uint32_t_from_fd(fileno(stdin), t_arg_count) || t_arg_count == 0)
+		return false;
 	
-	// Read the arguments
-	char **t_args;
-	t_args = (char **)malloc(sizeof(char *) * (t_arg_count + 1));
+	// Read the arguments. (Without all of them nothing is run. They stay until
+	// this process is another program, or ends)
+	static char **s_args;
+	s_args = (char **)malloc(sizeof(char *) * (size_t(t_arg_count) + 1));
+	if (s_args == nil)
+		return false;
 	for(uint32_t i = 0; i < t_arg_count; i++)
-		startprocess_read_cstring_from_fd(fileno(stdin), t_args[i]);
+		if (!startprocess_read_cstring_from_fd(fileno(stdin), s_args[i]))
+			return false;
     
-	t_args[t_arg_count] = nil;
+	s_args[t_arg_count] = nil;
 	
 	// Now send back our PID to the parent.
 	startprocess_write_uint32_to_fd(fileno(stdout), getpid());
@@ -399,7 +413,7 @@ bool OXTS_mac_elevation_bootstrap_main(int argc, char *argv[])
 	dup(1);
 	
 	// And finally exec to the new process (this does not return if successful).
-	execvp(t_args[0], t_args);
+	execvp(s_args[0], s_args);
 	
 	// If we get this far then an error has occurred :o(
 	return false;
@@ -508,17 +522,17 @@ static bool startprocess_elevated(char **p_arguments, uint32_t p_argument_count,
 			nil
 		};
 		
-		OXTAutoMallocPointer<char> t_cmd;
-		uindex_t t_ignored;
-		
-		/* UNCHECKED */ OXTStringConvertToUTF8(OXTStartupGetEnginePath(), &t_cmd, t_ignored);
+		OXTAutoStringRefAsUTF8String t_cmd;
+		if (!t_cmd . Lock(OXTStartupGetEnginePath()))
+			t_status = memFullErr;
 		
 		// OXT-Beyond: (this stays. Apple has no other call that runs a program
 		// once, and not a service that is installed, for a user who gives an
 		// administrator's password.)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-		t_status = AuthorizationExecuteWithPrivileges(t_auth, *t_cmd, kAuthorizationFlagDefaults, t_arguments, &t_stream);
+		if (t_status == noErr)
+			t_status = AuthorizationExecuteWithPrivileges(t_auth, *t_cmd, kAuthorizationFlagDefaults, t_arguments, &t_stream);
 #pragma clang diagnostic pop
 	}
 	
@@ -526,10 +540,10 @@ static bool startprocess_elevated(char **p_arguments, uint32_t p_argument_count,
 	t_pid = 0;
 	if (t_status == noErr)
 	{
-		startprocess_write_uint32_to_fd(fileno(t_stream), p_argument_count);
-		for(uint32_t i = 0; i < p_argument_count; i++)
-			startprocess_write_cstring_to_fd(fileno(t_stream), p_arguments[i]);
-		if (!startprocess_read_uint32_t_from_fd(fileno(t_stream), t_pid))
+		bool t_sent = startprocess_write_uint32_to_fd(fileno(t_stream), p_argument_count);
+		for(uint32_t i = 0; t_sent && i < p_argument_count; i++)
+			t_sent = startprocess_write_cstring_to_fd(fileno(t_stream), p_arguments[i]);
+		if (!t_sent || !startprocess_read_uint32_t_from_fd(fileno(t_stream), t_pid))
 			t_status = errAuthorizationToolExecuteFailure;
 	}
 	
@@ -555,7 +569,6 @@ static void OXTS_startprocess_unix(OXTNameRef name, Open_mode mode, Boolean elev
 	bool t_writing = mode == OM_APPEND || mode == OM_WRITE || mode == OM_UPDATE;
 
 	OXTAutoStringRefAsUTF8String t_name;
-	/* UNCHECKED */ t_name . Lock(OXTNameGetString(name));
 
 	// What we read from the program, and what we write to it
 	int t_from_program = -1;
@@ -565,7 +578,8 @@ static void OXTS_startprocess_unix(OXTNameRef name, Open_mode mode, Boolean elev
 
 	char **t_arguments;
 	uint32_t t_argument_count;
-	if (OXTUnixSplitCommandLine((char *)*t_name, t_arguments, t_argument_count))
+	if (t_name . Lock(OXTNameGetString(name)) &&
+		OXTUnixSplitCommandLine((char *)*t_name, t_arguments, t_argument_count))
 	{
 		if (elevated)
 			t_started = startprocess_elevated(t_arguments, t_argument_count, t_pid, t_from_program, t_to_program);
@@ -593,6 +607,10 @@ static void OXTS_startprocess_unix(OXTNameRef name, Open_mode mode, Boolean elev
 	uindex_t index;
 	if (!t_started || !OXTprocesses.Add(name, mode, index))
 	{
+		if (t_from_program != -1)
+			close(t_from_program);
+		if (t_to_program != -1)
+			close(t_to_program);
 		OXTprocesses.GetHost()->SetResult("not opened");
 		return;
 	}
@@ -626,21 +644,22 @@ static void OXTS_startprocess_unix(OXTNameRef name, Open_mode mode, Boolean elev
 void OXTMacProcesses::SetEnv(OXTStringRef p_name, OXTStringRef p_value)
 {
     OXTAutoStringRefAsUTF8String t_name, t_value;
-    /* UNCHECKED */ t_name . Lock(p_name);
+    if (!t_name . Lock(p_name) || (p_value != NULL && !t_value . Lock(p_value)))
+    {
+        OXTNoMemoryTellScript();
+        return;
+    }
 
     if (p_value == NULL)
         unsetenv(*t_name);
     else
-    {
-        /* UNCHECKED */ t_value . Lock(p_value);
         setenv(*t_name, *t_value, True);
-    }
 }
 
 bool OXTMacProcesses::GetEnv(OXTStringRef p_name, OXTStringRef& r_value)
 {
     OXTAutoStringRefAsUTF8String t_name;
-    if (!t_name . Lock(p_name))
+    if (!OXTOrTellScript(t_name . Lock(p_name)))
         return false;
 
     const char* t_env;
@@ -648,5 +667,6 @@ bool OXTMacProcesses::GetEnv(OXTStringRef p_name, OXTStringRef& r_value)
 
     // We want to avoid returning something in case there was the environment variable
     // doesn't exist
-    return t_env != nil && OXTStringCreateWithBytes((byte_t*)t_env, strlen(t_env), kOXTStringEncodingUTF8, false, r_value); //always returns NULL under CodeWarrier env.
+    return t_env != nil &&
+        OXTOrTellScript(OXTStringCreateWithBytes((byte_t*)t_env, strlen(t_env), kOXTStringEncodingUTF8, false, r_value)); //always returns NULL under CodeWarrier env.
 }

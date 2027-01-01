@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "lnxdc.h"
 
 #include "resolution.h"
+#include "nomemory.h"
 
 #define XK_Window_L 0xFF6C
 #define XK_Window_R 0xFF6D
@@ -249,7 +250,8 @@ void OXTScreenDC::IME_OnCommit(GtkIMContext*, gchar *p_utf8_string)
         return;
     
     OXTAutoStringRef t_text;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)p_utf8_string, strlen(p_utf8_string), kOXTStringEncodingUTF8, false, &t_text);
+    if (!OXTOrTellScript(OXTStringCreateWithBytes((byte_t*)p_utf8_string, strlen(p_utf8_string), kOXTStringEncodingUTF8, false, &t_text)))
+        return;
     
     IME_Say(*t_text, false, 0);
 }
@@ -345,8 +347,11 @@ void OXTScreenDC::IME_OnPreeditChanged(GtkIMContext* p_context)
     gtk_im_context_get_preedit_string(p_context, &t_utf8_string, NULL, &t_cursor_pos);
     
     OXTAutoStringRef t_string;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)t_utf8_string, strlen(t_utf8_string), kOXTStringEncodingUTF8, false, &t_string);
+    bool t_success;
+    t_success = OXTStringCreateWithBytes((byte_t*)t_utf8_string, strlen(t_utf8_string), kOXTStringEncodingUTF8, false, &t_string);
     g_free(t_utf8_string);
+    if (!OXTOrTellScript(t_success))
+        return;
     
     IME_Say(*t_string, true, t_cursor_pos);
 }

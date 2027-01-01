@@ -200,7 +200,7 @@ bool apk_list_folder_entries(OXTStringRef p_apk_folder, OXTSystemListFolderEntri
 		}
 
 		// 2017-01-07: [[ Bug 18459 ]] Make sure OXTU_stob() is execute and t_is_folder is set.
-		if (OXTU_stob(t_ffolder, t_is_folder) && !OXTU_stoi4(t_fsize, t_size))
+		if (!OXTU_stob(t_ffolder, t_is_folder) || !OXTU_stoi4(t_fsize, t_size))
 			return false;
 
 		// SN-2014-01-13: [[ RefactorUnicode ]] Asset filenames are in ASCII

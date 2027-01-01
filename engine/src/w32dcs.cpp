@@ -139,7 +139,6 @@ Boolean OXTScreenDC::open()
 
 	vis = new (nothrow) OXTVisualInfo;
 
-	ncolors = 0;
 			redbits = greenbits = bluebits = 8;
 			redshift = 16;
 			greenshift = 8;
@@ -161,18 +160,17 @@ Boolean OXTScreenDC::open()
     t_key = OXTSTR("HKEY_CURRENT_USER\\Control Panel\\Colors\\Hilight");
     OXTAutoValueRef t_value;
     OXTAutoStringRef t_type, t_error;
-    /* UNCHECKED */ OXTS_query_registry(t_key, &t_value, &t_type, &t_error);
 
-	if (*t_value != nil && !OXTValueIsEmpty(*t_value))
-	{
-		OXTAutoStringRef t_string;
-		/* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
-		OXTAutoStringRef t_string_mutable;
-		OXTStringMutableCopy(*t_string, &t_string_mutable);
-		/* UNCHECKED */ OXTStringFindAndReplaceChar(*t_string_mutable, ' ', ',', kOXTCompareExact);
-		/* UNCHECKED */ parsecolor(*t_string_mutable, t_colors . hilite_color);
-	}
-	
+	// One that is not there, or is no colour, leaves the engine's own
+	OXTAutoStringRef t_string;
+	OXTColor t_hilite_color;
+	if (OXTS_query_registry(t_key, &t_value, &t_type, &t_error) &&
+		*t_value != nil && !OXTValueIsEmpty(*t_value) &&
+		ctxt . ConvertToMutableString(*t_value, &t_string) &&
+		OXTStringFindAndReplaceChar(*t_string, ' ', ',', kOXTCompareExact) &&
+		parsecolor(*t_string, t_hilite_color))
+		t_colors . hilite_color = t_hilite_color;
+
 	t_colors . accent_color = t_colors . hilite_color;
 	OXTInterfaceChangeSystemColors(t_colors);
 	
@@ -447,10 +445,9 @@ HRGN OXTScreenDC::BitmapToRegion(OXTImageBitmap *p_bitmap)
 #define ALLOC_UNIT 100
 
 		DWORD maxRects = ALLOC_UNIT;
-		RGNDATA *pData;
-		pData = (RGNDATA *)malloc(sizeof(RGNDATAHEADER) + (sizeof(RECT) * maxRects));
-		if (pData == NULL)
-			goto no_mem_error;
+		OXTAutoMallocPointer<RGNDATA> pData = (RGNDATA *)malloc(sizeof(RGNDATAHEADER) + (sizeof(RECT) * maxRects));
+		if (!pData)
+			return NULL;
 
 		pData->rdh.dwSize = sizeof(RGNDATAHEADER);
 		pData->rdh.iType = RDH_RECTANGLES;
@@ -483,10 +480,17 @@ HRGN OXTScreenDC::BitmapToRegion(OXTImageBitmap *p_bitmap)
 					// rectangle in the region
 					if (pData->rdh.nCount >= maxRects)
 					{
+						// (If there is no memory for more the old ones are still there)
 						maxRects += ALLOC_UNIT;
-						pData = (RGNDATA *)realloc(pData, sizeof(RGNDATAHEADER) + (sizeof(RECT) * maxRects));
-						if (pData == NULL)
-							goto no_mem_error;
+						RGNDATA *t_larger = (RGNDATA *)realloc(*pData, sizeof(RGNDATAHEADER) + (sizeof(RECT) * maxRects));
+						if (t_larger == NULL)
+						{
+							if (hRgn != NULL)
+								DeleteObject(hRgn);
+							return NULL;
+						}
+						pData.Release();
+						pData.Reset(t_larger);
 					}
 					RECT *pr = (RECT *)&pData->Buffer;
 					SetRect(&pr[pData->rdh.nCount], x0, y, x, y+1);
@@ -507,7 +511,7 @@ HRGN OXTScreenDC::BitmapToRegion(OXTImageBitmap *p_bitmap)
 					if (pData->rdh.nCount == 2000)
 					{
 						HRGN h = ExtCreateRegion(NULL, sizeof(RGNDATAHEADER)
-						                         + (sizeof(RECT) * maxRects), pData);
+						                         + (sizeof(RECT) * maxRects), *pData);
 						if (hRgn)
 						{
 							CombineRgn(hRgn, hRgn, h, RGN_OR);
@@ -527,7 +531,7 @@ HRGN OXTScreenDC::BitmapToRegion(OXTImageBitmap *p_bitmap)
 
 		// Create or extend the region with the remaining rectangles
 		HRGN h = ExtCreateRegion(NULL, sizeof(RGNDATAHEADER)
-		                         + (sizeof(RECT) * maxRects), pData);
+		                         + (sizeof(RECT) * maxRects), *pData);
 		if (hRgn)
 		{
 			CombineRgn(hRgn, hRgn, h, RGN_OR);
@@ -535,18 +539,7 @@ HRGN OXTScreenDC::BitmapToRegion(OXTImageBitmap *p_bitmap)
 		}
 		else
 			hRgn = h;
-
-		// Clean up
-no_mem_error:
-		if (pData != NULL)
-			free(pData);
-		else if (hRgn != NULL)
-		{
-			DeleteObject(hRgn);
-			hRgn = NULL;
-		}
 	}
-
 
 	return hRgn;
 }

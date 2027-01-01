@@ -192,7 +192,8 @@ OXTCursorRef OXTScreenDC::createcursor(OXTImageBitmap *p_image, int2 p_xhot, int
         return nil;
 		
 	HCURSOR t_alpha_cursor = nil;
-	/* UNCHECKED */ OXTImageCreateIcon(p_image, p_image->width, p_image->height, true, p_xhot, p_yhot, t_alpha_cursor);
+	if (!OXTImageCreateIcon(p_image, p_image->width, p_image->height, true, p_xhot, p_yhot, t_alpha_cursor))
+		return nil;
 
 	return create_custom_cursor(t_alpha_cursor);
 }

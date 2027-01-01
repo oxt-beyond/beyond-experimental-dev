@@ -27,9 +27,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "param.h"
 #include "oxterror.h"
+#include "nomemory.h"
 
 #include "util.h"
-#include "nomemory.h"
 #include "object.h"
 #include "mode.h"
 
@@ -138,13 +138,11 @@ Boolean InitSSLCrypt()
 	return True;
 }
 
-//error buf should have a buffer of at least 256 bytes.
 unsigned long SSLError(OXTStringRef& errbuf)
 {
 	if (!InitSSLCrypt())
 	{
-        // SN-2015-07-02: [[ Bug 15568 ]] Create a StringRef - avoid over-release
-        OXTMust(OXTStringCreateWithCString("ssl library not found", errbuf));
+		errbuf = OXTValueRetain(OXTSTR("ssl library not found"));
 		return 0;
 	}
 #ifdef OXTSSL
@@ -452,7 +450,7 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 {
 	if (!InitSSLCrypt())
 	{
-		OXTMust(OXTStringCreateWithCString("ssl library not found", r_result));
+		r_result = OXTValueRetain(OXTSTR("ssl library not found"));
 		return false;
 	}
 
@@ -481,9 +479,9 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 	if (!t_ssl_encode)
 	{
 		if (t_outlen == 789)
-			OXTMust(OXTStringCreateWithCString("invalid cipher name", r_result));
+			r_result = OXTValueRetain(OXTSTR("invalid cipher name"));
 		else if (t_outlen == 790)
-			OXTMust(OXTStringCreateWithCString("invalid keystring for specified keysize", r_result));
+			r_result = OXTValueRetain(OXTSTR("invalid keystring for specified keysize"));
 		else if (t_outlen == 791)
 			r_error = EE_NO_MEMORY;
 		else if (t_outlen == 792)
@@ -799,11 +797,7 @@ bool SSL_ciphernames(OXTListRef& r_list, OXTStringRef& r_error)
 
 	// MW-2004-12-29: Integrate Tuviah's fixes
 	if (!InitSSLCrypt())
-	{
-		OXTAutoStringRef sslerrbuf;
-		SSLError(&sslerrbuf);
-        r_error = OXTValueRetain(*sslerrbuf);
-	}
+		SSLError(r_error);
 	else
 	{
 		OBJ_NAME_do_all_sorted(OBJ_NAME_TYPE_CIPHER_METH, list_ciphers_cb, &t_context);
@@ -881,8 +875,9 @@ bool OXTSSLContextLoadCertificates(SSL_CTX *p_ssl_ctx, OXTStringRef *r_error)
 				t_success = (OXTS_exists(*t_certpath, True) && load_ssl_ctx_certs_from_file(p_ssl_ctx, *t_certpath_utf8)) ||
 						(OXTS_exists(*t_certpath, False) && load_ssl_ctx_certs_from_folder(p_ssl_ctx, *t_certpath));
 
-			if (!t_success && r_error != nil)
-				OXTOrTellScript(OXTStringFormat(*r_error, "Error loading CA file and/or directory %@", *t_certpath));
+			// (one without a name is one that there was no memory for)
+			if (!t_success && r_error != nil && *t_certpath != nil)
+				OXTMust(OXTStringFormat(*r_error, "Error loading CA file and/or directory %@", *t_certpath));
 
 			t_certificates += t_length;
 			if (*t_certificates == '\n')
@@ -939,7 +934,7 @@ static bool cert_dir_list_callback(void *context, const OXTSystemFolderEntry *p_
 //
 // OXT-Beyond: in LiveCode this went through the files of the current folder, and
 // looked for them in p_folder, so a folder in the sslCertificates gave nothing.
-// That was no error, so one that cannot be read is none now.
+// That was no error, so one that cannot be read is none now. Want of memory is one.
 bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, OXTStringRef p_folder)
 {
 	cert_folder_load_context_t t_context;
@@ -950,8 +945,8 @@ bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, OXTStringRef p_folder)
 	if (!OXTS_pathtonative(p_folder, &t_native_folder))
 		return false;
 
-	OXTsystem -> ListFolderEntries(*t_native_folder, cert_dir_list_callback, &t_context);
-	return true;
+	return OXTsystem -> ListFolderEntries(*t_native_folder, cert_dir_list_callback, &t_context) ||
+		!OXTNoMemoryIsWhy();
 }
 
 bool load_ssl_ctx_certs_from_file(SSL_CTX *p_ssl_ctx, const char *p_path)

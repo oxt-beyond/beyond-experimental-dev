@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidthreads.h"
 #include "mblandroidwindow.h"
 #include "mblandroidopengl.h"
+#include "nomemory.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -104,19 +105,14 @@ public:
 	template <class C>
 	static OXTMessageEvent* create(OXTObjectHandle p_object, const char *p_message)
 	{
-		C *t_event = nil;
-		if (!OXTMemoryCreate(t_event))
+		OXTAutoPointer<C> t_event;
+		t_event = new (nothrow) C;
+		if (!t_event || !t_event->setMessage(p_message))
 			return nil;
-
-		if (!t_event->setMessage(p_message))
-		{
-			OXTMemoryDestroy(t_event);
-			return nil;
-		}
 
 		t_event->setObject(p_object);
 
-		return t_event;
+		return t_event . Release();
 	}
     
     static OXTMessageEvent* create(OXTObjectHandle p_object, const char *p_message)
@@ -128,22 +124,21 @@ public:
 	{
         //OXTLog("dispatch message \"%@\"", OXTNameGetString(m_message));
 		if (m_object.IsValid())
-			m_object -> message(m_message);
+			m_object -> message(*m_message);
 	}
 
 	void Destroy(void)
 	{
-		OXTValueRelease(m_message);
 		delete this;
 	}
 
 protected:
-	OXTNameRef m_message;
+	OXTNewAutoNameRef m_message;
 	OXTObjectHandle m_object;
 
 	bool setMessage(const char *p_message)
 	{
-		return OXTNameCreateWithNativeChars((const char_t*)p_message, strlen(p_message), m_message);
+		return OXTNameCreateWithNativeChars((const char_t*)p_message, strlen(p_message), &m_message);
 	}
 
 	bool setObject(OXTObjectHandle p_object)
@@ -161,7 +156,7 @@ public:
 		//OXTLog("dispatching backPressed event", nil);
 		if (m_object.IsValid())
 		{
-			Exec_stat t_stat = m_object -> message(m_message);
+			Exec_stat t_stat = m_object -> message(*m_message);
 			//OXTLog("message result: %d", t_stat);
 			if (ES_PASS == t_stat || ES_NOT_HANDLED == t_stat)
 			{
@@ -465,7 +460,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doMediaDone(JNIEnv *env, j
     
     if (p_media_content != nil)
 	{
-		OXTJavaStringToStringRef(env, p_media_content, s_media_content);
+		OXTOrTellScript(OXTJavaStringToStringRef(env, p_media_content, s_media_content));
 	}
 
 	OXTAndroidMediaDone(s_media_content);
@@ -487,7 +482,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchFromUrl(JNIEnv *en
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchDataChanged(JNIEnv *env, jobject object) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchDataChanged(JNIEnv *env, jobject object)
 {
-	/* UNCHECKED */ OXTNotificationPostLaunchDataChanged();
+	OXTNotificationPostLaunchDataChanged();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -562,16 +557,14 @@ JNIEXPORT jstring JNICALL Java_com_runrev_android_Engine_doGetCustomPropertyValu
     t_success = OXTJavaStringToStringRef(env, set, &t_set) && OXTJavaStringToStringRef(env, property, &t_property);
 
     OXTNewAutoNameRef t_set_name, t_prop_name;
-    if (t_success)
-    {
-        OXTNameCreate(*t_set, &t_set_name);
+    t_success = t_success &&
+        OXTNameCreate(*t_set, &t_set_name) &&
         OXTNameCreate(*t_property, &t_prop_name);
-    }
 
     OXTExecValue t_value;
     OXTExecContext ctxt(nil, nil, nil);
     
-    if (OXTDefaultStackGet() -> getcustomprop(ctxt, *t_set_name, *t_prop_name, nil, t_value))
+    if (t_success && OXTDefaultStackGet() -> getcustomprop(ctxt, *t_set_name, *t_prop_name, nil, t_value))
     {
         OXTAutoStringRef t_string_value;
         OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value , kOXTExecValueTypeStringRef, &(&t_string_value));

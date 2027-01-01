@@ -494,9 +494,7 @@ static bool load_extension_callback(void *p_context, const OXTSystemFolderEntry 
 		return true;
 	
 	OXTAutoStringRef t_filename;
-    if (!OXTStringFormat(&t_filename, "%@/externals/%@", s_server_home, p_entry -> name))
-		return false;
-
+	OXTMust(OXTStringFormat(&t_filename, "%@/externals/%@", s_server_home, p_entry -> name));
 	OXTdispatcher -> loadexternal(*t_filename);
 
 	return true;

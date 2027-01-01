@@ -30,14 +30,14 @@ bool OXTS_macseticon(OXTStringRef p_icon_path, OXTStringRef p_file_path, OXTStri
         OXTAutoStringRef t_native_icon_path;
         if (!OXTS_pathtonative(p_icon_path, &t_native_icon_path))
         {
-            OXTStringCreateWithCString("Failed to resolve icon path", r_error);
+            OXTMust(OXTStringCreateWithCString("Failed to resolve icon path", r_error));
             return false;
         }
         
         OXTAutoStringRef t_native_file_path;
         if (!OXTS_pathtonative(p_file_path, &t_native_file_path))
         {
-            OXTStringCreateWithCString("Failed to resolve file path", r_error);
+            OXTMust(OXTStringCreateWithCString("Failed to resolve file path", r_error));
             return false;
         }
         
@@ -54,19 +54,19 @@ bool OXTS_macseticon(OXTStringRef p_icon_path, OXTStringRef p_file_path, OXTStri
         
         if (!t_icon_exists)
         {
-            OXTStringCreateWithCString("Icon file does not exist", r_error);
+            OXTMust(OXTStringCreateWithCString("Icon file does not exist", r_error));
             return false;
         }
         if (!t_file_exists)
         {
-            OXTStringCreateWithCString("Target file does not exist", r_error);
+            OXTMust(OXTStringCreateWithCString("Target file does not exist", r_error));
             return false;
         }
         
         NSImage *t_icon = [[NSImage alloc] initWithContentsOfFile:t_icon_path];
         if (!t_icon)
         {
-            OXTStringCreateWithCString("Failed to load icon", r_error);
+            OXTMust(OXTStringCreateWithCString("Failed to load icon", r_error));
             return false;
         }
         
@@ -94,7 +94,7 @@ bool OXTS_macseticon(OXTStringRef p_icon_path, OXTStringRef p_file_path, OXTStri
         
         if (!t_ok)
         {
-            OXTStringCreateWithCString("Failed to set icon", r_error);
+            OXTMust(OXTStringCreateWithCString("Failed to set icon", r_error));
             return false;
         }
         

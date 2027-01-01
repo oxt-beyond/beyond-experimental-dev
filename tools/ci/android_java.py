@@ -147,9 +147,9 @@ KNOWN_CALLS = {
         'FOR API LEVEL 14")',
     ('engine/src/mblandroidcalendar.cpp', 'getCalendarEventData', 'vx'):
         'mobileGetEventData: the Java layer has no getCalendarEventData (the same TODO)',
-    ('engine/src/mblandroidcalendar.cpp', 'removeCalendarEvent', 'xx'):
+    ('engine/src/mblandroidcalendar.cpp', 'removeCalendarEvent', 'vx'):
         'mobileRemoveEvent: the Java layer has no removeCalendarEvent (the same TODO)',
-    ('engine/src/mblandroidcalendar.cpp', 'addCalendarEvent', 'xxxxxbbbbiixiix'):
+    ('engine/src/mblandroidcalendar.cpp', 'addCalendarEvent', 'vxxxxbbbbiixiix'):
         'mobileAddEvent: the Java layer has no addCalendarEvent (the same TODO)',
     ('engine/src/mblandroidinput.cpp', 'getTextAlign', 'v'):
         'mobileControlGet of a native field\'s "textAlign": the engine asks for a method returning void, '
