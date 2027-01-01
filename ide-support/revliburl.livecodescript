@@ -3128,7 +3128,7 @@ end ulFtpDelete
 
 #########################################################
 on socketClosed x
-  local tStatus,tControlSocket
+  local tStatus,tControlSocket,tUnsent
   
   if laSocketClosedByScript[x] then
     ##workaround on OS X where closing a socket produes a socketClosed message
@@ -3158,6 +3158,11 @@ on socketClosed x
         put "socket closed" into laFTPCommandStatus[x] ##unblock waits
       end if
     else if laLength[laUrl[x]] is empty and char 1 to 4 of laUrl[x] is "http" then ##when we don't have a length
+      -- OXT-Beyond: (nothing waits for the answer of a load whose request has not
+      -- gone out, so the load ends here. Its message did not come, and the URL
+      -- could not be loaded again)
+      put laLoadReq[laUrl[x]] is "true" and laUrlLoadStatus[laUrl[x]] is "contacted" \
+            and not (laAuthRecursCount[laUrl[x]] > 0) into tUnsent
       
       -----------------------
       ##assume download completed
@@ -3179,6 +3184,9 @@ on socketClosed x
       
       put true into  laStatus[laUrl[x]] ##unblock waits
       put "true" into  laHttpDataDone[laUrl[x]] ##unblock waits
+      if tUnsent then
+        ulHttpLateCleanUp x
+      end if
     end if
     
   else if x is among the lines of keys(laControlXDataMap)then##must be ftp remote data socket
