@@ -24,6 +24,7 @@ int main(int argc, char **argv)
 		NSString *before = Seen();
 		if (way == 1) { ProcessSerialNumber n = { 0, kCurrentProcess }; SetFrontProcess(&n); }
 		if (way == 2) [NSApp activateIgnoringOtherApps: YES];
+		if (way == 3) [[NSRunningApplication currentApplication] activateWithOptions: NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps];
 		if (!late) open();
 		Run(1.5);
 		FILE *f = fopen(argv[3], "w"); fprintf(f, "%s\n      then %s\n", [before UTF8String], [Seen() UTF8String]); fclose(f);
