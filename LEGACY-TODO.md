@@ -16,7 +16,7 @@ git grep -n -I -i -w -E 'FIXME|TODO|HACK' -- . ':!thirdparty' ':!prebuilt/fetche
 | --- | --- |
 | [FIXME](#fixme) | 62 |
 | [HACK](#hack) | 30 |
-| [TODO](#todo) | 382 |
+| [TODO](#todo) | 401 |
 
 ## FIXME
 
@@ -214,13 +214,13 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 
 ## TODO
 
-Work left for later. 382 notes, by part of the repository:
+Work left for later. 401 notes, by part of the repository:
 
-[engine](#todo-engine) (223), [libfoundation](#todo-libfoundation) (43), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [tests](#todo-tests) (11), [libbrowser](#todo-libbrowser) (10), [libgraphics](#todo-libgraphics) (9), [stack-scripts](#todo-stack-scripts) (8), [libscript](#todo-libscript) (7), [tools](#todo-tools) (7), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revvideograbber](#todo-revvideograbber) (1)
+[engine](#todo-engine) (220), [libfoundation](#todo-libfoundation) (43), [tests](#todo-tests) (33), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libbrowser](#todo-libbrowser) (10), [libgraphics](#todo-libgraphics) (9), [stack-scripts](#todo-stack-scripts) (8), [libscript](#todo-libscript) (7), [tools](#todo-tools) (7), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revvideograbber](#todo-revvideograbber) (1)
 
 <a id="todo-engine"></a>
 
-### TODO: engine (223)
+### TODO: engine (220)
 
 - [engine/exec-tests/filters/EvalUniDecode.test:35](engine/exec-tests/filters/EvalUniDecode.test#L35) `TODO - add this platform :)`
 - [engine/exec-tests/filters/EvalUniEncode.test:35](engine/exec-tests/filters/EvalUniEncode.test#L35) `TODO - add this platform :)`
@@ -274,11 +274,10 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/externalv1.h:366](engine/src/externalv1.h#L366) `V6-TODO: These methods are not valid for V6, the array interface needs rethinking at a later`
 - [engine/src/fieldh.cpp:456](engine/src/fieldh.cpp#L456) `TODO: TextIsExplicitLineBreak`
 - [engine/src/fieldh.cpp:520](engine/src/fieldh.cpp#L520) `TODO: the kOXTFieldExportEvent{Unicode,Native}Run constants should be merged`
-- [engine/src/fieldrtf.cpp:612](engine/src/fieldrtf.cpp#L612) `TODO: paragraph metadata roundtrip - this clause breaks things at the moment :(`
 - [engine/src/fields.cpp:335](engine/src/fields.cpp#L335) `TODO: this will become useful again for surrogate pairs`
 - [engine/src/fieldtext-painting.cpp:1437](engine/src/fieldtext-painting.cpp#L1437) `TODO: vertical alignment`
 - [engine/src/fieldtext-painting.cpp:2223](engine/src/fieldtext-painting.cpp#L2223) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
-- [engine/src/fieldtext-places.cpp:879](engine/src/fieldtext-places.cpp#L879) `into its middle (inherited from LiveCode, whose TODO this was).`
+- [engine/src/fieldtext-places.cpp:890](engine/src/fieldtext-places.cpp#L890) `into its middle (inherited from LiveCode, whose TODO this was).`
 - [engine/src/graphicscontext.cpp:543](engine/src/graphicscontext.cpp#L543) `TODO`
 - [engine/src/ibmp.cpp:2256](engine/src/ibmp.cpp#L2256) `TODO - color parsing code is incomplete - ignores the key type`
 - [engine/src/ibmp.cpp:2902](engine/src/ibmp.cpp#L2902) `TODO`
@@ -379,12 +378,10 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/object.h:1585](engine/src/object.h#L1585) `TODO[C++11] OXTObjectPartHandle& operator=(const OXTObjectPartHandle&) = default;`
 - [engine/src/object.h:1592](engine/src/object.h#L1592) `TODO[C++11] OXTObjectPartHandle& operator=(OXTObjectPartHandle&&) = default;`
 - [engine/src/oxtio.cpp:288](engine/src/oxtio.cpp#L288) `TODO[2017-02-06] Refactor so that this doesn't allocate any`
-- [engine/src/paragraf.cpp:1102](engine/src/paragraf.cpp#L1102) `TODO: truncation if the paragraph would be too long`
-- [engine/src/paragraf.cpp:1277](engine/src/paragraf.cpp#L1277) `TODO: find out if ICU break iterator makes this redundant`
-- [engine/src/paragraf.cpp:1293](engine/src/paragraf.cpp#L1293) `TODO: find out if ICU break iterator makes this redundant`
-- [engine/src/paragraf.cpp:1338](engine/src/paragraf.cpp#L1338) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.cpp:1349](engine/src/paragraf.cpp#L1349) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:920](engine/src/paragraf.h#L920) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.cpp:1115](engine/src/paragraf.cpp#L1115) `TODO: truncation if the paragraph would be too long`
+- [engine/src/paragraf.cpp:1361](engine/src/paragraf.cpp#L1361) `TODO: is this necessary with the ICU break iterator?`
+- [engine/src/paragraf.cpp:1372](engine/src/paragraf.cpp#L1372) `TODO: is this necessary with the ICU break iterator?`
+- [engine/src/paragraf.h:923](engine/src/paragraf.h#L923) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
@@ -401,9 +398,9 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/segment.cpp:552](engine/src/segment.cpp#L552) `TODO: toggle the "reversed" flag on the block or is the encoding enough?`
 - [engine/src/sha1.cpp:24](engine/src/sha1.cpp#L24) `TODO: can we do this in an endian-proof way?`
 - [engine/src/socket_events-win32.cpp:118](engine/src/socket_events-win32.cpp#L118) `TODO - look in to this further:`
-- [engine/src/srvcgi.cpp:1112](engine/src/srvcgi.cpp#L1112) `TODO: currently we assume that urlencoded form data is small enough to fit into memory,`
+- [engine/src/srvcgi.cpp:1169](engine/src/srvcgi.cpp#L1169) `TODO: currently we assume that urlencoded form data is small enough to fit into memory,`
 - [engine/src/stack.cpp:1574](engine/src/stack.cpp#L1574) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/stack2.cpp:999](engine/src/stack2.cpp#L999) `COCOA-TODO: Make sure contained views also scroll (?)`
+- [engine/src/stack2.cpp:1002](engine/src/stack2.cpp#L1002) `COCOA-TODO: Make sure contained views also scroll (?)`
 - [engine/src/stackcache.cpp:219](engine/src/stackcache.cpp#L219) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackcache.cpp:281](engine/src/stackcache.cpp#L281) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackfileformat.cpp:29](engine/src/stackfileformat.cpp#L29) `TODO: change this, and comparisons for version >= 7000 / 5500, etc`
@@ -494,6 +491,44 @@ Work left for later. 382 notes, by part of the repository:
 - [libfoundation/src/system-library-w32.hpp:163](libfoundation/src/system-library-w32.hpp#L163) `TODO[20170221] Oh dear, the path is too long to fit into a UINDEX_MAX!?!`
 - [libfoundation/test/test_system-library.cpp:160](libfoundation/test/test_system-library.cpp#L160) `TODO: Test error`
 
+<a id="todo-tests"></a>
+
+### TODO: tests (33)
+
+- [tests/_compilertestrunner.livecodescript:183](tests/_compilertestrunner.livecodescript#L183) `TODO the marker position should come from the position`
+- [tests/_testlib.livecodescript:879](tests/_testlib.livecodescript#L879) `TODO: make externals tests work in standalone test builder`
+- [tests/lcb/stdlib/char.lcb:281](tests/lcb/stdlib/char.lcb#L281) `test diagnostic "TODO 'y' is not in 'xyz'"`
+- [tests/lcb/stdlib/sort.lcb:42](tests/lcb/stdlib/sort.lcb#L42) `TODO allow generation of *any* codepoint`
+- [tests/lcb/stdlib/string.lcb:96](tests/lcb/stdlib/string.lcb#L96) `test diagnostic "TODO case sensitivity options"`
+- [tests/lcs/checkup/checkup.livecodescript:128](tests/lcs/checkup/checkup.livecodescript#L128) `"not ok - known # TODO later" & return & "# 241,9,1,TestOne" & return`
+- [tests/lcs/core/development/_make-apps.livecodescript:20](tests/lcs/core/development/_make-apps.livecodescript#L20) `installers. The first argument is a folder. Its file "todo" has an array with what`
+- [tests/lcs/core/development/_make-apps.livecodescript:25](tests/lcs/core/development/_make-apps.livecodescript#L25) `put arrayDecode(url ("binfile:" & $1 & "/todo")) into tToDo`
+- [tests/lcs/core/development/linux-apps.livecodescript:58](tests/lcs/core/development/linux-apps.livecodescript#L58) `private command ToDo pArray`
+- [tests/lcs/core/development/linux-apps.livecodescript:60](tests/lcs/core/development/linux-apps.livecodescript#L60) `end ToDo`
+- [tests/lcs/core/development/linux-apps.livecodescript:65](tests/lcs/core/development/linux-apps.livecodescript#L65) `put arrayEncode(sToDo) into url ("binfile:" & sFolder & "/todo")`
+- [tests/lcs/core/development/linux-apps.livecodescript:144](tests/lcs/core/development/linux-apps.livecodescript#L144) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:200](tests/lcs/core/development/linux-apps.livecodescript#L200) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:203](tests/lcs/core/development/linux-apps.livecodescript#L203) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:206](tests/lcs/core/development/linux-apps.livecodescript#L206) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:287](tests/lcs/core/development/linux-apps.livecodescript#L287) `ToDo tInstaller`
+- [tests/lcs/core/development/linux-apps.livecodescript:335](tests/lcs/core/development/linux-apps.livecodescript#L335) `ToDo tInstaller`
+- [tests/lcs/core/development/linux-apps.livecodescript:409](tests/lcs/core/development/linux-apps.livecodescript#L409) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:483](tests/lcs/core/development/linux-apps.livecodescript#L483) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:485](tests/lcs/core/development/linux-apps.livecodescript#L485) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:488](tests/lcs/core/development/linux-apps.livecodescript#L488) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:490](tests/lcs/core/development/linux-apps.livecodescript#L490) `ToDo tApp`
+- [tests/lcs/core/development/linux-apps.livecodescript:494](tests/lcs/core/development/linux-apps.livecodescript#L494) `ToDo tApp`
+- [tests/lcs/core/development/windows-apps.livecodescript:69](tests/lcs/core/development/windows-apps.livecodescript#L69) `private command ToDo pArray`
+- [tests/lcs/core/development/windows-apps.livecodescript:71](tests/lcs/core/development/windows-apps.livecodescript#L71) `end ToDo`
+- [tests/lcs/core/development/windows-apps.livecodescript:76](tests/lcs/core/development/windows-apps.livecodescript#L76) `WriteFile "todo", arrayEncode(sToDo)`
+- [tests/lcs/core/development/windows-apps.livecodescript:224](tests/lcs/core/development/windows-apps.livecodescript#L224) `ToDo tApp`
+- [tests/lcs/core/development/windows-apps.livecodescript:337](tests/lcs/core/development/windows-apps.livecodescript#L337) `ToDo tApp`
+- [tests/lcs/docs/validate-dictionary.livecodescript:232](tests/lcs/docs/validate-dictionary.livecodescript#L232) `!TODO test associations are valid`
+- [tests/lcs/docs/validate-dictionary.livecodescript:291](tests/lcs/docs/validate-dictionary.livecodescript#L291) `TODO this should not be necessary if we fix all these docs but baby steps!!!`
+- [tests/lcs/docs/validate-dictionary.livecodescript:300](tests/lcs/docs/validate-dictionary.livecodescript#L300) `TODO this should not be necessary if we fix all these docs but baby steps!!!`
+- [tests/lcs/docs/validate-dictionary.livecodescript:373](tests/lcs/docs/validate-dictionary.livecodescript#L373) `!TODO parse all summaries and descriptions etc`
+- [tests/lcs/extensions/libraries/resourcestest/resourcestest.lcb:27](tests/lcs/extensions/libraries/resourcestest/resourcestest.lcb#L27) `TODO: once we have 'the contents of resource file' or similar,`
+
 <a id="todo-revbrowser"></a>
 
 ### TODO: revbrowser (19)
@@ -555,22 +590,6 @@ Work left for later. 382 notes, by part of the repository:
 - [ide/Toolset/palettes/script editor/behaviors/revseeditorbehavior.livecodescript:863](ide/Toolset/palettes/script%20editor/behaviors/revseeditorbehavior.livecodescript#L863) `TODO remove use of revAvailableHandlers here (quite invasive)`
 - [ide/tests/_testrunner.livecodescript:319](ide/tests/_testrunner.livecodescript#L319) `TODO Can't get exit status from open process`
 
-<a id="todo-tests"></a>
-
-### TODO: tests (11)
-
-- [tests/_compilertestrunner.livecodescript:183](tests/_compilertestrunner.livecodescript#L183) `TODO the marker position should come from the position`
-- [tests/_testlib.livecodescript:879](tests/_testlib.livecodescript#L879) `TODO: make externals tests work in standalone test builder`
-- [tests/lcb/stdlib/char.lcb:281](tests/lcb/stdlib/char.lcb#L281) `test diagnostic "TODO 'y' is not in 'xyz'"`
-- [tests/lcb/stdlib/sort.lcb:42](tests/lcb/stdlib/sort.lcb#L42) `TODO allow generation of *any* codepoint`
-- [tests/lcb/stdlib/string.lcb:96](tests/lcb/stdlib/string.lcb#L96) `test diagnostic "TODO case sensitivity options"`
-- [tests/lcs/checkup/checkup.livecodescript:128](tests/lcs/checkup/checkup.livecodescript#L128) `"not ok - known # TODO later" & return & "# 241,9,1,TestOne" & return`
-- [tests/lcs/docs/validate-dictionary.livecodescript:232](tests/lcs/docs/validate-dictionary.livecodescript#L232) `!TODO test associations are valid`
-- [tests/lcs/docs/validate-dictionary.livecodescript:291](tests/lcs/docs/validate-dictionary.livecodescript#L291) `TODO this should not be necessary if we fix all these docs but baby steps!!!`
-- [tests/lcs/docs/validate-dictionary.livecodescript:300](tests/lcs/docs/validate-dictionary.livecodescript#L300) `TODO this should not be necessary if we fix all these docs but baby steps!!!`
-- [tests/lcs/docs/validate-dictionary.livecodescript:373](tests/lcs/docs/validate-dictionary.livecodescript#L373) `!TODO parse all summaries and descriptions etc`
-- [tests/lcs/extensions/libraries/resourcestest/resourcestest.lcb:27](tests/lcs/extensions/libraries/resourcestest/resourcestest.lcb#L27) `TODO: once we have 'the contents of resource file' or similar,`
-
 <a id="todo-libbrowser"></a>
 
 ### TODO: libbrowser (10)
@@ -597,7 +616,7 @@ Work left for later. 382 notes, by part of the repository:
 - [libgraphics/src/context.cpp:928](libgraphics/src/context.cpp#L928) `TODO: Handle sub-pixel case!`
 - [libgraphics/src/graphics-internal.h:479](libgraphics/src/graphics-internal.h#L479) `TODO: Shift coordinate appropriately`
 - [libgraphics/src/graphics-internal.h:485](libgraphics/src/graphics-internal.h#L485) `TODO: Shift coordinate appropriately`
-- [libgraphics/src/lnxtext.cpp:769](libgraphics/src/lnxtext.cpp#L769) `TODO: RTL`
+- [libgraphics/src/lnxtext.cpp:890](libgraphics/src/lnxtext.cpp#L890) `TODO: RTL`
 - [libgraphics/src/w32text.cpp:484](libgraphics/src/w32text.cpp#L484) `TODO: RTL`
 
 <a id="todo-stack-scripts"></a>

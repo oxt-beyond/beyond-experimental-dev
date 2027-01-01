@@ -179,6 +179,7 @@ lcs: core/engine-lcb/async-native: TestWakeFromAnotherThread  # 9.6.3 has no MCA
 lcs: core/engine-lcb/async-native: TestWakeOfADeletedObject  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/callbacks: TestHandlerReturnsAComparison  # 9.6.3 gives C code false for a comparison that a handler returns; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/engine/android-ads: TestAdThatIsNotThere  # 9.6.3 ends when an ad that is not there is shown or hidden, and reads its place as two parameters; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/android-ads: TestAdsWithoutAKey  # 9.6.3 reads the place of an ad as two parameters; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/default-stack: TestAHandlerDeletesAStackThatCannotBeMade  # 9.6.3 stops when a closeCard or closeStack handler deletes the stack that create stack cannot make
 lcs: core/engine/default-stack: TestAStackThatCannotBeMade  # 9.6.3 leaves another defaultStack behind when create stack cannot make a stack
 - lcs: core/engine/default-stack: TestGoing  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
@@ -495,6 +496,7 @@ lcs: core/field/rtfText: TestRtfInCodePages  # 9.6.3 reads RTF in any code page 
 ? lcs: core/field/rtfText: TestRtfOfASkippedListLine  # 9.6.3 takes what happens to be in memory for the style of a skipped line's label; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScriptsWithStyles  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/rtfText: TestRtfOfLongTexts  # 9.6.3 reads RTF in any code page as Windows 1252 on Android, and the app can stop; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragChangesTheText  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragClosesTheStack  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheCard  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
@@ -714,6 +716,13 @@ lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsDrawn  # 9.6.3 draw
 lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsMeasured  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/xpm-header: TestXPMNegativeColoursAreNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative number of colours taken as a huge one; fixed in #766
 lcs: core/graphics/xpm-header: TestXPMNegativeHeightIsNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative height taken as a huge one; fixed in #766
+- lcs: core/interface/accelerated-below: TestAStackThatIsNotOpen  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestBothAreAccelerated  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestGoIntoTheWindowOfAnother  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestGoToTheStackBelow  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackAboveCloses  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackAboveIsDeleted  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackBelowLosesIt  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/animated-gif: TestBadFrameDurations
 lcs: core/interface/animated-gif: TestBadPlayRate
 lcs: core/interface/animated-gif: TestCopyKeepsThePace
@@ -1073,7 +1082,7 @@ lcs: core/network/network: TestPeerAddressIsEmptyOnMobile # 9.6.3's engine stops
 ? lcs: core/network/socket-of-deleted-object: TestSeveral  # 9.6.3's engine can stop the app when one delete names an object twice; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/socket-reopen: TestListenInPlaceOfOneThatHasEnded # 9.6.3's engine can lose its socket thread's wake-up, and a connection to a listener in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/socket-reopen: TestOpenInPlaceOfOneThatHasEnded # 9.6.3's engine tells a new socket what was yet to be said of the one that had its descriptor before (fixed in OXT-Beyond's, #837)
-? lcs: core/network/socket: TestAcceptOnAnyPort  # 9.6.3's engine can lose its socket thread's wake-up (as TestMessagesComeDuringAWait), and the message of a new connection then comes only when the script's wait ends (fixed in OXT-Beyond's: Engine.breakWait)
+? lcs: core/network/socket: TestAcceptOnAnyPort  # 9.6.3's engine can lose its socket thread's wake-up, and a connection to a listener in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/socket: TestMessagesComeDuringAWait  # 9.6.3's engine can lose its socket thread's wake-up, and a socket's message then comes only when the script's wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 lcs: core/network/socket: TestOpenABadName  # 9.6.3's engine stops the app: open socket to a name with no host (fixed in OXT-Beyond's, #583)
 ? lcs: core/network/socket: TestOpenAnUnknownHost  # 9.6.3 gives whatever was in memory as the hostAddress of a socket that is not connected yet; fixed in OXT-Beyond's engine (January 2027)
@@ -1166,6 +1175,7 @@ lcs: core/strings/nativize: TestNativeTextOfComposedCharacters  # 9.6.3 corrupts
 lcs: core/strings/nativize: TestNativeTextWithUnmappableCharacter  # 9.6.3 corrupts text that composes to native characters, fixed in #694
 lcs: core/strings/natural-text: TestOffsetsAfterParagraphsLeftOut  # 9.6.3 counts from the wrong place in a text that is not native; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/old-encodings: TestAccentsInANSI  # 9.6.3 gives nothing for uniDecode with "ANSI" on Android; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/old-encodings: TestUniDecodeOfLettersThatAreNotThere  # 9.6.3 can stop the app in this test on Android; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/strings/old-encodings: TestUniDecodeWithAnEncoding  # 9.6.3 gives nothing for uniDecode with "ANSI" on Android; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/regex-patterns: TestRegexMistakes  # 9.6.3 takes a mistake far into a pattern for "no match"; an error again in OXT-Beyond's engine (December 2026)
 lcs: core/strings/regex-patterns: TestRegexNoLongerMistakes  # 9.6.3's older PCRE cannot read these patterns; OXT-Beyond's engine has PCRE2 (December 2026)

@@ -51,7 +51,8 @@ of PAGES are written to a site folder and each case of CASES requested:
 A case is a request (method, query, form or multipart body, cookies) and
 the checks on the answer: the status, headers and body. They cover the
 page syntax (<?lc ?> blocks and literal text), $_GET, $_GET_RAW, $_POST,
-$_POST_RAW, $_FILES with the uploaded file's contents, $_COOKIE,
+$_POST_RAW, $_FILES with the uploaded file's contents, forms that say
+less of a file than a browser does, $_COOKIE,
 $_SERVER, put header, put new header, a "Status:" header, put cookie
 with its attributes, include and require, start session and $_SESSION
 over two requests, a session's cookie name, lifetime and end, characters of
@@ -526,6 +527,20 @@ def multipart(fields, files):
     return out, 'multipart/form-data; boundary=%s' % boundary
 
 
+def form(*parts):
+    """A multipart form as no browser sends it: each part is what its header
+    says, as it is, and its data."""
+    out = b''.join(('--oxtcheck\r\n%s\r\n\r\n' % header).encode() + data + b'\r\n'
+                   for header, data in parts)
+    return out + b'--oxtcheck--\r\n', 'multipart/form-data; boundary=oxtcheck'
+
+
+def form_request(page, *parts):
+    body, content_type = form(*parts)
+    return request(page, method='POST', body=body, content_type=content_type)
+
+
+NOTE = ('Content-Disposition: form-data; name="note"', b'a note')
 UPLOAD_BODY, UPLOAD_TYPE = multipart([('note', 'a note')],
                                      [('doc', 'report.txt', 'text/plain', b'uploaded\x00bytes')])
 
@@ -573,6 +588,36 @@ CASES = [
         ('error', lambda r: r.field('error'), ''),
         ('temporary file', lambda r: r.field('exists'), 'true'),
         ('contents', lambda r: r.field_bytes('data'), b'uploaded\x00bytes')]),
+    # Forms that say less of a part than a browser does, as a program can send
+    # them (srvcgi.cpp, srvmultipart.cpp). The type of a file is optional
+    # (RFC 7578, 4.4) and is then empty; a part that says no name, a file or
+    # a field, is passed over, and the page has the others
+    ('$_FILES without a type', form_request('upload.lc', NOTE, (
+        'Content-Disposition: form-data; name="doc"; filename="report.txt"', b'bytes')), [
+            ('the page ran', lambda r: r.status, 200),
+            ('field', lambda r: r.field('field'), 'a note'),
+            ('name', lambda r: r.field('name'), 'report.txt'),
+            ('type', lambda r: r.field('type'), ''),
+            ('size', lambda r: r.field('size'), '5'),
+            ('contents', lambda r: r.field_bytes('data'), b'bytes')]),
+    ('$_FILES: a file without a name of its field', form_request('upload.lc', (
+        'Content-Disposition: form-data; filename="report.txt"\r\nContent-Type: text/plain', b'bytes'), NOTE), [
+            ('the page ran', lambda r: r.status, 200),
+            ('no file', lambda r: r.field('name'), ''),
+            ('the field after it', lambda r: r.field('field'), 'a note'),
+            ('to its end', lambda r: r.field('data'), '')]),
+    ('a field without a name', form_request(
+        'upload.lc', ('Content-Disposition: form-data', b'bytes'), NOTE), [
+            ('the page ran', lambda r: r.status, 200),
+            ('the field after it', lambda r: r.field('field'), 'a note')]),
+    ('a form whose quotation mark does not end', form_request(
+        'upload.lc', ('Content-Disposition: form-data; name="note', b'a note')), [
+            ('the page ran', lambda r: r.status, 200),
+            ('field', lambda r: r.field('field'), 'a note')]),
+    ('a form whose last parameter is a name alone', form_request(
+        'upload.lc', ('Content-Disposition: form-data; name="note"; flag', b'a note')), [
+            ('the page ran', lambda r: r.status, 200),
+            ('field', lambda r: r.field('field'), 'a note')]),
     ('headers and cookies', request('headers.lc', cookie='incoming=from%20browser; other=1'), [
         ('content type', lambda r: r.header('Content-Type'), 'text/plain; charset=utf-8'),
         ('new header', lambda r: r.header('X-OXT-Check'), 'one'),
