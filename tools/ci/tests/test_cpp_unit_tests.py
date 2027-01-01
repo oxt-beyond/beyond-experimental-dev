@@ -303,9 +303,12 @@ class CheckTarget(unittest.TestCase):
     def test_unix_headers_are_not_included_on_windows(self):
         # test_time64.cpp included <unistd.h> on every system, which Visual
         # C++ does not have; nothing had compiled it there. So they are for
-        # Linux only, for the Mac only (test_mac_files.cpp), or for all but
-        # Windows (test_system-file.cpp)
-        guard = re.compile(r'.*__linux__|\s*#\s*if(def\s+|\s+defined\s*\(?\s*)(TARGET_PLATFORM_MACOS_X|_MACOSX)\b'
+        # Linux only (the engine's own names for it are in
+        # test_linux_encodings.cpp), for the Mac only (test_mac_files.cpp),
+        # or for all but Windows (test_system-file.cpp)
+        guard = re.compile(r'.*__linux__'
+                           r'|\s*#\s*if(def\s+|\s+defined\s*\(?\s*)'
+                           r'(_LINUX_DESKTOP|_LINUX_SERVER|TARGET_PLATFORM_MACOS_X|_MACOSX)\b'
                            r'|\s*#\s*if\s+!\s*defined\s*\(?\s*__WINDOWS__\b')
         for folder in ('engine/test', 'libfoundation/test'):
             for name in sorted(os.listdir(os.path.join(REPO, folder))):
