@@ -100,12 +100,19 @@ public class NetworkModule
 	
 	public boolean putURL(int p_id, String p_url, String p_headers, byte[] p_send_data)
 	{
+		return putURL(p_id, p_url, p_headers, p_send_data, false);
+	}
+	
+	public boolean putURL(int p_id, String p_url, String p_headers, byte[] p_send_data, boolean p_wait_for_answer)
+	{
         try
         {
             URLLoader t_loader = createURLLoader(p_id, p_url);
             t_loader.setHeaders(p_headers);
             t_loader.setMethod("PUT");
             t_loader.setUploadData(p_send_data);
+            if (p_wait_for_answer)
+                t_loader.waitForAnswer();
             t_loader.setTimeout(m_url_timeout);
 			// MW-2013-10-02: [[ MobileSSLVerify ]] Configure the loaders ssl verification.
 			t_loader.setSSLVerification(m_url_ssl_verify);

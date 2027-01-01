@@ -233,6 +233,7 @@ on:
       - 'tools/ci/drawing_diff_android.py'
       - 'tools/ci/drawing-changed-android.txt'
       - 'tools/ci/android_java.py'
+      - 'tools/ci/android-calls-9.6.3.txt'
       - 'tools/ci/android_engine.py'
       - 'tools/ci/android_runs.py'
       - 'tools/ci/build-android.sh'

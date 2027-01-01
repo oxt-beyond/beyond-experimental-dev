@@ -357,6 +357,16 @@ class BrowserControl extends NativeControl
         return t_view;
     }
 	
+	// OXT-Beyond: the page ends with the browser. It went on, with its sound for example, until Android looked
+	// for what nobody holds. (And a film that it shows over the whole screen stayed there)
+	@Override
+	public void onRemoved()
+	{
+		if (m_custom_view_container != null)
+			m_chrome_client.onHideCustomView();
+		((WebView)m_control_view).destroy();
+	}
+	
 	public boolean handleBackPressed()
 	{
 		if (m_custom_view_container != null && m_chrome_client != null)
