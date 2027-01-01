@@ -318,7 +318,31 @@ on TestDragsBetweenPrograms
       TestAssertIs tForm & ": from the other program", InOneLine(WhatWasLoggedHere()) && "|" && Elsewhere("return WhatWasLogged()"), \
             "dragDrop true, " & tTaken & " | dragEnd copy true"
    end repeat
+   -- A field takes text by itself, and moves it with the Alt key. (The keys are for the other program then, so this one has to
+   -- ask which are held)
+   create field "words"
+   set the rect of field "words" to 20,160,220,200
+   get InThere("giver", "on dragStart" & return & "set the allowableDragActions to" && Quoted("copy,move") & return & \
+         "set the dragData[" & Quoted("text") & "] to" && Quoted("words") & return & "end dragStart" & return & \
+         "on dragEnd" & return & "Logs the dragAction" & return & "end dragEnd")
+   TestAssertIs "one for a field: done there", it, empty
+   UseMouse "focus" && Elsewhere("return the windowID of this stack")
+   -- (what the field may do is said here)
+   set the allowableDragActions to "copy,move"
+   repeat for each item tForm in "copy,move,copy"
+      UseMouse DraggingFrom(770, 130) & Either(tForm is "move", "press Alt_L; ", empty) & DroppedAt(150, 280) & Either(tForm is "move", "; release Alt_L", empty)
+      TestAssertIs "in a field to" && tForm, field "words" & ":" && Elsewhere("return WhatWasLogged()"), "words:" && tForm
+      put empty into field "words"
+   end repeat
+   set the allowableDragActions to "copy"
 end TestDragsBetweenPrograms
+
+private function Either pIs, pThis, pThat
+   if pIs then
+      return pThis
+   end if
+   return pThat
+end Either
 
 -- gives a button of the other program a script
 private function InThere pButton, pScript
