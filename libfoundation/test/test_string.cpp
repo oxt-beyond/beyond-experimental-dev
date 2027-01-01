@@ -227,6 +227,40 @@ TEST(string, not_numeric_mark)
     ASSERT_FALSE(OXTStringIsNotNumeric(*t_mutable));
 }
 
+TEST(string, rounded_mark)
+//
+// OXTStringSetIsRounded marks only an immutable string. The mark stays with the
+// string's characters, goes with any change to them, and goes when the string is
+// given a number.
+//
+{
+    OXTAutoStringRef t_string;
+    ASSERT_TRUE(OXTStringCreateWithCString("2.7", &t_string));
+    EXPECT_FALSE(OXTStringIsRounded(*t_string));
+    ASSERT_TRUE(OXTStringSetNumericValue(*t_string, 2.7));
+    ASSERT_TRUE(OXTStringSetIsRounded(*t_string));
+    EXPECT_TRUE(OXTStringIsRounded(*t_string));
+
+    // Its number is still there, and it is still marked when it has been asked for
+    double t_number;
+    ASSERT_TRUE(OXTStringGetNumericValue(*t_string, t_number));
+    EXPECT_EQ(2.7, t_number);
+    EXPECT_TRUE(OXTStringIsRounded(*t_string));
+
+    // A mutable string made of it, which shares its characters, and can't be marked itself
+    OXTAutoStringRef t_mutable;
+    ASSERT_TRUE(OXTStringMutableCopy(*t_string, &t_mutable));
+    EXPECT_TRUE(OXTStringIsRounded(*t_mutable));
+    ASSERT_TRUE(OXTStringAppendNativeChars(*t_mutable, (const char_t *)"5", 1));
+    EXPECT_FALSE(OXTStringIsRounded(*t_mutable));
+    EXPECT_FALSE(OXTStringSetIsRounded(*t_mutable));
+    EXPECT_FALSE(OXTStringIsRounded(*t_mutable));
+    EXPECT_TRUE(OXTStringIsRounded(*t_string));
+
+    ASSERT_TRUE(OXTStringSetNumericValue(*t_string, 2.7));
+    EXPECT_FALSE(OXTStringIsRounded(*t_string));
+}
+
 // Make an immutable string with one reference, give it a number or the
 // not-numeric mark, turn it mutable in place (as OXTStringMutableCopyAndRelease
 // does when it holds the only reference), change it with p_change and make it
@@ -295,6 +329,35 @@ TEST(string, number_forgotten_after_find_and_replace_char)
     EXPECT_FALSE(OXTStringGetNumericValue(t_string, t_number));
     EXPECT_TRUE(OXTStringIsEqualToCString(t_string, "16", kOXTStringOptionCompareExact));
     OXTValueRelease(t_string);
+}
+
+TEST(string, rounding_forgotten_after_a_change)
+//
+// And for the mark that it is rounded, with each of the ways of changing it.
+//
+{
+    auto change_rounded = [](void (*p_change)(OXTStringRef)) {
+        OXTStringRef t_string = change_in_place("2.7", true, 2.7, [&](OXTStringRef s) {
+            p_change(s);
+        });
+        EXPECT_FALSE(OXTStringIsRounded(t_string));
+        OXTValueRelease(t_string);
+
+        EXPECT_TRUE(OXTStringCreateWithCString("2.7", t_string));
+        EXPECT_TRUE(OXTStringSetIsRounded(t_string));
+        OXTStringRef t_mutable = nullptr;
+        EXPECT_TRUE(OXTStringMutableCopyAndRelease(t_string, t_mutable));
+        EXPECT_TRUE(OXTStringIsRounded(t_mutable));
+        p_change(t_mutable);
+        EXPECT_FALSE(OXTStringIsRounded(t_mutable));
+        OXTValueRelease(t_mutable);
+    };
+    change_rounded([](OXTStringRef s) { ASSERT_TRUE(OXTStringSubstring(s, OXTRangeMake(1, 2))); });
+    change_rounded([](OXTStringRef s) { ASSERT_TRUE(OXTStringAppendNativeChars(s, (const char_t *)"1", 1)); });
+    change_rounded([](OXTStringRef s) { ASSERT_TRUE(OXTStringRemove(s, OXTRangeMake(0, 1))); });
+    change_rounded([](OXTStringRef s) {
+        ASSERT_TRUE(OXTStringFindAndReplaceChar(s, (codepoint_t)'7', (codepoint_t)'2', kOXTStringOptionCompareExact));
+    });
 }
 
 TEST(string, number_forgotten_after_append)
