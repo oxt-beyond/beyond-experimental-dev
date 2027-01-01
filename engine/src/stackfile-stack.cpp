@@ -457,6 +457,9 @@ IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
                 cards->setparent(this);
             }
 
+            // (The number in the file need not count the ids that the controls of a
+            // background kept when it was pasted)
+            skipusedids();
             completetextids();
 
             return IO_NORMAL;

@@ -35,7 +35,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "engine-settings.h"
 #include "object.h"
 #include "stack.h"
-#include "cdata.h"
 #include "objptr.h"
 #include "field.h"
 #include "object.h"
@@ -1626,21 +1625,24 @@ void OXTObject::SetId(OXTExecContext& ctxt, uint32_t p_new_id)
 	// If the object is a card, we have to reset all the control's data
 	// id's.
 	// If the object is not a card, but has a card as parent, we need to
-	// reset the card's objptr id for it.
-	if (gettype() == CT_CARD)
-	{
-		OXTCdataSetCard(t_stack, obj_id, p_new_id);
-	}
+	// reset the card's objptr id for it. (A group can be on other cards, too)
+	idchanges(p_new_id);
+	if (gettype() == CT_GROUP)
+		t_stack->resetidoncards(obj_id, p_new_id);
 	else if (parent -> gettype() == CT_CARD)
 		parent.GetAs<OXTCard>()->resetid(obj_id, p_new_id);
 
 	// MW-2012-10-10: [[ IdCache ]] If the object is in the cache, then remove
-	//   it since its id is changing.
-	if (m_in_id_cache)
+	//   it since its id is changing. (A group that was ungrouped is found there alone,
+	//   by the other cards that it is on)
+	bool t_was_in_id_cache = m_in_id_cache;
+	if (t_was_in_id_cache)
 		t_stack -> uncacheobjectbyid(this);
 
 	uint4 oldid = obj_id;
 	obj_id = p_new_id;
+	if (t_was_in_id_cache)
+		t_stack->cacheobjectbyid(this);
 	message_with_args(OXTM_id_changed, oldid, obj_id);
 }
 

@@ -331,16 +331,6 @@ Boolean OXTScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 	return abort;
 }
 
-bool OXTAndroidWaitForAnswer(bool p_dispatch, double p_seconds)
-{
-	OXTscreen -> wait(p_seconds, p_dispatch, True);
-	if (OXTAndroidEngineIsRunning())
-		return true;
-
-	OXTExitToTop::SetAsked(true);
-	return false;
-}
-
 // MW-2011-08-16: [[ Wait ]] This is a no-op on Android at the moment.
 void OXTScreenDC::pingwait(void)
 {

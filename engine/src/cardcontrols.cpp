@@ -131,8 +131,25 @@ void OXTCard::clean()
 	while (check || tptr != objptrs);
 }
 
+void OXTCard::ensureids()
+{
+	if (objptrs == NULL)
+		return;
+	OXTObjptr *t_objptr = objptrs;
+	do
+	{
+		OXTControl *t_control = t_objptr->getref();
+		if (t_control != NULL)
+			t_control->ensureids();
+		t_objptr = t_objptr->next();
+	}
+	while (t_objptr != objptrs);
+}
+
 void OXTCard::clear()
 {
+	if (objptrs == NULL)
+		return;
 	OXTObjptr *tptr = objptrs;
 	do
 	{

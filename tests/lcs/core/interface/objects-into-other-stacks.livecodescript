@@ -64,6 +64,60 @@ on TestCopyIntoACardAGroupAndAStack
    TestAssertIs "the first one is still there", the number of buttons of card 1, 1
 end TestCopyIntoACardAGroupAndAStack
 
+-- The ids of the controls of a card, and whether each finds the control again
+private function _Ids pStack, pCard
+   local tIds, tControl, tId, tName
+   repeat with tControl = 1 to the number of controls of card pCard of stack pStack
+      put the short id of control tControl of card pCard of stack pStack into tId
+      put the short name of control tControl of card pCard of stack pStack into tName
+      if tId is 0 or tId is among the items of tIds then
+         return tName && "has the id" && tId && "of another one"
+      end if
+      if the short name of control id tId of card pCard of stack pStack is not tName then
+         return tName && "is not found by its id"
+      end if
+      put tId & comma after tIds
+   end repeat
+   return the number of items of tIds && "ids"
+end _Ids
+
+-- (What is in a group had the id 0 until its card was open: what was set for one of these went to
+-- the first of them)
+on TestCopyACardIntoAStackThatIsNotOpen
+   local tFile, tLongId
+   set the defaultStack to "IntoSource"
+   create group "Inner" in group "G" of card 2
+   create button "Deep" in group "Inner" of group "G" of card 2
+   create button "Deeper" in group "Inner" of group "G" of card 2
+   set the script of stack "IntoOther" to "on newCard" & return & \
+         "set the uFound of me to the short id of button `Deep` of the target & comma & " & \
+         "the short id of button `Deeper` of the target" & return & "end newCard"
+   set the script of stack "IntoOther" to replaceText(the script of stack "IntoOther", "`", quote)
+   put TestMakeFolder() into sFolder
+   put sFolder & "/other.oxtstack" into tFile
+   save stack "IntoOther" as tFile
+   delete stack "IntoOther"
+   TestAssertIs "the other stack is in its file alone", the number of cards of stack tFile, 1
+   copy card 2 to stack "IntoOther"
+   TestAssertIs "the controls of a copied card have ids", _Ids("IntoOther", 2), "4 ids"
+   put the long id of button "Deeper" of card 2 of stack "IntoOther" into tLongId
+   set the uMark of tLongId to "here"
+   TestAssertIs "what is set for one of them is its own", the uMark of button "Deep" of card 2 of stack "IntoOther" & "," & \
+         the uMark of button "Deeper" of card 2 of stack "IntoOther", ",here"
+   TestAssertIs "they have them when newCard comes", the uFound of stack "IntoOther", \
+         the short id of button "Deep" of card 2 of stack "IntoOther" & "," & \
+         the short id of button "Deeper" of card 2 of stack "IntoOther"
+
+   -- "clone" and "paste" go to the defaultStack
+   set the defaultStack to "IntoOther"
+   clone card 2 of stack "IntoSource"
+   TestAssertIs "those of a cloned card have them too", _Ids("IntoOther", 3), "4 ids"
+   copy card 2 of stack "IntoSource"
+   paste
+   TestAssertIs "and those of a pasted one", _Ids("IntoOther", 4), "4 ids"
+   set the defaultStack to "IntoSource"
+end TestCopyACardIntoAStackThatIsNotOpen
+
 on TestCutIntoAStack
    -- (sounds and films go to the other stack. The engine does nothing with
    -- anything else, and the dictionary knows no "cut ... to")

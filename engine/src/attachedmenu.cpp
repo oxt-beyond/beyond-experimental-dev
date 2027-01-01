@@ -29,8 +29,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "attachedmenu.h"
 #include "button.h"
 #include "card.h"
+#include "clipboard.h"
 #include "controldrag.h"
 #include "dispatch.h"
+#include "dragdrop.h"
 #include "globals.h"
 #include "inputstate.h"
 #include "interface-settings.h"
@@ -226,8 +228,22 @@ Boolean OXTAttachedMenuStack::MouseDown(OXTObject *p_object, uint2 p_which)
 			return False;
 		OXTStackHandle t_stack = GetStackOfMouse()->GetHandle();
 		t_stack->mfocus(OXTInputGetMouseX(), OXTInputGetMouseY());
+		// (From here on it is what OXTDispatch::wmdown_stack does, which stands above this file: the
+		// press is for a menu that a script has just opened, or can be the start of a drag)
+		OXTObject *t_menu = OXTdispatcher->getmenu();
+		OXTObjectKeeper t_keeper(t_menu);
+		if (t_menu != nil)
+		{
+			t_menu->mdown(p_which);
+			return True;
+		}
+		if (!OXTDragDropIsSource())
+		{
+			OXTDragDropPrepare();
+			OXTClipboard::GetSystemDragboard()->Clear();
+		}
 		if (t_stack.IsValid())
-			OXTdispatcher->wmdown_stack(t_stack, p_which);
+			t_stack->mdown(p_which);
 		return True;
 	}
 

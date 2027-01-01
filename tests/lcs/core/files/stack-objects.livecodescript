@@ -205,6 +205,57 @@ on TestGraphicWithoutALabel
          the margins of graphic "without a label", 4
 end TestGraphicWithoutALabel
 
+private function _OldControls pIds
+   local tId, tThey
+   repeat for each item tId in pIds
+      put the name of control id tId & space after tThey
+   end repeat
+   repeat for each item tId in pIds
+      put the rect of control id tId & space after tThey
+   end repeat
+   return tThey
+end _OldControls
+
+-- No command makes the control that shows a picture larger or the one that has the
+-- colors to choose from, but stacks of earlier versions can have them. In the file
+-- each is as a scrollbar is that has nothing but its defaults, with another number
+-- before it.
+on TestControlsOfEarlierVersions
+   TestSkipIfNot "write"
+   local tFormat, tWhere, tFile, tBytes, tIds, tWas
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      repeat for each item tWhere in "card,group"
+         create invisible stack "Everything"
+         set the defaultStack to "Everything"
+         create scrollbar "larger"
+         create scrollbar "colors"
+         put the id of scrollbar "larger" & comma & the id of scrollbar "colors" into tIds
+         if tWhere is "group" then
+            group scrollbar "larger" and scrollbar "colors"
+         end if
+         put _TempFile() into tFile
+         save stack "Everything" as tFile with format tFormat
+         delete stack "Everything"
+         put URL ("binfile:" & tFile) into tBytes
+         put numToByte(16) into byte byteOffset(binaryEncode("CN", 15, item 1 of tIds), tBytes) of tBytes
+         put numToByte(17) into byte byteOffset(binaryEncode("CN", 15, item 2 of tIds), tBytes) of tBytes
+         put tBytes into URL ("binfile:" & tFile)
+
+         set the defaultStack to the short name of stack tFile
+         put _OldControls(tIds) into tWas
+         TestAssertIs "both are there, in a" && tWhere && "from" && tFormat, word 1 to 4 of tWas, \
+               "control" && quote & "larger" & quote && "colorPalette" && quote & "colors" & quote
+         TestAssertIs "and are no scrollbars", the number of scrollbars of this card, 0
+         put _TempFile() into tFile
+         save stack "Everything" as tFile with format tFormat
+         delete stack "Everything"
+         set the defaultStack to the short name of stack tFile
+         TestAssertIs "both are there again, where they were", _OldControls(tIds), tWas
+         delete stack "Everything"
+      end repeat
+   end repeat
+end TestControlsOfEarlierVersions
+
 -- A scrollbar with a numberFormat or a startValue of its own and no endValue
 -- goes to 0 when it comes back from its file, and what it moves by has no size.
 -- Stacks have scripts that set only its endValue when they open, and its thumb

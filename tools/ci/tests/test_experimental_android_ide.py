@@ -80,8 +80,9 @@ class AndroidEngineIdeFallbackTest(unittest.TestCase):
                    UPSTREAM='SethMorrowSoftware/OpenXTalk-Beyond', PLATFORM='linux-x86_64',
                    RUNNER_TEMP=work, GITHUB_STEP_SUMMARY=os.path.join(work, 'summary'),
                    GITHUB_ENV=os.path.join(work, 'env'))
+        # (in the checkout, where tools/ci/gh-tries.sh is)
         p = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', script],
-                           env=env, capture_output=True, text=True)
+                           cwd=ROOT, env=env, capture_output=True, text=True)
         written = ''
         if os.path.exists(env['GITHUB_ENV']):
             with open(env['GITHUB_ENV']) as f:

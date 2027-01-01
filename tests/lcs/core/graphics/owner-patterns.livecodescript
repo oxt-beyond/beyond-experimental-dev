@@ -244,3 +244,35 @@ on TestPatternsThatAreDrawn
          __InThePattern(__Pixels("button" && quote & "Label" & quote))
    delete stack "Test"
 end TestPatternsThatAreDrawn
+
+private function __Card
+   local tPicture
+   export snapshot from rect "0,0,200,100" of card 1 of stack "Test" to tPicture as PNG
+   return tPicture
+end __Card
+
+-- A pattern whose image is missing, as a picture of the IDE's is in an app. The card and the
+-- window had a colour then that nothing had set, and another one each time
+on TestAPatternWithoutAnImage
+   local tWithout, tColour, tPattern
+   __Stack
+   put __Card() into tWithout
+   set the backgroundPattern of stack "Test" to 1234567
+   TestAssertIs "the image of the pattern", there is an image id 1234567, false
+   TestAssert "a stack's: the card has the colour that it has without it", __Card() is tWithout
+   set the backgroundPattern of card 1 of stack "Test" to 1234567
+   TestAssert "the card's too", __Card() is tWithout
+
+   set the backgroundColor of stack "Test" to "200,220,240"
+   put __Card() into tColour
+   TestAssert "a card's: it has the stack's colour", tColour is not tWithout
+   set the backgroundPattern of card 1 of stack "Test" to empty
+   TestAssert "as it has without it", __Card() is tColour
+
+   set the backgroundPattern of stack "Test" to the id of image "Pattern"
+   put __Card() into tPattern
+   TestAssert "the stack has a pattern", tPattern is not tWithout and tPattern is not tColour
+   set the backgroundPattern of card 1 of stack "Test" to 1234567
+   TestAssert "a card's: it has the stack's pattern", __Card() is tPattern
+   delete stack "Test"
+end TestAPatternWithoutAnImage

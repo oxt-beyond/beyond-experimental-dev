@@ -419,7 +419,7 @@ TEST(chunk, of_more_than_two_billion)
     EXPECT_EQ(2899999999, t_from);
     EXPECT_EQ(100000001, t_many);
     EXPECT_FALSE(OXTChunkGetExtentsByRangeInRange(true, false, false, 2900000000, 3000000001, Many::Count, nullptr, nullptr, t_from, t_many));
-    EXPECT_FALSE(OXTChunkGetExtentsByRangeInRange(true, false, false, -3000000001, 5, Many::Count, nullptr, nullptr, t_from, t_many));
+    EXPECT_FALSE(OXTChunkGetExtentsByRangeInRange(true, false, false, -3000000001LL, 5, Many::Count, nullptr, nullptr, t_from, t_many));
 
     uindex_t t_first, t_count;
     ASSERT_TRUE(OXTChunkGetExtentsByExpressionInRange(true, false, false, -1, Many::Count, nullptr, nullptr, t_first, t_count));
@@ -506,4 +506,40 @@ TEST(chunk, which_ones)
         EXPECT_FALSE(OXTChunkGetExtentsOfElementChunkByRangeInRange(*t_list, t_in_range ? &t_range : nullptr, 3, 2,
                                                                    true, false, false, t_first, t_count));
     }
+}
+
+// Where a part was found in a text that is longer than these, it can begin behind their end, or
+// go beyond it. What is counted from its end then was counted from the 4,294,967,295th
+TEST(chunk, in_a_part_that_is_not_all_there)
+{
+    OXTAutoProperListRef t_list;
+    ASSERT_TRUE(OXTProperListCreateMutable(&t_list));
+    for (int i = 0; i < 4; i++)
+        ASSERT_TRUE(OXTProperListPushElementOntoBack(*t_list, kOXTTrue));
+    OXTAutoDataRef t_data;
+    ASSERT_TRUE(OXTDataCreateWithBytes((const byte_t *)"abcd", 4, &t_data));
+
+    const struct { OXTRange range; int count; } kRanges[] =
+    {
+        {OXTRangeMake(0, 4), 4}, {OXTRangeMake(1, 2), 2}, {OXTRangeMake(1, 9), 3}, {OXTRangeMake(3, 2), 1},
+        {OXTRangeMake(1, UINDEX_MAX), 3}, {OXTRangeMake(4, 0), 0}, {OXTRangeMake(4, 3), 0},
+        {OXTRangeMake(5, 0), 0}, {OXTRangeMake(9, 2), 0}, {OXTRangeMake(UINDEX_MAX, 1), 0},
+    };
+    for (const auto& t_case : kRanges)
+        for (int t_kind = 0; t_kind < 3; t_kind++)
+        {
+            SCOPED_TRACE(testing::Message() << t_case.range.offset << "+" << t_case.range.length << " of kind " << t_kind);
+            auto t_extents = [&](integer_t p_first, integer_t p_last) {
+                OXTRange t_range = t_case.range;
+                uindex_t t_first = 99, t_count = 99;
+                EXPECT_TRUE(t_kind == 0 ? OXTChunkGetExtentsOfByteChunkByRangeInRange(*t_data, &t_range, p_first, p_last, false, false, false, t_first, t_count) :
+                            t_kind == 1 ? OXTChunkGetExtentsOfCodeunitChunkByRangeInRange(OXTSTR("abcd"), &t_range, p_first, p_last, false, false, false, t_first, t_count) :
+                                          OXTChunkGetExtentsOfElementChunkByRangeInRange(*t_list, &t_range, p_first, p_last, false, false, false, t_first, t_count));
+                return Part{t_first, t_count};
+            };
+            uindex_t t_last = t_case.count == 0 ? 0 : t_case.count - 1;
+            EXPECT_EQ((Part{t_last, t_case.count == 0 ? 0u : 1u}), t_extents(-1, -1));
+            EXPECT_EQ((Part{0, uindex_t(t_case.count)}), t_extents(1, -1));
+            EXPECT_EQ((Part{0, uindex_t(t_case.count)}), t_extents(-t_case.count - (t_case.count == 0), -1));
+        }
 }

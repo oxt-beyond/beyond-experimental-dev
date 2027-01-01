@@ -65,8 +65,8 @@ private command _RequireLinuxEngine
 end _RequireLinuxEngine
 
 -- Runs _crashexit.livecodescript in an engine of its own, with -ui, which
--- has the shell send it pSignal (SEGV, ABRT, INT or TERM), with pPreload,
--- if any, preloaded. Returns the engine's exit status on line 1 and then
+-- has the shell send it pSignal (SEGV, ABRT, INT, TERM or FPE), or divides by
+-- zero (DIVIDE), with pPreload, if any, preloaded. Returns the engine's exit status on line 1 and then
 -- what it wrote to stdout and stderr. An engine that has not ended after
 -- a minute is stopped: its status is then timeout's, 124 (or 137).
 private function _RunSignal pSignal, pPreload
@@ -173,6 +173,61 @@ on TestCrashRunsNoExitHandlers
 
    delete file tMarker
 end TestCrashRunsNoExitHandlers
+
+-- Builds division_by_zero.c into a library in the temporary folder: its path,
+-- or empty when there is no C compiler to build it with.
+private function _BuildDivision
+   local tSource, tLibrary, tOutput
+   put TestGetInputFile("crash-exit/division_by_zero.c") into tSource
+   put specialFolderPath("temporary") & "/oxt-division-by-zero-" & \
+         the processID & ".so" into tLibrary
+   if shell("command -v cc") is empty then
+      return empty
+   end if
+   put shell(format("cc -shared -fPIC -o \"%s\" \"%s\" -ldl", tLibrary, tSource)) into tOutput
+   if the result is not empty or there is not a file tLibrary then
+      TestDiagnostic "cc could not build division_by_zero.c:" && tOutput
+      return empty
+   end if
+   return tLibrary
+end _BuildDivision
+
+-- An integer that is divided by zero in the engine's own code is a crash like the
+-- others. An Intel processor sends a SIGFPE for it, and its handler went back to the
+-- division, which sent the next one: the engine stood still for ever.
+on TestDivisionByZeroIsACrash
+   _RequireLinuxEngine
+
+   local tDivision, tResult
+   put _BuildDivision() into tDivision
+   if tDivision is empty then
+      TestSkip "a division by zero", \
+            "there is no C compiler (cc) to build division_by_zero.c with"
+      exit TestDivisionByZeroIsACrash
+   end if
+   put _RunSignal("DIVIDE", tDivision) into tResult
+   delete file tDivision
+   if tResult contains "went on after the signal" and the processor is not among the items of "x86,x86_64" then
+      TestSkip "a division by zero", "this processor gives a number for it"
+      exit TestDivisionByZeroIsACrash
+   end if
+   TestAssert "the engine ends with status 255", line 1 of tResult is 255
+   TestAssert "it says why on stderr", tResult contains "exiting on signal 8"
+   TestAssert "the output it had buffered is written", \
+         tResult contains "written before the signal"
+   TestAssert "nothing runs after the division", \
+         "went on after the signal" is not in tResult
+end TestDivisionByZeroIsACrash
+
+-- A SIGFPE that a program sends is no fault, and the engine goes on
+on TestFPEThatIsSentMeansNothing
+   _RequireLinuxEngine
+   local tResult
+   put _RunSignal("FPE") into tResult
+   TestAssertIs "the engine ends as the script says", line 1 of tResult, 0
+   TestAssert "it goes on", tResult contains "went on after the signal"
+   TestAssert "it says nothing of a signal", "on signal" is not in tResult
+end TestFPEThatIsSentMeansNothing
 
 -- Builds kill_recorder.c into a library in the temporary folder: its path,
 -- or empty when there is no C compiler to build it with.
@@ -312,7 +367,9 @@ end _BuildSignalAtStart
 
 -- A server engine that crashes while it starts ends and says why. Its handler
 -- did nothing for a SIGBUS, so the instruction that crashed ran again, for ever.
--- The numbers are Linux's: SIGILL, SIGABRT, SIGBUS and SIGSEGV.
+-- The numbers are Linux's: SIGILL, SIGABRT, SIGBUS and SIGSEGV. "8/0" has it divide
+-- by zero instead, where the processor sends the signal, and a SIGFPE (8) that is sent
+-- means nothing.
 on TestCrashOfAServerThatStarts
    _RequireLinuxEngine
    local tServer, tPage, tLibrary, tNumber, tOutput
@@ -340,6 +397,14 @@ on TestCrashOfAServerThatStarts
             tOutput contains ("exited due to fatal signal" && tNumber)
       TestAssert "signal" && tNumber & ": no page is run", "the page ran" is not in tOutput
    end repeat
+   if the processor is among the items of "x86,x86_64" then
+      put shell(format("OXT_START_SIGNAL=8/0 LD_PRELOAD=\"%s\" timeout -k 5 60 \"%s\" \"%s\" 2>&1", \
+            tLibrary, tServer, tPage)) into tOutput
+      TestAssertIs "a division by zero: the engine ends with status 255", the result, 255
+      TestAssert "a division by zero: it says why", tOutput contains "exited due to fatal signal 8"
+   end if
+   put shell(format("OXT_START_SIGNAL=8 LD_PRELOAD=\"%s\" \"%s\" \"%s\" 2>&1", tLibrary, tServer, tPage)) into tOutput
+   TestAssertIs "signal 8 that is sent", word 1 to -1 of tOutput, "the page ran"
    -- (without a signal the page is run, with the library too)
    put shell(format("LD_PRELOAD=\"%s\" \"%s\" \"%s\" 2>&1", tLibrary, tServer, tPage)) into tOutput
    TestAssertIs "no signal", word 1 to -1 of tOutput, "the page ran"

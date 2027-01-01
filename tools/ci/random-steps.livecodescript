@@ -136,10 +136,15 @@ private command makeFiles
    put "3" into url "binfile:in/f3"
 end makeFiles
 
+-- (A name can have returns in it, and the openFiles has nothing else between two names)
 private command closeAll
-   local tName
-   repeat for each line tName in the openFiles
-      close file tName
+   local tNames, tFirst, tLast
+   put the openFiles into tNames
+   repeat with tFirst = 1 to the number of lines of tNames
+      repeat with tLast = tFirst to the number of lines of tNames
+         close file (line tFirst to tLast of tNames)
+         close file (line tFirst to tLast of tNames & return)
+      end repeat
    end repeat
 end closeAll
 

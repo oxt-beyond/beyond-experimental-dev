@@ -25,6 +25,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objdefs.h"
 #include "parsedef.h"
 
+#include "scriptflow.h"
+#include "uidc.h"
 #include "wakeup.h"
 
 #include "mblandroidutil.h"
@@ -453,6 +455,17 @@ void OXTAndroidEngineSetOpen(bool p_open)
 bool OXTAndroidEngineIsOpen(void)
 {
 	return s_engine_open;
+}
+
+// (It is here so that none of the files which ask something needs the screen's own file)
+bool OXTAndroidWaitForAnswer(bool p_dispatch, double p_seconds)
+{
+	OXTscreen -> wait(p_seconds, p_dispatch, True);
+	if (OXTAndroidEngineIsRunning())
+		return true;
+
+	OXTExitToTop::SetAsked(true);
+	return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

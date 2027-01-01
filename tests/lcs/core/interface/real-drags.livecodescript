@@ -128,6 +128,17 @@ on TestControlsAreDragged
    TestAssertIs "one that has nothing to give", WhatWasSaid(), empty
 end TestControlsAreDragged
 
+-- a debugger has to get the mouse and the keys: a drag is over when a script stops at a breakpoint
+on TestABreakpointEndsADrag
+   set the defaultStack to "RealDrags"
+   MakeButtons
+   set the script of button "taker" to replaceText(the script of button "taker", "on dragEnter", "on dragEnter" & return & "breakpoint")
+   UseMouse DragAlong("50,40", "250,40")
+   TestAssertIs "over a control that has one", WhatWasSaid(), "dragStart, dragEnter, dragEnd none:1003:1004, dragLeave"
+   UseMouse DragAlong("50,40", "400,200")
+   TestAssertIs "and the next drag", WhatWasSaid(), "dragStart, dragEnd none:1003:"
+end TestABreakpointEndsADrag
+
 -- the middle of a character of a field, in the card
 private function TextAt pChar, pField
    get the formattedRect of char pChar of field pField

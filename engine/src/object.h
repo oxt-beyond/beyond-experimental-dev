@@ -563,6 +563,10 @@ public:
 	virtual void takecontrol(OXTControl *p_control);
 	virtual bool dropcontrol(OXTControl *p_control);
 
+	// The object is about to get another id: what others keep for it by the number it has so far is
+	// kept by the new one (the texts that the fields of a stack have for a card).
+	virtual void idchanges(uint4 p_new_id);
+
 	// Draw a card or a control into a picture of its own (snapshot()).
 	virtual void drawsnapshot(OXTDC *dc, const OXTRectangle& p_rect);
 
@@ -842,6 +846,8 @@ public:
 	}
 	void drawshadow(OXTDC *dc, const OXTRectangle &drect, int2 soffset);
 	void draw3d(OXTDC *dc, const OXTRectangle &drect,
+	            Etch style, uint2 bwidth);
+	void draw3d(OXTDC *dc, const OXTRectangle32 &drect,
 	            Etch style, uint2 bwidth);
 	void drawborder(OXTDC *dc, const OXTRectangle &drect, uint2 bwidth);
 	void positionrel(const OXTRectangle &dptr, Object_pos xpos, Object_pos ypos);

@@ -134,7 +134,7 @@ on TestAnswerFile
 end TestAnswerFile
 
 on TestAnswerFileWithFilters
-   local tFolder
+   local tFolder, tFiles
    set the defaultStack to "RealDialogs"
    MakeFiles tFolder
    InTheDialog TypedAndReturn(tFolder & "/one.txt")
@@ -155,12 +155,35 @@ on TestAnswerFileWithFilters
    DialogIsDone "more than one may be chosen"
    -- (Down goes to the list of files from where a name is typed)
    delete folder tFolder & "/inner"
+   put "3" into URL ("file:" & tFolder & "/THREE.TXT")
+   put "4" into URL ("file:" & tFolder & "/four.doc")
    InTheDialog "wait 500; key Down; wait 50; press Control_L; key a; release Control_L; wait 200; key Return"
    answer files "Which ones?" with tFolder with filter "Texts,*.txt"
-   TestAssertIs "both", Answered(it, the result, tFolder), "FOLDER/one.txt FOLDER/two.txt,"
-   DialogIsDone "both"
+   put it into tFiles
+   sort lines of tFiles
+   TestAssertIs "all of them, also one in capitals", Answered(tFiles, the result, tFolder), "FOLDER/one.txt FOLDER/THREE.TXT FOLDER/two.txt,"
+   DialogIsDone "all of them"
    TestRemoveFolder tFolder
 end TestAnswerFileWithFilters
+
+-- a dialog belongs to the defaultStack, which is not always the one in front, or to that one when the defaultStack has no window
+on TestWhoseDialogItIs
+   local tPair
+   create stack "RealDialogsToo"
+   set the rect of stack "RealDialogsToo" to 200,200,500,400
+   create invisible stack "RealDialogsNot"
+   close stack "RealDialogsNot"
+   repeat for each word tPair in "RealDialogs,RealDialogs RealDialogsToo,RealDialogsToo RealDialogsNot,RealDialogsToo"
+      go stack "RealDialogsToo"
+      InTheDialog "owner new; key Escape"
+      set the defaultStack to item 1 of tPair
+      answer color
+      KeysAndMouse "wait 1"
+      TestAssertIs "the one of" && item 1 of tPair, the result, "done" && the windowID of stack (item 2 of tPair)
+   end repeat
+   delete stack "RealDialogsToo"
+   delete stack "RealDialogsNot"
+end TestWhoseDialogItIs
 
 on TestAskFile
    local tFolder

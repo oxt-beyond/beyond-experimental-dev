@@ -240,7 +240,7 @@ end TestWindowManagerWlroots
 -- pOwned: what the palette belongs to while the stack One is in use, pAway: what comes to it while
 -- that is minimized, around what comes to the other stack, and pBack: when it is back
 private command Manages pName, pOwned, pAway, pBack
-   local tFrame, tWithTwo, tThen
+   local tFrame, tWithTwo, tThen, tAll
    NewScreen "1000x800x24"
    Desktop "manage" && pName
    NewProgram
@@ -283,10 +283,12 @@ private command Manages pName, pOwned, pAway, pBack
    Says "and back by a script", "set the iconic of stack 'Two' to false", \
          Either(pName is "KWin", "", "Tool unIconifyStack, ") & "One suspendStack, Two resumeStack"
    InOrder "all three", "One() Two() Tool(Two)"
-   Says "with a backdrop", "set the backdrop to 'blue'", "Two suspendStack, Two resumeStack"
-   Says "and then without it", "set the backdrop to empty", empty
    -- (KDE's leaves the palette with its stack)
-   InOrder "the order then", Either(pName is "wlroots wm", "One() Tool() Two()", "One() Two() Tool" & Either(pName is "KWin", "(Two)", "()"))
+   put Either(pName is "wlroots wm", "One() Tool() Two()", "One() Two() Tool" & Either(pName is "KWin", "(Two)", "()")) into tAll
+   Says "with a backdrop", "set the backdrop to 'blue'", "Two suspendStack, Two resumeStack"
+   InOrder "the backdrop is behind them all", "()" && tAll
+   Says "and then without it", "set the backdrop to empty", empty
+   InOrder "the order then", tAll
 end Manages
 
 -- after this is done in the other program, this is what its stacks say

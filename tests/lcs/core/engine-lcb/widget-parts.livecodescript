@@ -243,6 +243,26 @@ on TestPartsMouse
          "a: up 5,5; a: click; outer: is told of a click at 100,10 on a"
 end TestPartsMouse
 
+-- A part can have a part of its own: 47,50 is 27,30 of the widget, 17,20 of its part "a" and 5,6 of the part "c" in there
+on TestPartsOfAPart
+   TestSkipIfNot "ui"
+   _TwoParts
+   -- (a widget can place only parts of its own)
+   get _Ask("addPart", "c")
+   get _Ask("partRect", "c:12,14,24,26")
+   get _Ask("unplacePart", "c")
+   TestAssertIs "a part gets a part", _Ask("placeInsideFirst", "c"), "c: open"
+   _OnScreen
+   TestAssertIs "a click on it", _Click("47,50"), \
+         "c: enter 5,6; a: enter 17,20; outer: enter 27,30; c: move 5,6/5,6; a: move 17,20/17,20; outer: move 27,30/27,30;" && \
+         "c: down 1 5,6 times 1; c: up 5,6; c: click; a: is told of a click at 5,6 on c"
+   TestAssertIs "a click beside it", _Click("37,50"), \
+         "c: leave; a: leave; outer: leave; a: enter 7,20; outer: enter 17,30; a: move 7,20/7,20; outer: move 17,30/17,30;" && \
+         "a: down 1 7,20 times 1; a: up 7,20; a: click; outer: is told of a click at 7,20 on a"
+   get _Ask("doing", "whose")
+   TestAssertIs "after a click there is no target", the answer of widget "Parts" of stack kStack, "nobody's"
+end TestPartsOfAPart
+
 -- A part whose handlers return true lets the widget have the click too
 on TestPartsPassTheClickOn
    TestSkipIfNot "ui"

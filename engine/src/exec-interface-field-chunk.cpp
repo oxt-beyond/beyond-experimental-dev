@@ -3747,21 +3747,28 @@ void OXTExecResolveCharsOfObject(OXTExecContext& ctxt, OXTObject *p_object, uint
         {
             // We only want to put in the forced delimiters added, not to reset the whole field's string
             // which leads to a loss of all the blocks.
-            // OXT-Beyond: they are before the chunk, which need not be at the end of the text ("item 4 of
-            //   line 2"), as in OXTInterfaceExecPutIntoField
-            findex_t t_added_start;
-            t_added_start = p_mark . start - p_mark . changed;
-
+            // OXT-Beyond: they need not be at the end of the text ("item 4 of line 2"), nor before the
+            //   chunk: one that is not there, as the last item of a line that had to be added, is at the
+            //   start of the text
             OXTAutoStringRef t_forced_delimiters;
-            if (!OXTStringCopySubstring(*t_mark_as_string, OXTRangeMake(t_added_start, p_mark . changed), &t_forced_delimiters))
+            if (!OXTStringCopySubstring(*t_mark_as_string, OXTRangeMake(OXTStringGetLength(*t_mark_as_string) - p_mark . behind - p_mark . changed, p_mark . changed), &t_forced_delimiters))
             {
                 ctxt . Throw();
                 return;
             }
 
-            if (static_cast<OXTField *>(p_object) -> settextindex(p_part, t_added_start, t_added_start, *t_forced_delimiters, false) != ES_NORMAL)
+            if (static_cast<OXTField *>(p_object) -> settextindex(p_part, p_mark . added, p_mark . added, *t_forced_delimiters, false) != ES_NORMAL)
                 ctxt . Throw();
         }
+    }
+
+    // OXT-Beyond: bytes can go on behind the end of the text ("byte 3 to 9 of line 2"). The first
+    //   paragraph comes after the last one there, and got what was set for them
+    if (p_object -> gettype() == CT_FIELD && p_mark . text != nil && OXTValueGetTypeCode(p_mark . text) == kOXTValueTypeCodeString)
+    {
+        int32_t t_end = OXTStringGetLength((OXTStringRef)p_mark . text);
+        r_start = OXTMin(r_start, t_end);
+        r_finish = OXTMin(r_finish, t_end);
     }
     
     /*
