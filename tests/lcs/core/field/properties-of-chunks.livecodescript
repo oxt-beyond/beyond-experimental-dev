@@ -205,3 +205,19 @@ on TestEffectiveBackgroundsThatDiffer
    end repeat
    TestAssertIs "effective", tAll, replaceText(format("%50s", empty), space, "mixed")
 end TestEffectiveBackgroundsThatDiffer
+
+-- (A line that is not there is added, but it has no last item, nor any other part that is counted
+-- from the end. Its place was before the start of the text, and the engine ended)
+on TestPartsOfWhatIsNotThere
+   local tPart, tText
+   __Make
+   put the text of field "field" into tText
+   repeat for each item tPart in "item -1 of line 9,item 2 to -1 of line 9,sentence -1 of line 9,trueword -1 of item 3 of line 1,trueword 1 to -1 of line 9,token -1 of line 9,codepoint -1 of item 9,codeunit -2 to -1 of line 9,paragraph -1 of line 9"
+      do "set the textStyle of" && tPart && "of field" && quote & "field" & quote && "to" && quote & "bold" & quote
+      do "set the metadata of" && tPart && "of field" && quote & "field" & quote && "to" && quote & "data" & quote
+      TestAssertIs tPart && "has nothing that changes", the text of field "field", tText
+   end repeat
+   TestAssertIs "nor do the styles", the htmlText of field "field", "<p>one two three</p>" & return & "<p>four five six</p>" & return & "<p>seven</p>"
+   put "x" after field "field"
+   TestAssertIs "the field goes on", the text of field "field", tText & "x"
+end TestPartsOfWhatIsNotThere

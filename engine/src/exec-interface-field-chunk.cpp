@@ -3709,7 +3709,9 @@ void OXTExecResolveCharsOfObject(OXTExecContext& ctxt, OXTObject *p_object, uint
     
     // OXTMarkedText::changed is only accessed by Interface / Variable-setting function.
     // Putting the replacement of the field content should not interleave with another
-    if (p_object -> gettype() == CT_FIELD && p_mark.changed != 0)
+    // (A chunk that is not there, as the last item of a line that had to be added, is at
+    // the start of the text. There is no place before it, and nothing is added)
+    if (p_object -> gettype() == CT_FIELD && p_mark.changed != 0 && p_mark.start >= p_mark.changed)
     {
         OXTAutoStringRef t_mark_as_string;
         if (!ctxt . ConvertToString(p_mark . text, &t_mark_as_string))

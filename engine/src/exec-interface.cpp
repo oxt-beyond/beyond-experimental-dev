@@ -3326,7 +3326,8 @@ void OXTInterfaceExecPutIntoField(OXTExecContext& ctxt, OXTStringRef p_string, i
     
     // If we forced new delimiters, then reset the text of the field
     // SN-2014-09-03: [[ Bug 13314 ]] OXTMarkedText::changed updated to store the number of chars appended
-    if (p_chunk . mark . changed != 0)
+    // (As in OXTExecResolveCharsOfObject, nothing is added before the start of the text)
+    if (p_chunk . mark . changed != 0 && p_chunk . mark . start >= p_chunk . mark . changed)
     {
         findex_t t_added_start;
         t_added_start = p_chunk.mark.start - p_chunk.mark.changed;
