@@ -795,10 +795,7 @@ void OXTStack::checksharedgroups(void)
 	if (cards == nil || controls == nil)
 		return;
 
-	OXTGroupPlacementCount *t_groups;
-	uint32_t t_group_count;
-	t_groups = nil;
-	t_group_count = 0;
+	OXTAutoArray<OXTGroupPlacementCount> t_groups;
 	
 	// First make a list of all the non-shared groups on the stack (we don't need
 	// to consider shared groups as we might be turning groups into sg's as a result
@@ -809,16 +806,14 @@ void OXTStack::checksharedgroups(void)
 	{
 		if (t_control -> gettype() == CT_GROUP && !static_cast<OXTGroup *>(t_control) -> isshared())
         {
-			if (OXTMemoryResizeArray(t_group_count + 1, t_groups, t_group_count))
-			{
-				t_groups[t_group_count - 1] . id = t_control -> getid();
-				t_groups[t_group_count - 1] . group = t_control;
-			}
-			else
+			OXTGroupPlacementCount t_entry;
+			t_entry . id = t_control -> getid();
+			t_entry . count = 0;
+			t_entry . group = t_control;
+			if (!t_groups . Push(t_entry))
 			{
 				// If resizing the array failed, then we must use a quadratic
 				// algorithm for checking.
-				OXTMemoryDeleteArray(t_groups);
 				checksharedgroups_slow();
 				return;
 			}
@@ -828,7 +823,7 @@ void OXTStack::checksharedgroups(void)
 	while(t_control != controls);
 	
 	// Sort the list of groups by id
-	qsort(t_groups, t_group_count, sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
+	qsort(t_groups . Ptr(), t_groups . Size(), sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
 	
 	// Next loop through all cards, and their objptrs
 	OXTCard *t_card;
@@ -852,7 +847,7 @@ void OXTStack::checksharedgroups(void)
 				t_key . group = nil;
 				
 				OXTGroupPlacementCount *t_group;
-				t_group = (OXTGroupPlacementCount *)bsearch(&t_key, t_groups, t_group_count, sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
+				t_group = (OXTGroupPlacementCount *)bsearch(&t_key, t_groups . Ptr(), t_groups . Size(), sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
 				if (t_group != nil)
 					t_group -> count += 1;
 				
@@ -867,11 +862,9 @@ void OXTStack::checksharedgroups(void)
 
 	// Loop through all the unshared groups we listed before, applying the shared
 	// flag for any that do not have a count of 1.
-	for(uint32_t i = 0; i < t_group_count; i++)
+	for(uindex_t i = 0; i < t_groups . Size(); i++)
 		if (t_groups[i] . count != 1)
 			t_groups[i] . group -> setflag(True, F_GROUP_SHARED);
-	
-	OXTMemoryDeleteArray(t_groups);
 }
 
 // This method performs the same task as 'checksharedgroups' except that it uses
