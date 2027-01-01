@@ -255,8 +255,10 @@ void OXTClipboardCmd::exec_ctxt(OXTExecContext& ctxt)
         // chunk or not - otherwise things like 'cut tVar' where
         // tVar contains 'line x of field y' do not go through the
         // correct code path.
+        OXTSamePlace t_same;
         OXTObjectPtr t_first_object;
-        if (!targets -> getobj(ctxt, t_first_object, True))
+        if (!t_same . Begin(ctxt, targets) ||
+            !targets -> getobj(ctxt, t_first_object, True))
             return;
         
         if (targets -> istextchunk())
@@ -873,6 +875,10 @@ void OXTDelete::exec_ctxt(OXTExecContext& ctxt)
 	}
     else if (targets != NULL && targets -> issubstringchunk())
 	{
+		OXTSamePlace t_same;
+		if (!t_same . Begin(ctxt, targets))
+			return;
+
 		OXTAutoArray<OXTVariableChunkPtr> t_chunks;
         bool t_return;
         t_return = false;
@@ -916,8 +922,10 @@ void OXTDelete::exec_ctxt(OXTExecContext& ctxt)
         // chunk or not - otherwise things like 'delete tVar' where
         // tVar contains 'line x of field y' do not go through the
         // correct code path.
+        OXTSamePlace t_same;
         OXTObjectPtr t_first_object;
-        if (!targets -> getobj(ctxt, t_first_object, True))
+        if (!t_same . Begin(ctxt, targets) ||
+            !targets -> getobj(ctxt, t_first_object, True))
             return;
         
         if (targets -> istextchunk())
@@ -1907,8 +1915,10 @@ void OXTReplace::exec_ctxt(OXTExecContext& ctxt)
 	
 	if (mode == kIgnoreStyles)
 	{
+		OXTSamePlace t_same;
 		OXTAutoStringRef t_target;
-		if (!ctxt . EvalExprAsMutableStringRef(container, EE_REPLACE_BADCONTAINER, &t_target))
+		if (!t_same . Begin(ctxt, container) ||
+			!ctxt . EvalExprAsMutableStringRef(container, EE_REPLACE_BADCONTAINER, &t_target))
 			return;
 
 		OXTStringsExecReplace(ctxt, *t_pattern, *t_replacement, *t_target);
