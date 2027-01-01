@@ -162,3 +162,19 @@ on TestInherited
    TestAssertIs "one with an =", line 3 of it, "a=b"
    TestAssertIs "one that is not there", line 4 of it, "[], false"
 end TestInherited
+
+-- One whose name a script could not write is no global (a program can be given any)
+on TestNamesThatAreNone
+   local tStack, tOptions, tEngine
+   TestSkipIf "environment", "server"
+   TestSkipIfNot "platform", "MacOS,Linux"
+   put the effective filename of me into tStack
+   set the itemDelimiter to slash
+   put "_environment.livecodescript" into item -1 of tStack
+   if the environment contains "command line" then put "-ui" into tOptions
+   set the itemDelimiter to ":"
+   put item 2 to -1 of the address into tEngine
+   get shell(format("env OXT_TEST_NAME=1 OXT-TEST-NAME=1 1OXT=1 \"%s\" %s \"%s\"", tEngine, tOptions, tStack))
+   TestDiagnostic it
+   TestAssertIs "those that are names, and those that are none", line 5 of it, "true,false,false"
+end TestNamesThatAreNone
