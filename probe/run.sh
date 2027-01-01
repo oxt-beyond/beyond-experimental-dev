@@ -1,9 +1,38 @@
 #!/bin/bash
-# What the compilers of three Macs say to the files that are changed, without the engine's build
-cd "$(dirname "$0")/.."; sw_vers -productVersion; xcrun --show-sdk-version
-W="-Wall -Wextra -Wno-unused-parameter -Wshadow -Wnewline-eof -Wunreachable-code -Wmissing-braces -Wparentheses -Wconversion -Wno-sign-conversion -Wno-implicit-float-conversion -Wno-shorten-64-to-32 -Wno-implicit-int-conversion -Wno-four-char-constants -Wno-missing-field-initializers -Werror=uninitialized -Werror=return-type -Werror=missing-declarations -Werror=unused-variable"; for f in engine/src/mac-av-player.mm; do echo "the changed file: $(md5 -q $f)"; done
-I="-Iengine/src -Iengine/include -Iengine/rsrc -Ilibfoundation/include -Ilibgraphics/include -Ilibcore/include -Ilibscript/include -Ilibexternal/include"
-for m in 10.15 11.0; do for f in engine/src/mac-av-player.mm engine/src/mac-abort.mm; do echo "=== $f, $m"
-clang++ -fsyntax-only -x objective-c++ -std=c++17 -fno-objc-arc -fno-exceptions -fno-rtti -fvisibility=hidden -mmacosx-version-min=$m -DTARGET_PLATFORM_MACOS_X -D_MACOSX -D_RELEASE -DNDEBUG -DMODE_STANDALONE $W $I $f 2>&1 | grep -E "(error|warning):|generated" | sort | uniq -c | sort -rn | head -40; done; done
-clang++ -std=c++17 -fobjc-arc -Wall -Wextra -Wno-deprecated-declarations tools/ci/mac-film.mm -o /tmp/film -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework Foundation && echo "the film maker is made"
+# A process that was ended and waited for: does the system still know of it, and for how long?
+sw_vers -productVersion; uname -m
+cat > /tmp/ended.cpp <<'C'
+#include <errno.h>
+#include <signal.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/sysctl.h>
+#include <sys/time.h>
+#include <sys/wait.h>
+#include <unistd.h>
+static unsigned long long Start(pid_t pid) {
+	int name[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid}; struct kinfo_proc info; size_t size = sizeof(info);
+	if (sysctl(name, 4, &info, &size, nullptr, 0) != 0 || size < sizeof(info)) return 0;
+	return info.kp_proc.p_starttime.tv_sec * 1000000ull + info.kp_proc.p_starttime.tv_usec; }
+static double Now() { struct timeval t; gettimeofday(&t, nullptr); return t.tv_sec * 1000.0 + t.tv_usec / 1000.0; }
+static void Handle(int) {}
+int main() {
+	for (int kind = 0; kind < 3; kind++) {
+		struct sigaction action; memset(&action, 0, sizeof(action)); action.sa_handler = kind == 0 ? SIG_DFL : Handle; action.sa_flags = kind == 1 ? SA_RESTART : 0;
+		sigaction(SIGCHLD, &action, nullptr);
+		int interrupted = 0, still = 0, other = 0; double longest = 0;
+		for (int i = 0; i < 2000; i++) {
+			pid_t child = fork(); if (child == 0) for (;;) pause();
+			if (Start(child) == 0) other++;
+			kill(child, SIGKILL);
+			pid_t ended = waitpid(child, nullptr, 0);
+			if (ended == -1 && errno == EINTR) { interrupted++; while (waitpid(child, nullptr, 0) == -1 && errno == EINTR) ; }
+			double from = Now(); bool there = false;
+			while (Start(child) != 0 && Now() < from + 5000) { there = true; usleep(50); }
+			if (there) { still++; if (Now() - from > longest) longest = Now() - from; }
+		}
+		printf("%s: %d of 2000 waits interrupted, %d processes still there after the wait, the longest for %.3f ms, %d not there at first\n", kind == 0 ? "no handler" : kind == 1 ? "a handler with SA_RESTART" : "a handler without it", interrupted, still, longest, other); fflush(stdout);
+	} }
+C
+clang++ -std=c++17 -O1 /tmp/ended.cpp -o /tmp/ended && { echo "== alone"; /tmp/ended; echo "== on a busy computer"; for i in $(seq $(( $(sysctl -n hw.ncpu) * 2 ))); do (while :; do :; done) & done; /tmp/ended; kill $(jobs -p); }
 echo "=== end"
