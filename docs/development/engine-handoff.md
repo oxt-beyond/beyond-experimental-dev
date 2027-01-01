@@ -245,6 +245,10 @@ Do as much as possible on one's own computer before.
 * **Android's layers can be measured without Google's compiler.** `engine_links.py` reads the
   objects of any compiler: Clang makes them on a Linux machine, with stand-ins for Android's
   headers. A name that is used and defined nowhere shows there too, as a link would say it.
+* **Two lists hold what about 5,000 wrong statements say**, each with the place and the
+  names of its errors: `_mistakes-in-scripts.txt` and `_failing-statements.txt` in
+  `tests/lcs/core/execution`. Whoever changes an error on purpose changes its line there. The
+  test's output has the line as it has to be.
 * **The log of a job on the Mac leaves the warnings out.** They are in a file that the job
   uploads.
 * **`build-windows.yml`, `build-macos.yml` and `web-ide.yml` can be started by hand** for a
