@@ -18,8 +18,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
 What a page of the server engine gets of a query whose text is encoded, of a form with a form in
-it, and of a session whose id the page gives; and what a page does with a signal. The pages are run
-by the server engine beside this one, as a web server does (CGI).
+it, and of a session whose id the page gives, or whose time is over; and what a page does with a
+signal. The pages are run by the server engine beside this one, as a web server does (CGI).
 */
 
 local sFolder, sServer
@@ -118,6 +118,18 @@ on TestASessionOfAGivenId
    replace "given" with "other" in tScript
    TestAssertIs "of another id", AnswerTo(tScript, empty), "other/1"
 end TestASessionOfAGivenId
+
+-- Each visit keeps it for the sessionLifetime, which are seconds from then on
+on TestASessionThatIsOver
+   local tScript, tVisit
+   put "set the sessionSavePath to ~" & sFolder & "~|set the sessionLifetime to LIFETIME|set the sessionId to ~short~|start session|" & \
+         "add 1 to $_SESSION[~visits~]|put $_SESSION[~visits~]|stop session" into tScript
+   repeat for each item tVisit in "3600>1,3600>2,0>3,3600>1,3600>2,0>3,0>1"
+      set the itemDelimiter to ">"
+      TestAssertIs "a visit that keeps it for" && item 1 of tVisit && "seconds", AnswerTo(replaceText(tScript, "LIFETIME", item 1 of tVisit), empty), item 2 of tVisit
+      set the itemDelimiter to comma
+   end repeat
+end TestASessionThatIsOver
 
 -- The two signals that are for users come to a page as a message. It goes on with what it does
 on TestSignalsToAPage
