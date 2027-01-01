@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mac-trial-quick
+  group: mac-trial-intel
   cancel-in-progress: true
 defaults:
   run:

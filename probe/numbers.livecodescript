@@ -20,7 +20,9 @@ on startup
    put 5000000000 into tNumber
    put "5000000000:" && (tNumber bitAnd 4294967295) && (tNumber bitOr 0) & return after tOut
    put "-5000000000:" && ((0 - tNumber) bitAnd 4294967295) && ((0 - tNumber) bitOr 0) & return after tOut
-   put "-3000000000:" && (-3000000000 bitAnd 4294967295) && (bitNot -3000000000) & return after tOut
+   put 0 - 3000000000 into tNumber
+   put "-3000000000:" && (tNumber bitAnd 4294967295) && (bitNot tNumber) & return after tOut
+   put "-5 in a sum with a place:" && (char (0 - 5) of tText) & comma & (char (0 - 2.5) of tText) & return after tOut
    write tOut to stdout
    quit
 end startup
