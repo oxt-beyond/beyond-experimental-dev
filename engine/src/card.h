@@ -181,7 +181,7 @@ public:
 	bool followfocus(OXTControl *p_control);
 	// (Virtual, so that a stack without a card can get one where nothing else of a card is needed)
 	virtual OXTCard *clone(Boolean attach, Boolean controls, OXTStack *p_parent = nullptr);
-	virtual size_t getsizeofcopy(size_t& x_largest);
+	virtual size_t getsizeofcopy(size_t& x_largest) override;
 	// What the card has of its own in the controls that are on it, and how many of them there are
 	size_t getsizeofdata(size_t& r_places, size_t& x_largest);
 	void clonedata(OXTCard *source);
@@ -211,6 +211,7 @@ public:
 	Boolean removecontrol(OXTControl *cptr, Boolean needredraw, Boolean cf);
 	virtual void takecontrol(OXTControl *p_control) override;
 	virtual bool dropcontrol(OXTControl *p_control) override;
+	virtual void idchanges(uint4 p_new_id) override;
 	void clearfocus(OXTObjptr *oldptr, OXTObjptr *newptr);
 	void erasefocus(OXTObject *p_object);
 	OXTObjptr *newcontrol(OXTControl *cptr, Boolean needredraw);
@@ -227,6 +228,8 @@ public:
 	// (Without looking all of its controls up)
 	OXTObjptr *getfirstref(void) const { return objptrs; }
 	void clean();
+	// Gives what is in its groups an id, if it has none
+	void ensureids();
 	void clear();
 	void setmark(Boolean newstate);
 	Boolean getmark()
@@ -286,6 +289,7 @@ public:
     
 	Exec_stat openbackgrounds(bool p_is_preopen, OXTCard *p_other);
 	Exec_stat closebackgrounds(OXTCard *p_other);
+	Exec_stat handleinbackgrounds(Handler_type p_type, OXTNameRef p_message, OXTParameter *p_params, OXTObject *p_without, OXTCard *p_other, Exec_stat p_stat);
 	
 	Exec_stat opencontrols(bool p_is_preopen);
 	Exec_stat closecontrols(void);

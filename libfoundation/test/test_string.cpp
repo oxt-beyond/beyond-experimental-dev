@@ -973,6 +973,67 @@ TEST(string, letter_that_is_two_when_normalized)
     }
 }
 
+TEST(string, utf8_of_ascii_and_of_others)
+//
+// Bytes that are all ASCII become a text in one go, and such a text becomes
+// bytes in one go. They are looked at eight at a time, so one that is not ASCII
+// is tried at every place of a text of up to 25 letters.
+//
+{
+    static const struct { std::string bytes; std::vector<unichar_t> chars; bool is_letter; } t_others[] =
+    {
+        {"x", {'x'}, true},
+        {std::string(1, '\0'), {0}, true},
+        {"\x7F", {0x7F}, true},
+        {"\xC2\x80", {0x80}, true},
+        {"\xC3\xBF", {0xFF}, true},
+        {"\xE2\x98\x83", {0x2603}, true},
+        {"\xF0\x9F\x98\x80", {0xD83D, 0xDE00}, true},
+        // (These belong to no letter, and are left out)
+        {"\x80", {}, false},
+        {"\xFF", {}, false},
+    };
+    for (const auto& t_other : t_others)
+        for (uindex_t t_before = 0; t_before <= 24; t_before++)
+            for (uindex_t t_behind = 0; t_before + t_behind <= 24; t_behind++)
+            {
+                SCOPED_TRACE(::testing::Message() << std::hex << int(byte_t(t_other.bytes[0])) << std::dec
+                             << " behind " << t_before << " and in front of " << t_behind);
+                const std::string t_front = std::string("The quick brown fox jumps").substr(0, t_before);
+                const std::string t_back = std::string("over the lazy dog, twice.").substr(0, t_behind);
+                const std::string t_bytes = t_front + t_other.bytes + t_back;
+                const std::string t_wanted = t_other.is_letter ? t_bytes : t_front + t_back;
+                std::vector<unichar_t> t_chars(t_front.begin(), t_front.end());
+                t_chars.insert(t_chars.end(), t_other.chars.begin(), t_other.chars.end());
+                t_chars.insert(t_chars.end(), t_back.begin(), t_back.end());
+                
+                OXTAutoStringRef t_string, t_expected;
+                ASSERT_TRUE(OXTStringCreateWithBytes((const byte_t *)t_bytes.data(), uindex_t(t_bytes.size()),
+                                                    kOXTStringEncodingUTF8, false, &t_string));
+                ASSERT_TRUE(OXTStringCreateWithChars(t_chars.data(), uindex_t(t_chars.size()), &t_expected));
+                EXPECT_EQ(OXTStringGetLength(*t_string), t_chars.size());
+                EXPECT_TRUE(OXTStringIsEqualTo(*t_string, *t_expected, kOXTStringOptionCompareExact));
+                EXPECT_EQ(OXTStringIsNative(*t_string), OXTStringIsNative(*t_expected));
+                
+                // The text, one that has its characters from another, and one of 16 bits
+                OXTAutoStringRef t_shared, t_in_16_bits;
+                ASSERT_TRUE(OXTStringMutableCopy(*t_string, &t_shared));
+                if (!t_chars.empty())
+                    t_in_16_bits.Give(string_in_16_bits(t_chars));
+                for (OXTStringRef t_text : {*t_string, *t_shared, *t_in_16_bits})
+                {
+                    if (t_text == nil)
+                        continue;
+                    char *t_utf8 = nil;
+                    uindex_t t_count = 0;
+                    ASSERT_TRUE(OXTStringConvertToUTF8(t_text, t_utf8, t_count));
+                    EXPECT_EQ(std::string(t_utf8, t_count), t_wanted);
+                    EXPECT_EQ(t_utf8[t_count], '\0');
+                    OXTMemoryDeleteArray(t_utf8);
+                }
+            }
+}
+
 TEST(string, sys_string_lossy)
 {
     static const struct { const char *bytes; const char *utf8; } t_names[] =

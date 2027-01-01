@@ -85,6 +85,11 @@ private function AllDone
    return arrayDecode(FileOf("done"))
 end AllDone
 
+private function Hex pBytes
+   get binaryDecode("H*", pBytes, pBytes)
+   return pBytes
+end Hex
+
 -- A number in so many bytes, the least of them first
 private function LeastFirst pNumber, pHowMany
    local tBytes
@@ -323,6 +328,104 @@ on TestWindowsAppsOfOtherFiles
    TestAssertIs "no place to go", tDone[4], "could not open output file"
    TestAssertIs "no engine", tDone[5], "could not open standalone engine file"
 end TestWindowsAppsOfOtherFiles
+
+-- A picture of an icon, as it is in the list of them: its width, height and number of colours, its bits and its size
+private function IconOf pWidth, pBits, pBytes
+   local tIcon
+   put pWidth into tIcon["width"]
+   put pBits into tIcon["bits"]
+   put pBytes into tIcon["bytes"]
+   return tIcon
+end IconOf
+
+private function InAList pIcon
+   return LeastFirst(pIcon["width"],1) & LeastFirst(pIcon["width"],1) & LeastFirst(16,1) & Zeros(1) & LeastFirst(1,2) & \
+         LeastFirst(pIcon["bits"],2) & LeastFirst(the number of bytes of pIcon["bytes"],4)
+end InAList
+
+-- A file of these icons
+private function IconFile pIcons
+   local tHead, tBytes, tNumber, tHowMany
+   put the number of elements of pIcons into tHowMany
+   put Zeros(2) & LeastFirst(1,2) & LeastFirst(tHowMany,2) into tHead
+   repeat with tNumber = 1 to tHowMany
+      put InAList(pIcons[tNumber]) & LeastFirst(6 + 16 * tHowMany + the number of bytes of tBytes, 4) after tHead
+      put pIcons[tNumber]["bytes"] after tBytes
+   end repeat
+   return tHead & tBytes
+end IconFile
+
+-- The app gets its icon as number 111, the one of its documents as 112, and their pictures come after those of the engine
+on TestWindowsAppsWithIcons
+   local tDone, tBits, tNumber, tMore, tIcons, tResources, tApp
+   WriteStack
+   put IconOf(16, 4, "sixteen") into tIcons[1]
+   put IconOf(32, 32, "the picture of thirty-two") into tIcons[2]
+   WriteFile "app.ico", IconFile(tIcons)
+   put empty into tIcons
+   put IconOf(48, 8, "a document") into tIcons[1]
+   WriteFile "doc.ico", IconFile(tIcons)
+   WriteFile "app.manifest", "<assembly>what Windows is to know</assembly>"
+   put sFolder & "/app.ico" into tMore["appicon"]
+   put sFolder & "/doc.ico" into tMore["docicon"]
+   put sFolder & "/app.manifest" into tMore["manifest"]
+   ToMake "32", Program(32), tMore
+   ToMake "64", Program(64), tMore
+   -- an app that has icons gets others
+   delete variable tMore["docicon"]
+   delete variable tMore["manifest"]
+   put sFolder & "/doc.ico" into tMore["appicon"]
+   put sFolder & "/64" into tMore["engine"]
+   ToMake "again", empty, tMore
+   put AllDone() into tDone
+   repeat for each item tBits in "32,64"
+      add 1 to tNumber
+      TestAssertIs "an app of" && tBits && "bits with icons", tDone[tNumber], empty
+      put FileOf(tBits) into tApp
+      put ResourcesOf(tApp) into tResources
+      TestAssertIs "the icon of the app", Hex(tResources["14/111/1033"]), \
+            Hex(Zeros(2) & LeastFirst(1,2) & LeastFirst(2,2) & InAList(IconOf(16, 4, "sixteen")) & LeastFirst(1,2) & \
+            InAList(IconOf(32, 32, "the picture of thirty-two")) & LeastFirst(2,2))
+      TestAssertIs "its pictures", tResources["3/1/1033"] & slash & tResources["3/2/1033"], "sixteen/the picture of thirty-two"
+      TestAssertIs "the icon of its documents", Hex(tResources["14/112/1033"]), \
+            Hex(Zeros(2) & LeastFirst(1,2) & LeastFirst(1,2) & InAList(IconOf(48, 8, "a document")) & LeastFirst(3,2))
+      TestAssertIs "its picture", tResources["3/3/1033"], "a document"
+      TestAssertIs "the manifest", tResources["24/1/1033"], "<assembly>what Windows is to know</assembly>"
+      TestAssertIs "the resources that it had", tResources["ABC/1/1033"] & slash & tResources["10/1/1033"], "named/what was there"
+   end repeat
+   TestAssertIs "an app with another icon", tDone[3], empty
+   put FileOf("again") into tApp
+   put ResourcesOf(tApp) into tResources
+   TestAssertIs "its icon", Hex(tResources["14/111/1033"]), \
+         Hex(Zeros(2) & LeastFirst(1,2) & LeastFirst(1,2) & InAList(IconOf(48, 8, "a document")) & LeastFirst(4,2))
+   TestAssertIs "its new picture", tResources["3/4/1033"], "a document"
+   TestAssertIs "the icon of its documents stays", tResources["3/3/1033"] & slash & the number of bytes of tResources["14/112/1033"], "a document/20"
+end TestWindowsAppsWithIcons
+
+on TestWindowsAppsWithDamagedIcons
+   local tDone, tMore, tIcons, tCase, tFile, tNumber
+   WriteStack
+   put IconOf(16, 4, "sixteen") into tIcons[1]
+   put IconFile(tIcons) into tFile
+   WriteFile "half a head", byte 1 to 4 of tFile
+   WriteFile "half a list", byte 1 to 12 of tFile
+   WriteFile "half a picture", byte 1 to -3 of tFile
+   WriteFile "more than there are", byte 1 to 4 of tFile & LeastFirst(40000,2) & byte 7 to -1 of tFile
+   repeat for each item tCase in "half a head,half a list,half a picture,more than there are,no file"
+      put empty into tMore
+      put sFolder & slash & tCase into tMore["appicon"]
+      ToMake "app", Program(64), tMore
+   end repeat
+   put empty into tMore
+   put sFolder & "/no file" into tMore["manifest"]
+   ToMake "app", Program(64), tMore
+   put AllDone() into tDone
+   repeat for each item tCase in "half a head,half a list,half a picture,more than there are,no file"
+      add 1 to tNumber
+      TestAssertIs "an icon with" && tCase, tDone[tNumber], "could not load app icon"
+   end repeat
+   TestAssertIs "no manifest", tDone[6], "could not load manifest"
+end TestWindowsAppsWithDamagedIcons
 
 private command ToSign pInput, pOutput, pMore
    local tApp, tKey

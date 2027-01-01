@@ -258,6 +258,8 @@ void OXTImage::closeimage()
 	recompress();
 
 	m_image_opened--;
+
+	releasepictures();
 }
 
 bool OXTU_israwimageformat(Export_format p_format)

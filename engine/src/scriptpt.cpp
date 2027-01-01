@@ -938,17 +938,17 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 			}
 
 			// Check for and advance past any newlines
-			if (getcurrent() == 13)
+			// OXT-Beyond: what comes after one is at the position 1 (it was
+			//   at 2)
+			if (getcurrent() == 13 || getcurrent() == 10)
 			{
-				if (getnext() == 10)
+				if (getcurrent() == 13 && getnext() == 10)
 					advance();
 
 				pos = 1, line += 1;
 			}
-			else if (getcurrent() == 10)
-				pos = 1, line += 1;
-			
-			pos += 1;
+			else
+				pos += 1;
 			advance();
 		}
 		
@@ -968,8 +968,13 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 			token.setlength(curptr - tokenptr);
 			
 			// If we aren't looking at the end of the data, then advance by 5 to skip '<?rev'.
+			// OXT-Beyond: and the position with it (below it is a part of
+			//   the token after the tag)
 			if (*curptr != '\0')
+			{
+				pos += t_tag_length;
 				advance(t_tag_length);
+			}
 			
 			// Return our token.
 			return PS_NORMAL;
@@ -988,6 +993,10 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 	{
 		if (stat == PS_ERROR)
 			adderror(PE_PARSE_BADCHAR);
+		// OXT-Beyond: the white space before a "?>" is a part of the line
+		//   that goes on after it
+		if (tagged && stat == PS_EOL)
+			pos += curptr - startptr;
 		token.setstring((const char *)curptr);
 		return stat;
 	}

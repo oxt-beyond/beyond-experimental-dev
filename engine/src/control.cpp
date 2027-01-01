@@ -759,6 +759,9 @@ void OXTControl::attach(Object_pos p, bool invisible)
 		}
 	if (obj_id == 0)
 	{
+		// (The controls of a background that is pasted keep their ids. What is new comes
+		// after them)
+		getstack()->skipids(highestid());
 		obj_id = getstack()->newid();
 		
 		// MW-2011-08-09: If we are attaching a group, make sure the object

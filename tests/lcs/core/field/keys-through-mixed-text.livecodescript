@@ -108,6 +108,19 @@ private function _Press pKey, pByWords
    return "it goes round:" && tPlaces
 end _Press
 
+-- No press leaves the insertion point where it was seen
+private command _TestEachIsSeen pName
+   local tBefore, tLine
+   repeat for each line tLine in sPlaces
+      if item 2 to 3 of tLine is tBefore then
+         TestDiagnostic sPlaces
+         TestAssert pName & ", each press is seen", false
+         exit repeat
+      end if
+      put item 2 to 3 of tLine into tBefore
+   end repeat
+end _TestEachIsSeen
+
 private command _TestCase pCase, pDirection, pRight, pLeft, pByWords
    local tName, tLast, tLine
    put quote & pCase & quote && pDirection into tName
@@ -116,6 +129,7 @@ private command _TestCase pCase, pDirection, pRight, pLeft, pByWords
    _SetText pCase, pDirection, "visual"
    get _Press("b", pByWords)
    TestAssertIs tName & ", to the right", _Press("f", pByWords), pRight
+   _TestEachIsSeen tName & ", to the right"
    if "/" is not in pCase and "^" is not in pCase then
       put 0 into tLast
       repeat for each line tLine in sPlaces
@@ -128,6 +142,7 @@ private command _TestCase pCase, pDirection, pRight, pLeft, pByWords
       end repeat
    end if
    TestAssertIs tName & ", to the left", _Press("b", pByWords), pLeft
+   _TestEachIsSeen tName & ", to the left"
 end _TestCase
 
 on TestKeysInALineOfBothDirections
@@ -168,6 +183,40 @@ on TestKeysFromLineToLine
    _TestCase "ab/AB cd", "ltr", "1 2 5 4 3 6 7 8", "7 6 5 4 5 2 1 0"
    _TestCase "AB ab/CD", "auto", "7 6 5 4 5 2 1 0", "1 2 3 4 3 6 7 8"
 end TestKeysFromLineToLine
+
+-- Between letters of Hebrew the line break, which has no width, is seen in the midst of its line, or at the start of
+-- it. A press that went over nothing else did nothing that could be seen
+on TestKeysAtALineBreakInHebrew
+   _TestCase "ab AB/CD", "auto", "1 2 3 4 3 8 7 6", "7 8 3 4 5 2 1 0"
+   _TestCase "ab AB12/CD", "auto", "1 2 3 6 7 4 3 10 9 8", "9 10 3 4 5 6 5 2 1 0"
+   _TestCase "AB12/CD", "ltr", "3 4 1 0 7 6 5", "6 7 0 1 2 3 2"
+   _TestCase "a^AB12/CD", "ltr", "1 6 5 6 3 2 9 8 7", "8 9 2 3 4 5 4 1 0"
+   _TestCase "ab AB12/CD", "auto", "2 7 3 8", "10 5 5 0", true
+end TestKeysAtALineBreakInHebrew
+
+-- The same with the space that a line is broken at: it is seen in front of the number, where the line ends
+on TestKeysAtABrokenLineThatEndsInANumber
+   _SetText "AB12", "ltr", "visual"
+   set the width of field "Text" to the formattedWidth of field "Text" + 12
+   _SetText "a^AB12 CD", "ltr", "visual"
+   TestAssertIs "each word has a line", the number of lines of the formattedText of field "Text", 3
+   select after field "Text"
+   get _Press("f")
+   TestAssertIs "to the left", _Press("b"), "8 9 2 3 4 5 4 1 0"
+   _TestEachIsSeen "to the left"
+end TestKeysAtABrokenLineThatEndsInANumber
+
+-- After a line break the insertion point is seen at the start of the line, also where the text goes the other way from
+-- there. The keys went on from the far side of that text
+on TestKeysFromTheStartOfALine
+   local tCase
+   repeat for each item tCase in "a/ABc ltr f 3,a/ABc ltr b 1,A/abC rtl b 3,A/abC rtl f 1"
+      _SetText word 1 of tCase, word 2 of tCase, "visual"
+      select after char 2 of field "Text"
+      type word 3 of tCase with controlKey
+      TestAssertIs tCase, item 1 of _Place(), word 4 of tCase
+   end repeat
+end TestKeysFromTheStartOfALine
 
 -- Text of one direction has more than one piece as well when it has styles. The key to the
 -- right went from the last but one of them to the next cell or line, and the key to the

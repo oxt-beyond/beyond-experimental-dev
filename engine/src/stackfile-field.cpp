@@ -923,7 +923,7 @@ IO_stat OXTParagraph::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 			}
 			OXTStringGetChars(*m_text, OXTRangeMake(0, t_length), t_swapped_data.Ptr());
 			for (uindex_t i = 0; i < t_length; i++)
-				swap_uint2(&t_swapped_data[i]);
+				swap_uint2((uint2 *)&t_swapped_data[i]);
 			t_data = (const char *)t_swapped_data.Ptr();
 		}
 		else if (OXTStringIsNative(*m_text))

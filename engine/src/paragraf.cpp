@@ -1478,14 +1478,14 @@ bool OXTParagraph::MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there,
     bool t_same_place = false;
     for (;;)
     {
-        if (!p_block->IsSeenInNextSegment(p_index))
+        if (!t_same_place && !p_block->IsSeenInNextSegment(p_index))
         {
-            if (!t_same_place)
-                t_places++;
+            t_places++;
             focusedindex = p_index;
             moving_forward = p_index == p_block->GetEdge(true);
             if (p_is_there)
                 break;
+            t_same_place = true;
         }
 
         bool t_forward = p_to_right != p_block->is_rtl();
@@ -1494,20 +1494,28 @@ bool OXTParagraph::MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there,
             OXTBlock *t_beside = GetBlockBeside(p_block, p_to_right);
             if (t_beside == nil)
                 break;
-            // (From one cell or line to the next is a move by itself, as it is over the tab between them)
-            if (!p_by_words && t_beside->GetSegment() != p_block->GetSegment())
-                p_is_there = true;
-            // (Where only the style changes, the two blocks have one place there)
-            findex_t t_index = t_beside->GetEdge(p_to_right == t_beside->is_rtl());
-            t_same_place = t_index == p_index && t_beside->is_rtl() == p_block->is_rtl()
-                    && t_beside->GetSegment() == p_block->GetSegment();
+            // (Two blocks beside each other have one place there, whatever the index is at each. From one cell or
+            // line to the next is a move by itself, as it is over the tab between them)
+            if (t_beside->GetSegment() != p_block->GetSegment())
+            {
+                t_same_place = false;
+                p_is_there = p_is_there || !p_by_words;
+            }
             p_block = t_beside;
-            p_index = t_index;
+            p_index = t_beside->GetEdge(p_to_right == t_beside->is_rtl());
         }
         else
         {
-            p_is_there = MoveOver(p_to_right, p_by_words, p_block, p_index) || p_is_there;
-            t_same_place = false;
+            findex_t t_from = p_index;
+            bool t_was_one = MoveOver(p_to_right, p_by_words, p_block, p_index);
+            // (A line break between letters of Hebrew is seen in the midst of its line or at the start of it. It has no
+            // width, so it is nothing to go over)
+            findex_t t_first = OXTMin(t_from, p_index);
+            if (OXTMax(t_from, p_index) - t_first > 1 || GetCodepointAtIndex(t_first) != '\v')
+            {
+                p_is_there = p_is_there || t_was_one;
+                t_same_place = false;
+            }
         }
     }
     return t_places > 1;
@@ -1527,12 +1535,14 @@ uint1 OXTParagraph::fmovefocus_visual(Field_translations type)
 
     moving_left = !t_to_right;
 
-    // (The block that the insertion point is seen in: one that is empty has no place)
+    // (The block that the insertion point is seen in: one that is empty has no place, but that of a line break at the
+    // start of the next line has one there: see OXTSegment::Fit)
     OXTBlock *t_block = indextoblock(focusedindex, false, true);
     if (t_block->IsSeenInNextSegment(focusedindex))
         t_block = t_block->GetSegment()->next()->GetFirstBlock();
-    while (t_block->GetLength() == 0 && t_block != t_block->GetSegment()->GetLastBlock())
-        t_block = t_block->next();
+    if (!moving_forward || t_block != t_block->GetSegment()->GetFirstBlock())
+        while (t_block->GetLength() == 0 && t_block != t_block->GetSegment()->GetLastBlock())
+            t_block = t_block->next();
 
     if (MoveAsSeen(t_to_right, t_by_words, false, t_block, focusedindex))
         return FT_UNDEFINED;

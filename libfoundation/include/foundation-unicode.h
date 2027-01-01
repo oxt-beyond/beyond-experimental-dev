@@ -176,13 +176,16 @@ enum OXTUnicodeProperty
    
 };
 
-// Character categories
+// Character categories. OXT-Beyond: with the numbers that
+// OXTUnicodeGetIntegerProperty gives for kOXTUnicodePropertyGeneralCategory,
+// which are ICU's (foundation-unicode.cpp checks that). They were one too
+// high from the letters on, and three for most of the symbols.
 enum OXTUnicodeCategory
 {
     kOXTUnicodeCategoryUnassigned,
     
     // Letters
-    kOXTUnicodeCategoryGeneralOther,
+    kOXTUnicodeCategoryGeneralOther = kOXTUnicodeCategoryUnassigned,
     kOXTUnicodeCategoryUppercaseLetter,
     kOXTUnicodeCategoryLowercaseLetter,
     kOXTUnicodeCategoryTitlecaseLetter,
@@ -216,14 +219,16 @@ enum OXTUnicodeCategory
     kOXTUnicodeCategoryEndPunctuation,
     kOXTUnicodeCategoryConnectorPunctuation,
     kOXTUnicodeCategoryOtherPunctuation,
-    kOXTUnicodeCategoryInitialPunctuation,
-    kOXTUnicodeCategoryFinalPunctuation,
     
     // Symbols
     kOXTUnicodeCategoryMathSymbol,
     kOXTUnicodeCategoryCurrencySymbol,
     kOXTUnicodeCategoryModifierSymbol,
-    kOXTUnicodeCategoryOtherSymbol
+    kOXTUnicodeCategoryOtherSymbol,
+    
+    // Quotation marks
+    kOXTUnicodeCategoryInitialPunctuation,
+    kOXTUnicodeCategoryFinalPunctuation
 };
 
 // Character direction classes

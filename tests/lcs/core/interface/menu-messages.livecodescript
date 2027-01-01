@@ -253,9 +253,9 @@ on TestMessagesOfAStackThatIsTheMenu
    _TestCases "pulldown stack" & return & "popup stack"
 end TestMessagesOfAStackThatIsTheMenu
 
--- Two clicks of a script: the first opens an option menu, and the second chooses an item of it, however
--- soon it comes. (On Windows the first one closed the menu again. Elsewhere the second one counted as a part
--- of the first when it came within a quarter of a second: nothing was chosen, and the menu stayed open.)
+-- Two clicks of a script: the first opens an option menu, and the second chooses an item of it. (On Windows
+-- the first one closed the menu again. Elsewhere the second one counted as a part of the first as long as
+-- the system had told of nothing new: nothing was chosen, and the menu stayed open.)
 on TestAnItemOfAnOptionMenuIsClicked
    TestSkipIf "platform", "android,iphone"
    local tLine, tLines, tChosen
