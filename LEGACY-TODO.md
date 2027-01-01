@@ -16,7 +16,7 @@ git grep -n -I -i -w -E 'FIXME|TODO|HACK' -- . ':!thirdparty' ':!prebuilt/fetche
 | --- | --- |
 | [FIXME](#fixme) | 62 |
 | [HACK](#hack) | 30 |
-| [TODO](#todo) | 401 |
+| [TODO](#todo) | 400 |
 
 ## FIXME
 
@@ -214,13 +214,13 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 
 ## TODO
 
-Work left for later. 401 notes, by part of the repository:
+Work left for later. 400 notes, by part of the repository:
 
-[engine](#todo-engine) (221), [libfoundation](#todo-libfoundation) (43), [tests](#todo-tests) (33), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libbrowser](#todo-libbrowser) (9), [libgraphics](#todo-libgraphics) (9), [stack-scripts](#todo-stack-scripts) (8), [libscript](#todo-libscript) (7), [tools](#todo-tools) (7), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revvideograbber](#todo-revvideograbber) (1)
+[engine](#todo-engine) (220), [libfoundation](#todo-libfoundation) (43), [tests](#todo-tests) (33), [revbrowser](#todo-revbrowser) (19), [toolchain](#todo-toolchain) (14), [ide](#todo-ide) (13), [libbrowser](#todo-libbrowser) (9), [libgraphics](#todo-libgraphics) (9), [stack-scripts](#todo-stack-scripts) (8), [libscript](#todo-libscript) (7), [tools](#todo-tools) (7), [builder](#todo-builder) (5), [(top level)](#todo-top-level) (3), [revxml](#todo-revxml) (3), [prebuilt](#todo-prebuilt) (2), [revdb](#todo-revdb) (2), [extensions](#todo-extensions) (1), [lcidlc](#todo-lcidlc) (1), [revvideograbber](#todo-revvideograbber) (1)
 
 <a id="todo-engine"></a>
 
-### TODO: engine (221)
+### TODO: engine (220)
 
 - [engine/exec-tests/filters/EvalUniDecode.test:35](engine/exec-tests/filters/EvalUniDecode.test#L35) `TODO - add this platform :)`
 - [engine/exec-tests/filters/EvalUniEncode.test:35](engine/exec-tests/filters/EvalUniEncode.test#L35) `TODO - add this platform :)`
@@ -239,8 +239,7 @@ Work left for later. 401 notes, by part of the repository:
 - [engine/src/canvas.lcb:2349](engine/src/canvas.lcb#L2349) `TODO - implement image operations`
 - [engine/src/clipboardlock.cpp:42](engine/src/clipboardlock.cpp#L42) `TODO: atomic operations`
 - [engine/src/clipboardlock.cpp:57](engine/src/clipboardlock.cpp#L57) `TODO: atomic operations`
-- [engine/src/customprinter-context.cpp:308](engine/src/customprinter-context.cpp#L308) `TODO - fix half pixels lost when insetting by odd integers`
-- [engine/src/customprinter-context.cpp:542](engine/src/customprinter-context.cpp#L542) `TODO: Make the rasterization scale depend in some way on current scaling,`
+- [engine/src/customprinter-context.cpp:577](engine/src/customprinter-context.cpp#L577) `TODO: Make the rasterization scale depend in some way on current scaling,`
 - [engine/src/desktop-dc.cpp:147](engine/src/desktop-dc.cpp#L147) `COCOA-TODO: Is this still needed?`
 - [engine/src/desktop-dc.cpp:221](engine/src/desktop-dc.cpp#L221) `COCOA-TODO: This is Mac specific`
 - [engine/src/desktop-dc.cpp:225](engine/src/desktop-dc.cpp#L225) `COCOA-TODO: These values should be queryable (once we figure out what`
@@ -302,7 +301,7 @@ Work left for later. 401 notes, by part of the repository:
 - [engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java:1439](engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java#L1439) `TODO  삭제 대상`
 - [engine/src/lnx-window.cpp:725](engine/src/lnx-window.cpp#L725) `TODO: initial input focus`
 - [engine/src/lnx-window.cpp:733](engine/src/lnx-window.cpp#L733) `TODO: is this just another way of ensuring on-top-ness?`
-- [engine/src/lnxans.cpp:588](engine/src/lnxans.cpp#L588) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
+- [engine/src/lnxans.cpp:631](engine/src/lnxans.cpp#L631) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
 - [engine/src/lnxcursor.cpp:119](engine/src/lnxcursor.cpp#L119) `TODO: do we need to do this?`
 - [engine/src/lnxdcs.cpp:674](engine/src/lnxdcs.cpp#L674) `TODO - We may need to do clipboard persistance here`
 - [engine/src/lnxflst.cpp:49](engine/src/lnxflst.cpp#L49) `TODO: We need to revise the situation periodically and implement`

@@ -98,6 +98,26 @@ class JudgeTest(unittest.TestCase):
         self.assertFalse(lgc.visual_check('', '')[0])
 
 
+class PathsTest(unittest.TestCase):
+    def test_what_came_of_what_was_typed(self):
+        wanted = ['/tmp/one.txt', '/home/me/two.txt', '/tmp/three']
+        lines = ['READY', 'PATH /tmp/one.txt|', 'CLOSED path', 'PATH /home/me/two.txt|', 'CLOSED paths',
+                 'PATH /tmp/three|', 'CLOSED place']
+        self.assertTrue(lgc.paths_check(wanted, lines)[0])
+        for at, came in ((1, 'PATH |'), (1, 'PATH |Cancel'), (3, 'PATH /home/me|'), (5, 'PATH /tmp/three/|'), (5, '')):
+            ok, _, detail = lgc.paths_check(wanted, lines[:at] + [came] + lines[at + 1:])
+            self.assertFalse(ok)
+            self.assertIn('/home/me/two.txt', detail)
+        self.assertFalse(lgc.paths_check(wanted, [])[0])
+
+    def test_both_gtks_are_told_to_show_their_field_for_names(self):
+        with tempfile.TemporaryDirectory() as home:
+            lgc.write_with_names(home)
+            for name in ('gtk-2.0/gtkfilechooser.ini', 'glib-2.0/settings/keyfile'):
+                with open(os.path.join(home, '.config', name), encoding='utf-8') as f:
+                    self.assertIn('filename-entry', f.read())
+
+
 RECTS = {
     'Field': (10, 10, 70, 40), 'Coloured': (80, 10, 140, 40), 'List': (150, 10, 210, 40), 'Combo': (220, 10, 280, 40),
     'Clear': (10, 50, 70, 80), 'Slider true': (80, 50, 160, 76), 'Slider false': (80, 80, 160, 106),
