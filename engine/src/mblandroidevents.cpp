@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidthreads.h"
 #include "mblandroidwindow.h"
 #include "mblandroidopengl.h"
+#include "nomemory.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -465,7 +466,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doMediaDone(JNIEnv *env, j
     
     if (p_media_content != nil)
 	{
-		OXTJavaStringToStringRef(env, p_media_content, s_media_content);
+		OXTOrTellScript(OXTJavaStringToStringRef(env, p_media_content, s_media_content));
 	}
 
 	OXTAndroidMediaDone(s_media_content);
@@ -487,7 +488,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchFromUrl(JNIEnv *en
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchDataChanged(JNIEnv *env, jobject object) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchDataChanged(JNIEnv *env, jobject object)
 {
-	/* UNCHECKED */ OXTNotificationPostLaunchDataChanged();
+	OXTNotificationPostLaunchDataChanged();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -562,16 +563,14 @@ JNIEXPORT jstring JNICALL Java_com_runrev_android_Engine_doGetCustomPropertyValu
     t_success = OXTJavaStringToStringRef(env, set, &t_set) && OXTJavaStringToStringRef(env, property, &t_property);
 
     OXTNewAutoNameRef t_set_name, t_prop_name;
-    if (t_success)
-    {
-        OXTNameCreate(*t_set, &t_set_name);
+    t_success = t_success &&
+        OXTNameCreate(*t_set, &t_set_name) &&
         OXTNameCreate(*t_property, &t_prop_name);
-    }
 
     OXTExecValue t_value;
     OXTExecContext ctxt(nil, nil, nil);
     
-    if (OXTDefaultStackGet() -> getcustomprop(ctxt, *t_set_name, *t_prop_name, nil, t_value))
+    if (t_success && OXTDefaultStackGet() -> getcustomprop(ctxt, *t_set_name, *t_prop_name, nil, t_value))
     {
         OXTAutoStringRef t_string_value;
         OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value , kOXTExecValueTypeStringRef, &(&t_string_value));

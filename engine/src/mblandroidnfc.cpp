@@ -59,17 +59,12 @@ void OXTSystemDisableNFCDispatch(void)
 class OXTNFCTagReceivedEvent: public OXTCustomEvent
 {
 private:
-	OXTArrayRef m_tag;
+	OXTAutoArrayRef m_tag;
 	
 public:
 	OXTNFCTagReceivedEvent (OXTArrayRef p_tag)
+		: m_tag(p_tag)
 	{
-		m_tag = OXTValueRetain(p_tag);
-	}
-	
-	~OXTNFCTagReceivedEvent()
-	{
-		OXTValueRelease(m_tag);
 	}
 	
 	void Destroy(void)
@@ -79,34 +74,19 @@ public:
 	
 	void Dispatch(void)
 	{
-		OXTDefaultStackGet() -> getcurcard() -> message_with_valueref_args(OXTM_nfc_tag_received, m_tag);
+		OXTDefaultStackGet() -> getcurcard() -> message_with_valueref_args(OXTM_nfc_tag_received, *m_tag);
 	}
 };
 
 bool OXTNFCPostTagReceived(OXTArrayRef p_tag)
 {
-	bool t_success;
-	t_success = true;
+	OXTAutoPointer<OXTNFCTagReceivedEvent> t_event(new (nothrow) OXTNFCTagReceivedEvent(p_tag));
+	if (!t_event || !OXTEventQueuePostCustom(*t_event))
+		return false;
 	
-	OXTNFCTagReceivedEvent *t_event;
-	t_event = nil;
-	
-	if (t_success)
-	{
-		t_event = new (nothrow) OXTNFCTagReceivedEvent(p_tag);
-		t_success = t_event != nil;
-	}
-	
-	if (t_success)
-	t_success = OXTEventQueuePostCustom(t_event);
-	
-	if (!t_success)
-	{
-		if (t_event != nil)
-			delete t_event;
-	}
-	
-	return t_success;
+	// The queue owns it now
+	t_event . Release();
+	return true;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_NFCModule_doTagReceived(JNIEnv *env, jobject object, jobject tagMap) __attribute__((visibility("default")));

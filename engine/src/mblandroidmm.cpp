@@ -54,9 +54,11 @@ bool OXTSystemPlayVideo(OXTStringRef p_video)
 		return false;
 
 	//OXTLog("OXTSystemplayVideo(\"%s\")", p_file);
-	bool t_success;
+	bool t_success = false;
+	// Of p_video or one of the two after it
 	OXTStringRef t_video_path = nil;
-	OXTStringRef t_resolved_path = nil;
+	OXTAutoStringRef t_resolved_path;
+	OXTAutoStringRef t_asset_path;
 
 	bool t_is_url = false;
 	bool t_is_asset = false;
@@ -69,9 +71,10 @@ bool OXTSystemPlayVideo(OXTStringRef p_video)
 	}
 	else
 	{
-		/* UNCHECKED */ OXTS_resolvepath(p_video, t_resolved_path);
-		t_video_path = t_resolved_path;
-		t_is_asset = path_to_apk_path(t_resolved_path, t_video_path);
+		if (!OXTS_resolvepath(p_video, &t_resolved_path))
+			return false;
+		t_is_asset = path_to_apk_path(*t_resolved_path, &t_asset_path);
+		t_video_path = t_is_asset ? *t_asset_path : *t_resolved_path;
 	}
 
 	bool t_looping, t_show_controller;
@@ -90,9 +93,7 @@ bool OXTSystemPlayVideo(OXTStringRef p_video)
 			break;
 
 	s_video_playing = false;
-	if (t_resolved_path != nil)
-		OXTValueRelease(t_resolved_path);
-		
+
 	return t_success;
 }
 

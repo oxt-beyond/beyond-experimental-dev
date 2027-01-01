@@ -148,39 +148,41 @@ bool OXTNotificationPostCustom(OXTNameRef p_name, uint32_t p_param_count, ...)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// What the system tells the app becomes a message. A message is small, so there is memory for it.
+
 void OXTNotificationPostLocalNotificationEvent(OXTStringRef p_payload)
 {
-	/* UNCHECKED */ OXTNotificationPostCustom(OXTM_local_notification_received, 1, p_payload);
+	OXTMust(OXTNotificationPostCustom(OXTM_local_notification_received, 1, p_payload));
 }
 
 void OXTNotificationPostPushNotificationEvent(OXTStringRef p_payload)
 {
-	/* UNCHECKED */ OXTNotificationPostCustom(OXTM_push_notification_received, 1, p_payload);
+	OXTMust(OXTNotificationPostCustom(OXTM_push_notification_received, 1, p_payload));
 }
 
 void OXTNotificationPostPushRegistered (OXTStringRef p_registration_text)
 {
-	/* UNCHECKED */ OXTNotificationPostCustom(OXTM_push_notification_registered, 1, p_registration_text);
+	OXTMust(OXTNotificationPostCustom(OXTM_push_notification_registered, 1, p_registration_text));
 }
 
 void OXTNotificationPostPushRegistrationError (OXTStringRef p_error_text)
 {
-	/* UNCHECKED */ OXTNotificationPostCustom(OXTM_push_notification_registration_error, 1, p_error_text);
+	OXTMust(OXTNotificationPostCustom(OXTM_push_notification_registration_error, 1, p_error_text));
 }
 
 void OXTNotificationPostUrlWakeUp (OXTStringRef p_url_wake_up_text)
 {
-	/* UNCHECKED */ OXTNotificationPostCustom(OXTM_url_wake_up, 1, p_url_wake_up_text);
+	OXTMust(OXTNotificationPostCustom(OXTM_url_wake_up, 1, p_url_wake_up_text));
 }
 
 void OXTNotificationPostLaunchDataChanged()
 {
-	/* UNCHECKED */ OXTNotificationPostCustom(OXTM_launch_data_changed, 0);
+	OXTMust(OXTNotificationPostCustom(OXTM_launch_data_changed, 0));
 }
 
 void OXTNotificationPostSystemAppearanceChanged()
 {
-	/* UNCHECKED */ OXTNotificationPostCustom(OXTM_system_appearance_changed, 0);
+	OXTMust(OXTNotificationPostCustom(OXTM_system_appearance_changed, 0));
 }
 
 ////////////////////////////////////////////////////////////////////////////////

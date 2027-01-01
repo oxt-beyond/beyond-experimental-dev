@@ -35,6 +35,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 
 #include "mblstore.h"
+#include "nomemory.h"
 
 static struct {const char *name; Properties property;} s_purchase_properties[] =
 {
@@ -174,7 +175,7 @@ bool OXTPurchaseCreate(OXTStringRef p_product_id, void *p_context, OXTPurchase *
 {
 	bool t_success = true;
 	
-	OXTPurchase *t_purchase;
+	OXTPurchase *t_purchase = nil;
 	
 	t_success = OXTMemoryNew(t_purchase);
 	
@@ -368,8 +369,8 @@ void OXTPurchaseNotifyUpdate(OXTPurchase *p_purchase)
 void OXTPurchaseCompleteListUpdate(OXTPurchase *p_purchase)
 {
     if (s_completed_purchases == NULL)
-        /* UNCHECKED */ OXTListCreateMutable('\n', s_completed_purchases);
+        OXTMust(OXTListCreateMutable('\n', s_completed_purchases));
 
-    OXTListAppend(s_completed_purchases, p_purchase -> prod_id);
+    OXTOrTellScript(OXTListAppend(s_completed_purchases, p_purchase -> prod_id));
 }
 

@@ -47,8 +47,9 @@ bool OXTSystemCreateLocalNotification (OXTStringRef p_alert_body, OXTStringRef p
 	OXTExecContext ctxt(nil, nil, nil);
     
     OXTAutoValueRef t_val;
-	/* UNCHECKED */ OXTD_convert_from_datetime(ctxt, p_date, CF_SECONDS, CF_UNDEFINED, &t_val);
-    /* UNCHECKED */ ctxt.ConvertToInteger(*t_val, t_seconds);
+	if (!OXTD_convert_from_datetime(ctxt, p_date, CF_SECONDS, CF_UNDEFINED, &t_val) ||
+		!ctxt.ConvertToInteger(*t_val, t_seconds))
+		return false;
 
     OXTAndroidEngineRemoteCall("createLocalNotification", "jxxxibi", &t_id, p_alert_body, p_alert_action, p_user_info, t_seconds, p_play_sound, p_badge_value);
     r_id = (int32_t) t_id;
@@ -57,17 +58,12 @@ bool OXTSystemCreateLocalNotification (OXTStringRef p_alert_body, OXTStringRef p
 
 bool OXTSystemGetRegisteredNotifications (OXTStringRef &r_registered_alerts)
 {
-    char *t_notifications = nil;
+    OXTAutoMallocPointer<char> t_notifications;
     
-    OXTAndroidEngineRemoteCall("getRegisteredNotifications", "s", &t_notifications);
+    OXTAndroidEngineRemoteCall("getRegisteredNotifications", "s", &(&t_notifications));
     
-    if (t_notifications != nil)
-    {
-//        OXTLog("got list of notifications: %s", t_notifications);
-        return OXTStringCreateWithCString(t_notifications, r_registered_alerts);
-    }
-    else
-        return false;
+//    OXTLog("got list of notifications: %s", *t_notifications);
+    return t_notifications && OXTStringCreateWithCString(*t_notifications, r_registered_alerts);
 }
 
 static OXTNotification *s_notification = nil;
@@ -85,26 +81,22 @@ JNIEXPORT jboolean JNICALL Java_com_runrev_android_NotificationModule_doReturnNo
 {
     bool t_success = true;
     
-    char *t_body = nil;
-    char *t_action = nil;
-    char *t_user_info = nil;
+    OXTAutoMallocPointer<char> t_body;
+    OXTAutoMallocPointer<char> t_action;
+    OXTAutoMallocPointer<char> t_user_info;
     
-    t_success = OXTJavaStringToNative(env, body, t_body) && OXTJavaStringToNative(env, action, t_action) && OXTJavaStringToNative(env, user_info, t_user_info);
+    t_success = OXTJavaStringToNative(env, body, &t_body) && OXTJavaStringToNative(env, action, &t_action) && OXTJavaStringToNative(env, user_info, &t_user_info);
     
     if (t_success)
     {
 //        OXTLog("doReturnNotificationDetails(%s, %s, %s, %lld, %d, %d", t_body, t_action, t_user_info, time, play_sound, badge_value);
-        t_success = OXTStringCreateWithCString(t_body, s_notification->body);
-        t_success |= OXTStringCreateWithCString(t_action, s_notification->action);
-        t_success |= OXTStringCreateWithCString(t_user_info, s_notification->user_info);
+        t_success = OXTStringCreateWithCString(*t_body, s_notification->body) &&
+            OXTStringCreateWithCString(*t_action, s_notification->action) &&
+            OXTStringCreateWithCString(*t_user_info, s_notification->user_info);
         s_notification->time = (uint32_t)(time / 1000);
         s_notification->play_sound = play_sound;
         s_notification->badge_value = badge_value;
     }
-    
-    OXTCStringFree(t_body);
-    OXTCStringFree(t_action);
-    OXTCStringFree(t_user_info);
     
     return t_success;
 }
@@ -153,16 +145,10 @@ bool OXTSystemGetDeviceToken (OXTStringRef& r_device_token)
 
 bool OXTSystemGetLaunchUrl (OXTStringRef& r_launch_url)
 {
-    bool t_success = true;
-    char *t_launch_url = nil;
+    OXTAutoMallocPointer<char> t_launch_url;
     
-    OXTAndroidEngineRemoteCall("getLaunchUri", "s", &t_launch_url);
-    t_success = t_launch_url != nil;
-    
-    if (t_success)
-        t_success = OXTStringCreateWithCString(t_launch_url, r_launch_url);
-    
-    return t_success;
+    OXTAndroidEngineRemoteCall("getLaunchUri", "s", &(&t_launch_url));
+    return t_launch_url && OXTStringCreateWithCString(*t_launch_url, r_launch_url);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

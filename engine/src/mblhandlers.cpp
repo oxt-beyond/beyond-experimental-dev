@@ -49,6 +49,51 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTParseParameters(OXTParameter*& p_parameters, const char *p_format, ...);
+extern bool OXTStringsSplit(OXTStringRef p_string, codepoint_t p_separator, OXTStringRef*&r_strings, uindex_t& r_count);
+
+// The text of a parameter. Only want of memory can stop this.
+static bool text_of_parameter(OXTExecContext& ctxt, OXTParameter *p_parameter, OXTStringRef& r_text)
+{
+    OXTAutoValueRef t_value;
+    return p_parameter -> eval_argument(ctxt, &t_value) &&
+        ctxt . ConvertToString(*t_value, r_text);
+}
+
+// The whole number in a parameter. What is no number is 0, as a parameter that isn't there is.
+static int32_t integer_of_parameter(OXTExecContext& ctxt, OXTParameter *p_parameter)
+{
+    OXTAutoValueRef t_value;
+    OXTAutoNumberRef t_number;
+    if (!p_parameter -> eval_argument(ctxt, &t_value) ||
+        !ctxt . ConvertToNumber(*t_value, &t_number))
+        return 0;
+    return OXTNumberFetchAsInteger(*t_number);
+}
+
+// The orientations that a list names. Other words in it count for nothing
+static bool orientations_of_text(OXTStringRef p_text, intset_t& r_orientations)
+{
+    OXTAutoStringRefArray t_names;
+    if (!OXTStringsSplit(p_text, ',', t_names . PtrRef(), t_names . CountRef()))
+        return false;
+    
+    static const struct { const char *name; intset_t orientation; } s_orientations[] =
+    {
+        { "portrait", ORIENTATION_PORTRAIT },
+        { "portrait upside down", ORIENTATION_PORTRAIT_UPSIDE_DOWN },
+        { "landscape right", ORIENTATION_LANDSCAPE_RIGHT },
+        { "landscape left", ORIENTATION_LANDSCAPE_LEFT },
+        { "face up", ORIENTATION_FACE_UP },
+        { "face down", ORIENTATION_FACE_DOWN },
+    };
+    
+    r_orientations = 0;
+    for (uindex_t i = 0; i < t_names . Count(); i++)
+        for (const auto& t_orientation : s_orientations)
+            if (OXTStringIsEqualToCString(t_names[i], t_orientation . name, kOXTCompareCaseless))
+                r_orientations |= t_orientation . orientation;
+    return true;
+}
 
 static const char *s_orientation_names[] =
 {
@@ -630,12 +675,7 @@ Exec_stat OXTHandleSetFullScreenRectForOrientations(void *context, OXTParameter 
     
     if (t_success)
     {
-        OXTAutoValueRef t_value;
-        if (p_parameters -> eval_argument(ctxt, &t_value))
-        {
-            ctxt . ConvertToString(*t_value, &t_orientations);
-        }
-        t_success = t_orientations.IsSet();
+        t_success = text_of_parameter(ctxt, p_parameters, &t_orientations);
         p_parameters = p_parameters -> getnext();
     }
     
@@ -648,51 +688,16 @@ Exec_stat OXTHandleSetFullScreenRectForOrientations(void *context, OXTParameter 
         if (p_parameters -> eval_argument(ctxt, &t_value))
         {
             bool t_have_rect = false;
-            ctxt.TryToConvertToLegacyRectangle(*t_value, t_have_rect, t_rect);
-            if (t_have_rect)
+            if (ctxt.TryToConvertToLegacyRectangle(*t_value, t_have_rect, t_rect) && t_have_rect)
             {
                 t_rect_ptr = &t_rect;
             }
         }
     }
     
-    OXTAutoArrayRef t_orientations_array;
-    if (t_success)
-    {
-        t_success = OXTStringSplit(*t_orientations, OXTSTR(","), nil, kOXTCompareExact, &t_orientations_array);
-    }
-    
-    uint32_t t_orientations_count;
-    if (t_success)
-    {
-        t_orientations_count = OXTArrayGetCount(*t_orientations_array);
-    }
-    
     intset_t t_orientations_set = 0;
     if (t_success)
-    {
-        for(uint32_t i = 0; i < t_orientations_count; i++)
-        {
-            // Note: 't_orientations_array' is an array of strings
-            OXTValueRef t_orien_value = nil;
-            if (OXTArrayFetchValueAtIndex(*t_orientations_array, i + 1, t_orien_value))
-            {
-                OXTStringRef t_orientation = (OXTStringRef)(t_orien_value);
-                if (OXTStringIsEqualToCString(t_orientation, "portrait", kOXTCompareCaseless))
-                    t_orientations_set |= ORIENTATION_PORTRAIT;
-                else if (OXTStringIsEqualToCString(t_orientation, "portrait upside down", kOXTCompareCaseless))
-                    t_orientations_set |= ORIENTATION_PORTRAIT_UPSIDE_DOWN;
-                else if (OXTStringIsEqualToCString(t_orientation, "landscape right", kOXTCompareCaseless))
-                    t_orientations_set |= ORIENTATION_LANDSCAPE_RIGHT;
-                else if (OXTStringIsEqualToCString(t_orientation, "landscape left", kOXTCompareCaseless))
-                    t_orientations_set |= ORIENTATION_LANDSCAPE_LEFT;
-                else if (OXTStringIsEqualToCString(t_orientation, "face up", kOXTCompareCaseless))
-                    t_orientations_set |= ORIENTATION_FACE_UP;
-                else if (OXTStringIsEqualToCString(t_orientation, "face down", kOXTCompareCaseless))
-                    t_orientations_set |= ORIENTATION_FACE_DOWN;
-            }
-        }
-    }
+        t_success = orientations_of_text(*t_orientations, t_orientations_set);
     
     if (t_success)
     {
@@ -711,44 +716,14 @@ Exec_stat OXTHandleSetAllowedOrientations(void *context, OXTParameter *p_paramet
 
 	OXTAutoStringRef t_orientations;
 	
-	if (p_parameters != nil)
-	{
-        OXTAutoValueRef t_value;
-		p_parameters -> eval_argument(ctxt, &t_value);
-        ctxt . ConvertToString(*t_value, &t_orientations);
-	}
+	if (p_parameters == nil)
+		t_orientations = kOXTEmptyString;
+	else if (!text_of_parameter(ctxt, p_parameters, &t_orientations))
+		return ES_ERROR;
 
-    bool t_success = true;
-    OXTAutoArrayRef t_orientations_array;
-    if (t_success)
-        t_success = OXTStringSplit(*t_orientations, OXTSTR(","), nil, kOXTCompareExact, &t_orientations_array);
-    
-    uint32_t t_orientations_count = OXTArrayGetCount(*t_orientations_array);
     intset_t t_orientations_set;
-	t_orientations_set = 0;
-	if (t_success)
-    {
-		for(uint32_t i = 0; i < t_orientations_count; i++)
-        {
-            // Note: 't_orientations_array' is an array of strings
-			OXTValueRef t_orien_value = nil;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_orientations_array, i + 1, t_orien_value);
-			OXTStringRef t_orientation = (OXTStringRef)(t_orien_value);
-            if (OXTStringIsEqualToCString(t_orientation, "portrait", kOXTCompareCaseless))
-                t_orientations_set |= ORIENTATION_PORTRAIT;
-            else if (OXTStringIsEqualToCString(t_orientation, "portrait upside down", kOXTCompareCaseless))
-                t_orientations_set |= ORIENTATION_PORTRAIT_UPSIDE_DOWN;
-            else if (OXTStringIsEqualToCString(t_orientation, "landscape right", kOXTCompareCaseless))
-                t_orientations_set |= ORIENTATION_LANDSCAPE_RIGHT;
-            else if (OXTStringIsEqualToCString(t_orientation, "landscape left", kOXTCompareCaseless))
-                t_orientations_set |= ORIENTATION_LANDSCAPE_LEFT;
-            else if (OXTStringIsEqualToCString(t_orientation, "face up", kOXTCompareCaseless))
-                t_orientations_set |= ORIENTATION_FACE_UP;
-            else if (OXTStringIsEqualToCString(t_orientation, "face down", kOXTCompareCaseless))
-                t_orientations_set |= ORIENTATION_FACE_DOWN;
-            
-        }
-	}
+    if (!orientations_of_text(*t_orientations, t_orientations_set))
+        return ES_ERROR;
 
 	OXTOrientationSetAllowedOrientations(ctxt, t_orientations_set);
 
@@ -810,33 +785,29 @@ Exec_stat OXTHandleRevMail(void *context, OXTParameter *p_parameters)
 	
 	if (p_parameters != nil)
 	{
-        OXTAutoValueRef t_value;
-		p_parameters -> eval_argument(ctxt, &t_value);
-        ctxt . ConvertToString(*t_value, &t_address);
+		if (!text_of_parameter(ctxt, p_parameters, &t_address))
+			return ES_ERROR;
 		p_parameters = p_parameters -> getnext();
 	}
 	
 	if (p_parameters != nil)
 	{
-        OXTAutoValueRef t_value;
-		p_parameters -> eval_argument(ctxt, &t_value);
-        ctxt . ConvertToString(*t_value, &t_cc_address);
+		if (!text_of_parameter(ctxt, p_parameters, &t_cc_address))
+			return ES_ERROR;
         p_parameters = p_parameters -> getnext();
 	}
 	
 	if (p_parameters != nil)
 	{
-        OXTAutoValueRef t_value;
-		p_parameters -> eval_argument(ctxt, &t_value);
-        ctxt . ConvertToString(*t_value, &t_subject);
+		if (!text_of_parameter(ctxt, p_parameters, &t_subject))
+			return ES_ERROR;
 		p_parameters = p_parameters -> getnext();
 	}
 	
 	if (p_parameters != nil)
 	{
-        OXTAutoValueRef t_value;
-		p_parameters -> eval_argument(ctxt, &t_value);
-        ctxt . ConvertToString(*t_value, &t_message_body);
+		if (!text_of_parameter(ctxt, p_parameters, &t_message_body))
+			return ES_ERROR;
 		p_parameters = p_parameters -> getnext();
 	}
 
@@ -941,10 +912,9 @@ Exec_stat OXTHandleStartTrackingSensor(void *p_context, OXTParameter *p_paramete
     
     if (p_parameters)
     {
-        OXTAutoValueRef t_value;
         OXTAutoStringRef t_string;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
+        if (!text_of_parameter(ctxt, p_parameters, &t_string))
+            return ES_ERROR;
         t_sensor = OXTSensorTypeFromString(*t_string);
         p_parameters = p_parameters->getnext();
     }
@@ -983,10 +953,9 @@ Exec_stat OXTHandleStopTrackingSensor(void *p_context, OXTParameter *p_parameter
     
     if (p_parameters)
     {
-        OXTAutoValueRef t_value;
         OXTAutoStringRef t_string;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
+        if (!text_of_parameter(ctxt, p_parameters, &t_string))
+            return ES_ERROR;
         t_sensor = OXTSensorTypeFromString(*t_string);
         p_parameters = p_parameters->getnext();
     }
@@ -1062,10 +1031,9 @@ Exec_stat OXTHandleSensorReading(void *p_context, OXTParameter *p_parameters)
     
     if (p_parameters)
     {
-        OXTAutoValueRef t_value;
         OXTAutoStringRef t_string;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
+        if (!text_of_parameter(ctxt, p_parameters, &t_string))
+            return ES_ERROR;
         t_sensor = OXTSensorTypeFromString(*t_string);
         p_parameters = p_parameters->getnext();
     }
@@ -1186,11 +1154,7 @@ Exec_stat OXTHandleSetHeadingCalibrationTimeout(void *p_context, OXTParameter *p
     t_timeout = 0;
     if (p_parameters)
     {
-        OXTAutoValueRef t_value;
-        OXTAutoNumberRef t_number;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToNumber(*t_value, &t_number);
-        t_timeout = OXTNumberFetchAsInteger(*t_number);
+        t_timeout = integer_of_parameter(ctxt, p_parameters);
     }
     else
     {
@@ -1232,10 +1196,9 @@ Exec_stat OXTHandleSensorAvailable(void *p_context, OXTParameter *p_parameters)
     t_sensor = kOXTSensorTypeUnknown;    
     if (p_parameters)
     {
-        OXTAutoValueRef t_value;
         OXTAutoStringRef t_string;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
+        if (!text_of_parameter(ctxt, p_parameters, &t_string))
+            return ES_ERROR;
         t_sensor = OXTSensorTypeFromString(*t_string);
         p_parameters = p_parameters->getnext();
     }    
@@ -1327,10 +1290,13 @@ Exec_stat OXTHandleSetLocationHistoryLimit(void *p_context, OXTParameter *p_para
         return ES_NORMAL;
     
     OXTAutoValueRef t_value;
-    p_parameters->eval_argument(ctxt, &t_value);
-        
+    if (!p_parameters->eval_argument(ctxt, &t_value))
+        return ES_ERROR;
+    
+    // What is no number is 0, which is no limit
     uinteger_t t_limit = 0;
-    /* UNCHECKED */ ctxt . ConvertToUnsignedInteger(*t_value, t_limit);
+    if (!ctxt . ConvertToUnsignedInteger(*t_value, t_limit))
+        t_limit = 0;
     
     OXTSensorSetLocationSampleLimit(t_limit);
     return ES_NORMAL;
@@ -1373,11 +1339,7 @@ Exec_stat OXTHandleShowContact(void *context, OXTParameter *p_parameters) // ABP
 
     if (p_parameters)
     {
-        OXTAutoValueRef t_value;
-        OXTAutoNumberRef t_number;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToNumber(*t_value, &t_number);
-        t_contact_id = OXTNumberFetchAsInteger(*t_number);
+        t_contact_id = integer_of_parameter(ctxt, p_parameters);
     }
 
     OXTAddressBookExecShowContact(ctxt, t_contact_id);
@@ -1426,11 +1388,7 @@ Exec_stat OXTHandleGetContactData(void *context, OXTParameter *p_parameters)
     int32_t t_contact_id = 0;
     if (p_parameters)
     {
-        OXTAutoValueRef t_value;
-        OXTAutoNumberRef t_number;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToNumber(*t_value, &t_number);
-        t_contact_id = OXTNumberFetchAsInteger(*t_number);
+        t_contact_id = integer_of_parameter(ctxt, p_parameters);
     }
     
 	OXTAutoArrayRef t_contact_data;
@@ -1454,11 +1412,7 @@ Exec_stat OXTHandleRemoveContact(void *context, OXTParameter *p_parameters)
     int32_t t_contact_id = 0;
     if (p_parameters)
     {
-        OXTAutoValueRef t_value;
-        OXTAutoNumberRef t_number;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToNumber(*t_value, &t_number);
-        t_contact_id = OXTNumberFetchAsInteger(*t_number);
+        t_contact_id = integer_of_parameter(ctxt, p_parameters);
     }
     
 	OXTAddressBookExecRemoveContact(ctxt, t_contact_id);
@@ -1475,7 +1429,12 @@ Exec_stat OXTHandleAddContact(void *context, OXTParameter *p_parameters)
     // Handle parameters. We are doing that in a dedicated call
 	OXTAutoArrayRef t_contact;
 	
-	/* UNCHECKED */ OXTParseParameters(p_parameters, "a", &(&t_contact));
+	if (!OXTParseParameters(p_parameters, "a", &(&t_contact)))
+	{
+		// There is no contact to add
+		ctxt . SetTheResultToEmpty();
+		return ES_NORMAL;
+	}
 
     // Call the Exec implementation
     OXTAddressBookExecAddContact(ctxt, *t_contact);
@@ -1492,12 +1451,8 @@ Exec_stat OXTHandleFindContact(void *context, OXTParameter *p_parameters)
     OXTAutoStringRef t_contact_name;
     OXTExecContext ctxt(nil, nil, nil);
     // Handle parameters.
-    if (p_parameters)
-    {
-        OXTAutoValueRef t_value;
-        p_parameters->eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_contact_name);
-    }
+    if (p_parameters && !text_of_parameter(ctxt, p_parameters, &t_contact_name))
+        return ES_ERROR;
     ctxt.SetTheResultToEmpty();
     // Call the Exec implementation
     OXTAddressBookExecFindContact(ctxt, *t_contact_name);
@@ -1554,7 +1509,8 @@ Exec_stat OXTHandleAdCreate(void *context, OXTParameter *p_parameters)
     if (t_success)
     {
         if (OXTParseParameters(p_parameters, "x", &(&t_topleft_string)))
-            /* UNCHECKED */ sscanf(OXTStringGetCString(*t_topleft_string), "%u,%u", &t_topleft.x, &t_topleft.y);
+            // A number that isn't there stays 0
+            sscanf(OXTStringGetCString(*t_topleft_string), "%u,%u", &t_topleft.x, &t_topleft.y);
     }
     
     OXTAutoArrayRef t_metadata;
@@ -3428,46 +3384,42 @@ static OXTMediaType OXTMediaTypeFromString(OXTStringRef p_string)
 //iphonePickMedia [multiple] [, music, podCast, audioBook, anyAudio, movie, tv, videoPodcast, musicVideo, videoITunesU, anyVideo]
 Exec_stat OXTHandleIPhonePickMedia(void *context, OXTParameter *p_parameters)
 {
-	bool t_success, t_allow_multipe_items;
-	char *t_option_list;
+	bool t_allow_multipe_items;
+	OXTAutoMallocPointer<char> t_option_list;
 	OXTMediaType t_media_types;
 	
-	t_success = true;
 	t_allow_multipe_items = false;
 	t_media_types = 0;
-	
-	t_option_list = nil;
 	
     OXTExecContext ctxt(nil, nil, nil);
     
 	// Get the options list.
-	t_success = OXTParseParameters(p_parameters, "s", &t_option_list);
-	while (t_success)
+	while (OXTParseParameters(p_parameters, "s", &(&t_option_list)))
 	{
-		if (OXTCStringEqualCaseless(t_option_list, "true"))
+		if (OXTCStringEqualCaseless(*t_option_list, "true"))
 			t_allow_multipe_items = true;
-		else if (OXTCStringEqualCaseless(t_option_list, "music"))
+		else if (OXTCStringEqualCaseless(*t_option_list, "music"))
 			t_media_types |= kOXTMediaTypeSongs;
-		else if (OXTCStringEqualCaseless(t_option_list, "podcast"))
+		else if (OXTCStringEqualCaseless(*t_option_list, "podcast"))
 			t_media_types += kOXTMediaTypePodcasts;
-		else if (OXTCStringEqualCaseless(t_option_list, "audiobook"))
+		else if (OXTCStringEqualCaseless(*t_option_list, "audiobook"))
 			t_media_types += kOXTMediaTypeAudiobooks;
 #ifdef __IPHONE_5_0
 		if (OXTOSVersionGetCurrent() >= OXTOSVersionMake(5,0,0))
 		{
-			if (OXTCStringEqualCaseless(t_option_list, "movie"))
+			if (OXTCStringEqualCaseless(*t_option_list, "movie"))
 				t_media_types += kOXTMediaTypeMovies;
-			else if (OXTCStringEqualCaseless(t_option_list, "tv"))
+			else if (OXTCStringEqualCaseless(*t_option_list, "tv"))
 				t_media_types += kOXTMediaTypeTv;
-			else if (OXTCStringEqualCaseless(t_option_list, "videoPodcast"))
+			else if (OXTCStringEqualCaseless(*t_option_list, "videoPodcast"))
 				t_media_types += kOXTMediaTypeVideoPodcasts;
-			else if (OXTCStringEqualCaseless(t_option_list, "musicVideo"))
+			else if (OXTCStringEqualCaseless(*t_option_list, "musicVideo"))
 				t_media_types += kOXTMediaTypeMusicVideos;
-			else if (OXTCStringEqualCaseless(t_option_list, "videoITunesU"))
+			else if (OXTCStringEqualCaseless(*t_option_list, "videoITunesU"))
 				t_media_types += kOXTMediaTypeMovies;
 		}
 #endif
-		t_success = OXTParseParameters(p_parameters, "s", &t_option_list);
+		t_option_list . Reset();
 	}
 	if (t_media_types == 0)
 	{
@@ -3486,32 +3438,29 @@ Exec_stat OXTHandleIPhonePickMedia(void *context, OXTParameter *p_parameters)
 
 Exec_stat OXTHandlePickMedia(void *context, OXTParameter *p_parameters)
 {
-	bool t_success;
-    t_success = true;
-    char *t_option_list;
+    OXTAutoMallocPointer<char> t_option_list;
     OXTMediaType t_media_type;
     t_media_type = kOXTUnknownMediaType;
     
-	t_success = OXTParseParameters(p_parameters, "s", &t_option_list);
-	while (t_success)
+	while (OXTParseParameters(p_parameters, "s", &(&t_option_list)))
 	{
-		if ((OXTCStringEqualCaseless(t_option_list, "music")) ||
-		    (OXTCStringEqualCaseless(t_option_list, "podCast")) ||
-		    (OXTCStringEqualCaseless(t_option_list, "audioBook")) ||
-            (OXTCStringEqualCaseless(t_option_list, "anyAudio")))
+		if ((OXTCStringEqualCaseless(*t_option_list, "music")) ||
+		    (OXTCStringEqualCaseless(*t_option_list, "podCast")) ||
+		    (OXTCStringEqualCaseless(*t_option_list, "audioBook")) ||
+            (OXTCStringEqualCaseless(*t_option_list, "anyAudio")))
         {
             t_media_type += kOXTMediaTypeAnyAudio;
         }
-		if ((OXTCStringEqualCaseless(t_option_list, "movie")) ||
-			(OXTCStringEqualCaseless(t_option_list, "tv")) ||
-            (OXTCStringEqualCaseless(t_option_list, "videoPodcast")) ||
-            (OXTCStringEqualCaseless(t_option_list, "musicVideo")) ||
-            (OXTCStringEqualCaseless(t_option_list, "videoITunesU")) ||
-            (OXTCStringEqualCaseless(t_option_list, "anyVideo")))
+		if ((OXTCStringEqualCaseless(*t_option_list, "movie")) ||
+			(OXTCStringEqualCaseless(*t_option_list, "tv")) ||
+            (OXTCStringEqualCaseless(*t_option_list, "videoPodcast")) ||
+            (OXTCStringEqualCaseless(*t_option_list, "musicVideo")) ||
+            (OXTCStringEqualCaseless(*t_option_list, "videoITunesU")) ||
+            (OXTCStringEqualCaseless(*t_option_list, "anyVideo")))
         {
             t_media_type += kOXTMediaTypeAnyVideo;
 		}
-		t_success = OXTParseParameters(p_parameters, "s", &t_option_list);
+		t_option_list . Reset();
 	}
     OXTExecContext ctxt(nil, nil, nil);
     
@@ -3534,14 +3483,14 @@ Exec_stat OXTHandlePick(void *context, OXTParameter *p_parameters)
     t_has_buttons = false;
 	
     
-    OXTAutoArray<OXTStringRef> t_option_lists;
+    OXTAutoStringRefArray t_option_lists;
     OXTAutoArray<uindex_t> t_indices;
     
-    OXTStringRef t_string_param;
+    OXTAutoStringRef t_string_param;
    	uint32_t t_initial_index;
     // get the mandatory options list and the initial index
     // HC-30-2011-30 [[ Bug 10036 ]] iPad pick list only returns 0.
-	t_success = OXTParseParameters(p_parameters, "x", &t_string_param);
+	t_success = OXTParseParameters(p_parameters, "x", &(&t_string_param));
     if (t_success)
     {
         t_success = OXTParseParameters(p_parameters, "u", &t_initial_index);
@@ -3551,21 +3500,21 @@ Exec_stat OXTHandlePick(void *context, OXTParameter *p_parameters)
             t_initial_index = 0;
             t_success = true;
         }
-        t_option_lists . Push(t_string_param);
-        t_indices . Push(t_initial_index);
+        t_success = t_option_lists . Push(*t_string_param) && t_indices . Push(t_initial_index);
     }
     
     // get further options lists if they exist
     while (t_success && p_parameters != nil)
     {
-    	t_success = OXTParseParameters(p_parameters, "x", &t_string_param);
+        t_string_param . Reset();
+    	t_success = OXTParseParameters(p_parameters, "x", &(&t_string_param));
         if (t_success)
         {
-            if (OXTStringIsEqualToCString(t_string_param, "checkmark", kOXTCompareCaseless) ||
-                OXTStringIsEqualToCString(t_string_param, "cancel", kOXTCompareCaseless) ||
-                OXTStringIsEqualToCString(t_string_param, "done", kOXTCompareCaseless) ||
-                OXTStringIsEqualToCString(t_string_param, "cancelDone", kOXTCompareCaseless) ||
-                OXTStringIsEqualToCString(t_string_param, "picker", kOXTCompareCaseless))
+            if (OXTStringIsEqualToCString(*t_string_param, "checkmark", kOXTCompareCaseless) ||
+                OXTStringIsEqualToCString(*t_string_param, "cancel", kOXTCompareCaseless) ||
+                OXTStringIsEqualToCString(*t_string_param, "done", kOXTCompareCaseless) ||
+                OXTStringIsEqualToCString(*t_string_param, "cancelDone", kOXTCompareCaseless) ||
+                OXTStringIsEqualToCString(*t_string_param, "picker", kOXTCompareCaseless))
             {
                 t_has_buttons = true;
                 break;
@@ -3579,34 +3528,32 @@ Exec_stat OXTHandlePick(void *context, OXTParameter *p_parameters)
                     t_initial_index = 0;
                     t_success = true;
                 }
-                t_option_lists . Push(t_string_param);
-                t_indices . Push(t_initial_index);
+                t_success = t_option_lists . Push(*t_string_param) && t_indices . Push(t_initial_index);
             }
         }
     }
 	
     // PM-2015-09-01: [[ Bug 15816 ]] Process any additional parameters correctly
-    while (t_success && t_has_buttons && t_string_param != nil)
+    while (t_success && t_has_buttons && *t_string_param != nil)
     {
-        if (OXTStringIsEqualToCString(t_string_param, "checkmark", kOXTCompareCaseless))
+        if (OXTStringIsEqualToCString(*t_string_param, "checkmark", kOXTCompareCaseless))
             t_use_checkmark = true;
-        else if (OXTStringIsEqualToCString(t_string_param, "cancel", kOXTCompareCaseless))
+        else if (OXTStringIsEqualToCString(*t_string_param, "cancel", kOXTCompareCaseless))
 			t_use_cancel = true;
-        else if (OXTStringIsEqualToCString(t_string_param, "done", kOXTCompareCaseless))
+        else if (OXTStringIsEqualToCString(*t_string_param, "done", kOXTCompareCaseless))
 			t_use_done = true;
-        else if (OXTStringIsEqualToCString(t_string_param, "canceldone", kOXTCompareCaseless))
+        else if (OXTStringIsEqualToCString(*t_string_param, "canceldone", kOXTCompareCaseless))
 		{
 			t_use_cancel = true;
 			t_use_done = true;
 		}
-        else if (OXTStringIsEqualToCString(t_string_param, "picker", kOXTCompareCaseless))
+        else if (OXTStringIsEqualToCString(*t_string_param, "picker", kOXTCompareCaseless))
             t_use_picker = true;
         
-        OXTValueRelease(t_string_param);
-		t_string_param = nil;
+		t_string_param . Reset();
 		
 		if (p_parameters != nil)
-			t_success = OXTParseParameters(p_parameters, "x", &t_string_param);
+			t_success = OXTParseParameters(p_parameters, "x", &(&t_string_param));
 		
     }
     
@@ -3625,10 +3572,6 @@ Exec_stat OXTHandlePick(void *context, OXTParameter *p_parameters)
 	if (t_success)
 		OXTPickExecPickOptionByIndex(ctxt, kOXTChunkTypeLine, t_option_lists . Ptr(), t_option_lists . Size(), t_indices . Ptr(), t_indices . Size(), t_use_hilite, t_use_picker, t_use_cancel, t_use_done, OXTMessagePathGetTarget() -> getrect());
     
-    // Free memory
-    for (uindex_t i = 0; i < t_option_lists . Size(); i++)
-        OXTValueRelease(t_option_lists[i]);
-    
 	if (!ctxt . HasError())
 		return ES_NORMAL;
     
@@ -3643,11 +3586,10 @@ Exec_stat OXTHandlePickDate(void *context, OXTParameter *p_parameters)
 	bool t_success;
 	t_success = true;
 	
-    char *t_type;
-    t_type = nil;
+    OXTAutoMallocPointer<char> t_type;
     
     if (t_success && p_parameters != nil)
-  		t_success = OXTParseParameters(p_parameters, "s", &t_type);
+  		t_success = OXTParseParameters(p_parameters, "s", &(&t_type));
     
     OXTAutoStringRef t_current, t_start, t_end;
     
@@ -3684,19 +3626,17 @@ Exec_stat OXTHandlePickDate(void *context, OXTParameter *p_parameters)
     OXTPickButtonType t_button_type = kOXTPickButtonNone;
     if (t_success && p_parameters != nil)
     {
-        char *t_button;
-        t_button = nil;
-		t_success = OXTParseParameters(p_parameters, "s", &t_button);
+        OXTAutoMallocPointer<char> t_button;
+		t_success = OXTParseParameters(p_parameters, "s", &(&t_button));
         if (t_success)
         {
-            if (OXTCStringEqualCaseless("cancel", t_button))
+            if (OXTCStringEqualCaseless("cancel", *t_button))
                 t_button_type = kOXTPickButtonCancel;
-            else if (OXTCStringEqualCaseless("done", t_button))
+            else if (OXTCStringEqualCaseless("done", *t_button))
                 t_button_type = kOXTPickButtonDone;
-            else if (OXTCStringEqualCaseless("canceldone", t_button))
+            else if (OXTCStringEqualCaseless("canceldone", *t_button))
                 t_button_type = kOXTPickButtonCancelAndDone;
         }
-        OXTCStringFree(t_button);
     }
     if (t_success && !OXTMessagePathGetTarget())
     {
@@ -3706,17 +3646,15 @@ Exec_stat OXTHandlePickDate(void *context, OXTParameter *p_parameters)
     if (t_success)
     {
         // MM-2012-03-15: [[ Bug ]] Make sure we handle no type being passed.
-        if (t_type == nil)
+        if (!t_type)
             OXTPickExecPickDate(ctxt, *t_current, *t_start, *t_end, (intenum_t)t_button_type, OXTMessagePathGetTarget() -> getrect());
-        else if (OXTCStringEqualCaseless("time", t_type))
+        else if (OXTCStringEqualCaseless("time", *t_type))
             OXTPickExecPickTime(ctxt, *t_current, *t_start, *t_end, t_step_ptr, (intenum_t)t_button_type, OXTMessagePathGetTarget() -> getrect());
-        else if (OXTCStringEqualCaseless("datetime", t_type))
+        else if (OXTCStringEqualCaseless("datetime", *t_type))
             OXTPickExecPickDateAndTime(ctxt, *t_current, *t_start, *t_end, t_step_ptr, (intenum_t)t_button_type, OXTMessagePathGetTarget() -> getrect());
         else
             OXTPickExecPickDate(ctxt, *t_current, *t_start, *t_end, (intenum_t)t_button_type, OXTMessagePathGetTarget() -> getrect());
     }
-    
-    OXTCStringFree(t_type);
     
 	if (!ctxt . HasError())
 		return ES_NORMAL;
@@ -3880,83 +3818,79 @@ Exec_stat OXTHandlePickDateAndTime(void *context, OXTParameter *p_parameters)
 	return ES_ERROR;
 }
 
+struct OXTCameraFeatureName
+{
+	uint32_t feature;
+	const char *name;
+};
+
+static const OXTCameraFeatureName s_camera_features[] =
+{
+	{kOXTCameraFeaturePhoto, "photo"},
+	{kOXTCameraFeatureVideo, "video"},
+	{kOXTCameraFeatureFlash, "flash"},
+};
+
+static const OXTCameraFeatureName s_cameras_features[] =
+{
+	{kOXTCamerasFeatureFrontPhoto, "front photo"},
+	{kOXTCamerasFeatureFrontVideo, "front video"},
+	{kOXTCamerasFeatureFrontFlash, "front flash"},
+	{kOXTCamerasFeatureRearPhoto, "rear photo"},
+	{kOXTCamerasFeatureRearVideo, "rear video"},
+	{kOXTCamerasFeatureRearFlash, "rear flash"},
+};
+
+// The result is the names of the features that are in the set, with commas between them
+template <size_t N>
+static Exec_stat return_camera_features(OXTExecContext& ctxt, intset_t p_features, const OXTCameraFeatureName (&p_names)[N])
+{
+	OXTAutoListRef t_list;
+	if (!OXTListCreateMutable(',', &t_list))
+		return ES_ERROR;
+
+	for (size_t i = 0; i < N; i++)
+		if ((p_features & p_names[i] . feature) != 0 && !OXTListAppendCString(*t_list, p_names[i] . name))
+			return ES_ERROR;
+
+	OXTAutoStringRef t_features;
+	if (!OXTListCopyAsString(*t_list, &t_features))
+		return ES_ERROR;
+
+	ctxt . SetTheResultToValue(*t_features);
+	return ES_NORMAL;
+}
+
 Exec_stat OXTHandleSpecificCameraFeatures(void *p_context, OXTParameter *p_parameters)
 {
 	OXTExecContext ctxt(nil, nil, nil);
-	
+
 	OXTCameraSourceType t_source;
-    OXTAutoValueRef t_value;
-    OXTAutoStringRef t_string;
-	p_parameters -> eval_argument(ctxt, &t_value);
-    /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
-    if (OXTStringIsEqualToCString(*t_string, "front", kOXTCompareCaseless))
+	OXTAutoStringRef t_string;
+	if (!text_of_parameter(ctxt, p_parameters, &t_string))
+		return ES_ERROR;
+	if (OXTStringIsEqualToCString(*t_string, "front", kOXTCompareCaseless))
 		t_source = kOXTCameraSourceTypeFront;
 	else if (OXTStringIsEqualToCString(*t_string, "rear", kOXTCompareCaseless))
 		t_source = kOXTCameraSourceTypeRear;
 	else
 		return ES_NORMAL;
-	
-    intset_t t_result;
-    
-    OXTPickGetSpecificCameraFeatures(ctxt, (intenum_t)t_source, t_result);
-	
-	OXTCameraFeaturesType t_features_set;
-    t_features_set = (OXTCameraFeaturesType)t_result;
-    OXTAutoListRef t_list;
-    /* UNCHECKED */ OXTListCreateMutable(',', &t_list);
-    
-	if ((t_features_set & kOXTCameraFeaturePhoto) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "photo");
-	if ((t_features_set & kOXTCameraFeatureVideo) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "video");
-	if ((t_features_set & kOXTCameraFeatureFlash) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "flash");
-	
-    OXTAutoStringRef t_features;
-    /* UNCHECKED */ OXTListCopyAsString(*t_list, &t_features);
-    ctxt . SetTheResultToValue(*t_features);
-    
-	return ES_NORMAL;
+
+	intset_t t_features;
+	OXTPickGetSpecificCameraFeatures(ctxt, (intenum_t)t_source, t_features);
+	return return_camera_features(ctxt, t_features, s_camera_features);
 }
 
 Exec_stat OXTHandleCameraFeatures(void *context, OXTParameter *p_parameters)
 {
-    if (p_parameters != nil)
+	if (p_parameters != nil)
 		return OXTHandleSpecificCameraFeatures(context, p_parameters);
-    
-    OXTExecContext ctxt(nil, nil, nil);
-    
-    intset_t t_features;
-    
-    OXTPickGetCameraFeatures(ctxt, t_features);
-    
-    OXTCamerasFeaturesType t_features_set;
-    t_features_set = (OXTCamerasFeaturesType)t_features;
-    
-    OXTAutoListRef t_list;
-    /* UNCHECKED */ OXTListCreateMutable(',', &t_list);
-    
-	if ((t_features_set & kOXTCamerasFeatureFrontPhoto) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "front photo");
-	if ((t_features_set & kOXTCamerasFeatureFrontVideo) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "front video");
-	if ((t_features_set & kOXTCamerasFeatureFrontFlash) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "front flash");
-   	if ((t_features_set & kOXTCamerasFeatureRearPhoto) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "rear photo");
-	if ((t_features_set & kOXTCamerasFeatureRearVideo) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "rear video");
-	if ((t_features_set & kOXTCamerasFeatureRearFlash) != 0)
-        /* UNCHECKED */ OXTListAppendCString(*t_list, "rear flash");
-    
-    OXTAutoStringRef t_features_string;
 
-    if (!OXTListCopyAsString(*t_list, &t_features_string))
-        return ES_ERROR;
+	OXTExecContext ctxt(nil, nil, nil);
 
-    ctxt . SetTheResultToValue(*t_features_string);
-
-    return ES_NORMAL;
+	intset_t t_features;
+	OXTPickGetCameraFeatures(ctxt, t_features);
+	return return_camera_features(ctxt, t_features, s_cameras_features);
 }
 
 Exec_stat OXTHandlePickPhoto(void *p_context, OXTParameter *p_parameters)
@@ -3974,31 +3908,24 @@ Exec_stat OXTHandlePickPhoto(void *p_context, OXTParameter *p_parameters)
 	{
 		// MW-2013-07-01: [[ Bug 10989 ]] Make sure we force conversion to a number.
         OXTAutoValueRef t_value;
-        if (t_width_param -> eval_argument(ctxt, &t_value))
-            /* UNCHECKED */ ctxt . ConvertToInteger(*t_value, t_width);
+        if (!t_width_param -> eval_argument(ctxt, &t_value) ||
+            !ctxt . ConvertToInteger(*t_value, t_width))
+            t_width = 0;
 	}
 	if (t_height_param != nil)
 	{
 		// MW-2013-07-01: [[ Bug 10989 ]] Make sure we force conversion to a number.
         OXTAutoValueRef t_value;
-        if (t_height_param -> eval_argument(ctxt, &t_value))
-            /* UNCHECKED */ ctxt . ConvertToInteger(*t_value, t_height);
+        if (!t_height_param -> eval_argument(ctxt, &t_value) ||
+            !ctxt . ConvertToInteger(*t_value, t_height))
+            t_height = 0;
 	}
     
     OXTLog("%d, %d", t_width, t_height);
     
 	OXTAutoStringRef t_source;
-	if (p_parameters != nil)
-	{
-        OXTAutoValueRef t_value;
-		p_parameters -> eval_argument(ctxt, &t_value);
-        /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_source);
-	}
-    
-    if (!t_source.IsSet())
-    {
-        return ES_ERROR;
-    }
+	if (p_parameters == nil || !text_of_parameter(ctxt, p_parameters, &t_source))
+		return ES_ERROR;
 	
 	OXTPhotoSourceType t_photo_source;
 	
@@ -4133,23 +4060,18 @@ Exec_stat OXTHandleControlDo(void *context, OXTParameter *p_parameters)
     if (t_success)
 		t_success = OXTParseParameters(p_parameters, "xx", &(&t_control_name), &(&t_property));
 	
-    OXTAutoArray<OXTValueRef> t_params;
+    OXTAutoValueRefArray t_params;
     
-    OXTValueRef t_value;
     while (t_success && p_parameters != nil)
     {
-        p_parameters -> eval_argument(ctxt, t_value);
-        t_success = t_params . Push(t_value);
+        OXTAutoValueRef t_value;
+        t_success = p_parameters -> eval_argument(ctxt, &t_value) && t_params . Push(*t_value);
         p_parameters = p_parameters -> getnext();
     }
 
 	if (t_success)
 		OXTNativeControlExecDo(ctxt, *t_control_name, *t_property, t_params . Ptr(), t_params . Size());
 
-    
-    // SN-2014-11-20: [[ Bug 14062 ]] Cleanup the memory
-    for (uint32_t i = 0; i < t_params . Size(); ++i)
-        OXTValueRelease(t_params[i]);
 	
 	return ES_NORMAL;
 }
@@ -4175,22 +4097,21 @@ bool list_native_controls(void *context, OXTNativeControl* p_control)
     OXTAutoStringRef t_name;
 	p_control -> GetName(&t_name);
 	if (!OXTStringIsEmpty(*t_name))
-		OXTListAppend(t_list, *t_name);
-	else
-		OXTListAppendFormat(t_list, "%u", p_control -> GetId());
+		return OXTListAppend(t_list, *t_name);
 	
-	return true;
+	return OXTListAppendFormat(t_list, "%u", p_control -> GetId());
 }
 
 Exec_stat OXTHandleControlList(void *context, OXTParameter *p_parameters)
 {
-    OXTAutoListRef t_list;
-    OXTListCreateMutable('\n', &t_list);
-	OXTNativeControl::List(list_native_controls, *t_list);
-    
-	OXTExecContext ctxt(nil, nil, nil);
+	OXTAutoListRef t_list;
 	OXTAutoStringRef t_value;
-	/* UNCHECKED */ OXTListCopyAsString(*t_list, &t_value);
+	if (!OXTListCreateMutable('\n', &t_list) ||
+		!OXTNativeControl::List(list_native_controls, *t_list) ||
+		!OXTListCopyAsString(*t_list, &t_value))
+		return ES_ERROR;
+	
+	OXTExecContext ctxt(nil, nil, nil);
     ctxt . SetTheResultToValue(*t_value);
     
 	return ES_NORMAL;

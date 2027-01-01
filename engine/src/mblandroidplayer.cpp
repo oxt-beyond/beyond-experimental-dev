@@ -93,7 +93,7 @@ protected:
     virtual void DeleteView(jobject view);
     
 private:
-    char *m_path;
+    OXTAutoMallocPointer<char> m_path;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -137,13 +137,10 @@ OXTNativeControlActionTable OXTAndroidPlayerControl::kActionTable =
 
 OXTAndroidPlayerControl::OXTAndroidPlayerControl(void)
 {
-    m_path = nil;
 }
 
 OXTAndroidPlayerControl::~OXTAndroidPlayerControl(void)
 {
-    if (m_path != nil)
-        OXTCStringFree(m_path);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -159,12 +156,18 @@ void OXTAndroidPlayerControl::SetContent(OXTExecContext& ctxt, OXTStringRef p_co
     jobject t_view;
     t_view = GetView();
     
-    bool t_success = true;
-    OXTCStringFree(m_path);
-    t_success = OXTStringConvertToCString(p_content, m_path);
-    if (OXTCStringBeginsWith(m_path, "http://") || OXTCStringBeginsWith(m_path, "https://"))
+    OXTAutoMallocPointer<char> t_new_path;
+    if (!OXTStringConvertToCString(p_content, &t_new_path))
     {
-        OXTAndroidObjectRemoteCall(t_view, "setUrl", "bs", &t_success, m_path);
+        ctxt . Throw();
+        return;
+    }
+    m_path = std::move(t_new_path);
+
+    bool t_success = true;
+    if (OXTCStringBeginsWith(*m_path, "http://") || OXTCStringBeginsWith(*m_path, "https://"))
+    {
+        OXTAndroidObjectRemoteCall(t_view, "setUrl", "bs", &t_success, *m_path);
     }
     else
     {
@@ -173,9 +176,12 @@ void OXTAndroidPlayerControl::SetContent(OXTExecContext& ctxt, OXTStringRef p_co
         bool t_is_asset = false;
         OXTAutoStringRef t_asset_path;
         
-        /* UNCHECKED */ OXTStringCreateWithCString(m_path, &t_path);
-        
-        /* UNCHECKED */ OXTS_resolvepath(*t_path, &t_resolved_path);
+        if (!OXTStringCreateWithCString(*m_path, &t_path) ||
+            !OXTS_resolvepath(*t_path, &t_resolved_path))
+        {
+            ctxt . Throw();
+            return;
+        }
         t_is_asset = path_to_apk_path(*t_resolved_path, &t_asset_path);
         
         OXTAndroidObjectRemoteCall(t_view, "setFile", "bxb", &t_success, t_is_asset ? *t_asset_path : *t_resolved_path, t_is_asset);
@@ -184,7 +190,7 @@ void OXTAndroidPlayerControl::SetContent(OXTExecContext& ctxt, OXTStringRef p_co
 
 void OXTAndroidPlayerControl::GetContent(OXTExecContext& ctxt, OXTStringRef& r_content)
 {
-    if (OXTStringCreateWithCString(m_path, r_content))
+    if (OXTStringCreateWithCString(*m_path, r_content))
         return;
     
     ctxt . Throw();
@@ -364,7 +370,7 @@ void OXTAndroidPlayerControl::HandlePropertyAvailableEvent(const char *p_propert
 	if (t_target != nil)
 	{
 		OXTAutoStringRef t_property;
-        /* UNCHECKED */ OXTStringCreateWithCString(p_property, &t_property);
+        OXTMust(OXTStringCreateWithCString(p_property, &t_property));
         OXTNativeControl *t_old_target;
 		t_old_target = ChangeTarget(this);
 		t_target -> message_with_valueref_args(OXTM_player_property_available, *t_property);
