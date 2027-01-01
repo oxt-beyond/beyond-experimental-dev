@@ -753,6 +753,9 @@ CLOSED_VIDEO = (
     'the video\'s file is held until there is another video, and closed then. Java could close it while the view '
     'had still to open it again, as after a "stop", and the video did not play')
 CLOSED_CONTACTS = 'what the contacts\' database has answered is closed'
+CLOSED_QUEUED_SOUND = (
+    'a queued sound that Android can\'t play leaves the queue. It ended the one that played, and the channel said that '
+    'it played, without a sound')
 CLOSED = {
     'code com/runrev/android/SoundModule.playSound:(Ljava/lang/String;ZZ)Z': CLOSED_SOUND,
     'code com/runrev/android/SoundModule$SoundChannel$SoundPlayer.setSound:(Ljava/lang/String;ZZLjava/lang/String;'
@@ -762,10 +765,18 @@ CLOSED = {
     'code com/runrev/android/SoundModule$SoundChannel$SoundPlayer.reset:()V': CLOSED_HANDLE,
     'code com/runrev/android/nativecontrol/VideoControl.setFile:(Ljava/lang/String;Z)Z': CLOSED_VIDEO,
     'code com/runrev/android/nativecontrol/VideoControl$8.run:()V': CLOSED_VIDEO,
+    'member com/runrev/android/SoundModule$SoundChannel.playerComplete:(J)V': CLOSED_QUEUED_SOUND,
+    'code com/runrev/android/SoundModule$SoundChannel$SoundPlayer$1.onCompletion:(Landroid/media/MediaPlayer;)V':
+        CLOSED_QUEUED_SOUND,
+    'code com/runrev/android/nativecontrol/NativeControlModule.removeControl:(Ljava/lang/Object;)V':
+        'a browser that is deleted ends its page (BrowserControl.onRemoved), which went on, with its sound for example, '
+        'until Java looked for what nobody holds',
     'code com/runrev/android/NotificationModule.getNotificationDetails:(J)Z':
         'the notifications\' database, and what it has answered, are closed',
     'code com/runrev/android/Contact.getContactData:(I)Ljava/util/Map;': CLOSED_CONTACTS,
-    'code com/runrev/android/Contact.addContact:(Ljava/util/Map;)I': CLOSED_CONTACTS,
+    'code com/runrev/android/Contact.addContact:(Ljava/util/Map;)I':
+        CLOSED_CONTACTS + '. And its number is that of the contact that has what was added. It was that of the last one '
+        'in the list, which is somebody else when Android adds it to a contact that is there already',
     'code com/runrev/android/Contact.findContact:(Ljava/lang/String;)V':
         CLOSED_CONTACTS + '. And a contact that has no name is passed by: the search ended at it, and gave what the '
         'one before had found',
