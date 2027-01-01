@@ -112,14 +112,17 @@ public:
 		return m_value != nil;
 	}
 
+    // (The new value is kept before the old one is let go of, as it may be something that is
+    // in the old one and that nothing else holds.)
     void Reset(T value = nil)
     {
         if (value == m_value)
                 return;
         
-        if (m_value)
-            OXTValueRelease(m_value);
+        T t_old = m_value;
         m_value = (value) ? (T)OXTValueRetain(value) : NULL;
+        if (t_old)
+            OXTValueRelease(t_old);
     }
     
     // The give method places the given value into the container without
