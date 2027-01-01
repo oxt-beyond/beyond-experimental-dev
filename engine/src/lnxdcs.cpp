@@ -929,13 +929,10 @@ Pixmap OXTScreenDC::createpixmap(uint2 width, uint2 height,
 	                                         gdk_visual_get_depth(vis) == 32 ? CAIRO_CONTENT_COLOR_ALPHA : CAIRO_CONTENT_COLOR,
 	                                         width, height);
 #else
+	// (A window takes a pixmap only when it has the same depth. One of 32 bits was made for a
+	// screen with 15, 16 or 30 too, which then had no pattern as its backdrop)
 	if (depth == 0 || depth == 32)
-	{
-		if (gdk_visual_get_depth(vis) == 24)
-			depth = 24;
-		else
-			depth = 32;
-	}
+		depth = gdk_visual_get_depth(vis);
 	
     GdkPixmap *pm = gdk_pixmap_new(getroot(), width, height, depth);
 	assert ( pm != DNULL ) ;

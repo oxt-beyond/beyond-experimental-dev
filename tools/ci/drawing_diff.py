@@ -66,7 +66,9 @@ nothing a script can measure, and no pixel, may differ.
       The cases that were changed on purpose, one a line, with the reason
       behind each ("*" stands for any characters, "#" starts a comment). An
       entry stands for the PDF of a case, which may then differ, and the old
-      engine may make it another way each time. Or, as screen/<case>, for its
+      engine may make it another way each time. Or, as lines/<case>, for the
+      lines of its PDF alone, such as the one around a field: each may lie up
+      to a point from where it was. Or, as screen/<case>, for its
       picture, whose pixels may differ then. Or, as
       measured/<case>/<measurement>, for one thing that a script measures of
       it, once the owner has agreed to what scripts then get. Everything else
@@ -500,6 +502,36 @@ KNOWN = ((in_its_colours, 'its emoji are in their colours, and were in one'),
          (in_its_own_colours, 'what is partly clear has its own colours, and had darker ones'))
 
 
+# How far, in points, a line may lie from where it was when an entry says so
+MOVED = 1.0
+
+
+def moved(old, new):
+    """Whether two marks of a page are one line that lies no further than that from
+    where it was, or one group of marks of which only such lines differ."""
+    if not (old.kind == new.kind and old.kind in ('line', 'group')):
+        return False
+    by, marks = MOVED + pdf_page.NEAR, [copy.copy(x) for x in (old, new)]
+    paths = [x.pop('path', None) for x in marks]
+    inside = [x.pop('marks', None) for x in marks]
+    if not pdf_page.near(old.seen, new.seen, by):
+        return False
+    marks[1].seen = marks[0].seen
+    if pdf_page.mark_difference(*marks):
+        return False
+    if old.kind == 'group':
+        return not pdf_page.marks_difference(inside[0], inside[1], moved)
+    boxes = [pdf_page.rectangle(x) for x in paths]
+    # (at which corner a rectangle begins shows in its dashes only)
+    return pdf_page.near(*(boxes if all(boxes) and not old['dashes'] else paths), by)
+
+
+def only_lines_moved(old, new, known=()):
+    """Whether two PDFs show the same but for lines that lie a little elsewhere, and
+    for what is known to be shown in another way."""
+    return not pdf_page.compare(old, new, lambda was, now: moved(was, now) or any(rule(was, now) for rule, _ in known))
+
+
 def compare_same_writer(old, new, themed):
     """How a PDF differs from another that the same version of cairo wrote, as
     (kind, text); None if it does not. themed: that it is of a case that a
@@ -583,9 +615,11 @@ def one_colour(picture, area):
 
 # ------------------------------------------------------ changed on purpose
 
-# How an entry of a --changed file begins that stands for the picture of a case,
-# how one does that stands for a thing that a script measures of it, and how those
-# do that stand for the page that a printer makes of its card
+# How an entry of a --changed file begins that stands for the lines of a case's PDF
+LINES = 'lines/'
+# How one does that stands for the picture of a case, how one does that stands for a
+# thing that a script measures of it, and how those do that stand for the page that a
+# printer makes of its card
 ON_SCREEN, MEASURED, ON_PAPER, BEHIND_TEXT = 'screen/', 'measured/', ('printed/', 'printed-ideal/'), 'behind-text/'
 DRAWN = 'drawn/'   # the shapes, lines and pictures of such a page
 
@@ -680,8 +714,8 @@ def compare_runs(old, new, report=None, other_theme=False, changed=()):
     text of the kind 'theme pdf'; and one that shows what is KNOWN to be shown
     in another way since then is a 'known pdf'. A case that only the new engine
     could print is 'printed now', and what the entries of a --changed file stand
-    for 'changed pdf', 'changed picture' and 'changed metric'. These are no
-    differences (see failing)."""
+    for 'changed pdf', 'changed lines', 'changed picture' and 'changed metric'.
+    These are no differences (see failing)."""
     old_metrics, old_pictures, _, old_pdfs = old
     new_metrics, new_pictures, _, new_pdfs = new
     found = []
@@ -756,21 +790,23 @@ def compare_runs(old, new, report=None, other_theme=False, changed=()):
         with open(old_pdfs[case], 'rb') as f, open(new_pdfs[case], 'rb') as g:
             data = f.read(), g.read()
         themed = other_theme and (case, 'themedAreas') in old_metrics
+        known = () if writers[0] == writers[1] or writers[0] else KNOWN
         try:
             if writers[0] == writers[1]:
                 differs = compare_same_writer(data[0], data[1], themed)
             else:
-                differs = compare_other_writer(data[0], data[1], themed, () if writers[0] else KNOWN)
-        except pdf_page.UNREADABLE as e:
-            differs = 'pdf', 'a PDF could not be read: %s: %s' % (type(e).__name__, e)
-        else:
-            why = why_changed(case, changed)
+                differs = compare_other_writer(data[0], data[1], themed, known)
+            why, of_lines = why_changed(case, changed), why_changed(LINES + case, changed)
             if differs and differs[0] == 'pdf' and why:
                 differs = 'changed pdf', '%s (%s)' % (why, differs[1])
+            elif differs and differs[0] == 'pdf' and of_lines and only_lines_moved(data[0], data[1], known):
+                differs = 'changed lines', '%s (%s)' % (of_lines, differs[1])
+        except pdf_page.UNREADABLE as e:
+            differs = 'pdf', 'a PDF could not be read: %s: %s' % (type(e).__name__, e)
         if not differs:
             continue
         found.append((differs[0], case, differs[1]))
-        if report and differs[0] in ('pdf', 'changed pdf'):
+        if report and differs[0] in ('pdf', 'changed pdf', 'changed lines'):
             os.makedirs(report, exist_ok=True)
             shutil.copyfile(old_pdfs[case], os.path.join(report, case + '.old.pdf'))
             shutil.copyfile(new_pdfs[case], os.path.join(report, case + '.new.pdf'))
@@ -826,6 +862,7 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
     changed_metrics = [x for x in found if x[0] == 'changed metric']
     changed_pictures = [x for x in found if x[0] == 'changed picture']
     changed_pdfs = [x for x in found if x[0] == 'changed pdf']
+    changed_lines = [x for x in found if x[0] == 'changed lines']
     if metric:
         lines.append('%d measurement(s) a script can read differ between %s and %s. These stop the work:'
                      % (len(metric), old_name, new_name))
@@ -855,6 +892,10 @@ def describe(found, old_name='the old engine', new_name='the new engine', printe
     if changed_pdfs:
         lines.append('%d printed PDF(s) differ, which were changed on purpose:' % len(changed_pdfs))
         lines += ['  %s: %s' % (case, text) for _, case, text in changed_pdfs]
+    if changed_lines:
+        lines.append('%d printed PDF(s) differ in where a line lies, and in nothing else, which was changed on purpose:'
+                     % len(changed_lines))
+        lines += ['  %s: %s' % (case, text) for _, case, text in changed_lines]
     if theme:
         lines.append('%d picture(s) differ only where the desktop\'s theme draws, which --other-theme allows.'
                      % len(theme))
@@ -1004,6 +1045,7 @@ def summary(title, lines):
 def finish(found, report, old_name, new_name, title='Drawing diff', printed=False, changed=()):
     lines = describe(found, old_name, new_name, printed)
     lines += not_needed([x[1] for x in found if x[0] in ('printed now', 'changed pdf')] +
+                        [LINES + x[1] for x in found if x[0] in ('printed now', 'changed lines')] +
                         [ON_SCREEN + x[1] for x in found if x[0] == 'changed picture'] +
                         # (the text of such a one begins with the measurement's name)
                         ['%s%s/%s' % (MEASURED, x[1], x[2].split()[0]) for x in found if x[0] == 'changed metric'],
