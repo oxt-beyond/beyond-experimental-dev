@@ -292,6 +292,8 @@ TEST_F(object_host, only_a_control_goes_to_a_layer)
 
 TEST_F(object_host, a_card_that_gets_another_id_says_so)
 {
+	// (no script is told of it)
+	OXTMessagesLocked t_locked;
 	OXTCard *t_card = m_stack -> getcards();
 	uint32_t t_from = t_card -> getid();
 	OXTExecContext ctxt(t_card, nil, nil);
