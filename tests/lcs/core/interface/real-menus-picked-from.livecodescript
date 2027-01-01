@@ -88,20 +88,69 @@ private command MakeMenu pName, pStyle, pRect, pText
    get WhatWasSaid()
 end MakeMenu
 
--- (the first of the keys only takes the list, whose line is hilited then)
+-- The text that the button had is told too, as after a click. (No line of a combo box is hilited at first, so the
+-- first key comes to the first line)
 on TestPickedWithTheReturnKey
-   local tStyle
+   local tStyle, tPicked
    set the defaultStack to "RealMenus"
    repeat for each item tStyle in "option,comboBox"
       MakeMenu "o", tStyle, "20,20,140,45", "one" & return & "two" & return & "three" & return & "four"
       set the menuHistory of button "o" to 1
       get WhatWasSaid()
       UseMouse Opened("130,32") & "wait 300; key Down; key Down; key Down; key Return; wait 50"
-      TestAssertIs tStyle, WhatWasSaid(), "mouseDown 1 o, menuPick three o, mouseUp 1 o"
-      TestAssertIs "it is the button's then", the label of button "o" && the menuHistory of button "o", "three 3"
+      if tStyle is "option" then put "four 4" into tPicked
+      else put "three 3" into tPicked
+      TestAssertIs tStyle, WhatWasSaid(), "mouseDown 1 o, menuPick" && word 1 of tPicked && "one o, mouseUp 1 o"
+      TestAssertIs "it is the button's then", the label of button "o" && the menuHistory of button "o", tPicked
       delete button "o"
    end repeat
 end TestPickedWithTheReturnKey
+
+-- A list that the mouse has opened has no keys at first. The first one goes on from the line that is hilited
+on TestTheFirstKeyAfterAClick
+   local tCase
+   set the defaultStack to "RealMenus"
+   repeat for each item tCase in "Up two,Down four"
+      MakeMenu "o", "option", "20,20,140,45", "one" & return & "two" & return & "three" & return & "four"
+      set the menuHistory of button "o" to 3
+      get WhatWasSaid()
+      UseMouse Opened("130,32") & "wait 300; key" && word 1 of tCase & "; key Return; wait 50"
+      TestAssertIs word 1 of tCase, the label of button "o", word 2 of tCase
+      delete button "o"
+   end repeat
+end TestTheFirstKeyAfterAClick
+
+-- The keys open a menu wherever the mouse is. With it outside of the windows they did not
+on TestOpenedWithTheMouseElsewhere
+   local tWhere, tName
+   set the defaultStack to "RealMenus"
+   MakeMenu "o", "option", "20,120,140,145", "one" & return & "two" & return & "three"
+   MakeMenu "File", "pulldown", "20,20,80,45", "New" & return & "Open"
+   MakeMenu "Edit", "pulldown", "80,20,140,45", "Undo" & return & "Cut" & return & "Copy"
+   repeat for each item tName in "o,File,Edit"
+      set the traversalOn of button tName to true
+   end repeat
+   repeat for each item tWhere in "in the window,outside"
+      if tWhere is "outside" then put "move 700 700; wait 50" into tName
+      else put Over("350,280") & "; wait 50" into tName
+      UseMouse tName
+
+      set the menuHistory of button "o" to 1
+      focus on button "o"
+      get WhatWasSaid()
+      UseMouse "key space; wait 80; key Down; key Return; wait 50"
+      TestAssertIs tWhere & ", an option menu", WhatWasSaid(), "menuPick two one o, mouseUp 1 o"
+
+      -- (the last item is picked, which is the one that the key goes up to from the first and from none)
+      focus on button "File"
+      UseMouse "key Down; wait 80; key Up; key Return; wait 50"
+      TestAssertIs tWhere & ", a pulldown menu", WhatWasSaid(), "menuPick Open File, mouseUp 1 File"
+
+      focus on button "File"
+      UseMouse "key Down; wait 80; key Right; wait 80; key Up; key Return; wait 50"
+      TestAssertIs tWhere & ", the menu beside it", WhatWasSaid(), "mouseDown 1 Edit, menuPick Copy Edit, mouseUp 1 Edit"
+   end repeat
+end TestOpenedWithTheMouseElsewhere
 
 on TestClickAfterAnotherMenu
    set the defaultStack to "RealMenus"

@@ -624,7 +624,9 @@ Boolean OXTButton::kdown(OXTStringRef p_string, KeySym key)
 			return True;
 
 		OXTButton *bptr;
-		OXTAutoStringRef t_pick;
+		OXTAutoStringRef t_pick, t_orig;
+		// (What a click on a line tells too: the text that it had)
+		t_orig = getlabeltext();
 		switch (key)
 		{
 		case XK_Escape:
@@ -696,13 +698,21 @@ Boolean OXTButton::kdown(OXTStringRef p_string, KeySym key)
 			}
 			break;
 		case XK_Down:
-			if (menu->kdown(p_string, key) || !showsmenu())
-				return True;
-			return menu->kfocusnext(False);
 		case XK_Up:
+		{
 			if (menu->kdown(p_string, key) || !showsmenu())
 				return True;
-			return menu->kfocusprev(False);
+			// OXT-Beyond: the list of an option menu that the mouse opened has no keys yet, and the first
+			//   one only gave it these. Where a line of it is hilited, the key goes on from that one.
+			OXTAutoArray<uint32_t> t_lines;
+			if (menumode == WM_OPTION && OXTNameIsEmpty(menuname)
+			        && menu->getcontrols() != NULL && menu->getcontrols()->gettype() == CT_FIELD)
+				static_cast<OXTField *>(menu->getcontrols())->hilitedlines(t_lines);
+			Boolean t_takes_keys = key == XK_Down ? menu->kfocusnext(False) : menu->kfocusprev(False);
+			if (t_takes_keys && t_lines.Size() != 0 && showsmenu())
+				menu->kdown(p_string, key);
+			return t_takes_keys;
+		}
 		case XK_WheelDown:
 		case XK_WheelUp:
 		case XK_WheelLeft:
@@ -734,7 +744,7 @@ Boolean OXTButton::kdown(OXTStringRef p_string, KeySym key)
                     flags |= F_LABEL;
 					if (entry != NULL)
 						entry->settext(0, *t_pick, False);
-					Exec_stat es = handlemenupick(*t_pick, nil);
+					Exec_stat es = handlemenupick(*t_pick, *t_orig);
 					if (es == ES_NOT_HANDLED || es == ES_PASS)
 						message_with_args(OXTM_mouse_up, menubutton);
 					// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
@@ -2888,7 +2898,10 @@ bool OXTSystemPick(OXTStringRef p_options, bool p_use_checkmark, uint32_t p_init
 
 void OXTButton::openmenu(Boolean grab)
 {
-	if (!opened || OXTInputGetMouseStack() == nil)
+	// OXT-Beyond: a popup menu opens where the mouse is, and the others at the button. With the mouse
+	//   outside the windows no key opened these (inherited from LiveCode).
+	OXTStack *t_stack = menumode == WM_POPUP ? OXTInputGetMouseStack() : getstack();
+	if (!opened || t_stack == nil)
 		return;
 #ifdef _MOBILE
 	if (menumode == WM_OPTION)
@@ -2935,11 +2948,10 @@ void OXTButton::openmenu(Boolean grab)
 		return;
 	}
 #endif
-	OXTStack *cascade_sptr = menumode == WM_CASCADE ? getstack() : OXTInputGetMouseStack();
 	if (flags & F_TRAVERSAL_ON && !(state & CS_KFOCUSED)
-	        && cascade_sptr->getmode() < WM_PULLDOWN)
+	        && t_stack->getmode() < WM_PULLDOWN)
 	{
-		OXTControlGetHost()->SetKeyFocus(OXTInputGetMouseStack(), this);
+		OXTControlGetHost()->SetKeyFocus(t_stack, this);
 
 		// (A handler of what that sends may have closed or deleted the button.
 		// When the stack has been closed and opened again, the mouse is in none,
