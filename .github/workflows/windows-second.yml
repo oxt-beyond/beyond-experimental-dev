@@ -1,6 +1,6 @@
 # For this branch only, not for main: the state of the second joint pull
 # request compiled for Windows with 64 and 32 bits, and its checks beside each
-# other, before it opens: 32 bits once more, with the repair of externalv0.cpp (4).
+# other, before it opens: all parts that are there, with the repairs (5).
 name: Windows, the second joint state, early
 
 on:
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86]
+        arch: [x86_64, x86]
     runs-on: windows-2022
     timeout-minutes: 180
     defaults:
@@ -184,8 +184,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86]
-        what: [Engine tests, Windows and keys, The rest]
+        arch: [x86_64, x86]
+        what: [Engine tests, Windows and keys, Depth, The rest]
         exclude:
           - {arch: x86, what: The rest}
     runs-on: windows-2022
@@ -231,6 +231,12 @@ jobs:
       - name: Engine tests
         if: ${{ matrix.what == 'Engine tests' }}
         run: python tools/ci/run_engine_tests.py --bin "win-$env:ARCH-bin" --arch $env:ARCH --jobs 4 --with-windows 'core/(network/|interface/stack-windows|engine/other-languages)' --log logs\engine-tests.log
+      - name: Depth
+        if: ${{ matrix.what == 'Depth' }}
+        run: |
+          python tools/ci/hidden-desktop/recursion_table.py "new=$env:new"
+          python tools/ci/hidden-desktop/depth_all.py "new=$env:new" | Tee-Object -FilePath logs\depth.txt
+          if (Select-String -LiteralPath logs\depth.txt -Pattern 'ended early' -Quiet) { throw 'an engine ended' }
       - name: The rest
         if: ${{ matrix.what == 'The rest' }}
         run: |
