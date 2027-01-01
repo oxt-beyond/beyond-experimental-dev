@@ -1806,7 +1806,7 @@ static void OXTTileCacheRenderSceneryTiles(OXTTileCacheRef self)
 	// sort the original render list by increasing to layer.
 	if (self -> valid)
 	{
-		memcpy(t_sorted_render_list, t_render_list, sizeof(uint16_t) * t_render_list_length);
+		OXTMemoryCopy(t_sorted_render_list, t_render_list, sizeof(uint16_t) * t_render_list_length);
 		stdc_qsort(t_sorted_render_list, t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByDecreasingFrom, self);
 		stdc_qsort(t_render_list, t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByIncreasingTo, self);
 	}

@@ -18,10 +18,10 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
 What a number gives where the engine keeps an integer that it does not fit
-in: a place in a text, a count, the bytes of binaryEncode. The cast that
-made it was left open by C++, and the processor's answer came of it. An
-Intel processor gives the smallest integer, the others the nearest one, and
-scripts got either, so both stay (OXTRealToInteger in
+in: a place in a text, a count, the bytes of binaryEncode or of a file. The
+cast that made it was left open by C++, and the processor's answer came of
+it. An Intel processor gives the smallest integer, the others the nearest
+one, and scripts got either, so both stay (OXTRealToInteger in
 libfoundation/include/foundation.h). The results here are those of
 0.2.10.
 */
@@ -82,21 +82,120 @@ on TestCounts
    TestAssertIs "a loop past the end of the integers", tCount, 5
 end TestCounts
 
-on TestBytesOfTooGreatNumbers
-   -- (The last bits of what fits in 32 of them, or 64 for an integer without a sign)
-   TestAssertIs "S, less than none", _Hex(binaryEncode("m", -1)), "ffff"
-   TestAssertIs "S, one more than there are", _Hex(binaryEncode("m", 65537)), "0001"
-   TestAssertIs "n, less than none", _Hex(binaryEncode("n", -1)), "ffff"
-   TestAssertIs "n, one more than there are", _Hex(binaryEncode("n", 65537)), "0001"
-   TestAssertIs "S in this machine's order", binaryEncode("S", -1), numToByte(255) & numToByte(255)
-   TestAssertIs "C, less than none", _Hex(binaryEncode("C", -1)), "ff"
-   TestAssertIs "C, more than there are", _Hex(binaryEncode("C", 300)), "2c"
-   TestAssertIs "c, more than there are", _Hex(binaryEncode("c", 200)), "c8"
+-- Which of the results in a line of the next two tests is this system's:
+-- the first for an Intel processor, the third for an ARM one of a Mac or a
+-- new phone, and the second for the others. (A small integer without a sign
+-- is made of a larger one, which has a sign on all but these.)
+private function _System
+   if _Intel() then
+      return 1
+   else if the processor is "arm64" and the platform is not "Linux" then
+      return 3
+   else
+      return 2
+   end if
+end _System
 
-   _TestIt "N, more than there are", _Hex(binaryEncode("N", 3000000000)), "80000000", "7fffffff"
-   _TestIt "M, less than none", _Hex(binaryEncode("M", -1)), "ffffffff", "00000000"
-   _TestIt "M, more than there are", _Hex(binaryEncode("M", 4294967297)), "00000001", "ffffffff"
+on TestBytesOfTooGreatNumbers
+   local tLine, tResults
+   put "c,200: c8,c8,c8" & return & \
+         "C,300: 2c,2c,2c" & return & \
+         "C,-1: ff,ff,ff" & return & \
+         "C,3000000000: 00,ff,ff" & return & \
+         "n,-1: ffff,ffff,ffff" & return & \
+         "n,70000: 1170,1170,1170" & return & \
+         "n,3000000000: 0000,ffff,ffff" & return & \
+         "m,-1: ffff,0000,ffff" & return & \
+         "m,70000: 1170,1170,1170" & return & \
+         "m,3000000000: 0000,5e00,ffff" & return & \
+         "N,3000000000: 80000000,7fffffff,7fffffff" & return & \
+         "N,-3000000000: 80000000,80000000,80000000" & return & \
+         "M,-1: ffffffff,00000000,00000000" & return & \
+         "M,3000000000: b2d05e00,b2d05e00,b2d05e00" & return & \
+         "M,10000000000: 540be400,ffffffff,ffffffff" & return & \
+         "M,1e300: 00000000,ffffffff,ffffffff" into tResults
+   set the caseSensitive to true
+   repeat for each line tLine in tResults
+      set the itemDelimiter to ":"
+      TestAssertIs item 1 of tLine, _Hex(_Encoded(item 1 of tLine)), _ThisSystemsOne(word 2 of tLine)
+   end repeat
+
+   -- (These two are in the machine's own order)
+   TestAssertIs "s", binaryEncode("s", 513), _InThisOrder(numToByte(2) & numToByte(1))
+   TestAssertIs "S", binaryEncode("S", 513), _InThisOrder(numToByte(2) & numToByte(1))
+   TestAssertIs "S,-1", _Hex(binaryEncode("S", -1)), _ThisSystemsOne("ffff,0000,ffff")
 end TestBytesOfTooGreatNumbers
+
+private function _Encoded pTypeAndNumber
+   return binaryEncode(item 1 of pTypeAndNumber, item 2 of pTypeAndNumber)
+end _Encoded
+
+private function _ThisSystemsOne pResults
+   return item _System() of pResults
+end _ThisSystemsOne
+
+-- (Every processor that the engine runs on has the last byte first)
+private function _InThisOrder pBytes
+   return byte 2 of pBytes & byte 1 of pBytes
+end _InThisOrder
+
+on TestTooGreatNumbersInAFile
+   local tFolder, tFile, tLine, tResults, tType, tNumber, tShould
+   put TestMakeFolder() into tFolder
+   put tFolder & "/numbers" into tFile
+   put "int1 200 c8,c8,c8" & return & \
+         "int1 70000 70,70,70" & return & \
+         "uint1 300 2c,2c,2c" & return & \
+         "uint1 70000 70,70,70" & return & \
+         "uint1 -1 ff,00,ff" & return & \
+         "int2 40000 9c40,9c40,9c40" & return & \
+         "int2 3000000000 0000,ffff,ffff" & return & \
+         "uint2 70000 1170,1170,1170" & return & \
+         "uint2 -1 ffff,0000,ffff" & return & \
+         "uint2 3000000000 0000,5e00,ffff" & return & \
+         "int4 3000000000 80000000,7fffffff,7fffffff" & return & \
+         "uint4 -1 ffffffff,00000000,00000000" & return & \
+         "uint4 10000000000 540be400,ffffffff,ffffffff" into tResults
+   repeat for each line tLine in tResults
+      put word 1 of tLine into tType
+      put word 2 of tLine into tNumber
+      put _ThisSystemsOne(word 3 of tLine) into tShould
+      if the platform is "Linux" and the processor is "x86" then
+         -- (32-bit Linux uses a part of the processor that knows integers of
+         -- two bytes, too, and gives the smallest of them)
+         if tType is "int2" then
+            put "8000" into tShould
+         else if tType is among the items of "int1,uint1" and tNumber is 70000 then
+            put "00" into tShould
+         end if
+      end if
+
+      open file tFile for binary write
+      switch tType
+         case "int1"
+            write tNumber to file tFile as int1
+            break
+         case "uint1"
+            write tNumber to file tFile as uint1
+            break
+         case "int2"
+            write tNumber to file tFile as int2
+            break
+         case "uint2"
+            write tNumber to file tFile as uint2
+            break
+         case "int4"
+            write tNumber to file tFile as int4
+            break
+         case "uint4"
+            write tNumber to file tFile as uint4
+            break
+      end switch
+      close file tFile
+      TestAssertIs tType & "," & tNumber, _Hex(url ("binfile:" & tFile)), tShould
+   end repeat
+   TestRemoveFolder tFolder
+end TestTooGreatNumbersInAFile
 
 on TestLongHexNumbers
    -- (Only the last 8 digits count, as a number with a sign)

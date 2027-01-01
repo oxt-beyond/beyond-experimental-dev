@@ -1059,6 +1059,7 @@ lcs: core/network/network: TestPeerAddressIsEmptyOnMobile # 9.6.3's engine stops
 ? lcs: core/network/socket-of-deleted-object: TestSeveral  # 9.6.3's engine can stop the app when one delete names an object twice; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/socket-reopen: TestListenInPlaceOfOneThatHasEnded # 9.6.3's engine can lose its socket thread's wake-up, and a connection to a listener in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/socket-reopen: TestOpenInPlaceOfOneThatHasEnded # 9.6.3's engine tells a new socket what was yet to be said of the one that had its descriptor before (fixed in OXT-Beyond's, #837)
+? lcs: core/network/socket: TestAcceptOnAnyPort  # 9.6.3's engine can lose its socket thread's wake-up (as TestMessagesComeDuringAWait), and the message of a new connection then comes only when the script's wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/socket: TestMessagesComeDuringAWait  # 9.6.3's engine can lose its socket thread's wake-up, and a socket's message then comes only when the script's wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 lcs: core/network/socket: TestOpenABadName  # 9.6.3's engine stops the app: open socket to a name with no host (fixed in OXT-Beyond's, #583)
 ? lcs: core/network/socket: TestOpenAnUnknownHost  # 9.6.3 gives whatever was in memory as the hostAddress of a socket that is not connected yet; fixed in OXT-Beyond's engine (January 2027)

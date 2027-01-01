@@ -382,7 +382,7 @@ There is no list of reports to pass over: each one is repaired. What to do with 
 
 | Report | What to do |
 | --- | --- |
-| *N* is outside the range of representable values of type *T* | A number with a fraction is made an integer that it does not fit in. `OXTRealToInteger<T>` (`libfoundation/include/foundation.h`) gives what such a cast always gave on the processor it runs on, but says so in C++, so no compiler can make something else of it. |
+| *N* is outside the range of representable values of type *T* | A number with a fraction is made an integer that it does not fit in. `OXTRealToInteger<T>` (`libfoundation/include/foundation.h`) gives what such a cast always gave on each system (they differ), but says so in C++, so no compiler can make something else of it. |
 | signed integer overflow, left shift of a negative value | Count in an unsigned type, or in a wider one, and cast back; or multiply. |
 | null pointer passed as an argument that is declared to never be null | Mostly no bytes at all are copied, from nowhere. `OXTMemoryCopy`, `OXTMemoryMove`, `OXTMemoryClear` and `OXTMemoryEqual` may be given this, `memcpy` and its like may not. |
 | load of value *N*, which is not a valid value for type *enum* | The type holds numbers that it has no name for. Give the enum the integer type that it is kept in (`enum Name : int`), if it must be so. |

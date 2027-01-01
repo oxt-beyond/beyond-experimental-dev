@@ -16107,13 +16107,35 @@ private function __publicScriptHandlers pObject
    return tHandlers
 end __publicScriptHandlers
 
+-- OXT-Beyond: the name that the handler which pName calls is written with. A
+-- script can give its handlers other names (alias "rev*" for "oxt*"), which
+-- pHandlers, the effective revAvailableHandlers of pObject, does not have
+private function __HandlerNamed pObject, pName, pHandlers
+   if pHandlers contains (space & pName & space) or \
+         pName is among the lines of the commandNames then
+      return pName
+   end if
+   local tDescriptions, tCount
+   put the effective revScriptDescription of pObject into tDescriptions
+   repeat with tCount = 1 to the number of elements of tDescriptions
+      get tDescriptions[tCount]["description"]["aliases"][pName]
+      if it is not empty then
+         return it
+      end if
+   end repeat
+   return pName
+end __HandlerNamed
+
 private command __TryToAutocompleteScript pObject, pScript, @rNewScript
    if pObject is empty then
       return empty
    end if
    
-   local tHandlerList
-   if the environment is "development" then
+   local tHandlerList, tDevelopment
+   -- OXT-Beyond: it is "development command line" in the IDE's tests, which
+   -- took the other branch
+   put word 1 of the environment is "development" into tDevelopment
+   if tDevelopment then
       put the effective revAvailableHandlers of pObject into tHandlerList
    else
       -- implementation for testing purposes
@@ -16133,6 +16155,8 @@ private command __TryToAutocompleteScript pObject, pScript, @rNewScript
       else
          put token 2 of pScript into tTargetHandler
       end if
+   else if tDevelopment then
+      put __HandlerNamed(pObject, tTargetHandler, tHandlerList) into tTargetHandler
    end if
    
    local tDoScript, tFound

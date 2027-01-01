@@ -414,6 +414,13 @@ __OXTEngineDescribeScriptOfScriptObject_HandlerCallback(void *p_context,
 
 
 
+// OXT-Beyond: the other name of a handler (OXTHandlerlist::addothernames), and the one it is
+// written with
+static bool __OXTEngineDescribeScriptOfScriptObject_OtherNameCallback(void *p_context, OXTNameRef p_other, OXTHandler *p_handler)
+{
+	return OXTArrayStoreValue((OXTArrayRef)p_context, false, p_other, OXTNameGetString(p_handler->getname()));
+}
+
 extern "C" OXT_DLLEXPORT_DEF OXTArrayRef OXTEngineExecDescribeScriptOfScriptObject(OXTScriptObjectRef p_object, bool p_include_all)
 {
     // This does not require script access.
@@ -500,6 +507,22 @@ extern "C" OXT_DLLEXPORT_DEF OXTArrayRef OXTEngineExecDescribeScriptOfScriptObje
                                false,
                                OXTNAME("handlers"),
                                *t_handlers))
+        {
+            return nil;
+        }
+
+        // OXT-Beyond: and the other names that the handlers have, if there are any
+        OXTAutoArrayRef t_aliases;
+        if (!OXTArrayCreateMutable(&t_aliases) ||
+            (t_hlist != nil &&
+             !t_hlist->listothernames(__OXTEngineDescribeScriptOfScriptObject_OtherNameCallback,
+                                      *t_aliases)) ||
+            (OXTArrayGetCount(*t_aliases) != 0 &&
+             (!t_aliases.MakeImmutable() ||
+              !OXTArrayStoreValue(*t_description,
+                                 false,
+                                 OXTNAME("aliases"),
+                                 *t_aliases))))
         {
             return nil;
         }
