@@ -1,6 +1,5 @@
-# For this branch only, not for main: what "Engine tests mac-x86_64" of Build
-# (macOS) does, at once and side by side, with an engine that a run has
-# uploaded already.
+# For this branch only, not for main: which colors a Mac has for its controls,
+# in a program that has no app and in one that has.
 name: Mac engine, early
 
 on:
@@ -10,54 +9,50 @@ on:
 
 permissions:
   contents: read
-  actions: read
-
-env:
-  RUN: '53090055407'
-  ENGINE: _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
-  GH_TOKEN: ${{ github.token }}
 
 jobs:
-  check:
-    name: ${{ matrix.what }}
+  colors:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - what: Keys and mouse, clipboard, print
-            run: |
-              s=0
-              python3 tools/ci/input_check.py --engine "$ENGINE" || s=1
-              python3 tools/ci/mac_exchange_check.py --engine "$ENGINE" || s=1
-              python3 tools/ci/mac_print_check.py --engine "$ENGINE" --out print-check || s=1
-              exit $s
-          - what: Engine tests
-            run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --log engine-tests.log
-          - what: Drawing and old externals
-            run: |
-              s=0
-              gh release download v0.2.10-experimental.4 --repo "$GITHUB_REPOSITORY" --pattern '*-mac-universal-binaries.tar.xz' --dir "$RUNNER_TEMP/base"
-              tar -xJf "$RUNNER_TEMP"/base/*.tar.xz -C "$RUNNER_TEMP/base"
-              python3 tools/ci/drawing_diff.py check --old "$RUNNER_TEMP/base/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community" --new "$ENGINE" --out drawing-diff --changed tools/ci/drawing-changed-macos.txt || s=1
-              python3 tools/ci/old_externals_check.py --bin _build/mac/Release --out old-externals || s=1
-              python3 tools/ci/binary_compare.py --before "$RUNNER_TEMP/base/Release" --after _build/mac/Release --processor x86_64 --title "Exported names" --removed tools/ci/removed-exports.txt --fail-on-missing || s=1
-              exit $s
-    runs-on: macos-15-intel
-    timeout-minutes: 110
+        runner: [macos-15, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: The engine
+      - name: The colors
         run: |
-          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-mac-x86_64-bin --dir "$RUNNER_TEMP/ci-build"
-          mkdir -p _build/mac
-          tar -C _build/mac -xJf "$RUNNER_TEMP/ci-build/OXT-Beyond-mac-x86_64-bin.tar.xz"
-      - name: A desktop that stays as it is
-        run: |
-          defaults write com.apple.dock autohide -bool true
-          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
-          killall Dock WindowManager || true
-          sleep 5
-      - name: ${{ matrix.what }}
-        run: ${{ matrix.run }}
+          cat > colors.mm <<'END'
+          #import <Cocoa/Cocoa.h>
+          static void say(const char *p_when, const char *p_name, NSColor *p_color, NSAppearance *p_appearance)
+          {
+            __block NSColor *t_resolved = nil;
+            [p_appearance performAsCurrentDrawingAppearance: ^{ t_resolved = [[p_color colorUsingColorSpaceName: NSCalibratedRGBColorSpace] retain]; }];
+            printf("%-22s %-32s %s %ld %ld %ld\n", p_when, p_name, t_resolved == nil ? "NIL" : "   ", (long)([t_resolved redComponent] * 65535), (long)([t_resolved greenComponent] * 65535), (long)([t_resolved blueComponent] * 65535));
+          }
+          static void all(const char *p_when, NSAppearance *p_appearance)
+          {
+            say(p_when, "textBackgroundColor", [NSColor textBackgroundColor], p_appearance);
+            say(p_when, "textColor", [NSColor textColor], p_appearance);
+            say(p_when, "controlHighlightColor", [NSColor controlHighlightColor], p_appearance);
+            say(p_when, "controlLightHighlightColor", [NSColor controlLightHighlightColor], p_appearance);
+            say(p_when, "controlColor", [NSColor controlColor], p_appearance);
+            say(p_when, "controlShadowColor", [NSColor controlShadowColor], p_appearance);
+            say(p_when, "windowBackgroundColor", [NSColor windowBackgroundColor], p_appearance);
+            say(p_when, "selectedTextBackgroundColor", [NSColor selectedTextBackgroundColor], p_appearance);
+            say(p_when, "selectedControlColor", [NSColor selectedControlColor], p_appearance);
+            say(p_when, "controlTextColor", [NSColor controlTextColor], p_appearance);
+          }
+          int main()
+          {
+            NSAutoreleasePool *t_pool = [[NSAutoreleasePool alloc] init];
+            printf("macOS %s\n", [[[NSProcessInfo processInfo] operatingSystemVersionString] UTF8String]);
+            all("no app, as it is", [NSApp effectiveAppearance]);
+            all("no app, light", [NSAppearance appearanceNamed: NSAppearanceNameAqua]);
+            [NSApplication sharedApplication];
+            all("an app", [NSApp effectiveAppearance]);
+            [t_pool release];
+            return 0;
+          }
+          END
+          clang++ -w -mmacosx-version-min=11.0 -framework Cocoa -o colors colors.mm
+          ./colors
