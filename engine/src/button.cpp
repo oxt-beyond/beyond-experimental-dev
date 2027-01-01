@@ -460,7 +460,7 @@ void OXTButton::close()
 	{
 		if (icons != NULL && icons->curicon != NULL)
 		{
-			icons->curicon->closeshown(false);
+			icons->curicon->closeicon();
 			icons->curicon = NULL;
 		}
 		
@@ -3335,7 +3335,7 @@ void OXTButton::reseticon()
 	{
 		if (icons->curicon != NULL)
 		{
-			icons->curicon->closeshown(false);
+			icons->curicon->closeicon();
 			icons->curicon = NULL;
 		}
 		// MW-2009-02-02: [[ Improved image search ]]
