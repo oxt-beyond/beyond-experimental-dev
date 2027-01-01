@@ -11,5 +11,5 @@
 - A card that is copied or cut, and the `formattedRect` of a card: a group that was ungrouped on another card before the stack was saved no longer ends the engine (oxt-beyond/beyond-experimental-dev#0)
 - A snapshot of a template object, such as `export snapshot from the templateField to x as PNG`, works while the defaultStack is closed, too. It ended the engine (oxt-beyond/beyond-experimental-dev#0)
 - `binaryEncode` with a count that is larger than any data can be gives error 1. It ended the engine (oxt-beyond/beyond-experimental-dev#0)
-- To set a property of a part of a field that is counted from the end of a line or an item that is not there, such as `set the textStyle of item -1 of line 9 of field 1 to "bold"`, changes nothing. It ended the engine (oxt-beyond/beyond-experimental-dev#0)
+- To set a property of a part of a field that is counted from the end of a line or an item that is not there, such as `set the textStyle of item -1 of line 9 of field 1 to "bold"`, changes nothing. It ended the engine, as `byte -1 of line 9` did with a text that has an emoji (oxt-beyond/beyond-experimental-dev#0)
 - Tests: what odd scripts, references to objects, damaged HyperCard stacks, RTF, HTML and events from the window give is held by more tests (oxt-beyond/beyond-experimental-dev#0)

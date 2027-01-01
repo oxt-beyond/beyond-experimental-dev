@@ -28,6 +28,13 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// How many of p_length elements are in a range, which can go beyond the last of them, or begin
+// behind it
+static uinteger_t count_in_range(OXTRange p_range, uinteger_t p_length)
+{
+    return p_range . offset >= p_length ? 0 : OXTMin(p_range . length, p_length - p_range . offset);
+}
+
 uinteger_t OXTChunkCountByteChunkCallback(void *context, OXTRange *p_range)
 {
     uinteger_t t_length;
@@ -36,10 +43,7 @@ uinteger_t OXTChunkCountByteChunkCallback(void *context, OXTRange *p_range)
     if (p_range == nil)
         return t_length;
 
-    OXTRange t_range;
-    t_range = *p_range;
-    
-    return t_range . offset + t_range . length > t_length ? t_length - t_range . offset : t_range . length;
+    return count_in_range(*p_range, t_length);
 }
 
 uinteger_t OXTChunkCountCodeunitChunkCallback(void *context, OXTRange *p_range)
@@ -50,10 +54,7 @@ uinteger_t OXTChunkCountCodeunitChunkCallback(void *context, OXTRange *p_range)
     if (p_range == nil)
         return t_length;
     
-    OXTRange t_range;
-    t_range = *p_range;
-    
-    return t_range . offset + t_range . length > t_length ? t_length - t_range . offset : t_range . length;
+    return count_in_range(*p_range, t_length);
 }
 
 uinteger_t OXTChunkCountGraphemeChunkCallback(void *context, OXTRange *p_range)
@@ -77,10 +78,7 @@ uinteger_t OXTChunkCountElementChunkCallback(void *context, OXTRange *p_range)
     if (p_range == nil)
         return t_length;
     
-    OXTRange t_range;
-    t_range = *p_range;
-    
-    return t_range . offset + t_range . length > t_length ? t_length - t_range . offset : t_range . length;
+    return count_in_range(*p_range, t_length);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

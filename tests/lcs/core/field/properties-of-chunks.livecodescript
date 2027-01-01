@@ -221,3 +221,17 @@ on TestPartsOfWhatIsNotThere
    put "x" after field "field"
    TestAssertIs "the field goes on", the text of field "field", tText & "x"
 end TestPartsOfWhatIsNotThere
+
+-- (The emoji is one byte and two code units, so that the bytes end before the place where the line
+-- is added. The last byte was looked for far behind the end of the text, and the engine ended)
+on TestBytesOfALineThatIsNotThere
+   local tText
+   __Make
+   put "a" & numToCodepoint(128512) & "b" & return & "end" into tText
+   set the text of field "field" to tText
+   set the textStyle of byte -1 of line 9 of field "field" to "bold"
+   TestAssertIs "the text is as it was", line 1 to 2 of field "field", tText
+   TestAssertIs "nothing of it is bold", the textStyle of line 1 to 2 of field "field", empty
+   put "x" after line 2 of field "field"
+   TestAssertIs "the field goes on", line 1 to 2 of field "field", tText & "x"
+end TestBytesOfALineThatIsNotThere
