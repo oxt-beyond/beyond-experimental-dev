@@ -515,6 +515,17 @@ NEWER_CALLS_SINCE_FILES_FROM_PAGES = {
         'the browser control\'s page is no longer told to play plugins, as the browser widget\'s',
 }
 
+# compare: a script's JavaScript for a page, of a browser control and of the
+# browser widget
+TABS_IN_JAVASCRIPT = {
+    'code com/runrev/android/nativecontrol/BrowserControl.escapeJSString:(Ljava/lang/String;)Ljava/lang/String;':
+        'a tab, a backspace and a form feed are given to the page as they are. Each was a return, which is an error in '
+        'a text, and which ends a comment that begins with // and a statement such as return; between other words '
+        'the two are the same to JavaScript',
+    'code com/runrev/android/libraries/LibBrowserWebView.escapeJSString:(Ljava/lang/String;)Ljava/lang/String;':
+        'the same, for the browser widget',
+}
+
 # build: the calls that Android has called outdated and that stay, as javac
 # names them, each with the reason, by the source they are in (below
 # OUTDATED_IN, or with a / before it below JAVA_ROOT). A class that is
@@ -631,6 +642,7 @@ EXPECTED = {
     'c10841215d429fdc084025805c1abfcaef2e2f8086da4af9cf5935f36159dbc0': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -740,6 +752,7 @@ EXPECTED = {
     'e28f35a674222e798ed824ab2a22b0c6370dc37e86573a34565af0dbd6050360': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -770,6 +783,7 @@ EXPECTED = {
     '328a531ae3d1f5845fbaa4174760187f2e7435855a5481541f9f8927880e414d': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -803,6 +817,7 @@ EXPECTED = {
     '21d7e424af1d19470144f84382ba0ec0a2792e49ee513997dfd3f1c1cb306abe': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -829,6 +844,7 @@ EXPECTED = {
     '763a89804b090c24e4916f3fb753e36c2b49e2fa1971d47f01a9e233f0f81e54': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -856,6 +872,7 @@ EXPECTED = {
     '056eb6c6847ff6116fed65eaeff974fa4fc4f19ad33d717a8b400d6f2e7a6406': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -877,6 +894,7 @@ EXPECTED = {
     'c421ea2e7a5db5c730b5132d78a799841820c20c9fab669736689da6369ed908': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
@@ -898,6 +916,7 @@ EXPECTED = {
     '6a176d843e1014a023ccb2f44dde7d11b574be4589c713b0a2711c6b97678144': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
         'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V': 'it has a FrameLayout, as m_view_layout',
