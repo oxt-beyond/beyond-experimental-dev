@@ -70,7 +70,9 @@ bool OXTSSLVerifyCertificate(SSL *ssl, OXTStringRef p_host_name, OXTStringRef &r
                 t_success = t_cert != NULL;
             }
             
-            uindex_t t_cert_size;
+            // OXT-Beyond: (an int, as i2d_X509 gives it: a certificate that it can't write is -1)
+            int t_cert_size;
+            t_cert_size = 0;
             byte_t *t_cert_data;
             t_cert_data = NULL;
             if (t_success)
@@ -90,9 +92,21 @@ bool OXTSSLVerifyCertificate(SSL *ssl, OXTStringRef p_host_name, OXTStringRef &r
 
     if (t_success)
     {
-        OXTAndroidEngineCall("verifyCertificateChainIsTrusted", "b@@", &t_success, *t_cert_array, p_host_name);
-        if (!t_success)
+        // OXT-Beyond: no, unless Java says yes: a call that can't be made leaves the answer as it is
+        bool t_trusted;
+        t_trusted = false;
+        OXTAndroidEngineCall("verifyCertificateChainIsTrusted", "b@@", &t_trusted, *t_cert_array, p_host_name);
+        if (!t_trusted)
             OXTAndroidEngineCall("getLastCertificateVerificationError", "x", &r_error);
+        t_success = t_trusted;
+    }
+    
+    // OXT-Beyond: where Java has no words for it, as for a certificate of other hosts, the error
+    // is the one of the other systems (post_connection_check). It was empty
+    if (!t_success && (r_error == nil || OXTStringIsEmpty(r_error)))
+    {
+        OXTValueRelease(r_error);
+        OXTMust(OXTStringCreateWithCString(X509_verify_cert_error_string(X509_V_ERR_APPLICATION_VERIFICATION), r_error));
     }
     
     return t_success;

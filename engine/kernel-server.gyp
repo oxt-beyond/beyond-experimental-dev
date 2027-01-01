@@ -21,6 +21,7 @@
 			'<@(engine_security_source_files)',
 			# These call OpenSSL, which the server engine has in it. The other kinds
 			# load what the engine needs of it, and have no more
+			'test/test_android_certificates.cpp',
 			'test/test_system_certificates.cpp',
 		],
 		'module_test_include_dirs':
