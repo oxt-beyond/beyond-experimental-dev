@@ -29,8 +29,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "attachedmenu.h"
 #include "button.h"
 #include "card.h"
+#include "clipboard.h"
 #include "controldrag.h"
 #include "dispatch.h"
+#include "dragdrop.h"
 #include "globals.h"
 #include "inputstate.h"
 #include "interface-settings.h"
@@ -67,14 +69,16 @@ private:
 	// else. The object has it as its menu then until the next key, or the mouse does something
 	bool IsOpen(void);
 	void IsOver(OXTObject *p_object);
+	OXTStack *GetStackOfMouse(void);
 };
 
 // There can be one at a time
 static OXTAttachedMenuStack s_menu;
 
 // Gives the mouse's place as one in the stack. The engine has it as one in the stack that the mouse
-// is in. While the pointer is grabbed that is the object's, wherever the mouse is. Nobody can grab
-// it in a browser: there it can be the menu itself
+// is in. While the pointer is grabbed that is the object's, wherever the mouse is. In a browser and
+// on a phone nobody can grab it, and on a Mac that ends as the button goes up: there it can be the
+// menu itself
 static void OXTAttachedMenuLocate(OXTObject *p_object, OXTStack *p_stack, int2& x_x, int2& x_y)
 {
 	OXTStack *t_from;
@@ -110,6 +114,13 @@ void OXTAttachedMenuStack::IsOver(OXTObject *p_object)
 	// (When the mouse is down the object is not told that it goes up: MouseUp() sees to that)
 	if (!m_stack.IsValid() || OXTInputGetButtons() == 0)
 		p_object->closemenu(False, True);
+}
+
+// Gives the stack that the mouse is in, if no object has a menu any more: what the mouse does is for
+// that one then
+OXTStack *OXTAttachedMenuStack::GetStackOfMouse(void)
+{
+	return OXTdispatcher->getmenu() == nil ? OXTInputGetMouseStack() : nil;
 }
 
 Boolean OXTAttachedMenuStack::Open(OXTObject *p_object, OXTStack *p_stack)
@@ -194,7 +205,9 @@ Boolean OXTAttachedMenuStack::MouseMove(OXTObject *p_object, int2 p_x, int2 p_y)
 	if (!IsOpen())
 	{
 		IsOver(p_object);
-		return False;
+		OXTStack *t_stack;
+		t_stack = GetStackOfMouse();
+		return t_stack != nil ? t_stack->mfocus(p_x, p_y) : False;
 	}
 
 	int2 tx = p_x;
@@ -206,12 +219,32 @@ Boolean OXTAttachedMenuStack::MouseMove(OXTObject *p_object, int2 p_x, int2 p_y)
 
 Boolean OXTAttachedMenuStack::MouseDown(OXTObject *p_object, uint2 p_which)
 {
-	// (A menu that its own script has closed or deleted is closed by the next click)
+	// (A script has closed or deleted the menu, and the mouse has not moved since)
 	if (!IsOpen())
 	{
 		p_object->closemenu(False, True);
 		p_object->state &= ~CS_MFOCUSED;
-		return False;
+		if (GetStackOfMouse() == nil)
+			return False;
+		OXTStackHandle t_stack = GetStackOfMouse()->GetHandle();
+		t_stack->mfocus(OXTInputGetMouseX(), OXTInputGetMouseY());
+		// (From here on it is what OXTDispatch::wmdown_stack does, which stands above this file: the
+		// press is for a menu that a script has just opened, or can be the start of a drag)
+		OXTObject *t_menu = OXTdispatcher->getmenu();
+		OXTObjectKeeper t_keeper(t_menu);
+		if (t_menu != nil)
+		{
+			t_menu->mdown(p_which);
+			return True;
+		}
+		if (!OXTDragDropIsSource())
+		{
+			OXTDragDropPrepare();
+			OXTClipboard::GetSystemDragboard()->Clear();
+		}
+		if (t_stack.IsValid())
+			t_stack->mdown(p_which);
+		return True;
 	}
 
 	int2 tx = OXTInputGetMouseX();
