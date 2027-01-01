@@ -46,6 +46,36 @@ on TestIcons
    TestAssertIs "the statusIcon set back", the statusIcon, 0
 end TestIcons
 
+on TestStatusIconWithMenus
+   -- (Windows alone has the icon. Each menu takes the place of the one before, whose
+   -- texts went away with it or stayed for good)
+   local tMenus, tMenu, tTip
+   create invisible stack "StatusIconTest"
+   set the defaultStack to "StatusIconTest"
+   create image
+   set the lockLoc of the last image to true
+   set the rect of the last image to 0, 0, 16, 16
+   set the statusIcon to the short id of the last image
+   put "One" & return & "-" & return & "More|more" & return & tab & "Two|2" & return & tab & "(Three" into tMenus[1]
+   put "Only one" into tMenus[2]
+   put "((One)" & return & tab & "Deep" & return & tab & tab & "Deeper|deep" & return & "Last" into tMenus[3]
+   put empty into tMenus[4]
+   repeat for each element tMenu in tMenus
+      set the statusIconMenu to tMenu
+      TestAssertIs "the statusIconMenu", the statusIconMenu, tMenu
+   end repeat
+   repeat 300 times
+      put "x" after tTip
+   end repeat
+   set the statusIconToolTip to tTip
+   TestAssertIs "a tooltip longer than the system shows", the statusIconToolTip, tTip
+   set the statusIconToolTip to empty
+   set the statusIconMenu to empty
+   set the statusIcon to 0
+   delete stack "StatusIconTest"
+   TestAssertIs "the statusIcon set back", the statusIcon, 0
+end TestStatusIconWithMenus
+
 on TestLockMoves
    TestAssertIs "at first", the lockMoves, false
    lock moves

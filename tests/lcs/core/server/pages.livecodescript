@@ -250,8 +250,51 @@ on TestServerPageOfUpload
    CheckSaid "half a file is none", tAnswer, "file-name", empty
 end TestServerPageOfUpload
 
+-- the files of a form are kept in the folder that TMPDIR names
+on TestServerPageOfUploadIsKept
+   local tRequest, tAnswer, tFolder, tEnd
+   put numToByte(13) & numToByte(10) into tEnd
+   WritePage "kept.lc", "<?lc|" & \
+         "put header ~Content-Type: text/plain; charset=utf-8~|" & \
+         "set the outputTextEncoding to ~utf-8~|" & \
+         "put ~field=~ & $_POST[~field~] & ~;~ & return|" & \
+         "put ~name=~ & $_FILES[~file~][~name~] & ~;~ & return|" & \
+         "put ~size=~ & $_FILES[~file~][~size~] & ~;~ & return|" & \
+         "put ~error=~ & $_FILES[~file~][~error~] & ~;~ & return|" & \
+         "put ~path=~ & $_FILES[~file~][~filename~] & ~;~ & return|" & \
+         "put ~data=~ & url (~binfile:~ & $_FILES[~file~][~filename~]) & ~;~ & return|" & \
+         "?>"
+   put "POST" into tRequest["REQUEST_METHOD"]
+   put "multipart/form-data; boundary=ab" into tRequest["CONTENT_TYPE"]
+   put "--ab" & tEnd & "Content-Disposition: form-data; name=field" & tEnd & tEnd & "a note" & tEnd & \
+         "--ab" & tEnd & "Content-Disposition: form-data; name=file; filename=one.txt" & tEnd & \
+         "Content-Type: text/plain" & tEnd & tEnd & "uploaded" & tEnd & "--ab--" & tEnd into tRequest["body"]
+
+   -- the system has its names in UTF-8
+   put sFolder & "/for " & numToCodepoint(0xE4) & " and " & numToCodepoint(0x65E5) & numToCodepoint(0x672C) into tFolder
+   create folder tFolder
+   put tFolder into tRequest["TMPDIR"]
+   put AnswerOf("kept.lc", tRequest) into tAnswer
+   CheckSaid "a folder with other letters", tAnswer, "error", empty
+   CheckSaid "the file is in it", tAnswer, "data", "uploaded"
+   TestAssert "its name says so", textDecode(Said(tAnswer, "path"), "UTF-8") begins with tFolder & slash
+
+   put sFolder & "/none" into tRequest["TMPDIR"]
+   put AnswerOf("kept.lc", tRequest) into tAnswer
+   CheckSaid "no folder", tAnswer, "error", "no upload folder"
+   CheckSaid "no folder: what is not a file is there", tAnswer, "field", "a note"
+
+   -- nobody makes a file there, not even root
+   put "/dev/fd" into tRequest["TMPDIR"]
+   put AnswerOf("kept.lc", tRequest) into tAnswer
+   CheckSaid "no file can be made", tAnswer, "error", "i/o error"
+   CheckSaid "no file can be made: its name", tAnswer, "name", "one.txt"
+   CheckSaid "no file can be made: it has no bytes", tAnswer, "size", "0"
+   CheckSaid "no file can be made: what is not a file is there", tAnswer, "field", "a note"
+end TestServerPageOfUploadIsKept
+
 on TestServerPageOfCookies
-   local tPage, tRequest, tAnswer, tUntil
+   local tPage, tRequest, tAnswer
    put "<?lc|" & \
          "put header ~Content-Type: text/plain~|" & \
          "put cookie ~plain~ with ~yes~|" & \
@@ -270,10 +313,8 @@ on TestServerPageOfCookies
    CheckSaid "the next cookie", tAnswer, "two", "2"
    TestAssert "a cookie of the page has its last value", "Set-Cookie: plain=again" & return is in tAnswer["headers"]
    TestAssert "a cookie with a path and a domain", "Set-Cookie: placed=1; Path=/shop; Domain=example.org" & return is in tAnswer["headers"]
-   get matchText(tAnswer["headers"], "(?m)^Set-Cookie: safe=1; Expires=([^;]*); Secure$", tUntil)
-   replace "GMT" with "+0000" in tUntil
-   convert tUntil from internet date to seconds
-   TestAssertIs "a cookie for a secure connection, until a day", tUntil, 1000000000
+   TestAssert "a cookie for a secure connection, until a day", \
+         "Set-Cookie: safe=1; Expires=Sun, 09 Sep 2001 01:46:40 GMT; Secure" & return is in tAnswer["headers"]
    TestAssert "a cookie that no script of the page sees", "Set-Cookie: hidden=1; HttpOnly" & return is in tAnswer["headers"]
    delete variable tRequest["HTTP_COOKIE"]
    put AnswerOf("cookies.lc", tRequest) into tAnswer

@@ -151,6 +151,15 @@ enum OXTParagraphCursorType
     kOXTParagraphCursorTypeSecondary,
 };
 
+/* The place and the size of a cursor in its paragraph. This is an OXTRectangle
+ * with a place of 32 bits: a paragraph can be higher than 32767 pixels, and a
+ * line of it can be wider. */
+struct OXTParagraphCursorRect
+{
+	int32_t x, y;
+	uint2 width, height;
+};
+
 // Don't change this until everything dealing with fields, paragraphs, etc
 // is capable of dealing with 32-bit offsets or things will break!
 #define PARAGRAPH_MAX_LEN	INT32_MAX
@@ -559,10 +568,15 @@ public:
 	//   OXTField::recompute
 	void getmaxline(uint2 &width, uint2 &aheight, uint2 &dheight);
 
+	// OXT-Beyond: as high as its label is too, if it has one, and how much higher
+	// that is than the line it stands in
+	void includelabel(uint2& x_ascent, uint2& x_descent, uint2& r_label_overhang);
+
 	// Calculate the height of the paragraph, using the given fixedheight
 	// if non-zero.
 	// Called in a great many places!!
-	uint2 getheight(uint2 fixedheight) const;
+	// (A long text with no return in it is higher than 16 bits can say.)
+	int32_t getheight(uint2 fixedheight) const;
 
 	// Calculate the width of the paragraph (which is the maximum of all
 	// line widths).
@@ -636,7 +650,7 @@ public:
 	// Called by:
 	//   OXTField::getlinkdata
 	//   OXTField::gettextatts
-	uint2 getyextent(findex_t tindex, uint2 fixedheight);
+	int32_t getyextent(findex_t tindex, uint2 fixedheight);
 
 	// Set the hilite flag of the paragraph (overrides selected range)
 	// Called by:
@@ -756,7 +770,9 @@ public:
 	// Get the (effective) width of any list label.
 	int32_t getlistlabelwidth(void) const;
 
-	// Fetch the (effective) tabs for the paragraph.
+	// Whether the paragraph has tabs of its own.
+	bool hastabs(void) const;
+	// Fetch the (effective) tabs for the paragraph: at least one.
 	void gettabs(uint16_t*& r_tabs, uint16_t& r_tab_count, Boolean& r_fixed) const;
     void gettabaligns(intenum_t*& r_tabaligns, uint16_t& r_tab_count) const;
 	// Get the (effective) hGrid.
@@ -802,9 +818,9 @@ public:
 	// Computes the offset of the given line's text (taking into account lists) when fit into the given width.
 	int32_t computelineinneroffset(int32_t p_layout_width, OXTLine *p_line) const;
 	// Computes the inner (inside border) and outer (outside border) rects for the paragraph.
-	void computerects(int32_t x, int32_t y, int32_t layout_width, uint2 pg_width, uint2 pg_height, OXTRectangle& r_outer, OXTRectangle& r_inner) const;
+	void computerects(int32_t x, int32_t y, int32_t layout_width, uint2 pg_width, int32_t pg_height, OXTRectangle32& r_outer, OXTRectangle32& r_inner) const;
 	// Adjust paragraph rects to take into account fixed width table setting
-	void adjustrectsfortable(OXTRectangle& x_inner_rect, OXTRectangle& x_outer_rect);
+	void adjustrectsfortable(OXTRectangle32& x_inner_rect, OXTRectangle32& x_outer_rect);
 
 	// Force the paragraph to re-flow itself depending on its setting of dontWrap.
     // AL-2014-09-22: [[ Bug 11817 ]] If p_check_redraw is true, returns true if the number of lines changes under this new layout
@@ -812,11 +828,11 @@ public:
     uindex_t countlines();
 	
 	// Draw the paragraph
-	void draw(OXTDC *dc, int2 x, int2 y,
-	          uint2 fa, uint2 fd,
+	void draw(OXTDC *dc, int32_t x, int32_t y,
+	          int32_t fixeda, int32_t fixedd,
 			  findex_t fstart, findex_t fend,
 	          findex_t compstart, findex_t compend, findex_t compconvstart, findex_t compconvend,
-			  uint2 textwidth, uint2 pgheight, uint2 sx, uint2 swidth,
+			  uint2 textwidth, int32_t pgheight, uint2 sx, uint2 swidth,
 	          uint2 pstyle);
 
 	// Set the focus in the paragraph subject to various options...
@@ -839,7 +855,7 @@ public:
 	//   OXTField::fcenter
 	//   OXTField::fmove
 	//   OXTField::getcompositionrect
-	OXTRectangle getcursorrect(findex_t fi, uint2 fixedheight, bool include_space, OXTParagraphCursorType type = kOXTParagraphCursorTypeFull);
+	OXTParagraphCursorRect getcursorrect(findex_t fi, uint2 fixedheight, bool include_space, OXTParagraphCursorType type = kOXTParagraphCursorTypeFull);
 
 	// Compute the (x, y) location of the given index in the paragraph
 	// Called by:
@@ -851,7 +867,7 @@ public:
 	void indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, coord_t &y);
 	// OXT-Beyond: the y, from the top of the paragraph, of the baseline of the
 	//   line holding tindex: where draw() puts that line's text
-	coord_t indextobaseline(findex_t tindex, uint2 fixedheight, uint2 fixedascent);
+	coord_t indextobaseline(findex_t tindex, uint2 fixedheight, int32_t fixedascent);
 
 	// Compute the left and right hand side of the range of indices (si..ei)
 	// Called by:
@@ -868,7 +884,7 @@ public:
 	// Return start and end of word at loc (needs more refinement)
 	// Called by:
 	//   OXTField::locmark
-	void getclickindex(int2 x, int2 y, uint2 fixedheight, findex_t &si, findex_t &ei, Boolean ww, Boolean chunk);
+	void getclickindex(int4 x, int4 y, uint2 fixedheight, findex_t &si, findex_t &ei, Boolean ww, Boolean chunk);
 
 	// Return the attributes set on the given range. Returns true if there
 	// are any set, otherwise false. In the case of some of the attrs not

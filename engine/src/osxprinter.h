@@ -55,7 +55,7 @@ private:
 	PMPrintSession m_session;
 	PMPrintSettings m_settings;
 	PMPageFormat m_page_format;
-	char *m_error;
+	OXTAutoMallocPointer<char> m_error;
 	bool m_page_started;
 	bool m_has_pages;
 	bool m_color;

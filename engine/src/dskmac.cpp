@@ -51,6 +51,7 @@
 #include "text.h"
 #include "socket.h"
 #include "notify.h"
+#include "nomemory.h"
 
 #include "dskmacfiles.h"
 #include "dskmacprograms.h"
@@ -172,11 +173,7 @@ static bool GetProcessIsTranslated()
 }
 
 
-inline FourCharCode FourCharCodeFromString(const char *p_string)
-{
-	return OXTSwapInt32HostToNetwork(*(FourCharCode *)p_string);
-}
-
+// (False only if there is no memory for the text in the Mac's characters)
 bool FourCharCodeFromString(OXTStringRef p_string, uindex_t p_start, FourCharCode& r_four_char_code)
 {
     OXTAutoStringRefAsCString t_temp;
@@ -196,18 +193,14 @@ bool FourCharCodeFromString(OXTStringRef p_string, uindex_t p_start, FourCharCod
     return true;
 }
 
-inline char *FourCharCodeToString(FourCharCode p_code)
-{
-	char *t_result;
-	t_result = new (nothrow) char[5];
-	*(FourCharCode *)t_result = OXTSwapInt32NetworkToHost(p_code);
-	t_result[4] = '\0';
-	return t_result;
-}
-
+// (A code ends at the first null in it. This can only fail for want of memory)
 bool FourCharCodeToStringRef(FourCharCode p_code, OXTStringRef& r_string)
 {
-    return OXTStringCreateWithCStringAndRelease(FourCharCodeToString(p_code), r_string);
+    char t_chars[5];
+    p_code = OXTSwapInt32NetworkToHost(p_code);
+    memcpy(t_chars, &p_code, 4);
+    t_chars[4] = '\0';
+    return OXTStringCreateWithCString(t_chars, r_string);
 }
 
 struct triplets
@@ -266,14 +259,15 @@ static OSStatus getDescFromAddress(OXTStringRef address, AEDesc *retDesc);
 static OSStatus getDesc(short locKind, OXTStringRef zone, OXTStringRef machine, OXTStringRef app, AEDesc *retDesc);
 static OSStatus getAEAttributes(const AppleEvent *ae, AEKeyword key, OXTStringRef &r_result);
 static OSStatus getAEParams(const AppleEvent *ae, AEKeyword key, OXTStringRef &r_result);
-static OSStatus getAddressFromDesc(AEAddressDesc targetDesc, char *address);
 
-static void getosacomponents();
+// (False if there is no memory for all of them)
+static bool getosacomponents();
+static void forgetosacomponents();
 static OSStatus osacompile(OXTStringRef s, ComponentInstance compinstance, OSAID &id);
 static OSStatus osaexecute(OXTStringRef& r_string,ComponentInstance compinstance, OSAID id);
 
 // SN-2014-10-07: [[ Bug 13587 ]] Update to return an OXTList
-static bool fetch_ae_as_fsref_list(OXTListRef &r_list);
+static OSErr fetch_ae_as_fsref_list(OXTListRef &r_list);
 
 bool OXTS_mac_lock_path(OXTStringRef p_path, OXTAutoStringRefAsUTF8String& r_path);
 
@@ -303,6 +297,44 @@ static OSErr OXTS_mac_get_event_file(const AEDescList& p_files, long p_index, OX
 	return t_error;
 }
 
+// OXT-Beyond: the text that an event has for a keyword. The system's own error when it has
+// none, memFullErr when there is no memory for it.
+static OSErr OXTS_mac_get_event_text(const AppleEvent *p_event, AEKeyword p_keyword, OXTStringRef& r_text)
+{
+	DescType t_type;
+	Size t_size;
+	OSErr t_error;
+	t_error = AEGetParamPtr(p_event, p_keyword, typeUTF8Text, &t_type, NULL, 0, &t_size);
+	if (t_error != noErr)
+		return t_error;
+	
+	OXTAutoArray<byte_t> t_utf8;
+	if (t_size < 0 || t_size >= UINDEX_MAX || !t_utf8.New(uindex_t(t_size) + 1))
+		return memFullErr;
+	
+	Size t_read;
+	t_error = AEGetParamPtr(p_event, p_keyword, typeUTF8Text, &t_type, t_utf8.Ptr(), t_size, &t_read);
+	if (t_error != noErr)
+		return t_error;
+	
+	if (!OXTStringCreateWithBytes(t_utf8.Ptr(), uindex_t(OXTMin(t_size, t_read)), kOXTStringEncodingUTF8, false, r_text))
+		return memFullErr;
+	return noErr;
+}
+
+// OXT-Beyond: answers an event with what a script has given. Nobody may want the answer, and
+// then it can't be put there: that is no error.
+static OSErr OXTS_mac_answer_event(OXTExecContext& ctxt, OXTValueRef p_value, AppleEvent *x_reply)
+{
+	OXTAutoStringRef t_string;
+	OXTAutoStringRefAsUTF8String t_utf8;
+	if (p_value == nil || !ctxt . ConvertToString(p_value, &t_string) || !t_utf8.Lock(*t_string))
+		return memFullErr;
+	
+	AEPutParamPtr(x_reply, '----', typeUTF8Text, *t_utf8, t_utf8.Size());
+	return noErr;
+}
+
 /***************************************************************************/
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -318,10 +350,10 @@ OSErr OXTAppleEventHandlerDoSpecial(const AppleEvent *ae, AppleEvent *reply, lon
 	OSErr err = errAEEventNotHandled;  //class, id, sender
 	DescType rType;
 	Size rSize;
-	AEEventClass aeclass;
+	AEEventClass aeclass = 0;
 	AEGetAttributePtr(ae, keyEventClassAttr, typeType, &rType, &aeclass, sizeof(AEEventClass), &rSize);
     
-	AEEventID aeid;
+	AEEventID aeid = 0;
 	AEGetAttributePtr(ae, keyEventIDAttr, typeType, &rType, &aeid, sizeof(AEEventID), &rSize);
     
 	if (aeclass == kTextServiceClass)
@@ -335,36 +367,22 @@ OSErr OXTAppleEventHandlerDoSpecial(const AppleEvent *ae, AppleEvent *reply, lon
 		if (aeid == kAEAnswer)
 			return errAEEventNotHandled;
 	}
-	AEAddressDesc senderDesc;
-	//
-	char *p3val = new (nothrow) char[128];
-	//char *p3val = new (nothrow) char[kNBPEntityBufferSize + 1]; //sender's address 105 + 1
-	if (AEGetAttributeDesc(ae, keyOriginalAddressAttr,
-	                       typeWildCard, &senderDesc) == noErr)
-	{
-		getAddressFromDesc(senderDesc, p3val);
-		AEDisposeDesc(&senderDesc);
-	}
-	else
-		p3val[0] = '\0';
-    
 	OXTCurrentAppleEvent t_current(ae); //saving the current AE pointer for use in mcs_request_ae()
 	OXTParameter p1, p2, p3;
 	OXTAutoStringRef s1;
 	OXTAutoStringRef s2;
-    OXTAutoStringRef s3;
     
-    /* UNCHECKED */ FourCharCodeToStringRef(aeclass, &s1);
-    /* UNCHECKED */ OXTStringCreateWithCString(p3val, &s3);
+    OXTMust(FourCharCodeToStringRef(aeclass, &s1));
 	
 	p1.setvalueref_argument(*s1);
 	p1.setnext(&p2);
 	
-    /* UNCHECKED */ FourCharCodeToStringRef(aeid, &s2);
+    OXTMust(FourCharCodeToStringRef(aeid, &s2));
 	
 	p2.setvalueref_argument(*s2);
 	p2.setnext(&p3);
-	p3.setvalueref_argument(*s3);
+	// (the sender, which has always been empty)
+	p3.setvalueref_argument(kOXTEmptyString);
 	/*for "appleEvent class, id, sender" message to inform script that
      there is an AE arrived */
 	Exec_stat stat = OXTDefaultStackGet()->getcard()->message(OXTM_apple_event, &p1);
@@ -388,8 +406,10 @@ OSErr OXTAppleEventHandlerDoSpecial(const AppleEvent *ae, AppleEvent *reply, lon
 				if (reply->descriptorType != typeNull && reply->dataHandle != NULL)
 				{
 					OXTAutoStringRefAsUTF8String t_reply;
-                    /* UNCHECKED */ t_reply.Lock(AEReplyMessage);
-                    err = AEPutParamPtr(reply, replykeyword, typeUTF8Text, *t_reply, t_reply.Size());
+                    if (t_reply.Lock(AEReplyMessage))
+                        err = AEPutParamPtr(reply, replykeyword, typeUTF8Text, *t_reply, t_reply.Size());
+                    else
+                        err = memFullErr;
 					if (err != noErr)
 					{
 						int16_t e = err;
@@ -406,43 +426,29 @@ OSErr OXTAppleEventHandlerDoSpecial(const AppleEvent *ae, AppleEvent *reply, lon
 		if (aeclass == kAEMiscStandards
             && (aeid == kAEDoScript || aeid == 'eval'))
 		{
-			if ((err = AEGetParamPtr(aePtr, keyDirectObject, typeUTF8Text, &rType, NULL, 0, &rSize)) == noErr)
+			// (An answer that there is no memory for is an error for who has asked)
+			OXTAutoStringRef t_sptr;
+			if ((err = OXTS_mac_get_event_text(aePtr, keyDirectObject, &t_sptr)) == noErr)
 			{
-				byte_t *sptr = new (nothrow) byte_t[rSize + 1];
-				AEGetParamPtr(aePtr, keyDirectObject, typeUTF8Text, &rType, sptr, rSize, &rSize);
                 OXTExecContext ctxt(OXTDefaultStackGet() -> getcard(), nil, nil);
-                OXTAutoStringRef t_sptr;
-                /* UNCHECKED */ OXTStringCreateWithBytesAndRelease(sptr, rSize, kOXTStringEncodingUTF8, false, &t_sptr);
+				OXTAutoValueRef t_value;
 				if (aeid == kAEDoScript)
 				{
                     OXTDefaultStackGet()->getcard()->domess(*t_sptr);
-                    OXTAutoValueRef t_value;
-                    OXTAutoStringRef t_string;
-                    OXTAutoStringRefAsUTF8String t_utf8_string;
-                    /* UNCHECKED */ OXTScriptResultCopy(&t_value);
-                    /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
-                    /* UNCHECKED */ t_utf8_string.Lock(*t_string);
-                    AEPutParamPtr(reply, '----', typeUTF8Text, *t_utf8_string, t_utf8_string.Size());
+                    if (!OXTScriptResultCopy(&t_value))
+                        err = memFullErr;
 				}
 				else
-                {
-					OXTAutoValueRef t_val;
-					OXTAutoStringRef t_string;
-                    OXTAutoStringRefAsUTF8String t_utf8;
-
-					OXTDefaultStackGet()->getcard()->eval(ctxt, *t_sptr, &t_val);
-					/* UNCHECKED */ ctxt.ConvertToString(*t_val, &t_string);
-                    /* UNCHECKED */ t_utf8.Lock(*t_string);
-
-                    AEPutParamPtr(reply, '----', typeUTF8Text, *t_utf8, t_utf8.Size());
-				}
+					OXTDefaultStackGet()->getcard()->eval(ctxt, *t_sptr, &t_value);
+				
+				if (err == noErr)
+					err = OXTS_mac_answer_event(ctxt, *t_value, reply);
 			}
 		}
 		else
 			err = errAEEventNotHandled;
 	// do nothing if the AE is not handled,
 	// let the standard AE dispacher to dispatch this AE
-	delete[] p3val;
 	return err;
 }
 
@@ -463,11 +469,14 @@ OSErr OXTAppleEventHandlerDoOpenDoc(const AppleEvent *theAppleEvent, AppleEvent 
 	errno = AEGetParamDesc(theAppleEvent, keyDirectObject, typeAEList, &docList);
 	if (errno != noErr)
 		return errno;
-	long count;
+	long count = 0;
 	//get the number of docs descriptors in the list
 	AECountItems(&docList, &count);
 	if (count < 1)     //if there is no doc to be opened
-		return errno;
+	{
+		AEDisposeDesc(&docList);
+		return noErr;
+	}
 	long item;
 	// starts from count==1
 	for (item = 1; item <= count; item++)
@@ -502,46 +511,46 @@ OSErr OXTAppleEventHandlerDoAEAnswer(const AppleEvent *ae, AppleEvent *reply, lo
 	DescType rType; //returned type
 	Size rSize;
     
+	// (Send waits until there is an answer or an error, so there is always one of them. What
+	// there is no memory for could not be received.)
+	OXTAutoStringRef t_text;
+    
 	/*If the handler returns a result code other than noErr, and if the
      client is waiting for a reply, it is returned in the keyErrorNumber
      parameter of the reply Apple event. */
-	if (AEGetParamPtr(ae, keyErrorString, typeUTF8Text, &rType, NULL, 0, &rSize) == noErr)
+	OSErr t_error;
+	t_error = OXTS_mac_get_event_text(ae, keyErrorString, &t_text);
+	if (t_error == noErr)
 	{
-		byte_t* t_utf8 = new (nothrow) byte_t[rSize + 1];
-		AEGetParamPtr(ae, keyErrorString, typeUTF8Text, &rType, t_utf8, rSize, &rSize);
-		/* UNCHECKED */ OXTStringCreateWithBytesAndRelease(t_utf8, rSize, kOXTStringEncodingUTF8, false, AEAnswerErr);
+		OXTValueAssign(AEAnswerErr, *t_text);
+		return noErr;
 	}
-	else
+	
+	if (t_error != memFullErr)
 	{
 		int16_t e;
 		if (AEGetParamPtr(ae, keyErrorNumber, typeSInt16, &rType, (Ptr)&e, sizeof(short), &rSize) == noErr
             && e != noErr)
 		{
-			/* UNCHECKED */ OXTStringFormat(AEAnswerErr, "Got error %d when sending Apple event", e);
+			OXTMust(OXTStringFormat(&t_text, "Got error %d when sending Apple event", e));
+			OXTValueAssign(AEAnswerErr, *t_text);
+			return noErr;
 		}
-		else
+		
+		OXTValueRelease(AEAnswerData);
+		AEAnswerData = NULL;
+		t_error = OXTS_mac_get_event_text(ae, keyDirectObject, &t_text);
+		if (t_error == noErr || t_error == errAEDescNotFound)
 		{
-			if (AEAnswerData != NULL)
-            {
-                OXTValueRelease(AEAnswerData);
-                AEAnswerData = NULL;
-            }
-			if ((errno = AEGetParamPtr(ae, keyDirectObject, typeUTF8Text, &rType, NULL, 0, &rSize)) != noErr)
-			{
-				if (errno == errAEDescNotFound)
-				{
-					AEAnswerData = OXTValueRetain(kOXTEmptyString);
-					return noErr;
-				}
-                /* UNCHECKED */ OXTStringFormat(AEAnswerErr, "Got error %d when receiving Apple event", errno);
-                return errno;
-			}
-			byte_t *t_utf8 = new (nothrow) byte_t[rSize + 1];
-			AEGetParamPtr(ae, keyDirectObject, typeUTF8Text, &rType, t_utf8, rSize, &rSize);
-			/* UNCHECKED */ OXTStringCreateWithBytesAndRelease(t_utf8, rSize, kOXTStringEncodingUTF8, false, AEAnswerData);
+			AEAnswerData = OXTValueRetain(t_error == noErr ? *t_text : kOXTEmptyString);
+			return noErr;
 		}
 	}
-	return noErr;
+	
+	OXTMust(OXTStringFormat(&t_text, "Got error %d when receiving Apple event", t_error));
+	OXTValueAssign(AEAnswerErr, *t_text);
+	errno = t_error;
+	return t_error;
 }
 
 /// END HERE
@@ -690,77 +699,81 @@ static bool OXTS_mac_find_folder(OSType p_domain, uint32_t p_folder, bool p_crea
 
 // Utilities
 
-static void parseSerialControlStr(OXTStringRef setting, struct termios *theTermios)
+// (A setting that is no number changes nothing. This is false only if there is no memory)
+static bool parseSerialControlStr(OXTStringRef setting, struct termios *theTermios)
 {
-    int baud = 0;
     OXTAutoStringRef t_property, t_value;
-    if (OXTStringDivideAtChar(setting, '=', kOXTCompareExact, &t_property, &t_value))
+    if (!OXTStringDivideAtChar(setting, '=', kOXTCompareExact, &t_property, &t_value))
+        return false;
+    
+    if (OXTStringIsEqualToCString(*t_property, "baud", kOXTCompareCaseless))
     {
-        if (OXTStringIsEqualToCString(*t_property, "baud", kOXTCompareCaseless))
+        integer_t baudrate;
+        if (OXTStringToInteger(*t_value, baudrate))
         {
-            integer_t baudrate;
-            /* UNCHECKED */ OXTStringToInteger(*t_value, baudrate);
-            baud = baudrate;
-			cfsetispeed(theTermios, baud);
-			cfsetospeed(theTermios, baud);
-            
-        }
-        
-        else if (OXTStringIsEqualToCString(*t_property, "parity", kOXTCompareCaseless))
-        {
-            char first;
-            first = OXTStringGetNativeCharAtIndex(*t_value, 0);
-            if (first == 'N' || first == 'n')
-				theTermios->c_cflag &= ~(PARENB | PARODD);
-			else if (first == 'O' || first == 'o')
-				theTermios->c_cflag |= PARENB | PARODD;
-			else if (first == 'E' || first == 'e')
-			{
-				theTermios->c_cflag |= PARENB;
-				theTermios->c_cflag &= ~PARODD;
-			}
-        }
-        
-        else if (OXTStringIsEqualToCString(*t_property, "data", kOXTCompareCaseless))
-        {
-            integer_t data;
-            tcflag_t t_size;
-            /* UNCHECKED */ OXTStringToInteger(*t_value, data);
-			switch (data)
-			{
-                case 5:
-                    t_size = CS5;
-                    break;
-                case 6:
-                    t_size = CS6;
-                    break;
-                case 7:
-                    t_size = CS7;
-                    break;
-                case 8:
-                    t_size = CS8;
-                    break;
-                default:
-                    t_size = theTermios->c_cflag & CSIZE;
-                    break;
-			}
-            // The size is a field, so clear it before setting it: ORing CS7
-            // onto CS8 leaves CS8.
-            theTermios->c_cflag = (theTermios->c_cflag & ~CSIZE) | t_size;
-        }
-        
-        else if (OXTStringIsEqualToCString(*t_property, "stop", kOXTCompareCaseless))
-        {
-            double stopbit;
-            /* UNCHECKED */ OXTStringToDouble(*t_value, stopbit);
-			if (stopbit == 1.0)
-				theTermios->c_cflag &= ~CSTOPB;
-			else if (stopbit == 1.5)
-				theTermios->c_cflag &= ~CSTOPB;
-			else if (stopbit == 2.0)
-				theTermios->c_cflag |= CSTOPB;
+            cfsetispeed(theTermios, baudrate);
+            cfsetospeed(theTermios, baudrate);
         }
     }
+    
+    else if (OXTStringIsEqualToCString(*t_property, "parity", kOXTCompareCaseless))
+    {
+        char first;
+        first = OXTStringGetNativeCharAtIndex(*t_value, 0);
+        if (first == 'N' || first == 'n')
+            theTermios->c_cflag &= ~(PARENB | PARODD);
+        else if (first == 'O' || first == 'o')
+            theTermios->c_cflag |= PARENB | PARODD;
+        else if (first == 'E' || first == 'e')
+        {
+            theTermios->c_cflag |= PARENB;
+            theTermios->c_cflag &= ~PARODD;
+        }
+    }
+    
+    else if (OXTStringIsEqualToCString(*t_property, "data", kOXTCompareCaseless))
+    {
+        integer_t data;
+        tcflag_t t_size;
+        if (!OXTStringToInteger(*t_value, data))
+            data = 0;
+        switch (data)
+        {
+            case 5:
+                t_size = CS5;
+                break;
+            case 6:
+                t_size = CS6;
+                break;
+            case 7:
+                t_size = CS7;
+                break;
+            case 8:
+                t_size = CS8;
+                break;
+            default:
+                t_size = theTermios->c_cflag & CSIZE;
+                break;
+        }
+        // The size is a field, so clear it before setting it: ORing CS7
+        // onto CS8 leaves CS8.
+        theTermios->c_cflag = (theTermios->c_cflag & ~CSIZE) | t_size;
+    }
+    
+    else if (OXTStringIsEqualToCString(*t_property, "stop", kOXTCompareCaseless))
+    {
+        double stopbit;
+        if (!OXTStringToDouble(*t_value, stopbit))
+            stopbit = 0.0;
+        if (stopbit == 1.0)
+            theTermios->c_cflag &= ~CSTOPB;
+        else if (stopbit == 1.5)
+            theTermios->c_cflag &= ~CSTOPB;
+        else if (stopbit == 2.0)
+            theTermios->c_cflag |= CSTOPB;
+    }
+    
+    return true;
 }
 
 static bool configureSerialPort(int sRefNum)
@@ -789,17 +802,22 @@ static bool configureSerialPort(int sRefNum)
 	cfsetospeed(&theTermios,  B9600);
  
     // Split the string on the spaces
+    // (Without memory for all of them the port is not opened, as with one that it does
+    // not take.)
     OXTAutoArrayRef t_settings;
-    /* UNCHECKED */ OXTStringSplit(OXTFilesFileSettings() . serial_control, OXTSTR(" "), nil, kOXTCompareExact, &t_settings);
+    if (!OXTStringSplit(OXTFilesFileSettings() . serial_control, OXTSTR(" "), nil, kOXTCompareExact, &t_settings))
+        return false;
     uindex_t nsettings = OXTArrayGetCount(*t_settings);
     
     for (uindex_t i = 0 ; i < nsettings ; i++)
     {
         // Note: 't_settings' is an array of strings
         OXTValueRef t_settingval = nil;
-        /* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_settings, i + 1, t_settingval);
+        if (!OXTArrayFetchValueAtIndex(*t_settings, i + 1, t_settingval))
+            return false;
         OXTStringRef t_setting = (OXTStringRef)t_settingval;
-        parseSerialControlStr(t_setting, &theTermios);
+        if (!parseSerialControlStr(t_setting, &theTermios))
+            return false;
     }
     //configure the serial output device
 	return tcsetattr(sRefNum, TCSANOW, &theTermios) == 0;
@@ -838,11 +856,18 @@ static TextToUnicodeInfo fetch_unicode_info(TextEncoding p_encoding)
 		TextToUnicodeInfo t_info;
 		OSErr t_err;
 		t_err = CreateTextToUnicodeInfo(&t_mapping, &t_info);
+		if (t_err == memFullErr)
+		{
+			// (This is not kept: the next time there can be memory for it)
+			OXTNoMemoryTellScript();
+			return NULL;
+		}
 		if (t_err != noErr)
 			t_info = NULL;
 		
 		UnicodeInfoRecord *t_record;
 		t_record = new (nothrow) UnicodeInfoRecord;
+		OXTMust(t_record != NULL);
 		t_record -> next = s_records;
 		t_record -> encoding = p_encoding;
 		t_record -> info = t_info;
@@ -965,10 +990,11 @@ extern "C"
 
 static bool configureSerialPort(int sRefNum);
 static bool getResourceInfo(OXTListRef p_list, ResType p_type);
-static void parseSerialControlStr(OXTStringRef set, struct termios *theTermios);
+static bool parseSerialControlStr(OXTStringRef set, struct termios *theTermios);
 
 
-static UnicodeToTextInfo unicodeconvertors[32];
+// (by the code of a script: that of Unicode is the highest)
+static UnicodeToTextInfo unicodeconvertors[kTextEncodingMacUnicode + 1];
 static TextToUnicodeInfo texttounicodeinfo;
 static TextToUnicodeInfo *texttounicodeconvertor = NULL;
 
@@ -985,7 +1011,8 @@ static TextToUnicodeInfo *texttounicodeconvertor = NULL;
 static bool OXTS_file_exists_at_path(OXTStringRef p_path)
 {
     OXTAutoStringRefAsUTF8String t_new_path;
-	/* UNCHECKED */ t_new_path . Lock(p_path);
+    if (!t_new_path . Lock(p_path))
+        return false;
     
     bool t_found;
     
@@ -1174,13 +1201,9 @@ static void handle_signal(int sig)
         case SIGILL:
         case SIGBUS:
         case SIGSEGV:
-        {
-            OXTAutoStringRefAsUTF8String t_utf8_OXTcmd;
-            /* UNCHECKED */ t_utf8_OXTcmd.Lock(OXTStartupGetEnginePath());
-            fprintf(stderr, "%s exiting on signal %d\n", *t_utf8_OXTcmd, sig);
+            OXTUnixPrintCrashMessage(sig);
             OXTUnixKillProcessesAfterCrash();
             return;
-        }
             
         case SIGHUP:
         case SIGINT:
@@ -1215,8 +1238,7 @@ bool OXTS_mac_is_link(OXTStringRef p_path)
 {
 	struct stat buf;
     OXTAutoStringRefAsUTF8String t_utf8_path;
-    /* UNCHECKED */ t_utf8_path.Lock(p_path);
-	return (lstat(*t_utf8_path, &buf) == 0 && S_ISLNK(buf.st_mode));
+	return t_utf8_path.Lock(p_path) && lstat(*t_utf8_path, &buf) == 0 && S_ISLNK(buf.st_mode);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -1240,7 +1262,7 @@ static int OXTS_mac_openresourcefork_with_path(OXTStringRef p_path, bool p_to_wr
     struct stat t_info;
     if (!OXTS_mac_lock_path(p_path, t_path) || stat(*t_path, &t_info) != 0)
     {
-        /* UNCHECKED */ OXTStringCreateWithCString("can't open file", r_error);
+        r_error = OXTValueRetain(OXTSTR("can't open file"));
         return -1;
     }
     
@@ -1250,7 +1272,7 @@ static int OXTS_mac_openresourcefork_with_path(OXTStringRef p_path, bool p_to_wr
     int t_fork;
     t_fork = OXTMacOpenResourceFork(*t_path, p_to_write);
     if (t_fork == -1)
-        /* UNCHECKED */ OXTStringCreateWithCString(t_create ? "can't create resource fork" : "can't open resource fork", r_error);
+        r_error = OXTValueRetain(t_create ? OXTSTR("can't create resource fork") : OXTSTR("can't open resource fork"));
     
     return t_fork;
 }
@@ -1311,8 +1333,8 @@ bool OXTS_mac_openresourcefile_with_path(OXTStringRef p_path, SInt8 p_permission
             // on the currently configured type and creator code.
             FileInfo& t_info = (FileInfo&)t_catalog_info.finderInfo;
             OXTMemoryClear(t_info);
-            FourCharCodeFromString(OXTFilesFileSettings() . file_type, 0, t_info.fileCreator);
-            FourCharCodeFromString(OXTFilesFileSettings() . file_type, 4, t_info.fileType);
+            OXTOrTellScript(FourCharCodeFromString(OXTFilesFileSettings() . file_type, 0, t_info.fileCreator) &&
+                            FourCharCodeFromString(OXTFilesFileSettings() . file_type, 4, t_info.fileType));
         }
         
         // Create the resource file. We make sure to copy the finder info as it
@@ -1454,6 +1476,25 @@ public:
 private:
 	ResFileRefNum m_res_file;
 };
+
+// OXT-Beyond: the resource that a script means, in the resource file of now: by its number,
+// or by its name, which is given too then. NULL when there is none. False when there is no
+// memory, or the name is longer than a resource's can be.
+static bool OXTS_mac_find_resource(ResType p_type, OXTStringRef p_name, Handle& r_resource, OXTAutoStringRefAsPascalString& r_name)
+{
+	integer_t t_id;
+	if (OXTStringToInteger(p_name, t_id))
+	{
+		r_resource = Get1Resource(p_type, ResID(t_id));
+		return true;
+	}
+	
+	r_name.Unlock();
+	if (!r_name.Lock(p_name))
+		return false;
+	r_resource = Get1NamedResource(p_type, *r_name);
+	return true;
+}
 
 #pragma clang diagnostic pop
 
@@ -1655,6 +1696,15 @@ private:
     bool m_was_read;
 };
 
+// OXT-Beyond: what a script is told of an event that could not be made or sent
+static void OXTS_mac_set_send_error(int p_error)
+{
+    errno = p_error;
+    char buffer[6 + I2L];
+    snprintf(buffer, sizeof(buffer), "error %d", p_error);
+    OXTScriptResultSet(buffer);
+}
+
 struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMacDesktop
 {
     // (the Resource Manager, as above)
@@ -1704,19 +1754,20 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
             newflags |= resChanged;
         
         ResType rtype;
-        /* UNCHECKED */ FourCharCodeFromString(p_type, 0, rtype);
+        if (!FourCharCodeFromString(p_type, 0, rtype))
+            return false;
         // MH-2007-03-22: [[ Bug 4267 ]] Endianness not dealt with correctly in Mac OS resource handling functions.
         rtype = (ResType)OXTSwapInt32HostToNetwork(rtype);
         short rid = 0;
-        if (!OXTStringIsEmpty(p_id))
-        {
-            /* UNCHECKED */ OXTStringToInt16(p_id, rid);
-        }
-        ResFileRefNum resFileRefNum; //open resource fork for read and write permission
-        if (!OXTS_mac_openresourcefile_with_path(p_source, fsRdWrPerm, true, resFileRefNum, r_error))
-        {
-            return OXTScriptResultSetValue(r_error);
-        }
+        // (what is no number is no id)
+        if (!OXTStringIsEmpty(p_id) && !OXTStringToInt16(p_id, rid))
+            rid = 0;
+        
+        OXTAutoResourceFileHandle resFileRefNum; //open resource fork for read and write permission
+        if (!OXTS_mac_openresourcefile_with_path(p_source, fsRdWrPerm, true, &resFileRefNum, r_error))
+            return false;
+        if (r_error != nil)
+            return true;
         
         // Resource handle
         Handle rh = NULL;
@@ -1734,21 +1785,16 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         OXTAutoStringRefAsPascalString t_newname;
         if (!t_newname.Lock(p_name))
             return false;
-
+        
+        Str255 tname;
+        bool t_keep_name = false;
         if (rh != NULL)
         {
             SInt16 tid;
             ResType ttype;
-            Str255 tname;
             GetResInfo(rh, &tid, &ttype, tname);
             if (OXTStringIsEmpty(p_name))
-            {
-                // Use the existing name
-                OXTAutoStringRef t_existing_name;
-                /* UNCHECKED */ OXTStringCreateWithBytes(tname+1, *tname, kOXTStringEncodingMacRoman, false, &t_existing_name);
-                t_newname.Unlock();
-                /* UNCHECKED */ t_newname.Lock(*t_existing_name);
-            }
+                t_keep_name = true;
             else
                 if (OXTStringIsEmpty(p_id))
                     rid = tid;
@@ -1765,29 +1811,21 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         
         rh = NewHandle(len);
         if (rh == NULL)
-        {
-            OXTScriptResultSet("can't create resource handle");
-        }
+            r_error = OXTValueRetain(OXTSTR("can't create resource handle"));
         else
         {
             // Copy the string (as MacRoman characters) to the memory referenced
             // by the handle and add it as a resource.
             OXTStringGetNativeChars(p_value, OXTRangeMake(0, len), (char_t*)*rh);
-            AddResource(rh, rtype, rid, *t_newname);
+            AddResource(rh, rtype, rid, t_keep_name ? tname : *t_newname);
             
             if ((errno = ResError()) != noErr)
             {
                 DisposeHandle(rh);
-                OXTScriptResultSet("can't add resource");
+                r_error = OXTValueRetain(OXTSTR("can't add resource"));
             }
             else
                 SetResAttrs(rh, newflags);
-        }
-        CloseResFile(resFileRefNum);
-        
-        if (!OXTScriptResultIsClear())
-        {
-            return OXTStringCopy((OXTStringRef)OXTScriptResultGet(), r_error);
         }
         
         return true;
@@ -1795,18 +1833,20 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
     
     virtual bool GetResource(OXTStringRef p_source, OXTStringRef p_type, OXTStringRef p_name, OXTStringRef& r_value, OXTStringRef& r_error)
     {
-        ResFileRefNum resFileRefNum;
         Handle rh = NULL; //resource handle
         
-        if (OXTS_mac_hasnoresourcefork(p_source))
-        {
-            OXTScriptResultSet("can't find specified resource");
-            return OXTStringCopy((OXTStringRef)OXTScriptResultGet(), r_error);
-        }
+        OXTAutoResourceFileHandle resFileRefNum;
+        OXTAutoStringRef t_open_error;
+        if (!OXTS_mac_hasnoresourcefork(p_source) &&
+            !OXTS_mac_openresourcefile_with_path(p_source, fsRdPerm, true, &resFileRefNum, &t_open_error))
+            return false;
         
-        if (!OXTS_mac_openresourcefile_with_path(p_source, fsRdPerm, true, resFileRefNum, r_error))
+        // (Of a file that can't be opened a script is told the same as of one that does not
+        // have the resource)
+        if (*resFileRefNum <= 0 || *t_open_error != nil)
         {
-            return OXTScriptResultSetValue(r_error);
+            r_error = OXTValueRetain(OXTSTR("can't find specified resource"));
+            return true;
         }
         
         ResType rtype;
@@ -1823,53 +1863,28 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         // so TEXT is TXET in the file. What SetResource has made is found as
         // it was; what is not there is looked for with its type as it should
         // be, so the resources of an old Mac's file are found too.
-        integer_t t_rid;
-        if (!OXTStringToInteger(p_name, t_rid))
-        {
-            // Name wasn't numerical, therefore it is a resource name
-            OXTAutoStringRefAsPascalString t_rsrc_name;
-            if (!t_rsrc_name.Lock(p_name))
-                return false;
-            rh = Get1NamedResource(rtype, *t_rsrc_name);
-            if (rh == NULL)
-                rh = Get1NamedResource((ResType)OXTSwapInt32HostToNetwork(rtype), *t_rsrc_name);
-        }
-        else
-        {
-            // The 'name' was really a resource ID
-            rh = Get1Resource(rtype, ResID(t_rid));
-            if (rh == NULL)
-                rh = Get1Resource((ResType)OXTSwapInt32HostToNetwork(rtype), ResID(t_rid));
-        }
+        OXTAutoStringRefAsPascalString t_rsrc_name;
+        if (!OXTS_mac_find_resource(rtype, p_name, rh, t_rsrc_name) ||
+            (rh == NULL &&
+             !OXTS_mac_find_resource((ResType)OXTSwapInt32HostToNetwork(rtype), p_name, rh, t_rsrc_name)))
+            return false;
         
         if (rh == NULL)
         {
             errno = ResError();
-            CloseResFile(resFileRefNum);
-            OXTScriptResultSet("can't find specified resource");
+            r_error = OXTValueRetain(OXTSTR("can't find specified resource"));
+            return true;
         }
         
-        bool t_success = true;
-        if (OXTScriptResultIsClear())
+        //getting the the resource's size throuth the resource handle
+        Size resLength = GetHandleSize(rh);
+        if (resLength <= 0)
         {
-            //getting the the resource's size throuth the resource handle
-            Size resLength = GetHandleSize(rh);
-            if (resLength <= 0)
-            {
-                OXTScriptResultSet("can't get resouce length.");
-            }
-            else
-                t_success = OXTStringCreateWithNativeChars((char_t*)(*rh), resLength, r_value);
-            
-            CloseResFile(resFileRefNum);
+            r_error = OXTValueRetain(OXTSTR("can't get resouce length."));
+            return true;
         }
         
-        if (!OXTScriptResultIsClear())
-        {
-            return OXTStringCopy((OXTStringRef)OXTScriptResultGet(), r_error);
-        }
-        
-        return t_success;
+        return OXTStringCreateWithNativeChars((char_t*)(*rh), resLength, r_value);
     }
     
     virtual bool GetResources(OXTStringRef p_source, OXTStringRef p_type, OXTListRef& r_list, OXTStringRef& r_error)
@@ -1895,6 +1910,12 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         if (!OXTListCreateMutable('\n', &t_list))
             return false;
         
+        // AL-2014-08-21: [[ Bug 13179 ]] Locking p_type before checking it is nil can cause crash
+        // MH-2007-03-22: [[ Bug 4267 ]] Endianness not dealt with correctly in Mac OS resource handling functions.
+        ResType rtype, type;
+        if (p_type != nil && !FourCharCodeFromString(p_type, 0, rtype))
+            return false;
+        
         SetResLoad(False);
         //since most recently opened file is place on the top of the search
         //path, no need to call UseResFile() to set this resource file as
@@ -1903,17 +1924,8 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         bool t_success = true;
         errno = noErr;
         
-        ResType rtype, type;
-
         if (p_type != nil)
         { //get the resource info specified by the resource type
-            
-            // AL-2014-08-21: [[ Bug 13179 ]] Locking p_type before checking it is nil can cause crash
-            OXTAutoStringRefAsCString t_cstring;
-            /* UNCHECKED */ t_cstring . Lock(p_type);
-            
-            // MH-2007-03-22: [[ Bug 4267 ]] Endianness not dealt with correctly in Mac OS resource handling functions.
-            rtype = OXTSwapInt32HostToNetwork(*(uint32_t*)*t_cstring);
             t_success = getResourceInfo(*t_list, rtype);
         }
         else
@@ -2016,22 +2028,14 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         // MH-2007-03-22: [[ Bug 4267 ]] Endianness not dealt with correctly in Mac OS resource handling functions.
         restype = OXTSwapInt32HostToNetwork(*(uint32_t*)OXTStringGetNativeCharPtr(p_type));
         
-        integer_t rid;
         Handle rh = NULL;
         
         // The resource name, if it exists
         OXTAutoStringRefAsPascalString t_resname;
-        
-        if (!OXTStringToInteger(p_name, rid))
+        if (!OXTS_mac_find_resource(restype, p_name, rh, t_resname))
         {
-            // Name was numerical so use at as the resource name
-            /* UNCHECKED */ t_resname.Lock(p_name);
-            rh = Get1NamedResource(restype, *t_resname);
-        }
-        else
-        {
-            // The 'name' was really a resource ID
-            rh = Get1Resource(restype, ResID(rid));
+            UseResFile(prev_res_file); //restore to the original state
+            return false;
         }
         
         if (rh == NULL || *rh == 0)
@@ -2045,17 +2049,14 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         Str255 resourceName;
         short srcID;        //let's get it's resource name.
         ResType srcType;
-        if (*t_resname == nil) //No name specified for the resource to be copied
-            GetResInfo(rh, &srcID, &srcType, resourceName);
+        GetResInfo(rh, &srcID, &srcType, resourceName);
         
         //detach the src res file, and select the dest res file
         DetachResource(rh);
         UseResFile(*destFileRefNum);
         integer_t newResID;
-        if (p_newid == NULL)
+        if (p_newid == NULL || !OXTStringToInteger(p_newid, newResID)) //use the id passed in
             newResID = srcID; //use the resource id of the src file's resource
-        else
-            /* UNCHECKED */ OXTStringToInteger(p_newid, newResID); //use the id passed in
         
         //delete the resource by id to be copied in the destination file, if it existed
         Handle rhandle = Get1Resource(restype, ResID(newResID));
@@ -2077,49 +2078,33 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
     virtual bool DeleteResource(OXTStringRef p_source, OXTStringRef p_type, OXTStringRef p_name, OXTStringRef& r_error)
     {
         ResType restype;
-        ResFileRefNum rfRefNum;
-        /* UNCHECKED */ FourCharCodeFromString(p_type, 0, restype);
+        if (!FourCharCodeFromString(p_type, 0, restype))
+            return false;
         
-        OXTAutoStringRef t_error;
-        if (!OXTS_mac_openresourcefile_with_path(p_source, fsRdWrPerm, true, rfRefNum, &t_error))
-        {
-            return OXTScriptResultSetValue(*t_error);
-        }
+        OXTAutoResourceFileHandle rfRefNum;
+        OXTAutoStringRef t_open_error;
+        if (!OXTS_mac_openresourcefile_with_path(p_source, fsRdWrPerm, true, &rfRefNum, &t_open_error))
+            return false;
         
+        // (Of a file that can't be opened a script is told the same as of one that does not
+        // have the resource)
         Handle rh = NULL;
-        integer_t rid;
-        
-        if (!OXTStringToInteger(p_name, rid))
-        {     
-            // Name wasn't an integer, so use it as the resource name
-            OXTAutoStringRefAsPascalString t_resname;
-            /* UNCHECKED */ t_resname.Lock(p_name);
-            rh = Get1NamedResource(restype, *t_resname);
-        }
-        else
-        {
-            // The resource 'name' was really a resource ID
-            rh = Get1Resource(restype, ResID(rid));
-        }
+        OXTAutoStringRefAsPascalString t_resname;
+        if (*t_open_error == nil && !OXTS_mac_find_resource(restype, p_name, rh, t_resname))
+            return false;
         
         if (rh == NULL)
-            OXTScriptResultSet("can't find the resource specified");
+            r_error = OXTValueRetain(OXTSTR("can't find the resource specified"));
         else
         {
             SetResAttrs(rh, 0); // override protect flag
             RemoveResource(rh);
             if ((errno = ResError()) != noErr)
-                OXTScriptResultSet("can't remove the resource specified");
+                r_error = OXTValueRetain(OXTSTR("can't remove the resource specified"));
             DisposeHandle(rh);
         }
         
-        CloseResFile(rfRefNum);
-        if (OXTScriptResultIsClear())
-            return true;
-        
-        OXTAssert(OXTValueGetTypeCode(OXTScriptResultGet()) == kOXTValueTypeCodeString);
-        
-        return OXTStringCopy((OXTStringRef)OXTScriptResultGet(), r_error);
+        return true;
     }
     
 #pragma clang diagnostic pop
@@ -2191,11 +2176,10 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
             else if (!OXTMacReadFully(t_fork, t_buffer.Ptr(), t_buffer.Size(), t_read) ||
                      t_read != t_buffer.Size()) //did not read bytes as specified
                 OXTScriptResultSet("error reading file");
+            else if (!OXTStringCreateWithNativeChars(t_buffer.Ptr(), t_buffer.Size(), r_data))
+                OXTScriptResultSet("can't create data buffer");
             else
-            {
-                /* UNCHECKED */ OXTStringCreateWithNativeChars(t_buffer.Ptr(), t_buffer.Size(), r_data);
                 OXTScriptResultClear();
-            }
         }
         
         close(t_fork);
@@ -2207,7 +2191,7 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         OXTAutoStringRef t_error;
         
         if (!OXTSecureModeCanAccessDisk())
-		/* UNCHECKED */ OXTStringCreateWithCString("can't open file", &t_error);
+            t_error = OXTSTR("can't open file");
         
         int t_fork;
         t_fork = -1;
@@ -2218,12 +2202,12 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         {
             if (!OXTMacWriteFully(t_fork, OXTDataGetBytePtr(p_data), OXTDataGetLength(p_data)) ||
                     ftruncate(t_fork, OXTDataGetLength(p_data)) != 0)
-                /* UNCHECKED */ OXTStringCreateWithCString("error writing file", &t_error);
+                t_error = OXTSTR("error writing file");
             close(t_fork);
         }
         
         if (*t_error != nil)
-		/* UNCHECKED */ OXTScriptResultSetValue(*t_error);
+            OXTScriptResultSetValue(*t_error);
         else
             OXTScriptResultClear();
     }
@@ -2246,14 +2230,19 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         }
         AppleEvent ae = { typeNull, NULL };
         if (p_eventtype == NULL)
-            OXTStringCreateWithCString("miscdosc", p_eventtype);
+            p_eventtype = OXTSTR("miscdosc");
         
         AEEventClass ac;
         AEEventID aid;
         
-        /* UNCHECKED */ FourCharCodeFromString(p_eventtype, 0, ac);
-        /* UNCHECKED */ FourCharCodeFromString(p_eventtype, 4, aid);
-               
+        if (!FourCharCodeFromString(p_eventtype, 0, ac) ||
+            !FourCharCodeFromString(p_eventtype, 4, aid))
+        {
+            AEDisposeDesc(&receiver);
+            OXTS_mac_set_send_error(memFullErr);
+            return;
+        }
+        
         AECreateAppleEvent(ac, aid, &receiver, kAutoGenerateReturnID,
                            kAnyTransactionID, &ae);
         AEDisposeDesc(&receiver); //dispose of the receiver description record
@@ -2279,29 +2268,35 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         if (!docmessage && OXTStringGetLength(p_message))
         {
             OXTAutoStringRefAsUTF8String t_utf8;
-            /* UNCHECKED */ t_utf8.Lock(p_message);
-            AEPutParamPtr(&ae, keyDirectObject, typeUTF8Text, *t_utf8, t_utf8.Size());
+            if (!t_utf8.Lock(p_message) ||
+                AEPutParamPtr(&ae, keyDirectObject, typeUTF8Text, *t_utf8, t_utf8.Size()) == memFullErr)
+            {
+                AEDisposeDesc(&ae);
+                OXTS_mac_set_send_error(memFullErr);
+                return;
+            }
         }
         
         //Send the Apple event
         AppleEvent answer = { typeNull, NULL };
+        OSStatus t_error;
         if (p_reply == True)
-            errno = AESend(&ae, &answer, kAEQueueReply, kAENormalPriority,
-                           kAEDefaultTimeout, NULL, NULL); //no reply
+            t_error = AESend(&ae, &answer, kAEQueueReply, kAENormalPriority,
+                             kAEDefaultTimeout, NULL, NULL); //no reply
         else
-            errno = AESend(&ae, &answer, kAENoReply, kAENormalPriority,
-                           kAEDefaultTimeout, NULL, NULL); //reply comes in event queue
+            t_error = AESend(&ae, &answer, kAENoReply, kAENormalPriority,
+                             kAEDefaultTimeout, NULL, NULL); //reply comes in event queue
         if (docmessage)
         {
             AEDisposeDesc(&file_desc);
             AEDisposeDesc(&files_list);
         }
         AEDisposeDesc(&ae);
-        if (errno != noErr)
+        AEDisposeDesc(&answer);
+        errno = t_error;
+        if (t_error != noErr)
         {
-            char buffer[6 + I2L];
-            snprintf(buffer, sizeof(buffer), "error %d", errno);
-            OXTScriptResultSet(buffer);
+            OXTS_mac_set_send_error(t_error);
             return;
         }
         if (p_reply == True)
@@ -2336,7 +2331,6 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
                 OXTValueRelease(AEAnswerData);
                 AEAnswerData = NULL;
             }
-            AEDisposeDesc(&answer);
         }
         else
             OXTScriptResultClear();
@@ -2350,7 +2344,9 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         //at any one time only either keyword or error is set
         if (p_keyword != NULL)
         {
-            /* UNCHECKED */ FourCharCodeFromString(p_keyword, 0, replykeyword);
+            // (without memory for it, the answer has the one that it mostly has)
+            if (!OXTOrTellScript(FourCharCodeFromString(p_keyword, 0, replykeyword)))
+                replykeyword = '----';
         }
         else
         {
@@ -2366,7 +2362,7 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
     {
         if (aePtr == NULL)
         {
-            /* UNCHECKED */ OXTStringCreateWithCString("No current Apple event", r_value); //as specified in HyperTalk
+            r_value = OXTValueRetain(OXTSTR("No current Apple event")); //as specified in HyperTalk
             return;
         }
         errno = noErr;
@@ -2383,45 +2379,32 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
             {
                 if (OXTStringIsEmpty(p_message))
                 { //no keyword, get event parameter(data)
-                    DescType rType;
-                    Size rSize;  //actual size returned
-                    /*first let's find out the size of incoming event data */
-                    
                     // On Snow Leopard check for a coercion to a file list first as otherwise
                     // we get a bad URL!
-                    if (s_os_version >= OXTOSVersionMake(10,6,0))
-                    {
-                        // SN-2014-10-07: [[ Bug 13587 ]] fetch_as_as_fsref_list updated to return an OXTList
-                        OXTAutoListRef t_list;
-                        
-                        if (fetch_ae_as_fsref_list(&t_list))
-                        {
-                            /* UNCHECKED */ OXTListCopyAsString(*t_list, r_value);
-                            return;
-                        }
-                    }
+                    // SN-2014-10-07: [[ Bug 13587 ]] fetch_as_as_fsref_list updated to return an OXTList
+                    OXTAutoListRef t_list;
+                    OSErr t_error;
+                    t_error = fetch_ae_as_fsref_list(&t_list);
+                    if (t_error == noErr && !OXTListCopyAsString(*t_list, r_value))
+                        t_error = memFullErr;
+                    else if (t_error != noErr && t_error != memFullErr)
+                        t_error = OXTS_mac_get_event_text(aePtr, keyDirectObject, r_value);
                     
-                    if ((errno = AEGetParamPtr(aePtr, keyDirectObject, typeUTF8Text, &rType, NULL, 0, &rSize)) == noErr)
-                    {
-                        byte_t *t_utf8 = new (nothrow) byte_t[rSize + 1];
-                        AEGetParamPtr(aePtr, keyDirectObject, typeUTF8Text, &rType, t_utf8, rSize, &rSize);
-                        /* UNCHECKED */ OXTStringCreateWithBytesAndRelease(t_utf8, rSize, kOXTStringEncodingUTF8, false, r_value);
-                    }
-                    else
-                    {
-                        // SN-2014-10-07: [[ Bug 13587 ]] fetch_ae_as_frsef_list updated to return an OXTList
-                        OXTAutoListRef t_list;
-                        if (fetch_ae_as_fsref_list(&t_list))
-                            /* UNCHECKED */ OXTListCopyAsString(*t_list, r_value);
-                        else
-                            /* UNCHECKED */ OXTStringCreateWithCString("file list error", r_value);
-                    }
+                    errno = t_error;
+                    if (t_error == memFullErr)
+                        break;
+                    if (t_error != noErr)
+                        r_value = OXTValueRetain(OXTSTR("file list error"));
                     return;
                 }
                 else
                 {
                     AEKeyword key;
-                    /* UNCHECKED */ FourCharCodeFromString(p_message, OXTStringGetLength(p_message) - sizeof(AEKeyword), key);
+                    if (!FourCharCodeFromString(p_message, OXTStringGetLength(p_message) - sizeof(AEKeyword), key))
+                    {
+                        errno = memFullErr;
+                        break;
+                    }
                     
                     if (key == keyAddressAttr || key == keyEventClassAttr
                         || key == keyEventIDAttr || key == keyEventSourceAttr
@@ -2455,29 +2438,28 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
             }
             case AE_SENDER:
             {
+                // (which has always been empty, for an event that has one)
                 AEAddressDesc senderDesc;
-                char *sender = new (nothrow) char[128];
-                
                 if ((errno = AEGetAttributeDesc(aePtr, keyOriginalAddressAttr,
                                                 typeWildCard, &senderDesc)) == noErr)
                 {
-                    errno = getAddressFromDesc(senderDesc, sender);
                     AEDisposeDesc(&senderDesc);
-                    /* UNCHECKED */ OXTStringCreateWithCStringAndRelease(sender, r_value);
+                    r_value = OXTValueRetain(kOXTEmptyString);
                     return;
                 }
-                delete[] sender;
                 break;
             }
         }  /* end switch */
         
-        if (errno == errAECoercionFail) //data could not display as text
+        if (errno == memFullErr)
         {
-            /* UNCHECKED */ OXTStringCreateWithCString("unknown type", r_value);
-            return;
+            OXTNoMemoryTellScript();
+            r_value = OXTValueRetain(kOXTEmptyString);
         }
-        
-        /* UNCHECKED */ OXTStringCreateWithCString("not found", r_value);
+        else if (errno == errAECoercionFail) //data could not display as text
+            r_value = OXTValueRetain(OXTSTR("unknown type"));
+        else
+            r_value = OXTValueRetain(OXTSTR("not found"));
     }
     
     // MW-2006-08-05: Vetted for Endian issues
@@ -2498,19 +2480,25 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         AEDisposeDesc(&receiver); //dispose of the receiver description record
         //add parameters to the Apple event
         OXTAutoStringRefAsUTF8String t_message;
-        /* UNCHECKED */ t_message.Lock(p_message);
-        AEPutParamPtr(&ae, keyDirectObject, typeUTF8Text, *t_message, t_message.Size());
+        if (!t_message.Lock(p_message) ||
+            AEPutParamPtr(&ae, keyDirectObject, typeUTF8Text, *t_message, t_message.Size()) == memFullErr)
+        {
+            AEDisposeDesc(&ae);
+            OXTS_mac_set_send_error(memFullErr);
+            r_value = OXTValueRetain(kOXTEmptyString);
+            return false;
+        }
         //Send the Apple event
         AppleEvent answer = { typeNull, NULL };
-        errno = AESend(&ae, &answer, kAEQueueReply, kAENormalPriority,
-                       kAEDefaultTimeout, NULL, NULL); //no reply
+        OSStatus t_error;
+        t_error = AESend(&ae, &answer, kAEQueueReply, kAENormalPriority,
+                         kAEDefaultTimeout, NULL, NULL); //no reply
         AEDisposeDesc(&ae);
         AEDisposeDesc(&answer);
-        if (errno != noErr)
+        errno = t_error;
+        if (t_error != noErr)
         {
-            char buffer[6 + I2L];
-            snprintf(buffer, sizeof(buffer), "error %d", errno);
-            OXTScriptResultSet(buffer);
+            OXTS_mac_set_send_error(t_error);
             
             r_value = OXTValueRetain(kOXTEmptyString);
             return false;
@@ -2558,6 +2546,8 @@ struct OXTMacListContext
 {
     OXTSystemListFolderEntriesCallback callback;
     void *context;
+    // False as soon as one could not be told of. The others are all the same
+    bool is_whole;
 };
 
 static void OXTS_mac_list_entry(void *p_context, const OXTMacFolderEntry& p_entry)
@@ -2567,7 +2557,10 @@ static void OXTS_mac_list_entry(void *p_context, const OXTMacFolderEntry& p_entr
     
     OXTAutoStringRef t_name;
     if (!OXTStringCreateWithBytes((const byte_t *)p_entry . name, strlen(p_entry . name), kOXTStringEncodingUTF8, false, &t_name))
+    {
+        t_context -> is_whole = false;
         return;
+    }
     
     char t_filetype[9];
     if (!p_entry . is_folder)
@@ -2594,7 +2587,8 @@ static void OXTS_mac_list_entry(void *p_context, const OXTMacFolderEntry& p_entr
     t_entry.file_type = t_filetype;
     t_entry.is_folder = p_entry . is_folder;
     
-    t_context -> callback(t_context -> context, &t_entry);
+    if (!t_context -> callback(t_context -> context, &t_entry))
+        t_context -> is_whole = false;
 }
 
 // OXT-Beyond: Carbon stays for the folders of other volumes than macOS' own (those
@@ -2612,16 +2606,17 @@ static bool OXTS_getentries_for_folder(OXTStringRef p_folder, OXTSystemListFolde
     FSRef t_current_fsref;
     
     OXTAutoStringRefAsUTF8String t_utf8_folder;
-    /* UNCHECKED */ t_utf8_folder . Lock(p_folder);
+    if (!t_utf8_folder . Lock(p_folder))
+        return false;
     
-    OXTMacListContext t_context = { p_callback, x_context };
+    OXTMacListContext t_context = { p_callback, x_context, true };
     if (OXTMacFolderHasNativeEntries(*t_utf8_folder))
-        return OXTMacListFolder(*t_utf8_folder, OXTS_mac_list_entry, &t_context);
+        return OXTMacListFolder(*t_utf8_folder, OXTS_mac_list_entry, &t_context) && t_context . is_whole;
     
     // (some folders Carbon knows nothing of, such as /dev)
     t_os_status = FSPathMakeRef((const UInt8 *)*t_utf8_folder, &t_current_fsref, &t_is_folder);
     if (t_os_status != noErr)
-        return OXTMacListFolder(*t_utf8_folder, OXTS_mac_list_entry, &t_context);
+        return OXTMacListFolder(*t_utf8_folder, OXTS_mac_list_entry, &t_context) && t_context . is_whole;
     if (!t_is_folder)
         return false;
     
@@ -2660,7 +2655,7 @@ static bool OXTS_getentries_for_folder(OXTStringRef p_folder, OXTSystemListFolde
         {
             OXTSystemFolderEntry t_entry;
             
-            OXTStringRef t_unicode_name;
+            OXTAutoStringRef t_unicode_name;
             bool t_is_entry_folder;
             
             t_is_entry_folder = t_catalog_infos[t_i] . nodeFlags & kFSNodeIsDirectoryMask;
@@ -2670,10 +2665,11 @@ static bool OXTS_getentries_for_folder(OXTStringRef p_folder, OXTSystemListFolde
                 if (t_names[t_i] . unicode[i] == '/')
                     t_names[t_i] . unicode[i] = ':';
             
-            if (t_names[t_i] . length != 0)
-                OXTStringCreateWithChars(t_names[t_i] . unicode, t_names[t_i] . length, t_unicode_name);
-            else
-                t_unicode_name = (OXTStringRef)OXTValueRetain(kOXTEmptyString);
+            if (!OXTStringCreateWithChars(t_names[t_i] . unicode, t_names[t_i] . length, &t_unicode_name))
+            {
+                t_context . is_whole = false;
+                continue;
+            }
             
             FSPermissionInfo *t_permissions;
             t_permissions = (FSPermissionInfo *)&(t_catalog_infos[t_i] . permissions);
@@ -2725,7 +2721,7 @@ static bool OXTS_getentries_for_folder(OXTStringRef p_folder, OXTSystemListFolde
                 t_backup_time += kCFAbsoluteTimeIntervalSince1970;
             }
             
-            t_entry.name = t_unicode_name;
+            t_entry.name = *t_unicode_name;
             t_entry.data_size = t_catalog_infos[t_i] . dataLogicalSize;
             t_entry.resource_size = t_catalog_infos[t_i] . rsrcLogicalSize;
             t_entry.creation_time = (uint64_t)t_creation_time;
@@ -2739,18 +2735,30 @@ static bool OXTS_getentries_for_folder(OXTStringRef p_folder, OXTSystemListFolde
             t_entry.file_type = t_filetype;
             t_entry.is_folder = t_catalog_infos[t_i] . nodeFlags & kFSNodeIsDirectoryMask;
             
-            p_callback(x_context, &t_entry);
-            
-            OXTValueRelease(t_unicode_name);
+            if (!p_callback(x_context, &t_entry))
+                t_context . is_whole = false;
         }
     } while(t_oserror != errFSNoMoreItems);
     
     FSCloseIterator(t_catalog_iterator);
     
-    return true;
+    return t_context . is_whole;
 }
 
 #pragma clang diagnostic pop
+
+// OXT-Beyond: the handle of a stream, or none if there is no memory for it: it is closed then
+static IO_handle OXTS_mac_create_handle(FILE *p_stream, bool p_is_serial_port = false)
+{
+    if (p_stream == NULL)
+        return NULL;
+    
+    IO_handle t_handle;
+    t_handle = new (nothrow) OXTStdioFileHandle(p_stream, p_is_serial_port);
+    if (t_handle == NULL)
+        fclose(p_stream);
+    return t_handle;
+}
 
 struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
 {
@@ -2827,10 +2835,10 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
             CFURLRef t_bundle_url = CFBundleCopyBundleURL(t_main_bundle);
             CFStringRef t_fs_path = CFURLCopyFileSystemPath(t_bundle_url, kCFURLPOSIXPathStyle);
             
-            // Change the current folder
+            // Change the current folder (or stay where we are, if that can't be)
             OXTAutoStringRef t_path;
             if (OXTStringCreateWithCFStringRef(t_fs_path, &t_path))
-                /* UNCHECKED */ SetCurrentFolder(*t_path);
+                (void)SetCurrentFolder(*t_path);
             
             CFRelease(t_bundle_url);
             CFRelease(t_fs_path);
@@ -2866,17 +2874,13 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         OXTCoreImageUnregister();
         // End
         
-        for (i = 0; i < 32; i++)
+        for (i = 0; i < ELEMENTS(unicodeconvertors); i++)
             if (unicodeconvertors[i])
                 DisposeUnicodeToTextInfo(&unicodeconvertors[i]);
         if (texttounicodeconvertor)
             DisposeTextToUnicodeInfo(texttounicodeconvertor);
         
-        for (i = 0; i< osancomponents; i++)
-        {
-            OXTValueRelease(osacomponents[i].compname);
-        }
-        OXTMemoryDeleteArray(osacomponents);
+        forgetosacomponents();
 #endif
         // End
     }
@@ -2930,17 +2934,12 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
 
 		if (t_len)
 		{
-			char *t_model = new (nothrow) char[t_len];
-			if (nil == t_model)
+			OXTAutoArray<char> t_model;
+			if (!t_model.New(t_len + 1))
 				return false;
-			sysctlbyname("hw.model", t_model, &t_len, NULL, 0);
-
-			if (!OXTStringCreateWithCStringAndRelease(t_model, r_string))
-			{
-				free(t_model);
-				return false;
-			}
-			return true;
+			sysctlbyname("hw.model", t_model.Ptr(), &t_len, NULL, 0);
+			
+			return OXTStringCreateWithCString(t_model.Ptr(), r_string);
 		}
 
 		return OXTStringCopy(OXTNameGetString(OXTN_unknown), r_string); //in case model name can't be read
@@ -3284,9 +3283,7 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
     {
         bool t_success;
         OXTAutoStringRef t_temp_file_auto;
-        char* t_temp_file_chars;
-        
-        t_temp_file_chars = nil;        
+        OXTAutoMallocPointer<char> t_temp_file_chars;
         
         OXTAutoStringRef t_path;
         t_success = OXTS_mac_find_folder(kOXTMacFolderOnSystemDisk, 'temp', true, &t_path);
@@ -3299,33 +3296,26 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
                 t_success = OXTStringFormat(&t_temp_file_auto, "%@/tmp.%d.XXXXXXXX", *t_path, getpid());
             
             if (t_success)
-            {
-                OXTAutoMallocPointer<char> temp;
-                /* UNCHECKED */ OXTStringConvertToCString(*t_temp_file_auto, &temp);
-                t_success = OXTMemoryAllocateCopy(*temp, strlen(*temp) + 1, t_temp_file_chars);
-                
-            }
+                t_success = OXTStringConvertToCString(*t_temp_file_auto, &t_temp_file_chars);
             
             if (t_success)
             {
-                t_fd = mkstemp(t_temp_file_chars);
+                t_fd = mkstemp(*t_temp_file_chars);
                 t_success = t_fd != -1;
             }
             
             if (t_success)
             {
                 close(t_fd);
-                t_success = unlink(t_temp_file_chars) == 0;
+                t_success = unlink(*t_temp_file_chars) == 0;
             }
         }
         
         if (t_success)
-            t_success = OXTStringCreateWithCString(t_temp_file_chars, r_tmp_name);
+            t_success = OXTStringCreateWithCString(*t_temp_file_chars, r_tmp_name);
         
         if (!t_success)
             r_tmp_name = OXTValueRetain(kOXTEmptyString);
-        
-        OXTMemoryDeallocate(t_temp_file_chars);
         
         return t_success;
     }
@@ -3350,7 +3340,7 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         // NOTE: the overall operation should still succeed if the redirect doesn't exist
         if (t_success && *t_files &&
             OXTS_apply_redirect(*t_path, false, &t_redirect))
-            t_success = OXTS_getentries_for_folder(*t_redirect, p_callback, x_context) || t_success;
+            OXTOrTellIfNoMemory(OXTS_getentries_for_folder(*t_redirect, p_callback, x_context));
         
         return t_success;
     }
@@ -3510,14 +3500,16 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
                 if (!OXTStringCopySubstring(p_path, OXTRangeMakeMinMax(1, t_user_end), &t_username))
                     return false;
                 OXTAutoStringRefAsUTF8String t_utf8_username;
-                /* UNCHECKED */ t_utf8_username . Lock(*t_username);
+                if (!t_utf8_username . Lock(*t_username))
+                    return false;
                 struct passwd *t_password = getpwnam(*t_utf8_username);
                 t_home = t_password != NULL ? t_password->pw_dir : NULL;
             }
 
             OXTAutoStringRef t_home_path;
-            if (t_home != NULL)
-                /* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)t_home, strlen(t_home), kOXTStringEncodingUTF8, false, &t_home_path);
+            if (t_home != NULL &&
+                !OXTStringCreateWithBytes((const byte_t *)t_home, strlen(t_home), kOXTStringEncodingUTF8, false, &t_home_path))
+                return false;
 
             if (*t_home_path != nil)
             {
@@ -3552,15 +3544,10 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         
         // SN-2015-06-08: [[ Bug 15432 ]] Use realpath to solve the symlink
         OXTAutoStringRefAsUTF8String t_utf8_path;
-        bool t_success;
-        t_success = true;
+        if (!t_utf8_path . Lock(*t_fullpath))
+            return false;
 
-        if (t_success)
-            t_success = t_utf8_path . Lock(*t_fullpath);
-
-        char *t_resolved_path;
-
-        t_resolved_path = realpath(*t_utf8_path, NULL);
+        OXTAutoMallocPointer<char> t_resolved_path(realpath(*t_utf8_path, NULL));
 
         // If the does not exist, then realpath will fail: we want to
         // return something though, so we keep the input path (as it
@@ -3568,14 +3555,10 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         // OXT-Beyond: which was not done here. What was put into a url
         // through a link that points nowhere was lost, and the result said
         // nothing of it; now the system makes the file, as on Linux.
-        if (t_resolved_path != NULL)
-            t_success = OXTStringCreateWithBytes((const byte_t*)t_resolved_path, strlen(t_resolved_path), kOXTStringEncodingUTF8, false, r_resolved_path);
-        else
-            t_success = OXTStringCopy(*t_fullpath, r_resolved_path);
-
-        OXTMemoryDelete(t_resolved_path);
-
-        return t_success;
+        if (*t_resolved_path != NULL)
+            return OXTStringCreateWithBytes((const byte_t*)*t_resolved_path, strlen(*t_resolved_path), kOXTStringEncodingUTF8, false, r_resolved_path);
+        
+        return OXTStringCopy(*t_fullpath, r_resolved_path);
     }
 	
     virtual IO_handle DeployOpen(OXTStringRef p_path, intenum_t p_mode)
@@ -3583,20 +3566,11 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         if (p_mode != kOXTOpenFileModeCreate)
             return OpenFile(p_path, p_mode, False);
         
-        FILE *fptr;
-        IO_handle t_handle;
-        t_handle = NULL;
-        
         OXTAutoStringRefAsUTF8String t_path_utf;
         if (!t_path_utf.Lock(p_path))
             return NULL;
         
-        fptr = fopen(*t_path_utf, IO_CREATE_MODE);
-
-        if (fptr != nil)
-            t_handle = new (nothrow) OXTStdioFileHandle(fptr);
-        
-        return t_handle;
+        return OXTS_mac_create_handle(fopen(*t_path_utf, IO_CREATE_MODE));
     }
     
 	virtual IO_handle OpenFile(OXTStringRef p_path, intenum_t p_mode, Boolean p_map)
@@ -3640,6 +3614,8 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
                         //   opened this way, as ever, but it is not read there
                         munmap(t_buffer, t_len);
                         t_handle = new (nothrow) OXTReadOnlyFileHandle(t_fd, t_len);
+                        if (t_handle == NULL)
+                            close(t_fd);
                         return t_handle;
                     }
                 }
@@ -3690,10 +3666,7 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         if (fptr != NULL && created)
             OXTS_mac_setfiletype(p_path);
         
-		if (fptr != NULL)
-            t_handle = new (nothrow) OXTStdioFileHandle(fptr);
-        
-        return t_handle;
+        return OXTS_mac_create_handle(fptr);
     }
     
 	virtual IO_handle OpenFd(uint32_t p_fd, intenum_t p_mode)
@@ -3726,18 +3699,13 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         if (p_mode == kOXTOpenFileModeWrite)
 			setvbuf(t_stream, NULL, _IONBF, 0);
 		
-		IO_handle t_handle;
-		t_handle = new (nothrow) OXTStdioFileHandle(t_stream);
-		
-		return t_handle;
+		return OXTS_mac_create_handle(t_stream);
     }
     
 	virtual IO_handle OpenDevice(OXTStringRef p_path, intenum_t p_mode)
     {
 		FILE *fptr;
         
-        IO_handle t_handle;
-        t_handle = NULL;
 		//opening regular files
 		//set the file type and it's creator. These are 2 global variables
         
@@ -3785,10 +3753,10 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
             // SN-2014-05-02 [[ Bug 12246 ]] Serial I/O fails on write
             // The serial port number is never used in the 6.X engine... and switching to an STDIO file
             // is enough to have the serial devices working perfectly.
-            t_handle = new (nothrow) OXTStdioFileHandle(fptr, true);
+            return OXTS_mac_create_handle(fptr, true);
         }
         
-        return t_handle;
+        return NULL;
     }
 	
 	virtual bool LongFilePath(OXTStringRef p_path, OXTStringRef& r_long_path)
@@ -3830,21 +3798,23 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
                 CreateUnicodeToTextInfoByEncoding(scriptEncoding,
                                                   &unicodeconvertors[fscript]);
             }
-            ByteCount processedbytes, outlength;
             t_return_size = 0;
             
             // MW-2008-06-12: [[ Bug 6313 ]] Loop through all input characters, replacing unknown
             //   ones with ? - this mimics Windows behaviour.
             // MW-2008-06-12: Make sure we loop until we have no pairs of bytes left otherwise
             //   we go into an infinite loop when doing things like uniDecode("abc")
-            while(p_string_length > 1)
+            // OXT-Beyond: each piece goes after the one before it, as long as there is room. (What
+            // came after a character that the encoding does not have went over the beginning.)
+            while(p_string_length > 1 && t_return_size < p_buffer_length)
             {
+                ByteCount processedbytes = 0, outlength = 0;
                 ConvertFromUnicodeToText(unicodeconvertors[fscript], p_string_length, (UniChar *)t_src_ptr,
                                          kUnicodeLooseMappingsMask
                                          | kUnicodeStringUnterminatedBit
                                          | kUnicodeUseFallbacksBit, 0, NULL, 0, NULL,
-                                         p_buffer_length, &processedbytes,
-                                         &outlength, (LogicalAddress)r_buffer);
+                                         p_buffer_length - t_return_size, &processedbytes,
+                                         &outlength, (LogicalAddress)t_dest_ptr);
                 if (processedbytes == 0)
                 {
                     *t_dest_ptr = '?';
@@ -3877,10 +3847,13 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
                 UpgradeScriptInfoToTextEncoding(fscript, kTextLanguageDontCare,
                                                 kTextRegionDontCare, NULL,
                                                 &scriptEncoding);
+                // (Without one nothing is converted)
+                oldcharset = UINT32_MAX;
+                if (CreateTextToUnicodeInfoByEncoding(scriptEncoding, &texttounicodeinfo) != noErr)
+                    return 0;
                 texttounicodeconvertor = &texttounicodeinfo;
-                CreateTextToUnicodeInfoByEncoding(scriptEncoding, texttounicodeconvertor);
             }
-            ByteCount processedbytes, outlength;
+            ByteCount processedbytes = 0, outlength = 0;
             ConvertFromTextToUnicode(*texttounicodeconvertor, p_string_length, (LogicalAddress) p_string,
                                      kUnicodeLooseMappingsMask
                                      | kUnicodeUseFallbacksMask, 0, NULL, 0, NULL,
@@ -4059,7 +4032,7 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         bool t_is_path;
         if (OXTStringBeginsWithCString(p_document, (const char_t*)"file:", kOXTStringOptionCompareCaseless))
         {
-            OXTStringCopySubstring(p_document, OXTRangeMakeMinMax(5, OXTStringGetLength(p_document)), &t_url);
+            t_success = OXTStringCopySubstring(p_document, OXTRangeMakeMinMax(5, OXTStringGetLength(p_document)), &t_url);
             t_is_path = true;
         }
         else
@@ -4068,11 +4041,10 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
             t_is_path = false;
         }
         
+        // (only for want of memory can this not be)
         if (t_success)
-        {
-            if (!OXTStringConvertToCFStringRef(*t_url, t_cf_document))
-                t_success = false;
-        }
+            t_success = OXTStringConvertToCFStringRef(*t_url, t_cf_document);
+        OXTOrTellScript(t_success);
         
         CFURLRef t_cf_url;
         t_cf_url = NULL;
@@ -4145,15 +4117,14 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
 			OXTStringIsEqualToCString(p_language, "AppleScript", kOXTStringOptionCompareCaseless) &&
 			GetProcessIsTranslated())
 		{
-			OXTParameter *t_param = new (nothrow) OXTParameter;
-			t_param->setvalueref_argument(p_script);
+			OXTParameter t_param;
+			t_param.setvalueref_argument(p_script);
 			OXTScriptResultClear();
-			OXTDefaultStackGet()->domess(OXTSTR(APPLESCRIPT_SCRIPT), t_param, true);
-			delete t_param;
+			OXTDefaultStackGet()->domess(OXTSTR(APPLESCRIPT_SCRIPT), &t_param, true);
 			return;
 		}
 
-        getosacomponents();
+        OXTOrTellScript(getosacomponents());
         OSAcomponent *posacomp = NULL;
         uint2 i;
         for (i = 0; i < osancomponents; i++)
@@ -4173,17 +4144,20 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         t_instance = OXTMacGetScriptLanguage(posacomp->compsubtype);
         //self check if returns error
         OSAID scriptid;
-        if (osacompile(p_script, t_instance, scriptid) != noErr)
+        OSStatus err;
+        err = osacompile(p_script, t_instance, scriptid);
+        OXTOrTellScript(err != memFullErr);
+        if (err != noErr)
         {
             OXTScriptResultSet("compiler error");
             return;
         }
         OXTAutoStringRef rvalue;
-        OSStatus err;
         err = osaexecute(&rvalue, t_instance, scriptid);
+        OXTOrTellScript(err != memFullErr);
         if (err == noErr)
         {
-            /* UNCHECKED */ OXTScriptResultSetValue(*rvalue);
+            OXTScriptResultSetValue(*rvalue);
         }
         else if (err == errOSAScriptError)
         {
@@ -4209,7 +4183,8 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
         if (!OXTListCreateMutable('\n', &t_list))
             return false;
         
-        getosacomponents();
+        if (!getosacomponents())
+            return false;
         for (uindex_t i = 0; i < osancomponents; i++)
             if (!OXTListAppend(*t_list, osacomponents[i].compname))
                 return false;
@@ -4258,37 +4233,40 @@ OXTSystemInterface *OXTSystemCreate(void)
 
 
 // SN-2014-10-07: [[ Bug 13587 ]] Using a OXTList allows us to preserve unicode chars
-static bool fetch_ae_as_fsref_list(OXTListRef &r_list)
+// (An error when what the event has are no files, and memFullErr without memory)
+static OSErr fetch_ae_as_fsref_list(OXTListRef &r_list)
 {
-	AEDescList docList; //get a list of alias records for the documents
-    long count;
     // SN-2015-04-14: [[ Bug 15105 ]] We want to return at least an empty list
     //  in any case where we return true
     // SN-2014-10-07: [[ Bug 13587 ]] We store the paths in a list
     OXTAutoListRef t_list;
-    /* UNCHECKED */ OXTListCreateMutable('\n', &t_list);
+    if (!OXTListCreateMutable('\n', &t_list))
+        return memFullErr;
     
+	AEDescList docList; //get a list of alias records for the documents
 	if (AEGetParamDesc(aePtr, keyDirectObject,
-					   typeAEList, &docList) == noErr
-		&& AECountItems(&docList, &count) == noErr && count > 0)
+					   typeAEList, &docList) == noErr)
 	{
-		long item;
+		long count = 0;
+		if (AECountItems(&docList, &count) != noErr)
+			count = 0;
+		
+		OSErr t_error = noErr;
 		// starts from count==1
-        
-		for (item = 1; item <= count; item++)
+		for (long item = 1; t_error == noErr && item <= count; item++)
 		{
             // SN-2014-10-07: [[ Bug 13587 ]] Append directly the string, instead of converting to a CString
             OXTAutoStringRef t_fullpathname;
-			if (OXTS_mac_get_event_file(docList, item, &t_fullpathname) != noErr)
-			{
-				AEDisposeDesc(&docList);
-				return false;
-			}
-            OXTListAppend(*t_list, *t_fullpathname);
+			t_error = OXTS_mac_get_event_file(docList, item, &t_fullpathname);
+			if (t_error == noErr && !OXTListAppend(*t_list, *t_fullpathname))
+				t_error = memFullErr;
 		}
 		AEDisposeDesc(&docList);
+		if (t_error != noErr)
+			return t_error;
 	}
-    return OXTListCopy(*t_list, r_list);
+    
+    return OXTListCopy(*t_list, r_list) ? noErr : memFullErr;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -4343,8 +4321,8 @@ static OSStatus getDesc(short locKind, OXTStringRef zone, OXTStringRef machine,
         {
             // Convert the process name (as a Pascal string) into a StringRef
             OXTAutoStringRef t_process_name;
-            if (!OXTStringCreateWithPascalString(pInfoRec.processName, &t_process_name))
-                return ioErr;
+            if (!OXTOrTellScript(OXTStringCreateWithPascalString(pInfoRec.processName, &t_process_name)))
+                return memFullErr;
             if (OXTStringIsEqualTo(*t_process_name, app, kOXTStringOptionCompareCaseless))
             {
                 processFound = True;
@@ -4360,283 +4338,165 @@ static OSStatus getDesc(short locKind, OXTStringRef zone, OXTStringRef machine,
 #pragma clang diagnostic pop
 }
 
-// MW-2006-08-05: Vetted for Endian issues
+// OXT-Beyond: a value of an event, as an attribute of it or as a parameter
+struct OXTMacEventValue
+{
+	const AppleEvent *event;
+	AEKeyword key;
+	bool is_attribute;
+	
+	OSErr GetType(DescType& r_type, Size& r_size) const
+	{
+		return is_attribute ? AESizeOfAttribute(event, key, &r_type, &r_size) :
+			AESizeOfParam(event, key, &r_type, &r_size);
+	}
+	
+	// As much as there is room for
+	OSErr GetData(DescType p_type, void *r_data, Size p_room, Size& r_size) const
+	{
+		DescType t_type;
+		return is_attribute ? AEGetAttributePtr(event, key, p_type, &t_type, r_data, p_room, &r_size) :
+			AEGetParamPtr(event, key, p_type, &t_type, r_data, p_room, &r_size);
+	}
+	
+	// A number of the type that the event names
+	template<typename T> OSErr GetNumber(DescType p_type, T& r_number) const
+	{
+		Size t_size;
+		r_number = 0;
+		return GetData(p_type, &r_number, sizeof(r_number), t_size);
+	}
+	
+	// The same as a text
+	template<typename T> OSErr FormatNumber(DescType p_type, const char *p_format, OXTStringRef& r_text) const
+	{
+		T t_number;
+		OSErr t_error;
+		t_error = GetNumber(p_type, t_number);
+		if (t_error == noErr && !OXTStringFormat(r_text, p_format, t_number))
+			t_error = memFullErr;
+		return t_error;
+	}
+	
+	OSErr GetDesc(DescType p_type, AEDesc& r_desc) const
+	{
+		return is_attribute ? AEGetAttributeDesc(event, key, p_type, &r_desc) :
+			AEGetParamDesc(event, key, p_type, &r_desc);
+	}
+};
+
+// (memFullErr when there is no memory for the text. MW-2006-08-05: Vetted for Endian issues)
+static OSErr getAEValue(const OXTMacEventValue& p_value, OXTStringRef &r_result)
+{
+	DescType dt;
+	Size s;
+	OSErr t_error;
+	t_error = p_value.GetType(dt, s);
+	if (t_error != noErr)
+		return t_error;
+	
+	switch (dt)
+	{
+		case typeBoolean:
+		{
+			Boolean b;
+			t_error = p_value.GetNumber(dt, b);
+			if (t_error == noErr)
+				r_result = OXTValueRetain(b ? kOXTTrueString : kOXTFalseString);
+			return t_error;
+		}
+		case typeUTF8Text:
+		case typeChar:
+		{
+			OXTAutoArray<byte_t> t_chars;
+			if (s < 0 || s >= UINDEX_MAX || !t_chars.New(uindex_t(s) + 1))
+				return memFullErr;
+			
+			Size t_read;
+			t_error = p_value.GetData(dt, t_chars.Ptr(), s, t_read);
+			if (t_error != noErr)
+				return t_error;
+			
+			uindex_t t_length = uindex_t(OXTMin(s, t_read));
+			if (dt == typeUTF8Text ?
+					!OXTStringCreateWithBytes(t_chars.Ptr(), t_length, kOXTStringEncodingUTF8, false, r_result) :
+					!OXTStringCreateWithNativeChars(t_chars.Ptr(), t_length, r_result))
+				return memFullErr;
+			return noErr;
+		}
+		case typeType:
+		{
+			FourCharCode t_type;
+			t_error = p_value.GetNumber(dt, t_type);
+			if (t_error != noErr)
+				return t_error;
+			
+			t_type = OXTSwapInt32NetworkToHost(t_type);
+			return OXTStringCreateWithNativeChars((const char_t *)&t_type, 4, r_result) ? noErr : memFullErr;
+		}
+		// OXT-Beyond: (a number was the letters that it is written with, such as "d")
+		case typeSInt16:
+			return p_value.FormatNumber<int16_t>(dt, "%" PRId16, r_result);
+		case typeSInt32:
+			return p_value.FormatNumber<int32_t>(dt, "%" PRId32, r_result);
+		case typeSInt64:
+			return p_value.FormatNumber<int64_t>(dt, "%" PRId64, r_result);
+		case typeIEEE32BitFloatingPoint:
+			return p_value.FormatNumber<float32_t>(dt, "%12.12g", r_result);
+		case typeIEEE64BitFloatingPoint:
+			return p_value.FormatNumber<float64_t>(dt, "%12.12g", r_result);
+		case typeUInt16:
+			return p_value.FormatNumber<uint16_t>(dt, "%" PRIu16, r_result);
+		case typeUInt32:
+			return p_value.FormatNumber<uint32_t>(dt, "%" PRIu32, r_result);
+		case typeUInt64:
+			return p_value.FormatNumber<uint64_t>(dt, "%" PRIu64, r_result);
+		case typeNull:
+			r_result = OXTValueRetain(kOXTEmptyString);
+			return noErr;
+		case typeFSRef:
+		{
+			// (empty when the file is no longer there)
+			AEDesc t_file;
+			t_error = p_value.GetDesc(dt, t_file);
+			if (t_error != noErr)
+				return t_error;
+			
+			t_error = OXTS_mac_get_event_file(t_file, r_result);
+			AEDisposeDesc(&t_file);
+			return t_error == noErr || t_error == memFullErr ? t_error : ioErr;
+		}
+		default:
+			return OXTStringFormat(r_result, "unknown type %4.4s", (char*)&dt) ? noErr : memFullErr;
+	}
+}
+
 static OSStatus getAEAttributes(const AppleEvent *ae, AEKeyword key, OXTStringRef &r_result)
 {
-	DescType rType;
-	Size rSize;
-	DescType dt;
-	Size s;
-    bool t_success = false;
-	if ((errno = AESizeOfAttribute(ae, key, &dt, &s)) == noErr)
-	{
-		switch (dt)
-		{
-            case typeBoolean:
-			{
-				Boolean b;
-				AEGetAttributePtr(ae, key, dt, &rType, &b, s, &rSize);
-				r_result = OXTValueRetain(b ? kOXTTrueString : kOXTFalseString);
-                break;
-			}
-            case typeUTF8Text:
-            {
-                byte_t *result = new (nothrow) byte_t[s + 1];
-                AEGetAttributePtr(ae, key, dt, &rType, result, s, &rSize);
-                t_success = OXTStringCreateWithBytes(result, s, kOXTStringEncodingUTF8, false, r_result);
-                delete[] result;
-                break;
-            }
-            case typeChar:
-            {
-                char_t *result = new (nothrow) char_t[s + 1];
-                AEGetAttributePtr(ae, key, dt, &rType, result, s, &rSize);
-                t_success = OXTStringCreateWithNativeChars(result, s, r_result);
-                delete[] result;
-                break;
-            }
-            case typeType:
-            {
-                FourCharCode t_type;
-                AEGetAttributePtr(ae, key, dt, &rType, &t_type, s, &rSize);
-                char *result;
-                result = FourCharCodeToString(t_type);
-                t_success = OXTStringCreateWithNativeChars((char_t*)result, 4, r_result);
-                delete[] result;
-			}
-                break;
-            case typeSInt16:
-			{
-				int16_t i;
-				AEGetAttributePtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRId16, i);
-				break;
-			}
-            case typeSInt32:
-			{
-				int32_t i;
-				AEGetAttributePtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRId32, i);
-				break;
-			}
-            case typeSInt64:
-            {
-                int64_t i;
-                AEGetAttributePtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRId64, i);
-                break;
-            }
-            case typeIEEE32BitFloatingPoint:
-			{
-				float32_t f;
-				AEGetAttributePtr(ae, key, dt, &rType, &f, s, &rSize);
-                t_success = OXTStringFormat(r_result, "%12.12g", f);
-				break;
-			}
-            case typeIEEE64BitFloatingPoint:
-			{
-				float64_t f;
-				AEGetAttributePtr(ae, key, dt, &rType, &f, s, &rSize);
-                t_success = OXTStringFormat(r_result, "%12.12g", f);
-				break;
-			}
-            case typeUInt16:
-            {
-                uint16_t i;
-                AEGetAttributePtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRIu16, i);
-                break;
-            }
-            case typeUInt32:
-			{
-				uint32_t i;
-				AEGetAttributePtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRIu32, i);
-				break;
-			}
-            case typeUInt64:
-            {
-                uint64_t i;
-                AEGetAttributePtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRIu64, i);
-                break;
-            }
-            case typeNull:
-                r_result = OXTValueRetain(kOXTEmptyString);
-                break;
-            case typeFSRef:
-			{
-				// (empty when the file is no longer there)
-				AEDesc t_file;
-				errno = AEGetAttributeDesc(ae, key, dt, &t_file);
-				if (errno == noErr)
-				{
-					t_success = OXTS_mac_get_event_file(t_file, r_result) == noErr;
-					AEDisposeDesc(&t_file);
-				}
-			}
-                break;
-            default:
-                t_success = OXTStringFormat(r_result, "unknown type %4.4s", (char*)&dt);
-                break;
-		}
-	}
-    
-    if (!t_success && errno == 0)
-        errno = ioErr;
-    
-	return errno;
+	return getAEValue({ ae, key, true }, r_result);
 }
 
-// MW-2006-08-05: Vetted for Endian issues
 static OSStatus getAEParams(const AppleEvent *ae, AEKeyword key, OXTStringRef &r_result)
 {
-	DescType rType;
-	Size rSize;
-	DescType dt;
-	Size s;
-    bool t_success = true;
-	if ((errno = AESizeOfParam(ae, key, &dt, &s)) == noErr)
-	{
-		switch (dt)
-		{
-            case typeBoolean:
-			{
-				Boolean b;
-				AEGetParamPtr(ae, key, dt, &rType, &b, s, &rSize);
-				r_result = OXTValueRetain(b ? kOXTTrueString : kOXTFalseString);
-                break;
-			}
-            case typeUTF8Text:
-            {
-                byte_t *result = new (nothrow) byte_t[s + 1];
-                AEGetParamPtr(ae, key, dt, &rType, result, s, &rSize);
-                t_success = OXTStringCreateWithBytesAndRelease(result, s, kOXTStringEncodingUTF8, false, r_result);
-                break;
-            }
-            case typeChar:
-            {
-                char_t *result = new (nothrow) char_t[s + 1];
-                AEGetParamPtr(ae, key, dt, &rType, result, s, &rSize);
-                t_success = OXTStringCreateWithNativeChars(result, s, r_result);
-                delete[] result;
-                break;
-            }
-            case typeType:
-            {
-                FourCharCode t_type;
-                AEGetParamPtr(ae, key, dt, &rType, &t_type, s, &rSize);
-                char *result;
-                result = FourCharCodeToString(t_type);
-                t_success = OXTStringCreateWithNativeChars((char_t*)result, 4, r_result);
-                delete[] result;
-			}
-                break;
-            case typeSInt16:
-			{
-				int16_t i;
-				AEGetParamPtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRId16, i);
-				break;
-			}
-            case typeSInt32:
-			{
-				int32_t i;
-				AEGetParamPtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRId32, i);
-				break;
-			}
-            case typeSInt64:
-            {
-                int64_t i;
-                AEGetParamPtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRId64, i);
-                break;
-            }
-            case typeIEEE32BitFloatingPoint:
-			{
-				float32_t f;
-				AEGetParamPtr(ae, key, dt, &rType, &f, s, &rSize);
-                t_success = OXTStringFormat(r_result, "%12.12g", f);
-				break;
-			}
-            case typeIEEE64BitFloatingPoint:
-			{
-				float64_t f;
-				AEGetParamPtr(ae, key, dt, &rType, &f, s, &rSize);
-                t_success = OXTStringFormat(r_result, "%12.12g", f);
-				break;
-			}
-            case typeUInt16:
-            {
-                uint16_t i;
-                AEGetParamPtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRIu16, i);
-                break;
-            }
-            case typeUInt32:
-			{
-				uint32_t i;
-				AEGetParamPtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRIu32, i);
-				break;
-			}
-            case typeUInt64:
-            {
-                uint64_t i;
-                AEGetParamPtr(ae, key, dt, &rType, &i, s, &rSize);
-                t_success = OXTStringFormat(r_result, PRIu64, i);
-                break;
-            }
-            case typeNull:
-                r_result = OXTValueRetain(kOXTEmptyString);
-                break;
-            case typeFSRef:
-			{
-				// (empty when the file is no longer there)
-				AEDesc t_file;
-				errno = AEGetParamDesc(ae, key, dt, &t_file);
-				if (errno == noErr)
-				{
-					t_success = OXTS_mac_get_event_file(t_file, r_result) == noErr;
-					AEDisposeDesc(&t_file);
-				}
-			}
-                break;
-            default:
-               t_success = OXTStringFormat(r_result, "unknown type %4.4s", (char*)&dt);
-                break;
-		}
-	}
-    
-    if (!t_success && errno == 0)
-        errno = ioErr;
-    
-	return errno;
-}
-
-static OSStatus getAddressFromDesc(AEAddressDesc targetDesc, char *address)
-{/* This function returns the zone, machine, and application name for the
-  indicated target descriptor.  */
-    
-    
-	address[0] = '\0';
-	return noErr;
-    
+	return getAEValue({ ae, key, false }, r_result);
 }
 
 static OSStatus osacompile(OXTStringRef s, ComponentInstance compinstance,
                         OSAID &scriptid)
 {
-	AEDesc aedscript;
-    OXTAutoStringRef t_mutable_copy;
-    /* UNCHECKED */ OXTStringMutableCopy(s, &t_mutable_copy);
-	/* UNCHECKED */ OXTStringFindAndReplaceChar(*t_mutable_copy, '\n', '\r', kOXTCompareExact);
 	scriptid = kOSANullScript;
+    OXTAutoStringRef t_mutable_copy;
     OXTAutoStringRefAsUTF8String t_temp;
-    /* UNCHECKED */ t_temp.Lock(*t_mutable_copy);
-    AECreateDesc(typeUTF8Text, *t_temp, t_temp.Size(), &aedscript);
-	OSStatus err = OSACompile(compinstance, &aedscript, kOSAModeNull, &scriptid);
+    if (!OXTStringMutableCopy(s, &t_mutable_copy) ||
+        !OXTStringFindAndReplaceChar(*t_mutable_copy, '\n', '\r', kOXTCompareExact) ||
+        !t_temp.Lock(*t_mutable_copy))
+        return memFullErr;
+    
+	AEDesc aedscript = { typeNull, NULL };
+	OSStatus err = AECreateDesc(typeUTF8Text, *t_temp, t_temp.Size(), &aedscript);
+	if (err != noErr)
+		return err;
+	err = OSACompile(compinstance, &aedscript, kOSAModeNull, &scriptid);
 	AEDisposeDesc(&aedscript);
 	return err;
 }
@@ -4650,12 +4510,22 @@ static OSStatus osaexecute(OXTStringRef& r_string, ComponentInstance compinstanc
 	                 kOSAModeNull, &scriptresult);
 	if (err != noErr)
 		return err;
-	AEDesc aedresult;
-	OSADisplay(compinstance, scriptresult, typeUTF8Text, kOSAModeNull, &aedresult);
-	Size tsize = AEGetDescDataSize(&aedresult);
-	byte_t *buffer = new (nothrow) byte_t[tsize];
-	err = AEGetDescData(&aedresult,buffer,tsize);
-    /* UNCHECKED */ OXTStringCreateWithBytesAndRelease(buffer, tsize, kOXTStringEncodingUTF8, false, r_string);
+	
+	// (What can't be shown as a text is none)
+	AEDesc aedresult = { typeNull, NULL };
+	err = OSADisplay(compinstance, scriptresult, typeUTF8Text, kOSAModeNull, &aedresult);
+	if (err != memFullErr)
+	{
+		Size tsize = AEGetDescDataSize(&aedresult);
+		OXTAutoArray<byte_t> buffer;
+		if (tsize < 0 || tsize >= UINDEX_MAX || !buffer.New(uindex_t(tsize) + 1))
+			err = memFullErr;
+		else
+			err = AEGetDescData(&aedresult, buffer.Ptr(), tsize);
+		if (err == noErr &&
+			!OXTStringCreateWithBytes(buffer.Ptr(), uindex_t(tsize), kOXTStringEncodingUTF8, false, r_string))
+			err = memFullErr;
+	}
 	AEDisposeDesc(&aedresult);
 	OSADispose(compinstance, scriptresult);
 	return err;
@@ -4663,22 +4533,40 @@ static OSStatus osaexecute(OXTStringRef& r_string, ComponentInstance compinstanc
 
 static void addosacomponent(void *context, CFStringRef p_name, OSType p_type)
 {
+	bool *x_success = (bool *)context;
 	OXTAutoStringRef t_compname;
-	if (OXTStringCreateWithCFStringRef(p_name, &t_compname) &&
+	*x_success = *x_success &&
+		OXTStringCreateWithCFStringRef(p_name, &t_compname) &&
 		t_compname.MakeMutable() &&
 		OXTStringLowercase(*t_compname, kOXTLocaleBasic) &&
 		t_compname.MakeImmutable() &&
-		OXTMemoryResizeArray(osancomponents + 1, osacomponents, osancomponents))
+		OXTMemoryResizeArray(osancomponents + 1, osacomponents, osancomponents);
+	if (*x_success)
 	{
 		osacomponents[osancomponents - 1].compname = OXTValueRetain(*t_compname);
 		osacomponents[osancomponents - 1].compsubtype = p_type;
 	}
 }
 
-static void getosacomponents()
+static void forgetosacomponents()
 {
-	if (osacomponents == NULL)
-		OXTMacListScriptLanguages(addosacomponent, nullptr);
+	for (uindex_t i = 0; i < osancomponents; i++)
+		OXTValueRelease(osacomponents[i].compname);
+	OXTMemoryDeleteArray(osacomponents);
+	osacomponents = NULL;
+	osancomponents = 0;
+}
+
+static bool getosacomponents()
+{
+	if (osacomponents != NULL)
+		return true;
+	
+	bool t_success = true;
+	OXTMacListScriptLanguages(addosacomponent, &t_success);
+	if (!t_success)
+		forgetosacomponents();
+	return t_success;
 }
 
 struct  LangID2Charset
@@ -4760,7 +4648,7 @@ bool OXTS_get_browsers(OXTStringRef &r_browsers)
                 t_success = t_browser_path != nullptr;
             }
             
-            CFBundleRef t_browser_bundle = CFBundleCreate(nullptr, t_browser_url);
+            CFBundleRef t_browser_bundle = nullptr;
             if (t_success)
             {
                 t_browser_bundle = CFBundleCreate(nullptr, t_browser_url);

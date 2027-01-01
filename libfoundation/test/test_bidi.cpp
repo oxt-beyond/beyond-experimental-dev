@@ -117,14 +117,82 @@ TEST(bidi, visual_runs_are_in_the_order_of_icu)
 	}
 }
 
-// The levels of a text
-static std::vector<uint8_t> levels(const std::vector<unichar_t>& p_chars, intenum_t p_base_level)
+// The level of each character, for text in a paragraph with this level
+static std::vector<int> levels(const std::vector<unichar_t>& p_chars, uint8_t p_base_level)
 {
 	OXTAutoStringRef t_string;
 	EXPECT_TRUE(OXTStringCreateWithChars(p_chars.data(), uindex_t(p_chars.size()), &t_string));
+
 	OXTAutoArray<uint8_t> t_levels;
 	EXPECT_TRUE(OXTBidiResolveTextDirection(*t_string, p_base_level, t_levels.PtrRef(), t_levels.SizeRef()));
-	return std::vector<uint8_t>(t_levels.Ptr(), t_levels.Ptr() + t_levels.Size());
+	EXPECT_EQ(t_levels.Size(), p_chars.size());
+	return std::vector<int>(t_levels.Ptr(), t_levels.Ptr() + t_levels.Size());
+}
+
+// A text in which nothing goes from right to left is all at level 0, and there is a short
+// way to say so. The long way has to say the same: it is taken when a letter of Hebrew
+// comes at the end, behind a Latin one that keeps it from changing what stands before
+TEST(bidi, one_way_is_level_zero)
+{
+	// letters, digits, what stands between them, spaces, a tab, the ends of lines and
+	// paragraphs, brackets, marks, and what has no width ...
+	static const unichar_t kLatin[] = {
+		'a', 'Z', ' ', '1', '2', '.', ',', ':', '+', '-', '$', '%', '#', '(', ')', '[', ']', '<', '"', '\t', 0x0B, '\n', '\r',
+		0x01, 0x1C, 0x1F, 0x7F, 0x85, 0xA0, 0xAB, 0xAD, 0xB2, 0xE9, 0x0301, 0x0391, 0x0416, 0x0531, 0x058F,
+	};
+	// ... and of other scripts (Devanagari, Ethiopic with its mark, Han, a zero width
+	// space and a joiner, a bracket of Han, an emoji in two parts)
+	static const unichar_t kOthers[] = {
+		'a', '1', ' ', '(', ')', 0x0915, 0x094D, 0x0966, 0x1208, 0x1361, 0x4E00, 0x3001, 0x3008, 0x3009,
+		0x200B, 0x200D, 0x2028, 0x20AC, 0xFF11, 0xD83D, 0xDE00,
+	};
+
+	std::minstd_rand t_random(1);
+	for (int t_try = 0; t_try < 4000; t_try++)
+	{
+		const unichar_t *t_from = (t_try & 1) ? kOthers : kLatin;
+		size_t t_count = (t_try & 1) ? sizeof(kOthers) / sizeof(kOthers[0]) : sizeof(kLatin) / sizeof(kLatin[0]);
+
+		std::vector<unichar_t> t_chars(1 + t_random() % 24);
+		for (unichar_t& t_char : t_chars)
+			t_char = t_from[t_random() % t_count];
+
+		std::vector<int> t_zeros(t_chars.size(), 0);
+		ASSERT_EQ(levels(t_chars, 0), t_zeros) << "text " << t_try;
+
+		t_chars.push_back('x');
+		t_chars.push_back(0x05D0);
+		std::vector<int> t_long_way = levels(t_chars, 0);
+		ASSERT_EQ(t_long_way.back(), 1);
+		t_long_way.resize(t_zeros.size());
+		ASSERT_EQ(t_long_way, t_zeros) << "text " << t_try;
+	}
+
+	EXPECT_EQ(levels({}, 0), std::vector<int>());
+
+	// every character before Hebrew's first, one by one
+	for (unichar_t c = 1; c < 0x0590; c++)
+		ASSERT_EQ(levels({'1', c, '2', 'x', 0x05D0}, 0), (std::vector<int>{0, 0, 0, 0, 1})) << "U+" << std::hex << c;
+}
+
+// What is not to take the short way: each of these makes a level of its own, for itself
+// or for what comes after it
+TEST(bidi, each_way_has_its_level)
+{
+	EXPECT_EQ(levels({'a', 0x05D0, 'b'}, 0), (std::vector<int>{0, 1, 0}));
+	EXPECT_EQ(levels({'a', 0x0628, 'b'}, 0), (std::vector<int>{0, 1, 0}));
+	EXPECT_EQ(levels({'a', 0x0661, 'b'}, 0), (std::vector<int>{0, 2, 0}));
+	// (a letter of Adlam, in two parts)
+	EXPECT_EQ(levels({'a', 0xD83A, 0xDD00, 'b'}, 0)[1], 1);
+	EXPECT_EQ(levels({'a', kOXTBidiRLM, '.', kOXTBidiRLM}, 0), (std::vector<int>{0, 1, 1, 1}));
+
+	static const unichar_t kBeginnings[] = {kOXTBidiLRE, kOXTBidiRLE, kOXTBidiLRO, kOXTBidiLRI, kOXTBidiRLI, kOXTBidiFSI};
+	for (unichar_t t_beginning : kBeginnings)
+		EXPECT_EQ(levels({'a', t_beginning, 'b'}, 0)[2], 2) << "U+" << std::hex << t_beginning;
+	EXPECT_EQ(levels({'a', kOXTBidiRLO, 'b'}, 0)[2], 1);
+
+	// in a paragraph from right to left, letters and digits of Latin are at level 2
+	EXPECT_EQ(levels({'a', ' ', '1', '.'}, 1), (std::vector<int>{2, 2, 2, 1}));
 }
 
 // Native characters go from left to right, or the way of what is around them: in a text that has no
@@ -137,32 +205,32 @@ TEST(bidi, native_characters_go_from_left_to_right)
 		std::vector<unichar_t> t_chars(1 + t_random() % 40);
 		for (unichar_t& t_char : t_chars)
 			t_char = OXTUnicodeCharMapFromNative(char_t(t_random() % 256));
-		const std::vector<uint8_t> t_zeros(t_chars.size(), 0);
+		const std::vector<int> t_zeros(t_chars.size(), 0);
 		ASSERT_EQ(t_zeros, levels(t_chars, 0)) << "text " << t_try;
 
 		std::vector<unichar_t> t_longer(t_chars);
 		t_longer.push_back('x');
 		t_longer.push_back(0x05D0);
-		std::vector<uint8_t> t_levels(levels(t_longer, 0));
+		std::vector<int> t_levels(levels(t_longer, 0));
 		t_levels.resize(t_zeros.size());
 		ASSERT_EQ(t_zeros, t_levels) << "text " << t_try;
 	}
-	EXPECT_EQ(std::vector<uint8_t>(), levels({}, 0));
+	EXPECT_EQ(std::vector<int>(), levels({}, 0));
 
 	// (In a text that starts from right to left they don't)
-	EXPECT_EQ(std::vector<uint8_t>({1, 2, 2, 1}), levels({' ', 'a', '1', '.'}, 1));
+	EXPECT_EQ(std::vector<int>({1, 2, 2, 1}), levels({' ', 'a', '1', '.'}, 1));
 }
 
 // An isolate takes no part in what is around it, and what is around it goes on behind it
 TEST(bidi, text_around_an_isolate_is_one)
 {
 	const unichar_t A = 0x05D0, LRI = kOXTBidiLRI, RLI = kOXTBidiRLI, FSI = kOXTBidiFSI, PDI = kOXTBidiPDI;
-	EXPECT_EQ(std::vector<uint8_t>({0, 0, 1, 0, 0}), levels({'a', RLI, A, PDI, 'b'}, 0));
-	EXPECT_EQ(std::vector<uint8_t>({1, 1, 2, 1, 1}), levels({A, LRI, 'a', PDI, A}, 0));
+	EXPECT_EQ(std::vector<int>({0, 0, 1, 0, 0}), levels({'a', RLI, A, PDI, 'b'}, 0));
+	EXPECT_EQ(std::vector<int>({1, 1, 2, 1, 1}), levels({A, LRI, 'a', PDI, A}, 0));
 	// (a number behind the isolate belongs to the letter before it)
-	EXPECT_EQ(std::vector<uint8_t>({1, 1, 2, 1, 2}), levels({A, LRI, 'a', PDI, '1'}, 0));
-	EXPECT_EQ(std::vector<uint8_t>({1, 1, 2, 2, 3, 2, 1, 1}), levels({A, LRI, 'a', RLI, A, PDI, PDI, A}, 1));
-	EXPECT_EQ(std::vector<uint8_t>({0, 0, 1, 0, 1}), levels({'a', FSI, A, PDI, A}, 0));
+	EXPECT_EQ(std::vector<int>({1, 1, 2, 1, 2}), levels({A, LRI, 'a', PDI, '1'}, 0));
+	EXPECT_EQ(std::vector<int>({1, 1, 2, 2, 3, 2, 1, 1}), levels({A, LRI, 'a', RLI, A, PDI, PDI, A}, 1));
+	EXPECT_EQ(std::vector<int>({0, 0, 1, 0, 1}), levels({'a', FSI, A, PDI, A}, 0));
 }
 
 // The first letter of a text that is joined to those beside it, or 0

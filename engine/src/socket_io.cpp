@@ -505,6 +505,24 @@ static void copy_name_of_sender(const struct sockaddr_in& p_address, int p_numbe
 	OXTMust(OXTNameCreate(*t_name, r_name));
 }
 
+// The name of a connection that has come. One computer can come to two listeners from the
+// same port: an FTP server does that, which sends all its files from port 20. Then there is
+// a number behind the name of the second connection, as the dictionary always said. (In
+// LiveCode both had one name, and what a script did with the second it did to the first.)
+static void copy_name_of_connection(const struct sockaddr_in& p_address, int p_number, OXTNameRef& r_name)
+{
+	OXTNewAutoNameRef t_name;
+	copy_name_of_sender(p_address, p_number, &t_name);
+	for (unsigned int i = 2; OXTsockets.IsTaken(*t_name); i++)
+	{
+		OXTAutoStringRef t_numbered;
+		OXTMust(OXTStringFormat(&t_numbered, "%s:%d|%u", inet_ntoa(p_address.sin_addr), p_number, i));
+		t_name.Reset();
+		OXTMust(OXTNameCreate(*t_numbered, &t_name));
+	}
+	r_name = t_name.Take();
+}
+
 // A connection has come to this listener. The script is told the name of a socket
 // of its own for it, which on Windows ends in the number of its handle and not in
 // the port that it came from.
@@ -536,7 +554,7 @@ void OXTSocket::acceptone()
 #endif
 
 	OXTNewAutoNameRef t_name;
-	copy_name_of_sender(t_address, t_number, &t_name);
+	copy_name_of_connection(t_address, t_number, &t_name);
 
 	OXTSocket *t_socket;
 	t_socket = new (nothrow) OXTSocket(*t_name, NULL, object, NULL, False, t_handle, False, False, t_secure);

@@ -605,6 +605,49 @@ static bool bidi_link_runs_around_isolates(const uint8_t *p_classes, const uint8
     return true;
 }
 
+// Whether nothing in a text goes from right to left, and nothing in it begins or ends a part with
+// a direction of its own. In a paragraph that goes from left to right, all of such a text is at
+// level 0: that is what the rules come to, a long way round.
+//
+// By the characters alone, which is quick, and true of most texts. The first character that could
+// make a difference stands at the beginning of Hebrew's block. A text with others than these may
+// still be one: then their classes tell.
+static bool bidiGoesOneWay(const unichar_t *p_chars, uindex_t p_length)
+{
+    for (uindex_t i = 0; i < p_length; i++)
+        if (p_chars[i] >= 0x0590)
+            return false;
+
+    return true;
+}
+
+static bool bidiGoesOneWay(const uint8_t *p_classes, uindex_t p_length)
+{
+    for (uindex_t i = 0; i < p_length; i++)
+    {
+        switch (p_classes[i])
+        {
+            case kOXTUnicodeDirectionLeftToRight:
+            case kOXTUnicodeDirectionEuropeanNumber:
+            case kOXTUnicodeDirectionEuropeanNumberSeparator:
+            case kOXTUnicodeDirectionEuropeanNumberTerminator:
+            case kOXTUnicodeDirectionCommonNumberSeparator:
+            case kOXTUnicodeDirectionBlockSeparator:
+            case kOXTUnicodeDirectionSegmentSeparator:
+            case kOXTUnicodeDirectionWhiteSpaceNeutral:
+            case kOXTUnicodeDirectionOtherNeutral:
+            case kOXTUnicodeDirectionNonSpacingMark:
+            case kOXTUnicodeDirectionBoundaryNeutral:
+                break;
+
+            default:
+                return false;
+        }
+    }
+
+    return true;
+}
+
 bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, uint8_t *&r_levels, uindex_t& r_level_size)
 {
     uint8_t t_base_level;
@@ -616,17 +659,9 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     uindex_t t_length;
     t_length = OXTStringGetLength(p_string);
     
-    // Map every codepoint in the string to its bidi class
-    OXTAutoArray<uint8_t> t_classes;
-	if (!t_classes.New(t_length))
-	{
-		return false;
-	}
-
     const unichar_t *t_chars = OXTStringGetCharPtr(p_string);
     if (t_chars == nil)
         return false;
-    OXTUnicodeGetProperty(t_chars, t_length, kOXTUnicodePropertyBidiClass, kOXTUnicodePropertyTypeUint8, t_classes.Ptr());
     
     // Create an array to store the BiDi level of each character
     // AL-2014-11-13: [[ Bug 13948 ]] The levels start at zero (as New makes them), since there are some 'default'
@@ -635,6 +670,28 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     if (!t_level_array.New(t_length))
         return false;
     uint8_t *t_levels = t_level_array.Ptr();
+    
+    // OXT-Beyond: the short way, before the classes are asked for and after (a field does this for each of its
+    //  paragraphs whenever it lays them out)
+    if (t_base_level == 0 && bidiGoesOneWay(t_chars, t_length))
+    {
+        t_level_array.Take(r_levels, r_level_size);
+        return true;
+    }
+    
+    // Map every codepoint in the string to its bidi class
+    OXTAutoArray<uint8_t> t_classes;
+	if (!t_classes.New(t_length))
+	{
+		return false;
+	}
+    OXTUnicodeGetProperty(t_chars, t_length, kOXTUnicodePropertyBidiClass, kOXTUnicodePropertyTypeUint8, t_classes.Ptr());
+    
+    if (t_base_level == 0 && bidiGoesOneWay(t_classes.Ptr(), t_length))
+    {
+        t_level_array.Take(r_levels, r_level_size);
+        return true;
+    }
     
     // Directional status stack
     OXTAutoArray<bidi_stack_entry> t_stack;

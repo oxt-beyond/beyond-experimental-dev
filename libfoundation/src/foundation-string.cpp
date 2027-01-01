@@ -1521,7 +1521,7 @@ bool OXTStringFormatV(OXTStringRef& r_string, const char *p_format, va_list p_ar
             }
 					
             OXTMemoryDeallocate(t_string);
-            OXTMemoryDeallocate(t_format);
+			OXTMemoryDeallocate(t_format);
 		}
 		
 		if (t_success && t_is_valueref)

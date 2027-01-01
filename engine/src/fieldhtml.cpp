@@ -102,6 +102,8 @@ struct export_html_t
 	
 	uint32_t list_depth = 0;
 	uint8_t list_styles[16] = {};
+	// Whether an item of the list is open
+	bool list_in_li = false;
 	
 	export_html_tag_list_t tags;
 	export_html_tag_type_t tag_stack[10] = {};
@@ -144,6 +146,8 @@ static const char * const s_export_html_list_types[] =
 	"A",
 	"i",
 	"I",
+	// OXT-Beyond: (skip: lines of a list without a bullet or a number)
+	"none",
 	nil
 };
 
@@ -523,43 +527,54 @@ static void export_html_remove_all_tags(export_html_t& ctxt, bool p_keep_link)
 	}
 }
 
+static const char *export_html_list_tag(uint32_t p_style)
+{
+	return p_style < kOXTParagraphListStyleNumeric || p_style == kOXTParagraphListStyleSkip ? "ul" : "ol";
+}
+
+static void export_html_end_list(export_html_t& ctxt)
+{
+	ctxt . list_depth -= 1;
+	ctxt.text.AppendFormat("</%s>", export_html_list_tag(ctxt.list_styles[ctxt.list_depth]));
+}
+
+// OXT-Beyond: a line of the style "skip" goes on with the item of the line before it. When
+// that one is no item of the same depth there is none to go on with, and it was written as
+// "<ol type="(null)"><p>", or without a tag at all. Text in a list but in no item is left out
+// when the HTML is read, so the line was lost. Now it has an item in a list of its own.
 static void export_html_end_lists(export_html_t& ctxt, uint32_t p_new_style, uint32_t p_new_depth)
 {
-	if (ctxt . list_depth > 0 && !(p_new_depth == ctxt . list_depth && p_new_style == kOXTParagraphListStyleSkip))
+	if (ctxt . list_in_li && !(p_new_depth == ctxt . list_depth && p_new_style == kOXTParagraphListStyleSkip))
+	{
 		ctxt.text.Append("</li>\n");
+		ctxt . list_in_li = false;
+	}
 	
 	while(p_new_depth < ctxt . list_depth)
-	{
-		ctxt . list_depth -= 1;
-		ctxt.text.Append(ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "</ul>" : "</ol>");
-	}
+		export_html_end_list(ctxt);
 }
 
 static void export_html_begin_lists(export_html_t& ctxt, uint32_t p_new_style, uint32_t p_new_depth, uint32_t p_index)
 {
-	if (p_new_depth == 0)
+	// (an item that is still open is one of this depth, and this line goes on with it)
+	if (p_new_depth == 0 || ctxt . list_in_li)
 		return;
 		
-	if (ctxt . list_depth == p_new_depth && p_new_style != kOXTParagraphListStyleSkip && ctxt . list_styles[ctxt . list_depth - 1] != p_new_style)
-	{
-		ctxt . list_depth -= 1;
-		ctxt.text.Append(ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "</ul>" : "</ol>");
-	}
+	if (ctxt . list_depth == p_new_depth && ctxt . list_styles[ctxt . list_depth - 1] != p_new_style)
+		export_html_end_list(ctxt);
 	
 	while(p_new_depth > ctxt . list_depth)
 	{
 		ctxt . list_styles[ctxt . list_depth] = p_new_style;
-		ctxt.text.AppendFormat(ctxt.list_styles[ctxt.list_depth] < kOXTParagraphListStyleNumeric ? "<ul type=\"%s\">\n" : "<ol type=\"%s\">\n", s_export_html_list_types[p_new_style]);
+		ctxt.text.AppendFormat("<%s type=\"%s\">\n", export_html_list_tag(p_new_style), s_export_html_list_types[p_new_style]);
 		ctxt . list_depth += 1;
 	}
 	
-	if (ctxt . list_depth != p_new_depth || p_new_style != kOXTParagraphListStyleSkip)
-	{
-		if (p_index == 0)
-			ctxt.text.Append("<li>\n");
-		else
-			ctxt.text.AppendFormat("<li value=\"%d\">", p_index);
-	}
+	if (p_index == 0)
+		ctxt.text.Append("<li>\n");
+	else
+		ctxt.text.AppendFormat("<li value=\"%d\">", p_index);
+	ctxt . list_in_li = true;
 }
 
 static bool export_html_emit_paragraphs(void *p_context, OXTFieldExportEventType p_event_type, const OXTFieldExportEventData& p_event_data)
@@ -1106,7 +1121,7 @@ static bool import_html_parse_entity(const char *& x_ptr, const char *p_limit, u
 {
 	const char *t_start_ptr;
 	t_start_ptr = x_ptr + 1;
-	while(*x_ptr != ';')
+	while(x_ptr >= p_limit || *x_ptr != ';')
 	{
 		// MW-2012-03-16: [[ Bug ]] If we don't find a ';' within 16 chars, we fail
 		//   and reset the input ptr to the char after the '&'.
@@ -1236,23 +1251,20 @@ static bool import_html_parse_attr_value(const char *p_start_ptr, const char *p_
 	return true;
 }
 
+// OXT-Beyond: here and in import_html_parse_tag the end is looked for before the byte
+// is read. Text has a zero after it, but HTML that comes as data has not, and the byte
+// past it was read when it ended within a tag.
 static bool import_html_parse_attr(const char*& x_ptr, const char *p_limit, import_html_attr_t& r_attr)
 {
-	while(*x_ptr == ' ')
-	{
-		if (x_ptr >= p_limit)
-			return false;
+	while(x_ptr < p_limit && *x_ptr == ' ')
 		x_ptr++;
-	}
 			
 	const char *t_key_start_ptr, *t_key_end_ptr;
 	t_key_start_ptr = x_ptr;
-	while(*x_ptr != ' ' && *x_ptr != '=' && *x_ptr != '>')
-	{
-		if (x_ptr >= p_limit)
-			return false;
+	while(x_ptr < p_limit && *x_ptr != ' ' && *x_ptr != '=' && *x_ptr != '>')
 		x_ptr++;
-	}
+	if (x_ptr >= p_limit)
+		return false;
 	t_key_end_ptr = x_ptr;
 	
 	OXTAutoStringRef t_value;
@@ -1276,12 +1288,10 @@ static bool import_html_parse_attr(const char*& x_ptr, const char *p_limit, impo
 			x_ptr += 1;
 			
 			t_value_start_ptr = x_ptr;
-			while(*x_ptr != t_start_char)
-			{
-				if (x_ptr >= p_limit)
-					return false;
+			while(x_ptr < p_limit && *x_ptr != t_start_char)
 				x_ptr++;
-			}
+			if (x_ptr >= p_limit)
+				return false;
 			t_value_end_ptr = x_ptr;
 			
 			x_ptr += 1;
@@ -1289,18 +1299,18 @@ static bool import_html_parse_attr(const char*& x_ptr, const char *p_limit, impo
 		else
 		{
 			t_value_start_ptr = x_ptr;
-			while(*x_ptr != ' ' && *x_ptr != '>')
-			{
-				if (x_ptr >= p_limit)
-					return false;
+			while(x_ptr < p_limit && *x_ptr != ' ' && *x_ptr != '>')
 				x_ptr++;
-			}
+			if (x_ptr >= p_limit)
+				return false;
 			t_value_end_ptr = x_ptr;
 		}
 		
 		// MW-2012-03-16: [[ Bug ]] Make sure we un-entity encode the attribute value as
 		//   its a CDATA section.
-		if (!import_html_parse_attr_value(t_value_start_ptr, t_value_end_ptr, &t_value))
+		// OXT-Beyond: (there is no memory for it if this fails. The text came in without the
+		// link or the metadata, and the script was not told.)
+		if (!OXTOrTellScript(import_html_parse_attr_value(t_value_start_ptr, t_value_end_ptr, &t_value)))
 			return false;
 	}
 		
@@ -1328,12 +1338,10 @@ static bool import_html_parse_tag(const char *& x_ptr, const char *p_limit, impo
 
 	const char *t_start_ptr;
 	t_start_ptr = x_ptr + 1;
-	while(*x_ptr != ' ' && *x_ptr != '>')
-	{
-		if (x_ptr >= p_limit)
-			return false;
+	while(x_ptr < p_limit && *x_ptr != ' ' && *x_ptr != '>')
 		x_ptr += 1;
-	}
+	if (x_ptr >= p_limit)
+		return false;
 	
 	const char *t_end_ptr;
 	t_end_ptr = x_ptr;
@@ -1400,16 +1408,15 @@ static void import_html_begin(import_html_t& ctxt, const OXTFieldParagraphStyle 
 		else
 			t_style . list_style = kOXTParagraphListStyleSkip;
 
-		if (ctxt . list_in_li && ctxt . list_index != 0)
+		// OXT-Beyond: only the first line of an item has its number. Each <p> of an item had
+		// it, though one after a <br> had not. And an item that says its own number is the
+		// first one of the list all the same: the one after it got the "start" of the list.
+		if (!ctxt . list_in_li || ctxt . list_paragraph_count == 0)
 		{
-			t_style . has_list_index = true;
-			t_style . list_index = ctxt . list_index;
-		}
-		else if (ctxt . list_starts[ctxt . list_depth - 1] != 0)
-		{
-			t_style . has_list_index = true;
-			t_style . list_index = ctxt . list_starts[ctxt . list_depth - 1];
-			ctxt . list_starts[ctxt . list_depth - 1] = 0;
+			uint32_t& x_start = ctxt . list_starts[ctxt . list_depth - 1];
+			t_style . list_index = ctxt . list_in_li && ctxt . list_index != 0 ? ctxt . list_index : x_start;
+			t_style . has_list_index = t_style . list_index != 0;
+			x_start = 0;
 		}
 
 		t_style . list_depth = ctxt . list_depth - 1;
@@ -1777,7 +1784,9 @@ static void import_html_change_style(import_html_t& ctxt, const import_html_tag_
 					case kImportHtmlAttrSize:
 						if (p_tag . attrs[i] . value != nil)
 						{
-							uint32_t t_size;
+							// OXT-Beyond: with a sign, so that "-5" is less than 1
+							// below, as "-4" is, and not a size of 65535.
+							int32_t t_size;
 							t_size = atoi(p_tag . attrs[i] . value);
 							if (t_size != 0)
 							{
@@ -2438,6 +2447,9 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
         t_limit = t_ptr;
     }
     
+	uint32_t t_left_out;
+	t_left_out = OXTNoMemoryGetCount();
+    
 	import_html_t ctxt;
 	memset(&ctxt, 0, sizeof(import_html_t));
 	ctxt . field = this;
@@ -2542,7 +2554,8 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 	OXTMemoryDeleteArray(ctxt . bytes);
 	OXTMemoryDeleteArray(ctxt . styles);
     
-	if (ctxt . has_failed)
+	// OXT-Beyond: text with something left out of it, for want of memory, is not set either
+	if (ctxt . has_failed || OXTNoMemoryGetCount() != t_left_out)
 	{
 		OXTFieldFreeParagraphs(ctxt . paragraphs);
 		return nil;

@@ -442,7 +442,7 @@ void OXTAndroidViewChangesBegin(void)
 {
 	// IM-2014-06-11: [[ GraphicsPerformance ]] Create initially empty redraw region
 	s_android_bitmap_dirty_region = nil;
-	/* UNCHECKED */ OXTGRegionCreate(s_android_bitmap_dirty_region);
+	OXTMust(OXTGRegionCreate(s_android_bitmap_dirty_region));
 }
 
 void OXTAndroidViewRectChanged(const OXTGIntegerRectangle& p_rect)

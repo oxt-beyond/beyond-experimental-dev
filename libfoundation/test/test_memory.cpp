@@ -135,6 +135,16 @@ TEST(memory, no_bytes_need_no_address)
     EXPECT_STREQ(t_bytes, "");
 }
 
+/* OXT-Beyond: the Mac's input methods say "nothing any more" with a text without letters. To a
+ * field that is another thing than nil. */
+TEST(memory, an_array_of_no_elements_has_an_address)
+{
+    OXTAutoArray<unichar_t> t_array;
+    ASSERT_TRUE(t_array.New(0));
+    EXPECT_NE(t_array.Ptr(), nullptr);
+    EXPECT_EQ(t_array.Size(), 0u);
+}
+
 /* OXT-Beyond: OXTAutoMallocPointer owns memory from the C heap, as
  * OXTMemoryNew, OXTMemoryNewArray and the string converters give it, and
  * frees it with OXTMemoryDeallocate. OXTAutoPointer<T> frees with delete,

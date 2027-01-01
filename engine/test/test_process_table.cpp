@@ -30,7 +30,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "processtable.h"
 
+#include <atomic>
 #include <string>
+#include <thread>
 
 #if defined(__linux__) || defined(_MACOSX)
 #define TEST_UNIX
@@ -39,6 +41,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <errno.h>
 #include <signal.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/time.h>
 #include <sys/wait.h>
@@ -392,44 +395,45 @@ TEST_F(process_table, output_after_the_end)
 	OXTUnixCloseProcess(0);
 }
 
-// A signal comes while the stream is in use, too, and then its lock is held: the handler
-// must not wait for that. (The engine hung for good when a process ended just as it was
-// read from.) What is left to do for the stream is done at the next check.
-TEST_F(process_table, an_end_is_noted_while_the_stream_is_in_use)
+// The handler of a signal can come while the engine reads from a process that
+// ends. The stream is locked then, and the handler does not wait for it.
+TEST_F(process_table, a_process_that_ends_while_it_is_read)
 {
 	OXTUnixPipe t_output;
-	pid_t t_pid = StartScript("exit 7", nullptr, &t_output);
+	pid_t t_pid = StartScript("echo late; exit 3", nullptr, &t_output);
 	Add(OXTprocesses, m_a, t_pid);
 	OXTprocesses[0].ihandle = OXTsystem->OpenFd(t_output.TakeReadEnd(), kOXTOpenFileModeRead);
 	FILE *t_stream = static_cast<FILE *>(OXTprocesses[0].ihandle->GetFilePointer());
 	WaitUntilEnded(t_pid);
 
-	char t_byte;
-	uint32_t t_read = 1;
-	OXTprocesses[0].ihandle->Read(&t_byte, 1, t_read);
-	EXPECT_EQ(t_read, 0u);
-	EXPECT_TRUE(feof(t_stream));
-
-	// (Another thread gets the lock as little as the handler did)
-	std::atomic<bool> t_noted(false);
-	flockfile(t_stream);
-	std::thread t_handler([&t_noted] {
-		OXTUnixNoteEndedProcesses();
-		t_noted = true;
+	// (whoever reads here gives the stream back after some seconds, so that this fails and
+	// does not wait for ever)
+	std::atomic<bool> t_is_locked(false), t_is_noted(false), t_was_noted(false);
+	std::thread t_reader([&]
+	{
+		flockfile(t_stream);
+		t_is_locked = true;
+		for (int i = 0; i < 5000 && !t_is_noted; i++)
+			usleep(1000);
+		t_was_noted = t_is_noted.load();
+		funlockfile(t_stream);
 	});
-	for (int i = 0; i < 10000 && !t_noted; i++)
+	while (!t_is_locked)
 		usleep(1000);
-	EXPECT_TRUE(t_noted) << "it waits for the stream";
-	funlockfile(t_stream);
-	t_handler.join();
-
+	OXTUnixNoteEndedProcesses();
+	t_is_noted = true;
+	t_reader.join();
+	EXPECT_TRUE(t_was_noted);
 	EXPECT_EQ(OXTprocesses[0].pid, 0);
-	EXPECT_EQ(OXTprocesses[0].retcode, 7);
+	EXPECT_EQ(OXTprocesses[0].retcode, 3);
+
+	// An end that was seen before is forgotten with the next look, once
+	while (fgetc(t_stream) != EOF)
+		;
 	EXPECT_TRUE(feof(t_stream));
 	OXTS_checkprocesses();
 	EXPECT_FALSE(feof(t_stream));
-	// (once: an end that a read comes to after that stays)
-	OXTprocesses[0].ihandle->Read(&t_byte, 1, t_read);
+	EXPECT_EQ(fgetc(t_stream), EOF);
 	OXTS_checkprocesses();
 	EXPECT_TRUE(feof(t_stream));
 	OXTUnixCloseProcess(0);

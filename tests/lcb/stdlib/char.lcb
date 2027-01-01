@@ -22,6 +22,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 module com.livecode.char.tests
 
 use com.livecode.char
+use com.livecode.foreign
 use com.livecode.__INTERNAL._testlib
 
 public handler TestCount()
@@ -467,6 +468,34 @@ public handler TestReverse()
 	TestReverse_Inplace("BMP variation selector, even", \
 			"\u{2b55}\u{fe0f}\u{25ef}", "\u{25ef}\u{2b55}\u{fe0f}")
 	TestReverse_Inplace("SMP, odd", "a\u{1d11e}c", "c\u{1d11e}a")
+end handler
+
+foreign handler OXTValueGetRetainCount(in pValue as any) returns UInt32 binds to "<builtin>"
+
+private handler AJoinedString(in pLeft as String, in pRight as String) returns String
+	return pLeft & pRight
+end handler
+
+private handler AReversedString(in pString as String) returns String
+	variable tString as String
+	put pString into tString
+	reverse tString
+	return tString
+end handler
+
+public handler TestNothingElseHasAReversedString()
+	variable tString as String
+	variable tCountOfJoined as UInt32
+	variable tCountOfReversed as UInt32
+	put AJoinedString("ab", "c") into tString
+	unsafe
+		put OXTValueGetRetainCount(tString) into tCountOfJoined
+	end unsafe
+	put AReversedString("cba") into tString
+	unsafe
+		put OXTValueGetRetainCount(tString) into tCountOfReversed
+	end unsafe
+	test "nothing else has a reversed string" when tCountOfReversed is tCountOfJoined
 end handler
 
 ----------------------------------------------------------------

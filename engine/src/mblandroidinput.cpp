@@ -789,7 +789,7 @@ void OXTAndroidInputControl::GetScrollingEnabled(OXTExecContext& ctxt, bool& r_v
     t_view = GetView();
     
     if (t_view != nil)
-        OXTAndroidObjectRemoteCall(t_view, "getScrollingEnabled", "b", nil, &r_value);
+        OXTAndroidObjectRemoteCall(t_view, "getScrollingEnabled", "b", &r_value);
 }
 
 void OXTAndroidInputControl::GetDataDetectorTypes(OXTExecContext& ctxt, OXTNativeControlInputDataDetectorType& r_type)
@@ -885,9 +885,10 @@ JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_InputControl_doRetu
 
 jobject OXTAndroidInputControl::CreateView(void)
 {
-    jobject t_view;
+    jobject t_view = nil;
     OXTAndroidEngineRemoteCall("createInputControl", "o", &t_view);
-    OXTAndroidObjectRemoteCall(t_view, "setMultiLine", "vb", nil, m_is_multiline);
+    if (t_view != nil)
+        OXTAndroidObjectRemoteCall(t_view, "setMultiLine", "vb", nil, m_is_multiline);
     return t_view;
 }
 
@@ -904,6 +905,8 @@ void OXTAndroidInputControl::DeleteView(jobject p_view)
 bool OXTNativeInputControlCreate(OXTNativeControl *&r_control)
 {
     OXTAndroidInputControl *t_control = new (nothrow) OXTAndroidInputControl();
+    if (t_control == nil)
+        return false;
     // configure as single-line input control
     t_control->SetMultiLine(false);
     
@@ -915,6 +918,8 @@ bool OXTNativeMultiLineInputControlCreate(OXTNativeControl *&r_control)
 {
     // configure as multi-line input control
     OXTAndroidInputControl *t_control = new (nothrow) OXTAndroidInputControl();
+    if (t_control == nil)
+        return false;
     t_control->SetMultiLine(true);
     
     r_control = t_control;

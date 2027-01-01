@@ -152,6 +152,7 @@ enum
 
 	kRTFTokenField,
 	kRTFTokenFldInst,
+	kRTFTokenLineMetadata,
 	
 	kRTFTokenHasParameter = 1U << 31,
 	kRTFTokenMask = 0xff
@@ -176,6 +177,7 @@ enum RTFDestination
 
 	kRTFDestinationField,
 	kRTFDestinationFldInst,
+	kRTFDestinationLineMetadata,
 };
 
 typedef uint4 RTFFontStyle;
@@ -884,7 +886,7 @@ private:
 	{
 		// OXT-Beyond: more than the capacity can count is as no memory
 		if (p_amount > UINT32_MAX - 4095 - m_frontier)
-			return false;
+			return OXTErrorThrowOutOfMemory();
 
 		uint4 t_new_capacity;
 		t_new_capacity = (m_frontier + p_amount + 4095) & ~4095;
@@ -1013,9 +1015,10 @@ private:
 	RTFStatus ParseListTableLevelText(RTFToken p_token, int4 p_value);
 	RTFStatus ParseListOverrideTable(RTFToken p_token, int4 p_value);
 	RTFStatus ParseListText(RTFToken p_token, int4 p_value);
-	RTFStatus ParseFldInst(RTFToken p_token, int4 p_value);
+	RTFStatus ParseFldInst(RTFToken p_token, int4 p_value, RTFText& x_text);
 	
-	void ProcessField(void);
+	RTFStatus ProcessField(void);
+	RTFStatus ProcessLineMetadata(void);
 
 	RTFStatus Flush(bool p_force = false);
 	RTFStatus Paragraph(void);
@@ -1064,7 +1067,12 @@ private:
 	uint32_t m_list_level;
 	bool m_list_skip;
 
-	char *m_field_inst;
+	// OXT-Beyond: what a field's instruction says, in Unicode
+	RTFText m_field_inst;
+
+	// OXT-Beyond: the metadata of the line that is being read, or nil
+	RTFText m_line_metadata_text;
+	OXTStringRef m_line_metadata;
 
 	static RTFStatus LookupKeyword(const char *p_keyword, int4 p_keyword_length, RTFToken& r_token);
 	static RTFStatus LookupNibble(int p_char, int& r_nibble);

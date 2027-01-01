@@ -90,12 +90,11 @@ static uint32_t OXTLinuxMapCharactersOfRun(const uint8_t *p_bytes, uint32_t p_by
 
 bool OXTLinuxFonts::layouttext(const unichar_t *p_chars, uint32_t p_char_count, const OXTFontStruct& p_font, OXTTextLayoutCallback p_callback, void *p_context)
 {
-	char *t_utf8;
-	if (!OXTCStringFromUnicodeSubstring(p_chars, p_char_count, t_utf8))
+	OXTAutoMallocPointer<char> t_utf8;
+	if (!OXTCStringFromUnicodeSubstring(p_chars, p_char_count, &t_utf8))
 		return false;
 	
-	pango_layout_set_text(m_layout, t_utf8, -1);
-	OXTCStringFree(t_utf8);
+	pango_layout_set_text(m_layout, *t_utf8, -1);
 
 	pango_layout_set_font_description(m_layout, (PangoFontDescription *)p_font . fid);
 
@@ -113,8 +112,8 @@ bool OXTLinuxFonts::layouttext(const unichar_t *p_chars, uint32_t p_char_count, 
 		if (t_run == nil)
 			break;
 
-		OXTTextLayoutGlyph *t_glyphs = nullptr;
-		if (!OXTMemoryNewArray(t_run -> glyphs -> num_glyphs, t_glyphs))
+		OXTAutoArray<OXTTextLayoutGlyph> t_glyphs;
+		if (!t_glyphs . New(t_run -> glyphs -> num_glyphs))
 			t_success = false;
         
 		PangoFcFont *t_font;
@@ -132,23 +131,20 @@ bool OXTLinuxFonts::layouttext(const unichar_t *p_chars, uint32_t p_char_count, 
 		// as an array of byte offsets into the UTF-8 string for each glyph.
 		// So first, we create a map from UTF-8 byte to UTF-16 char, then use this
 		// to build the cluster array.
-		uint32_t *t_char_map;
-		uint16_t *t_clusters;
-		unichar_t *t_chars;
-		t_char_map = nil;
-		t_clusters = nil;
-		t_chars = nil;
+		OXTAutoArray<uint32_t> t_char_map;
+		OXTAutoArray<uint16_t> t_clusters;
+		OXTAutoArray<unichar_t> t_chars;
 		if (t_success)
 			t_success =
-				OXTMemoryNewArray(t_run -> item -> length, t_char_map) &&
-				OXTMemoryNewArray(t_run -> item -> length, t_clusters) &&
-				OXTMemoryNewArray(t_run -> item -> length, t_chars);
+				t_char_map . New(t_run -> item -> length) &&
+				t_clusters . New(t_run -> item -> length) &&
+				t_chars . New(t_run -> item -> length);
 		
 		if (t_success)
 		{
 			uint32_t t_char_count;
 			t_char_count = OXTLinuxMapCharactersOfRun((const uint8_t *)pango_layout_get_text(m_layout) + t_run -> item -> offset,
-													 t_run -> item -> length, t_chars, t_char_map);
+													 t_run -> item -> length, t_chars . Ptr(), t_char_map . Ptr());
 			
 			// Now we have the byte -> char mapping we can compute the clusters.
 			for(uint32_t i = 0; i < t_char_count; i++)
@@ -165,19 +161,14 @@ bool OXTLinuxFonts::layouttext(const unichar_t *p_chars, uint32_t p_char_count, 
 
 			// Now emit the span
 			OXTTextLayoutSpan t_span;
-			t_span . chars = t_chars;
-			t_span . clusters = t_clusters;
+			t_span . chars = t_chars . Ptr();
+			t_span . clusters = t_clusters . Ptr();
 			t_span . char_count = t_char_count;
-			t_span . glyphs = t_glyphs;
+			t_span . glyphs = t_glyphs . Ptr();
 			t_span . glyph_count = t_run -> glyphs -> num_glyphs;
 			t_span . font = t_font;
 			p_callback(p_context, &t_span);
 		}
-
-		OXTMemoryDeleteArray(t_char_map);
-		OXTMemoryDeleteArray(t_clusters);
-		OXTMemoryDeleteArray(t_chars);
-		OXTMemoryDeleteArray(t_glyphs);
 
         if (t_success)
         {

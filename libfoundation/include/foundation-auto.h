@@ -600,7 +600,8 @@ public:
             return false;
         
         // Allocate a buffer, adding an extra char for the count byte
-        OXTMemoryNewArray(t_length + 1, m_pascal_string);
+        if (!OXTMemoryNewArray(t_length + 1, m_pascal_string))
+            return false;
         
         // Copy the string to the buffer, leaving a byte at the beginning for
         // the count.

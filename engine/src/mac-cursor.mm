@@ -30,6 +30,7 @@
 #include "platform-internal.h"
 
 #include "mac-internal.h"
+#include "nomemory.h"
 
 extern bool OXTImageBitmapToCGImage(OXTImageBitmap *p_bitmap, bool p_copy, bool p_invert, CGImageRef &r_image);
 
@@ -126,7 +127,7 @@ static NSImage *CreateNSImageFromCGImage(CGImageRef p_image)
 void OXTPlatformCreateStandardCursor(OXTPlatformStandardCursor p_standard_cursor, OXTPlatformCursorRef& r_cursor)
 {
 	OXTPlatformCursorRef t_cursor;
-	/* UNCHECKED */ OXTMemoryNew(t_cursor);
+	OXTMust(OXTMemoryNew(t_cursor));
 	t_cursor -> references = 1;
 	t_cursor -> is_standard = true;
 	t_cursor -> standard = p_standard_cursor;
@@ -136,12 +137,18 @@ void OXTPlatformCreateStandardCursor(OXTPlatformStandardCursor p_standard_cursor
 void OXTPlatformCreateCustomCursor(OXTImageBitmap *p_image, OXTPoint p_hotspot, OXTPlatformCursorRef& r_cursor)
 {
 	OXTPlatformCursorRef t_cursor;
-	/* UNCHECKED */ OXTMemoryNew(t_cursor);
+	OXTMust(OXTMemoryNew(t_cursor));
 	t_cursor -> references = 1;
 	t_cursor -> is_standard = false;
 	
+	// (A cursor without its image leaves the one that is shown)
 	CGImageRef t_cg_image;
-	/* UNCHECKED */ OXTImageBitmapToCGImage(p_image, true, false, t_cg_image);
+	if (!OXTImageBitmapToCGImage(p_image, true, false, t_cg_image))
+	{
+		OXTNoMemoryTellScript();
+		r_cursor = t_cursor;
+		return;
+	}
 	
 	// Convert the CGImage into an NSIMage
 	NSImage *t_cursor_image;

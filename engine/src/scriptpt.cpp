@@ -1052,7 +1052,7 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 		// syntax new in OXT-Beyond may be (OXTNewSyntax), so every script
 		// that compiled before compiles as it did, and never in text that
 		// is worked out only if it compiles (m_literal_arrays)
-		if (opensText())		if (opensText() && m_literal_arrays)
+		if (opensText() && m_literal_arrays)
 		{
 			if (OXTNewSyntax::Read())
 				return readtext(startptr);

@@ -58,6 +58,10 @@ public:
 	// The first socket of that name. Upper and lower case are the same.
 	bool Find(OXTNameRef p_name, uindex_t& r_index) const;
 
+	// Whether a socket has that name that is not over: a new one of this name would be taken
+	// for it
+	bool IsTaken(OXTNameRef p_name) const;
+
 	// The socket of that number, if it is still here
 	bool FindNumber(uint64_t p_number, uindex_t& r_index) const;
 

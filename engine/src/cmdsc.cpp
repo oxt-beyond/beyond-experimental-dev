@@ -875,8 +875,15 @@ void OXTDelete::exec_ctxt(OXTExecContext& ctxt)
 	}
     else if (targets != NULL && targets -> issubstringchunk())
 	{
+		// OXT-Beyond: each part is looked for once here. Only the keys of an array are needed again
+		bool t_has_keys = false;
+		for (OXTChunk *t_chunk = targets; t_chunk != nil && !t_has_keys; t_chunk = t_chunk -> next)
+		{
+			OXTVarref *t_variable = t_chunk -> getrootvarref();
+			t_has_keys = t_variable != nil && t_variable -> haskeys();
+		}
 		OXTSamePlace t_same;
-		if (!t_same . Begin(ctxt, targets))
+		if (t_has_keys && !t_same . Begin(ctxt, targets))
 			return;
 
 		OXTAutoArray<OXTVariableChunkPtr> t_chunks;

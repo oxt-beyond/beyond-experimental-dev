@@ -673,6 +673,7 @@ void OXTExecFetchProperty(OXTExecContext& ctxt, const OXTPropertyInfo *prop, voi
             OXTExecFetchValue(ctxt, prop, mark, r_value . point_value, r_value);
             break;
         case kOXTPropertyTypeInt16X2:
+        case kOXTPropertyTypeInt32X2:
             OXTExecFetchTwoNumbers(ctxt, prop, mark, r_value);
             break;
         case kOXTPropertyTypeInt16X4:

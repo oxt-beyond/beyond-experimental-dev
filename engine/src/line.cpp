@@ -46,6 +46,7 @@ OXTLine::OXTLine(OXTParagraph *paragraph)
     dirtywidth = 0.0f;
     m_offset = 0;
     m_word_too_wide = false;
+    m_has_new_text = false;
 }
 
 OXTLine::~OXTLine()
@@ -55,7 +56,7 @@ OXTLine::~OXTLine()
 // SN-2015-01-21: [[ Bug 14229 ]] We want to get the length of the line we replace
 void OXTLine::takewidth(OXTLine *lptr)
 {
-    if (width != lptr -> width)
+    if (width != lptr -> width || lptr -> m_has_new_text)
         dirtywidth = OXTU_max(width, lptr->width);
 }
 

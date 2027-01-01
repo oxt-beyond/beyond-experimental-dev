@@ -1191,6 +1191,13 @@ void __OXTTypeInfoDestroy(__OXTTypeInfo *self)
     {
         OXTValueRelease(self -> foreign . descriptor . basetype);
         OXTValueRelease(self -> foreign . descriptor . bridgetype);
+        // (The layout type of one value is libffi's own)
+        if (self -> foreign . descriptor . layout_size != 1 && self -> foreign . ffi_layout_type != nil)
+        {
+            ffi_type *t_type = static_cast<ffi_type *>(self -> foreign . ffi_layout_type);
+            OXTMemoryDeleteArray(t_type -> elements);
+            OXTMemoryDelete(t_type);
+        }
         OXTMemoryDeleteArray(self -> foreign . descriptor . layout);
         OXTValueRelease(self->foreign.descriptor.promotedtype);
     }

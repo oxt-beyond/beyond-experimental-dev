@@ -201,8 +201,9 @@ void OXTNativeLayerAndroid::doRelayer()
 		jobject t_before_view;
 		t_before_view = nil;
 		
-        if (t_before != NULL)
-			/* UNCHECKED */t_before->GetNativeView((void*&)t_before_view);
+        // (If there is none above this one, or it has no view, this one is the top)
+        if (t_before == NULL || !t_before->GetNativeView((void*&)t_before_view))
+            t_before_view = nil;
 		
 		OXTAndroidViewAddToContainer(m_view, t_before_view, t_parent_view);
 		doSetGeometry(m_object->getrect());

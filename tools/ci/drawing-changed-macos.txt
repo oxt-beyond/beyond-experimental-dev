@@ -63,3 +63,13 @@ text-hebrew-*   words that begin between two points stand where they do on the s
 text-mixed-*    words that begin between two points stand where they do on the screen
 text-nofont-*   words that begin between two points stand where they do on the screen
 pdf-pictures    an image that is partly clear has its own colours, not darker ones
+
+# engine/src/customprinter-context.cpp (OXTCustomPrinterShape) and customprinter-text.cpp;
+# tests/lcs/core/printing/shapes-in-a-pdf.livecodescript, and engine/test/test_printed_drawing.cpp,
+# which compares them with the screen. The line around a field or a shape was up to half a dot from
+# its place, and a dot too small for it, so that a field had none at its right and its bottom
+lines/text-*        the line around a field lies where the screen has it
+lines/blend-*       the line around a shape lies where the screen has it
+shape-oval-*        a shape and the line around it lie where the screen has them
+shape-rectangle-*   a shape and the line around it lie where the screen has them
+shape-roundrect-*   a shape and the line around it lie where the screen has them

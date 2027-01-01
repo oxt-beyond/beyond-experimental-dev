@@ -44,6 +44,7 @@ foreign handler DamagedSort(in pStart as Pointer, in pCount as UIntSize, in pSiz
 foreign handler DamagedTwo(in pValue as CInt) returns DamagedStructure binds to "abs"
 
 constant kDamagedText is "text"
+constant kDamagedValues is ["before", true, "after"]
 private variable sStep as DamagedStep
 private variable sTotal as Integer
 

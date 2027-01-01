@@ -82,7 +82,7 @@ void OXTPlatformBreakWait(void)
 void OXTMacPlatformScheduleCallback(void (*p_callback)(void *), void *p_context)
 {
     [s_callback_lock lock];
-	/* UNCHECKED */ OXTMemoryResizeArray(s_callback_count + 1, s_callbacks, s_callback_count);
+	OXTMust(OXTMemoryResizeArray(s_callback_count + 1, s_callbacks, s_callback_count));
 	s_callbacks[s_callback_count - 1] . method = p_callback;
 	s_callbacks[s_callback_count - 1] . context = p_context;
     [s_callback_lock unlock];

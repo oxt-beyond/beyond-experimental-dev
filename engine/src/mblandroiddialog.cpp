@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidjava.h"
 
 #include "mblsyntax.h"
+#include "nomemory.h"
 
 #include <string.h>
 
@@ -144,7 +145,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doAskDialogDone(JNIEnv *en
 
 	if (result != nil)
 	{
-		OXTJavaStringToStringRef(env, result, s_popup_dialog_text);
+		OXTOrTellScript(OXTJavaStringToStringRef(env, result, s_popup_dialog_text));
 		// TODO - java -> stringref conversion
 	}
 	OXTAndroidBreakWait();
@@ -153,6 +154,14 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doAskDialogDone(JNIEnv *en
 ////////////////////////////////////////////////////////////////////////////////
 
 static OXTDateTime s_selected_date;
+
+// The seconds of a date, which the dialog of Java wants. Not every date has any that it can have.
+static bool seconds_of_date(OXTExecContext& ctxt, const OXTDateTime& p_date, int32_t& r_seconds)
+{
+	OXTAutoValueRef t_seconds;
+	return OXTD_convert_from_datetime(ctxt, p_date, CF_SECONDS, CF_UNDEFINED, &t_seconds) &&
+		ctxt . ConvertToInteger(*t_seconds, r_seconds);
+}
 
 bool OXTSystemPickDate(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *p_max, bool p_use_cancel, bool p_use_done, OXTDateTime *r_result, bool &r_canceled, OXTRectangle p_button_rect)
 {
@@ -167,32 +176,14 @@ bool OXTSystemPickDate(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *
     t_min = 0;
     t_max = 0;
     
-    t_use_min = p_min != nil;
-    t_use_max = p_max != nil;
-    
     OXTExecContext ctxt(nil, nil, nil);
     
-    if (p_current != nil)
-    {
-        OXTAutoValueRef t_val;
-		OXTD_convert_from_datetime(ctxt, *p_current, CF_SECONDS, CF_UNDEFINED, &t_val);
-		/* UNCHECKED */ ctxt.ConvertToInteger(*t_val, t_current);
-    }
-    else
+    // A date that the dialog can't have is taken as if it weren't there
+    if (p_current == nil || !seconds_of_date(ctxt, *p_current, t_current))
         t_current = OXTS_time();
     
-    if (t_use_min)
-    {
-        OXTAutoValueRef t_val;
-		OXTD_convert_from_datetime(ctxt, *p_min, CF_SECONDS, CF_UNDEFINED, &t_val);
-        /* UNCHECKED */ ctxt.ConvertToInteger(*t_val, t_min);
-    }
-    if (t_use_max)
-    {
-        OXTAutoValueRef t_val;
-		OXTD_convert_from_datetime(ctxt, *p_max, CF_SECONDS, CF_UNDEFINED, &t_val);
-        /* UNCHECKED */ ctxt.ConvertToInteger(*t_val, t_max);
-    }
+    t_use_min = p_min != nil && seconds_of_date(ctxt, *p_min, t_min);
+    t_use_max = p_max != nil && seconds_of_date(ctxt, *p_max, t_max);
 
     s_in_popup_dialog = true;
     s_dialog_result = kOXTDialogResultUnknown;
@@ -243,13 +234,13 @@ bool OXTSystemPickTime(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *
     
 	OXTExecContext ctxt(nil, nil, nil);
     
-    OXTDateTime t_current;
+    OXTDateTime t_current = {};
     if (p_current != nil)
         t_current = *p_current;
     else
     {
         OXTAutoNumberRef t_time;
-		/* UNCHECKED */ OXTNumberCreateWithInteger(OXTS_time(), &t_time);
+		OXTMust(OXTNumberCreateWithInteger(OXTS_time(), &t_time));
         OXTD_convert_to_datetime(ctxt, *t_time, CF_SECONDS, CF_UNDEFINED, t_current);
     }
     
@@ -355,8 +346,9 @@ bool OXTSystemPickOption(OXTPickList *p_pick_lists, uindex_t p_pick_list_count, 
             if (t_success)
             {
                 OXTAutoArray<uindex_t> t_indices;
-                t_indices . Push(s_selected_index + 1);
-                t_indices . Take(r_result, r_result_count);
+                t_success = t_indices . Push(s_selected_index + 1);
+                if (t_success)
+                    t_indices . Take(r_result, r_result_count);
             }
         }
         
