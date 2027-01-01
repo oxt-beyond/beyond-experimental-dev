@@ -53,18 +53,12 @@ bool export_system_root_cert_stack(STACK_OF(X509) *&r_cert_stack)
 		if (CertVerifyTimeValidity(NULL, t_cert_enum->pCertInfo))
 			t_valid = false;
 		if (t_valid)
-		{
-			X509 *t_x509 = NULL;
-			const unsigned char *t_data = (const unsigned char*) t_cert_enum->pbCertEncoded;
-			long t_len = t_cert_enum->cbCertEncoded;
-
-			t_success = NULL != (t_x509 = d2i_X509(NULL, &t_data, t_len));
-
-			if (t_success)
-				t_success = 0 != sk_X509_push(t_cert_stack, t_x509);
-		}
+			t_success = add_system_certificate(t_cert_stack, t_cert_enum->pbCertEncoded, t_cert_enum->cbCertEncoded);
 	}
 
+	// (the one at which it stopped)
+	if (t_cert_enum != NULL)
+		CertFreeCertificateContext(t_cert_enum);
 	if (t_cert_store != NULL)
 		CertCloseStore(t_cert_store, 0);
 
@@ -95,18 +89,11 @@ bool export_system_crl_stack(STACK_OF(X509_CRL) *&r_crls)
 		if (CertVerifyCRLTimeValidity(NULL, t_crl_enum->pCrlInfo))
 			t_valid = false;
 		if (t_valid)
-		{
-			X509_CRL *t_crl = NULL;
-			const unsigned char *t_data = (const unsigned char*)t_crl_enum->pbCrlEncoded;
-			long t_len = t_crl_enum->cbCrlEncoded;
-
-			t_success = NULL != (t_crl = d2i_X509_CRL(NULL, &t_data, t_len));
-
-			if (t_success)
-				t_success = 0 != sk_X509_CRL_push(t_crl_stack, t_crl);
-		}
+			t_success = add_system_crl(t_crl_stack, t_crl_enum->pbCrlEncoded, t_crl_enum->cbCrlEncoded);
 	}
 
+	if (t_crl_enum != NULL)
+		CertFreeCRLContext(t_crl_enum);
 	if (t_cert_store != NULL)
 		CertCloseStore(t_cert_store, 0);
 
