@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "image_rep.h"
 
 #include "osspec.h"
+#include "nomemory.h"
 
 #include "exec.h"
 
@@ -150,11 +151,10 @@ void OXTGraphicsExecPrepareImageFile(OXTExecContext& ctxt, OXTStringRef p_filena
 {
 	OXTAutoStringRef t_resolved;
 //	OXTAutoStringRef t_fixed;
-	/* UNCHECKED */ OXTS_resolvepath(p_filename, &t_resolved);
 	//		OXTU_fix_path(t_filename);
 	
-	OXTImageRep *t_rep;
-	OXTImageRepGetReferenced(*t_resolved, t_rep);
+	OXTImageRep *t_rep = nil;
+	OXTOrTellIfNoMemory(OXTS_resolvepath(p_filename, &t_resolved) && OXTImageRepGetReferenced(*t_resolved, t_rep));
 	
 	if (t_rep != nil)
 	{

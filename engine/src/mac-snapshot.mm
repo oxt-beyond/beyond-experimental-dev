@@ -246,13 +246,21 @@ static void OXTMacPlatformCGImageToOXTImageBitmap(CGImageRef p_image, OXTPoint p
 		t_hscale = (OXTGFloat)t_width / (OXTGFloat)t_image_width;
 		t_vscale = (OXTGFloat)t_height / (OXTGFloat)t_image_height;
 		
+		// (without memory for it there is no picture)
+		r_bitmap = nil;
+		
 		OXTImageBitmap *t_bitmap;
-		/* UNCHECKED */ OXTImageBitmapCreate(t_width, t_height, t_bitmap);
+		if (!OXTImageBitmapCreate(t_width, t_height, t_bitmap))
+			return;
 		
 		OXTImageBitmapClear(t_bitmap);
 		
 		CGContextRef t_context;
-		/* UNCHECKED */ OXTOSXCreateCGContextForBitmap(t_bitmap, t_context);
+		if (!OXTOSXCreateCGContextForBitmap(t_bitmap, t_context))
+		{
+			OXTImageFreeBitmap(t_bitmap);
+			return;
+		}
 		
 		// Draw the image scaled down onto the bitmap
 		CGContextScaleCTM(t_context, t_hscale, t_vscale);

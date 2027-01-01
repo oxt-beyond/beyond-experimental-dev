@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "packed.h"
 
 #include "iquantization.h"
+#include "nomemory.h"
 
 void OXTImage::init()
 {
@@ -153,7 +154,8 @@ void OXTImage::addneed(OXTObject *p_object)
 	}
 
 	// not found - create new need & add to list
-	/* UNCHECKED */ t_need = new (nothrow) OXTImageNeed(p_object);
+	t_need = new (nothrow) OXTImageNeed(p_object);
+	OXTMust(t_need != nil);
 	t_need->Add(m_needs);
 }
 
@@ -234,14 +236,21 @@ bool OXTImage::copyimage()
 	{
 		OXTImageBitmap *t_bitmap = nil;
 		if (static_cast<OXTMutableImageRep*>(m_rep)->copy_selection(t_bitmap))
-			/* UNCHECKED */ OXTImageCreateClipboardData(t_bitmap, &t_image_data);
+			OXTImageCreateClipboardData(t_bitmap, &t_image_data);
 		OXTImageFreeBitmap(t_bitmap);
 	}
 	else
 		getclipboardtext(&t_image_data);
 	
 	if (*t_image_data == NULL)
-		return true;
+	{
+		// (What there was no memory for can't be cut: it is nowhere else)
+		if (!OXTNoMemoryIsWhy())
+			return true;
+
+		OXTNoMemoryTellScript();
+		return false;
+	}
 	
     // Clear the clipboard and add the image to it, as one change: other
     // programs can put something else on a clipboard that is empty.
@@ -381,19 +390,33 @@ void OXTImage::crop(OXTRectangle *newrect)
 	}
 
 	OXTImageBitmap *t_bitmap = nil;
-	/* UNCHECKED */ lockbitmap(t_bitmap, false, false);
-
 	OXTImageBitmap *t_cropimage = nil;
-	/* UNCHECKED */ OXTImageBitmapCreate(rect.width, rect.height, t_cropimage);
 
-	if (rect.width > t_bitmap->width || rect.height > t_bitmap->height || newrect)
-		OXTImageBitmapClear(t_cropimage);
+	bool t_is_cropped = lockbitmap(t_bitmap, false, false) &&
+		OXTImageBitmapCreate(rect.width, rect.height, t_cropimage);
+	if (t_is_cropped)
+	{
+		if (rect.width > t_bitmap->width || rect.height > t_bitmap->height || newrect)
+			OXTImageBitmapClear(t_cropimage);
 
-	OXTImageBitmapCopyRegionToBitmap(t_bitmap, t_cropimage, xorigin, yorigin, trect.x, trect.y, trect.width, trect.height);
+		OXTImageBitmapCopyRegionToBitmap(t_bitmap, t_cropimage, xorigin, yorigin, trect.x, trect.y, trect.width, trect.height);
+	}
 
 	unlockbitmap(t_bitmap);
 
-	/* UNCHECKED */ setbitmap(t_cropimage, 1.0);
+	// (A picture that can't be held as it is to be compressed stays at its old size, and is shown
+	// at the new one)
+	if (t_is_cropped && !setbitmap(t_cropimage, 1.0))
+		t_is_cropped = !OXTNoMemoryIsWhy();
+
+	if (!t_is_cropped)
+	{
+		OXTOrTellIfNoMemory(false);
+		OXTImageFreeBitmap(t_cropimage);
+		if (newrect)
+			rect = oldrect;
+		return;
+	}
 	
 	// PM-2015-07-13: [[ Bug 15590 ]] Fix memory leak
 	OXTImageFreeBitmap(t_cropimage);
@@ -468,7 +491,8 @@ void OXTImage::takepicturesize(uint32_t p_width, uint32_t p_height)
 void OXTImage::rotate_transform(int32_t p_angle)
 {
 	uint32_t t_src_width = rect.width, t_src_height = rect.height;
-	/* UNCHECKED */ getsourcegeometry(t_src_width, t_src_height);
+	// (With no picture they are what they are)
+	getsourcegeometry(t_src_width, t_src_height);
 	
 	uint32_t t_trans_width = t_src_width;
 	uint32_t t_trans_height = t_src_height;
@@ -519,7 +543,8 @@ void OXTImage::rotate_transform(int32_t p_angle)
 void OXTImage::resize_transform()
 {
 	uint32_t t_src_width = rect.width, t_src_height = rect.height;
-	/* UNCHECKED */ getsourcegeometry(t_src_width, t_src_height);
+	// (With no picture they are what they are)
+	getsourcegeometry(t_src_width, t_src_height);
 	
 	// MW-2013-10-25: [[ Bug 11300 ]] Additionally a transform is needed if flipped on
 	//   either axis.
@@ -549,7 +574,8 @@ void OXTImage::resize_transform()
 void OXTImage::flip_transform()
 {
 	uint32_t t_src_width = rect.width, t_src_height = rect.height;
-	/* UNCHECKED */ getsourcegeometry(t_src_width, t_src_height);
+	// (With no picture they are what they are)
+	getsourcegeometry(t_src_width, t_src_height);
 	
 	if (!m_flip_x && !m_flip_y)
 		m_has_transform = false;
@@ -565,8 +591,9 @@ void OXTImage::flip_transform()
 
 void OXTImage::createbrush(Properties which)
 {
+	// (Nothing is painted with a brush that has no picture)
 	OXTGImageRef t_image = nil;
-	/* UNCHECKED */ decompressbrush(t_image);
+	OXTOrTellIfNoMemory(decompressbrush(t_image));
 	OXTBrush t_brush;
 	t_brush.image = t_image;
 	t_brush.xhot = xhot;
@@ -652,8 +679,7 @@ OXTCursorRef OXTImage::createcursor()
 
 	OXTImageBitmap *t_bitmap = nil;
 	OXTImageBitmap *t_cursor_bitmap = nil;
-	/* UNCHECKED */ lockbitmap(t_bitmap, t_premultiply);
-	/* UNCHECKED */ OXTImageCopyBitmap(t_bitmap, t_cursor_bitmap);
+	OXTOrTellIfNoMemory(lockbitmap(t_bitmap, t_premultiply) && OXTImageCopyBitmap(t_bitmap, t_cursor_bitmap));
 	unlockbitmap(t_bitmap);
 
 	closeimage();
@@ -675,8 +701,13 @@ OXTCursorRef OXTImage::createcursor()
 		t_yhot = t_support . largest * yhot / t_largest_side;
 
 		OXTImageBitmap *t_scaled = nil;
-		/* UNCHECKED */ OXTImageScaleBitmap(t_cursor_bitmap, t_width, t_height, INTERPOLATION_NEAREST, t_scaled);
+		bool t_is_scaled = OXTImageScaleBitmap(t_cursor_bitmap, t_width, t_height, INTERPOLATION_NEAREST, t_scaled);
 		OXTImageFreeBitmap(t_cursor_bitmap);
+		if (!t_is_scaled)
+		{
+			OXTOrTellIfNoMemory(false);
+			return nil;
+		}
 		t_cursor_bitmap = t_scaled;
 	}
 	else
@@ -694,7 +725,7 @@ OXTCursorRef OXTImage::createcursor()
 	if (t_has_alpha && !t_support . alpha)
 		// IM-2013-11-11: [[ RefactorGraphics ]] Replace copy operation with in-place version
 		// as the bitmap has already been copied from the source image.
-		/* UNCHECKED */ OXTImageDitherAlphaInPlace(t_cursor_bitmap);
+		OXTOrTellIfNoMemory(OXTImageDitherAlphaInPlace(t_cursor_bitmap));
 
 	// If the cursor cannot be color, then we must reduce the colors of the image.
 	if (!t_support . color)
@@ -714,14 +745,22 @@ OXTCursorRef OXTImage::createcursor()
 		}
 
 		OXTImageIndexedBitmap *t_indexed = nil;
-		/* UNCHECKED */ OXTImageQuantizeImageBitmap(t_cursor_bitmap, t_colors, 2, true, true, t_indexed);
+		OXTImageBitmap *t_reduced = nil;
+		bool t_is_reduced = t_colors != NULL &&
+			OXTImageQuantizeImageBitmap(t_cursor_bitmap, t_colors, 2, true, true, t_indexed) &&
+			OXTImageConvertIndexedToBitmap(t_indexed, t_reduced);
 		OXTImageFreeBitmap(t_cursor_bitmap);
-		t_cursor_bitmap = nil;
-		/* UNCHECKED */ OXTImageConvertIndexedToBitmap(t_indexed, t_cursor_bitmap);
 		OXTImageFreeIndexedBitmap(t_indexed);
 
 		if (t_colors != t_palette)
 			OXTMemoryDeleteArray(t_colors);
+
+		if (!t_is_reduced)
+		{
+			OXTOrTellIfNoMemory(false);
+			return nil;
+		}
+		t_cursor_bitmap = t_reduced;
 	}
 
 	// Create the cursor

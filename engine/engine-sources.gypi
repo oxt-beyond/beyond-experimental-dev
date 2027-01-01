@@ -1523,6 +1523,7 @@
 			'test/test_field_in_use.cpp',
 			'test/test_image_host.cpp',
 			'test/test_imagebitmap.cpp',
+			'test/test_large_paths.cpp',
 			'test/test_event_queue.cpp',
 			'test/test_inputstate.cpp',
 			'test/test_lockmessages.cpp',

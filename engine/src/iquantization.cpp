@@ -120,16 +120,17 @@ bool OXTImageQuantizeImageBitmap(OXTImageBitmap *p_bitmap, OXTColor *p_colors, u
 	bool t_success = true;
 
 #if defined(IQDISTLOOKUP)
-	init_s_dist_lookup();
+	t_success = init_s_dist_lookup();
 #endif
 
 	OXTImageIndexedBitmap *t_indexed = nil;
 
 	int32_t *t_error_buffer = nil;
 
-	t_success = OXTMemoryNewArray<int32_t>(p_bitmap->width * 3 * 2, t_error_buffer);
+	if (t_success)
+		t_success = OXTMemoryNewArray<int32_t>(p_bitmap->width * 3 * 2, t_error_buffer);
 	int32_t *t_current_errors = t_error_buffer;
-	int32_t *t_next_errors = t_error_buffer + p_bitmap->width * 3;
+	int32_t *t_next_errors = t_success ? t_error_buffer + p_bitmap->width * 3 : nil;
 
 	if (t_success)
 		t_success = OXTImageCreateIndexedBitmap(p_bitmap->width, p_bitmap->height, t_indexed);
@@ -394,18 +395,18 @@ bool OXTImageParseColourList(OXTStringRef p_input, uint32_t &r_ncolours, OXTColo
 	{
 		OXTAutoArrayRef t_lines;
         uindex_t t_nlines = 0;
-        /* UNCHECKED */ OXTStringSplit(p_input, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, &t_lines);
-        t_nlines = OXTArrayGetCount(*t_lines);
-        t_success = OXTMemoryNewArray<OXTColor>(t_nlines, t_colours);
+        t_success = OXTStringSplit(p_input, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, &t_lines);
+        if (t_success)
+        {
+            t_nlines = OXTArrayGetCount(*t_lines);
+            t_success = OXTMemoryNewArray<OXTColor>(t_nlines, t_colours);
+        }
         
-        for (uindex_t i = 0; i < t_nlines; i++)
+        for (uindex_t i = 0; t_success && i < t_nlines; i++)
         {
             OXTValueRef t_line = nil;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_lines, i + 1, t_line);
-            OXTStringRef t_color;
-            t_color = (OXTStringRef)t_line;
-                            
-            if (!OXTscreen->parsecolor(t_color, t_colours[i], NULL))
+            if (!OXTArrayFetchValueAtIndex(*t_lines, i + 1, t_line) ||
+                !OXTscreen->parsecolor((OXTStringRef)t_line, t_colours[i], NULL))
 			{
 				t_success = false;
 				break;

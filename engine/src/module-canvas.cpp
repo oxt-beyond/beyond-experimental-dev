@@ -540,7 +540,7 @@ bool OXTProperListToRectangle(OXTProperListRef p_list, OXTGRectangle &r_rectangl
 OXT_DLLEXPORT_DEF
 void OXTCanvasRectangleMakeWithLTRB(OXTCanvasFloat p_left, OXTCanvasFloat p_top, OXTCanvasFloat p_right, OXTCanvasFloat p_bottom, OXTCanvasRectangleRef &r_rect)
 {
-	/* UNCHECKED */ OXTCanvasRectangleCreateWithOXTGRectangle(OXTGRectangleMake(p_left, p_top, p_right - p_left, p_bottom - p_top), r_rect);
+	OXTOrThrow(OXTCanvasRectangleCreateWithOXTGRectangle(OXTGRectangleMake(p_left, p_top, p_right - p_left, p_bottom - p_top), r_rect));
 }
 
 OXT_DLLEXPORT_DEF
@@ -550,7 +550,7 @@ void OXTCanvasRectangleMakeWithList(OXTProperListRef p_list, OXTCanvasRectangleR
 	if (!OXTProperListToRectangle(p_list, t_rect))
 		return;
 	
-	/* UNCHECKED */ OXTCanvasRectangleCreateWithOXTGRectangle(t_rect, r_rect);
+	OXTOrThrow(OXTCanvasRectangleCreateWithOXTGRectangle(t_rect, r_rect));
 }
 
 // Properties
@@ -775,7 +775,7 @@ bool OXTProperListFromPoint(const OXTGPoint &p_point, OXTProperListRef &r_list)
 OXT_DLLEXPORT_DEF
 void OXTCanvasPointMake(OXTCanvasFloat p_x, OXTCanvasFloat p_y, OXTCanvasPointRef &r_point)
 {
-	/* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(OXTGPointMake(p_x, p_y), r_point);
+	OXTOrThrow(OXTCanvasPointCreateWithOXTGPoint(OXTGPointMake(p_x, p_y), r_point));
 }
 
 OXT_DLLEXPORT_DEF
@@ -785,7 +785,7 @@ void OXTCanvasPointMakeWithList(OXTProperListRef p_list, OXTCanvasPointRef &r_po
 	if (!OXTProperListToPoint(p_list, t_point))
 		return;
 	
-	/* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(t_point, r_point);
+	OXTOrThrow(OXTCanvasPointCreateWithOXTGPoint(t_point, r_point));
 }
 
 // Properties
@@ -987,7 +987,7 @@ bool OXTProperListToRGBA(OXTProperListRef p_list, OXTCanvasFloat &r_red, OXTCanv
 OXT_DLLEXPORT_DEF
 void OXTCanvasColorMakeRGBA(OXTCanvasFloat p_red, OXTCanvasFloat p_green, OXTCanvasFloat p_blue, OXTCanvasFloat p_alpha, OXTCanvasColorRef &r_color)
 {
-	/* UNCHECKED */ OXTCanvasColorCreate(OXTCanvasColorImplMake(p_red, p_blue, p_green, p_alpha), r_color);
+	OXTOrThrow(OXTCanvasColorCreate(OXTCanvasColorImplMake(p_red, p_blue, p_green, p_alpha), r_color));
 }
 
 OXT_DLLEXPORT_DEF
@@ -997,7 +997,7 @@ void OXTCanvasColorMakeWithList(OXTProperListRef p_color, OXTCanvasColorRef &r_c
 	if (!OXTProperListToRGBA(p_color, t_red, t_green, t_blue, t_alpha))
 		return;
 	
-	/* UNCHECKED */ OXTCanvasColorCreateWithRGBA(t_red, t_green, t_blue, t_alpha, r_color);
+	OXTOrThrow(OXTCanvasColorCreateWithRGBA(t_red, t_green, t_blue, t_alpha, r_color));
 }
 
 //////////
@@ -1256,7 +1256,7 @@ bool OXTProperListFromTransform(const OXTGAffineTransform &p_transform, OXTPrope
 
 void OXTCanvasTransformMake(const OXTGAffineTransform &p_transform, OXTCanvasTransformRef &r_transform)
 {
-	/* UNCHECKED */ OXTCanvasTransformCreateWithOXTGAffineTransform(p_transform, r_transform);
+	OXTOrThrow(OXTCanvasTransformCreateWithOXTGAffineTransform(p_transform, r_transform));
 }
 
 OXT_DLLEXPORT_DEF
@@ -1351,7 +1351,7 @@ void OXTCanvasTransformSetOXTGAffineTransform(const OXTGAffineTransform &p_trans
 OXT_DLLEXPORT_DEF
 void OXTCanvasTransformGetMatrixAsList(OXTCanvasTransformRef p_transform, OXTProperListRef &r_matrix)
 {
-	/* UNCHECKED */ OXTProperListFromTransform(*OXTCanvasTransformGet(p_transform), r_matrix);
+	OXTOrThrow(OXTProperListFromTransform(*OXTCanvasTransformGet(p_transform), r_matrix));
 }
 
 OXT_DLLEXPORT_DEF
@@ -1431,7 +1431,7 @@ void OXTCanvasTransformGetScaleAsList(OXTCanvasTransformRef p_transform, OXTProp
 		return;
 	}
 	
-	/* UNCHECKED */ OXTProperListFromPoint(t_scale, r_scale);
+	OXTOrThrow(OXTProperListFromPoint(t_scale, r_scale));
 }
 
 OXT_DLLEXPORT_DEF
@@ -1493,7 +1493,7 @@ void OXTCanvasTransformGetSkewAsList(OXTCanvasTransformRef p_transform, OXTPrope
 		return;
 	}
 	
-	/* UNCHECKED */ OXTProperListFromPoint(t_skew, r_skew);
+	OXTOrThrow(OXTProperListFromPoint(t_skew, r_skew));
 }
 
 OXT_DLLEXPORT_DEF
@@ -1526,7 +1526,7 @@ void OXTCanvasTransformGetTranslationAsList(OXTCanvasTransformRef p_transform, O
 		return;
 	}
 	
-	/* UNCHECKED */ OXTProperListFromPoint(t_translation, r_translation);
+	OXTOrThrow(OXTProperListFromPoint(t_translation, r_translation));
 }
 
 OXT_DLLEXPORT_DEF
@@ -1705,7 +1705,7 @@ OXTImageRep *OXTCanvasImageGetImageRep(OXTCanvasImageRef p_image)
 
 void OXTCanvasImageMake(OXTImageRep *p_image, OXTCanvasImageRef &r_image)
 {
-	/* UNCHECKED */ OXTCanvasImageCreateWithImageRep(p_image, r_image);
+	OXTOrThrow(OXTCanvasImageCreateWithImageRep(p_image, r_image));
 }
 
 OXT_DLLEXPORT_DEF
@@ -1859,9 +1859,13 @@ void OXTCanvasImageGetPixels(OXTCanvasImageRef p_image, OXTDataRef &r_pixels)
 	t_buffer = nil;
 	
 	uint32_t t_buffer_size;
-	t_buffer_size = t_raster->height * t_raster->stride;
+	t_buffer_size = t_raster->height * t_raster->width * sizeof(uint32_t);
 	
-	/* UNCHECKED */ OXTMemoryAllocate(t_buffer_size, t_buffer);
+	if (!OXTMemoryAllocate(t_buffer_size, t_buffer))
+	{
+		OXTImageRepUnlockRaster(t_image_rep, 0, t_raster);
+		return;
+	}
     uint32_t *t_buffer_ptr = (uint32_t *)t_buffer;
 	uint8_t *t_pixel_row;
 	t_pixel_row = (uint8_t*)t_raster->data;
@@ -1880,7 +1884,8 @@ void OXTCanvasImageGetPixels(OXTCanvasImageRef p_image, OXTDataRef &r_pixels)
 		t_pixel_row += t_raster->stride;
 	}
 	
-	/* UNCHECKED */ OXTDataCreateWithBytesAndRelease(t_buffer, t_buffer_size, r_pixels);
+	if (!OXTDataCreateWithBytesAndRelease(t_buffer, t_buffer_size, r_pixels))
+		OXTMemoryDeallocate(t_buffer);
 	
 	OXTImageRepUnlockRaster(t_image_rep, 0, t_raster);
 }
@@ -1963,7 +1968,7 @@ bool OXTCanvasPaintIsSolidPaint(OXTCanvasPaintRef p_paint)
 OXT_DLLEXPORT_DEF
 void OXTCanvasSolidPaintMakeWithColor(OXTCanvasColorRef p_color, OXTCanvasSolidPaintRef &r_paint)
 {
-	/* UNCHECKED */ OXTCanvasSolidPaintCreateWithColor(p_color, r_paint);
+	OXTOrThrow(OXTCanvasSolidPaintCreateWithColor(p_color, r_paint));
 }
 
 // Properties
@@ -2069,7 +2074,7 @@ bool OXTCanvasPaintIsPattern(OXTCanvasPaintRef p_paint)
 
 void OXTCanvasPatternMakeWithTransformedImage(OXTCanvasImageRef p_image, OXTCanvasTransformRef p_transform, OXTCanvasPatternRef &r_pattern)
 {
-	/* UNCHECKED */ OXTCanvasPatternCreateWithImage(p_image, p_transform, r_pattern);
+	OXTOrThrow(OXTCanvasPatternCreateWithImage(p_image, p_transform, r_pattern));
 }
 
 OXT_DLLEXPORT_DEF
@@ -2302,7 +2307,7 @@ __OXTCanvasGradientStopImpl *OXTCanvasGradientStopGet(OXTCanvasGradientStopRef p
 OXT_DLLEXPORT_DEF
 void OXTCanvasGradientStopMake(OXTCanvasFloat p_offset, OXTCanvasColorRef p_color, OXTCanvasGradientStopRef &r_stop)
 {
-	/* UNCHECKED */ OXTCanvasGradientStopCreate(p_offset, p_color, r_stop);
+	OXTOrThrow(OXTCanvasGradientStopCreate(p_offset, p_color, r_stop));
 }
 
 //	Properties
@@ -2528,7 +2533,7 @@ void OXTCanvasGradientMakeWithRamp(integer_t p_type, OXTProperListRef p_ramp, OX
 	t_gradient_impl.filter = kOXTGImageFilterNone;
     t_gradient_impl.ramp = p_ramp;
 	
-	/* UNCHECKED */ OXTCanvasGradientCreate(t_gradient_impl, r_gradient);
+	OXTOrThrow(OXTCanvasGradientCreate(t_gradient_impl, r_gradient));
 }
 
 // Properties
@@ -2566,7 +2571,7 @@ void OXTCanvasGradientSetRamp(OXTProperListRef p_ramp, OXTCanvasGradientRef &x_g
 OXT_DLLEXPORT_DEF
 void OXTCanvasGradientGetTypeAsString(OXTCanvasGradientRef p_gradient, OXTStringRef &r_string)
 {
-	/* UNCHECKED */ OXTCanvasGradientTypeToString(OXTCanvasGradientGet(p_gradient)->function, r_string);
+	OXTOrThrow(OXTCanvasGradientTypeToString(OXTCanvasGradientGet(p_gradient)->function, r_string));
 }
 
 OXT_DLLEXPORT_DEF
@@ -2691,7 +2696,7 @@ void OXTCanvasGradientGetFrom(OXTCanvasGradientRef p_gradient, OXTCanvasPointRef
 	OXTGPoint t_from, t_to, t_via;
 	OXTCanvasGradientGetPoints(p_gradient, t_from, t_to, t_via);
 	
-	/* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(t_from, r_from);
+	OXTOrThrow(OXTCanvasPointCreateWithOXTGPoint(t_from, r_from));
 }
 
 OXT_DLLEXPORT_DEF
@@ -2700,7 +2705,7 @@ void OXTCanvasGradientGetTo(OXTCanvasGradientRef p_gradient, OXTCanvasPointRef &
 	OXTGPoint t_from, t_to, t_via;
 	OXTCanvasGradientGetPoints(p_gradient, t_from, t_to, t_via);
 	
-	/* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(t_to, r_to);
+	OXTOrThrow(OXTCanvasPointCreateWithOXTGPoint(t_to, r_to));
 }
 
 OXT_DLLEXPORT_DEF
@@ -2709,7 +2714,7 @@ void OXTCanvasGradientGetVia(OXTCanvasGradientRef p_gradient, OXTCanvasPointRef 
 	OXTGPoint t_from, t_to, t_via;
 	OXTCanvasGradientGetPoints(p_gradient, t_from, t_to, t_via);
 	
-	/* UNCHECKED */ OXTCanvasPointCreateWithOXTGPoint(t_via, r_via);
+	OXTOrThrow(OXTCanvasPointCreateWithOXTGPoint(t_via, r_via));
 }
 
 OXT_DLLEXPORT_DEF
@@ -2931,7 +2936,8 @@ static hash_t __OXTCanvasPathHash(OXTValueRef p_value)
 	hash_t t_hash;
 	t_hash = 0;
 	
-	/* UNCHECKED */ OXTGPathIterate(OXTCanvasPathGetOXTGPath((OXTCanvasPathRef)p_value), __OXTCanvasPathHashCallback, &t_hash);
+	// (one that libgraphics could not make has none of its commands in it)
+	(void)OXTGPathIterate(OXTCanvasPathGetOXTGPath((OXTCanvasPathRef)p_value), __OXTCanvasPathHashCallback, &t_hash);
 	
 	return t_hash;
 }
@@ -3190,7 +3196,7 @@ bool OXTCanvasPathSVGParseCallback(void *p_context, OXTSVGPathCommand p_command,
 
 void OXTCanvasPathMakeWithOXTGPath(OXTGPathRef p_path, OXTCanvasPathRef &r_path)
 {
-	/* UNCHECKED */ OXTCanvasPathCreateWithOXTGPath(p_path, r_path);
+	OXTOrThrow(OXTCanvasPathCreateWithOXTGPath(p_path, r_path));
 }
 
 // TODO - investigate error handling in libgraphics, libskia - don't think skia mem errors are tested for
@@ -3542,9 +3548,11 @@ OXT_DLLEXPORT_DEF
 void OXTCanvasPathGetBoundingBox(OXTCanvasPathRef p_path, OXTCanvasRectangleRef &r_bounds)
 {
 	OXTGRectangle t_rect;
-	OXTGPathGetBoundingBox(*OXTCanvasPathGet(p_path), t_rect);
+	// (one that libgraphics could not make has nothing to be around)
+	if (!OXTGPathGetBoundingBox(*OXTCanvasPathGet(p_path), t_rect))
+		t_rect = OXTGRectangleMake(0.0f, 0.0f, 0.0f, 0.0f);
 	
-	/* UNCHECKED */ OXTCanvasRectangleCreateWithOXTGRectangle(t_rect, r_bounds);
+	OXTOrThrow(OXTCanvasRectangleCreateWithOXTGRectangle(t_rect, r_bounds));
 }
 
 OXT_DLLEXPORT_DEF
@@ -4261,7 +4269,7 @@ void OXTCanvasEffectMakeWithPropertyArray(integer_t p_type, OXTArrayRef p_proper
 	}
 	
 	if (t_success)
-		/* UNCHECKED */ OXTCanvasEffectCreate(t_effect, r_effect);
+		OXTOrThrow(OXTCanvasEffectCreate(t_effect, r_effect));
 }
 
 //////////
@@ -4283,7 +4291,7 @@ void OXTCanvasEffectSet(const __OXTCanvasEffectImpl &p_effect, OXTCanvasEffectRe
 OXT_DLLEXPORT_DEF
 void OXTCanvasEffectGetTypeAsString(OXTCanvasEffectRef p_effect, OXTStringRef &r_type)
 {
-	/* UNCHECKED */ OXTCanvasEffectTypeToString(OXTCanvasEffectGet(p_effect)->type, r_type);
+	OXTOrThrow(OXTCanvasEffectTypeToString(OXTCanvasEffectGet(p_effect)->type, r_type));
 }
 
 OXT_DLLEXPORT_DEF
@@ -4304,7 +4312,7 @@ void OXTCanvasEffectSetColor(OXTCanvasColorRef p_color, OXTCanvasEffectRef &x_ef
 OXT_DLLEXPORT_DEF
 void OXTCanvasEffectGetBlendModeAsString(OXTCanvasEffectRef p_effect, OXTStringRef &r_blend_mode)
 {
-	/* UNCHECKED */ OXTCanvasBlendModeToString(OXTCanvasEffectGet(p_effect)->blend_mode, r_blend_mode);
+	OXTOrThrow(OXTCanvasBlendModeToString(OXTCanvasEffectGet(p_effect)->blend_mode, r_blend_mode));
 }
 
 OXT_DLLEXPORT_DEF
@@ -4448,8 +4456,7 @@ void OXTCanvasEffectGetSourceAsString(OXTCanvasEffectRef p_effect, OXTStringRef 
 		return;
 	}
 	
-	/* UNCHECKED */
-	OXTCanvasEffectSourceToString(OXTCanvasEffectGet(p_effect)->source, r_source);
+	OXTOrThrow(OXTCanvasEffectSourceToString(OXTCanvasEffectGet(p_effect)->source, r_source));
 }
 
 OXT_DLLEXPORT_DEF
@@ -4599,14 +4606,14 @@ bool OXTCanvasFontGetDefault(OXTCanvasFontRef &r_font)
 OXT_DLLEXPORT_DEF
 void OXTCanvasFontMakeWithSize(OXTStringRef p_name, bool p_bold, bool p_italic, integer_t p_size, OXTCanvasFontRef &r_font)
 {
-	/* UNCHECKED */ OXTCanvasFontCreate(p_name, OXTFontStyleMake(p_bold, p_italic), p_size, r_font);
+	OXTOrThrow(OXTCanvasFontCreate(p_name, OXTFontStyleMake(p_bold, p_italic), p_size, r_font));
 }
 
 OXT_DLLEXPORT_DEF
 void OXTCanvasFontMakeWithStyle(OXTStringRef p_name, bool p_bold, bool p_italic, OXTCanvasFontRef &r_font)
 {
 	// TODO - confirm default font size - make configurable?
-	/* UNCHECKED */ OXTCanvasFontCreate(p_name, OXTFontStyleMake(p_bold, p_italic), 12, r_font);
+	OXTOrThrow(OXTCanvasFontCreate(p_name, OXTFontStyleMake(p_bold, p_italic), 12, r_font));
 }
 
 OXT_DLLEXPORT_DEF
@@ -5074,7 +5081,7 @@ void OXTCanvasSetOpacity(OXTCanvasFloat p_opacity, OXTCanvasRef p_canvas)
 OXT_DLLEXPORT_DEF
 void OXTCanvasGetBlendModeAsString(OXTCanvasRef p_canvas, OXTStringRef &r_blend_mode)
 {
-	/* UNCHECKED */ OXTCanvasBlendModeToString(OXTCanvasGetProps(p_canvas).blend_mode, r_blend_mode);
+	OXTOrThrow(OXTCanvasBlendModeToString(OXTCanvasGetProps(p_canvas).blend_mode, r_blend_mode));
 }
 
 OXT_DLLEXPORT_DEF
@@ -5083,7 +5090,9 @@ void OXTCanvasSetBlendModeAsString(OXTStringRef p_blend_mode, OXTCanvasRef p_can
 	__OXTCanvasImpl *t_canvas;
 	t_canvas = OXTCanvasGet(p_canvas);
 	
-	/* UNCHECKED */ OXTCanvasBlendModeFromString(p_blend_mode, t_canvas->props().blend_mode);
+	// (another name leaves it as it is)
+	if (!OXTCanvasBlendModeFromString(p_blend_mode, t_canvas->props().blend_mode))
+		return;
 	t_canvas->blend_mode_changed = true;
 }
 
@@ -5109,7 +5118,7 @@ void OXTCanvasSetStippled(bool p_stippled, OXTCanvasRef p_canvas)
 OXT_DLLEXPORT_DEF
 void OXTCanvasGetImageResizeQualityAsString(OXTCanvasRef p_canvas, OXTStringRef &r_quality)
 {
-	/* UNCHECKED */ OXTCanvasImageFilterToString(OXTCanvasGetProps(p_canvas).image_filter, r_quality);
+	OXTOrThrow(OXTCanvasImageFilterToString(OXTCanvasGetProps(p_canvas).image_filter, r_quality));
 }
 
 OXT_DLLEXPORT_DEF
@@ -5118,7 +5127,9 @@ void OXTCanvasSetImageResizeQualityAsString(OXTStringRef p_quality, OXTCanvasRef
 	__OXTCanvasImpl *t_canvas;
 	t_canvas = OXTCanvasGet(p_canvas);
 	
-	/* UNCHECKED */ OXTCanvasImageFilterFromString(p_quality, t_canvas->props().image_filter);
+	// (another name leaves it as it is)
+	if (!OXTCanvasImageFilterFromString(p_quality, t_canvas->props().image_filter))
+		return;
 	// need to re-apply pattern paint if quality changes
 	if (OXTCanvasPaintIsPattern(t_canvas->props().paint))
 		t_canvas->paint_changed = true;
@@ -5155,7 +5166,7 @@ void OXTCanvasSetFont(OXTCanvasFontRef p_font, OXTCanvasRef p_canvas)
 OXT_DLLEXPORT_DEF
 void OXTCanvasGetJoinStyleAsString(OXTCanvasRef p_canvas, OXTStringRef &r_join_style)
 {
-	/* UNCHECKED */ OXTCanvasJoinStyleToString(OXTCanvasGetProps(p_canvas).join_style, r_join_style);
+	OXTOrThrow(OXTCanvasJoinStyleToString(OXTCanvasGetProps(p_canvas).join_style, r_join_style));
 }
 
 OXT_DLLEXPORT_DEF
@@ -5173,7 +5184,7 @@ void OXTCanvasSetJoinStyleAsString(OXTStringRef p_join_style, OXTCanvasRef p_can
 OXT_DLLEXPORT_DEF
 void OXTCanvasGetCapStyleAsString(OXTCanvasRef p_canvas, OXTStringRef &r_cap_style)
 {
-	/* UNCHECKED */ OXTCanvasCapStyleToString(OXTCanvasGetProps(p_canvas).cap_style, r_cap_style);
+	OXTOrThrow(OXTCanvasCapStyleToString(OXTCanvasGetProps(p_canvas).cap_style, r_cap_style));
 }
 
 OXT_DLLEXPORT_DEF
@@ -5258,7 +5269,7 @@ void OXTCanvasGetClipBounds(OXTCanvasRef p_canvas, OXTCanvasRectangleRef &r_boun
 	OXTGRectangle t_bounds;
 	t_bounds = OXTGContextGetClipBounds(t_canvas->context);
 	
-	/* UNCHECKED */ OXTCanvasRectangleCreateWithOXTGRectangle(t_bounds, r_bounds);
+	OXTOrThrow(OXTCanvasRectangleCreateWithOXTGRectangle(t_bounds, r_bounds));
 }
 
 //////////
@@ -5268,7 +5279,7 @@ void OXTCanvasCreateSolidPaint(__OXTCanvasImpl &x_canvas, OXTCanvasSolidPaintRef
     __OXTCanvasColorImpl *t_color;
     t_color = OXTCanvasColorGet(OXTCanvasSolidPaintGet(p_paint)->color);
     
-    OXTGPaintCreateWithSolidColor(t_color->red, t_color->green, t_color->blue, t_color->alpha, r_paint);
+    (void)OXTGPaintCreateWithSolidColor(t_color->red, t_color->green, t_color->blue, t_color->alpha, r_paint);
 }
 
 void OXTCanvasCreatePatternPaint(__OXTCanvasImpl &x_canvas, OXTCanvasPatternRef p_pattern, OXTGPaintRef& r_paint)
@@ -5299,7 +5310,7 @@ void OXTCanvasCreatePatternPaint(__OXTCanvasImpl &x_canvas, OXTCanvasPatternRef 
 		// return image & transform scaled for image density
 		t_transform = OXTGAffineTransformConcat(t_pattern_transform, t_transform);
 		
-        OXTGPaintCreateWithPattern(t_frame.image, t_transform, x_canvas.props().image_filter, r_paint);
+        (void)OXTGPaintCreateWithPattern(t_frame.image, t_transform, x_canvas.props().image_filter, r_paint);
         
 		OXTImageRepUnlock(t_pattern_image, 0, t_frame);
 	}
@@ -5340,7 +5351,7 @@ void OXTCanvasCreateGradientPaint(__OXTCanvasImpl &x_canvas, OXTCanvasGradientRe
 			}
 		}
         
-        OXTGPaintCreateWithGradient(t_gradient->function, t_offsets, t_colors, t_ramp_length, t_gradient->mirror, t_gradient->wrap, t_gradient->repeats, t_gradient_transform, t_gradient->filter, r_paint);
+        (void)OXTGPaintCreateWithGradient(t_gradient->function, t_offsets, t_colors, t_ramp_length, t_gradient->mirror, t_gradient->wrap, t_gradient->repeats, t_gradient_transform, t_gradient->filter, r_paint);
 	}
 
 	OXTMemoryDeleteArray(t_offsets);
@@ -5361,7 +5372,10 @@ void OXTCanvasCreatePaint(__OXTCanvasImpl &x_canvas, OXTCanvasPaintRef& p_paint,
 
 void OXTCanvasApplyPaint(__OXTCanvasImpl &x_canvas, OXTCanvasPaintRef &p_paint)
 {
+    // (Nothing is seen of what is painted with a paint that can't be had: a pattern whose image
+    // can't be read, or a gradient that there is no memory for)
     OXTGPaintRelease(x_canvas.last_paint);
+    x_canvas.last_paint = nullptr;
     
     OXTCanvasCreatePaint(x_canvas, p_paint, x_canvas.last_paint);
     OXTGContextSetFillPaint(x_canvas.context, x_canvas.last_paint);
@@ -5437,7 +5451,9 @@ void OXTCanvasApplyChanges(__OXTCanvasImpl &x_canvas)
 		uindex_t t_count;
 		t_count = 0;
 		
-		/* UNCHECKED */ OXTProperListToArrayOfFloat(x_canvas.props().dash_lengths, t_count, t_lengths);
+		// (a list in which something is no number gives no dashes)
+		if (!OXTProperListToArrayOfFloat(x_canvas.props().dash_lengths, t_count, t_lengths))
+			t_count = 0;
 		OXTGContextSetStrokeDashes(x_canvas.context, x_canvas.props().dash_phase, t_lengths, t_count);
 		x_canvas.dashes_changed = false;
 		
@@ -5900,8 +5916,8 @@ static OXTCanvasRef s_current_canvas = nil;
 
 void OXTCanvasPush(OXTGContextRef p_gcontext, uintptr_t& r_cookie)
 {
-    OXTCanvasRef t_new_canvas;
-    OXTCanvasCreate(p_gcontext, t_new_canvas);
+    OXTCanvasRef t_new_canvas = nil;
+    OXTMust(OXTCanvasCreate(p_gcontext, t_new_canvas));
     r_cookie = (uintptr_t)s_current_canvas;
     s_current_canvas = t_new_canvas;
 }
@@ -5938,7 +5954,8 @@ extern "C" OXT_DLLEXPORT_DEF void OXTCanvasNewCanvasWithSize(OXTProperListRef p_
     OXTGContextRef t_gcontext;
     if (!OXTGContextCreate(OXTRealToInteger<uint32_t>(ceil(t_scale . x)), OXTRealToInteger<uint32_t>(ceil(t_scale . y)), false, t_gcontext))
     {
-        OXTErrorThrowGeneric(OXTSTR("could not create gcontext"));
+        if (!OXTErrorIsPending())
+            OXTErrorThrowGeneric(OXTSTR("could not create gcontext"));
         return;
     }
     
@@ -6231,6 +6248,10 @@ void OXTCanvasTypesFinalize()
 
 bool OXTCanvasThrowError(OXTTypeInfoRef p_error_type)
 {
+	// (That there is no memory is why what was asked for could not be had, and says more.)
+	if (OXTErrorIsOutOfMemoryPending())
+		return false;
+
 	OXTAutoErrorRef t_error;
 	if (!OXTErrorCreate(p_error_type, nil, &t_error))
 		return false;
@@ -6424,7 +6445,6 @@ bool OXTCanvasStringsInitialize()
 	OXTMemoryClear(s_join_style_map, sizeof(s_join_style_map));
 	OXTMemoryClear(s_cap_style_map, sizeof(s_cap_style_map));
 	
-	/* UNCHECKED */
 	s_blend_mode_map[kOXTGBlendModeClear] = OXTNAME("clear");
 	s_blend_mode_map[kOXTGBlendModeCopy] = OXTNAME("copy");
 	s_blend_mode_map[kOXTGBlendModeSourceOver] = OXTNAME("source over");
@@ -6506,7 +6526,6 @@ bool OXTCanvasStringsInitialize()
 	s_cap_style_map[kOXTGCapStyleRound] = OXTNAME("round");
 	s_cap_style_map[kOXTGCapStyleSquare] = OXTNAME("square");
 	
-/* UNCHECKED */
 	return true;
 }
 
