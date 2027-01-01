@@ -1199,7 +1199,7 @@ static void handle_signal(int sig)
             errno = EDOM;
             break;
         case SIGCHLD:
-            OXTS_checkprocesses();
+            OXTUnixNoteEndedProcesses();
             break;
         case SIGALRM:
         case SIGPIPE:
