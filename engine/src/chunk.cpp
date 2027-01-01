@@ -978,6 +978,10 @@ bool OXTChunk::getobj_in_text(OXTExecContext& ctxt, OXTObjectPtr& r_object, Bool
     if (!p_recurse)
         return false;
 
+    // OXT-Beyond: (the text can come from a function of an object that is in text again)
+    if (OXTExecIsTooDeep(ctxt))
+        return false;
+
     OXTAutoStringRef t_value;
     if (desttype == DT_EXPRESSION)
         ctxt . EvalExprAsStringRef(source, EE_CHUNK_BADOBJECTEXP, &t_value);

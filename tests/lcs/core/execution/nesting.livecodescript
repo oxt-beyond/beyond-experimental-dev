@@ -448,7 +448,13 @@ on TestEveryDepthOfExpressions
    _CheckEveryDepth "a function", "put ", "abs(", 1, ")", " into tFound"
    _CheckEveryDepth "the function of", "put ", "the abs of ", 1, empty, " into tFound"
    _CheckEveryDepth "a function with more parameters", "put ", "max(1,", 1, ")", " into tFound"
+   _CheckEveryDepth "a function of a list", "put ", "median(", 1, ")", " into tFound"
+   _CheckEveryDepth "a function of a text", "put ", "format(", 1, ")", " into tFound"
+   _CheckEveryDepth "a function of texts", "put ", "offset(1,", 1, ")", " into tFound"
+   _CheckEveryDepth "a function of an object", "put the number of lines of ", \
+         "value(" & quote & "me" & quote & ",", "me", ")", " into tFound"
    _CheckEveryDepth "a function of a script", "put ", "nestingValue(", 1, ")", " into tFound"
+   _CheckEveryDepth "a function of a script with more parameters", "put ", "nestingValue(1,2,", 1, ")", " into tFound"
    _CheckEveryDepth "a sum in parentheses", "put (", "0+(", 1, ")", ") into tFound"
    _CheckEveryDepth "powers", "put ", "1^", 1, empty, " into tFound"
    _CheckEveryDepth "a part whose number has a part", "put ", "char (", 1, ") of 1111", " into tFound"
@@ -456,6 +462,37 @@ on TestEveryDepthOfExpressions
    _CheckEveryDepth "an index in an index", "put 1 into tArray[1]" & return & "put ", \
          "tArray[", 1, "]", " into tFound"
 end TestEveryDepthOfExpressions
+
+-- (1 is no object, so each of these is an error, whether there is room for it or not)
+private command _CheckEveryDepthOfAnError pWhat, pOpen, pClose
+   local tCount, tFound, tTimes
+   if the platform is among the items of "HTML5,android,iphone" then
+      put 500 into tCount
+   else
+      put 4000 into tCount
+   end if
+   put 0 into tTimes
+   repeat 23 times
+      put empty into tFound
+      try
+         do "get" && _Row(pOpen, tCount) & 1 & _Row(pClose, tCount)
+      catch tFound
+         add 1 to tTimes
+      end try
+      put trunc(tCount * 1.15) into tCount
+   end repeat
+   TestAssertIs pWhat && "is an error at every depth", tTimes, 23
+end _CheckEveryDepthOfAnError
+
+on TestEveryDepthOfNoObjects
+   _CheckEveryDepthOfAnError "intersect", "intersect(", ",1)"
+   _CheckEveryDepthOfAnError "within", "within(", ",1)"
+   _CheckEveryDepthOfAnError "value", "value(1,", ")"
+   _CheckEveryDepthOfAnError "measureText", "measureText(1,", ")"
+   _CheckEveryDepthOfAnError "textHeightSum", "textHeightSum(", ")"
+   _CheckEveryDepthOfAnError "selectedLoc", "selectedLoc(", ")"
+   _CheckEveryDepthOfAnError "a property", "the name of (", ")"
+end TestEveryDepthOfNoObjects
 
 on TestEveryDepthOfStatements
    local tMiddle
