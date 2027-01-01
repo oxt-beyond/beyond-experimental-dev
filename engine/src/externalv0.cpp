@@ -52,6 +52,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics_util.h"
 
 #include "external.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -95,40 +96,45 @@ struct OXTarray
 };
 
 ////////////////////////////////////////////////////////////////////////////////
-// New struct allowing to allocate memory when it's needed, and which ensures
-// the memory is then free'd properly.
-
-struct OXTExternalAllocPool
+// The strings that the callbacks give an external only to look at. They are given back when the
+// external is done: one of these is there for as long as it runs.
+class OXTExternalAllocPool
 {
-    unsigned int size;
-    char **strings;
+public:
+	OXTExternalAllocPool()
+		: m_outer(s_innermost)
+	{
+		s_innermost = this;
+	}
 
-    OXTExternalAllocPool()
-    {
-        size = 0;
-        strings = nil;
-    }
+	~OXTExternalAllocPool()
+	{
+		s_innermost = m_outer;
+	}
+
+	// Takes the string from the caller, also where it can't be kept: if there is no memory for that,
+	// or no external runs
+	static bool Take(char *p_string)
+	{
+		if (s_innermost != nullptr && s_innermost -> m_strings . Push(p_string))
+			return true;
+
+		OXTMemoryDeleteArray(p_string);
+		return false;
+	}
+
+private:
+	OXTExternalAllocPool(const OXTExternalAllocPool&) = delete;
+	OXTExternalAllocPool& operator=(const OXTExternalAllocPool&) = delete;
+
+	// That of the external whose callback had a script call this one
+	OXTExternalAllocPool *m_outer;
+	OXTAutoCustomPointerArray<char *, OXTMemoryDeleteArray> m_strings;
+
+	static OXTExternalAllocPool *s_innermost;
 };
 
-void OXTExternalDeallocatePool(OXTExternalAllocPool *p_pool)
-{
-    for (unsigned int i = 0; i < p_pool -> size; ++i)
-        OXTMemoryDeleteArray(p_pool -> strings[i]);
-
-    OXTMemoryDeleteArray(p_pool -> strings);
-
-    delete p_pool;
-    p_pool = nil;
-}
-
-bool OXTExternalAddAllocatedString(OXTExternalAllocPool *p_pool, char* p_string)
-{
-    if (!OXTMemoryResizeArray(p_pool -> size + 1, p_pool -> strings, p_pool -> size))
-        return false;
-
-    p_pool -> strings[p_pool -> size - 1] = p_string;
-    return true;
-}
+OXTExternalAllocPool *OXTExternalAllocPool::s_innermost = nullptr;
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -145,7 +151,23 @@ typedef void (*SETEXTERNALINTERFACEVERSION)(unsigned int version);
 extern XCB OXTcbs[];
 extern SECURITYHANDLER OXTsecuritycbs[];
 
-static OXTExternalAllocPool* OXTexternalallocpool = nil;
+// What an external hands over, in UTF-8
+static bool string_from_utf8(const char *p_text, OXTStringRef& r_string)
+{
+	return OXTStringCreateWithBytes((const byte_t *)p_text, OXTCStringLength(p_text), kOXTStringEncodingUTF8, false, r_string);
+}
+
+static bool name_from_utf8(const char *p_text, OXTNameRef& r_name)
+{
+	OXTAutoStringRef t_string;
+	return string_from_utf8(p_text, &t_string) && OXTNameCreate(*t_string, r_name);
+}
+
+// The same in the system's own characters
+static bool name_from_native(const char *p_text, OXTNameRef& r_name)
+{
+	return OXTNameCreateWithNativeChars((const char_t *)p_text, OXTCStringLength(p_text), r_name);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -308,8 +330,9 @@ Exec_stat OXTExternalV0::Handle(OXTObject *p_context, Handler_type p_type, uint3
     if (!args.New(nargs))
         return ES_ERROR;
 
-    char *retval;
-    Bool Xpass, Xerr;
+    // (An external that says nothing of one of these means that there is nothing to say)
+    char *retval = nullptr;
+    Bool Xpass = False, Xerr = False;
     OXTExecContext ctxt(p_context, nil, nil);
     uindex_t t_parameter_idx = 0;
 
@@ -328,24 +351,20 @@ Exec_stat OXTExternalV0::Handle(OXTObject *p_context, Handler_type p_type, uint3
 			return ES_ERROR;
         
 		// If we want UTF8 use a different conversion method.
-        if (t_wants_utf8)
-            OXTStringConvertToUTF8String(*t_string, args[t_parameter_idx]);
-        else
-            // AL-2014-09-30: [[ Bug 13530 ]] Nativize string before conversion for legacy behavior
-            OXTStringNormalizeAndConvertToCString(*t_string, args[t_parameter_idx]);
+        // AL-2014-09-30: [[ Bug 13530 ]] Nativize string before conversion for legacy behavior
+        if (t_wants_utf8 ? !OXTStringConvertToUTF8String(*t_string, args[t_parameter_idx])
+                         : !OXTStringNormalizeAndConvertToCString(*t_string, args[t_parameter_idx]))
+            return ES_ERROR;
 
         ++t_parameter_idx;
         p_parameters = p_parameters -> getnext();
     }
     
-    // Handling of memory allocation for C-strings
-    OXTExternalAllocPool *t_old_pool = OXTexternalallocpool;
-    OXTexternalallocpool = new (nothrow) OXTExternalAllocPool;
-    
-    (t_handler -> call)(args.Ptr(), args.Size(), &retval, &Xpass, &Xerr);
-    
-    OXTExternalDeallocatePool(OXTexternalallocpool);
-    OXTexternalallocpool = t_old_pool;
+    {
+        // Handling of memory allocation for C-strings
+        OXTExternalAllocPool t_pool;
+        (t_handler -> call)(args.Ptr(), args.Size(), &retval, &Xpass, &Xerr);
+    }
     
     // MW-2011-03-02: [[ Bug ]] Memory leak as we aren't freeing any error string that
     //   is returned.
@@ -359,15 +378,17 @@ Exec_stat OXTExternalV0::Handle(OXTObject *p_context, Handler_type p_type, uint3
     else
     {
         // If we want UTF8 use a different conversion method.
-        if (t_wants_utf8)
-        {
-            OXTAutoStringRef t_res_string;
-            OXTStringCreateWithBytes((byte_t *)retval, OXTCStringLength(retval), kOXTStringEncodingUTF8, false, &t_res_string);
-            ctxt . SetTheResultToValue(*t_res_string);
-        }
-        else
+        OXTAutoStringRef t_res_string;
+        bool t_has_result = true;
+        if (!t_wants_utf8)
             ctxt . SetTheResultToCString(retval);
+        else if (string_from_utf8(retval, &t_res_string))
+            ctxt . SetTheResultToValue(*t_res_string);
+        else
+            t_has_result = false;
         m_free(retval);
+        if (!t_has_result)
+            return ES_ERROR;
     }
     
     if (Xerr)
@@ -419,6 +440,14 @@ static bool convert_from_string (OXTStringRef p_string,
     return true;
 }
 
+// The other way round
+static bool convert_to_string(const OXTString& p_value, bool p_is_text, OXTStringRef& r_string)
+{
+    if (p_is_text)
+        return OXTStringCreateWithBytes((const byte_t *)p_value.getstring(), p_value.getlength(), kOXTStringEncodingUTF8, false, r_string);
+    return OXTStringCreateWithOldString(p_value, r_string);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 static int trans_stat(Exec_stat stat)
@@ -435,22 +464,52 @@ static int trans_stat(Exec_stat stat)
 	return xresNotImp;
 }
 
-static OXTAutoPointer<OXTNameRef[]>
-__join_paths(OXTSpan<OXTNameRef> p_base,
-             OXTSpan<OXTNameRef> p_extra)
+// What a callback says that could not do what it was asked for. Few externals look at that. So
+// where there was no memory for it, the script gets to know, too.
+static char *failed(int *retval)
 {
-    OXTAutoPointer<OXTNameRef[]> t_result =
-    new (nothrow) OXTNameRef[p_base.size() + p_extra.size()];
-    if (t_result)
-    {
-        int t_count = 0;
-        for (OXTNameRef t_name : p_base)
-            t_result[t_count++] = t_name;
-        for (OXTNameRef t_name : p_extra)
-            t_result[t_count++] = t_name;
-    }
+	*retval = xresFail;
+	OXTOrTellIfNoMemory(false);
+	return nullptr;
+}
+
+// A value as text. Some values of an extension have none: an external gets an empty text for them.
+// So this fails only for want of memory
+static bool text_of(OXTExecContext& ctxt, OXTValueRef p_value, OXTStringRef& r_string)
+{
+	if (ctxt . ConvertToString(p_value, r_string))
+		return true;
+	if (OXTNoMemoryIsWhy())
+		return false;
+	r_string = OXTValueRetain(kOXTEmptyString);
+	return true;
+}
+
+// A value as the text that an external gets, and gives back itself
+static char *return_value(OXTExecContext& ctxt, OXTValueRef p_value, bool p_is_utf8, int *retval)
+{
+	OXTAutoStringRef t_string;
+	char *t_result = nullptr;
+	if (!text_of(ctxt, p_value, &t_string) ||
+		!(p_is_utf8 ? OXTStringConvertToUTF8String(*t_string, t_result)
+					: OXTStringNormalizeAndConvertToCString(*t_string, t_result)))
+		return failed(retval);
+
+	*retval = xresSucc;
+	return t_result;
+}
+
+// The path of what the container is, and that key after it
+static bool __join_path(OXTContainer& p_var, OXTNameRef p_key, OXTAutoArray<OXTNameRef>& r_path)
+{
+    OXTSpan<OXTNameRef> t_base = p_var.getpath();
+    if (!r_path.New(t_base.size() + 1))
+        return false;
     
-    return t_result;
+    for (index_t i = 0; i < t_base.size(); i++)
+        r_path[i] = t_base[i];
+    r_path[t_base.size()] = p_key;
+    return true;
 }
 
 static Exec_stat getvarptr(OXTExecContext& ctxt, const OXTString &vname, OXTContainer& r_container)
@@ -481,7 +540,7 @@ static Exec_stat getvarptr_utf8(OXTExecContext& ctxt, const OXTString &vname, OX
 	OXTNewAutoNameRef t_name;
     OXTAutoStringRef t_arg1_string;
     
-	if (!OXTStringCreateWithBytes((byte_t*)vname.getstring(), vname.getlength(), kOXTStringEncodingUTF8, false, &t_arg1_string)
+	if (!convert_to_string(vname, true, &t_arg1_string)
             || !OXTNameCreate(*t_arg1_string, &t_name))
         return ES_ERROR;
     
@@ -500,28 +559,51 @@ static Exec_stat getvarptr_utf8(OXTExecContext& ctxt, const OXTString &vname, OX
 	return ES_NORMAL;
 }
 
-static bool var_setonpath(OXTExecContext& ctxt, OXTContainer& p_var, OXTSpan<OXTNameRef> p_path, OXTValueRef p_value)
+static bool var_setonpath(OXTExecContext& ctxt, OXTContainer& p_var, OXTNameRef p_key, OXTValueRef p_value)
 {
-    OXTAutoPointer<OXTNameRef[]> t_full_path = __join_paths(p_var.getpath(), p_path);
-    
-    if (!t_full_path)
+    OXTAutoArray<OXTNameRef> t_full_path;
+    if (!__join_path(p_var, p_key, t_full_path))
         return false;
     
     return p_var.getvar()->set(ctxt,
                                p_value,
-                               {*t_full_path, p_path.size() + p_var.getpath().size()});
+                               {t_full_path.Ptr(), t_full_path.Size()});
 }
 
-static bool var_evalonpath(OXTExecContext& ctxt, OXTContainer& p_var, OXTSpan<OXTNameRef> p_path, OXTValueRef& r_value)
+static bool var_evalonpath(OXTExecContext& ctxt, OXTContainer& p_var, OXTNameRef p_key, OXTValueRef& r_value)
 {
-    OXTAutoPointer<OXTNameRef[]> t_full_path = __join_paths(p_var.getpath(), p_path);
-    
-    if (!t_full_path)
+    OXTAutoArray<OXTNameRef> t_full_path;
+    if (!__join_path(p_var, p_key, t_full_path))
         return false;
     
     return p_var.getvar()->eval(ctxt,
-                                {*t_full_path, p_path.size() + p_var.getpath().size()},
+                                {t_full_path.Ptr(), t_full_path.Size()},
                                 r_value);
+}
+
+/* A value that an external looks at, and that is given back when it is done: the external isn't
+ * responsible for that. */
+static char *lend_value(OXTExecContext& ctxt, OXTValueRef p_value, bool p_is_text, OXTString& r_value, int *retval)
+{
+    // OXT-Beyond: (with its own length. That of the text is more where an accent
+    // that stood alone in it has become a part of its letter here, and bytes from
+    // behind this copy were taken)
+    OXTAutoStringRef t_string;
+    char *t_result = nullptr;
+    uindex_t t_char_count = 0;
+    if (!text_of(ctxt, p_value, &t_string) ||
+        !convert_from_string(*t_string, p_is_text, t_result, t_char_count) ||
+        !OXTExternalAllocPool::Take(t_result))
+    {
+        r_value . set(nullptr, 0);
+        return failed(retval);
+    }
+    
+    // SN-2014-04-07 [[ Bug 12118 ]] revExecuteSQL writes incomplete data into SQLite BLOB columns
+    // arg3 is not a char* but rather a OXTString; whence setting the length should not be forgotten,
+    // in case '\0' are present in the value fetched.
+    r_value . set(t_result, t_char_count);
+    return nullptr;
 }
 
 static OXTControl *getobj(Chunk_term otype, Chunk_term etype,
@@ -535,7 +617,8 @@ static OXTControl *getobj(Chunk_term otype, Chunk_term etype,
 			ctype = CT_BACKGROUND;
 	OXTStack *s = OXTDefaultStackGet();
 	OXTAutoStringRef t_string;
-	/* UNCHECKED */ OXTStringCreateWithCString(str, &t_string);
+	if (!OXTStringCreateWithCString(str, &t_string))
+		return nullptr;
 	return s->getcurcard()->getchild(etype, *t_string, otype, ctype);
 }
 
@@ -551,41 +634,46 @@ static OXTControl *getobj_utf8(Chunk_term otype, Chunk_term etype,
 			ctype = CT_BACKGROUND;
 	OXTStack *s = OXTDefaultStackGet();
 	OXTAutoStringRef t_string;
-	/* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)str, OXTCStringLength(str), kOXTStringEncodingUTF8, false, &t_string);
+	if (!string_from_utf8(str, &t_string))
+		return nullptr;
 	return s->getcurcard()->getchild(etype, *t_string, otype, ctype);
 }
 
-static char *getfield(OXTField *fptr, int *retval)
+static char *getfield(OXTField *fptr, int *retval, bool p_is_utf8)
 {
-	if (fptr == NULL)
-	{
-		*retval = xresFail;
-		return NULL;
-	}
-	*retval = xresSucc;
 	// MW-2012-02-21: [[ FieldExport ]] Use the new text export method.
-	OXTAutoStringRef t_string;;
-	fptr->exportastext(0, 0, INT32_MAX, &t_string);
-    char *t_result;
-    /* UNCHECKED */ OXTStringNormalizeAndConvertToCString(*t_string, t_result);
+	OXTAutoStringRef t_string;
+	char *t_result = nullptr;
+	if (fptr == nullptr || !fptr->exportastext(0, 0, INT32_MAX, &t_string) ||
+		!(p_is_utf8 ? OXTStringConvertToUTF8String(*t_string, t_result)
+					: OXTStringNormalizeAndConvertToCString(*t_string, t_result)))
+		return failed(retval);
+
+	*retval = xresSucc;
 	return t_result;
 }
 
-// SN-2014-07-08: [[ UnicodeExternalsV0 ]] Added functions returning UTF8 strings rather than C-strings
-static char *getfield_utf8(OXTField *fptr, int *retval)
+// The text is in UTF-8, also from the callbacks for externals whose texts are not
+static char *setfield(OXTField *fptr, const char *p_text, int *retval)
 {
-	if (fptr == NULL)
-	{
-		*retval = xresFail;
-		return NULL;
-	}
+	OXTAutoStringRef t_string;
+	if (fptr == nullptr || !string_from_utf8(p_text, &t_string))
+		return failed(retval);
+
+	OXTOrTellIfNoMemory(fptr->settext(fptr->getcard()->getid(), *t_string, False) != ES_ERROR);
 	*retval = xresSucc;
-	// MW-2012-02-21: [[ FieldExport ]] Use the new text export method.
-	OXTAutoStringRef t_string;;
-	fptr->exportastext(0, 0, INT32_MAX, &t_string);
-    char *t_result;
-    /* UNCHECKED */ OXTStringConvertToUTF8String(*t_string, t_result);
-	return t_result;
+	return nullptr;
+}
+
+static char *showimage(OXTImage *iptr, int *retval)
+{
+	if (iptr == nullptr)
+		return failed(retval);
+
+	// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
+	iptr->layer_redrawall();
+	*retval = xresSucc;
+	return nullptr;
 }
 
 static char *set_idle_func(const char *arg1, const char *arg2,
@@ -608,7 +696,8 @@ static char *card_message(const char *arg1, const char *arg2,
 	OXTStack *s = OXTDefaultStackGet();
 	OXTNoRecursionLimit t_no_limit;
     OXTAutoStringRef t_arg1;
-    /* UNCHECKED */ OXTStringCreateWithCString(arg1, &t_arg1);
+    if (!OXTStringCreateWithCString(arg1, &t_arg1))
+        return failed(retval);
 	*retval = trans_stat(s->getcurcard()->domess(*t_arg1));
 	return NULL;
 }
@@ -631,7 +720,8 @@ static char *eval_expr(const char *arg1, const char *arg2,
 	
 	OXTAutoStringRef t_string;
 	OXTAutoValueRef t_result;
-	/* UNCHECKED */ OXTStringCreateWithCString(arg1, &t_string);
+	if (!OXTStringCreateWithCString(arg1, &t_string))
+		return failed(retval);
     t_caller->eval(*t_caller, *t_string, &t_result);
 	
 	if (t_caller->HasError())
@@ -641,9 +731,10 @@ static char *eval_expr(const char *arg1, const char *arg2,
     }
 
     OXTAutoStringRef t_result_string;
-    /* UNCHECKED */ t_caller->ConvertToString(*t_result, &t_result_string);
     char *t_return = nullptr;
-    /* UNCHECKED */ OXTStringConvertToCString(*t_result_string, t_return);
+    if (!t_caller->ConvertToString(*t_result, &t_result_string) ||
+        !OXTStringConvertToCString(*t_result_string, t_return))
+        return failed(retval);
 	*retval = xresSucc;
     return t_return;
 }
@@ -655,15 +746,11 @@ static char *get_global(const char *arg1, const char *arg2,
 	tmp = OXTVariable::lookupglobal_cstring(arg1);
 	if (tmp != nil)
 	{
-        *retval = xresSucc;
         OXTExecContext ctxt(nil, nil, nil);
         OXTAutoValueRef t_value;
-		tmp->eval(ctxt, &t_value);
-        OXTAutoStringRef t_string;
-        /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
-        char *t_result;
-        /* UNCHECKED */ OXTStringNormalizeAndConvertToCString(*t_string, t_result);
-		return t_result;
+		if (!tmp->eval(ctxt, &t_value))
+			return failed(retval);
+		return return_value(ctxt, *t_value, false, retval);
 	}
 	*retval = xresFail;
 	return NULL;
@@ -673,19 +760,16 @@ static char *set_global(const char *arg1, const char *arg2,
                         const char *arg3, int *retval)
 {
 	OXTNewAutoNameRef t_arg1;
-	/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)arg1, OXTCStringLength(arg1), &t_arg1);
 	OXTVariable *tmp;
-	if (!OXTVariable::ensureglobal(*t_arg1, tmp))
-	{
-		*retval = xresFail;
-		return NULL;
-    }
-
     OXTExecContext ctxt(nil, nil, nil);
-	*retval = xresSucc;
     OXTAutoStringRef t_string;
-    /* UNCHECKED */ OXTStringCreateWithCString(arg2, &t_string);
-	tmp->set(ctxt, *t_string);
+	if (!name_from_native(arg1, &t_arg1) ||
+		!OXTVariable::ensureglobal(*t_arg1, tmp) ||
+		!OXTStringCreateWithCString(arg2, &t_string) ||
+		!tmp->set(ctxt, *t_string))
+		return failed(retval);
+
+	*retval = xresSucc;
 	return NULL;
 }
 
@@ -693,99 +777,75 @@ static char *get_field_by_name(const char *arg1, const char *arg2,
                                const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj(CT_FIELD, CT_EXPRESSION, arg1, arg2);
-	return getfield(fptr, retval);
+	return getfield(fptr, retval, false);
 }
 
 static char *get_field_by_num(const char *arg1, const char *arg2,
                               const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj(CT_FIELD, CT_EXPRESSION, arg1, arg2);
-	return getfield(fptr, retval);
+	return getfield(fptr, retval, false);
 }
 
 static char *get_field_by_id(const char *arg1, const char *arg2,
                              const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj(CT_FIELD, CT_ID, arg1, arg2);
-	return getfield(fptr, retval);
+	return getfield(fptr, retval, false);
 }
 
 static char *set_field_by_name(const char *arg1, const char *arg2,
                                const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj(CT_FIELD, CT_EXPRESSION, arg1, arg2);
-	if (fptr == NULL)
-		*retval = xresFail;
-	else
-	{
-        OXTAutoStringRef t_string;
-        OXTStringCreateWithBytes((byte_t*)arg3, OXTCStringLength(arg3), kOXTStringEncodingUTF8, false, &t_string);
-        fptr->settext(fptr->getcard()->getid(), *t_string, False);
-		*retval = xresSucc;
-	}
-	return NULL;
+	return setfield(fptr, arg3, retval);
 }
 
 static char *set_field_by_num(const char *arg1, const char *arg2,
                               const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj(CT_FIELD, CT_EXPRESSION, arg1, arg2);
-	if (fptr == NULL)
-		*retval = xresFail;
-	else
-	{
-        OXTAutoStringRef t_string;
-        OXTStringCreateWithBytes((byte_t*)arg3, OXTCStringLength(arg3), kOXTStringEncodingUTF8, false, &t_string);
-        fptr->settext(fptr->getcard()->getid(), *t_string, False);
-		*retval = xresSucc;
-	}
-	return NULL;
+	return setfield(fptr, arg3, retval);
 }
 
 static char *set_field_by_id(const char *arg1, const char *arg2,
                              const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj(CT_FIELD, CT_ID, arg1, arg2);
-	if (fptr == NULL)
-		*retval = xresFail;
-	else
-	{
-        OXTAutoStringRef t_string;
-        OXTStringCreateWithBytes((byte_t*)arg3, OXTCStringLength(arg3), kOXTStringEncodingUTF8, false, &t_string);
-        fptr->settext(fptr->getcard()->getid(), *t_string, False);
-		*retval = xresSucc;
-	}
-	return NULL;
+	return setfield(fptr, arg3, retval);
 }
 
 static char *show_image_by_name(const char *arg1, const char *arg2,
                                 const char *arg3, int *retval)
 {
 	OXTImage *iptr = (OXTImage *)getobj(CT_IMAGE, CT_EXPRESSION, arg1, arg2);
-	if (iptr == NULL)
-		*retval = xresFail;
-	else
-	{
-		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-		iptr->layer_redrawall();
-		*retval = xresSucc;
-	}
-	return NULL;
+	return showimage(iptr, retval);
 }
 
 static char *show_image_by_num(const char *arg1, const char *arg2,
                                const char *arg3, int *retval)
 {
 	OXTImage *iptr = (OXTImage *)getobj(CT_IMAGE, CT_EXPRESSION, arg1, arg2);
-	if (iptr == NULL)
-		*retval = xresFail;
-	else
-	{
-		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-		iptr->layer_redrawall();
-		*retval = xresSucc;
-	}
-	return NULL;
+	return showimage(iptr, retval);
+}
+
+static OXTImage *image_of_expression(OXTStringRef p_expression)
+{
+	OXTScriptPoint sp(p_expression);
+	OXTAutoPointer<OXTChunk> t_chunk(new (nothrow) OXTChunk(False));
+
+	Symbol_type t_next_type;
+	OXTErrorsLocked t_locked;
+	if (t_chunk -> parse(sp, False) != PS_NORMAL || sp.next(t_next_type) != PS_EOF)
+		return nullptr;
+
+	OXTExecContext ctxt(nil, nil, nil);
+	OXTObject *t_object;
+	uint32_t t_part_id;
+	if (!t_chunk -> getobj(ctxt, t_object, t_part_id, False) || t_object -> gettype() != CT_IMAGE)
+		return nullptr;
+
+	return static_cast<OXTImage *>(t_object);
 }
 
 static char *show_image_by_id(const char *arg1, const char *arg2,
@@ -798,33 +858,12 @@ static char *show_image_by_id(const char *arg1, const char *arg2,
 	else
 	{
         OXTAutoStringRef arg1_str;
-        /* UNCHECKED */ OXTStringCreateWithCString(arg1, &arg1_str);
-		OXTScriptPoint sp(*arg1_str);
-		OXTChunk *t_chunk;
-		t_chunk = new (nothrow) OXTChunk(False);
-		
-		Symbol_type t_next_type;
-		OXTErrorsLocked t_locked;
-		if (t_chunk -> parse(sp, False) == PS_NORMAL && sp.next(t_next_type) == PS_EOF)
-        {
-            OXTExecContext ctxt(nil, nil, nil);
-			OXTObject *t_object;
-			uint32_t t_part_id;
-			if (t_chunk -> getobj(ctxt, t_object, t_part_id, False)  &&
-				t_object -> gettype() == CT_IMAGE)
-				iptr = static_cast<OXTImage *>(t_object);
-		}
+        if (!OXTStringCreateWithCString(arg1, &arg1_str))
+            return failed(retval);
+		iptr = image_of_expression(*arg1_str);
 	}	
 	
-	if (iptr == NULL)
-		*retval = xresFail;
-	else
-	{
-		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-		iptr->layer_redrawall();
-		*retval = xresSucc;
-	}
-	return NULL;
+	return showimage(iptr, retval);
 }
 
 static char *get_variable(const char *arg1, const char *arg2,
@@ -843,15 +882,9 @@ static char *get_variable(const char *arg1, const char *arg2,
 		return NULL;
     
     OXTAutoValueRef t_value;
-	var.eval(*t_caller, &t_value);
-    
-    OXTAutoStringRef t_string;
-    /* UNCHECKED */ t_caller -> ConvertToString(*t_value, &t_string);
-    
-    char *t_result;
-    /* UNCHECKED */ OXTStringNormalizeAndConvertToCString(*t_string, t_result);
-	
-    return t_result;
+	if (!var.eval(*t_caller, &t_value))
+		return failed(retval);
+	return return_value(*t_caller, *t_value, false, retval);
 }
 
 static char *set_variable(const char *arg1, const char *arg2,
@@ -870,8 +903,8 @@ static char *set_variable(const char *arg1, const char *arg2,
         return NULL;
     
     OXTAutoStringRef t_string;
-    /* UNCHECKED */ OXTStringCreateWithCString(arg2, &t_string);
-	var.set(*t_caller, *t_string);
+    if (!OXTStringCreateWithCString(arg2, &t_string) || !var.set(*t_caller, *t_string))
+        return failed(retval);
     
 	return NULL;
 }
@@ -893,36 +926,16 @@ static char *get_variable_ex(const char *arg1, const char *arg2,
 		return NULL;
     
     OXTAutoValueRef t_value;
-	if (arg2 != NULL && strlen(arg2) != 0)
+	OXTNewAutoNameRef t_key;
+	if (arg2 != NULL && strlen(arg2) != 0
+			? !name_from_native(arg2, &t_key) || !var_evalonpath(*t_caller, var, *t_key, &t_value)
+			: !var.eval(*t_caller, &t_value))
 	{
-		OXTNameRef t_key;
-		/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)arg2, OXTCStringLength(arg2), t_key);
-		var_evalonpath(*t_caller, var, {&t_key, 1}, &t_value);
-		OXTValueRelease(t_key);
+		value -> set(nullptr, 0);
+		return failed(retval);
 	}
-	else
-		var.eval(*t_caller, &t_value);
     
-    
-    OXTAutoStringRef t_string;
-    /* UNCHECKED */ t_caller -> ConvertToString(*t_value, &t_string);
-
-    // OXT-Beyond: (with its own length, as get_variable_ex_utf8 does it. That
-    // of the text is more where an accent that stood alone in it has become a
-    // part of its letter here, and bytes from behind this copy were taken)
-    char *t_result = nullptr;
-    uindex_t t_char_count = 0;
-    /* UNCHECKED */ convert_from_string(*t_string, false, t_result, t_char_count);
-    
-    /* Add the generated cstring to the pool that must be released when the
-     * external call finishes as the caller isn't responsible for freeing it. */
-    OXTExternalAddAllocatedString(OXTexternalallocpool, t_result);
-    
-    // SN-2014-04-07 [[ Bug 12118 ]] revExecuteSQL writes incomplete data into SQLite BLOB columns
-    // arg3 is not a char* but rather a OXTString; whence setting the length should not be forgotten,
-    // in case '\0' are present in the value fetched.
-	value -> set(t_result, t_char_count);
-	return NULL;
+    return lend_value(*t_caller, *t_value, false, *value, retval);
 }
 
 static char *set_variable_ex(const char *arg1, const char *arg2,
@@ -941,16 +954,14 @@ static char *set_variable_ex(const char *arg1, const char *arg2,
 		return NULL;
     
     OXTAutoStringRef t_string;
-    /* UNCHECKED */ OXTStringCreateWithOldString(*(OXTString*)arg3, &t_string);
-	if (arg2 != NULL && strlen(arg2) > 0)
-	{
-		OXTNameRef t_key;
-		/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)arg2, OXTCStringLength(arg2), t_key);
-		var_setonpath(*t_caller, var, {&t_key, 1}, *t_string);
-		OXTValueRelease(t_key);
-	}
-	else
-		var.set(*t_caller, *t_string);
+    if (!OXTStringCreateWithOldString(*(OXTString*)arg3, &t_string))
+        return failed(retval);
+
+	OXTNewAutoNameRef t_key;
+	if (arg2 != NULL && strlen(arg2) > 0
+			? !name_from_native(arg2, &t_key) || !var_setonpath(*t_caller, var, *t_key, *t_string)
+			: !var.set(*t_caller, *t_string))
+		return failed(retval);
 
 	return NULL;
 }
@@ -964,40 +975,58 @@ struct get_array_element_t
     bool is_text;
 };
 
-static bool get_array_element(void *p_context, OXTArrayRef p_array, OXTNameRef p_key, OXTValueRef p_value)
+// Both are the external's until it is done
+static bool lend_element(get_array_element_t *ctxt, char *p_key, OXTValueRef p_value, bool p_is_text)
 {
-	get_array_element_t *ctxt;
-	ctxt = (get_array_element_t *)p_context;
-
-	char* t_key;
-	OXTStringNormalizeAndConvertToCString(OXTNameGetString(p_key), t_key);
-
-	ctxt -> keys[ctxt -> index] = t_key;
-	OXTExternalAddAllocatedString(OXTexternalallocpool, t_key);
+	if (!OXTExternalAllocPool::Take(p_key))
+		return false;
+	ctxt -> keys[ctxt -> index] = p_key;
 
 	if (ctxt -> strings != nil)
 	{
         // The value needs to be converted as a C-string
-        uindex_t t_length;
-        char_t *t_chars;
+        uindex_t t_length = 0;
+        char *t_chars = nullptr;
         OXTAutoStringRef t_string;
 
-        if (!OXTScriptCaller::Get() -> ConvertToString(p_value, &t_string))
-            t_string = kOXTEmptyString;
-
-        /* UNCHECKED */ OXTStringNormalizeAndConvertToNative(*t_string, t_chars, t_length);
+        if (!text_of(*OXTScriptCaller::Get(), p_value, &t_string) ||
+            !convert_from_string(*t_string, p_is_text, t_chars, t_length) ||
+            !OXTExternalAllocPool::Take(t_chars))
+            return false;
 
         ctxt -> strings[ctxt -> index] . length = (int)t_length;
-        ctxt -> strings[ctxt -> index] . sptr = (const char*)t_chars;
-
-        OXTExternalAddAllocatedString(OXTexternalallocpool, (char*)t_chars);
+        ctxt -> strings[ctxt -> index] . sptr = t_chars;
 	}
 	ctxt -> index++;
 
-	if (ctxt -> index < ctxt -> limit)
-		return true;
+	return ctxt -> index < ctxt -> limit;
+}
 
-	return false;
+static bool get_array_element(void *p_context, OXTArrayRef p_array, OXTNameRef p_key, OXTValueRef p_value)
+{
+	char *t_key;
+	return OXTStringNormalizeAndConvertToCString(OXTNameGetString(p_key), t_key) &&
+		lend_element((get_array_element_t *)p_context, t_key, p_value, false);
+}
+
+// Without memory for all of them the others are empty: an external that doesn't look whether it got
+// them goes on with as many as it asked for
+static char *lend_elements(OXTArrayRef p_array, OXTArrayApplyCallback p_callback, get_array_element_t& x_ctxt, OXTarray& x_value, int *retval)
+{
+	OXTArrayApply(p_array, p_callback, &x_ctxt);
+	if (x_ctxt . index == x_ctxt . limit)
+		return nullptr;
+
+	static char s_empty[1] = { '\0' };
+	for (uindex_t i = x_ctxt . index; i < x_ctxt . limit; i++)
+	{
+		x_ctxt . keys[i] = s_empty;
+		if (x_ctxt . strings != nil)
+			x_ctxt . strings[i] = { s_empty, 0 };
+	}
+
+	x_value . nelements = x_ctxt . index;
+	return failed(retval);
 }
 
 static char *get_array(const char *arg1, const char *arg2,
@@ -1044,9 +1073,7 @@ static char *get_array(const char *arg1, const char *arg2,
 	t_ctxt . limit = value -> nelements;
 	t_ctxt . keys = value -> keys;
     t_ctxt . strings = value -> strings;
-	OXTArrayApply(t_array, get_array_element, &t_ctxt);
-
-	return NULL;
+	return lend_elements(t_array, get_array_element, t_ctxt, *value, retval);
 }
 
 static char *set_array(const char *arg1, const char *arg2,
@@ -1066,21 +1093,16 @@ static char *set_array(const char *arg1, const char *arg2,
 		return NULL;
 	
     var.remove(*t_caller);//clear variable
-	char tbuf[U4L];
 	for (unsigned int i = 0; i <value->nelements; i++)
 	{
 		OXTString *s = (OXTString *)&value->strings[i];
         OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringCreateWithOldString(*s, &t_string);
-        OXTNameRef t_key;
-		if (value->keys == NULL ||  value->keys[i] == NULL)
-		{
-			sprintf(tbuf,"%d",i+1);
-			/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)tbuf, OXTCStringLength(tbuf), t_key);
-		}
-		else
-			/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)value -> keys[i], OXTCStringLength(value -> keys[i]), t_key);
-		var_setonpath(*t_caller, var, {&t_key, 1}, *t_string);
+        OXTNewAutoNameRef t_key;
+		bool t_has_key = value->keys != NULL && value->keys[i] != NULL;
+		if (!convert_to_string(*s, false, &t_string) ||
+			!(t_has_key ? name_from_native(value->keys[i], &t_key) : OXTNameCreateWithIndex(i + 1, &t_key)) ||
+			!var_setonpath(*t_caller, var, *t_key, *t_string))
+			return failed(retval);
 	}
 	return NULL;
 }
@@ -1142,7 +1164,8 @@ static char *card_message_utf8(const char *arg1, const char *arg2,
 	OXTStack *s = OXTDefaultStackGet();
 	OXTNoRecursionLimit t_no_limit;
     OXTAutoStringRef t_arg1;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg1, OXTCStringLength(arg1), kOXTStringEncodingUTF8, false, &t_arg1);
+    if (!string_from_utf8(arg1, &t_arg1))
+        return failed(retval);
 	*retval = trans_stat(s->getcurcard()->domess(*t_arg1));
 	return NULL;
 }
@@ -1159,7 +1182,8 @@ static char *eval_expr_utf8(const char *arg1, const char *arg2,
 	
 	OXTAutoStringRef t_string;
 	OXTAutoValueRef t_result;
-	/* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg1, OXTCStringLength(arg1), kOXTStringEncodingUTF8, false, &t_string);
+	if (!string_from_utf8(arg1, &t_string))
+		return failed(retval);
     t_caller->eval(*t_caller, *t_string, &t_result);
 	
 	if (t_caller->HasError())
@@ -1168,35 +1192,25 @@ static char *eval_expr_utf8(const char *arg1, const char *arg2,
 		return NULL;
 	}
 	
-	OXTAutoStringRef t_return;
-    char *t_chars;
-	/* UNCHECKED */ t_caller->ConvertToString(*t_result, &t_return);
-    /* UNCHECKED */ OXTStringConvertToUTF8String(*t_return, t_chars);
-	*retval = xresSucc;
-	return t_chars;
+	return return_value(*t_caller, *t_result, true, retval);
 }
 
 static char *get_global_utf8(const char *arg1, const char *arg2,
                         const char *arg3, int *retval)
 {
 	OXTVariable *tmp;
-    OXTAutoStringRef t_arg1_string;
     OXTNewAutoNameRef t_arg1_name;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg1, OXTCStringLength(arg1), kOXTStringEncodingUTF8, false, &t_arg1_string);
-    /* UNCHECKED */ OXTNameCreate(*t_arg1_string, &t_arg1_name);
+    if (!name_from_utf8(arg1, &t_arg1_name))
+        return failed(retval);
     
 	tmp = OXTVariable::lookupglobal(*t_arg1_name);
 	if (tmp != nil)
 	{
-        *retval = xresSucc;
         OXTExecContext ctxt(nil, nil, nil);
         OXTAutoValueRef t_value;
-		tmp->eval(ctxt, &t_value);
-        OXTAutoStringRef t_string;
-        /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
-        char *t_result;
-        /* UNCHECKED */ OXTStringConvertToUTF8String(*t_string, t_result);
-		return t_result;
+		if (!tmp->eval(ctxt, &t_value))
+			return failed(retval);
+		return return_value(ctxt, *t_value, true, retval);
 	}
 	*retval = xresFail;
 	return NULL;
@@ -1206,21 +1220,16 @@ static char *set_global_utf8(const char *arg1, const char *arg2,
                         const char *arg3, int *retval)
 {
 	OXTNewAutoNameRef t_arg1_name;
-    OXTAutoStringRef t_arg1_string;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg1, OXTCStringLength(arg1), kOXTStringEncodingUTF8, false, &t_arg1_string);
-    /* UNCHECKED */ OXTNameCreate(*t_arg1_string, &t_arg1_name);
 	OXTVariable *tmp;
-	if (!OXTVariable::ensureglobal(*t_arg1_name, tmp))
-	{
-		*retval = xresFail;
-		return NULL;
-    }
-    
     OXTExecContext ctxt(nil, nil, nil);
-	*retval = xresSucc;
     OXTAutoStringRef t_string;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg2, OXTCStringLength(arg2), kOXTStringEncodingUTF8, false, &t_string);
-	tmp->set(ctxt, *t_string);
+	if (!name_from_utf8(arg1, &t_arg1_name) ||
+		!OXTVariable::ensureglobal(*t_arg1_name, tmp) ||
+		!string_from_utf8(arg2, &t_string) ||
+		!tmp->set(ctxt, *t_string))
+		return failed(retval);
+
+	*retval = xresSucc;
 	return NULL;
 }
 
@@ -1228,99 +1237,56 @@ static char *get_field_by_name_utf8(const char *arg1, const char *arg2,
                                const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj_utf8(CT_FIELD, CT_EXPRESSION, arg1, arg2);
-	return getfield_utf8(fptr, retval);
+	return getfield(fptr, retval, true);
 }
 
 static char *get_field_by_num_utf8(const char *arg1, const char *arg2,
                               const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj_utf8(CT_FIELD, CT_EXPRESSION, arg1, arg2);
-	return getfield_utf8(fptr, retval);
+	return getfield(fptr, retval, true);
 }
 
 static char *get_field_by_id_utf8(const char *arg1, const char *arg2,
                              const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj_utf8(CT_FIELD, CT_ID, arg1, arg2);
-	return getfield_utf8(fptr, retval);
+	return getfield(fptr, retval, true);
 }
 
 static char *set_field_by_name_utf8(const char *arg1, const char *arg2,
                                const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj_utf8(CT_FIELD, CT_EXPRESSION, arg1, arg2);
-	if (fptr == NULL)
-		*retval = xresFail;
-	else
-	{
-        OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg3, OXTCStringLength(arg3), kOXTStringEncodingUTF8, false, &t_string);
-        fptr->settext(fptr->getcard()->getid(), *t_string, False);
-		*retval = xresSucc;
-	}
-	return NULL;
+	return setfield(fptr, arg3, retval);
 }
 
 static char *set_field_by_num_utf8(const char *arg1, const char *arg2,
                               const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj_utf8(CT_FIELD, CT_EXPRESSION, arg1, arg2);
-	if (fptr == NULL)
-		*retval = xresFail;
-	else
-	{
-        OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg3, OXTCStringLength(arg3), kOXTStringEncodingUTF8, false, &t_string);
-        fptr->settext(fptr->getcard()->getid(), *t_string, False);
-		*retval = xresSucc;
-	}
-	return NULL;
+	return setfield(fptr, arg3, retval);
 }
 
 static char *set_field_by_id_utf8(const char *arg1, const char *arg2,
                              const char *arg3, int *retval)
 {
 	OXTField *fptr = (OXTField *)getobj_utf8(CT_FIELD, CT_ID, arg1, arg2);
-	if (fptr == NULL)
-		*retval = xresFail;
-	else
-	{
-        OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg3, OXTCStringLength(arg3), kOXTStringEncodingUTF8, false, &t_string);
-        fptr->settext(fptr->getcard()->getid(), *t_string, False);
-		*retval = xresSucc;
-	}
-	return NULL;
+	return setfield(fptr, arg3, retval);
 }
 
 static char *show_image_by_name_utf8(const char *arg1, const char *arg2,
                                 const char *arg3, int *retval)
 {
 	OXTImage *iptr = (OXTImage *)getobj_utf8(CT_IMAGE, CT_EXPRESSION, arg1, arg2);
-	if (iptr == NULL)
-		*retval = xresFail;
-	else
-	{
-		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-		iptr->layer_redrawall();
-		*retval = xresSucc;
-	}
-	return NULL;
+	return showimage(iptr, retval);
 }
 
 static char *show_image_by_num_utf8(const char *arg1, const char *arg2,
                                const char *arg3, int *retval)
 {
 	OXTImage *iptr = (OXTImage *)getobj_utf8(CT_IMAGE, CT_EXPRESSION, arg1, arg2);
-	if (iptr == NULL)
-		*retval = xresFail;
-	else
-	{
-		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-		iptr->layer_redrawall();
-		*retval = xresSucc;
-	}
-	return NULL;
+	return showimage(iptr, retval);
 }
 
 static char *show_image_by_id_utf8(const char *arg1, const char *arg2,
@@ -1333,33 +1299,12 @@ static char *show_image_by_id_utf8(const char *arg1, const char *arg2,
 	else
 	{
         OXTAutoStringRef arg1_str;
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg1, OXTCStringLength(arg1), kOXTStringEncodingUTF8, false, &arg1_str);
-		OXTScriptPoint sp(*arg1_str);
-		OXTChunk *t_chunk;
-		t_chunk = new (nothrow) OXTChunk(False);
-		
-		Symbol_type t_next_type;
-		OXTErrorsLocked t_locked;
-		if (t_chunk -> parse(sp, False) == PS_NORMAL && sp.next(t_next_type) == PS_EOF)
-        {
-            OXTExecContext ctxt(nil, nil, nil);
-			OXTObject *t_object;
-			uint32_t t_part_id;
-			if (t_chunk -> getobj(ctxt, t_object, t_part_id, False)  &&
-				t_object -> gettype() == CT_IMAGE)
-				iptr = static_cast<OXTImage *>(t_object);
-		}
+        if (!string_from_utf8(arg1, &arg1_str))
+            return failed(retval);
+		iptr = image_of_expression(*arg1_str);
 	}
 	
-	if (iptr == NULL)
-		*retval = xresFail;
-	else
-	{
-		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-		iptr->layer_redrawall();
-		*retval = xresSucc;
-	}
-	return NULL;
+	return showimage(iptr, retval);
 }
 
 static char *get_variable_utf8(const char *arg1, const char *arg2,
@@ -1376,12 +1321,9 @@ static char *get_variable_utf8(const char *arg1, const char *arg2,
     if (*retval != xresSucc)
         return NULL;
     OXTAutoValueRef t_value;
-	var.eval(*t_caller, &t_value);
-    OXTAutoStringRef t_string;
-    /* UNCHECKED */ t_caller -> ConvertToString(*t_value, &t_string);
-    char *t_result;
-    /* UNCHECKED */ OXTStringConvertToUTF8String(*t_string, t_result);
-	return t_result;
+	if (!var.eval(*t_caller, &t_value))
+		return failed(retval);
+	return return_value(*t_caller, *t_value, true, retval);
 }
 
 static char *set_variable_utf8(const char *arg1, const char *arg2,
@@ -1398,8 +1340,8 @@ static char *set_variable_utf8(const char *arg1, const char *arg2,
     if (*retval != xresSucc)
         return NULL;
     OXTAutoStringRef t_string;
-    /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg2, OXTCStringLength(arg2), kOXTStringEncodingUTF8, false, &t_string);
-	var.set(*t_caller, *t_string);
+    if (!string_from_utf8(arg2, &t_string) || !var.set(*t_caller, *t_string))
+        return failed(retval);
 	return NULL;
 }
 
@@ -1423,35 +1365,16 @@ static char *get_variable_ex_utf8(const char *arg1, const char *arg2,
     
     OXTAutoValueRef t_value;
     
-	if (arg2 != NULL && strlen(arg2) != 0)
+	OXTNewAutoNameRef t_key;
+	if (arg2 != NULL && strlen(arg2) != 0
+			? !name_from_utf8(arg2, &t_key) || !var_evalonpath(*t_caller, var, *t_key, &t_value)
+			: !var.eval(*t_caller, &t_value))
 	{
-		OXTNameRef t_key;
-        OXTAutoStringRef t_key_as_string;
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg2, OXTCStringLength(arg2), kOXTStringEncodingUTF8, false, &t_key_as_string);
-		/* UNCHECKED */ OXTNameCreate(*t_key_as_string, t_key);
-		var_evalonpath(*t_caller, var, {&t_key, 1}, &t_value);
-		OXTValueRelease(t_key);
+		value -> set(nullptr, 0);
+		return failed(retval);
 	}
-	else
-		var.eval(*t_caller, &t_value);
     
-    
-    OXTAutoStringRef t_string;
-    /* UNCHECKED */ t_caller -> ConvertToString(*t_value, &t_string);
-
-    char *t_result = nullptr;
-    uindex_t t_char_count = 0;
-    /* UNCHECKED */ convert_from_string(*t_string, p_is_text, t_result, t_char_count);
-    
-    /* Add the generated cstring/data to the pool that must be released when the
-     * external call finishes as the caller isn't responsible for freeing it. */
-    OXTExternalAddAllocatedString(OXTexternalallocpool, t_result);
-    
-    // SN-2014-04-07 [[ Bug 12118 ]] revExecuteSQL writes incomplete data into SQLite BLOB columns
-    // arg3 is not a char* but rather a OXTString; whence setting the length should not be forgotten,
-    // in case '\0' are present in the value fetched.
-	value -> set(t_result, t_char_count);
-	return NULL;
+    return lend_value(*t_caller, *t_value, p_is_text, *value, retval);
 }
 
 static char *get_variable_ex_utf8_text(const char *arg1, const char *arg2,
@@ -1485,22 +1408,14 @@ static char *set_variable_ex_utf8(const char *arg1, const char *arg2,
         return NULL;
     
     OXTAutoStringRef t_string;
-    if (p_is_text)
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)t_value->getstring(), t_value->getlength(), kOXTStringEncodingUTF8, false, &t_string);
-    else
-        /* UNCHECKED */ OXTStringCreateWithOldString(*t_value, &t_string);
+    if (!convert_to_string(*t_value, p_is_text, &t_string))
+        return failed(retval);
     
-	if (arg2 != NULL && strlen(arg2) > 0)
-	{
-		OXTNameRef t_key;
-        OXTAutoStringRef t_key_as_string;
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)arg2, OXTCStringLength(arg2), kOXTStringEncodingUTF8, false, &t_key_as_string);
-		/* UNCHECKED */ OXTNameCreate(*t_key_as_string, t_key);
-		var_setonpath(*t_caller, var, {&t_key, 1}, *t_string);
-		OXTValueRelease(t_key);
-	}
-	else
-		var.set(*t_caller, *t_string);
+	OXTNewAutoNameRef t_key;
+	if (arg2 != NULL && strlen(arg2) > 0
+			? !name_from_utf8(arg2, &t_key) || !var_setonpath(*t_caller, var, *t_key, *t_string)
+			: !var.set(*t_caller, *t_string))
+		return failed(retval);
     
 	return NULL;
 }
@@ -1521,38 +1436,11 @@ static char *set_variable_ex_utf8_binary(const char *arg1, const char *arg2,
 
 static bool get_array_element_utf8(void *p_context, OXTArrayRef p_array, OXTNameRef p_key, OXTValueRef p_value)
 {
-	get_array_element_t *ctxt;
-	ctxt = (get_array_element_t *)p_context;
-    
-	char* t_key;
-	OXTStringConvertToUTF8String(OXTNameGetString(p_key), t_key);
-    
-	ctxt -> keys[ctxt -> index] = t_key;
-	OXTExternalAddAllocatedString(OXTexternalallocpool, t_key);
-    
-	if (ctxt -> strings != nil)
-	{
-        // The value needs to be converted as a UTF8/C-string
-        uindex_t t_length = 0;
-        char *t_chars = nullptr;
-        OXTAutoStringRef t_string;
-        
-        if (!OXTScriptCaller::Get() -> ConvertToString(p_value, &t_string))
-            t_string = kOXTEmptyString;
-        
-        /* UNCHECKED */ convert_from_string(*t_string, ctxt->is_text, t_chars, t_length);
-        
-        ctxt -> strings[ctxt -> index] . length = (int)t_length;
-        ctxt -> strings[ctxt -> index] . sptr = (const char*)t_chars;
-        
-        OXTExternalAddAllocatedString(OXTexternalallocpool, (char*)t_chars);
-	}
-	ctxt -> index++;
-    
-	if (ctxt -> index < ctxt -> limit)
-		return true;
-    
-	return false;
+	get_array_element_t *ctxt = (get_array_element_t *)p_context;
+
+	char *t_key;
+	return OXTStringConvertToUTF8String(OXTNameGetString(p_key), t_key) &&
+		lend_element(ctxt, t_key, p_value, ctxt -> is_text);
 }
 
 static char *get_array_utf8(const char *arg1, const char *arg2,
@@ -1601,9 +1489,7 @@ static char *get_array_utf8(const char *arg1, const char *arg2,
 	t_ctxt . keys = value -> keys;
     t_ctxt . strings = value -> strings;
     t_ctxt . is_text = p_is_text;
-	OXTArrayApply(t_array, get_array_element_utf8, &t_ctxt);
-    
-	return NULL;
+	return lend_elements(t_array, get_array_element_utf8, t_ctxt, *value, retval);
 }
 
 static char *get_array_utf8_text(const char *arg1, const char *arg2,
@@ -1637,31 +1523,16 @@ static char *set_array_utf8(const char *arg1, const char *arg2,
         return NULL;
     
 	var.remove(*t_caller);//clear variable
-	char tbuf[U4L];
 	for (unsigned int i = 0; i <value->nelements; i++)
 	{
 		OXTString *s = (OXTString *)&value->strings[i];
         OXTAutoStringRef t_string;
-        if (p_is_text)
-            /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)s->getstring(), s->getlength(), kOXTStringEncodingUTF8, false, &t_string);
-        else
-            /* UNCHECKED */ OXTStringCreateWithOldString(*s, &t_string);
-        
-        OXTNameRef t_key;
-		if (value->keys == NULL ||  value->keys[i] == NULL)
-		{
-			sprintf(tbuf,"%d",i+1);
-			/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)tbuf, OXTCStringLength(tbuf), t_key);
-		}
-		else
-        {
-            OXTAutoStringRef t_key_as_string;
-            OXTStringCreateWithBytes((byte_t*)value -> keys[i], OXTCStringLength(value -> keys[i]), kOXTStringEncodingUTF8, false, &t_key_as_string);
-            /* UNCHECKED */ OXTNameCreate(*t_key_as_string, t_key);
-        }
-		var_setonpath(*t_caller, var, {&t_key, 1}, *t_string);
-        
-        OXTValueRelease(t_key);
+        OXTNewAutoNameRef t_key;
+		bool t_has_key = value->keys != NULL && value->keys[i] != NULL;
+		if (!convert_to_string(*s, p_is_text, &t_string) ||
+			!(t_has_key ? name_from_utf8(value->keys[i], &t_key) : OXTNameCreateWithIndex(i + 1, &t_key)) ||
+			!var_setonpath(*t_caller, var, *t_key, *t_string))
+			return failed(retval);
 	}
 	return NULL;
 }
@@ -1829,17 +1700,14 @@ static char *convert_from_native_to_utf8(const char *arg1, const char *arg2,
 {
     OXTAutoStringRef t_input;
     char* t_utf8_string;
+    // Return a string owned by the engine, to avoid the release issue
     if (arg1 == NULL
             || !OXTStringCreateWithNativeChars((char_t*)arg1, OXTCStringLength(arg1), &t_input)
-            || !OXTStringConvertToUTF8String(*t_input, t_utf8_string))
-    {
-        *retval = xresFail;
-        return nil;
-    }
+            || !OXTStringConvertToUTF8String(*t_input, t_utf8_string)
+            || !OXTExternalAllocPool::Take(t_utf8_string))
+        return failed(retval);
     
     *retval = xresSucc;
-    // Return a string owned by the engine, to avoid the release issue
-    OXTExternalAddAllocatedString(OXTexternalallocpool, t_utf8_string);
     return t_utf8_string;
 }
 
@@ -1849,17 +1717,14 @@ static char *convert_to_native_from_utf8(const char *arg1, const char *arg2,
     OXTAutoStringRef t_input;
     char *t_native_string;
     
+	// Return a string owned by the engine, to avoid the release issue
     if (arg1 == NULL
-            || !OXTStringCreateWithBytes((byte_t*)arg1, OXTCStringLength(arg1), kOXTStringEncodingUTF8, false, &t_input)
-            || !OXTStringConvertToCString(*t_input, t_native_string))
-    {
-        *retval = xresFail;
-        return nil;
-    }
+            || !string_from_utf8(arg1, &t_input)
+            || !OXTStringConvertToCString(*t_input, t_native_string)
+            || !OXTExternalAllocPool::Take(t_native_string))
+        return failed(retval);
     
     *retval = xresSucc;
-	// Return a string owned by the engine, to avoid the release issue
-	OXTExternalAddAllocatedString(OXTexternalallocpool, t_native_string);
     return t_native_string;
 }
 
