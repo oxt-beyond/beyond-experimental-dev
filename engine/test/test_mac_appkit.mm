@@ -271,15 +271,27 @@ TEST_F(MacAppKit, WhatAFileIs)
 	symlink("link", (f + "/link2").c_str());
 	symlink("folder", (f + "/folderlink").c_str());
 	symlink("nothing", (f + "/brokenlink").c_str());
+	// (to other links, out of a folder and into one, with the whole path, and to itself)
+	symlink("link2", (f + "/link3").c_str());
+	symlink("folderlink", (f + "/folderlink2").c_str());
+	symlink("brokenlink", (f + "/brokenlink2").c_str());
+	symlink("../typed", (f + "/folder/up").c_str());
+	symlink("folderlink/up", (f + "/throughlink").c_str());
+	symlink("folderlink/", (f + "/slashlink").c_str());
+	symlink((f + "/typed").c_str(), (f + "/wholelink").c_str());
+	symlink("~", (f + "/tildelink").c_str());
+	symlink("selflink", (f + "/selflink").c_str());
 
-	for(std::string t_path : { f, f + "/folder", f + "/file", f + "/typed", f + "/link", f + "/link2", f + "/folderlink", f + "/brokenlink", f + "/nothing", std::string("/"), std::string("/tmp"), std::string("/etc/hosts"), std::string("/Applications") })
+	for(std::string t_path : { f, f + "/folder", f + "/file", f + "/typed", f + "/link", f + "/link2", f + "/link3", f + "/folderlink", f + "/folderlink2", f + "/brokenlink", f + "/brokenlink2", f + "/folder/up", f + "/folderlink/up",
+			f + "/folderlink2/up", f + "/throughlink", f + "/slashlink", f + "/wholelink", f + "/tildelink", f + "/selflink", f + "/nothing", std::string("/"), std::string("/tmp"), std::string("/etc/hosts"), std::string("/Applications") })
 	{
 		NSDictionary *t_old = [[NSFileManager defaultManager] fileAttributesAtPath: @(t_path.c_str()) traverseLink: YES];
 
-		char t_real_path[PATH_MAX];
-		NSDictionary *t_new = nil;
-		if (realpath(t_path.c_str(), t_real_path) != NULL)
-			t_new = [[NSFileManager defaultManager] attributesOfItemAtPath: @(t_real_path) error: nil];
+		NSString *t_file = @(t_path.c_str());
+		NSString *t_target = [[NSFileManager defaultManager] destinationOfSymbolicLinkAtPath: t_file error: nil];
+		if (t_target != nil)
+			t_file = [t_target hasPrefix: @"/"] ? t_target : [[t_file stringByDeletingLastPathComponent] stringByAppendingPathComponent: t_target];
+		NSDictionary *t_new = [[NSFileManager defaultManager] attributesOfItemAtPath: t_file error: nil];
 
 		EXPECT_EQ(t_old == nil, t_new == nil) << t_path;
 		for(NSFileAttributeKey t_key in @[NSFileType, NSFileHFSTypeCode, NSFileHFSCreatorCode])

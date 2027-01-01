@@ -671,7 +671,7 @@ void OXTMacPlatformHandleMouseScroll(CGFloat dx, CGFloat dy);
 void OXTMacPlatformHandleMouseSync(void);
 void OXTMacPlatformHandleDrawSync(NSWindow *window);
 
-// What the program's windows show stays as it is between the two (osxmisc.mm)
+// What the program's windows show stays as it is between the two
 void OXTMacDisableScreenUpdates(void);
 void OXTMacEnableScreenUpdates(void);
 

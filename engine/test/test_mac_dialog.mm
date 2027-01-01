@@ -40,6 +40,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 @interface NSObject (OXTFileDialogAccessoryViewOfTheEngine)
 - (id)initWithPanel: (NSSavePanel *)panel;
 - (void)setTypes: (OXTStringRef *)types length: (uint32_t)count;
+- (void)typeChanged: (id)sender;
 - (BOOL)panel: (id)sender shouldEnableURL: (NSURL *)url;
 @end
 
@@ -196,6 +197,37 @@ TEST_F(mac_dialog, enables_the_files_that_it_always_did)
 		for(const std::string& t_name : t_names)
 			EXPECT_TRUE([t_view panel: nil shouldEnableURL: [NSURL fileURLWithPath: @((m_folder + "/" + t_name).c_str())]]) << t_all << ": " << t_name;
 		[t_view release];
+	}
+}
+
+// Below the files is a menu with the types. (The releases looked at the four letters of the one
+// that the user had chosen only when the first one had some, too)
+TEST_F(mac_dialog, every_type_has_its_own_letters)
+{
+	Write("a.txt", "x");
+	Write("b.dat", "x");
+	Write("typed", "x", 'TEXT', 'ttxt');
+	Write("drawn", "x", 'PICT', 'ttxt');
+
+	id t_view = [[[NSClassFromString(@"OXTFileDialogAccessoryView") alloc] initWithPanel: [NSOpenPanel openPanel]] autorelease];
+	OXTStringRef t_types[] = { OXTSTR("Texts|txt"), OXTSTR("Typed||TEXT"), OXTSTR("Data|dat"), OXTSTR("Drawn|dat|PICT") };
+	[t_view setTypes: t_types length: 4];
+	NSPopUpButton *t_menu = nil;
+	for(NSView *t_part in [t_view subviews])
+		if ([t_part isKindOfClass: [NSPopUpButton class]])
+			t_menu = (NSPopUpButton *)t_part;
+	ASSERT_NE(nil, t_menu);
+
+	const char *t_enabled[] = { "a.txt ", "typed ", "b.dat ", "b.dat drawn " };
+	for(int t_type : { 0, 1, 2, 3, 1, 0 })
+	{
+		[t_menu selectItemAtIndex: t_type];
+		[t_view typeChanged: t_menu];
+		std::string t_files;
+		for(const char *t_name : { "a.txt", "b.dat", "typed", "drawn" })
+			if ([t_view panel: nil shouldEnableURL: [NSURL fileURLWithPath: @((m_folder + "/" + t_name).c_str())]])
+				t_files += std::string(t_name) + " ";
+		EXPECT_EQ(t_enabled[t_type], t_files) << [[t_menu titleOfSelectedItem] UTF8String];
 	}
 }
 

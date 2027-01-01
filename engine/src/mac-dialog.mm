@@ -51,6 +51,21 @@ static NSString *resolve_alias(NSString *p_path)
 	return [[NSFileManager defaultManager] stringWithFileSystemRepresentation: t_resolved length: strlen(t_resolved)];
 }
 
+// The attributes of a file, and for a link those of what it leads to. (That can be another
+// link, which then has its own, as it always had here. There are none when it is nothing)
+static NSDictionary *attributes_of_file(NSString *p_path)
+{
+	NSFileManager *t_files;
+	t_files = [NSFileManager defaultManager];
+	
+	NSString *t_target;
+	t_target = [t_files destinationOfSymbolicLinkAtPath: p_path error: nil];
+	if (t_target != nil)
+		p_path = [t_target hasPrefix: @"/"] ? t_target : [[p_path stringByDeletingLastPathComponent] stringByAppendingPathComponent: t_target];
+	
+	return [t_files attributesOfItemAtPath: p_path error: nil];
+}
+
 static bool folder_path_from_initial_path(OXTStringRef p_path, OXTStringRef &r_folderpath)
 {
     OXTAutoStringRef t_path;
@@ -508,12 +523,8 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	NSString *t_filename_resolved;
 	t_filename_resolved = resolve_alias(filename);
 	
-	// (Of what a link leads to, and there are none when it leads to nothing)
-	char t_real_path[PATH_MAX];
 	NSDictionary *t_attr;
-	t_attr = nil;
-	if (realpath([t_filename_resolved fileSystemRepresentation], t_real_path) != NULL)
-		t_attr = [[NSFileManager defaultManager] attributesOfItemAtPath: [[NSFileManager defaultManager] stringWithFileSystemRepresentation: t_real_path length: strlen(t_real_path)] error: nil];
+	t_attr = attributes_of_file(t_filename_resolved);
 	if (t_attr == nil)
 		return NO;
 	
@@ -544,7 +555,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	}
 	
 	// Check the various HFS codes to see if they match any of the typesin the filter
-	if (!t_should_show && m_filters->filetypes_count > 0)
+	if (!t_should_show && m_filter->filetypes_count > 0)
 	{
 		// For regular files, extract any type and creator codes - these are four character codes e.g. REVO
 		char t_type[5];

@@ -37,7 +37,7 @@ static void Run(double s) { [[NSRunLoop currentRunLoop] runUntilDate: [NSDate da
 static void Fixed_(void)
 {
 	// every number there is, the whole way round
-	__block std::atomic<long> t_to(0), t_from(0);
+	std::atomic<long> *t_to = new std::atomic<long>(0), *t_from = new std::atomic<long>(0);
 	dispatch_apply(64, dispatch_get_global_queue(0, 0), ^(size_t i) {
 		long a = 0, b = 0;
 		for(long long x = INT32_MIN + (long long)i * (1LL << 26), e = x + (1LL << 26); x < e; x++)
@@ -45,9 +45,9 @@ static void Fixed_(void)
 			if (Long2Fix((int)x) != news::fixed_from_int((int)x)) { if (a++ == 0) printf("  Long2Fix(%lld) %d, now %d\n", x, Long2Fix((int)x), news::fixed_from_int((int)x)); }
 			if (Fix2Long((Fixed)x) != news::int_from_fixed((Fixed)x)) { if (b++ == 0) printf("  Fix2Long(%lld) %d, now %d\n", x, (int)Fix2Long((Fixed)x), news::int_from_fixed((Fixed)x)); }
 		}
-		t_to += a; t_from += b;
+		*t_to += a; *t_from += b;
 	});
-	printf("  of 4294967296 numbers, Long2Fix differs for %ld, Fix2Long for %ld\n", t_to.load(), t_from.load());
+	printf("  of 4294967296 numbers, Long2Fix differs for %ld, Fix2Long for %ld\n", t_to->load(), t_from->load());
 }
 
 static int s_same, s_other;

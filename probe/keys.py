@@ -3,6 +3,7 @@ import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'ci'))
 import mac_panels_check as m
 DOWN, UP, LEFT, RIGHT, TAB = 125, 126, 123, 124, 48
+ALL = ('key code 0 using command down',)
 MORE, UPMORE, END = ('key code 125 using shift down',), ('key code 126 using shift down',), ('key code 119',)
 WHERE = '''
 on run argv
@@ -24,9 +25,7 @@ class Keys(m.Panels):
         return super().press(action)
 test = m.PanelTest(os.path.abspath(sys.argv[1]), Keys())
 test.make_files()
-os.remove(test.at('texts/c link.txt')); os.symlink('../far/for both.txt', test.at('texts/c link.txt'))
 os.symlink('c link.txt', test.at('texts/h link of link.txt'))
-os.symlink('../far', test.at('folders/a link'))
 os.makedirs(test.at('links')); os.symlink('../far', test.at('links/l folder')); open(test.at('links/m file.txt'), 'w').write('x')
 answer = test.answer
 def answers(said, actions, kind):
@@ -38,10 +37,15 @@ def answers(said, actions, kind):
         test.desk.press(m.ESCAPE); time.sleep(1)
         if not said.done(): test.desk.press(m.ESCAPE)
 test.answer = answers
+def raw(opens, *actions, **kind):
+    # (with the name of the folder as the panel gives it)
+    files, test.files = test.files, '/nothing to replace'
+    try: return test.panel(opens, *actions, **kind).replace('/private' + files, '/private*').replace(files, '*')
+    finally: test.files = files
 def show(what, opens, *actions, **kind):
     test.open = False
     start = time.time()
-    try: got = repr(test.panel(opens, *actions, **kind))
+    try: got = ascii(raw(opens, *actions, **kind))
     except Exception as e: got = 'FAILS %s' % (str(e)[:200],)
     print('%-34s %s%s  (%.1f s)' % (what, got, ' (was open still)' if test.open else '', time.time() - start), flush=True)
     return got
@@ -54,16 +58,16 @@ if 'keys' in part:
     show('two: down', 'answer files "Which?" with ' + at('two'), DOWN, R)
     show('two: down, shift down', 'answer files "Which?" with ' + at('two'), DOWN, MORE, R)
     show('two: right', 'answer files "Which?" with ' + at('two'), RIGHT, R)
-    show('two: command a', 'answer files "Which?" with ' + at('two'), m.ALL, R)
-    show('two: o, command a', 'answer files "Which?" with ' + at('two'), 'o', m.ALL, R)
+    show('two: command a', 'answer files "Which?" with ' + at('two'), ALL, R)
+    show('two: o, command a', 'answer files "Which?" with ' + at('two'), 'o', ALL, R)
     show('two: t, shift up', 'answer files "Which?" with ' + at('two'), 't', UPMORE, R)
     show('two: o, shift down x 3', 'answer files "Which?" with ' + at('two'), 'o', MORE, MORE, MORE, R)
 if 'types' in part:
     for words in ('', ' with type "Texts|txt"', ' with type "Typed||TEXT"', ' of type "TEXT"', ' with type "Data|dat" or type "Texts|txt"', ' with type "Both|dat|TEXT"', ' with type "All|"'):
-        for first in 'abcdefgh':
+        for first in 'abcdefgh' if words in ('', ' with type "Texts|txt"', ' with type "All|"', ' with type "Both|dat|TEXT"') else '':
             show('files%s: %s' % (words, first), 'answer files "Which?" with %s%s' % (at('texts'), words), first, R)
         show('files%s: a, 8 x shift down' % words, 'answer files "Which?" with %s%s' % (at('texts'), words), 'a', *([MORE] * 8 + [R]))
-        show('files%s: down, 8 x shift down' % words, 'answer files "Which?" with %s%s' % (at('texts'), words), DOWN, *([MORE] * 8 + [R]))
+        show('files%s, sheet: a, 8 x shift down' % words, 'answer files "Which?" with %s%s as sheet' % (at('texts'), words), 'a', *([MORE] * 8 + [R]), kind='sheet')
     for first in 'pq':
         show('apps: ' + first, 'answer file "Which?" with %s with type "Apps|app"' % at('apps'), first, R)
 if 'rest' in part:

@@ -159,29 +159,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-//  REFACTORED FROM STACKE.CPP
-//
-
-
-// OXT-Beyond: these two stay. What Apple names in their place (NSAnimationContext)
-// is for changes that are made in one go, and between these the run loop may run.
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-
-void OXTMacDisableScreenUpdates(void)
-{
-    NSDisableScreenUpdates();
-}
-
-void OXTMacEnableScreenUpdates(void)
-{
-	NSEnableScreenUpdates();
-}
-
-#pragma clang diagnostic pop
-
-////////////////////////////////////////////////////////////////////////////////
-//
 //  REFACTORED FROM HC.CPP 
 //
 

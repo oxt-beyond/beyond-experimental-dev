@@ -22,8 +22,8 @@
 --engine is the program in Standalone-Community.app. It opens the panels of "answer
 file", "answer folder", "ask file" and "answer color", over everything and as sheets,
 and keys are pressed in them as somebody would: a file is chosen by its first letter,
-all of them with Command-A, a name is typed. Each of CHECKS says what it is about, and
-has what the script got from the releases up to now.
+the next one as well with Shift and the arrow down, a name is typed. Each of CHECKS says
+what it is about, and has what the script got from the releases up to now.
 
 It types, so nobody can use the computer meanwhile, and the language must be English.
 The engine runs tools/ci/clipboard-exchange-check.livecodescript, which does the steps
@@ -46,9 +46,9 @@ from mac_print_check import ESCAPE, RETURN, Mac  # noqa: E402
 CHECKS = []
 check = checks_of(CHECKS)
 
-# What is done in a panel: a number is a key, a text is typed, and these. NEXT waits for
-# one more panel of the same script
-ALL, NEXT = ('everything',), ('the next one',)
+# What is done in a panel: a number is a key, a text is typed, and these. MORE has the
+# next file as well, and NEXT waits for one more panel of the same script
+MORE, NEXT = ('one more file',), ('the next panel',)
 
 # What the panel is, once it is there: a dialog of the engine's own, or the sheet of a
 # window. (What is in it belongs to another program, so its controls can't be asked for)
@@ -67,7 +67,9 @@ PANELS = {
     'sheet': 'sheet 1 of (first window of theProgram whose name is "%s")' % WINDOW,
     'colours': 'first window of theProgram whose name is "Colors"',
 }
-EVERYTHING = 'tell application "System Events" to keystroke "a" using command down'
+# (the arrow down. Command-A has all files only in a program whose menus have it, and a
+# standalone has no menus)
+ONE_MORE = 'tell application "System Events" to key code 125 using shift down'
 
 
 class Panels(Mac):
@@ -84,7 +86,7 @@ class Panels(Mac):
         return said.rstrip('\n') if there else None
 
     def press(self, action):
-        return self.script(EVERYTHING)[0] if action == ALL else self.use(None, action)
+        return self.script(ONE_MORE)[0] if action == MORE else self.use(None, action)
 
 
 class PanelTest(Test):
@@ -108,8 +110,9 @@ class PanelTest(Test):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'w') as f:
                 f.write('x')
-        os.symlink('a text.txt', self.at('texts/c link.txt'))
+        os.symlink('../far/for both.txt', self.at('texts/c link.txt'))
         os.symlink('none.txt', self.at('texts/d broken.txt'))
+        os.symlink('../far', self.at('folders/a link'))
         for alias, target in (('texts/e alias', 'far/target.txt'), ('texts/f alias', 'far/target.dat'),
                               ('folders/way out', 'far')):
             same(self.do('create alias %s to %s\nsay the result' % (self.named_at(alias), self.named_at(target))), b'',
@@ -127,7 +130,8 @@ class PanelTest(Test):
 
     def panel(self, opens, *actions, kind='panel'):
         """What a script has after the line that opens a panel, which these actions
-        answer: what it got, and after a "|" the result. The folder of the check is "*"."""
+        answer: what it got, and after a "|" the result. The folder of the check is "*",
+        by whichever of its two names the panel gives it."""
         if not self.made:
             self.make_files()
         script = 'put empty into it\n%s\nsay textEncode(it & "|" & the result, "UTF-8")' % opens
@@ -136,7 +140,7 @@ class PanelTest(Test):
         said = pool.submit(self.do, script)
         try:
             self.answer(said, actions, kind)
-            return said.result().decode('utf-8').replace(self.files, '*')
+            return said.result().decode('utf-8').replace('/private' + self.files, '*').replace(self.files, '*')
         finally:
             pool.shutdown()
 
@@ -179,6 +183,10 @@ def expression(text):
 
 # ------------------------------------------------------------------- files
 
+# The files after the one that is chosen, as many as there are
+REST = [MORE] * 7 + [RETURN]
+
+
 @check('a file is chosen')
 def file_chosen(test):
     same(test.panel('answer file "Which?" with ' + test.named_at('texts'), 'a', RETURN), '*/texts/a text.txt|')
@@ -203,12 +211,13 @@ def file_title(test):
 
 @check('several files are chosen')
 def files_chosen(test):
-    same(test.panel('answer files "Which?" with ' + test.named_at('two'), ALL, RETURN), '*/two/one.txt\n*/two/two.dat|')
+    same(test.panel('answer files "Which?" with ' + test.named_at('two'), 'o', MORE, RETURN),
+         '*/two/one.txt\n*/two/two.dat|')
 
 
-@check('a link is chosen')
+@check('a link is chosen, and the script gets what it leads to')
 def link_chosen(test):
-    same(test.panel('answer file "Which?" with ' + test.named_at('texts'), 'c', RETURN), '*/texts/c link.txt|')
+    same(test.panel('answer file "Which?" with ' + test.named_at('texts'), 'c', RETURN), '*/far/for both.txt|')
 
 
 @check('an alias is chosen, and the script gets what it is for')
@@ -218,7 +227,7 @@ def alias_chosen(test):
 
 @check('a folder and a file with letters of other languages')
 def letters(test):
-    same(test.panel('answer file "Which?" with ' + test.named_at('Gr\u00fc\u00dfe \u20ac'), ALL, RETURN),
+    same(test.panel('answer file "Which?" with ' + test.named_at('Gr\u00fc\u00dfe \u20ac'), 'a', RETURN),
          '*/Gr\u00fc\u00dfe \u20ac/\u00e4rger.txt|')
 
 
@@ -230,22 +239,21 @@ def private_file(test):
 
 @check('files of a type, by their suffix')
 def files_by_suffix(test):
-    same(test.panel('answer files "Which?" with %s with type "Texts|txt"' % test.named_at('texts'), ALL, RETURN),
-         '*/texts/a text.txt\n*/texts/c link.txt\n*/far/target.txt|')
+    same(test.panel('answer files "Which?" with %s with type "Texts|txt"' % test.named_at('texts'), 'a', *REST),
+         '*/texts/a text.txt\n*/far/for both.txt\n*/far/target.txt|')
 
 
 @check('files of a type, by its four letters')
 def files_by_letters(test):
-    same(test.panel('answer files "Which?" with %s with type "Typed||TEXT"' % test.named_at('texts'), ALL, RETURN),
-         '*/texts/g typed|')
-    same(test.panel('answer files "Which?" with %s of type "TEXT"' % test.named_at('texts'), ALL, RETURN),
-         '*/texts/g typed|')
+    for types in ('with type "Typed||TEXT"', 'of type "TEXT"'):
+        same(test.panel('answer files "Which?" with %s %s' % (test.named_at('texts'), types), 'a', *REST),
+             '*/texts/g typed|')
 
 
 @check('files of two types, of which the first is asked for')
 def files_of_two_types(test):
     same(test.panel('answer files "Which?" with %s with type "Data|dat" or type "Texts|txt"' % test.named_at('texts'),
-                    ALL, RETURN), '*/texts/b data.dat\n*/far/target.dat|Data')
+                    'a', *REST), '*/texts/b data.dat\n*/far/target.dat|Data')
 
 
 @check('an app is a file, and has its own type')
@@ -268,9 +276,10 @@ def folder_inside(test):
     same(test.panel('answer folder "Which?" with ' + test.named_at('folders'), 'i', RETURN), '*/folders/inside|')
 
 
-@check('an alias of a folder is chosen')
+@check('an alias of a folder is chosen, or a link to it')
 def folder_alias(test):
-    same(test.panel('answer folder "Which?" with ' + test.named_at('folders'), 'w', RETURN), '*/far|')
+    for letter in 'wa':
+        same(test.panel('answer folder "Which?" with ' + test.named_at('folders'), letter, RETURN), '*/far|')
 
 
 @check('no folder is chosen')

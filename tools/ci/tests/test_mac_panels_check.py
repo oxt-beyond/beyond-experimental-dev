@@ -86,11 +86,15 @@ class PanelsAreAnswered(unittest.TestCase):
     def test_what_a_script_gets(self):
         desk = Screen()
         test = self.standing_in(desk)
-        self.assertEqual(test.panel('answer file "Which?"', 'a', mpc.ALL, mpc.RETURN), '*/a.txt|')
-        self.assertEqual(desk.pressed, ['a', mpc.ALL, mpc.RETURN])
+        self.assertEqual(test.panel('answer file "Which?"', 'a', mpc.MORE, mpc.RETURN), '*/a.txt|')
+        self.assertEqual(desk.pressed, ['a', mpc.MORE, mpc.RETURN])
         self.assertEqual((set(desk.kinds), test.titles), ({'panel'}, ['A title']))
         self.assertEqual(test.scripts, ['put empty into it\nanswer file "Which?"\n'
                                         'say textEncode(it & "|" & the result, "UTF-8")'])
+
+    def test_the_folder_by_its_other_name(self):
+        test = self.standing_in(Screen(), '/private*/a.txt\n*/b.txt|')
+        self.assertEqual(test.panel('answer files "Which?"', mpc.RETURN), '*/a.txt\n*/b.txt|')
 
     def test_one_panel_after_another(self):
         desk = Screen(panels=2)
@@ -135,7 +139,7 @@ class ScreenTest(unittest.TestCase):
             self.assertIsNone(mpc.Panels().opened(7, 'panel'))
 
     def test_what_is_pressed(self):
-        for action, word in ((mpc.ALL, 'command down'), ('name', 'keystroke'), (mpc.RETURN, 'CGEventPost')):
+        for action, word in ((mpc.MORE, 'shift down'), ('name', 'keystroke'), (mpc.RETURN, 'CGEventPost')):
             with self.script() as ran:
                 self.assertTrue(mpc.Panels().press(action))
             self.assertIn(word, ran.call_args[0][0][4])

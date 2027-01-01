@@ -97,7 +97,7 @@ class TextOfExternals(unittest.TestCase):
         subprocess.run([libraries.cxx_compiler(), '-std=c++17', '-O1', '-g', '-w', '-fsanitize=address',
                         '-I' + os.path.join(folder, 'include'), source,
                         os.path.join(folder, 'src', 'osxsupport.cpp' if ON_A_MAC else 'unxsupport.cpp')]
-                       + (['-framework', 'CoreServices'] if ON_A_MAC else []) + ['-o', cls.program], check=True)
+                       + (['-D_MACOSX', '-framework', 'CoreServices'] if ON_A_MAC else []) + ['-o', cls.program], check=True)
 
     def made_of(self, texts):
         """What each of these texts becomes."""

@@ -667,6 +667,23 @@ void OXTPlatformBringProgramToFront(void)
 	[NSApp activateIgnoringOtherApps: YES];
 }
 
+// OXT-Beyond: these two stay. What Apple names in their place (NSAnimationContext)
+// is for changes that are made in one go, and between these the run loop may run.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+void OXTMacDisableScreenUpdates(void)
+{
+	NSDisableScreenUpdates();
+}
+
+void OXTMacEnableScreenUpdates(void)
+{
+	NSEnableScreenUpdates();
+}
+
+#pragma clang diagnostic pop
+
 void OXTMacPlatformWaitEventObserverCallback(CFRunLoopObserverRef observer, CFRunLoopActivity activity, void *info)
 {
  	if (s_in_blocking_wait)
