@@ -748,7 +748,9 @@ void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
                 OXTImageBitmapSet(t_copy, OXTGPixelPackNative(0, 0, 0, 255)); // set to opaque black
 		}
 		
-		if (t_success)
+		// OXT-Beyond: an image without a size has no rows to share the data out to (see
+		//   OXTImageSetMask)
+		if (t_success && t_copy->height != 0)
 		{
 			uint32_t t_stride = OXTMin(t_length / t_copy->height, t_copy->width * 4);
 			uint32_t t_width = t_stride / 4;

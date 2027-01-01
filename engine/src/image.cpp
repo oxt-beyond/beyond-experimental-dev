@@ -697,6 +697,11 @@ void OXTImage::applyrect(const OXTRectangle &nrect)
 
 void OXTImageSetMask(OXTImageBitmap *p_bitmap, uint8_t *p_mask_data, uindex_t p_mask_size, bool p_is_alpha)
 {
+	// OXT-Beyond: there are no rows to share the data out to. (The image tool makes an image
+	//   without a size when it is dragged to the left or up. The engine stood still here)
+	if (p_bitmap->height == 0)
+		return;
+
 	uint32_t t_mask_stride = OXTMin(p_mask_size / p_bitmap->height, p_bitmap->width);
 	uint32_t t_width = t_mask_stride;
 

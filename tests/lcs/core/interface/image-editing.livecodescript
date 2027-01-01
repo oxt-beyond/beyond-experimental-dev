@@ -935,3 +935,42 @@ on TestImageEditingOnAnotherCard
    _TestOnAnotherCard "flip image" && quote & "Paper" & quote && "of card 1 vertical", "........../........../........../........../........../........../........../..FF....../........../.........."
    _TestOnAnotherCard "rotate image" && quote & "Paper" & quote && "of card 1 by 180", "........../........../........../........../........../........../........../......FF../........../.........."
 end TestImageEditingOnAnotherCard
+
+----------------------------------------------------------------
+-- An image without a size, which is what the image tool makes of a drag to the
+-- left or up. (The engine stood still when it was given alphaData)
+
+on TestImageEditingWithoutASize
+   local tProperty, tData, tError
+   create stack kStack
+   set the defaultStack to kStack
+   set the rect of stack kStack to 50,50,350,250
+   set the dragSpeed to 0
+   set the grid to false
+   choose image tool
+   drag from 100,100 to 60,60
+   choose browse tool
+   TestAssertIs "a drag to the left and up makes an image without a size", the rect of image 1, "100,100,100,100"
+   repeat for each item tProperty in "alphaData,maskData,imageData,alphaData,maskData"
+      try
+         do "set the" && tProperty && "of image 1 to" && quote & "abcdefgh" & quote
+      catch tError
+      end try
+      TestAssertIs "   it has none with" && tProperty, tError & the rect of image 1, "100,100,100,100"
+      do "put the" && tProperty && "of image 1 into tData"
+      TestAssertIs "   and no data either", tData, empty
+   end repeat
+
+   set the rect of image 1 to 0,0,2,2
+   set the imageData of image 1 to TestBytes("0,255,0,0,0,0,255,0,0,0,0,255,0,1,2,3")
+   set the alphaData of image 1 to TestBytes("0,255,128,255")
+   TestAssert "with a size, it is an image like any other", the alphaData of image 1 is TestBytes("0,255,128,255")
+end TestImageEditingWithoutASize
+
+private function TestBytes pNumbers
+   local tNumber, tBytes
+   repeat for each item tNumber in pNumbers
+      put numToByte(tNumber) after tBytes
+   end repeat
+   return tBytes
+end TestBytes
