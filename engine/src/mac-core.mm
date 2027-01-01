@@ -817,6 +817,16 @@ bool OXTPlatformWaitForEvent(double p_duration, bool p_blocking)
 	return t_modal_closed || t_event != nil;
 }
 
+OXTPlatformAutoreleasePool::OXTPlatformAutoreleasePool(void)
+	: m_pool([[NSAutoreleasePool alloc] init])
+{
+}
+
+OXTPlatformAutoreleasePool::~OXTPlatformAutoreleasePool(void)
+{
+	[(NSAutoreleasePool *)m_pool release];
+}
+
 void OXTMacPlatformBeginModalSession(OXTMacPlatformWindow *p_window)
 {
     // MW-2014-07-24: [[ Bug 12898 ]] The context of the click is changing, so make sure we sync
