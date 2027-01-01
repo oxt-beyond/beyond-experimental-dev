@@ -22,8 +22,8 @@ each stack has the whole screen: the stack with the button goes, and the menu co
 the engine of fingers as its Java part does.
 
 Where the stack with the button is shown in another size (its fullscreenMode), the place of a finger
-in it is not that in the menu. With LiveCode 9.6.3 the menu closed as the finger was lifted that had
-opened it, and the next one was not for the item that it was on.
+in it is not that in the menu. In LiveCode 9.6.3 the item that a finger was on did not hear of it: the
+menu closed, and that was all. It could also close as the finger was lifted that had opened it.
 */
 
 constant kLibrary = "com.livecode.lcs_tests.core.engine_lcb.touches"
