@@ -1925,19 +1925,19 @@ coord_t OXTBlock::GetLeading() const
         return OXTFontGetLeading(m_font);
 }
 
-bool OXTBlock::GetFirstLineBreak(findex_t& r_index)
+// Where the text goes on after the first line break of the block, if that is no further than p_limit
+bool OXTBlock::GetFirstLineBreak(findex_t p_limit, findex_t& r_index)
 {
 	uindex_t t_offset;
     // AL-2014-08-21: [[ Bug 13247 ]] Don't repeatedly search to the end of the paragraph to find line break.
     //  The search should only be in the range of the block.
-    if (!OXTStringFirstIndexOfCharInRange(parent->GetInternalStringRef(), '\v', OXTRangeMake(m_index, m_size), kOXTStringOptionCompareExact, t_offset))
+    // OXT-Beyond: and only in the line. The block that a line ends in has all of the text after it too, so
+    //  each line of a long paragraph looked through the rest of the paragraph.
+    findex_t t_end = OXTMin(m_index + m_size, p_limit);
+    if (t_end <= m_index || !OXTStringFirstIndexOfCharInRange(parent->GetInternalStringRef(), '\v', OXTRangeMakeMinMax(m_index, t_end), kOXTStringOptionCompareExact, t_offset))
         return false;
     
     // SN-2014-03-20: [[ bug 11947 ]] ensure the index is incremented to avoid an infinite loop...
 	r_index = parent -> IncrementIndex(t_offset);
-    
-    if (r_index > m_index + m_size)
-        return false;
-
-    return true;
+    return r_index <= t_end;
 }
