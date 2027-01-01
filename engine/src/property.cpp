@@ -474,27 +474,45 @@ OXTProperty::~OXTProperty()
 {
 }
 
-Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
+// OXT-Beyond: names of settings that are no keywords: "the sequencesAsLists of" an object (or
+// "the sequencesAsLists[...] of" one) is the custom property it was, and a variable or a handler of
+// that name is as it was. What is left, "the sequencesAsLists" with no object, did not compile, so
+// it is read only where what holds it did not compile without it (OXTNewSyntax)
+static const struct { const char *name; Properties which; } s_settings_that_are_no_keywords[] =
 {
-	Symbol_type type;
+	// of each handler (OXTExecContext)
+	{ "sequencesaslists", P_SEQUENCES_AS_LISTS },
+	// OXTFilesSetCloseEndedProcesses
+	{ "closeendedprocesses", P_CLOSE_ENDED_PROCESSES },
+	// OXTFilesSetTextLineEndings
+	{ "textlineendings", P_TEXT_LINE_ENDINGS },
+	// OXTInterfaceSetModifierRawKeys
+	{ "modifierrawkeys", P_MODIFIER_RAW_KEYS },
+	// OXTServerSetSessionStrictMode
+	{ "sessionstrictmode", P_SESSION_STRICT_MODE },
+	// OXTEngineSetLegacyCharBreaks
+	{ "legacycharbreaks", P_LEGACY_CHAR_BREAKS },
+};
+
+// Whether the property whose name has been read is a custom one, because an index or an object
+// comes next
+static bool is_custom_property(OXTScriptPoint t_after)
+{
+	Symbol_type t_type;
 	const LT *te;
-	Boolean lp = False;
+	return t_after.next(t_type) == PS_NORMAL &&
+		(t_type == ST_LB || (t_after.lookup(SP_FACTOR, te) == PS_NORMAL && te->type == TT_OF));
+}
 
-	initpoint(sp);
-
-	if (sp.skip_token(SP_FACTOR, TT_PROPERTY, P_EFFECTIVE) == PS_NORMAL)
-		effective = True;
-	if (sp.next(type) != PS_NORMAL)
-	{
-		sp.adderror(PE_PROPERTY_NOPROP);
-		return PS_ERROR;
-	}
+// A name after "the" that is no keyword and is read all the same. If it is not one of these,
+// nothing has been read
+bool OXTProperty::parse_new_name(OXTScriptPoint& sp)
+{
 	// OXT-Beyond: HyperXTalk's "the sql date". "sql" is no keyword (a
 	// variable, handler or custom property named sql is as it was): it is
 	// read as this only after "the" and before "date", which compiled to
 	// nothing before
-	if (the && !effective && type == ST_ID &&
-		OXTStringIsEqualToCString(sp.gettoken_stringref(), "sql", kOXTCompareCaseless))
+	if (OXTStringIsEqualToCString(sp.gettoken_stringref(), "sql", kOXTCompareCaseless))
 	{
 		// (a skip_token that finds no "date" clears the token, which the
 		// lookups below read: they get "sql" back)
@@ -503,124 +521,39 @@ Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
 		{
 			which = P_SQL;
 			function = F_DATE;
-			return PS_NORMAL;
+			return true;
 		}
 		sp = t_sql;
 	}
-	// OXT-Beyond: the handler-local sequencesAsLists (OXTExecContext). Its
-	// name is no keyword either: "the sequencesAsLists of" an object (or
-	// "the sequencesAsLists[...] of" one) is the custom property it was,
-	// and what is left, "the sequencesAsLists" with no object, did not
-	// compile, so it is read only where what holds it did not compile
-	// without it (OXTNewSyntax)
-	if (the && !effective && type == ST_ID &&
-		OXTStringIsEqualToCString(sp.gettoken_stringref(), "sequencesaslists", kOXTCompareCaseless))
-	{
-		OXTScriptPoint t_after(sp);
-		Symbol_type t_after_type;
-		const LT *t_after_te;
-		bool t_custom = false;
-		if (t_after.next(t_after_type) == PS_NORMAL)
-			t_custom = t_after_type == ST_LB ||
-				(t_after.lookup(SP_FACTOR, t_after_te) == PS_NORMAL && t_after_te->type == TT_OF);
-		if (!t_custom && OXTNewSyntax::Read())
+
+	for (const auto& t_setting : s_settings_that_are_no_keywords)
+		if (OXTStringIsEqualToCString(sp.gettoken_stringref(), t_setting.name, kOXTCompareCaseless) &&
+			!is_custom_property(sp) && OXTNewSyntax::Read())
 		{
-			which = P_SEQUENCES_AS_LISTS;
-			return PS_NORMAL;
+			which = t_setting.which;
+			return true;
 		}
-	}
-	// OXT-Beyond: the global closeEndedProcesses (OXTFilesSetCloseEndedProcesses),
-	// read in the same way and for the same reason: no script that compiled
-	// before reads differently. A variable or handler of that name, and "the
-	// closeEndedProcesses of" an object (a custom property), are as they were
-	if (the && !effective && type == ST_ID &&
-		OXTStringIsEqualToCString(sp.gettoken_stringref(), "closeendedprocesses", kOXTCompareCaseless))
+
+	return false;
+}
+
+// The rest of [...] after the name of a property
+Parse_stat OXTProperty::parse_custom_index(OXTScriptPoint& sp)
+{
+	Symbol_type type;
+	if (sp.parseexp(False, True, &(&customindex)) != PS_NORMAL
+			|| sp.next(type) != PS_NORMAL || type != ST_RB)
 	{
-		OXTScriptPoint t_after(sp);
-		Symbol_type t_after_type;
-		const LT *t_after_te;
-		bool t_custom = false;
-		if (t_after.next(t_after_type) == PS_NORMAL)
-			t_custom = t_after_type == ST_LB ||
-				(t_after.lookup(SP_FACTOR, t_after_te) == PS_NORMAL && t_after_te->type == TT_OF);
-		if (!t_custom && OXTNewSyntax::Read())
-		{
-			which = P_CLOSE_ENDED_PROCESSES;
-			return PS_NORMAL;
-		}
+		sp.adderror(PE_PROPERTY_BADINDEX);
+		return PS_ERROR;
 	}
-	// OXT-Beyond: the global textLineEndings (OXTFilesSetTextLineEndings),
-	// read in the same way and for the same reason
-	if (the && !effective && type == ST_ID &&
-		OXTStringIsEqualToCString(sp.gettoken_stringref(), "textlineendings", kOXTCompareCaseless))
-	{
-		OXTScriptPoint t_after(sp);
-		Symbol_type t_after_type;
-		const LT *t_after_te;
-		bool t_custom = false;
-		if (t_after.next(t_after_type) == PS_NORMAL)
-			t_custom = t_after_type == ST_LB ||
-				(t_after.lookup(SP_FACTOR, t_after_te) == PS_NORMAL && t_after_te->type == TT_OF);
-		if (!t_custom && OXTNewSyntax::Read())
-		{
-			which = P_TEXT_LINE_ENDINGS;
-			return PS_NORMAL;
-		}
-	}
-	// OXT-Beyond: the global modifierRawKeys (OXTInterfaceSetModifierRawKeys),
-	// read in the same way and for the same reason
-	if (the && !effective && type == ST_ID &&
-		OXTStringIsEqualToCString(sp.gettoken_stringref(), "modifierrawkeys", kOXTCompareCaseless))
-	{
-		OXTScriptPoint t_after(sp);
-		Symbol_type t_after_type;
-		const LT *t_after_te;
-		bool t_custom = false;
-		if (t_after.next(t_after_type) == PS_NORMAL)
-			t_custom = t_after_type == ST_LB ||
-				(t_after.lookup(SP_FACTOR, t_after_te) == PS_NORMAL && t_after_te->type == TT_OF);
-		if (!t_custom && OXTNewSyntax::Read())
-		{
-			which = P_MODIFIER_RAW_KEYS;
-			return PS_NORMAL;
-		}
-	}
-	// OXT-Beyond: the global sessionStrictMode (OXTServerSetSessionStrictMode),
-	// read as the closeEndedProcesses is and for the same reason
-	if (the && !effective && type == ST_ID &&
-		OXTStringIsEqualToCString(sp.gettoken_stringref(), "sessionstrictmode", kOXTCompareCaseless))
-	{
-		OXTScriptPoint t_after(sp);
-		Symbol_type t_after_type;
-		const LT *t_after_te;
-		bool t_custom = false;
-		if (t_after.next(t_after_type) == PS_NORMAL)
-			t_custom = t_after_type == ST_LB ||
-				(t_after.lookup(SP_FACTOR, t_after_te) == PS_NORMAL && t_after_te->type == TT_OF);
-		if (!t_custom && OXTNewSyntax::Read())
-		{
-			which = P_SESSION_STRICT_MODE;
-			return PS_NORMAL;
-		}
-	}
-	// OXT-Beyond: the global legacyCharBreaks (OXTEngineSetLegacyCharBreaks),
-	// read as the closeEndedProcesses is and for the same reason
-	if (the && !effective && type == ST_ID &&
-		OXTStringIsEqualToCString(sp.gettoken_stringref(), "legacycharbreaks", kOXTCompareCaseless))
-	{
-		OXTScriptPoint t_after(sp);
-		Symbol_type t_after_type;
-		const LT *t_after_te;
-		bool t_custom = false;
-		if (t_after.next(t_after_type) == PS_NORMAL)
-			t_custom = t_after_type == ST_LB ||
-				(t_after.lookup(SP_FACTOR, t_after_te) == PS_NORMAL && t_after_te->type == TT_OF);
-		if (!t_custom && OXTNewSyntax::Read())
-		{
-			which = P_LEGACY_CHAR_BREAKS;
-			return PS_NORMAL;
-		}
-	}
+	return PS_NORMAL;
+}
+
+// Which property it is, by the name that has been read
+Parse_stat OXTProperty::parse_name(OXTScriptPoint& sp, Boolean the)
+{
+	const LT *te;
 	if (sp.lookup(SP_FACTOR, te) != PS_NORMAL)
 	{
 		// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
@@ -632,186 +565,174 @@ Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
 		}
 		else
 		{
+			Symbol_type type;
 			which = P_CUSTOM;
-            customprop = sp . gettoken_nameref();
+			customprop = sp . gettoken_nameref();
 			if (sp.next(type) == PS_NORMAL && type == ST_LB)
 			{
-				if (sp.parseexp(False, True, &(&customindex)) != PS_NORMAL
-				        || sp.next(type) != PS_NORMAL || type != ST_RB)
-				{
-					sp.adderror(PE_PROPERTY_BADINDEX);
+				if (parse_custom_index(sp) != PS_NORMAL)
 					return PS_ERROR;
-				}
 			}
 			else
 				sp.backup();
 		}
 		if (sp.skip_token(SP_FACTOR, TT_OF) != PS_NORMAL || !the)
 			return PS_ERROR;
+		return PS_NORMAL;
 	}
+
+	Properties t_override;
+	if (te->type == TT_PROPERTY)
+		which = (Properties)te->which;
+	else if (te->type == TT_CLASS && te->which == CT_MARKED)
+		which = P_MARKED;
+	else if (the && lookup_property_override(*te, t_override))
+		which = t_override;
 	else
-		if (te->type != TT_PROPERTY)
-		{
-			Properties t_override;
-			
-			if (te->type == TT_CLASS && te->which == CT_MARKED)
-				which = P_MARKED;
-			else if (the && lookup_property_override(*te, t_override))
-				which = t_override;
-			else
-			{
-				sp.adderror(PE_PROPERTY_NOTAPROP);
-				return PS_ERROR;
-			}
-		}
-		else
-			which = (Properties)te->which;
-
-	// MW-2011-11-24: [[ Nice Folders ]] Make sure engine/temporary/documents/desktop/home
-	//   are all followed by 'folder'/'directory'.
-	if (which == P_ENGINE_FOLDER || which == P_TEMPORARY_FOLDER || which == P_DOCUMENTS_FOLDER ||
-		which == P_DESKTOP_FOLDER || which == P_HOME_FOLDER)
 	{
-		if (sp . next(type) != PS_NORMAL)
-		{
-			sp.adderror(PE_GENERAL_NOMODIFY);
-			return PS_ERROR;
-		}
+		sp.adderror(PE_PROPERTY_NOTAPROP);
+		return PS_ERROR;
+	}
+	return PS_NORMAL;
+}
 
-		if (sp.lookup(SP_FACTOR, te) != PS_NORMAL ||
-			te -> which != P_DIRECTORY)
-		{
-			sp.adderror(PE_GENERAL_CANTMODIFY);
-			return PS_ERROR;
-		}
+// MW-2011-11-24: [[ Nice Folders ]] Make sure engine/temporary/documents/desktop/home
+//   are all followed by 'folder'/'directory'.
+Parse_stat OXTProperty::parse_folder(OXTScriptPoint& sp)
+{
+	Symbol_type type;
+	const LT *te;
+	if (sp . next(type) != PS_NORMAL)
+	{
+		sp.adderror(PE_GENERAL_NOMODIFY);
+		return PS_ERROR;
 	}
 
-	if (which == P_SHORT || which == P_LONG || which == P_ABBREVIATE ||
-			which == P_ENGLISH || which == P_INTERNET || which == P_SYSTEM ||
-			which == P_WORKING)
+	if (sp.lookup(SP_FACTOR, te) != PS_NORMAL ||
+		te -> which != P_DIRECTORY)
 	{
-		uint2 dummy;
-		if (which == P_SYSTEM
-		        || sp.skip_token(SP_FACTOR, TT_PROPERTY, P_SYSTEM) == PS_NORMAL)
-		{
-			dummy = which;
-			dummy += CF_SYSTEM;
-			which = (Properties)dummy;
-		}
-		else if (which == P_ENGLISH
-					|| sp.skip_token(SP_FACTOR, TT_PROPERTY, P_ENGLISH) == PS_NORMAL)
-		{
-			dummy = which;
-			dummy += CF_ENGLISH;
-			which = (Properties)dummy;
-		}
-		else if (which == P_WORKING
-					|| sp . skip_token(SP_FACTOR, TT_PROPERTY, P_WORKING) == PS_NORMAL)
-		{
-			dummy = which;
-			dummy += 1000;
-			which = (Properties)dummy;
-		}
-		else if (sp.skip_token(SP_FACTOR, TT_PROPERTY, P_INTERNET) == PS_NORMAL)
-				which = P_INTERNET;
-
-		if (sp.next(type) != PS_NORMAL)
-		{
-			sp.adderror(PE_GENERAL_NOMODIFY);
-			return PS_ERROR;
-		}
-
-		if (sp.lookup(SP_FACTOR, te) != PS_NORMAL)
-		{
-			// OXT-Beyond: HyperXTalk's "the long microseconds", and every
-			// other form "the milliseconds" takes. Its names are no keywords
-			// (token_is_microseconds), so they were an error here. Only after
-			// "the": without it the parse failed more gently ("long" became
-			// a literal), and "create button long microseconds" made a
-			// button named long, then ran a handler named microseconds. And
-			// only where what holds it did not compile without it, as with
-			// "the microseconds" (OXTNewSyntax)
-			if (the && type == ST_ID && sp.token_is_microseconds() &&
-				OXTNewSyntax::Read())
-			{
-				function = F_MICROSECS;
-				if (which == P_INTERNET)
-				{
-					sp.adderror(PE_FACTOR_BADPARAM);
-					return PS_ERROR;
-				}
-				return PS_NORMAL;
-			}
-			sp.adderror(PE_GENERAL_CANTMODIFY);
-			return PS_ERROR;
-		}
-
-		switch (te->type)
-		{
-		case TT_PROPERTY:
-			if (te->which == P_ID || te->which == P_NAME || te->which == P_OWNER)
-			{
-				if (which == P_SHORT || which == P_ABBREVIATE || which == P_LONG)
-					which = (Properties)(te->which + which - P_SHORT + 1);
-			}
-			else
-			{
-				sp.adderror(PE_PROPERTY_CANTMODIFY);
-				return PS_ERROR;
-			}
-			break;
-		case TT_FUNCTION:
-			switch (te->which)
-			{
-			// MW-2008-11-05: [[ Owner Reference ]] In the case of encountering:
-			//     the ( short | abbrev | long ) owner
-			//   Augment which to be the corresponding property. Note that 'the owner'
-			//   is parsed as a function.
-			case F_OWNER:
-				if (which == P_SHORT || which == P_ABBREVIATE || which == P_LONG)
-					which = (Properties)(P_OWNER + which - P_SHORT + 1);
-				break;
-			case F_TIME:
-			case F_DATE:
-			case F_MILLISECS:
-			case F_SECONDS:
-			case F_TICKS:
-			case F_FILES:
-			case F_DIRECTORIES:
-			case F_MONTH_NAMES:
-			case F_WEEK_DAY_NAMES:
-			case F_DATE_FORMAT:
-				function = (Functions)te->which;
-				if (which == P_INTERNET && function != F_DATE)
-				{
-					sp.adderror(PE_FACTOR_BADPARAM);
-					return PS_ERROR;
-				}
-				return PS_NORMAL;
-			case F_SCREEN_RECT:
-			case F_SCREEN_RECTS:
-				if (which != (1000 + P_WORKING))
-				{
-					sp.adderror(PE_FACTOR_BADPARAM);
-					return PS_ERROR;
-				}
-				
-				if (te -> which == F_SCREEN_RECTS)
-					which = (Properties)(1000 + P_LONG);
-
-				function = F_SCREEN_RECT;
-				return PS_NORMAL;
-			default:
-				sp.adderror(PE_FUNCTION_CANTMODIFY);
-				return PS_ERROR;
-			}
-			break;
-		default:
-			sp.adderror(PE_GENERAL_CANTMODIFY);
-			return PS_ERROR;
-		}
+		sp.adderror(PE_GENERAL_CANTMODIFY);
+		return PS_ERROR;
 	}
-	switch (which)
+	return PS_NORMAL;
+}
+
+// What comes after long, short, abbreviated, english, internet, system or working. It is a
+// property, as in "the long name of", or a function, as in "the long date", which is whole then
+Parse_stat OXTProperty::parse_form(OXTScriptPoint& sp, Boolean the)
+{
+	Symbol_type type;
+	const LT *te;
+	if (which == P_SYSTEM
+			|| sp.skip_token(SP_FACTOR, TT_PROPERTY, P_SYSTEM) == PS_NORMAL)
+		which = (Properties)(which + CF_SYSTEM);
+	else if (which == P_ENGLISH
+			|| sp.skip_token(SP_FACTOR, TT_PROPERTY, P_ENGLISH) == PS_NORMAL)
+		which = (Properties)(which + CF_ENGLISH);
+	else if (which == P_WORKING
+			|| sp . skip_token(SP_FACTOR, TT_PROPERTY, P_WORKING) == PS_NORMAL)
+		which = (Properties)(which + 1000);
+	else if (sp.skip_token(SP_FACTOR, TT_PROPERTY, P_INTERNET) == PS_NORMAL)
+		which = P_INTERNET;
+
+	if (sp.next(type) != PS_NORMAL)
+	{
+		sp.adderror(PE_GENERAL_NOMODIFY);
+		return PS_ERROR;
+	}
+
+	if (sp.lookup(SP_FACTOR, te) != PS_NORMAL)
+	{
+		// OXT-Beyond: HyperXTalk's "the long microseconds", and every
+		// other form "the milliseconds" takes. Its names are no keywords
+		// (token_is_microseconds), so they were an error here. Only after
+		// "the": without it the parse failed more gently ("long" became
+		// a literal), and "create button long microseconds" made a
+		// button named long, then ran a handler named microseconds. And
+		// only where what holds it did not compile without it, as with
+		// "the microseconds" (OXTNewSyntax)
+		if (the && type == ST_ID && sp.token_is_microseconds() &&
+			OXTNewSyntax::Read())
+			return parse_form_of_function(sp, F_MICROSECS);
+		sp.adderror(PE_GENERAL_CANTMODIFY);
+		return PS_ERROR;
+	}
+
+	bool t_is_length = which == P_SHORT || which == P_ABBREVIATE || which == P_LONG;
+	switch (te->type)
+	{
+	case TT_PROPERTY:
+		if (te->which != P_ID && te->which != P_NAME && te->which != P_OWNER)
+		{
+			sp.adderror(PE_PROPERTY_CANTMODIFY);
+			return PS_ERROR;
+		}
+		if (t_is_length)
+			which = (Properties)(te->which + which - P_SHORT + 1);
+		return PS_NORMAL;
+	case TT_FUNCTION:
+		// MW-2008-11-05: [[ Owner Reference ]] In the case of encountering:
+		//     the ( short | abbrev | long ) owner
+		//   Augment which to be the corresponding property. Note that 'the owner'
+		//   is parsed as a function.
+		if (te->which == F_OWNER)
+		{
+			if (t_is_length)
+				which = (Properties)(P_OWNER + which - P_SHORT + 1);
+			return PS_NORMAL;
+		}
+		return parse_form_of_function(sp, (Functions)te->which);
+	default:
+		sp.adderror(PE_GENERAL_CANTMODIFY);
+		return PS_ERROR;
+	}
+}
+
+Parse_stat OXTProperty::parse_form_of_function(OXTScriptPoint& sp, Functions p_function)
+{
+	switch (p_function)
+	{
+	case F_TIME:
+	case F_DATE:
+	case F_MILLISECS:
+	case F_MICROSECS:
+	case F_SECONDS:
+	case F_TICKS:
+	case F_FILES:
+	case F_DIRECTORIES:
+	case F_MONTH_NAMES:
+	case F_WEEK_DAY_NAMES:
+	case F_DATE_FORMAT:
+		function = p_function;
+		if (which == P_INTERNET && function != F_DATE)
+		{
+			sp.adderror(PE_FACTOR_BADPARAM);
+			return PS_ERROR;
+		}
+		return PS_NORMAL;
+	case F_SCREEN_RECT:
+	case F_SCREEN_RECTS:
+		if (which != (1000 + P_WORKING))
+		{
+			sp.adderror(PE_FACTOR_BADPARAM);
+			return PS_ERROR;
+		}
+
+		if (p_function == F_SCREEN_RECTS)
+			which = (Properties)(1000 + P_LONG);
+
+		function = F_SCREEN_RECT;
+		return PS_NORMAL;
+	default:
+		sp.adderror(PE_FUNCTION_CANTMODIFY);
+		return PS_ERROR;
+	}
+}
+
+// The properties that no object has, which are whole with their name
+static bool is_of_no_object(Properties p_which)
+{
+	switch (p_which)
 	{
 	case P_CASE_SENSITIVE:
     case P_FORM_SENSITIVE:
@@ -1080,8 +1001,17 @@ Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
 	case P_USE_SYSTEM_WINDOW_COLOR:
 	case P_USE_DESKTOP_APPEARANCE:
 	case P_SEQUENCES_AS_LISTS:
-        break;
-    
+		return true;
+	default:
+		return false;
+	}
+}
+
+// Those that no object has either, and that can have a key: "the clipboardData["text"]"
+static bool is_of_no_object_with_key(Properties p_which)
+{
+	switch (p_which)
+	{
     case P_REV_LIBRARY_MAPPING:
 	case P_REV_CRASH_REPORT_SETTINGS: // DEVELOPMENT only
 	case P_REV_LICENSE_INFO:
@@ -1091,35 +1021,18 @@ Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
     case P_RAW_DRAGBOARD_DATA:
     case P_FULL_CLIPBOARD_DATA:
     case P_FULL_DRAGBOARD_DATA:
-		if (sp.next(type) != PS_NORMAL)
-			return PS_NORMAL;
-		if (type != ST_LB)
-		{
-			sp.backup();
-			break;
-		}
-		if (sp.parseexp(False, True, &(&customindex)) != PS_NORMAL)
-		{
-			sp.adderror(PE_VARIABLE_BADINDEX);
-			return PS_ERROR;
-		}
-		if (sp.next(type) != PS_NORMAL || type != ST_RB)
-		{
-			sp.adderror(PE_VARIABLE_NORBRACE);
-			return PS_ERROR;
-		}
-		break;
+		return true;
+	default:
+		return false;
+	}
+}
+
+// Those that an object can have, and that are the engine's or the whole program's without one
+static bool is_of_an_object_or_none(Properties p_which)
+{
+	switch (p_which)
+	{
 	case P_TOOL:
-		if (sp.skip_token(SP_FACTOR, TT_LPAREN) == PS_NORMAL)
-		{
-			if (sp.skip_token(SP_FACTOR, TT_RPAREN) != PS_NORMAL)
-			{
-				sp.adderror(PE_FACTOR_NORPAREN);
-				return PS_ERROR;
-			}
-			break;
-		}
-		[[fallthrough]];
 	case P_BRUSH_COLOR:
 	case P_DONT_USE_QT:
 	case P_BRUSH_BACK_COLOR:
@@ -1162,135 +1075,224 @@ Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
 	case P_SELECT_GROUPED_CONTROLS:
 	case P_ICON:
 	case P_SHOW_INVISIBLES:
-		if (sp.next(type) != PS_NORMAL)
-			break;
-		if (which < P_FIRST_ARRAY_PROP)
-		{
-			if (sp.lookup(SP_FACTOR, te) != PS_NORMAL || te->which != PT_OF)
-			{
-				sp.backup();
-				break;
-			}
-		}
-		sp.backup();
-		[[fallthrough]];
+		return true;
 	default:
-        if (sp.next(type) == PS_NORMAL)
-        {
-            if (type == ST_LB)
-            {
-                if (sp.parseexp(False, True, &(&customindex)) != PS_NORMAL
-                        || sp.next(type) != PS_NORMAL || type != ST_RB)
-                {
-                    sp.adderror(PE_PROPERTY_BADINDEX);
-                    return PS_ERROR;
-                }
-            }
-            else
-                sp.backup();
-        }
+		return false;
+	}
+}
 
-		if (sp.skip_token(SP_FACTOR, TT_LPAREN) == PS_NORMAL)
-			lp = True;
-		else
-			if (sp.skip_token(SP_FACTOR, TT_OF) != PS_NORMAL && !the)
-			{
-				sp.backup();
-				sp.next(type);
-				
-				// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
-				//   execution outwith a handler.
-				if (sp . finduqlvar(sp.gettoken_nameref(), &(&destvar)) != PS_NORMAL)
-				{
-					sp.adderror(PE_PROPERTY_NOTOF);
-					return PS_ERROR;
-				}
-				return PS_NORMAL;
-			}
+Parse_stat OXTProperty::parse_key(OXTScriptPoint& sp)
+{
+	Symbol_type type;
+	if (sp.next(type) != PS_NORMAL)
+		return PS_NORMAL;
+	if (type != ST_LB)
+	{
+		sp.backup();
+		return PS_NORMAL;
+	}
+	if (sp.parseexp(False, True, &(&customindex)) != PS_NORMAL)
+	{
+		sp.adderror(PE_VARIABLE_BADINDEX);
+		return PS_ERROR;
+	}
+	if (sp.next(type) != PS_NORMAL || type != ST_RB)
+	{
+		sp.adderror(PE_VARIABLE_NORBRACE);
+		return PS_ERROR;
+	}
+	return PS_NORMAL;
+}
+
+// "the number of" things, as in "the number of card buttons of card 2", whose first word has been
+// looked up: it is a chunk or the name of a kind of them. r_of_what is false if the kind is all
+// that there is ("the number of cards"). "the number of card 1" is the number of an object, for
+// which there is nothing to count
+Parse_stat OXTProperty::parse_count(OXTScriptPoint& sp, const LT *te, Boolean& r_the, bool& r_of_what)
+{
+	Symbol_type type;
+	r_of_what = true;
+	if (te->type == TT_CHUNK)
+	{
+		if (te->which != CT_BACKGROUND && te->which != CT_CARD)
+		{
+			sp.backup();
+			return PS_NORMAL;
+		}
+		ptype = (Chunk_term)te->which;
 		if (sp.next(type) != PS_NORMAL)
 		{
 			sp.adderror(PE_PROPERTY_MISSINGTARGET);
 			return PS_ERROR;
 		}
-		Boolean doingthe = False;
-		if (sp.lookup(SP_FACTOR, te) == PS_NORMAL && which == P_NUMBER
-		        && (te->type == TT_CLASS || te->type == TT_CHUNK))
+		if (sp.lookup(SP_FACTOR, te) != PS_NORMAL || te->type != TT_CLASS
+				|| !(te->which > CT_GROUP && tocount < CT_LINE))
 		{
-			Boolean gotclass = True;
-			if (te->type == TT_CHUNK)
-			{
-				if (te->which == CT_BACKGROUND || te->which == CT_CARD)
-				{
-					ptype = (Chunk_term)te->which;
-					if (sp.next(type) != PS_NORMAL)
-					{
-						sp.adderror(PE_PROPERTY_MISSINGTARGET);
-						return PS_ERROR;
-					}
-					if (sp.lookup(SP_FACTOR, te) != PS_NORMAL || te->type != TT_CLASS
-					        || !(te->which > CT_GROUP && tocount < CT_LINE))
-					{
-						sp.backup();
-						sp.backup();
-						gotclass = False;
-					}
-				}
-				else
-				{
-					sp.backup();
-					gotclass = False;
-				}
-			}
-			if (gotclass)
-			{
-				tocount = (Chunk_term)te->which;
-				if (tocount == CT_MARKED)
-					sp.skip_token(SP_FACTOR, TT_CLASS, CT_CARD);
-				if (sp.next(type) != PS_NORMAL)
-				{
-					if (tocount < CT_LINE)
-					{
-						/* UNCHECKED */ target.Reset(new (nothrow) OXTChunk(False));
-						break;
-					}
-					else
-					{
-						sp.adderror(PE_PROPERTY_MISSINGOFORIN);
-						return PS_ERROR;
-					}
-				}
-				if (sp.lookup(SP_FACTOR, te) != PS_NORMAL
-				    || (te->type != TT_OF && te->type != TT_IN))
-				{
-					if (tocount < CT_LINE)
-					{
-						sp.backup();
-						/* UNCHECKED */ target.Reset(new (nothrow) OXTChunk(False));
-						break;
-					}
-					else
-					{
-						sp.adderror(PE_PROPERTY_NOTOFORIN);
-						return PS_ERROR;
-					}
-				}
-				if (sp.skip_token(SP_FACTOR, TT_THE) == PS_NORMAL)
-					doingthe = True;
-			}
-		}
-		else
 			sp.backup();
-		/* UNCHECKED */ target.Reset(new (nothrow) OXTChunk(False));
-		if (target->parse(sp, doingthe) != PS_NORMAL)
-		{
-			sp.adderror(PE_PROPERTY_BADCHUNK);
-			return PS_ERROR;
-
+			sp.backup();
+			return PS_NORMAL;
 		}
 	}
-	if (lp)
+
+	tocount = (Chunk_term)te->which;
+	if (tocount == CT_MARKED)
+		sp.skip_token(SP_FACTOR, TT_CLASS, CT_CARD);
+	if (sp.next(type) != PS_NORMAL)
+	{
+		if (tocount < CT_LINE)
+		{
+			r_of_what = false;
+			return PS_NORMAL;
+		}
+		sp.adderror(PE_PROPERTY_MISSINGOFORIN);
+		return PS_ERROR;
+	}
+	if (sp.lookup(SP_FACTOR, te) != PS_NORMAL
+		|| (te->type != TT_OF && te->type != TT_IN))
+	{
+		if (tocount < CT_LINE)
+		{
+			sp.backup();
+			r_of_what = false;
+			return PS_NORMAL;
+		}
+		sp.adderror(PE_PROPERTY_NOTOFORIN);
+		return PS_ERROR;
+	}
+	if (sp.skip_token(SP_FACTOR, TT_THE) == PS_NORMAL)
+		r_the = True;
+	return PS_NORMAL;
+}
+
+// The object that it is a property of, after "of" or in brackets, or the variable that says which
+Parse_stat OXTProperty::parse_target(OXTScriptPoint& sp, Boolean the)
+{
+	Symbol_type type;
+	const LT *te;
+	if (sp.next(type) == PS_NORMAL)
+	{
+		if (type != ST_LB)
+			sp.backup();
+		else if (parse_custom_index(sp) != PS_NORMAL)
+			return PS_ERROR;
+	}
+
+	bool t_in_brackets = sp.skip_token(SP_FACTOR, TT_LPAREN) == PS_NORMAL;
+	if (!t_in_brackets && sp.skip_token(SP_FACTOR, TT_OF) != PS_NORMAL && !the)
+	{
+		sp.backup();
+		sp.next(type);
+
+		// MW-2011-06-22: [[ SERVER ]] Update to use SP findvar method to take into account
+		//   execution outwith a handler.
+		if (sp . finduqlvar(sp.gettoken_nameref(), &(&destvar)) != PS_NORMAL)
+		{
+			sp.adderror(PE_PROPERTY_NOTOF);
+			return PS_ERROR;
+		}
+		return PS_NORMAL;
+	}
+
+	if (sp.next(type) != PS_NORMAL)
+	{
+		sp.adderror(PE_PROPERTY_MISSINGTARGET);
+		return PS_ERROR;
+	}
+	Boolean doingthe = False;
+	bool t_of_what = true;
+	if (sp.lookup(SP_FACTOR, te) == PS_NORMAL && which == P_NUMBER
+			&& (te->type == TT_CLASS || te->type == TT_CHUNK))
+	{
+		if (parse_count(sp, te, doingthe, t_of_what) != PS_NORMAL)
+			return PS_ERROR;
+	}
+	else
+		sp.backup();
+
+	/* UNCHECKED */ target.Reset(new (nothrow) OXTChunk(False));
+	if (t_of_what && target->parse(sp, doingthe) != PS_NORMAL)
+	{
+		sp.adderror(PE_PROPERTY_BADCHUNK);
+		return PS_ERROR;
+	}
+
+	if (t_in_brackets)
 		sp.skip_token(SP_FACTOR, TT_RPAREN);
 	return PS_NORMAL;
+}
+
+Parse_stat OXTProperty::parse(OXTScriptPoint &sp, Boolean the)
+{
+	Symbol_type type;
+	const LT *te;
+
+	initpoint(sp);
+
+	if (sp.skip_token(SP_FACTOR, TT_PROPERTY, P_EFFECTIVE) == PS_NORMAL)
+		effective = True;
+	if (sp.next(type) != PS_NORMAL)
+	{
+		sp.adderror(PE_PROPERTY_NOPROP);
+		return PS_ERROR;
+	}
+
+	if (the && !effective && type == ST_ID && parse_new_name(sp))
+		return PS_NORMAL;
+
+	if (parse_name(sp, the) != PS_NORMAL)
+		return PS_ERROR;
+
+	switch (which)
+	{
+	case P_ENGINE_FOLDER:
+	case P_TEMPORARY_FOLDER:
+	case P_DOCUMENTS_FOLDER:
+	case P_DESKTOP_FOLDER:
+	case P_HOME_FOLDER:
+		if (parse_folder(sp) != PS_NORMAL)
+			return PS_ERROR;
+		break;
+	case P_SHORT:
+	case P_LONG:
+	case P_ABBREVIATE:
+	case P_ENGLISH:
+	case P_INTERNET:
+	case P_SYSTEM:
+	case P_WORKING:
+		if (parse_form(sp, the) != PS_NORMAL)
+			return PS_ERROR;
+		if (function != F_UNDEFINED)
+			return PS_NORMAL;
+		break;
+	default:
+		break;
+	}
+
+	if (is_of_no_object(which))
+		return PS_NORMAL;
+	if (is_of_no_object_with_key(which))
+		return parse_key(sp);
+	if (is_of_an_object_or_none(which))
+	{
+		if (which == P_TOOL && sp.skip_token(SP_FACTOR, TT_LPAREN) == PS_NORMAL)
+		{
+			if (sp.skip_token(SP_FACTOR, TT_RPAREN) != PS_NORMAL)
+			{
+				sp.adderror(PE_FACTOR_NORPAREN);
+				return PS_ERROR;
+			}
+			return PS_NORMAL;
+		}
+
+		if (sp.next(type) != PS_NORMAL)
+			return PS_NORMAL;
+		bool t_of_none = which < P_FIRST_ARRAY_PROP &&
+			(sp.lookup(SP_FACTOR, te) != PS_NORMAL || te->which != PT_OF);
+		sp.backup();
+		if (t_of_none)
+			return PS_NORMAL;
+	}
+	return parse_target(sp, the);
 }
 
 // This method resolves the property name and index depending on what kind of
