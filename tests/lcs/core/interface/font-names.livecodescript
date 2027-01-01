@@ -124,6 +124,42 @@ on TestAFontWithANameInAnotherAlphabet
    __testFont "the font", tName
 end TestAFontWithANameInAnotherAlphabet
 
+-- (On Windows the font of a PDF was looked for by its name in the system's old
+-- alphabet, and the text was in another one)
+on TestAPDFHasTheFontWithANameInAnotherAlphabet
+   if the platform is not among the items of "Linux,Win32" then
+      TestSkip "the font of a PDF", "the system makes the PDF here"
+      exit TestAPDFHasTheFontWithANameInAnotherAlphabet
+   end if
+   if not __hasFonts("a font with a name in another alphabet", "other-alphabet.ttf") then
+      exit TestAPDFHasTheFontWithANameInAnotherAlphabet
+   end if
+
+   local tName, tPath, tData, tAt, tWidths
+   repeat for each item tCode in "26360,20307,12486,12473,12488"
+      put numToCodepoint(tCode) after tName
+   end repeat
+   -- (this makes the stack, and a field with the font)
+   get __ems(tName, "plain")
+
+   put the tempName into tPath
+   open printing to pdf tPath
+   print this card
+   close printing
+   put url ("binfile:" & tPath) into tData
+   delete file tPath
+
+   -- A PDF says how wide the characters of its fonts are, in thousandths of an em
+   repeat forever
+      put byteOffset("/Widths [", tData) into tAt
+      if tAt is 0 then exit repeat
+      delete byte 1 to tAt + 8 of tData
+      put byte 1 to (byteOffset("]", tData) - 1) of tData & return after tWidths
+   end repeat
+   TestDiagnostic "the widths of the PDF's characters:" && tWidths
+   TestAssert "the text of the PDF is in the font", 2000 is among the words of tWidths
+end TestAPDFHasTheFontWithANameInAnotherAlphabet
+
 on TestPlainTextHasThePlainFontOfAFamily
    if not __hasFonts("the plain font of a family", "bold.ttf,plain.ttf") then
       exit TestPlainTextHasThePlainFontOfAFamily

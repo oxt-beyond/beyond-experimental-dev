@@ -283,6 +283,11 @@ opened there; on the other systems its file got that name. If there is a
 file by that older name and none by the right one, it is opened as
 before.
 
+From the same version on, the connection string or the DSN of an ODBC
+database, its user name and its password can have letters of any alphabet
+too, such as in the path of an Access file or of a file DSN. On Windows
+no such database could be opened before.
+
 The SQLite oxtOpenDatabase() call no longer requires 5 arguments and
 only requires a minimum of 2.
 
