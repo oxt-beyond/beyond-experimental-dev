@@ -479,6 +479,7 @@ public:
 	int32_t getlayoutwidth(void) const;
 	int32_t getcontentx(void) const;
 	int32_t getcontenty(void) const;
+	int32_t gettextx(void) const;
 	int32_t gettexty(void) const;
 	int32_t getfirstindent(void) const {return indent;}
 	int32_t getfixedheight(void) const { return fixedheight; }
