@@ -163,6 +163,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 //
 
 
+// OXT-Beyond: these two stay. What Apple names in their place (NSAnimationContext)
+// is for changes that are made in one go, and between these the run loop may run.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 void OXTMacDisableScreenUpdates(void)
 {
     NSDisableScreenUpdates();
@@ -173,10 +178,17 @@ void OXTMacEnableScreenUpdates(void)
 	NSEnableScreenUpdates();
 }
 
+#pragma clang diagnostic pop
+
 ////////////////////////////////////////////////////////////////////////////////
 //
 //  REFACTORED FROM HC.CPP 
 //
+
+// OXT-Beyond: the Resource Manager stays, as for getResource (dskmac.cpp). Nothing
+// that Apple has reads single resources.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 IO_stat OXTHcstak::macreadresources(void)
 {		//on MAC, read resources in MAC stack directly, by opening stack's resource fork
@@ -245,3 +257,5 @@ IO_stat OXTHcstak::macreadresources(void)
 	
 	return IO_NORMAL;
 }
+
+#pragma clang diagnostic pop

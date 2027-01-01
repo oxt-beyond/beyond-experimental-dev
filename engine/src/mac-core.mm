@@ -662,8 +662,9 @@ static OXTAutoArray<NSModalSession> s_running_modal_sessions;
 
 void OXTPlatformBringProgramToFront(void)
 {
-	ProcessSerialNumber t_psn = { 0, kCurrentProcess };
-	SetFrontProcess(&t_psn);
+	// OXT-Beyond: (-activate, which macOS 14 has for this, leaves another program
+	// in front that the user is at. This one does not)
+	[NSApp activateIgnoringOtherApps: YES];
 }
 
 void OXTMacPlatformWaitEventObserverCallback(CFRunLoopObserverRef observer, CFRunLoopActivity activity, void *info)

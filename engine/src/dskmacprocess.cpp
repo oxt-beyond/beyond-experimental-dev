@@ -60,10 +60,6 @@
 
 #include <signal.h>
 
-// OXT-Beyond: the build does not tell of calls that Apple wants nobody to make any
-// more, but for this file it does, as for dskmac.cpp
-#pragma clang diagnostic warning "-Wdeprecated-declarations"
-
 ///////////////////////////////////////////////////////////////////////////////
 
 #define MINIMUM_FAKE_PID (1 << 29)

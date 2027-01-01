@@ -123,8 +123,9 @@ bool OXTMacWriteFully(int p_file, const void *p_buffer, size_t p_size);
 bool OXTMacCreateAlias(const char *p_target, const char *p_alias);
 
 // The path of what an alias file is for, of either kind. False when the file is
-// no alias, or when what it is for is not found.
-bool OXTMacResolveAlias(const char *p_alias, char r_path[PATH_MAX]);
+// no alias, or when what it is for is not found. macOS may ask the user for the
+// password of a server on the way, unless p_silently is true.
+bool OXTMacResolveAlias(const char *p_alias, char r_path[PATH_MAX], bool p_silently = false);
 
 ////////////////////////////////////////////////////////////////////////////////
 
