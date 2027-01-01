@@ -213,6 +213,24 @@ on TestClipboardImageTypes
    set the fullClipboardData["image"] to _TinyJPEG()
    TestAssert "JPEG image is detected", "jpeg" is among the lines of the keys of the fullClipboardData and fullClipboardData["jpeg"] is _TinyJPEG()
 
+   -- A JPEG begins with one of several things: JFIF, or as a camera writes it Exif, or a
+   -- profile, a comment or a table
+   local tMarker, tPicture
+   repeat for each item tMarker in "E0,E1,E2,EE,FE"
+      put byte 1 to 2 of _TinyJPEG() & numToByte(255) & numToByte(baseConvert(tMarker, 16, 10)) & \
+            numToByte(0) & numToByte(8) & "Exif" & numToByte(0) & numToByte(0) & byte 3 to -1 of _TinyJPEG() into tPicture
+      set the fullClipboardData to empty
+      try
+         set the fullClipboardData["image"] to tPicture
+      end try
+      TestAssert "JPEG image that begins with" && tMarker && "is detected", "jpeg" is among the lines of the keys of the fullClipboardData and fullClipboardData["jpeg"] is tPicture
+   end repeat
+   set the fullClipboardData to empty
+   try
+      set the fullClipboardData["image"] to byte 1 to 2 of _TinyJPEG() & "and something else"
+   end try
+   TestAssert "what goes on with no marker is no JPEG", not ("jpeg" is among the lines of the keys of the fullClipboardData)
+
    set the fullClipboardData to empty
    unlock the clipboard
 end TestClipboardImageTypes

@@ -177,6 +177,13 @@ HTML lists, of server pages and of the script editor's colours are repaired, eac
 that fails on the released engine. One is open: the metadata of a line is not in a field's
 `rtfText`. It follows the work on the memory of fields (stage 3), which changes the same code.
 
+### Beside the stages: repairs of the canvas, pictures and paint tools
+
+The tests for 85% of the lines showed faults that are older than OXT-Beyond. Those of the
+canvas, the paint tools, images and HyperCard pictures are repaired, each with a test. Two
+things stay as they are, and the dictionary says so: subpaths count from 0, and a gradient's
+ramp whose stops are out of order is let through. Stacks and widgets may rely on both.
+
 ## What stays as it is, on purpose
 
 * **Old behavior that stacks rely on.** Six old faults change what scripts get when they

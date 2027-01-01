@@ -504,6 +504,14 @@ public handler CanvasSubpath(in pInstructions as String, in pFrom as Number, in 
 	return the instructions of subpath pFrom to pTo of path pInstructions
 end handler
 
+-- One part of a line from 0,0 to 1,1 with this path after it
+public handler CanvasSubpathOf(in pKind as String, in pValues as List, in pWhich as Number) returns String
+	variable tPath as Path
+	put path "M0,0 L1,1" into tPath
+	add MakePath(pKind, pValues) to tPath
+	return the instructions of subpath pWhich of tPath
+end handler
+
 -- A path that is drawn step by step: each step is a list of its name and its values
 public handler CanvasPathSteps(in pSteps as List) returns String
 	variable tPath as Path

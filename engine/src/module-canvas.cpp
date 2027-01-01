@@ -2477,6 +2477,9 @@ bool OXTCanvasGradientCheckStopOrder(OXTProperListRef p_ramp)
 			return false;
 		}
 		
+		// (t_prev_stop stays the first stop: a stop that is before some later one is
+		// let through, and drawn where that one is. Widgets have such ramps, and would
+		// draw nothing at all if this were an error for them now)
 		if (t_stop_offset < OXTCanvasGradientStopGet(t_prev_stop)->offset)
 		{
 			OXTCanvasThrowError(kOXTCanvasGradientStopOrderErrorTypeInfo);
@@ -2760,7 +2763,7 @@ bool OXTProperListGetGradientStopInsertionPoint(OXTProperListRef p_list, OXTCanv
 		OXTCanvasGradientStopRef t_stop;
 		if (!OXTProperListFetchGradientStopAt(p_list, i, t_stop))
 			return false;
-		if (t_offset < OXTCanvasGradientStopGet(p_stop)->offset)
+		if (t_offset < OXTCanvasGradientStopGet(t_stop)->offset)
 		{
 			r_index = i;
 			return true;
@@ -3112,10 +3115,12 @@ bool OXTCanvasPathSVGParseCallback(void *p_context, OXTSVGPathCommand p_command,
 			OXTGPoint t_point[3];
 			t_point[1] = OXTGPointRelativeToAbsolute(t_origin, OXTGPointMake(p_params[0], p_params[1]));
 			t_point[2] = OXTGPointRelativeToAbsolute(t_origin, OXTGPointMake(p_params[2], p_params[3]));
+			// (After anything but another such curve, SVG has the first control point
+			// where the curve begins)
 			if (OXTSVGPathCommandIsCubic(t_context->last_command))
 				t_point[0] = OXTGPointReflect(t_context->last_point, t_context->last_control);
 			else
-				t_point[0] = t_point[1];
+				t_point[0] = t_context->last_point;
 			
 			OXTGPathCubicTo(t_context->path, t_point[0], t_point[1], t_point[2]);
 			t_context->last_point = t_point[2];
@@ -3144,7 +3149,7 @@ bool OXTCanvasPathSVGParseCallback(void *p_context, OXTSVGPathCommand p_command,
 			if (OXTSVGPathCommandIsQuadratic(t_context->last_command))
 				t_point[0] = OXTGPointReflect(t_context->last_point, t_context->last_control);
 			else
-				t_point[0] = t_point[1];
+				t_point[0] = t_context->last_point;
 			
 			OXTGPathQuadraticTo(t_context->path, t_point[0], t_point[1]);
 			t_context->last_point = t_point[1];
@@ -3488,9 +3493,32 @@ void OXTCanvasPathSetOXTGPath(OXTGPathRef p_path, OXTCanvasPathRef &x_path)
 	OXTValueRelease(t_path);
 }
 
+static bool OXTCanvasPathCountSubpathsCallback(void *p_context, OXTGPathCommand p_command, OXTGPoint *p_points, uint32_t p_point_count)
+{
+	if (p_command == kOXTGPathCommandMoveTo)
+		(*static_cast<integer_t *>(p_context))++;
+	
+	return true;
+}
+
+// The first subpath is 0
 OXT_DLLEXPORT_DEF
 void OXTCanvasPathGetSubpaths(integer_t p_start, integer_t p_end, OXTCanvasPathRef p_path, OXTCanvasPathRef &r_subpaths)
 {
+	// A last subpath below 0 is counted from the end of the path, -1 being the last
+	// one, and so is then a first one below 0
+	if (p_end < 0)
+	{
+		integer_t t_count;
+		t_count = 0;
+		if (!OXTGPathIterate(*OXTCanvasPathGet(p_path), OXTCanvasPathCountSubpathsCallback, &t_count))
+			return;
+		
+		p_end += t_count;
+		if (p_start < 0)
+			p_start = OXTMax(p_start + t_count, 0);
+	}
+	
 	OXTGPathRef t_path;
 	t_path = nil;
 	

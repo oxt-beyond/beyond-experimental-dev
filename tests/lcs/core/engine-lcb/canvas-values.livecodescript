@@ -292,6 +292,12 @@ on TestCanvasGradient
    CheckRefused "a ramp must go up", "order", "CanvasGradientRamp", ListOf(0.5,0.25), ListOf(0,1)
    CheckRefused "a ramp that is set must go up", "order", "CanvasGradientRamp", ListOf(0,1), ListOf(1,0)
    CheckShown "a stop is added at the end", CanvasGradientAddStop(ListOf(0,0.5), 1), "0,0.5,1"
+   CheckShown "a stop is added where its offset is", CanvasGradientAddStop(ListOf(0,1), 0.5), "0,0.5,1"
+   CheckShown "a stop is added before the first", CanvasGradientAddStop(ListOf(0.5,1), 0), "0,0.5,1"
+   CheckShown "a stop is added to those with its offset", CanvasGradientAddStop(ListOf(0,0.5,1), 0.5), "0,0.5,0.5,1"
+   -- (Widgets have such ramps, and would paint nothing if they were refused)
+   CheckShown "a stop that is before one of the others but not the first is let through", \
+         CanvasGradientRamp(ListOf(0,1), ListOf(0,1,0.5)), "0,1,0.5"
    CheckShown "a gradient fills once, and can repeat", CanvasGradientFlags(3, true, true), "1,false,false,3,true,true"
    CheckShown "a gradient goes from a point to a point, and along a third", \
          CanvasGradientPoints(ListOf(10,20), ListOf(30,50), ListOf(0,40)), "10,20,30,50,0,40,20,30,-10,20,10,20"
@@ -343,10 +349,16 @@ on TestCanvasPath
          CanvasPathOf("instructions", ListOf("M60,50 Q65,60,70,50 t10,0 T90,50")), "M 60 50 Q 65 60 70 50 75 40 80 50 85 60 90 50"
    CheckShown "a curve that goes on from a line is straight", \
          CanvasPathBounds("instructions", ListOf("M60,50 L70,50 T90,50")), "60,50,90,50,30,0"
+   CheckPath "   and has the place where it begins as the point between", \
+         CanvasPathOf("instructions", ListOf("M60,50 L70,50 T90,60 M0,0 t5,5")), "M 60 50 L 70 50 Q 70 50 90 60 M 0 0 Q 0 0 5 5"
    CheckPath "curves with two points between", \
          CanvasPathOf("instructions", ListOf("M90,50 c1,2,3,4,5,6 C1,2,3,4,5,6")), "M 90 50 C 91 52 93 54 95 56 1 2 3 4 5 6"
    CheckPath "a curve with two points that goes on mirrors the second", \
          CanvasPathOf("instructions", ListOf("M0,0 C1,2,3,4,5,6 s1,2,3,4 S1,2,3,4")), "M 0 0 C 1 2 3 4 5 6 7 8 6 8 8 10 10 12 1 2 3 4"
+   CheckPath "   and one that goes on from a line has the place where it begins as the first", \
+         CanvasPathOf("instructions", ListOf("M10,10 h10 s10,0,10,10 V40 S10,50,0,40")), "M 10 10 L 20 10 C 20 10 30 10 30 20 L 30 40 C 30 40 10 50 0 40"
+   CheckPath "   and so has one that goes on from a curve with one point between", \
+         CanvasPathOf("instructions", ListOf("M0,0 Q5,5,10,0 S20,5,20,0 C1,1,2,2,3,3 T8,8")), "M 0 0 Q 5 5 10 0 C 10 0 20 5 20 0 1 1 2 2 3 3 Q 3 3 8 8"
    CheckPath "arcs by steps and to places", \
          CanvasPathOf("instructions", ListOf("M0,0 a5,5,0,0,1,10,0 A5,5,0,0,0,20,0")), "M 0 0 C 0 -2.761 2.239 -5 5 -5 7.761 -5 10 -2.761 10 0 10 2.761 12.239 5 15 5 17.761 5 20 2.761 20 0"
    CheckPath "numbers as a program writes them", \
@@ -363,6 +375,21 @@ on TestCanvasPath
    CheckShown "a sector with two radii", CanvasPathBounds("sector radii", ListOf(tPoint, ListOf(5,2), 0, 90)), "10,10,15,12,5,2"
    CheckShown "a segment", CanvasPathBounds("segment", ListOf(tPoint, 5, 0, 90)), "10,10,15,15,5,5"
    CheckShown "a segment with two radii", CanvasPathBounds("segment radii", ListOf(tPoint, ListOf(5,2), 0, 90)), "10,10,15,12,5,2"
+   -- Round ones are written as curves with two points between
+   CheckPath "the instructions of a circle", CanvasPathOf("circle", ListOf(tPoint, 5)), \
+         "M 15 10 C 15 12.761 12.761 15 10 15 7.239 15 5 12.761 5 10 5 7.239 7.239 5 10 5 12.761 5 15 7.239 15 10 Z"
+   CheckPath "the instructions of an ellipse", CanvasPathOf("ellipse", ListOf(tPoint, ListOf(5,2))), \
+         "M 15 10 C 15 11.105 12.761 12 10 12 7.239 12 5 11.105 5 10 5 8.895 7.239 8 10 8 12.761 8 15 8.895 15 10 Z"
+   CheckPath "the instructions of a rounded rectangle", CanvasPathOf("rounded", ListOf(ListOf(0,0,20,20), 5)), \
+         "M 0 15 L 0 5 C 0 2.239 2.239 0 5 0 L 15 0 C 17.761 0 20 2.239 20 5 L 20 15 C 20 17.761 17.761 20 15 20 L 5 20 C 2.239 20 0 17.761 0 15 Z"
+   CheckPath "the instructions of an arc", CanvasPathOf("arc", ListOf(tPoint, 5, 0, 90)), \
+         "M 15 10 C 15 12.761 12.761 15 10 15"
+   CheckPath "the instructions of a short arc", CanvasPathOf("arc", ListOf(tPoint, 5, 0, 60)), \
+         "M 15 10 C 15 11.786 14.047 13.437 12.5 14.33"
+   CheckPath "the instructions of a sector", CanvasPathOf("sector", ListOf(tPoint, 5, 0, 90)), \
+         "M 15 10 C 15 12.761 12.761 15 10 15 L 10 10 Z"
+   CheckPath "the instructions of a segment", CanvasPathOf("segment", ListOf(tPoint, 5, 0, 90)), \
+         "M 15 10 C 15 12.761 12.761 15 10 15 Z"
    CheckPath "a polygon", CanvasPathOf("polygon", ListOf(ListOf(0,0), ListOf(10,0), ListOf(5,5))), "M 0 0 L 10 0 5 5 Z"
    CheckPath "a polyline", CanvasPathOf("polyline", ListOf(ListOf(0,0), ListOf(10,0), ListOf(5,5))), "M 0 0 L 10 0 5 5"
    local tKind
@@ -383,6 +410,28 @@ on TestCanvasSubpath
    put "M0,0 L1,1 M2,2 L3,3 M4,4 L5,5" into tPath
    CheckPath "one part of a path", CanvasSubpath(tPath, 1, 1), "M 2 2 L 3 3"
    CheckPath "two parts of a path", CanvasSubpath(tPath, 0, 1), "M 0 0 L 1 1 M 2 2 L 3 3"
+   CheckPath "a part that there is not", CanvasSubpath(tPath, 3, 3), ""
+   -- From the end
+   CheckPath "the last part", CanvasSubpath(tPath, -1, -1), "M 4 4 L 5 5"
+   CheckPath "all but the first part", CanvasSubpath(tPath, 1, -1), "M 2 2 L 3 3 M 4 4 L 5 5"
+   CheckPath "all but the last part", CanvasSubpath(tPath, 0, -2), "M 0 0 L 1 1 M 2 2 L 3 3"
+   CheckPath "the last two parts", CanvasSubpath(tPath, -2, -1), "M 2 2 L 3 3 M 4 4 L 5 5"
+   CheckPath "more than all from the end", CanvasSubpath(tPath, -9, -1), "M 0 0 L 1 1 M 2 2 L 3 3 M 4 4 L 5 5"
+   CheckPath "up to before the first", CanvasSubpath(tPath, 0, -4), ""
+   CheckPath "a part of a path that has none", CanvasSubpath("", 0, 0), ""
+   CheckPath "all of a path that has none", CanvasSubpath("", 0, -1), ""
+   CheckPath "from before the first to one that is counted from it", CanvasSubpath(tPath, -1, 1), "M 0 0 L 1 1 M 2 2 L 3 3"
+
+   -- One that is round
+   local tPoint
+   put ListOf(10,10) into tPoint
+   CheckPath "what is before a circle", CanvasSubpathOf("circle", ListOf(tPoint, 5), 0), "M 0 0 L 1 1"
+   CheckPath "a circle is a part", CanvasSubpathOf("circle", ListOf(tPoint, 5), 1), \
+         "M 15 10 C 15 12.761 12.761 15 10 15 7.239 15 5 12.761 5 10 5 7.239 7.239 5 10 5 12.761 5 15 7.239 15 10 Z"
+   CheckPath "a rounded rectangle is one", CanvasSubpathOf("rounded", ListOf(ListOf(0,0,20,20), 5), 1), \
+         "M 0 15 L 0 5 C 0 2.239 2.239 0 5 0 L 15 0 C 17.761 0 20 2.239 20 5 L 20 15 C 20 17.761 17.761 20 15 20 L 5 20 C 2.239 20 0 17.761 0 15 Z"
+   CheckPath "a sector is one", CanvasSubpathOf("sector", ListOf(tPoint, 5, 0, 90), 1), \
+         "M 15 10 C 15 12.761 12.761 15 10 15 L 10 10 Z"
 end TestCanvasSubpath
 
 on TestCanvasPathSteps

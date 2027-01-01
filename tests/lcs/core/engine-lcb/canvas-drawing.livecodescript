@@ -410,7 +410,7 @@ on TestCanvasBlendModes
          "plus lighter,ff0000ff,ffff00ff,ffff0000" & return & "multiply,ff0000ff,ff000000,ffff0000" & return & \
          "screen,ff0000ff,ffff00ff,ffff0000" & return & "overlay,ff0000ff,ff0000ff,ffff0000" & return & \
          "darken,ff0000ff,ff000000,ffff0000" & return & "lighten,ff0000ff,ffff00ff,ffff0000" & return & \
-         "color dodge,ff0000ff,ff0000ff,ffff0000" & return & "color burn,ff0000ff,any,ffff0000" & return & \
+         "color dodge,ff0000ff,ff0000ff,ffff0000" & return & "color burn,ff0000ff,ff0000ff,ffff0000" & return & \
          "soft light,ff0000ff,ff0000ff,ffff0000" & return & "hard light,ff0000ff,ffff0000,ffff0000" & return & \
          "difference,ff0000ff,ffff00ff,ffff0000" & return & "exclusion,ff0000ff,ffff00ff,ffff0000" & return & \
          "hue,ff0000ff,ff5d0000,ffff0000" & return & "saturation,ff0000ff,ff0000ff,ffff0000" & return & \
@@ -418,15 +418,19 @@ on TestCanvasBlendModes
       put item 1 of tLine into tMode
       Draw ColorStep(0,0,1), FillStep(0,0,10,10), ListOf("blend mode", tMode), ColorStep(1,0,0), FillStep(5,0,15,10)
       CheckNear tMode & ", where nothing is drawn", 2, 5, item 2 of tLine
-      if item 3 of tLine is not "any" then
-         CheckNear tMode & ", where red is drawn on blue", 7, 5, item 3 of tLine
-      end if
+      CheckNear tMode & ", where red is drawn on blue", 7, 5, item 3 of tLine
       CheckNear tMode & ", where red is drawn on nothing", 12, 5, item 4 of tLine
       CheckPixel tMode & ", where nothing is", 17, 5, kNone
    end repeat
-   -- (where a color is full, color burn hangs on the last bit of a number: so two greys)
+   -- Burn keeps what is full below it, and dodge fills what is full above it
    Draw ColorStep(0.75,0.75,0.75), FillStep(0,0,10,10), ListOf("blend mode", "color burn"), ColorStep(0.5,0.5,0.5), FillStep(5,0,15,10)
    CheckNear "color burn, where a grey is drawn on a lighter one", 7, 5, "ff808080"
+   Draw ColorStep(1,1,0), FillStep(0,0,10,10), ListOf("blend mode", "color burn"), ColorStep(1,0,0), FillStep(5,0,15,10)
+   CheckNear "color burn, where red is drawn on yellow", 7, 5, "ffffff00"
+   Draw ColorStep(1,1,1), FillStep(0,0,10,10), ListOf("blend mode", "color burn"), ColorStep(0.25,0,1), FillStep(5,0,15,10)
+   CheckNear "color burn, where a color is drawn on white", 7, 5, "ffffffff"
+   Draw ColorStep(0.5,0.25,0), FillStep(0,0,10,10), ListOf("blend mode", "color dodge"), ColorStep(1,0,1), FillStep(5,0,15,10)
+   CheckNear "color dodge, where magenta is drawn on brown", 7, 5, "ffff4000"
 end TestCanvasBlendModes
 
 on TestCanvasLayer

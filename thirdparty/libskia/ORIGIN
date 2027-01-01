@@ -36,3 +36,14 @@ Local changes, each marked "OXT-Beyond" in the source:
   src/core/SkPath.cpp) has one more argument for that, which leaves all
   other callers as they were. Later Skia no longer goes over them.
   tools/ci/tests/test_graphics_ops.py has a line of so many dots.
+
+- In src/opts/SkXfermode_opts.h, color burn asks whether a channel is as
+  full as it can be, and color dodge the same, by whether two numbers are
+  less than half a step of a byte apart (same_byte), where it asked
+  whether they are equal. Both are bytes over 255, so the answer is the
+  same; but 32-bit Linux builds do the sums on x87, which keeps one of the
+  two at a greater precision than the other, and then two that are the
+  same byte were not equal: red drawn on blue with color burn gave black
+  in place of blue. 64-bit builds give the same pixels as before for every
+  pair of bytes. tests/lcs/core/engine-lcb/canvas-drawing.livecodescript
+  has the colors, and the linux-x86 leg of build-linux.yml runs it.

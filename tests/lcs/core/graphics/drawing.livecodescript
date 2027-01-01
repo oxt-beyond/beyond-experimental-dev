@@ -146,3 +146,51 @@ on TestDrawingClipMalformed
    put _Raw("0,0,50,50, 1,0,0,1, 0,0,100,100", _Bytes("21, 21, 13, 22, 2,1, 13, 23, 0")) into tDrawing
    TestAssert "clip: a nested ClipBegin is ignored", _IsRed(_PixelAt(tDrawing, 25, 25)) and not _IsRed(_PixelAt(tDrawing, 75, 75))
 end TestDrawingClipMalformed
+
+-- The color of a place of an image, and whether anything is there: "red", "blue", or "nothing"
+private function _ThereAt pImage, pX, pY
+   local tColor, tAt
+   put pY * the width of pImage + pX into tAt
+   if byteToNum(byte tAt + 1 of the alphaData of pImage) is 0 then
+      return "nothing"
+   end if
+   get byte tAt * 4 + 1 to tAt * 4 + 4 of the imageData of pImage
+   put byteToNum(byte 2 of it) & comma & byteToNum(byte 3 of it) & comma & byteToNum(byte 4 of it) into tColor
+   if _IsRed(tColor) then
+      return "red"
+   else if _IsBlue(tColor) then
+      return "blue"
+   end if
+   return tColor
+end _ThereAt
+
+-- The pixels of a drawing that is shown in another size than its own are those that are shown
+on TestDrawingPixelsAtAnotherSize
+   local tSize, tLong, tCopy, tWidth, tHeight, tPicture, tImage
+   create image "drawing"
+   set the text of image "drawing" to _Drawing(40)
+   put the long id of image "drawing" into tLong
+   create image "copy"
+   put the long id of image "copy" into tCopy
+   -- (the circle goes from a tenth to nine tenths, and the square is a tenth)
+   repeat for each item tSize in "100x100,50x50,200x100,30x120"
+      set the itemDelimiter to "x"
+      put item 1 of tSize into tWidth
+      put item 2 of tSize into tHeight
+      set the itemDelimiter to comma
+      set the rect of tLong to 0,0,tWidth,tHeight
+      export tLong to tPicture as PNG
+      set the text of tCopy to tPicture
+      TestAssertIs "a drawing is exported as large as it is shown:" && tSize, the width of tCopy & "x" & the height of tCopy, tSize
+      repeat for each item tImage in "drawing,copy"
+         TestAssertIs "   and has its middle there, in the" && tImage, \
+               _ThereAt(the long id of image tImage, tWidth div 2, tHeight div 2), "red"
+         TestAssertIs "   and its right side", _ThereAt(the long id of image tImage, round(tWidth * 0.8), tHeight div 2), "red"
+         TestAssertIs "   and its lower side", _ThereAt(the long id of image tImage, tWidth div 2, round(tHeight * 0.8)), "red"
+         TestAssertIs "   and its corner", _ThereAt(the long id of image tImage, 1, round(tHeight * 0.06)), "blue"
+         TestAssertIs "   and nothing where nothing is", _ThereAt(the long id of image tImage, tWidth - 2, tHeight - 2), "nothing"
+      end repeat
+   end repeat
+   delete image "copy"
+   delete image "drawing"
+end TestDrawingPixelsAtAnotherSize

@@ -1554,7 +1554,8 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
             OXTGPaintRef t_current_color;
             getcurrentcolor(t_current_color);
             
-            OXTGContextPlaybackRectOfDrawing(t_context, OXTMakeSpan((const byte_t*)t_data, t_data_size), OXTGRectangleMake(0, 0, t_width, t_height), OXTGRectangleMake(0, 0, t_size.width, t_size.height), t_current_color);
+            // (In its own size: the transform gives it the size that is asked for)
+            OXTGContextPlaybackRectOfDrawing(t_context, OXTMakeSpan((const byte_t*)t_data, t_data_size), OXTGRectangleMake(0, 0, t_width, t_height), OXTGRectangleMake(0, 0, t_width, t_height), t_current_color);
             
             OXTGPaintRelease(t_current_color);
         }

@@ -445,6 +445,10 @@ on TestHyperCardPicturePenModes
    put RedOnBlue() & Order("0002", "", Hex("0000 0000 0000 0000")) & Order("000A", "", Hex("CCCC CCCC 3333 3333")) into tOrders
    put Order("0032", "0,0,8,8") & Order("0034", "0,8,8,16") after tOrders
    AddPicture 450, Picture(16, 8, tOrders)
+   -- erased with the background's pattern, which is white until it is set
+   put RedOnBlue() & Order("0031", "0,0,8,16") & Order("0032", "0,0,8,4") & Order("0002", "", Hex("CCCC CCCC 3333 3333")) into tOrders
+   put Order("0032", "0,8,4,16") & Order("0052", "4,8,8,16") after tOrders
+   AddPicture 451, Picture(16, 8, tOrders)
    ImportPictures "Modes"
    ExpectDrawing "the source modes", 440, \
          "RRRRBBBBRRRR####....####BBBB####BBBBRRRR####RRRR####....####BBBB " & \
@@ -465,6 +469,15 @@ on TestHyperCardPicturePenModes
          "BBBBBBBBBBRRBBRR " & \
          "BBBBBBBBBBRRBBRR " & \
          "BBBBBBBBBBRRBBRR"
+   ExpectDrawing "erased with no pattern, and with one", 451, \
+         "BBBBRRRRRRBBRRBB " & \
+         "BBBBRRRRRRBBRRBB " & \
+         "BBBBRRRRRRBBRRBB " & \
+         "BBBBRRRRRRBBRRBB " & \
+         "BBBBRRRRRBRRBBRR " & \
+         "BBBBRRRRBBRRBBRR " & \
+         "BBBBRRRRBBRRBBRR " & \
+         "BBBBRRRRRBRRBBRR"
    CloseStack
 end TestHyperCardPicturePenModes
 
@@ -503,6 +516,22 @@ on TestHyperCardPictureBitmaps
       add 4 to tLeft
    end repeat
    AddPicture 473, Picture(20, 2, tOrders)
+   -- and the other way round
+   put Order("0031", "0,0,1,16") & RedOnBlue() into tOrders
+   put 0 into tLeft
+   repeat for each item tMode in "4,5,6,7"
+      put Order("0090", "2,0,0,1,16,0,0,1,4,0," & tLeft & ",2," & tLeft + 4 & comma & tMode, tBits) after tOrders
+      add 4 to tLeft
+   end repeat
+   AddPicture 474, Picture(16, 2, tOrders)
+   -- in one colour, where what is on and what is off still differ
+   put Order("0031", "0,0,1,16") & Hex("001A FFFF 0000 0000 001B FFFF 0000 0000") into tOrders
+   put 0 into tLeft
+   repeat for each item tMode in "1,3,5,7"
+      put Order("0090", "2,0,0,1,16,0,0,1,4,0," & tLeft & ",2," & tLeft + 4 & comma & tMode, tBits) after tOrders
+      add 4 to tLeft
+   end repeat
+   AddPicture 475, Picture(16, 2, tOrders)
 
    -- twice as large, a part only, and the source smaller than what is asked
    put Hex("8000 C000 E000 F000") into tBits
@@ -523,6 +552,8 @@ on TestHyperCardPictureBitmaps
          "##..####..##..##..########..##..######.. " & \
          "##..##..##........##..##..##....##..##.."
    ExpectDrawing "the modes of a bitmap in two colours", 473, "RRBBRR##..##BB##RR## RRBBRR..##..BB..RR.."
+   ExpectDrawing "the opposite modes of a bitmap in two colours", 474, "BBRR##RR##..##BB BBRR..RR..##..BB"
+   ExpectDrawing "the modes of a bitmap in one colour", 475, "RR##RR####RR##RR RR..RR....RR..RR"
    ExpectDrawing "parts of a bitmap", 471, \
          "##......###.............##...... " & \
          "##......####............##...... " & \
@@ -690,9 +721,15 @@ on TestHyperCardPictureDamaged
       add 1 to tId
    end repeat
    -- no picture at all: no frame, a frame with nothing in it, one too wide,
-   -- no version, and nothing drawn before the damage
+   -- no version, and nothing drawn before the damage: a bitmap, and then each
+   -- kind of shape and line, that the data ends in the middle of
    repeat for each item tPicture in "0000 0000,0000 0000 0000 0000 0004 0011 02FF 00FF,0000 0000 0000 0004 2001 0011 02FF 00FF," \
-         & "0000 0000 0000 0004 0004 0012 02FF 00FF,0000 0000 0000 0004 0004 0011 02FF 0090 0002"
+         & "0000 0000 0000 0004 0004 0012 02FF 00FF,0000 0000 0000 0004 0004 0011 02FF 0090 0002," \
+         & "0000 0000 0000 0004 0004 0011 02FF 0031 0000 0000,0000 0000 0000 0004 0004 0011 02FF 0041 0000 0000 0002," \
+         & "0000 0000 0000 0004 0004 0011 02FF 0051 0000,0000 0000 0000 0004 0004 0011 02FF 0061 0000 0000 0004 0004 0000," \
+         & "0000 0000 0000 0004 0004 0011 02FF 0071 000E 0000 0000 0004 0004 0000,0000 0000 0000 0004 0004 0011 02FF 0081 000A 0000 0000," \
+         & "0000 0000 0000 0004 0004 0011 02FF 0020 0000 0000,0000 0000 0000 0004 0004 0011 02FF 0021 0000," \
+         & "0000 0000 0000 0004 0004 0011 02FF 0022 0000 0000 03,0000 0000 0000 0004 0004 0011 02FF 0023 03"
       AddPicture tId, Hex(tPicture)
       put tId & comma after tBad
       add 1 to tId

@@ -1669,7 +1669,7 @@ Summary:	The ramp of a gradient paint.
 
 mGradient:		An expression which evaluates to a gradient.
 
-Description:	The ramp of <mGradient>. The ramp is a list of gradient stops that describes the color transitions along the length of the gradient
+Description:	The ramp of <mGradient>. The ramp is a list of gradient stops that describes the color transitions along the length of the gradient. The stops should be in the order of their offsets: a stop whose offset is before that of the stop ahead of it in the list is drawn at the offset of that stop.
 
 Example:
 	// Create new gradient paint
@@ -1949,7 +1949,7 @@ Summary:	Add a new stop to the ramp of a gradient paint.
 mStop:	An expression which evaluates to a gradient stop
 mGradient:		An expression which evaluates to a gradient.
 
-Description:	Appends the stop to the ramp of <mGradient>. The offset of the new gradient should not be before the offset of the last stop.
+Description:	Adds the stop to the ramp of <mGradient>, at the place its offset gives it: before the first stop with a greater offset, or at the end if there is none.
 
 Example:
 	// Create new gradient paint with empty ramp
@@ -2733,19 +2733,19 @@ mPath:		An expression which evaluates to a path.
 mStart:		An expression which evaluates to a number.
 mEnd:		An expression which evaluates to a number.
 
-Description:	The subpaths of <mPath> in the range <mStart> to <mEnd>. Each subpath or range of subpaths is itself a path.
+Description:	The subpaths of <mPath> in the range <mStart> to <mEnd>. Each subpath or range of subpaths is itself a path. Subpaths are counted from 0: the first subpath of a path is subpath 0. A negative <mEnd> counts from the end of the path, -1 being the last subpath, and so does a negative <mStart> with it.
 
 Example:
 	// Create a path with multiple subpaths
 	variable tPath as Path
-	put path "M50,50 L100,50 M100,100 L150,100 M150,150 L200,150"
+	put path "M50,50 L100,50 M100,100 L150,100 M150,150 L200,150" into tPath
 
 	// Split out the first subpath of a path
 	variable tSubPath as Path
-	put subpath 1 of tPath into tSubPath
+	put subpath 0 of tPath into tSubPath
 
 	// Store the remaining subpaths in the original path
-	put subpath 2 to -1 of tPath into tPath
+	put subpath 1 to -1 of tPath into tPath
 
 Tags:	Canvas
 */

@@ -43,9 +43,13 @@ end TestTeardown
 
 -- An image of 100 by 60: red to the left of x = 50, blue from there
 private command _MakeImage pName
-   local tRow, tData
    create image pName in card 1 of stack kStack
    set the rect of image pName of card 1 of stack kStack to 10, 10, 110, 70
+   _MakeDataAgain pName
+end _MakeImage
+
+private command _MakeDataAgain pName
+   local tRow, tData
    repeat 50 times
       put numToByte(0) & numToByte(255) & numToByte(0) & numToByte(0) after tRow
    end repeat
@@ -56,7 +60,7 @@ private command _MakeImage pName
       put tRow after tData
    end repeat
    set the imageData of image pName of card 1 of stack kStack to tData
-end _MakeImage
+end _MakeDataAgain
 
 -- With the IDE's stack in memory
 private command _Prepare
@@ -181,9 +185,9 @@ on TestMagnifyPaints
    choose pencil tool
    drag from 44,44 to 124,44
    TestAssertIs "a line is drawn in the image from where the mouse went down", _GreenIn("one"), \
-         "39,19 40,19 41,19 42,19 43,19 44,19 45,19 46,19 47,19 48,19"
+         "39,19 40,19 41,19 42,19 43,19 44,19 45,19 46,19 47,19 48,19 49,19"
    drag from 44,84 to 124,84
-   TestAssertIs "   and another", the number of words of _GreenIn("one"), 20
+   TestAssertIs "   and another", the number of words of _GreenIn("one"), 22
    choose browse tool
 
    -- One that has a filename can't be drawn in
@@ -198,6 +202,64 @@ on TestMagnifyPaints
    TestAssertIs "   which it keeps", the filename of image "two" of card 1 of stack kStack, tFile
    delete file tFile
 end TestMagnifyPaints
+
+-- A place of an image (which is at 10,10 of its card) as one in Magnify, which shows it
+-- from 34,14 on. (In the middle of the eight by eight that are one there)
+private function _InMagnify pPoint
+   return (item 1 of pPoint - 34) * 8 + 4, (item 2 of pPoint - 14) * 8 + 4
+end _InMagnify
+
+private function _OnTheCard pPoint
+   return item 1 of pPoint + 10, item 2 of pPoint + 10
+end _OnTheCard
+
+-- Each of the others that draws paints in Magnify what it paints in the image itself
+on TestMagnifyPaintsWithEachTool
+   local tName, tTool, tPoint, tThere, tBefore
+   _Prepare
+   repeat for each item tName in "penColor,brushColor,lineSize,filled,dragSpeed,grid,polySides,startAngle,arcAngle,roundRadius"
+      do "put the" && tName && "into sBefore[tName]"
+   end repeat
+   set the penColor to "0,255,0"
+   set the brushColor to "0,255,0"
+   set the lineSize to 1
+   set the filled to true
+   set the dragSpeed to 0
+   set the grid to false
+   set the polySides to 4
+   set the startAngle to 0
+   set the arcAngle to 360
+   set the roundRadius to 4
+   repeat for each item tTool in "line,rectangle,oval,round rect,regular polygon,curve,polygon"
+      _MakeDataAgain "one"
+      _MakeDataAgain "two"
+      do "choose" && tTool && "tool"
+      set the defaultStack to kStack
+      if tTool is "polygon" then
+         -- (one click with the mouse at each, the last where it began. "click" ends a polygon)
+         repeat for each word tPoint in "39,19 59,19 59,39 39,19"
+            drag from _OnTheCard(tPoint) to _OnTheCard(tPoint)
+         end repeat
+      else
+         drag from _OnTheCard("39,19") to _OnTheCard("59,39")
+      end if
+      put _GreenIn("two") into tThere
+
+      set the magnify of image "one" of card 1 of stack kStack to true
+      set the defaultStack to "Magnify"
+      if tTool is "polygon" then
+         repeat for each word tPoint in "39,19 59,19 59,39 39,19"
+            drag from _InMagnify(tPoint) to _InMagnify(tPoint)
+         end repeat
+      else
+         drag from _InMagnify("39,19") to _InMagnify("59,39")
+      end if
+      set the magnify of image "one" of card 1 of stack kStack to false
+      TestAssert "the" && tTool && "tool paints in an image", the number of words of tThere >= 20
+      TestAssertIs "   and the same in Magnify", _GreenIn("one"), tThere
+   end repeat
+   choose browse tool
+end TestMagnifyPaintsWithEachTool
 
 -- The places in an image that are green
 private function _GreenIn pName

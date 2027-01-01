@@ -655,6 +655,11 @@ static Boolean isEditingTool(Tool p_tool)
         case T_CURVE:
         case T_PENCIL:
         case T_BRUSH:
+        case T_LINE:
+        case T_RECTANGLE:
+        case T_OVAL:
+        case T_ROUND_RECT:
+        case T_REGULAR_POLYGON:
             return True;
         default:
             return False;
@@ -691,19 +696,23 @@ Boolean OXTImage::magmdown(uint2 which)
             if (!t_editing)
                 static_cast<OXTMutableImageRep *>(m_rep)->image_mfocus(mx, my);
             if (static_cast<OXTMutableImageRep *>(m_rep)->image_mdown(which) == True)
+            {
+                // A polygon holds the pointer until its last click, and it began by holding it
+                // for the window of the picture. But the clicks are in Magnify's window, and
+                // the places of the corners are told from there. (A handler of undoChanged
+                // can have deleted the image, or closed Magnify)
+                if (getmagnified() == this && OXTMagnify::getopen() != nil && isediting()
+                        && getstack()->gettool(this) == T_POLYGON
+                        && static_cast<OXTMutableImageRep *>(m_rep)->isdrawing())
+                    OXTscreen->grabpointer(OXTMagnify::getopen()->getw());
                 return True;
+            }
         }
     }
 
 	state |= CS_MFOCUSED;
 
-	if (which != Button2)
-	{
-		if (getstack()->gettool(this) == T_POLYGON)
-			OXTscreen->grabpointer(OXTMagnify::getopen()->getw());
-		return True;
-	}
-	return False;
+	return which != Button2;
 }
 
 Boolean OXTImage::magmup(uint2 which)
