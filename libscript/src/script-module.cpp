@@ -1560,7 +1560,8 @@ static void __write(OXTStreamRef stream, int p_indent, bool p_newline, const cha
     OXTMust(OXTStringFormat(&t_string, "%.*s%@%s", p_indent * 2, "          ", *t_formatted_string, p_newline ? "\n" : ""));
     OXTAutoStringRefAsUTF8String t_utf8_string;
     OXTMust(t_utf8_string . Lock(*t_string));
-    OXTStreamWrite(stream, *t_utf8_string, t_utf8_string . Size());
+    // (The interface is written into memory)
+    OXTMust(OXTStreamWrite(stream, *t_utf8_string, t_utf8_string . Size()));
 }
 
 static void __enterln(OXTStreamRef stream, const char *format, ...)
@@ -1606,9 +1607,9 @@ static void def_to_name(OXTScriptModuleRef self, uindex_t p_index, OXTStringRef&
         t_name = self -> definition_names[p_index];
     
     if (!OXTNameIsEqualToCaseless(t_name, OXTNAME("undefined")))
-        OXTStringFormat(r_string, "%@", t_name);
+        OXTMust(OXTStringFormat(r_string, "%@", t_name));
     else
-        OXTStringFormat(r_string, "nothing");
+        OXTMust(OXTStringFormat(r_string, "nothing"));
 }
 
 static void type_to_string(OXTScriptModuleRef self, uindex_t p_type, OXTStringRef& r_string)
@@ -1624,7 +1625,7 @@ static void type_to_string(OXTScriptModuleRef self, uindex_t p_type, OXTStringRe
         {
             OXTAutoStringRef t_target_name;
             type_to_string(self, static_cast<OXTScriptOptionalType *>(t_type) -> type, &t_target_name);
-            OXTStringFormat(r_string, "optional %@", *t_target_name);
+            OXTMust(OXTStringFormat(r_string, "optional %@", *t_target_name));
         }
         break;
         case kOXTScriptTypeKindForeignHandler:
@@ -1633,24 +1634,24 @@ static void type_to_string(OXTScriptModuleRef self, uindex_t p_type, OXTStringRe
             OXTAutoStringRef t_sig;
             OXTScriptHandlerType *t_htype;
             t_htype = static_cast<OXTScriptHandlerType *>(t_type);
-            OXTStringCreateMutable(0, &t_sig);
-            OXTStringAppendChar(*t_sig, '(');
+            OXTMust(OXTStringCreateMutable(0, &t_sig));
+            OXTMust(OXTStringAppendChar(*t_sig, '('));
             for(uindex_t i = 0; i < t_htype -> parameter_count; i++)
             {
                 if (i != 0)
-                    OXTStringAppendNativeChars(*t_sig, (const char_t *)", ", 2);
+                    OXTMust(OXTStringAppendNativeChars(*t_sig, (const char_t *)", ", 2));
                 static const char *s_mode_strings[] = {"in", "out", "inout"};
                 OXTAutoStringRef t_ptype;
                 type_to_string(self, t_htype -> parameters[i] . type, &t_ptype);
-                OXTStringAppendFormat(*t_sig, "%s %@ as %@", s_mode_strings[t_htype -> parameters[i] . mode], t_htype -> parameter_names[i], *t_ptype);
+                OXTMust(OXTStringAppendFormat(*t_sig, "%s %@ as %@", s_mode_strings[t_htype -> parameters[i] . mode], t_htype -> parameter_names[i], *t_ptype));
             }
             OXTAutoStringRef t_rtype;
             type_to_string(self, t_htype -> return_type, &t_rtype);
             if (OXTStringIsEqualToCString(*t_rtype, "undefined", kOXTStringOptionCompareCaseless))
-                OXTStringAppendFormat(*t_sig, ") returns nothing");
+                OXTMust(OXTStringAppendFormat(*t_sig, ") returns nothing"));
             else
-                OXTStringAppendFormat(*t_sig, ") returns %@", *t_rtype);
-            OXTStringCopy(*t_sig, r_string);
+                OXTMust(OXTStringAppendFormat(*t_sig, ") returns %@", *t_rtype));
+            OXTMust(OXTStringCopy(*t_sig, r_string));
         }
         break;
         default:

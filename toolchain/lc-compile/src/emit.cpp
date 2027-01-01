@@ -826,7 +826,7 @@ static bool
 EmitEndModuleGetByteCodeBuffer (byte_t*& r_bytecode, size_t& r_bytecode_len)
 {
 	OXTAutoValueRefBase<OXTStreamRef> t_stream;
-	OXTMemoryOutputStreamCreate (&t_stream);
+	OXTMust(OXTMemoryOutputStreamCreate (&t_stream));
 
 	if (!OXTScriptEndModule (s_builder, *t_stream))
 		goto error_cleanup;
