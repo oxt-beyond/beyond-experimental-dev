@@ -90,7 +90,7 @@ protected:
 		OXTCard *t_card = new OXTCard;
 		t_card -> setparent(p_stack);
 		OXTNewAutoNameRef t_name;
-		/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t *)p_name, 1, &t_name);
+		OXTMust(OXTNameCreateWithNativeChars((const char_t *)p_name, 1, &t_name));
 		t_card -> setname(*t_name);
 		return t_card;
 	}
