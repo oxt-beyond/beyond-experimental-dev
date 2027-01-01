@@ -18,53 +18,77 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 -- The part of tools/ci/window_leak_check.py that runs in the engine. Each case is a thing
 -- that a script does with windows, and takes back at once: after it all is as before. It
--- is done $OXT_TIMES times, and that $OXT_ROUNDS times over; after each round that program
--- counts what the engine has.
+-- is done $OXT_TIMES times in one handler, and that $OXT_ROUNDS times over. After each round,
+-- when the handler has ended, that program counts what the engine has.
 -- A case is a handler "case<name>", and "case<name>Before" makes what it needs. Each has an
 -- engine of its own.
 
-local sCount
+local sCount, sRound, sStart
 
 on startup
-   local tError
-   try
-      doCase $OXT_CASE
-   catch tError
-      tell "ERROR" && replaceText(tError, return, " | ")
-      quit 1
-   end try
-   tell "over"
-   quit 0
+   send "doBefore" to me in 1 millisecond
 end startup
 
-private command doCase pCase
-   local tRound
-   dispatch "case" & pCase & "Before"
-   wait 100 milliseconds with messages
-   repeat with tRound = 1 to $OXT_ROUNDS
+on doBefore
+   local tError
+   try
+      dispatch "case" & $OXT_CASE & "Before"
+   catch tError
+      failed tError
+   end try
+   put 0 into sRound
+   send "doRound" to me in 100 milliseconds
+end doBefore
+
+on doRound
+   local tError
+   add 1 to sRound
+   if sRound > $OXT_ROUNDS then
+      say "over"
+      quit 0
+      exit doRound
+   end if
+   try
       repeat $OXT_TIMES times
-         dispatch "case" & pCase
+         dispatch "case" & $OXT_CASE
          if it is "unhandled" then throw "no such case"
          wait 1 millisecond with messages
       end repeat
-      -- what a system does later: a window that goes, or what belongs to an event
-      wait 300 milliseconds with messages
-      tell tRound
-   end repeat
-end doCase
+   catch tError
+      failed tError
+   end try
+   -- What a system does later: a window that goes, or what belongs to an event. A Mac keeps
+   -- much of it until the handler has ended
+   send "doSay" to me in 300 milliseconds
+end doRound
 
--- Says something to the other program, and waits until it has counted
-private command tell pText
-   local tStart
+on doSay
+   say sRound
+   put the milliseconds into sStart
+   send "doWait" to me in 5 milliseconds
+end doSay
+
+-- Until the other program has counted
+on doWait
+   if there is a file ($OXT_FOLDER & "/seen" & sCount) then
+      send "doRound" to me in 1 millisecond
+   else if the milliseconds - sStart > 60000 then
+      quit 2
+   else
+      send "doWait" to me in 5 milliseconds
+   end if
+end doWait
+
+private command failed pError
+   say "ERROR" && replaceText(pError, return, " | ")
+   quit 1
+end failed
+
+private command say pText
    add 1 to sCount
    put pText into url ("binfile:" & $OXT_FOLDER & "/new")
    rename file ($OXT_FOLDER & "/new") to ($OXT_FOLDER & "/said" & sCount)
-   put the milliseconds into tStart
-   repeat until there is a file ($OXT_FOLDER & "/seen" & sCount)
-      wait 5 milliseconds with messages
-      if the milliseconds - tStart > 60000 then quit 2
-   end repeat
-end tell
+end say
 
 -- A stack that is open
 private command openOne pName, pRect
