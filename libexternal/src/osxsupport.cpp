@@ -94,11 +94,7 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length)
 	static UnicodeToTextInfo s_unicode_converter = NULL;
 	if (s_unicode_converter == NULL)
 	{
-		TextEncoding scriptEncoding;
-		UpgradeScriptInfoToTextEncoding(smRoman, kTextLanguageDontCare,
-		                                kTextRegionDontCare, NULL,
-		                                &scriptEncoding);
-		CreateUnicodeToTextInfoByEncoding(scriptEncoding,
+		CreateUnicodeToTextInfoByEncoding(kTextEncodingMacRoman,
 		                                  &s_unicode_converter);
 	}
 	
@@ -127,7 +123,7 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length)
 
 		len -= processedbytes;
 		destlen += outlength;
-		s += processedbytes;
+		s += processedbytes / sizeof(UniChar);
 		dptr += outlength;
 	}
 
