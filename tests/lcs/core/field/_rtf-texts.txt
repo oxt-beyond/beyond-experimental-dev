@@ -8,7 +8,7 @@ one\~two = <p>one</p>|<p>two</p>
 \b\i both\plain  neither = <p><i><b>both</b></i> neither</p>
 \ul under\ul0  not = <p><u>under</u> not</p>
 \strike struck\strike0  not = <p><strike>struck</strike> not</p>
-\super up\nosupersub  flat = <p><sup shift="-4">up flat</sup></p>
+\super up\nosupersub  flat = <p><sup shift="-4">up</sup> flat</p>
 \super up\super0  flat = <p><sup shift="-4">up</sup> flat</p>
 \sub down\sub0  flat = <p><sub shift="4">down</sub> flat</p>
 \up6 up\up0  flat\dn6  down\dn0  flat = <p><sup shift="-4">up</sup> flat<sub shift="4"> down</sub> flat</p>
@@ -35,8 +35,8 @@ a\b\tab b = <p>a<b>&#9;b</b></p>
 \uc2\u233 ab c = <p>&eacute; c</p>
 \uc x\u233?y = <p>x&eacute;y</p>
 \u x = <p>x</p>
-a\u8232?b\u8233?c = <p>a</p>|<p>?b</p>|<p>?c</p>
-\uc3\u8232?bcd = <p></p>|<p>?bcd</p>
+a\u8232?b\u8233?c = <p>a</p>|<p>b</p>|<p>c</p>
+\uc3\u8232?bcd = <p></p>|<p>d</p>
 \'e9\'80\'93 = <p>&eacute;&euro;&ldquo;</p>
 \ansicpg\'e9 = <p>&eacute;</p>
 \ansicpg1251\f0\'c6\f1\'c6 = <p><font face="Arial">&AElig;</font><font face="Courier">&AElig;</font></p>
@@ -70,8 +70,8 @@ a\row b = <p>a</p>|<p>b</p>
 {\field{\*\fldinst PAGE}{\fldrslt 7}} = <p>7</p>
 {\*\listtable{\list{\listlevel\levelnfc23{\leveltext\'01\'b7;}}\listid1}{\list{\listlevel\levelnfc0{\leveltext\'02\'00.;}}\listid2}{\list{\listlevel\levelnfc4{\leveltext\'02\'00.;}}{\listlevel\levelnfc2{\leveltext\'02\'01.;}}\listid3}}{\*\listoverridetable{\listoverride\listid1\ls1}{\listoverride\listid2\ls2}{\listoverride\listid3\ls3}}\ls1\ilvl0 disc\par\ls2 number\par\ls3\ilvl0 letter\par\ilvl1 roman\par\ilvl9 deep\par\ls9 no such\par\pard none = <ul type="disc">|<li>|<p>disc</p>|</li>|</ul><ol type="1">|<li>|<p>number</p>|</li>|</ol><ol type="a">|<li>|<p>letter</p>|</li>|<ol type="i">|<li>|<p>roman</p>|</li>|<li>|<p>deep</p>|</li>|</ol></ol><p>no such</p>|<p>none</p>
 {\*\listtable{\list{\listlevel\levelnfc0{\leveltext\'02\'00.;}}\listid2}}{\*\listoverridetable{\listoverride\listid2\ls1}}{\listtext 1.\tab}\ls1\ilvl0 one\par{\listtext 2.\tab}two = <ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol>
-{\pntext 1.\tab}{\*\pn\pnlvlblt\pndec}one\par two = <ol type="1">|<ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol></ol>
-{\*\pn\pnlvlbody\pndec{\pntxta.}}one\par two = <ol type="1">|<ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol></ol>
+{\pntext 1.\tab}{\*\pn\pnlvlblt\pndec}one\par two = <ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol>
+{\*\pn\pnlvlbody\pndec{\pntxta.}}one\par two = <ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol>
 \bin3 {}\after = <p>{}\after</p>
 \bin0 x = <p>x</p>
 a{\b b = <p>a<b>b</b></p>

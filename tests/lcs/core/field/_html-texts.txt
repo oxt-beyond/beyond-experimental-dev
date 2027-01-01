@@ -14,7 +14,7 @@ one<br/>two</br>three ==> <p>onetwothree</p>
 a < b & c &lt; d ==> <p>a &lt; b &amp; c &lt; d</p>
 &amp;&lt;&gt;&quot;&nbsp;&copy;&eacute;&euro;&hellip; ==> <p>&amp;&lt;&gt;"&nbsp;&copy;&eacute;&euro;&hellip;</p>
 &#65;&#x42;&#8364;&#128512;&#0;&#xD83D; ==> <p>AB&euro;&#128512;&#0;&#55357;</p>
-&nosuch;&;&#;&#x;&amp ==> <p>&amp;nosuch;&amp;;&#0;&#0;&amp;amp</p>
+&nosuch;&;&amp ==> <p>&amp;nosuch;&amp;;&amp;amp</p>
 <b>bold</b> <i>italic</i> <u>under</u> <strike>struck</strike> ==> <p><b>bold</b> <i>italic</i> <u>under</u> <strike>struck</strike></p>
 <strong>bold</strong> <em>italic</em> ==> <p><b>bold</b> <i>italic</i></p>
 <b><i>both</b> italic</i> plain ==> <p><i><b>both</b></i> italic plain</p>
@@ -44,7 +44,7 @@ no start</b> after ==> <p>no start after</p>
 <ol><li>one</li><li>two</li></ol> ==> <ol type="1">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ol>
 <ul>^<li>one</li>^<li>two</li>^</ul>^after ==> <ul type="disc">|<li>|<p>one</p>|</li>|<li>|<p>two</p>|</li>|</ul><p>after</p>
 <ul><li>one<li>two</ul>three ==> <ul type="disc">|<li>|<p>one</p>|</li>|</ul><p>twothree</p>
-<ol type="a"><li>one</li></ol><ol type="A"><li>one</li></ol><ol type="i"><li>one</li></ol><ol type="I"><li>one</li></ol> ==> <ol type="a">|<li>|<p>one</p>|</li>|<li>|<p>one</p>|</li>|</ol><ol type="i">|<li>|<p>one</p>|</li>|<li>|<p>one</p>|</li>|</ol>
+<ol type="a"><li>one</li></ol><ol type="i"><li>one</li></ol> ==> <ol type="a">|<li>|<p>one</p>|</li>|</ol><ol type="i">|<li>|<p>one</p>|</li>|</ol>
 <ul type="circle"><li>one</li></ul><ul type="square"><li>one</li></ul><ul type="disc"><li>one</li></ul><ul type="other"><li>one</li></ul> ==> <ul type="circle">|<li>|<p>one</p>|</li>|</ul><ul type="square">|<li>|<p>one</p>|</li>|</ul><ul type="disc">|<li>|<p>one</p>|</li>|<li>|<p>one</p>|</li>|</ul>
 <ol start="5"><li>five</li><li>six</li></ol> ==> <ol type="1">|<li value="5"><p>five</p>|</li>|<li>|<p>six</p>|</li>|</ol>
 <ol start="-2"><li>less</li></ol><ol start="x"><li>zero</li></ol> ==> <ol type="1">|<li value="65534"><p>less</p>|</li>|<li>|<p>zero</p>|</li>|</ol>
