@@ -1,5 +1,5 @@
 #!/bin/bash
-# What has to be known soon: what Return does in the colour panel
+# What has to be known soon: what Return does in the colour panel of the engine
 cd "$(dirname "$0")/.."; sw_vers -productVersion; W=/tmp/w; mkdir -p $W/shots
 C="clang++ -g -std=c++17 -mmacosx-version-min=11.0 -fno-objc-arc -w -D_MACOSX"
 mkdir -p $W/Front.app/Contents
