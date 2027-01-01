@@ -347,10 +347,19 @@ private:
 	// best-quality scaled image
 	OXTResampledImageRep *m_resampled_rep;
 
-	// IM-2014-05-12: [[ ImageRepUpdate ]] The possible sources of the currently locked bitmap
-	OXTImageRep *m_locked_rep;
-	OXTGImageRef m_locked_image;
-	OXTImageBitmap *m_locked_bitmap;
+	// A bitmap that lockbitmap() gave, until unlockbitmap() has it back. It
+	// belongs to a frame of rep, or its pixels do to image, or it is its own.
+	struct LockedBitmap
+	{
+		LockedBitmap *next;
+		OXTImageBitmap *bitmap;
+		OXTImageRep *rep;
+		uint32_t frame;
+		OXTGImageRef image;
+	};
+	// (More than one when intersect() compares two buttons with the same icon)
+	LockedBitmap *m_locked_bitmaps;
+	bool keeplock(bool p_is_locked, LockedBitmap *p_lock, OXTImageBitmap *&r_bitmap);
 
 	uint32_t m_image_opened;
 
