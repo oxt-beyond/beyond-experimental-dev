@@ -86,6 +86,7 @@ Parse_stat OXTAdd::parse(OXTScriptPoint &sp)
 	// that is a whole local of the handler is read and given its result
 	// directly while it holds a number (exec_ctxt).
 	m_fast_dest = OXTfastpaths && destvar != NULL && destvar -> islocal();
+	m_plain_dest = OXTfastpaths && dest != NULL && destvar == NULL && dest -> isplainplace();
 
 	return PS_NORMAL;
 }
@@ -139,7 +140,7 @@ void OXTAdd::exec_ctxt(OXTExecContext &ctxt)
 	}
 	else
     {
-        if (!t_same . Begin(ctxt, dest) ||
+        if ((!m_plain_dest && !t_same . Begin(ctxt, dest)) ||
             !ctxt . EvaluateExpression(dest, EE_ADD_BADDEST, t_dst))
         {
             OXTExecTypeRelease(t_src);
@@ -242,6 +243,7 @@ Parse_stat OXTDivide::parse(OXTScriptPoint &sp)
 	// that is a whole local of the handler is read and given its result
 	// directly while it holds a number (exec_ctxt).
 	m_fast_dest = OXTfastpaths && destvar != NULL && destvar -> islocal();
+	m_plain_dest = OXTfastpaths && dest != NULL && destvar == NULL && dest -> isplainplace();
 
 	return PS_NORMAL;
 }
@@ -288,7 +290,7 @@ void OXTDivide::exec_ctxt(OXTExecContext &ctxt)
 	}
 	else
 	{
-        if (!t_same . Begin(ctxt, dest) ||
+        if ((!m_plain_dest && !t_same . Begin(ctxt, dest)) ||
             !ctxt . EvaluateExpression(dest, EE_DIVIDE_BADDEST, t_dst))
         {
             OXTExecTypeRelease(t_src);
@@ -392,6 +394,7 @@ Parse_stat OXTMultiply::parse(OXTScriptPoint &sp)
 	// that is a whole local of the handler is read and given its result
 	// directly while it holds a number (exec_ctxt).
 	m_fast_dest = OXTfastpaths && destvar != NULL && destvar -> islocal();
+	m_plain_dest = OXTfastpaths && dest != NULL && destvar == NULL && dest -> isplainplace();
 
 	return PS_NORMAL;
 }
@@ -438,7 +441,7 @@ void OXTMultiply::exec_ctxt(OXTExecContext &ctxt)
 	}
 	else
 	{
-        if (!t_same . Begin(ctxt, dest) ||
+        if ((!m_plain_dest && !t_same . Begin(ctxt, dest)) ||
             !ctxt . EvaluateExpression(dest, EE_MULTIPLY_BADDEST, t_dst))
         {
             OXTExecTypeRelease(t_src);
@@ -542,6 +545,7 @@ Parse_stat OXTSubtract::parse(OXTScriptPoint &sp)
 	// that is a whole local of the handler is read and given its result
 	// directly while it holds a number (exec_ctxt).
 	m_fast_dest = OXTfastpaths && destvar != NULL && destvar -> islocal();
+	m_plain_dest = OXTfastpaths && dest != NULL && destvar == NULL && dest -> isplainplace();
 
 	return PS_NORMAL;
 }
@@ -588,7 +592,7 @@ void OXTSubtract::exec_ctxt(OXTExecContext &ctxt)
 	}
 	else
 	{
-        if (!t_same . Begin(ctxt, dest) ||
+        if ((!m_plain_dest && !t_same . Begin(ctxt, dest)) ||
             !ctxt . EvaluateExpression(dest, EE_SUBTRACT_BADDEST, t_dst))
         {
             OXTExecTypeRelease(t_src);
