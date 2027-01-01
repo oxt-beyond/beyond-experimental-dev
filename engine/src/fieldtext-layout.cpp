@@ -917,6 +917,27 @@ Boolean OXTParagraph::pagerange(uint2 fixedheight, uint2 &theight,
 	return True;
 }
 
+void OXTParagraph::pagerest(uint2 fixedheight, OXTLine *firstline, uint4 &r_height, uint4 &r_length)
+{
+	coord_t t_height;
+	t_height = firstline == NULL ? computetopmargin() : 0;
+	r_length = 0;
+
+	OXTLine *lptr;
+	lptr = firstline == NULL ? lines : firstline;
+	do
+	{
+		t_height += fixedheight == 0 ? ceilf(lptr -> GetHeight()) : fixedheight;
+		findex_t t_index, t_line_length;
+		lptr -> GetRange(t_index, t_line_length);
+		r_length += t_line_length;
+		lptr = lptr -> next();
+	}
+	while (lptr != lines);
+
+	r_height = OXTRealToInteger<uint4>(t_height + computebottommargin());
+}
+
 // The part of the range that is in the line that it begins in. (OXT-Beyond: both of these
 // asked whether the line begins behind the place, and not before it. So they went on to
 // the next line or found none, and the window of an input method opened at the start of

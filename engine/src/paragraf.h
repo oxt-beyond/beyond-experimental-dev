@@ -680,6 +680,10 @@ public:
     // MW-2014-04-11: [[ Bug 12182 ]] Make sure we use uint4 for field indicies.
     Boolean pagerange(uint2 fixedheight, uint2 &theight, uint4 &tend, OXTLine *&lastline);
 
+	// OXT-Beyond: what is left of the paragraph from a line on, or all of it with the space
+	// above it when the line is nil: how high that is, and how many characters it has.
+	void pagerest(uint2 fixedheight, OXTLine *firstline, uint4 &r_height, uint4 &r_length);
+
 	// Returns true if any of the paragraph attributes are non-default.
 	bool hasattrs(void);
     

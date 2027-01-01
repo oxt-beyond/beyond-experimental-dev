@@ -1,0 +1,1 @@
+- The `pageHeights` and `pageRanges` of a field end when the space above a line leaves no room for the line on any page: they took all of the memory (oxt-beyond/beyond-experimental-dev#109)
