@@ -3720,9 +3720,7 @@ void OXTExecResolveCharsOfObject(OXTExecContext& ctxt, OXTObject *p_object, uint
     
     // OXTMarkedText::changed is only accessed by Interface / Variable-setting function.
     // Putting the replacement of the field content should not interleave with another
-    // (A chunk that is not there, as the last item of a line that had to be added, is at
-    // the start of the text. There is no place before it, and nothing is added)
-    if (p_object -> gettype() == CT_FIELD && p_mark.changed != 0 && p_mark.start >= p_mark.changed)
+    if (p_object -> gettype() == CT_FIELD && p_mark.changed != 0)
     {
         OXTAutoStringRef t_mark_as_string;
         if (!ctxt . ConvertToString(p_mark . text, &t_mark_as_string))
@@ -3731,19 +3729,17 @@ void OXTExecResolveCharsOfObject(OXTExecContext& ctxt, OXTObject *p_object, uint
         {
             // We only want to put in the forced delimiters added, not to reset the whole field's string
             // which leads to a loss of all the blocks.
-            // OXT-Beyond: they are before the chunk, which need not be at the end of the text ("item 4 of
-            //   line 2"), as in OXTInterfaceExecPutIntoField
-            findex_t t_added_start;
-            t_added_start = p_mark . start - p_mark . changed;
-
+            // OXT-Beyond: they need not be at the end of the text ("item 4 of line 2"), nor before the
+            //   chunk: one that is not there, as the last item of a line that had to be added, is at the
+            //   start of the text
             OXTAutoStringRef t_forced_delimiters;
-            if (!OXTStringCopySubstring(*t_mark_as_string, OXTRangeMake(t_added_start, p_mark . changed), &t_forced_delimiters))
+            if (!OXTStringCopySubstring(*t_mark_as_string, OXTRangeMake(OXTStringGetLength(*t_mark_as_string) - p_mark . behind - p_mark . changed, p_mark . changed), &t_forced_delimiters))
             {
                 ctxt . Throw();
                 return;
             }
 
-            static_cast<OXTField *>(p_object) -> settextindex(p_part, t_added_start, t_added_start, *t_forced_delimiters, false);
+            static_cast<OXTField *>(p_object) -> settextindex(p_part, p_mark . added, p_mark . added, *t_forced_delimiters, false);
         }
     }
     

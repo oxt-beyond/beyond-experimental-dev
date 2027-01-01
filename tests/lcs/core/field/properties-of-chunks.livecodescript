@@ -206,20 +206,29 @@ on TestEffectiveBackgroundsThatDiffer
    TestAssertIs "effective", tAll, replaceText(format("%50s", empty), space, "mixed")
 end TestEffectiveBackgroundsThatDiffer
 
--- (A line that is not there is added, but it has no last item, nor any other part that is counted
--- from the end. Its place was before the start of the text, and the engine ended)
+-- (A line and an item that are not there are added. What is counted from the end of them is not there
+-- then, and is at the start of the text, as in "put x into item -1 of line 9")
 on TestPartsOfWhatIsNotThere
-   local tPart, tText
+   local tPart, tText, tMore, tProperty
    __Make
    put the text of field "field" into tText
-   repeat for each item tPart in "item -1 of line 9,item 2 to -1 of line 9,sentence -1 of line 9,trueword -1 of item 3 of line 1,trueword 1 to -1 of line 9,token -1 of line 9,codepoint -1 of item 9,codeunit -2 to -1 of line 9,paragraph -1 of line 9"
-      do "set the textStyle of" && tPart && "of field" && quote & "field" & quote && "to" && quote & "bold" & quote
-      do "set the metadata of" && tPart && "of field" && quote & "field" & quote && "to" && quote & "data" & quote
-      TestAssertIs tPart && "has nothing that changes", the text of field "field", tText
+   repeat for each item tPart in "item -1 of line 9,item 2 to -1 of line 9,sentence -1 of line 9,trueword -1 of item 3 of line 1,trueword 1 to -1 of line 9,token -1 of line 9,codepoint -1 of item 9,codeunit -2 to -1 of line 9,paragraph -1 of line 9,trueword -1 of item 2 of line 5"
+      put tText into tMore
+      if tPart contains "line 9" then put "//////" after tMore
+      if tPart contains "item 3 of line 1" then put ",," after line 1 of tMore
+      if tPart contains "item 9" then put ",,,,,,,," after tMore
+      if tPart contains "item 2 of line 5" then put "//," after tMore
+      replace "/" with return in tMore
+      repeat for each item tProperty in "textStyle,metadata"
+         set the text of field "field" to tText
+         do "set the" && tProperty && "of" && tPart && "of field" && quote & "field" & quote && "to" && quote & "bold" & quote
+         TestAssertIs tProperty && "of" && tPart & ": what is added", the text of field "field", tMore
+         TestAssert tProperty && "of" && tPart & ": nothing else changes", \
+               "bold" is not in the htmlText of field "field" and "<b>" is not in the htmlText of field "field"
+      end repeat
    end repeat
-   TestAssertIs "nor do the styles", the htmlText of field "field", "<p>one two three</p>" & return & "<p>four five six</p>" & return & "<p>seven</p>"
    put "x" after field "field"
-   TestAssertIs "the field goes on", the text of field "field", tText & "x"
+   TestAssertIs "the field goes on", the text of field "field", tMore & "x"
 end TestPartsOfWhatIsNotThere
 
 -- (The emoji is one byte and two code units, so that the bytes end before the place where the line
@@ -230,8 +239,12 @@ on TestBytesOfALineThatIsNotThere
    put "a" & numToCodepoint(128512) & "b" & return & "end" into tText
    set the text of field "field" to tText
    set the textStyle of byte -1 of line 9 of field "field" to "bold"
-   TestAssertIs "the text is as it was", line 1 to 2 of field "field", tText
+   TestAssertIs "the lines are added", the text of field "field", tText & format("\n\n\n\n\n\n\n")
    TestAssertIs "nothing of it is bold", the textStyle of line 1 to 2 of field "field", empty
    put "x" after line 2 of field "field"
    TestAssertIs "the field goes on", line 1 to 2 of field "field", tText & "x"
+
+   set the text of field "field" to tText
+   set the textStyle of byte 1 of item 3 of line 1 of field "field" to "bold"
+   TestAssertIs "the items are added where they belong", the text of field "field", replaceText(tText, return, ",," & return)
 end TestBytesOfALineThatIsNotThere
