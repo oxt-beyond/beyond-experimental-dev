@@ -77,8 +77,8 @@ if 'rest' in part:
     show('the last folder', 'answer file "Which?"', DOWN, R)
 if 'colour' in part:
     FRONT = 'on run argv\ntell application "System Events" to set frontmost of (first application process whose unix id is (item 1 of argv as integer)) to true\nend run'
-    for front in (False, True):
-        for what, keys in (('Return by System Events', (('key code 36',),)), ('Return', (R,)), ('Enter', (76,)), ('Return twice', (R, R)), ('Escape', (E,)), ('a Tab and Return', (TAB, R))):
+    for front in ((True,) if 'front' in part else (False, True)):
+        for what, keys in (('Return by System Events', (('key code 36',),)), ('Return', (R,)), ('Enter', (76,)), ('Return twice', (R, R)), ('Escape', (E,)), ('a Tab and Return', (TAB, R)), ('two Tabs and Return', (TAB, TAB, R)), ('a letter and Return', ('a', R)), ('Down and Return', (DOWN, R)), ('Space and Return', (49, R))):
             if front:
                 test.do('say 1')
                 print('   to the front:', test.desk.script(FRONT, test.engine.proc.pid), flush=True)

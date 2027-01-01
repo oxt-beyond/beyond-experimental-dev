@@ -40,6 +40,22 @@ static NSString *State(void)
 - (void)spy_keyDown: (NSEvent *)e { say([NSString stringWithFormat: @"%@ keyDown", Who(self)]); depth++; [self spy_keyDown: e]; depth--; }
 - (void)spy_insertNewline: (id)s { say([NSString stringWithFormat: @"%@ insertNewline", Who(self)]); depth++; [self spy_insertNewline: s]; depth--; }
 @end
+// (FIX=1: the view with the two buttons takes the keys of a colour panel, as the engine could have it)
+@interface SpyFront: NSView
+@end
+@implementation SpyFront
+- (BOOL)acceptsFirstResponder { return YES; }
+@end
+@implementation NSWindow (SpyFix)
+- (void)spy_makeKeyAndOrderFront: (id)s
+{
+	if ([self isKindOfClass: [NSColorPanel class]]) { say([NSString stringWithFormat: @"opens, loop by itself %d, first responder %@, at first %@, content %@", [self autorecalculatesKeyViewLoop], Who([self firstResponder]), Who([self initialFirstResponder]), [[self contentView] className]]);
+		object_setClass([self contentView], [SpyFront class]); [self setInitialFirstResponder: [self contentView]]; }
+	[self spy_makeKeyAndOrderFront: s];
+	if ([self isKindOfClass: [NSColorPanel class]]) { say([NSString stringWithFormat: @"is open, first responder %@", Who([self firstResponder])]);
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ say([NSString stringWithFormat: @"a second later first responder %@", Who([self firstResponder])]); }); }
+}
+@end
 __attribute__((constructor)) static void start(void)
 {
 	const char *name = getenv("SPY"); if (name == NULL) return; out = fopen(name, "a"); say([NSString stringWithFormat: @"in %@", [[NSProcessInfo processInfo] processName]]);
@@ -48,5 +64,6 @@ __attribute__((constructor)) static void start(void)
 		SWAP([NSWindow class], performKeyEquivalent:, spy_performKeyEquivalent:); SWAP([NSWindow class], keyDown:, spy_keyDown:);
 		SWAP([NSButtonCell class], performClick:, spy_performClick:); SWAP([NSButton class], performClick:, spy_performClick:); SWAP([NSButton class], performKeyEquivalent:, spy_performKeyEquivalent:);
 		SWAP([NSTextField class], textDidEndEditing:, spy_textDidEndEditing:); SWAP([NSTextView class], keyDown:, spy_keyDown:); SWAP([NSTextView class], insertNewline:, spy_insertNewline:);
+		if (getenv("FIX") != NULL) SWAP([NSWindow class], makeKeyAndOrderFront:, spy_makeKeyAndOrderFront:);
 	}
 }
