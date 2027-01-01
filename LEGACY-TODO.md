@@ -371,13 +371,13 @@ Work left for later. 402 notes, by part of the repository:
 - [engine/src/module-engine.cpp:235](engine/src/module-engine.cpp#L235) `TODO[C++11] This should be "static" but MSVC2010 doesn't support`
 - [engine/src/object.cpp:603](engine/src/object.cpp#L603) `TODO: filter out the C1 control codes too`
 - [engine/src/object.cpp:938](engine/src/object.cpp#L938) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/object.h:1555](engine/src/object.h#L1555) `TODO[C++11] uint32_t m_part_id = 0;`
-- [engine/src/object.h:1558](engine/src/object.h#L1558) `TODO[2017-04-27] These constructors should be constexpr`
-- [engine/src/object.h:1559](engine/src/object.h#L1559) `TODO[C++11] constexpr OXTObjectPartHandle() = default;`
-- [engine/src/object.h:1564](engine/src/object.h#L1564) `TODO[C++11] OXTObjectPartHandle(const OXTObjectPartHandle&) = default;`
-- [engine/src/object.h:1567](engine/src/object.h#L1567) `TODO[C++11] OXTObjectPartHandle(OXTObjectPartHandle&& other) = deafult;`
-- [engine/src/object.h:1580](engine/src/object.h#L1580) `TODO[C++11] OXTObjectPartHandle& operator=(const OXTObjectPartHandle&) = default;`
-- [engine/src/object.h:1587](engine/src/object.h#L1587) `TODO[C++11] OXTObjectPartHandle& operator=(OXTObjectPartHandle&&) = default;`
+- [engine/src/object.h:1560](engine/src/object.h#L1560) `TODO[C++11] uint32_t m_part_id = 0;`
+- [engine/src/object.h:1563](engine/src/object.h#L1563) `TODO[2017-04-27] These constructors should be constexpr`
+- [engine/src/object.h:1564](engine/src/object.h#L1564) `TODO[C++11] constexpr OXTObjectPartHandle() = default;`
+- [engine/src/object.h:1569](engine/src/object.h#L1569) `TODO[C++11] OXTObjectPartHandle(const OXTObjectPartHandle&) = default;`
+- [engine/src/object.h:1572](engine/src/object.h#L1572) `TODO[C++11] OXTObjectPartHandle(OXTObjectPartHandle&& other) = deafult;`
+- [engine/src/object.h:1585](engine/src/object.h#L1585) `TODO[C++11] OXTObjectPartHandle& operator=(const OXTObjectPartHandle&) = default;`
+- [engine/src/object.h:1592](engine/src/object.h#L1592) `TODO[C++11] OXTObjectPartHandle& operator=(OXTObjectPartHandle&&) = default;`
 - [engine/src/oxtio.cpp:288](engine/src/oxtio.cpp#L288) `TODO[2017-02-06] Refactor so that this doesn't allocate any`
 - [engine/src/paragraf.cpp:1112](engine/src/paragraf.cpp#L1112) `TODO: truncation if the paragraph would be too long`
 - [engine/src/paragraf.cpp:1358](engine/src/paragraf.cpp#L1358) `TODO: is this necessary with the ICU break iterator?`
