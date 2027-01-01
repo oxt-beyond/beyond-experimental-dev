@@ -247,8 +247,7 @@ uint2 OXTScreenDC::querymods()
 void OXTScreenDC::IME_OnCommit(GtkIMContext*, gchar *p_utf8_string)
 {
     // OXT-Beyond: an input method can answer when the field no longer has the focus
-    OXTField *t_field = OXTField::getactive();
-    if (t_field == nil || m_im_is_left)
+    if ((OXTField::getactive() == nil && m_im_reset == nullptr) || m_im_is_left)
         return;
     
     OXTAutoStringRef t_text;
@@ -473,6 +472,11 @@ bool OXTScreenDC::IME_FilterKey(GdkEventKey& p_event, bool p_given_back)
 {
     if (m_im_context == nil)
         return false;
+    
+    // (The field that has it begin anew, which waits for this, need not be the active one then)
+    if (m_im_reset != nullptr)
+        return gtk_im_context_filter_keypress(m_im_context, &p_event) || p_event.hardware_keycode == 0;
+    
     OXTField *t_field = IME_GetField();
     if (t_field == nil)
     {
@@ -574,22 +578,37 @@ void OXTScreenDC::clearIME(Window w)
         return;
     
     // OXT-Beyond: (A field does that while something is composed, before it takes what it shows of
-    // it for its own. What the input method says at once is for that field. One of X11 gives the
-    // text later than it says that it composes nothing any more, so that waits for its turn)
+    // it for its own. What the input method says to this is for that field)
     OXTLinuxInputReset t_reset;
     {
-        OXTLinuxInputMethodIsAsked t_asked(m_im_is_asked, m_im_has_said, !m_im_is_of_x11);
+        OXTLinuxInputMethodIsAsked t_asked(m_im_is_asked, m_im_has_said);
         m_im_reset = &t_reset;
         gtk_im_context_reset(m_im_context);
+        
+        // One of X11 gives the text a little later than it says that it composes nothing any more.
+        // That has to come while the field has the keyboard: when that goes, libX11 1.8.13 and later
+        // forget what was given back, and each text that was typed after it came one too late
+        double t_until = OXTLinuxSteadySeconds() + kOXTLinuxInputMethodAnswers;
+        while (m_im_is_of_x11 && *t_reset.text == nil && OXTLinuxSteadySeconds() < t_until)
+        {
+            usleep(500);
+            EnqueueGdkEvents();
+        }
         m_im_reset = nullptr;
     }
+    
+    // (When such a one has no text to give, the field keeps what it shows)
+    if (m_im_is_of_x11 && *t_reset.text == nil)
+        return;
     
     OXTField *t_field = OXTField::getactive();
     if (*t_reset.text != nil)
     {
         // (When it is what is shown, that stays where it is. It does not go to the place that
         // was clicked)
-        if (t_field != nil && IME_Shows(*t_reset.text))
+        if (t_field == nil)
+            EnqueueInputText(*t_reset.text, false, 0);
+        else if (IME_Shows(*t_reset.text))
             t_field->stopcomposition(False, False);
         else
             IME_Insert(*t_reset.text);

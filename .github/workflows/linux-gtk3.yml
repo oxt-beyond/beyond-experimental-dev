@@ -1617,6 +1617,15 @@ jobs:
           python3 tools/ci/input_method_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/input-method-check.log"
 
+      - name: Input method check with Ubuntu 26.04's libX11
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          mkdir "$RUNNER_TEMP/x11-26.04"
+          cp -P "$RUNNER_TEMP/pango-26.04"/libX11.so* "$RUNNER_TEMP/x11-26.04"
+          LD_LIBRARY_PATH="$RUNNER_TEMP/x11-26.04" python3 tools/ci/input_method_check.py --only "over the display" \
+            --engine "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --log "$RUNNER_TEMP/logs/input-method-check-x11-26.04.log"
+
       - name: IDE screenshots, light
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}
         timeout-minutes: 25

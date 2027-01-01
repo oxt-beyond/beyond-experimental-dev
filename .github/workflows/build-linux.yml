@@ -4046,6 +4046,20 @@ jobs:
           python3 tools/ci/input_method_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/input-method-check.log"
 
+      # Those that go by way of the display once more, with Ubuntu 26.04's
+      # libX11 (1.8.13, which the font file check has fetched). It forgets what
+      # an input method has given back when a field loses the keyboard, and the
+      # runner's 1.8.7 does not: after a click in the middle of a Hindi word
+      # each text came one too late
+      - name: Input method check with Ubuntu 26.04's libX11
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 5
+        run: |
+          mkdir "$RUNNER_TEMP/x11-26.04"
+          cp -P "$RUNNER_TEMP/pango-26.04"/libX11.so* "$RUNNER_TEMP/x11-26.04"
+          LD_LIBRARY_PATH="$RUNNER_TEMP/x11-26.04" python3 tools/ci/input_method_check.py --only "over the display" \
+            --engine "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --log "$RUNNER_TEMP/logs/input-method-check-x11-26.04.log"
+
       # Learn Box2D's lessons, run by the package's engine with the
       # package's Box2Dxt: every lesson runs, every button works, and the
       # behaviour checks in tools/examples/test-learn-box2d.livecodescript
