@@ -89,6 +89,51 @@ function PlaceOnTheScreen pLoc
    return replaceText(globalLoc(pLoc), comma, space)
 end PlaceOnTheScreen
 
+-- What the window of the defaultStack shows that is not what it shows when all of it is drawn again: empty, or how many pixels
+-- there are and where. (Set the blinkRate to 60000 before: the caret of a field is not to blink in between)
+function WhatIsNotDrawn
+   local tShown, tColor, tAnew, tWidth, tPixel, tNumber, tX, tY, tLeft, tTop, tRight, tBottom
+   put PictureOnTheScreen() into tShown
+   put the backgroundColor of this card into tColor
+   lock screen
+   set the backgroundColor of this card to "1,2,3"
+   set the backgroundColor of this card to tColor
+   unlock screen
+   put PictureOnTheScreen() into tAnew
+   if tShown is tAnew then
+      return empty
+   end if
+   put the width of this stack into tWidth
+   put 0 into tNumber
+   repeat with tPixel = 0 to length(tAnew) div 4 - 1
+      if byte tPixel * 4 + 1 to tPixel * 4 + 4 of tShown is byte tPixel * 4 + 1 to tPixel * 4 + 4 of tAnew then
+         next repeat
+      end if
+      add 1 to tNumber
+      put tPixel mod tWidth into tX
+      put tPixel div tWidth into tY
+      if tNumber is 1 then
+         put tX into tLeft
+         put tX into tRight
+         put tY into tTop
+      end if
+      put min(tLeft, tX) into tLeft
+      put max(tRight, tX) into tRight
+      put tY into tBottom
+   end repeat
+   return tNumber && "pixels from" && tLeft & comma & tTop && "to" && tRight & comma & tBottom
+end WhatIsNotDrawn
+
+private function PictureOnTheScreen
+   local tPicture, tImage
+   wait 0 milliseconds with messages
+   import snapshot from rect (globalLoc("0,0"), globalLoc(the width of this stack & comma & the height of this stack))
+   put it into tImage
+   put the imageData of tImage into tPicture
+   delete tImage
+   return tPicture
+end PictureOnTheScreen
+
 -- What the objects have said, as a list with a comma between them, and empty from now on
 function WhatWasSaid
    local tLog

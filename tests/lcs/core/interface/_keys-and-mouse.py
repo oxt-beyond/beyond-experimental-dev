@@ -48,7 +48,8 @@ each line with "done", and what was asked for (or "failed" and why):
     minimize WINDOW  and wants it away
     place WINDOW X Y WIDTH HEIGHT
                      the window is moved, or gets another size, as by its frame
-    owner WINDOW     the answer is the window that it belongs to, 0 for none
+    owner WINDOW     the answer is the window that it belongs to, 0 for none (new: of the one that the keys are for
+                     since "focus new")
     view COLOR       makes a window in this colour (a number, as 0xff0000), not on the screen yet: the
                      answer is its number
     no view WINDOW   takes that one away
@@ -421,7 +422,8 @@ class Server:
             self.send(struct.pack('<BxHIHxxiiII', 12, 7, int(rest[0]), 15, *map(int, rest[1:5])))
             self.sync()
         elif what == 'owner':
-            self.said = str((self.numbers(int(rest[0]), b'WM_TRANSIENT_FOR') or (0,))[0])
+            window = self.new if rest[0] == 'new' else int(rest[0])
+            self.said = str((self.numbers(window, b'WM_TRANSIENT_FOR') or (0,))[0])
         elif what == 'view':
             self.views += 1
             self.said = str(self.window + 1000 + self.views)
@@ -462,8 +464,9 @@ class Manager(Server):
     """A small window manager. A new window gets the keyboard, and one that the user or its program
     wants is put in front, with those that belong to it, or minimized with them. A palette gets no
     keyboard, and is in front of all that are none, but for the ones made with wlroots, which
-    know no palettes. The one of GNOME lets another program make the frames of the windows: the
-    window gets a property when it is to have one, and the frame goes with that"""
+    know no palettes: one that a program asks for there gets it. The one of GNOME lets another
+    program make the frames of the windows: the window gets a property when it is to have one, and
+    the frame goes with that"""
 
     def __init__(self, name):
         super().__init__()
@@ -509,9 +512,16 @@ class Manager(Server):
                     head = self.read(32)
                     if head[0] > 1:
                         self.events.append(head)
-                self.see(self.events.pop(0))
-                for name in (b'_NET_CLIENT_LIST', b'_NET_CLIENT_LIST_STACKING'):
-                    self.put_numbers(self.root, name, b'WINDOW', *self.shown)
+                # (all that was asked for is done before anybody hears of it. A program that asks for its palette
+                # and then for itself again would else find the keyboard in the palette, or not, as it happens)
+                if not self.knows_palettes:
+                    self.send(struct.pack('<BxH', 36, 1))
+                while self.events:
+                    self.see(self.events.pop(0))
+                    for name in (b'_NET_CLIENT_LIST', b'_NET_CLIENT_LIST_STACKING'):
+                        self.put_numbers(self.root, name, b'WINDOW', *self.shown)
+                if not self.knows_palettes:
+                    self.send(struct.pack('<BxH', 37, 1))
         except OSError:  # (the screen is gone)
             pass
 
@@ -553,6 +563,8 @@ class Manager(Server):
                 self.put_numbers(window, b'_NET_FRAME_EXTENTS', b'CARDINAL', 0, 0, 0, 0)
             elif name == self.atom(b'_NET_ACTIVE_WINDOW'):
                 self.show(window)
+                if not self.knows_palettes:
+                    self.focus(window)
             elif name == self.atom(b'WM_CHANGE_STATE') and data == 3:
                 for one in [window] + self.belonging(window):
                     self.shown = [w for w in self.shown if w != one]

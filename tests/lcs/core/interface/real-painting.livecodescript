@@ -428,7 +428,12 @@ on TestMagnifier
    UseMouse OverDot("5,5") & "; down 1;" && OverDot("5,10") & ";" && OverDot("5,24") & "; wait 20; up 1; wait 20"
    TestAssertIs "painted in the large one", NumberPainted("picture"), "20"
    -- the frame round the dots that are shown is dragged by its edge
-   UseMouse Over("121,121") & "; down 1;" && Over("125,125") & ";" && Over("112,112") & "; wait 20; up 1; wait 50"
+   UseMouse Over("121,121") & "; down 1; wait 20"
+   TestAssertIs "the screen shows it all after the press on that edge", WhatIsNotDrawn(), empty
+   UseMouse Over("125,125") & "; wait 20;" && Over("112,112") & "; wait 20"
+   TestAssertIs "and while it is dragged", WhatIsNotDrawn(), empty
+   UseMouse "up 1; wait 50"
+   TestAssertIs "and then", WhatIsNotDrawn(), empty
    put NumberPainted("picture") into tBefore
    TestAssertIs "nothing is painted by that", tBefore && PaintedRect("picture"), "20 29,29,30,49"
    UseMouse OverDot("5,5") & "; down 1;" && OverDot("9,5") & "; wait 20; up 1; wait 20"

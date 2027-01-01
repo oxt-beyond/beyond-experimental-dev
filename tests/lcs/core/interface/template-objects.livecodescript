@@ -148,6 +148,36 @@ private function __HasPixels pTemplate, pWidth
    return pTemplate is not "Group" or pWidth is not 2 or the platform is not "MacOS"
 end __HasPixels
 
+-- For its picture, too, a template is on the card of the defaultStack for a moment.
+-- The engine crashed when that stack was closed (the released version, too)
+on TestTheirPicturesWhenTheStackIsClosed
+   local tTemplate, tOpen, tClosed, tHit, tState
+   set the defaultStack to "TemplateObjectsTest"
+   repeat for each item tState in "open,closed"
+      if tState is "closed" then close stack "TemplateObjectsTest"
+      set the defaultStack to "TemplateObjectsTest"
+      TestAssertIs "the stack is" && tState, "TemplateObjectsTest" is among the lines of the openStacks, tState is "open"
+      repeat for each item tTemplate in "Button,Field,Group,Graphic,Scrollbar,Image,EPS"
+         do "set the rect of the template" & tTemplate && "to 20,20,80,80"
+         do "export snapshot from the template" & tTemplate && "to tHit as PNG"
+         if tState is "open" then
+            put tHit into tOpen[tTemplate]
+         else
+            put tHit into tClosed[tTemplate]
+         end if
+         TestAssert tTemplate && "has a picture when the stack is" && tState, tHit is not empty
+         do "put the owner of the template" & tTemplate && "into tHit"
+         TestAssertIs tTemplate && "is on no card after that", tHit, empty
+      end repeat
+   end repeat
+   repeat for each item tTemplate in "Button,Field,Group,Graphic,Scrollbar,Image,EPS"
+      TestAssert tTemplate && "has the same picture in both", tOpen[tTemplate] is tClosed[tTemplate]
+   end repeat
+   TestAssert "the stack is still closed", "TemplateObjectsTest" is not among the lines of the openStacks
+   import snapshot from rect "20,20,40,40" of the templateGroup
+   TestAssertIs "a picture is put into the closed stack", the number of images of stack "TemplateObjectsTest", 1
+end TestTheirPicturesWhenTheStackIsClosed
+
 on TestMenusAreCopiesOfTheTemplateButton
    set the defaultStack to "TemplateObjectsTest"
    __Mark "Button", "a menu"

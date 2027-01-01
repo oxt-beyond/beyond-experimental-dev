@@ -233,6 +233,8 @@ OXTCard *OXTStack::getchild(Chunk_term etype, OXTStringRef p_expression, Chunk_t
 		cptr = savecards;
 	else
 		cptr = cards;
+	// OXT-Beyond: (a card that was not there was looked for again and again)
+	OXTCard *t_first = cptr;
 
 	OXTCard *found = NULL;
 	if (etype == CT_EXPRESSION && OXTStringIsEqualToCString(p_expression, "window", kOXTCompareCaseless))
@@ -347,7 +349,7 @@ OXTCard *OXTStack::getchild(Chunk_term etype, OXTStringRef p_expression, Chunk_t
 					break;
 				cptr = cptr->next();
 			}
-			while (cptr != cards);
+			while (cptr != t_first);
 		}
 		return found;
 	default:
@@ -359,7 +361,7 @@ OXTCard *OXTStack::getchild(Chunk_term etype, OXTStringRef p_expression, Chunk_t
 			return cptr;
 		cptr = cptr->next();
 	}
-	while (cptr != cards);
+	while (cptr != t_first);
 	return NULL;
 }
 
