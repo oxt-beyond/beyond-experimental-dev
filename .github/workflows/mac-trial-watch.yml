@@ -142,18 +142,8 @@ jobs:
             case "$n" in Standalone-Community|LiveCode-Community) ;; *) continue;; esac
             # (an app of its own, next to the first one: the system wants the program's name to be the one that the app says)
             cp -R "$app" "_build/mac/Release/$n-watched.app"; c="$PWD/_build/mac/Release/$n-watched.app/Contents/MacOS/$n"
-            { echo '#!/bin/bash'
-              echo "W='$W'; n='$n'; c='$c'"
-              if [ '${{ matrix.part }}' = objects ]; then
-                echo "export NSZombieEnabled=YES MallocScribble=1 MallocPreScribble=1 OBJC_DEBUG_MISSING_POOLS=YES DYLD_INSERT_LIBRARIES='$M'"
-                echo 'exec "$c" "$@" 2>> "$W/$n.$$.txt"'
-              else
-                echo 'export DYLD_FALLBACK_FRAMEWORK_PATH=/System/Library/Frameworks'
-                echo 'export TSAN_OPTIONS="halt_on_error=0:exitcode=0:second_deadlock_stack=1:history_size=4:log_path=$W/tsan"'
-                echo 'exec "$c" "$@"'
-              fi
-            } > "$d/$n"
-            chmod +x "$d/$n"; cat "$d/$n"
+            rm "$d/$n"
+            clang -O1 -Wall probe/watched.c -o "$d/$n" ${{ matrix.part == 'threads' && '-DTHREADS' || '' }} "-DENGINE=\"$c\"" "-DFOLDER=\"$W\"" "-DNAME=\"$n\"" "-DWATCHER=\"$M\""
           done
           "$E" -ui probe/hello.livecodescript | head -5; ls "$W"; cat "$W"/* | head -40
       - name: Open and save panels
