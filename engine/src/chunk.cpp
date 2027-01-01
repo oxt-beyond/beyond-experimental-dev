@@ -1347,7 +1347,8 @@ void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObjectPtr &r_object, Bool
         return;
     else if (url != nil)
     {
-        if (stack -> etype == CT_EXPRESSION)
+        // The data of a stack file, in which a stack is found by its name
+        if (stack != nil && stack -> etype == CT_EXPRESSION)
         {
             OXTAutoStringRef t_data;
             if (url -> startpos == nil || !ctxt . EvalExprAsStringRef(url -> startpos, EE_CHUNK_BADSTACKEXP, &t_data))
@@ -1355,9 +1356,16 @@ void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObjectPtr &r_object, Bool
 
             OXTInterfaceEvalBinaryStackAsObject(ctxt, *t_data, t_object);
         }
+        else
+            ctxt . LegacyThrow(EE_CHUNK_NOSTACK);
     }
     else
         OXTInterfaceEvalDefaultStackAsObject(ctxt, t_object);
+
+    // OXT-Beyond: (without a stack the error is there by now, and nothing is looked for.
+    // "card 1 of url x" ended the engine)
+    if (t_object . object == nil)
+        return;
 
     if (stack != nil && !getobj_stack(ctxt, t_object))
         return;

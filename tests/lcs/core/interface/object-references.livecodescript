@@ -342,6 +342,59 @@ on TestObjectsInATextOrAVariable
          "('this stack'): stack 'References'"
 end TestObjectsInATextOrAVariable
 
+-- A stack can be looked for in the data of a stack file, which comes after "url". (The address of
+-- one is no such data.) Only a stack that is named there is found. Every other object of a "url",
+-- as in "card 1 of url tData", ended the engine
+on TestAStackInTheDataOfAFile
+   local tFile, tData, tLine, tReference, tError, tThere, tWhat
+   put the temporary folder & "/references-" & the milliseconds & ".oxtstack" into tFile
+   lock messages
+   create invisible stack "RefFile"
+   set the defaultStack to "RefFile"
+   create card "Second"
+   create field "Here"
+   put "words" into field "Here"
+   save stack "RefFile" as tFile
+   delete stack "RefFile"
+   unlock messages
+   set the defaultStack to "References"
+   put url ("binfile:" & tFile) into tData
+   repeat for each line tLine in "stack 'RefFile' of url tData: RefFile, true" & return & \
+         "card 2 of stack 'RefFile' of url tData: Second, true" & return & \
+         "field 1 of card 2 of stack 'RefFile' of url tData: Here, true" & return & \
+         "card 3 of stack 'RefFile' of url tData: error 88, false" & return & \
+         "stack 'Other' of url tData: error 91, false" & return & \
+         "stack id 0 of url tData: error 91, false" & return & \
+         "this stack of url tData: error 91, false" & return & \
+         "first stack of url tData: error 91, false" & return & \
+         "card 1 of url tData: error 91, false" & return & \
+         "card 1 of this stack of url tData: error 91, false" & return & \
+         "background 1 of url tData: error 91, false" & return & \
+         "button 1 of url tData: error 91, false" & return & \
+         "button 1 of card 1 of url tData: error 91, false" & return & \
+         "stack 'RefFile' of url ('binfile:' & tFile): error 91, false" & return & \
+         "card 1 of stack 'RefFile' of url ('binfile:' & tFile): error 91, false" & return & \
+         "card 1 of url ('binfile:' & tFile): error 91, false" & return & \
+         "card 1 of url (1/0): error 91, false"
+      put char 1 to offset(": ", tLine) - 1 of tLine into tReference
+      replace "'" with quote in tReference
+      put empty into tWhat
+      put empty into tThere
+      try
+         do "put the short name of" && tReference && "into tWhat"
+      catch tError
+         put "error" && item 1 of line 1 of tError into tWhat
+      end try
+      try
+         do "put there is a" && tReference && "into tThere"
+      catch tError
+         put "error" && item 1 of line 1 of tError into tThere
+      end try
+      TestAssertIs tReference & ", and whether it is there", tWhat & "," && tThere, char offset(": ", tLine) + 2 to -1 of tLine
+   end repeat
+   delete file tFile
+end TestAStackInTheDataOfAFile
+
 on TestObjectsWithAWordOfTheirOwn
    _AssertFinds "the templateButton: the templateButton" & return & \
          "the templateGroup: the templateGroup" & return & \
