@@ -457,6 +457,7 @@ lcs: core/field/right-to-left-places: TestRectIsWhereItIsDrawn  # in text from r
 lcs: core/field/right-to-left-places: TestRectOfAListLine  # in text from right to left, the formattedRect of 9.6.3 has no width; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/right-to-left-places: TestRectOfAPicture  # in text from right to left, the formattedRect of 9.6.3 has no width, and that of a picture is as far off as it is wide; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/right-to-left-places: TestRectOfEachLetter  # in text from right to left, the formattedRect of 9.6.3 has no width; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/rtf-texts: TestRtfOfSkippedListItems  # 9.6.3 writes what was in memory as the font, the size and the colors of a line whose listStyle is "skip", when no line has another one; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/rtf-texts: TestRtfTexts  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)

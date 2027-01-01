@@ -587,12 +587,15 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "}\n");
 		}
 		
+		// Fetch the char rtf styles that are inherited (for listtext labels).
+		// OXT-Beyond: also when the list table is empty, as it is for lines
+		// whose only list style is "skip", which have such a label too: it
+		// had a font, a size and colours that were never set
+		export_rtf_fetch_char_style(ctxt, ctxt . parent_style, p_event_data . character_style);
+
 		// Output the list table.
 		if (ctxt . lists . count() > 0)
 		{
-			// Fetch the char rtf styles that are inherited (for listtext labels).
-			export_rtf_fetch_char_style(ctxt, ctxt . parent_style, p_event_data . character_style);
-			
 			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "{\\*\\listtable");
 			for(uint32_t i = 0; i < ctxt . lists . count(); i++)
 			{
