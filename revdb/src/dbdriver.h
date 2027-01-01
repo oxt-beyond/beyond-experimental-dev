@@ -161,6 +161,10 @@ class DBList
 //  DBConnection abstract interface
 //
 
+// For getErrorMessage, when the last error is only looked at: the next one who asks
+// gets it too (for a driver that doesn't know it, it is True)
+enum { kDBErrorStaysUnread = 2 };
+
 class DBConnection: public DBObject
 {
 public:

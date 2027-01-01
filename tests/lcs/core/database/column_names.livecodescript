@@ -40,6 +40,22 @@ on TestLongColumnNames
    revCloseDatabase tID
 end TestLongColumnNames
 
+on TestErrorOfColumnNames
+   -- revDatabaseColumnNames has an error of its own for a table that is not there,
+   -- and SQLite's waits for revQueryResult, which gives it once
+   local tID, tCursor
+   TestSkipIfNot "database", "sqlite"
+   TestLoadExternal "revdb"
+   put revOpenDatabase("sqlite", ":memory:") into tID
+   revExecuteSQL tID, "CREATE TABLE names (a TEXT)"
+   put revQueryDatabase(tID, "SELECT * FROM names") into tCursor
+   TestAssert "the columns of a table that is not there", \
+         revDatabaseColumnNames(tID, "nosuch") is "revdberr,invalid table name"
+   TestAssert "SQLite's error", revQueryResult(tCursor) contains "no such table: nosuch"
+   TestAssert "is given once", revQueryResult(tCursor) is empty
+   revCloseDatabase tID
+end TestErrorOfColumnNames
+
 private function _Repeated pText, pTimes
    local tText
    repeat pTimes

@@ -303,7 +303,8 @@ char *DBConnection_SQLITE::getErrorMessage(Bool p_last)
     {
         if (m_error != 0)
         {
-            mIsError = false;
+            if (p_last != kDBErrorStaysUnread)
+                mIsError = false;
             return m_error;
         }
     }
