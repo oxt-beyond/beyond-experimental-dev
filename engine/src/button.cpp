@@ -700,7 +700,7 @@ Boolean OXTButton::kdown(OXTStringRef p_string, KeySym key)
 			// OXT-Beyond: the list of an option menu that the mouse opened has no keys yet, and the first
 			//   one only gave it these. Where a line of it is hilited, the key goes on from that one.
 			OXTAutoArray<uint32_t> t_lines;
-			if (menumode == WM_OPTION && OXTNameIsEmpty(menuname)
+			if (menumode == WM_OPTION && OXTNameIsEmpty(*menuname)
 			        && menu->getcontrols() != NULL && menu->getcontrols()->gettype() == CT_FIELD)
 				static_cast<OXTField *>(menu->getcontrols())->hilitedlines(t_lines);
 			Boolean t_takes_keys = key == XK_Down ? menu->kfocusnext(False) : menu->kfocusprev(False);
