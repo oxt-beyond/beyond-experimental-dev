@@ -1153,6 +1153,9 @@ IO_stat OXTDispatch::dosavestack(OXTStack *sptr, const OXTStringRef p_fname, uin
 	{
 		if (OXTScriptResultIsClear())
 			OXTScriptResultSet(errstring);
+		// (The disk has room, if it was memory that there was none of)
+		if (OXTNoMemoryIsWhy())
+			OXTNoMemoryTellScript();
 		cleanup(stream, *t_path, t_restore);
 		return IO_ERROR;
 	}
