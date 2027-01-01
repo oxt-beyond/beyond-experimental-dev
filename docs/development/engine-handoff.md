@@ -39,7 +39,7 @@ numbers are those of 1 January 2027.
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
 | Functions longer than 400 lines | None (there were 18, the longest 878) | Done, `test_function_lengths.py` holds it |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
-| Lines that the tests run | 78.7% (1 January 2027; 73% on 28 December) | 85% |
+| Lines that the tests run | 87% (there were 73% on 28 December) | Done: 85% was the goal |
 
 To count some of them again:
 
@@ -198,10 +198,17 @@ each thing that they did, and what the engine does stayed the same.
 
 ### Beside the stages: tests for 85% of the lines
 
-Tests only, in new files of `tests/lcs` and `engine/test`, so that they get in the way of no
-other part. The number is that of the script tests and the IDE's tests together, counted as
-["What the tests run"](../../BUILDING.md#what-the-tests-run) says. With the C++ tests counted too it is
-81.7%. The databases and the windows of a web page get their tests with the stages.
+Done: the script tests and the IDE's tests run 87% of the engine's lines, counted as
+["What the tests run"](../../BUILDING.md#what-the-tests-run) says, and 90% with the C++ tests.
+They are in new files of `tests/lcs` and `engine/test` only.
+
+What a script does with `click`, `drag` and `type` does not come from the system. A test that
+needs the system's own keys and mouse, a window manager, a panel or another screen uses
+`tests/lcs/core/interface/_keys-and-mouse`, and `_other-program` beside it is a second program
+for the clipboard and for drags. Both need Linux, an X server and Python. What comes from
+another program takes its time: such a test waits for what it expects (`WhatHappens`), never
+for a set time. `engine/test/test_phone_commands.cpp` runs the phones' commands on a computer,
+with a stand-in for each function of a phone. Who changes one of those changes its stand-in.
 
 ### Beside the stages: old faults that the tests found
 
