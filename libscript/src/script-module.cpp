@@ -1555,11 +1555,11 @@ static int s_current_indent = 0;
 static void __write(OXTStreamRef stream, int p_indent, bool p_newline, const char *p_format, va_list p_args)
 {
     OXTAutoStringRef t_formatted_string;
-    OXTStringFormatV(&t_formatted_string, p_format, p_args);
+    OXTMust(OXTStringFormatV(&t_formatted_string, p_format, p_args));
     OXTAutoStringRef t_string;
-    OXTStringFormat(&t_string, "%.*s%@%s", p_indent * 2, "          ", *t_formatted_string, p_newline ? "\n" : "");
+    OXTMust(OXTStringFormat(&t_string, "%.*s%@%s", p_indent * 2, "          ", *t_formatted_string, p_newline ? "\n" : ""));
     OXTAutoStringRefAsUTF8String t_utf8_string;
-    t_utf8_string . Lock(*t_string);
+    OXTMust(t_utf8_string . Lock(*t_string));
     OXTStreamWrite(stream, *t_utf8_string, t_utf8_string . Size());
 }
 

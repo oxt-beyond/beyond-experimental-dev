@@ -217,12 +217,12 @@ static OXTNameRef to_mcnameref(NameRef p_name)
      * them as UTF-8.  This is particularly important for properties,
      * for example, which generate a name but via a string literal. */
     OXTAutoStringRef t_string;
-    OXTStringCreateWithBytes(reinterpret_cast<const byte_t *>(t_cstring),
-                            (uindex_t)strlen(t_cstring), kOXTStringEncodingUTF8,
-                            false, &t_string);
+    OXTMust(OXTStringCreateWithBytes(reinterpret_cast<const byte_t *>(t_cstring),
+                                    (uindex_t)strlen(t_cstring), kOXTStringEncodingUTF8,
+                                    false, &t_string));
     
     OXTNameRef t_name;
-    OXTNameCreate(*t_string, t_name);
+    OXTMust(OXTNameCreate(*t_string, t_name));
 
     return t_name;
 }
@@ -246,18 +246,18 @@ nameref_from_cstring(const char *p_cstring)
 static OXTStringRef to_mcstringref(intptr_t p_string)
 {
     OXTAutoStringRef t_string;
-    OXTStringCreateWithBytes(reinterpret_cast<const byte_t *>(p_string),
-                            (uindex_t)strlen(reinterpret_cast<const char *>(p_string)),
-                            kOXTStringEncodingUTF8, false, &t_string);
+    OXTMust(OXTStringCreateWithBytes(reinterpret_cast<const byte_t *>(p_string),
+                                    (uindex_t)strlen(reinterpret_cast<const char *>(p_string)),
+                                    kOXTStringEncodingUTF8, false, &t_string));
     OXTAutoStringRef t_uniq_string;
-    OXTValueInter(*t_string, &t_uniq_string);
+    OXTMust(OXTValueInter(*t_string, &t_uniq_string));
     return t_uniq_string.Take();
 }
 
 static NameRef nameref_from_mcstringref(OXTStringRef p_string)
 {
     OXTAutoMallocPointer<char> t_utf8_string;
-    OXTStringConvertToUTF8String(p_string, &t_utf8_string);
+    OXTMust(OXTStringConvertToUTF8String(p_string, &t_utf8_string));
     
     NameRef t_name;
     MakeNameLiteral(*t_utf8_string, &t_name);
@@ -671,7 +671,7 @@ static void BuildBuiltinModule(void);
 
 void EmitStart(void)
 {
-    OXTInitialize();
+    OXTMust(OXTInitialize());
 
     s_output_code_file = OpenOutputCodeFile(&s_output_code_filename);
     s_emitted_modules = NULL;
@@ -776,7 +776,7 @@ error_cleanup:
 
 void EmitBeginModule(NameRef p_name, intptr_t& r_index)
 {
-    OXTInitialize();
+    OXTMust(OXTInitialize());
 
     Debug_Emit("BeginModule(%s) -> 0", cstring_from_nameref(p_name));
 
@@ -788,7 +788,7 @@ void EmitBeginModule(NameRef p_name, intptr_t& r_index)
 
 void EmitBeginWidgetModule(NameRef p_name, intptr_t& r_index)
 {
-    OXTInitialize();
+    OXTMust(OXTInitialize());
 
     Debug_Emit("BeginWidgetModule(%s) -> 0", cstring_from_nameref(p_name));
 
@@ -800,7 +800,7 @@ void EmitBeginWidgetModule(NameRef p_name, intptr_t& r_index)
 
 void EmitBeginLibraryModule(NameRef p_name, intptr_t& r_index)
 {
-    OXTInitialize();
+    OXTMust(OXTInitialize());
 
     Debug_Emit("BeginLibraryModule(%s) -> 0", cstring_from_nameref(p_name));
 
@@ -1207,12 +1207,12 @@ static void EmitForeignHandlerDefinition(intptr_t p_index, PositionRef p_positio
         //   lcb:<module>.<handler>
         
         OXTAutoStringRef t_module_dot_handler;
-        OXTStringCopySubstring(*t_binding_str, OXTRangeMake(4, UINDEX_MAX), &t_module_dot_handler);
+        OXTMust(OXTStringCopySubstring(*t_binding_str, OXTRangeMake(4, UINDEX_MAX), &t_module_dot_handler));
         
         OXTAutoStringRef t_module, t_handler;
         uindex_t t_offset;
         if (OXTStringLastIndexOfChar(*t_module_dot_handler, '.', UINDEX_MAX, kOXTStringOptionCompareExact, t_offset))
-            OXTStringDivideAtIndex(*t_module_dot_handler, t_offset, &t_module, &t_handler);
+            OXTMust(OXTStringDivideAtIndex(*t_module_dot_handler, t_offset, &t_module, &t_handler));
         else
             t_handler = *t_module_dot_handler;
 
@@ -1223,7 +1223,7 @@ static void EmitForeignHandlerDefinition(intptr_t p_index, PositionRef p_positio
             EmitModuleDependency(nameref_from_mcstringref(*t_module), t_module_dep);
         
         OXTNewAutoNameRef t_hand_name;
-        OXTNameCreate(*t_handler, &t_hand_name);
+        OXTMust(OXTNameCreate(*t_handler, &t_hand_name));
         
         OXTScriptAddImportToModuleWithIndex(s_builder, (uindex_t)t_module_dep - 1, *t_hand_name, kOXTScriptDefinitionKindHandler, (uindex_t)p_type_index, (uindex_t)p_index);
     }
@@ -1378,7 +1378,7 @@ void EmitFalseSyntaxMethodArgument(void)
 void EmitIntegerSyntaxMethodArgument(intptr_t p_int)
 {
     OXTAutoNumberRef t_number;
-    OXTNumberCreateWithInteger((uindex_t)p_int, &t_number);
+    OXTMust(OXTNumberCreateWithInteger((uindex_t)p_int, &t_number));
     OXTScriptAddConstantArgumentToSyntaxMethodInModule(s_builder, *t_number);
 
     Debug_Emit("IntegerSyntaxMethodArgument(%ld)", p_int);
@@ -1387,7 +1387,7 @@ void EmitIntegerSyntaxMethodArgument(intptr_t p_int)
 void EmitRealSyntaxMethodArgument(intptr_t p_double)
 {
     OXTAutoNumberRef t_number;
-    OXTNumberCreateWithInteger((uindex_t)p_double, &t_number);
+    OXTMust(OXTNumberCreateWithInteger((uindex_t)p_double, &t_number));
     OXTScriptAddConstantArgumentToSyntaxMethodInModule(s_builder, *t_number);
 
     Debug_Emit("RealSyntaxMethodArgument(%lf)", *(double *)p_double);
@@ -1706,7 +1706,7 @@ void EmitCreateRegister(intptr_t& r_regindex)
 
     if (t_reg == -1)
     {
-        OXTMemoryResizeArray(s_register_count + 1, s_registers, s_register_count);
+        OXTMust(OXTMemoryResizeArray(s_register_count + 1, s_registers, s_register_count));
         t_reg = s_register_count - 1;
         s_registers[t_reg] = 1;
     }
@@ -1810,7 +1810,7 @@ void EmitIntegerConstant(intptr_t value, intptr_t *idx)
 {
     OXTAutoNumberRef t_number;
     uindex_t t_index;
-    OXTNumberCreateWithInteger((integer_t)value, &t_number);
+    OXTMust(OXTNumberCreateWithInteger((integer_t)value, &t_number));
     OXTScriptAddValueToModule(s_builder, *t_number, t_index);
     *idx = t_index;
     
@@ -1821,7 +1821,7 @@ void EmitUnsignedIntegerConstant(uintptr_t value, intptr_t *idx)
 {
     OXTAutoNumberRef t_number;
     uindex_t t_index;
-    OXTNumberCreateWithUnsignedInteger((uinteger_t)value, &t_number);
+    OXTMust(OXTNumberCreateWithUnsignedInteger((uinteger_t)value, &t_number));
     OXTScriptAddValueToModule(s_builder, *t_number, t_index);
     *idx = t_index;
     
@@ -1832,7 +1832,7 @@ void EmitRealConstant(intptr_t value, intptr_t *idx)
 {
     OXTAutoNumberRef t_number;
     uindex_t t_index;
-    OXTNumberCreateWithReal(*(double *)value, &t_number);
+    OXTMust(OXTNumberCreateWithReal(*(double *)value, &t_number));
     OXTScriptAddValueToModule(s_builder, *t_number, t_index);
     *idx = t_index;
     
@@ -1843,7 +1843,7 @@ void EmitStringConstant(intptr_t value, intptr_t *idx)
 {
     OXTAutoStringRef t_string;
     uindex_t t_index;
-    OXTStringCreateWithBytes((const byte_t *)value, (uindex_t)strlen((const char *)value), kOXTStringEncodingUTF8, false, &t_string);
+    OXTMust(OXTStringCreateWithBytes((const byte_t *)value, (uindex_t)strlen((const char *)value), kOXTStringEncodingUTF8, false, &t_string));
     OXTScriptAddValueToModule(s_builder, *t_string, t_index);
     *idx = t_index;
     
@@ -1931,15 +1931,15 @@ static void push_argument(intptr_t arg)
 static void log_instruction(void)
 {
     OXTAutoStringRef t_string;
-    OXTStringCreateMutable(0, &t_string);
-    OXTStringAppendFormat(*t_string, "%s(", OXTScriptDescribeBytecode(s_opcode));
+    OXTMust(OXTStringCreateMutable(0, &t_string));
+    OXTMust(OXTStringAppendFormat(*t_string, "%s(", OXTScriptDescribeBytecode(s_opcode)));
     for(uindex_t i = 0; i < s_argument_count; i++)
     {
         if (i != 0)
-            OXTStringAppendFormat(*t_string, ", ");
-        OXTStringAppendFormat(*t_string, "%ld", s_arguments[i]);
+            OXTMust(OXTStringAppendFormat(*t_string, ", "));
+        OXTMust(OXTStringAppendFormat(*t_string, "%ld", s_arguments[i]));
     }
-    OXTStringAppendFormat(*t_string, ")");
+    OXTMust(OXTStringAppendFormat(*t_string, ")"));
     
     OXTAutoStringRefAsCString t_cstring;
     t_cstring.Lock(*t_string);
@@ -2468,7 +2468,7 @@ static OXTProperListRef s_bytecode_names = nil;
 int BytecodeEnumerate(intptr_t index, intptr_t *r_name)
 {
     if (s_bytecode_names == nil)
-        OXTScriptCopyBytecodeNames(s_bytecode_names);
+        OXTMust(OXTScriptCopyBytecodeNames(s_bytecode_names));
     
     if ((uindex_t)index >= OXTProperListGetLength(s_bytecode_names))
     {
