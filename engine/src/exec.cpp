@@ -21,6 +21,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
    changed. */
 
 #include "prefix.h"
+#include "foundation-chunk.h"
 
 #include "globdefs.h"
 #include "filedefs.h"
@@ -1835,9 +1836,29 @@ static inline uinteger_t OXTExecRoundReal(double p_number, uinteger_t)
     return p_number >= 0.0 ? OXTRealToInteger<uinteger_t>(p_number + 0.5) : 0;
 }
 
+// The same for a place in a text, which may be further away than an integer_t counts
+static inline double OXTExecLimitPlace(double p_number)
+{
+    const double t_farthest = (double)kOXTChunkFarthestPlace;
+    if (p_number != p_number)
+        return 0.0;
+    return p_number > t_farthest ? t_farthest : (p_number < -t_farthest ? -t_farthest : p_number);
+}
+
+static inline int64_t OXTExecRoundReal(double p_number, int64_t)
+{
+    p_number = OXTExecLimitPlace(p_number);
+    return OXTRealToInteger<int64_t>(p_number < 0.0 ? p_number - 0.5 : p_number + 0.5);
+}
+
 template <typename Integer> static inline Integer OXTExecCutOffReal(double p_number)
 {
     return OXTRealToInteger<Integer>(p_number);
+}
+
+template <> inline int64_t OXTExecCutOffReal<int64_t>(double p_number)
+{
+    return OXTRealToInteger<int64_t>(OXTExecLimitPlace(p_number));
 }
 
 // The number of a text, which it keeps, and whether it had it already. (One that was read with the
@@ -1916,6 +1937,66 @@ void OXTExecTypeConvertStringToNumber(OXTExecContext &ctxt, OXTStringRef p_from,
 
     if (!t_success)
         ctxt . Throw();
+}
+
+// Makes a place in a text of a value ("char tFrom to tTo of x"): the integer that EvalExprAsInt
+// gives, and the right one also where that has no room for it
+OXT_NOT_DURING_CALLS static int64_t OXTExecTypeConvertToPlaceAndReleaseAlways(OXTExecContext& ctxt, OXTExecValue& x_value)
+{
+    switch (x_value . type)
+    {
+        case kOXTExecValueTypeInt:
+            return x_value . int_value;
+        case kOXTExecValueTypeUInt:
+            return x_value . uint_value;
+        case kOXTExecValueTypeDouble:
+            return OXTExecRoundReal(x_value . double_value, int64_t());
+        case kOXTExecValueTypeFloat:
+            return OXTExecRoundReal(x_value . float_value, int64_t());
+        default:
+            break;
+    }
+    
+    OXTValueRef t_value;
+    OXTExecTypeConvertToValueRefAndReleaseAlways(ctxt, x_value . type, &x_value, t_value);
+    if (ctxt . HasError())
+        return 0;
+    
+    int64_t t_place = 0;
+    bool t_success;
+    if (x_value . type == kOXTExecValueTypeStringRef)
+        t_success = OXTExecConvertTextToInteger(ctxt, (OXTStringRef)t_value, t_place);
+    else if (x_value . type == kOXTExecValueTypeNameRef)
+        t_success = OXTExecConvertTextToInteger(ctxt, OXTNameGetString((OXTNameRef)t_value), t_place);
+    else
+    {
+        double t_number;
+        t_success = ctxt . ConvertToReal(t_value, t_number);
+        if (t_success)
+            t_place = OXTExecRoundReal(t_number, int64_t());
+    }
+    
+    OXTValueRelease(t_value);
+    if (!t_success)
+        ctxt . Throw();
+    return t_place;
+}
+
+int64_t OXTExecContext::EvalExprAsPlace(OXTExpression *p_expr, Exec_errors p_error)
+{
+    OXTAssert(p_expr != nil);
+    
+    OXTExecValue t_value;
+    p_expr -> eval_ctxt(*this, t_value);
+    if (!HasError())
+    {
+        int64_t t_place = OXTExecTypeConvertToPlaceAndReleaseAlways(*this, t_value);
+        if (!HasError())
+            return t_place;
+    }
+    
+    LegacyThrow(p_error);
+    return 0;
 }
 
 void OXTExecTypeConvertAndReleaseAlways(OXTExecContext& ctxt, OXTExecValueType p_from_type, void *p_from_value, OXTExecValueType p_to_type, void *p_to_value)

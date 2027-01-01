@@ -183,7 +183,7 @@ public:
 		m_has_card = p_object . part_id != 0 && p_object . object -> getcard(p_object . part_id) != nil;
 	}
 
-	bool getnumber(Chunk_term p_chunk_type, bool p_last, int4& r_number) const
+	bool getnumber(Chunk_term p_chunk_type, bool p_last, int64_t& r_number) const
 	{
 		int t_index = indexof(p_chunk_type, p_last);
 		if ((m_has_numbers & (1 << t_index)) == 0)
@@ -192,7 +192,7 @@ public:
 		return true;
 	}
 
-	void setnumber(Chunk_term p_chunk_type, bool p_last, int4 p_number)
+	void setnumber(Chunk_term p_chunk_type, bool p_last, int64_t p_number)
 	{
 		int t_index = indexof(p_chunk_type, p_last);
 		m_numbers[t_index] = p_number;
@@ -210,7 +210,7 @@ private:
 	bool m_has_card = false;
 
 	// The first and the last of each part, CT_LINE to CT_BYTE, and a bit for each that is there
-	int4 m_numbers[(CT_BYTE - CT_LINE + 1) * 2];
+	int64_t m_numbers[(CT_BYTE - CT_LINE + 1) * 2];
 	uint32_t m_has_numbers = 0;
 };
 
@@ -1606,22 +1606,30 @@ bool OXTChunk::getobj(OXTExecContext &ctxt, OXTObject *&objptr, uint4 &parid, Bo
     return true;
 }
 
-// A number of a part of a text ("item 2 to 4"): the one it has been (OXTSamePlace), or a new one
-static inline bool OXTChunkEvalNumber(OXTExecContext& ctxt, OXTChunkPlace *p_place, Chunk_term p_chunk_type, bool p_last, OXTExpression *p_number, int4& r_number)
+// A number of a part of a text ("item 2 to 4") for a statement that uses it more than once
+// (OXTSamePlace): the one it has been, or a new one
+static OXT_NOT_DURING_CALLS int64_t OXTChunkEvalNumberOnce(OXTExecContext& ctxt, OXTChunkPlace *p_place, Chunk_term p_chunk_type, bool p_last, OXTExpression *p_number)
 {
-    if (p_place != nil && p_place -> getnumber(p_chunk_type, p_last, r_number))
-        return true;
+    int64_t t_number;
+    if (p_place -> getnumber(p_chunk_type, p_last, t_number))
+        return t_number;
     
-    if (!ctxt . EvalExprAsInt(p_number, p_last ? EE_CHUNK_BADRANGEEND : EE_CHUNK_BADRANGESTART, r_number))
-        return false;
-    
+    t_number = ctxt . EvalExprAsPlace(p_number, p_last ? EE_CHUNK_BADRANGEEND : EE_CHUNK_BADRANGESTART);
+    if (!ctxt . HasError())
+        p_place -> setnumber(p_chunk_type, p_last, t_number);
+    return t_number;
+}
+
+// The number for any statement, or an error, which HasError tells of
+static inline int64_t OXTChunkEvalNumber(OXTExecContext& ctxt, OXTChunkPlace *p_place, Chunk_term p_chunk_type, bool p_last, OXTExpression *p_number)
+{
     if (p_place != nil)
-        p_place -> setnumber(p_chunk_type, p_last, r_number);
-    return true;
+        return OXTChunkEvalNumberOnce(ctxt, p_place, p_chunk_type, p_last, p_number);
+    return ctxt . EvalExprAsPlace(p_number, p_last ? EE_CHUNK_BADRANGEEND : EE_CHUNK_BADRANGESTART);
 }
 
 // The number of the part that "any" takes: the one it has been, or a new one. False if there is none
-static bool OXTChunkChooseAny(OXTExecContext& ctxt, OXTChunkPlace *p_place, Chunk_term p_chunk_type, OXTMarkedText& x_mark, int4& r_number)
+static bool OXTChunkChooseAny(OXTExecContext& ctxt, OXTChunkPlace *p_place, Chunk_term p_chunk_type, OXTMarkedText& x_mark, int64_t& r_number)
 {
     if (p_place -> getnumber(p_chunk_type, false, r_number))
         return true;
@@ -1637,14 +1645,15 @@ static bool OXTChunkChooseAny(OXTExecContext& ctxt, OXTChunkPlace *p_place, Chun
 template
 <
 Chunk_term ChunkType,
-void (*MarkRange)(OXTExecContext& ctxt, int4 first, int4 last, OXTMarkedText& x_mark)
+void (*MarkRange)(OXTExecContext& ctxt, int64_t first, int64_t last, OXTMarkedText& x_mark)
 >
 static inline bool __OXTCRefMarkForEval(OXTExecContext& ctxt, OXTChunkPlace *p_place, OXTCRef *self, OXTMarkedText& x_mark)
 {
-    int4 t_first, t_last;
+    int64_t t_first, t_last;
     if (self -> etype == CT_RANGE || self -> etype == CT_EXPRESSION)
     {
-        if (!OXTChunkEvalNumber(ctxt, p_place, ChunkType, false, self -> startpos, t_first))
+        t_first = OXTChunkEvalNumber(ctxt, p_place, ChunkType, false, self -> startpos);
+        if (ctxt . HasError())
             return false;
         
         if (self -> etype != CT_RANGE)
@@ -1653,7 +1662,8 @@ static inline bool __OXTCRefMarkForEval(OXTExecContext& ctxt, OXTChunkPlace *p_p
         }
         else
         {
-            if (!OXTChunkEvalNumber(ctxt, p_place, ChunkType, true, self -> endpos, t_last))
+            t_last = OXTChunkEvalNumber(ctxt, p_place, ChunkType, true, self -> endpos);
+            if (ctxt . HasError())
                 return false;
         }
     }
@@ -1722,7 +1732,7 @@ template
 <
 Chunk_term ChunkType
 >
-inline void __OXTCRefMarkChunkRangeForEval(OXTExecContext& ctxt, int4 p_first, int4 p_last, OXTMarkedText& x_mark)
+inline void __OXTCRefMarkChunkRangeForEval(OXTExecContext& ctxt, int64_t p_first, int64_t p_last, OXTMarkedText& x_mark)
 {
     if (ChunkType != CT_BYTE)
         OXTStringsMarkTextChunkByRange(ctxt, ChunkType, p_first, p_last, false, false, false, x_mark);
@@ -1736,8 +1746,8 @@ inline void __OXTCRefMarkChunkRangeForEval(OXTExecContext& ctxt, int4 p_first, i
 inline void __OXTCRefMarkDelimitedChunkRangeForEval(OXTExecContext& ctxt,
                                                           Chunk_term p_chunk_type,
                                                           OXTStringRef p_delimiter,
-                                                          int4 p_first,
-                                                          int4 p_last,
+                                                          int64_t p_first,
+                                                          int64_t p_last,
                                                           OXTMarkedText& x_mark)
 {
     if (p_first < 0 || p_last < 0)
@@ -1751,12 +1761,13 @@ inline void __OXTCRefMarkDelimitedChunkRangeForEval(OXTExecContext& ctxt,
     else if (p_first == 0)
         p_first = 1;
     
-    // (It always finds a range)
+    // (It always finds a range, also of parts that no text has room for)
     OXTRange t_range;
     (void)OXTStringForwardDelimitedRegion((OXTStringRef)x_mark . text,
                                    OXTRangeMakeMinMax(x_mark . start, x_mark . finish),
                                    p_delimiter,
-                                   OXTRangeMakeMinMax((uindex_t)(p_first - 1), (uindex_t)p_last),
+                                   OXTRangeMakeMinMax((uindex_t)OXTMin(p_first - 1, (int64_t)UINDEX_MAX),
+                                                     (uindex_t)OXTMin(p_last, (int64_t)UINDEX_MAX)),
                                    ctxt . GetStringComparisonType(),
                                    t_range);
     
@@ -1764,7 +1775,7 @@ inline void __OXTCRefMarkDelimitedChunkRangeForEval(OXTExecContext& ctxt,
     x_mark . finish = t_range . offset + t_range . length;
 }
 
-inline void __OXTCRefMarkLineRangeForEval(OXTExecContext& ctxt, int4 p_first, int4 p_last, OXTMarkedText& x_mark)
+inline void __OXTCRefMarkLineRangeForEval(OXTExecContext& ctxt, int64_t p_first, int64_t p_last, OXTMarkedText& x_mark)
 {
     __OXTCRefMarkDelimitedChunkRangeForEval(ctxt,
                                            CT_LINE,
@@ -1774,7 +1785,7 @@ inline void __OXTCRefMarkLineRangeForEval(OXTExecContext& ctxt, int4 p_first, in
                                            x_mark);
 }
 
-inline void __OXTCRefMarkItemRangeForEval(OXTExecContext& ctxt, int4 p_first, int4 p_last, OXTMarkedText& x_mark)
+inline void __OXTCRefMarkItemRangeForEval(OXTExecContext& ctxt, int64_t p_first, int64_t p_last, OXTMarkedText& x_mark)
 {
     __OXTCRefMarkDelimitedChunkRangeForEval(ctxt,
                                            CT_ITEM,
@@ -1840,36 +1851,46 @@ void OXTChunk::mark_for_eval(OXTExecContext& ctxt, OXTMarkedText& x_mark)
         return;
 }
 
-// Marks one part of a text, as "item 2 to 4" and "last word" name it
-static bool OXTChunkMarkPart(OXTExecContext& ctxt, OXTChunkPlace *p_place, Chunk_term p_chunk_type, OXTCRef *p_part, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark)
+// Whether a smaller part is looked for in this one. (A token has never counted, and what can be in
+// one goes by the part before it)
+bool OXTChunk::hassmallerpart(int p_part) const
 {
-    int4 t_first, t_last;
-    if (p_part -> etype == CT_RANGE || p_part -> etype == CT_EXPRESSION)
-    {
-        if (!OXTChunkEvalNumber(ctxt, p_place, p_chunk_type, false, p_part -> startpos, t_first))
-            return false;
-        
-        if (p_part -> etype != CT_RANGE)
-            t_last = t_first;
-        else if (!OXTChunkEvalNumber(ctxt, p_place, p_chunk_type, true, p_part -> endpos, t_last))
-            return false;
-    }
-    else if (p_part -> etype == CT_ANY && p_place != nil && OXTChunkChooseAny(ctxt, p_place, p_chunk_type, x_mark, t_first))
-        t_last = t_first;
-    else
-    {
-        if (p_chunk_type == CT_BYTE)
-            OXTStringsMarkBytesOfTextByOrdinal(ctxt, p_part -> etype, x_mark);
-        else
-            OXTStringsMarkTextChunkByOrdinal(ctxt, p_chunk_type, p_part -> etype, p_force, p_whole_chunk, p_further_chunks, x_mark);
-        return true;
-    }
+    const int kToken = CT_TOKEN - CT_LINE;
+    int t_part = OXTMin(p_part, kToken - 1);
+    while (t_part >= 0 && this ->* kTextParts[t_part] == nil)
+        t_part--;
+    if (t_part < 0)
+        return false;
     
-    if (p_chunk_type == CT_BYTE)
-        OXTStringsMarkBytesOfTextByRange(ctxt, t_first, t_last, x_mark);
+    for (int i = kTextPartCount - 1; i > t_part; i--)
+        if (i != kToken && this ->* kTextParts[i] != nil)
+            return true;
+    return false;
+}
+
+// Marks a part that has a word ("last item"), and not a number
+OXT_NOT_DURING_CALLS void OXTChunk::markbyordinal(OXTExecContext& ctxt, int p_part, int p_how, OXTMarkedText& x_mark)
+{
+    Chunk_term t_chunk_type = Chunk_term(CT_LINE + p_part);
+    Chunk_term t_ordinal = (this ->* kTextParts[p_part]) -> etype;
+    OXTChunkPlace *t_place = getplace(ctxt);
+    int64_t t_number;
+    if (t_ordinal == CT_ANY && t_place != nil && OXTChunkChooseAny(ctxt, t_place, t_chunk_type, x_mark, t_number))
+        markbyrange(ctxt, p_part, p_how, t_number, t_number, x_mark);
+    else if (t_chunk_type == CT_BYTE)
+        OXTStringsMarkBytesOfTextByOrdinal(ctxt, t_ordinal, x_mark);
     else
-        OXTStringsMarkTextChunkByRange(ctxt, p_chunk_type, t_first, t_last, p_force, p_whole_chunk, p_further_chunks, x_mark);
-    return true;
+        OXTStringsMarkTextChunkByOrdinal(ctxt, t_chunk_type, t_ordinal, (p_how & kMarkForce) != 0, (p_how & kMarkWholeChunk) != 0, hassmallerpart(p_part), x_mark);
+}
+
+// Marks a part that has numbers ("item 2 to 4"), once these are known
+OXT_NOT_DURING_CALLS void OXTChunk::markbyrange(OXTExecContext& ctxt, int p_part, int p_how, int64_t p_first, int64_t p_last, OXTMarkedText& x_mark)
+{
+    Chunk_term t_chunk_type = Chunk_term(CT_LINE + p_part);
+    if (t_chunk_type == CT_BYTE)
+        OXTStringsMarkBytesOfTextByRange(ctxt, p_first, p_last, x_mark);
+    else
+        OXTStringsMarkTextChunkByRange(ctxt, t_chunk_type, p_first, p_last, (p_how & kMarkForce) != 0, (p_how & kMarkWholeChunk) != 0, hassmallerpart(p_part), x_mark);
 }
 
 void OXTChunk::mark(OXTExecContext &ctxt, bool force, bool wholechunk, OXTMarkedText& x_mark, bool includechars)
@@ -1883,32 +1904,36 @@ void OXTChunk::mark(OXTExecContext &ctxt, bool force, bool wholechunk, OXTMarked
         return;
     }
     
-    // The smallest part that is there
-    int t_last = kTextPartCount - 1;
-    while (t_last >= 0 && this ->* kTextParts[t_last] == nil)
-        t_last--;
-    
-    // The one that counts as looked for in the larger parts. (A token has never counted, and what
-    // can be in one goes by the part before it)
-    int t_smallest = t_last;
-    while (t_smallest >= 0 && (this ->* kTextParts[t_smallest] == nil || CT_LINE + t_smallest == CT_TOKEN))
-        t_smallest--;
-    
-    // From the largest part to the smallest: "char 3 of word 2 of line 1"
-    bool t_further_chunks = false;
-    for (int i = 0; i <= t_last; i++)
+    // From the largest part to the smallest: "char 3 of word 2 of line 1". (A function in a number
+    // is run from here, so this keeps little while it runs: what can be had again after it is not
+    // held, and two settings are in one number)
+    int t_how = (force ? kMarkForce : 0) | (wholechunk ? kMarkWholeChunk : 0);
+    for (int i = 0; i < kTextPartCount; i++)
     {
         OXTCRef *t_part = this ->* kTextParts[i];
         if (t_part == nil)
             continue;
         
-        // Whether a smaller part is looked for in this one
-        Chunk_term t_chunk_type = Chunk_term(CT_LINE + i);
-        if (t_chunk_type < CT_TOKEN)
-            t_further_chunks = t_smallest > i;
+        if (t_part -> etype != CT_RANGE && t_part -> etype != CT_EXPRESSION)
+        {
+            markbyordinal(ctxt, i, t_how, x_mark);
+            continue;
+        }
         
-        if (!OXTChunkMarkPart(ctxt, getplace(ctxt), t_chunk_type, t_part, force, wholechunk, t_further_chunks, x_mark))
+        int64_t t_first = OXTChunkEvalNumber(ctxt, getplace(ctxt), Chunk_term(CT_LINE + i), false, t_part -> startpos);
+        if (ctxt . HasError())
             return;
+
+        int64_t t_last = t_first;
+        t_part = this ->* kTextParts[i];
+        if (t_part -> etype == CT_RANGE)
+        {
+            t_last = OXTChunkEvalNumber(ctxt, getplace(ctxt), Chunk_term(CT_LINE + i), true, t_part -> endpos);
+            if (ctxt . HasError())
+                return;
+        }
+
+        markbyrange(ctxt, i, t_how, t_first, t_last, x_mark);
     }
 }
 
@@ -3045,8 +3070,7 @@ OXT_NOT_DURING_CALLS void OXTChunk::evalfirstnumber(OXTExecContext& ctxt)
     {
         if (t_part != nil && (t_part -> etype == CT_RANGE || t_part -> etype == CT_EXPRESSION))
         {
-            integer_t t_number;
-            ctxt . EvalExprAsInt(t_part -> startpos, EE_CHUNK_BADRANGESTART, t_number);
+            (void)ctxt . EvalExprAsPlace(t_part -> startpos, EE_CHUNK_BADRANGESTART);
             break;
         }
     }
@@ -3147,6 +3171,49 @@ bool OXTChunk::evalurl(OXTExecContext& ctxt, Exec_errors p_error, OXTStringRef& 
     return true;
 }
 
+// Marks the whole of a variable's value as data (see evalvarchunk). (This and the next one are not
+// part of evalvarchunk, so that their variables take no memory while a function in the chunk runs)
+static OXT_NOT_DURING_CALLS bool OXTChunkMarkValueAsData(OXTExecContext& ctxt, OXTValueRef p_value, OXTMarkedText& r_mark)
+{
+    OXTAutoDataRef t_data;
+    if (!ctxt . ConvertToData(p_value, &t_data))
+        return false;
+
+    r_mark . text = OXTValueRetain(*t_data);
+    r_mark . start = 0;
+    r_mark . finish = OXTDataGetLength(*t_data);
+    return true;
+}
+
+// OXT-Beyond: the marked bytes of a Unicode text are its chars (the
+// native encoding has one byte to a char, and a char it does not have
+// is one "?"), so they are the code units of those chars in the text
+// itself, which put and delete then change in place: "put Q into byte
+// 2 of" an emoji and "bc" used to replace the emoji's second half, the
+// byte offsets taken as code unit offsets (neville, openxtalk.org
+// p=27559). Text the native encoding holds (one code unit to a byte),
+// binary data, and a mark that added delimiters are left as they were.
+static OXT_NOT_DURING_CALLS void OXTChunkMarkCharsOfBytes(OXTValueRef p_source, OXTMarkedText& x_mark)
+{
+    if (x_mark . changed != 0 || x_mark . text == nil ||
+        OXTValueGetTypeCode(x_mark . text) != kOXTValueTypeCodeData ||
+        OXTValueGetTypeCode(p_source) != kOXTValueTypeCodeString ||
+        OXTStringCanBeNative((OXTStringRef)p_source))
+        return;
+
+    OXTStringRef t_text = (OXTStringRef)p_source;
+    OXTRange t_units;
+    if (OXTStringMapGraphemeIndices(t_text,
+                                   OXTRangeMakeMinMax(x_mark . start, OXTMax(x_mark . start, x_mark . finish)),
+                                   t_units))
+    {
+        OXTValueRelease(x_mark . text);
+        x_mark . text = OXTValueRetain(t_text);
+        x_mark . start = t_units . offset;
+        x_mark . finish = t_units . offset + t_units . length;
+    }
+}
+
 bool OXTChunk::evalvarchunk(OXTExecContext& ctxt, bool p_whole_chunk, bool p_force, OXTVariableChunkPtr& r_chunk)
 {
     // OXT-Beyond: a byte chunk marks the variable's value as data (its
@@ -3156,19 +3223,15 @@ bool OXTChunk::evalvarchunk(OXTExecContext& ctxt, bool p_whole_chunk, bool p_for
     OXTAutoValueRef t_source;
     if (isdatachunk())
     {
-        OXTAutoDataRef t_data;
         if (destvar == nil ||
             !ctxt . EvalExprAsValueRef(getvariable(ctxt), EE_CHUNK_SETCANTGETDEST, &t_source) ||
-            !ctxt . ConvertToData(*t_source, &t_data))
+            !OXTChunkMarkValueAsData(ctxt, *t_source, r_chunk . mark))
         {
             if (destvar == nil)
                 ctxt . LegacyThrow(EE_CHUNK_BADCONTAINER);
             ctxt . LegacyThrow(EE_CHUNK_CANTMARK);
             return false;
         }
-        r_chunk . mark . text = OXTValueRetain(*t_data);
-        r_chunk . mark . start = 0;
-        r_chunk . mark . finish = OXTDataGetLength(*t_data);
     }
     else if (isstringchunk())
         OXTEngineMarkVariable(ctxt, getvariable(ctxt), false, r_chunk . mark);
@@ -3203,32 +3266,8 @@ bool OXTChunk::evalvarchunk(OXTExecContext& ctxt, bool p_whole_chunk, bool p_for
         return false;
 	}
 
-    // OXT-Beyond: the marked bytes of a Unicode text are its chars (the
-    // native encoding has one byte to a char, and a char it does not have
-    // is one "?"), so they are the code units of those chars in the text
-    // itself, which put and delete then change in place: "put Q into byte
-    // 2 of" an emoji and "bc" used to replace the emoji's second half, the
-    // byte offsets taken as code unit offsets (neville, openxtalk.org
-    // p=27559). Text the native encoding holds (one code unit to a byte),
-    // binary data, and a mark that added delimiters are left as they were.
-    if (*t_source != nil && r_chunk . mark . changed == 0 &&
-        r_chunk . mark . text != nil &&
-        OXTValueGetTypeCode(r_chunk . mark . text) == kOXTValueTypeCodeData &&
-        OXTValueGetTypeCode(*t_source) == kOXTValueTypeCodeString &&
-        !OXTStringCanBeNative((OXTStringRef)*t_source))
-    {
-        OXTStringRef t_text = (OXTStringRef)*t_source;
-        OXTRange t_units;
-        if (OXTStringMapGraphemeIndices(t_text,
-                                       OXTRangeMakeMinMax(r_chunk . mark . start, OXTMax(r_chunk . mark . start, r_chunk . mark . finish)),
-                                       t_units))
-        {
-            OXTValueRelease(r_chunk . mark . text);
-            r_chunk . mark . text = OXTValueRetain(t_text);
-            r_chunk . mark . start = t_units . offset;
-            r_chunk . mark . finish = t_units . offset + t_units . length;
-        }
-    }
+    if (*t_source != nil)
+        OXTChunkMarkCharsOfBytes(*t_source, r_chunk . mark);
 
 	r_chunk . variable = destvar;
     r_chunk . chunk = getlastchunktype();

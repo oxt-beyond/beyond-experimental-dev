@@ -1091,12 +1091,12 @@ enum { OXT_CONCAT(__OXTSA_,__LINE__) = sizeof(__OXTStaticAssert<expr>) }
 //
 // OXT-Beyond: a cast cuts off the fraction. What it gives when the number does not fit in
 // the integer (or is no number) is left open by C++, so a compiler may take it that this
-// never is. But a script can use any number ("char 1 to 3000000000 of tText"), and so can a
-// file, and then the processor's answer is what comes of it: Intel's gives the smallest
-// integer, which here is no text at all, and the others the nearest (or 0 for what is no
-// number), which is all of the text. Scripts were written with either, so this gives what
-// each system always gave, also where the processor has no instruction for it, and it was
-// the compiler that chose (test_core.cpp in libfoundation/test compares it with the cast).
+// never is. But a script can use any number ("repeat 3000000000 times"), and so can a file, and
+// then the processor's answer is what comes of it: Intel's gives the smallest integer, here not
+// once, and the others the nearest (or 0 for what is no number). Scripts were written with either,
+// so each system gives what it always gave, also where the processor has no instruction for it, and
+// it was the compiler that chose (test_core.cpp in libfoundation/test compares it with the cast).
+// (A place in a text has 64 bits, as too far was wrong there: EvalExprAsPlace in exec-context.h.)
 //
 
 // An integer that the processor knows
