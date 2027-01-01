@@ -38,6 +38,11 @@ on TestPostgreSQLFailedConnections
    __TestDriver "postgresql", 2000
 end TestPostgreSQLFailedConnections
 
+on TestODBCFailedConnections
+   -- 400 bytes each (iODBC's own) would be 8 MB
+   __TestDriver "odbc", 20000
+end TestODBCFailedConnections
+
 private command __TestDriver pDriver, pTimes
    local tBefore, tAfter
    TestSkipIfNot "platform", "linux"
