@@ -94,9 +94,10 @@ public:
 	{
 		DWORD t_length;
 		t_length = GetCurrentDirectoryA(0, NULL);
-		m_folder . Reset((char *)malloc(t_length));
-		if (m_folder)
-			GetCurrentDirectoryA(t_length, *m_folder);
+		if (t_length != 0)
+			m_folder . Reset((char *)malloc(t_length));
+		if (m_folder && GetCurrentDirectoryA(t_length, *m_folder) == 0)
+			m_folder . Reset();
 	}
 
 	~CurrentFolderKeeper(void)
