@@ -567,6 +567,23 @@ static codepoint_t __OXTStringGetUTF32Unit(const byte_t *p_bytes, uindex_t p_byt
 	return t_unit;
 }
 
+// Whether all the bytes are ASCII, eight of them at a time. These are the same
+// letters in UTF-8 and in the native encoding, whichever that is.
+static bool __OXTStringHasOnlyASCII(const byte_t *p_bytes, uindex_t p_count)
+{
+	for (; p_count >= sizeof(uint64_t); p_bytes += sizeof(uint64_t), p_count -= sizeof(uint64_t))
+	{
+		uint64_t t_bytes;
+		memcpy(&t_bytes, p_bytes, sizeof(t_bytes));
+		if ((t_bytes & UINT64_C(0x8080808080808080)) != 0)
+			return false;
+	}
+	for (; p_count > 0; p_bytes++, p_count--)
+		if (*p_bytes >= 0x80)
+			return false;
+	return true;
+}
+
 // Create an immutable string from the given bytes, interpreting them using
 // the specified encoding.
 OXT_DLLEXPORT_DEF
@@ -615,6 +632,10 @@ bool OXTStringCreateWithBytes(const byte_t *p_bytes, uindex_t p_byte_count, OXTS
             
         case kOXTStringEncodingUTF8:
         {
+            // (Most text is ASCII: names of fonts and objects, scripts, data)
+            if (__OXTStringHasOnlyASCII(p_bytes, p_byte_count))
+                return OXTStringCreateWithNativeChars(p_bytes, p_byte_count, r_string);
+
             // (There are never more characters than bytes)
             OXTAutoArray<unichar_t> t_chars;
             uindex_t t_char_count;
@@ -3148,6 +3169,20 @@ OXT_DLLEXPORT_DEF
 bool OXTStringConvertToUTF8(OXTStringRef p_string, char*& r_utf8string, uindex_t& r_utf8_chars)
 {
 	__OXTAssertIsString(p_string);
+
+	__OXTString *t_self;
+	t_self = __OXTStringIsIndirect(p_string) ? p_string -> string : p_string;
+	if (__OXTStringIsNative(t_self) && __OXTStringHasOnlyASCII(t_self -> native_chars, t_self -> char_count))
+	{
+		char *t_copy;
+		t_copy = nil;
+		if (!__OXTStringNewChars(t_self -> char_count, t_copy))
+			return false;
+		OXTMemoryCopy(t_copy, t_self -> native_chars, t_self -> char_count);
+		r_utf8string = t_copy;
+		r_utf8_chars = t_self -> char_count;
+		return true;
+	}
 
 	// Allocate an array of chars one byte bigger than needed. As the allocated array
 	// is filled with zeros, this will naturally NUL terminate the string.
