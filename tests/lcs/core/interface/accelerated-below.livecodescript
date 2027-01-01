@@ -20,6 +20,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- a time is on the screen, it kept pictures of its objects there, and what had made them was
 -- made anew when it came to the front. The next change of the stack then ended the app (as
 -- in 9.6.3).
+-- There, too, an app draws with OpenGL or without it, and the stack below decided on that
+-- for the one at the front.
 
 constant kBelow = "AcceleratedBelow"
 constant kAbove = "AcceleratedAbove"
@@ -108,3 +110,62 @@ on TestBothAreAccelerated
    close stack kAbove
    _Change "both had it"
 end TestBothAreAccelerated
+
+-- The stack at the front has it, and the one below gets it and loses it, which took OpenGL
+-- away from the one at the front. An effect then draws from its tiles
+on TestTheStackBelowLosesIt
+   local tHow
+   _Open
+   set the acceleratedRendering of stack kAbove to true
+   _Settle
+   repeat for each item tHow in "without,with,deleted"
+      if tHow is "deleted" then
+         delete stack kBelow
+      else
+         set the acceleratedRendering of stack kBelow to (tHow is "with")
+      end if
+      _Settle
+      set the defaultStack to kAbove
+      lock screen for visual effect
+      set the backgroundColor of card 1 of stack kAbove to "yellow"
+      set the topLeft of graphic "Shape" of stack kAbove to 60, 50
+      unlock screen with visual effect dissolve very fast
+      _Settle
+      TestAssertIs "the stack at the front goes on, with the other one" && tHow, \
+            the topLeft of graphic "Shape" of stack kAbove & comma & line 1 of the openStacks, "60,50," & kAbove
+      set the backgroundColor of card 1 of stack kAbove to "white"
+      set the topLeft of graphic "Shape" of stack kAbove to 10, 10
+      _Settle
+   end repeat
+end TestTheStackBelowLosesIt
+
+-- A stack has it before it ever had a window
+on TestAStackThatIsNotOpen
+   create invisible stack kBelow
+   close stack kBelow
+   set the acceleratedRendering of stack kBelow to true
+   set the visible of stack kBelow to true
+   create stack kAbove
+   set the rect of stack kAbove to kRect
+   go stack kAbove
+   _Settle
+   set the acceleratedRendering of stack kAbove to true
+   set the acceleratedRendering of stack kBelow to false
+   _Settle
+   set the acceleratedRendering of stack kBelow to true
+   go stack kBelow
+   set the defaultStack to kBelow
+   create graphic "Shape"
+   _Change "it opens"
+end TestAStackThatIsNotOpen
+
+-- What goes into the window of another stack has the other one's way to draw
+on TestGoIntoTheWindowOfAnother
+   _Open
+   go stack kBelow in window of stack kAbove
+   _Settle
+   TestAssertIs "the stack took the window", kBelow is among the lines of the openStacks, true
+   set the acceleratedRendering of stack kBelow to true
+   _Settle
+   _Change "in the window of another"
+end TestGoIntoTheWindowOfAnother

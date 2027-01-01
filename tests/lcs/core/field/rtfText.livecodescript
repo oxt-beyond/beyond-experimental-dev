@@ -485,6 +485,28 @@ end TestRtfInCodePages
 -- that is cut off. The text ended there on Linux, and what was in memory came
 -- after it. (Windows has characters for some of them; on a Mac the text ends
 -- there.)
+-- A long text after a short one, where the room that the short one took is not enough. On
+-- Android, UTF-8 also came with signs that were not in the text
+on TestRtfOfLongTexts
+   local tPage, tPart, tLetters, tLong, tText
+   put "1252,a\'e9b,233" & return & "1250,a\'b9b,261" & return & "850,a\'82b,233" into tPage
+   if the platform is among the items of "Linux,Win32,android" then
+      put return & "1251,a\'e0b,1072" & return & "932,a\'83\'41b,12450" & return & \
+            "65001,a\'c3\'a9b,233" & return & "-535,a\'c3\'a9b,233" after tPage
+   end if
+   repeat for each line tPart in tPage
+      put empty into tLong
+      put empty into tText
+      repeat 3000 times
+         put item 2 of tPart after tLong
+         put "a" & numToCodepoint(item 3 of tPart) & "b" after tText
+      end repeat
+      put _TextOfRtf("{\rtf1\ansi\ansicpg" & item 1 of tPart && "short {\b " & tLong & "} end}") into tLetters
+      TestAssert "a long text in code page" && item 1 of tPart && "(" & the number of chars of tLetters & ")", \
+            tLetters is "short " & tText & " end"
+   end repeat
+end TestRtfOfLongTexts
+
 on TestRtfBytesThatAreNoCharacter
    local tNone
    put numToCodepoint(0xFFFD) into tNone

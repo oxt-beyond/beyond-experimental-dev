@@ -315,29 +315,24 @@ uint32_t OXTAndroidSystem::TextConvert(const void *p_string, uint32_t p_string_l
 	t_from_charset = OXTCharsetToName(p_from_charset);
 	t_to_charset = OXTCharsetToName(p_to_charset);
     
+	OXTAndroidEngineCall("convertCharset", "ddss", &(&t_to_data), *t_from_data, t_from_charset, t_to_charset);
+
+	// OXT-Beyond: Java gives nothing for a text that it can not read, and no more than
+	// there is room for is taken
+	if (*t_to_data == nil)
+		return 0;
+
+	// How much room there has to be is asked of the same conversion. Java counted by another
+	// one, which said none for a text with a letter that the charset does not have
 	if (p_buffer == NULL)
-	{
-		int32_t t_bytecount = 0;
-		OXTAndroidEngineCall("conversionByteCount", "idss", &t_bytecount, *t_from_data, t_from_charset, t_to_charset);
-		//OXTLog("byte count: %d", t_bytecount);
-		return t_bytecount;
-	}
-	else
-	{
-		OXTAndroidEngineCall("convertCharset", "ddss", &(&t_to_data), *t_from_data, t_from_charset, t_to_charset);
+		return OXTDataGetLength(*t_to_data);
 
-		// OXT-Beyond: Java gives nothing for a text that it can not read, and no more than
-		// there is room for is taken
-		if (*t_to_data == nil)
-			return 0;
+	uindex_t t_length;
+	t_length = OXTMin(OXTDataGetLength(*t_to_data), p_buffer_length);
+	if (t_length > 0)
+		OXTMemoryCopy(p_buffer, OXTDataGetBytePtr(*t_to_data), t_length);
 
-		uindex_t t_length;
-		t_length = OXTMin(OXTDataGetLength(*t_to_data), p_buffer_length);
-		if (t_length > 0)
-			OXTMemoryCopy(p_buffer, OXTDataGetBytePtr(*t_to_data), t_length);
-
-		return t_length;
-	}
+	return t_length;
 }
 
 // SN-2015-06-18: [[ Bug 11803 ]] Converts the input enum to the Android Engine one.

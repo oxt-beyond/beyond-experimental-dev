@@ -466,6 +466,9 @@ Boolean OXTStack::takewindow(OXTStack *sptr)
 	
     // MW-2014-03-14: [[ Bug 11915 ]] Make sure we copy the view (fullscreenmode related)
     //   props to this stack.
+    // (What the view has of its own goes first: its tile cache and update region stayed in
+    // memory, where nothing knew of them any more)
+    view_destroy();
     view_copy(*sptr);
     
 	if (OXTInputGetMouseStack() == sptr)

@@ -485,6 +485,8 @@ public:
 	// IM-2013-01-03: [[ FullscreenMode ]] Set / get the compositor type
 	OXTTileCacheCompositorType view_getcompositortype(void);
 	void view_setcompositortype(OXTTileCacheCompositorType p_type);
+	// Gives the tile cache its compositor, now or when the stack comes onto the screen
+	void view_setcompositor(OXTTileCacheCompositorType p_type);
 	
 	// IM-2013-01-03: [[ FullscreenMode ]] Set / get the compositor cache limit
 	uint32_t view_getcompositorcachelimit(void);
