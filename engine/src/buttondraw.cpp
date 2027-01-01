@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cdata.h"
 #include "image.h"
 #include "button.h"
+#include "nomemory.h"
 #include "field.h"
 #include "stacklst.h"
 #include "undolst.h"
@@ -808,7 +809,12 @@ bool OXTButton::drawname(OXTDC *dc, OXTButtonDrawing& d, OXTStringRef p_label)
 {
 	// Split the string on the newlines
 	OXTAutoArrayRef lines;
-	/* UNCHECKED */ OXTStringSplit(p_label, OXTSTR("\n"), nil, kOXTCompareExact, &lines);
+	if (!OXTStringSplit(p_label, OXTSTR("\n"), nil, kOXTCompareExact, &lines))
+	{
+		// (The button is drawn without its name)
+		lines = kOXTEmptyArray;
+		OXTNoMemoryTellScript();
+	}
 	OXTButtonLines n;
 	n.count = OXTArrayGetCount(*lines);
 	placename(d, n);
@@ -841,7 +847,7 @@ bool OXTButton::drawname(OXTDC *dc, OXTButtonDrawing& d, OXTStringRef p_label)
 	{
 		// Note: 'lines' is an array of strings
 		OXTValueRef lineval = nil;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(*lines, t_line + 1, lineval);
+		OXTArrayFetchValueAtIndex(*lines, t_line + 1, lineval);
 		OXTStringRef line = (OXTStringRef)(lineval);
         // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
         n.width = OXTFontMeasureTextFloat(m_font, line, getstack() -> getdevicetransform());
@@ -962,14 +968,14 @@ void OXTButton::drawlabel(OXTDC *dc, int2 sx, int sy, uint2 twidth, const OXTRec
 
     drawdirectionaltext(dc, sx, sy, p_label, m_font);
 	
-	if (!OXTStringIsEmpty(acceltext))
+	if (!OXTStringIsEmpty(*acceltext))
 	{
         // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
-        uint2 awidth = OXTFontMeasureText(m_font, acceltext, getstack() -> getdevicetransform());
+        uint2 awidth = OXTFontMeasureText(m_font, *acceltext, getstack() -> getdevicetransform());
 		if (rightmargin == defaultmargin || menucontrol == MENUCONTROL_ITEM)
-            drawdirectionaltext(dc, srect.x + srect.width - rightmargin - awidth, sy, acceltext, m_font);
+            drawdirectionaltext(dc, srect.x + srect.width - rightmargin - awidth, sy, *acceltext, m_font);
 		else
-            drawdirectionaltext(dc, srect.x + srect.width - rightmargin, sy, acceltext, m_font);
+            drawdirectionaltext(dc, srect.x + srect.width - rightmargin, sy, *acceltext, m_font);
 	}
 
 	if (fstyle & FA_UNDERLINE)
@@ -1931,7 +1937,7 @@ void OXTButton::measuretabs(const OXTRectangle& srect, OXTButtonTabs& t)
 	t.winfo.type = WTHEME_TYPE_TAB;
 	getwidgetthemeinfo(t.winfo);
 
-	t.count = OXTArrayGetCount(tabs);
+	t.count = OXTArrayGetCount(*tabs);
 	t.topx = 0;
 	t.topwidth = 0;
 }
@@ -1947,10 +1953,7 @@ void OXTButton::drawtabs(OXTDC *dc, OXTRectangle &srect)
 	for (uint2 i = 0 ; i < t.count ; i++)
 	{
 		Boolean disabled = False;
-		OXTValueRef t_tabval = nil;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, i + 1, t_tabval);
-		OXTStringRef t_tab;
-		t_tab = (OXTStringRef)t_tabval;
+		OXTStringRef t_tab = gettab(i + 1);
 		OXTRange t_range = OXTRangeMake(0, OXTStringGetLength(t_tab));
 		if (OXTStringGetCharAtIndex(t_tab, 0) == '(')
 		{

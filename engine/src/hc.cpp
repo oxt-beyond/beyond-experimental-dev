@@ -1298,7 +1298,7 @@ OXTControl *OXTHcbutton::build(OXTHcstak *hcsptr, OXTStack *sptr)
 				t_menustring = OXTValueRetain(kOXTEmptyString);
 			}
 			delete[] t_menu;
-			OXTValueAssign(bptr->menustring, t_menustring);
+			bptr->menustring . Reset(t_menustring);
 			// OXT-Beyond: with the flag, as OXTButton::SetText has it: save
 			// writes the text, and the choice of a pop-up menu, only then
 			if (!OXTStringIsEmpty(t_menustring))

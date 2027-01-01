@@ -173,7 +173,8 @@ OXTObject *OXTStack::getsubstackobjname(Chunk_term type, OXTNameRef p_name)
 		sptr = parent->getstack();
 	if (type == CT_AUDIO_CLIP || type == CT_VIDEO_CLIP)
 	{
-		/* UNCHECKED */ sptr->getAVname(type, p_name, optr);
+		if (sptr->getAVname(type, p_name, optr))
+			return optr;
 	}
 	else
 		optr = sptr->getcontrolname(type, p_name);
@@ -186,7 +187,8 @@ OXTObject *OXTStack::getsubstackobjname(Chunk_term type, OXTNameRef p_name)
 		{
 			if (type == CT_AUDIO_CLIP || type == CT_VIDEO_CLIP)
 			{
-				/* UNCHECKED */ tptr->getAVname(type, p_name, optr);
+				if (tptr->getAVname(type, p_name, optr))
+					return optr;
 			}
 			else
 				optr = tptr->getcontrolname(type, p_name);

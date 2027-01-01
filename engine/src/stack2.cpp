@@ -70,6 +70,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "engine-settings.h"
 #include "diagnostics.h"
 #include "exec.h"
+#include "nomemory.h"
 #include "interface-settings.h"
 #include "oxttheme.h"
 #include "redraw.h"
@@ -425,9 +426,9 @@ Boolean OXTStack::takewindow(OXTStack *sptr)
 		stop_externals();
 		destroywindow();
 		cursor = None;
-		OXTValueAssign(titlestring, kOXTEmptyString);
+		titlestring . Reset(kOXTEmptyString);
 	}
-	OXTValueAssign(sptr -> titlestring, kOXTEmptyString);
+	sptr -> titlestring . Reset(kOXTEmptyString);
 	iconid = sptr->iconid;
 	sptr->stop_externals();
 	m_window->Take(*sptr->m_window);
@@ -573,7 +574,7 @@ OXTStack *OXTStack::clone()
 {
 	leaveedit();
 	OXTStack *newsptr = nil;
-	/* UNCHECKED */ OXTStackSecurityCopyStack(this, newsptr);
+	OXTMust(OXTStackSecurityCopyStack(this, newsptr));
 	OXTdispatcher->appendstack(newsptr);
 	newsptr->parent = OXTdispatcher->gethome();
 	if (this != OXTTemplatesGetStack() || (rect.x == 0 && rect.y == 0))
@@ -619,10 +620,10 @@ OXTStack *OXTStack::findname(Chunk_term type, OXTNameRef p_name)
 		if (OXTU_matchname(p_name, CT_STACK, getname()))
 			return this;
 		
-		if (!OXTStringIsEmpty(filename))
+		if (!OXTStringIsEmpty(*filename))
 		{
 			OXTNewAutoNameRef t_filename_name;
-			/* UNCHECKED */ OXTNameCreate(filename, &t_filename_name);
+			OXTMust(OXTNameCreate(*filename, &t_filename_name));
 			if (OXTU_matchname(p_name, CT_STACK, *t_filename_name))
 				return this;
 		}
@@ -1216,7 +1217,11 @@ OXTObject *OXTStack::getAV(Chunk_term etype, OXTStringRef s, Chunk_term otype)
 		if (!OXTU_stoui2(s, num))
 		{
 			OXTNewAutoNameRef t_name;
-			/* UNCHECKED */ OXTNameCreate(s, &t_name);
+			if (!OXTNameCreate(s, &t_name))
+			{
+				OXTNoMemoryTellScript();
+				return NULL;
+			}
 			OXTObject* t_object;
 			if (getAVname(otype, *t_name, t_object))
 				return t_object;
@@ -1376,10 +1381,14 @@ OXTGroup *OXTStack::getbackground(Chunk_term etype, OXTStringRef p_string,
 		}
 		else
 		{
+			OXTNewAutoNameRef t_name;
+			if (!OXTNameCreate(p_string, &t_name))
+			{
+				OXTNoMemoryTellScript();
+				return NULL;
+			}
 			do
 			{
-				OXTNewAutoNameRef t_name;
-				/* UNCHECKED */ OXTNameCreate(p_string, &t_name);
 				OXTControl *found = cptr->findname(otype, *t_name);
 				if (found != NULL)
 					return (OXTGroup *)found;
@@ -1539,46 +1548,51 @@ void OXTStack::setwindowname()
 		return;
 
 	OXTStringRef tptr;
-	if (OXTStringIsEmpty(title))
+	if (OXTStringIsEmpty(*title))
 		tptr = OXTNameGetString(getname());
 	else
-		tptr = title;
+		tptr = *title;
 
+	bool t_is_made = true;
 	OXTAutoStringRef newname;
 	if (editing != NULL)
 	{
 		OXTAutoValueRef bgname;
-		/* UNCHECKED */ editing->names(P_SHORT_NAME, &bgname);
-		/* UNCHECKED */ OXTStringFormat(&newname, "%@ (%s \"%@\")", tptr, OXTbackgroundstring, *bgname);
+		t_is_made = editing->names(P_SHORT_NAME, &bgname) &&
+			OXTStringFormat(&newname, "%@ (%s \"%@\")", tptr, OXTbackgroundstring, *bgname);
 	}
 	else
 	{
-		if (OXTStringIsEmpty(title) && mode == WM_TOP_LEVEL && OXTdispatcher->cut(True))
+		if (OXTStringIsEmpty(*title) && mode == WM_TOP_LEVEL && OXTdispatcher->cut(True))
 		{
 			if ((cards->next()) == cards)
-				/* UNCHECKED */ OXTStringFormat(&newname, "%@ *", tptr);
+				t_is_made = OXTStringFormat(&newname, "%@ *", tptr);
 			else
 			{
 				uint2 num;
 				count(CT_CARD, CT_UNDEFINED, curcard, num);
-				/* UNCHECKED */ OXTStringFormat(&newname, "%@ (%d) *", tptr, num);
+				t_is_made = OXTStringFormat(&newname, "%@ (%d) *", tptr, num);
 			}
 		}
 		else
-			if (OXTStringIsEmpty(title) && mode == WM_TOP_LEVEL_LOCKED
+			if (OXTStringIsEmpty(*title) && mode == WM_TOP_LEVEL_LOCKED
 			        && cards->next() != cards)
 			{
 				uint2 num;
 				count(CT_CARD, CT_UNDEFINED, curcard, num);
-				/* UNCHECKED */ OXTStringFormat(&newname, "%@ (%d)", tptr, num);
+				t_is_made = OXTStringFormat(&newname, "%@ (%d)", tptr, num);
 			}
 			else
 				newname = tptr;
 	}
-	if (!OXTStringIsEqualTo(*newname, titlestring, kOXTStringOptionCompareExact))
+	// (The window keeps the title that it has. This is tried again the next time it is drawn.)
+	if (!t_is_made)
+		return;
+	
+	if (!OXTStringIsEqualTo(*newname, *titlestring, kOXTStringOptionCompareExact))
 	{
-		OXTValueAssign(titlestring, *newname);
-		m_window->SetTitle(titlestring);
+		titlestring . Reset(*newname);
+		m_window->SetTitle(*titlestring);
 	}
 	
 	state &= ~CS_TITLE_CHANGED;
@@ -1597,7 +1611,7 @@ void OXTStack::reopenwindow()
 		m_window->Close();
 
 	destroywindow();
-	OXTValueAssign(titlestring, kOXTEmptyString);
+	titlestring . Reset(kOXTEmptyString);
 	if (getstyleint(flags) != 0)
 		mode = (Window_mode)(getstyleint(flags) + WM_TOP_LEVEL_LOCKED);
 
@@ -1639,7 +1653,7 @@ void OXTStack::remakewindow()
 	{
 		stop_externals();
 		destroywindow();
-		OXTValueAssign(titlestring, kOXTEmptyString);
+		titlestring . Reset(kOXTEmptyString);
 	}
 }
 
@@ -1744,7 +1758,7 @@ void OXTStack::openas(Window_mode p_mode, OXTStack *&x_parent, Window_position p
 	{
 		stop_externals();
 		destroywindow();
-		OXTValueAssign(titlestring, kOXTEmptyString);
+		titlestring . Reset(kOXTEmptyString);
 	}
 	mode = p_mode;
 	wposition = p_position;
@@ -2337,12 +2351,12 @@ bool OXTStack::getstackfiles(OXTStringRef& r_stackfiles)
 	if (t_success)
 		t_success = OXTListCreateMutable('\n', &t_file_list);
 	
-	for (uint2 i = 0; i < nstackfiles; i++)
+	for (uindex_t i = 0; i < nstackfiles; i++)
 	{
 		OXTAutoStringRef t_filename;
 		
 		if (t_success)
-			t_success = OXTStringFormat(&t_filename, "%@,%@", stackfiles[i].stackname, stackfiles[i].filename);
+			t_success = OXTStringFormat(&t_filename, "%@,%@", *stackfiles[i].stackname, *stackfiles[i].filename);
 		
 		if (t_success)
 			t_success = OXTListAppend(*t_file_list, *t_filename);
@@ -2354,104 +2368,80 @@ bool OXTStack::getstackfiles(OXTStringRef& r_stackfiles)
 	return t_success;
 }
 
-bool OXTStack::stringtostackfiles(OXTStringRef d_strref, OXTStackfile **sf, uint2 &nf)
+bool OXTStack::setstackfiles(OXTStringRef p_text)
 {
-	OXTStackfile *newsf = NULL;
-	uint2 nnewsf = 0;
-
-    bool t_success;
-	t_success = true;
-    
-	uindex_t t_old_offset;
-	t_old_offset = 0;
-	uindex_t t_new_offset;
-	t_new_offset = 0;
-    
 	uindex_t t_length;
-	t_length = OXTStringGetLength(d_strref);
-    
-	while (t_success && t_old_offset <= t_length)
+	t_length = OXTStringGetLength(p_text);
+
+	// Each has a line of its own
+	uindex_t t_line_count;
+	t_line_count = OXTStringCountChar(p_text, OXTRangeMake(0, t_length), '\n', kOXTStringOptionCompareExact) + 1;
+	OXTAutoPointer<OXTStackfile[]> t_files = new (nothrow) OXTStackfile[t_line_count];
+	if (*t_files == nil)
+		return OXTErrorThrowOutOfMemory();
+
+	uindex_t t_count = 0;
+	uindex_t t_old_offset = 0;
+	while (t_old_offset <= t_length)
 	{
-		OXTAutoStringRef t_line;
-		
-		if (!OXTStringFirstIndexOfChar(d_strref, '\n', t_old_offset, kOXTCompareExact, t_new_offset))
+		uindex_t t_new_offset;
+		if (!OXTStringFirstIndexOfChar(p_text, '\n', t_old_offset, kOXTStringOptionCompareExact, t_new_offset))
 			t_new_offset = t_length;
-        
-		t_success = OXTStringCopySubstring(d_strref, OXTRangeMakeMinMax(t_old_offset, t_new_offset), &t_line);
-		if (t_success && t_new_offset > t_old_offset)
+
+		if (t_new_offset > t_old_offset)
 		{
-			OXTAutoStringRef t_stack_name;
-			OXTAutoStringRef t_file_name;
-            
-			t_success = OXTStringDivideAtChar(*t_line, ',', kOXTCompareExact, &t_stack_name, &t_file_name);
-            
-			if (t_success && OXTStringGetLength(*t_file_name) != 0)
+			OXTAutoStringRef t_line, t_stack_name, t_file_name;
+			if (!OXTStringCopySubstring(p_text, OXTRangeMakeMinMax(t_old_offset, t_new_offset), &t_line) ||
+			    !OXTStringDivideAtChar(*t_line, ',', kOXTStringOptionCompareExact, &t_stack_name, &t_file_name))
+				return false;
+
+			if (!OXTStringIsEmpty(*t_file_name))
 			{
-				OXTU_realloc((char **)&newsf, nnewsf, nnewsf + 1, sizeof(OXTStackfile));
-				newsf[nnewsf].stackname = OXTValueRetain(*t_stack_name);
-				newsf[nnewsf].filename = OXTValueRetain(*t_file_name);
-				nnewsf++;
+				t_files[t_count].stackname = *t_stack_name;
+				t_files[t_count].filename = *t_file_name;
+				t_count++;
 			}
 		}
 		t_old_offset = t_new_offset + 1;
 	}
-    
-	if (t_success)
-	{
-		stackfiles = newsf;
-		nstackfiles = nnewsf;
-        
-		if (nstackfiles != 0)
-			flags |= F_STACK_FILES;
-		else
-			flags &= ~F_STACK_FILES;
-	}
-    
-	*sf = newsf;
-	nf = nnewsf;
-    
-    return t_success;
-}
 
-void OXTStack::setstackfiles(OXTStringRef s)
-{
-	while (nstackfiles--)
-	{
-		OXTValueRelease(stackfiles[nstackfiles].stackname);
-		OXTValueRelease(stackfiles[nstackfiles].filename);
-	}
-	delete stackfiles;
-	stringtostackfiles(s, &stackfiles, nstackfiles);
+	stackfiles . Reset(t_count != 0 ? t_files . Release() : nil);
+	nstackfiles = t_count;
+	if (t_count != 0)
+		flags |= F_STACK_FILES;
+	else
+		flags &= ~F_STACK_FILES;
+
+	return true;
 }
 
 void OXTStack::getstackfile(OXTStringRef p_name, OXTStringRef &r_name)
 {
-	if (stackfiles != NULL)
-	{
-		uint2 i;
-		for (i = 0 ; i < nstackfiles ; i++)
-			if (OXTStringIsEqualTo(stackfiles[i].stackname, p_name, kOXTStringOptionCompareCaseless))
+	for (uindex_t i = 0 ; i < nstackfiles ; i++)
+		if (OXTStringIsEqualTo(*stackfiles[i].stackname, p_name, kOXTStringOptionCompareCaseless))
+		{
+			OXTStringRef t_file = *stackfiles[i].filename;
+			if (OXTStringIsEmpty(*filename) || OXTStringGetCharAtIndex(t_file, 0) == '/' || OXTStringGetCharAtIndex(t_file, 1) == ':')
 			{
-				if (OXTStringIsEmpty(filename) || OXTStringGetCharAtIndex(stackfiles[i].filename, 0) == '/' || OXTStringGetCharAtIndex(stackfiles[i].filename, 1) == ':')
-				{
-					r_name = OXTValueRetain(stackfiles[i].filename);
-					return;
-				}
-
-				uindex_t t_index;
-				if (!OXTStringLastIndexOfChar(filename, PATH_SEPARATOR, -1, kOXTStringOptionCompareExact, t_index))
-				{
-					r_name = OXTValueRetain(filename);
-					return;
-				}
-				
-				OXTStringRef t_filename;
-				/* UNCHECKED */ OXTStringMutableCopySubstring(filename, OXTRangeMake(0, t_index + 1), t_filename);
-				/* UNCHECKED */ OXTStringAppend(t_filename, stackfiles[i].filename);
-				/* UNCHECKED */ OXTStringCopyAndRelease(t_filename, r_name);
+				r_name = OXTValueRetain(t_file);
 				return;
 			}
-	}
+
+			uindex_t t_index;
+			if (!OXTStringLastIndexOfChar(*filename, PATH_SEPARATOR, -1, kOXTStringOptionCompareExact, t_index))
+			{
+				r_name = OXTValueRetain(*filename);
+				return;
+			}
+
+			OXTAutoStringRef t_folder;
+			if (OXTStringCopySubstring(*filename, OXTRangeMake(0, t_index + 1), &t_folder) &&
+			    OXTStringFormat(r_name, "%@%@", *t_folder, t_file))
+				return;
+
+			OXTNoMemoryTellScript();
+			break;
+		}
 	r_name = OXTValueRetain(kOXTEmptyString);
 }
 
@@ -2463,7 +2453,7 @@ void OXTStack::setfilename(OXTStringRef f)
 		OXTNoMemoryTellScript();
 		return;
 	}
-	OXTValueAssign(filename, *out_filename_string);
+	filename . Reset(*out_filename_string);
 }
 
 void OXTStack::loadwindowshape()
@@ -2534,11 +2524,7 @@ bool OXTStack::snapshottilecache(OXTRectangle p_area, OXTGImageRef& r_pixmap)
 void OXTStack::applyupdates(void)
 {
 	// MW-2011-09-13: [[ Effects ]] Ditch any snapshot.
-	if (m_snapshot != nil)
-	{
-		OXTGImageRelease(m_snapshot);
-		m_snapshot = nil;
-	}
+	m_snapshot = nil;
 	
 	// Ensure the title is up to date.
 	if (getstate(CS_TITLE_CHANGED))
@@ -2568,11 +2554,8 @@ void OXTStack::render(OXTGContextRef p_context, const OXTRectangle &p_rect)
 	OXTRectangle t_rect;
 	t_rect = OXTRectangleGetTransformedBounds(p_rect, OXTGAffineTransformInvert(t_transform));
 	
-	OXTGraphicsContext *t_old_context = nil;
-	t_old_context = new (nothrow) OXTGraphicsContext(p_context);
-	if (t_old_context != nil)
-		render(t_old_context, t_rect);
-	delete t_old_context;
+	OXTGraphicsContext t_old_context(p_context);
+	render(&t_old_context, t_rect);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2665,19 +2648,13 @@ void OXTStack::view_surface_redrawwindow(OXTStackSurface *p_surface, OXTGRegionR
 
 void OXTStack::takewindowsnapshot(OXTStack *p_other_stack)
 {
-	OXTGImageRelease(m_snapshot);
-	m_snapshot = p_other_stack -> m_snapshot;
-	p_other_stack -> m_snapshot = nil;
+	m_snapshot = p_other_stack -> m_snapshot . Release();
 }
 
 void OXTStack::snapshotwindow(const OXTRectangle& p_area)
 {
 	// Dispose of any existing snapshot.
-	if (m_snapshot != nil)
-	{
-		OXTGImageRelease(m_snapshot);
-		m_snapshot = nil;
-	}
+	m_snapshot = nil;
 
 	// If the window isn't open, or is invisible do nothing.
 	if (opened == 0 || !haswindow() || !isvisible())
@@ -2696,13 +2673,8 @@ void OXTStack::snapshotwindow(const OXTRectangle& p_area)
 		updatetilecache();
 	}
 	
-	if (!snapshottilecache(t_effect_area, m_snapshot))
+	if (!snapshottilecache(t_effect_area, &m_snapshot))
 	{	
-		bool t_success = true;
-		// Render the current content.
-		OXTGContextRef t_context = nil;
-		OXTContext *t_gfxcontext = nil;
-
 		// IM-2013-07-18: [[ ResIndependence ]] take stack snapshot at device resolution
 		// IM-2013-08-21: [[ ResIndependence ]] Align snapshots to device pixel boundaries
 		// IM-2013-09-30: [[ FullscreenMode ]] Use stack transform to get device coords
@@ -2717,40 +2689,31 @@ void OXTStack::snapshotwindow(const OXTRectangle& p_area)
 		t_surface_rect = OXTRectangleGetScaledBounds(t_effect_area, view_getbackingscale());
 		t_user_rect = OXTRectangleGetTransformedBounds(t_surface_rect, OXTGAffineTransformInvert(t_transform));
 		
-		if (t_success)
-			t_success = OXTGContextCreate(t_surface_rect.width, t_surface_rect.height, false, t_context);
-
-		if (t_success)
+		// Render the current content.
+		OXTAutoCustomPointer<__OXTGContext, OXTGContextRelease> t_context;
+		if (OXTGContextCreate(t_surface_rect.width, t_surface_rect.height, false, &t_context))
 		{
-			OXTGContextTranslateCTM(t_context, -t_surface_rect.x, -t_surface_rect.y);
+			OXTGContextTranslateCTM(*t_context, -t_surface_rect.x, -t_surface_rect.y);
 			
 			// IM-2013-09-30: [[ FullscreenMode ]] Apply stack transform to snapshot context
-			OXTGContextConcatCTM(t_context, t_transform);
+			OXTGContextConcatCTM(*t_context, t_transform);
 			
-			t_success = nil != (t_gfxcontext = new (nothrow) OXTGraphicsContext(t_context));
-		}
-
-		if (t_success)
-		{
-			t_gfxcontext -> setclip(t_user_rect);
-			render(t_gfxcontext, t_user_rect);
+			OXTGraphicsContext t_gfxcontext(*t_context);
+			t_gfxcontext . setclip(t_user_rect);
+			render(&t_gfxcontext, t_user_rect);
 			
 			OXTWindowShape *t_shape;
 			t_shape = m_window->GetShape();
 			if (t_shape != nil && !t_shape -> is_sharp)
 			{
-				t_gfxcontext -> setclip(t_user_rect);
-				t_gfxcontext -> applywindowshape(t_shape, t_user_rect . width, t_user_rect . height);
+				t_gfxcontext . setclip(t_user_rect);
+				t_gfxcontext . applywindowshape(t_shape, t_user_rect . width, t_user_rect . height);
 			}
-			
 		}
 
-		if (t_success)
-			t_success = OXTGContextCopyImage(t_context, m_snapshot);
-
-		delete t_gfxcontext;
-		OXTGContextRelease(t_context);
-
+		// (Without one the change is there at once, with no effect. An area that is empty has none.)
+		if ((*t_context == nil || !OXTGContextCopyImage(*t_context, &m_snapshot)) && OXTNoMemoryIsWhy())
+			OXTNoMemoryTellScript();
 	}
 	
 	m_window->PrepareForEffect(p_area);

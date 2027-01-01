@@ -556,6 +556,12 @@ IO_stat OXTEPS::load(IO_handle stream, uint32_t version)
 		return checkloadstat(IO_ERROR);
 	}
 	postscript = new (nothrow) char[size + 1];
+	if (postscript == nil)
+	{
+		size = 0;
+		OXTErrorThrowOutOfMemory();
+		return checkloadstat(IO_ERROR);
+	}
 	if ((stat = IO_read(postscript, size, stream)) != IO_NORMAL)
 		return checkloadstat(stat);
 	postscript[size] = '\0';
@@ -605,6 +611,11 @@ IO_stat OXTEPS::load(IO_handle stream, uint32_t version)
 		if (pagecount > 0)
 		{
 			pageIndex = new (nothrow) uint4[pagecount];
+			if (pageIndex == nil)
+			{
+				pagecount = 0;
+				return checkloadstat(IO_ERROR);
+			}
 			for (i = 0 ; i < pagecount ; i++)
 				if ((stat = IO_read_uint4(&pageIndex[i], stream)) != IO_NORMAL)
 					return checkloadstat(stat);
