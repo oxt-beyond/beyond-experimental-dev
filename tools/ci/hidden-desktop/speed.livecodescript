@@ -2,7 +2,7 @@ script "WindowSpeed"
 /* For this branch only: how long the things take that an app with windows does all the
 time, in microseconds for each. Written as "name<tab>microseconds" to the file OXT_OUT. */
 local sCount, sWanted, sDone, sStart, sOut, sName, sList, sBest, sRound, sTimes
-constant kActions = "message,dispatched,waited,idle turn,window,hidden window,palette,moved window,sized window,title,moved button,button text,hilite,field text,typed,styled text,scrolled,new control,card,lock screen,snapshot,image,menu,colours,tooltip,mouse,mouse button,screens,effect,graphic,timer"
+constant kActions = "message,dispatched,waited,idle turn,window,hidden window,palette,moved window,sized window,moved button,button text,hilite,field text,typed,styled text,scrolled,new control,card,lock screen,snapshot,image,menu,colours,tooltip,mouse,mouse button,screens,effect,graphic,timer,title"
 
 on startup
    send "goOn" to me in 50 milliseconds
@@ -96,7 +96,9 @@ command measure
 end measure
 
 command measured pTook
-   if pTook < 60 and sRound is 0 and sTimes < 1000000 then
+   -- (a window manager on Linux still works on thousands of titles when the next engine has
+   -- begun, and answers it too late)
+   if pTook < 60 and sRound is 0 and sTimes < 1000000 and (sName is not "title" or sTimes < 200) then
       multiply sTimes by 2
    else
       add 1 to sRound

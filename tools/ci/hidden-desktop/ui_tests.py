@@ -1,0 +1,63 @@
+# For this branch only: the engine tests that need windows (TestSkipIfNot "ui"), run by engines
+# with windows on this computer's own screen. ENGINES as name=folder; PART of PARTS of the files.
+import os, re, subprocess, sys
+
+here = os.path.dirname(os.path.abspath(__file__))
+repo = os.path.normpath(os.path.join(here, '..', '..', '..'))
+part, parts = int(os.environ.get('PART', '0')), int(os.environ.get('PARTS', '1'))
+arch = os.environ.get('ARCH', 'x86_64')
+root = os.path.join(repo, 'tests', 'lcs')
+only = os.environ.get('ONLY', '')
+
+names = []
+for folder, dirs, files in os.walk(root):
+    dirs.sort()
+    for f in sorted(files):
+        if f.endswith('.livecodescript') and not f.startswith(('_', '.')):
+            text = open(os.path.join(folder, f), encoding='utf-8-sig', errors='replace').read()
+            if re.search(r'TestSkipIfNot "(ui|clipboard)"', text):
+                name = os.path.relpath(os.path.join(folder, f), root).replace('\\', '/')[:-len('.livecodescript')]
+                if not only or re.search(only, name):
+                    names.append(name)
+names = names[part::parts]
+print('%d files: %s' % (len(names), ' '.join(names)), flush=True)
+pattern = '^lcs: (' + '|'.join(re.escape(n).replace('\\/', '/') for n in names) + '): '
+
+os.makedirs('logs', exist_ok=True)
+found = {}
+for named in sys.argv[1:]:
+    name, folder = named.split('=', 1)
+    print('== ' + name, flush=True)
+    log = os.path.join('logs', 'ui-' + name + '.log')
+    p = subprocess.run([sys.executable, os.path.join(repo, 'tools', 'ci', 'run_engine_tests.py'), '--bin', folder, '--arch', arch,
+                        '--suite', 'lcs', '--filter', pattern, '--with-windows', '.', '--jobs', '1', '--timeout', '90',
+                        '--retries', '1', '--log', log],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace')
+    rows = {}
+    for line in p.stdout.splitlines():
+        m = re.match(r'(PASS|FAIL|XFAIL|XPASS|SKIP|CRASH|FLAKY)\s+(.*?) \(with windows\)(.*)', line)
+        if m:
+            rows[m.group(2)] = (m.group(1), m.group(3).strip())
+    found[name] = rows
+    counts = {}
+    for result, _ in rows.values():
+        counts[result] = counts.get(result, 0) + 1
+    print('%s: exit %s, %s' % (name, p.returncode, ', '.join('%d %s' % (n, r) for r, n in sorted(counts.items()))), flush=True)
+    said = p.stdout.splitlines()
+    print('\n'.join(l[:600] for l in said[-12:]))
+    for line in said:
+        if line.startswith('::error') or 'not ok' in line:
+            print(name + ' | ' + line[:900])
+
+newest = list(found)[0]
+bad = []
+for test, (result, how) in sorted(found[newest].items()):
+    if result not in ('PASS', 'SKIP', 'XFAIL'):
+        others = ', '.join('%s %s %s' % (n, *found[n].get(test, ('-', ''))) for n in found if n != newest)
+        bad.append('%-5s %s %s (%s)' % (result, test, how, others))
+print('== what fails with windows in ' + newest)
+print('\n'.join(bad) or 'nothing')
+print('== what another skips or does not know, and what was skipped')
+skipped = [t for t, (r, _) in sorted(found[newest].items()) if r == 'SKIP']
+print('%d skipped: %s' % (len(skipped), ', '.join(sorted(set(t.split(': ')[0] for t in skipped)))))
+sys.exit(1 if bad else 0)

@@ -1,0 +1,66 @@
+# For this branch only, not for main: the engine tests that need windows, run
+# with windows on Windows, which the builds do with Xvfb on Linux alone. By the
+# engine of the second joint state and by the last test version's (1).
+name: Windows, tests with windows
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/windows-ui-tests.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RELEASE: v0.2.10-experimental.4
+  ENGINE_RUN: '53131258396'
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  tests:
+    name: With windows ${{ matrix.arch }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64]
+        part: [0, 1, 2, 3]
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      ARCH: ${{ matrix.arch }}
+      PART: ${{ matrix.part }}
+      PARTS: '4'
+    steps:
+      - uses: actions/checkout@v7
+      - name: The engines
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          New-Item -ItemType Directory old, logs | Out-Null
+          gh run download $env:ENGINE_RUN --repo $env:GITHUB_REPOSITORY --name "second-win-$env:ARCH-bin" --dir dl-new
+          & $seven x -y "dl-new\win-$env:ARCH-bin.zip" | Select-Object -Last 3
+          if (-not (Test-Path "win-$env:ARCH-bin\standalone-community.exe")) { throw 'no engine' }
+          "new=$PWD\win-$env:ARCH-bin" >> $env:GITHUB_ENV
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern "*-win-$env:ARCH-binaries.zip" --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          $old = (Get-ChildItem old -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).DirectoryName
+          if (-not $old) { throw 'no engine in the release' }
+          Get-ChildItem $old | Select-Object -First 60 Name | Format-Wide -Column 4 | Out-String | Write-Host
+          "old=$old" >> $env:GITHUB_ENV
+      - name: Tests with windows
+        run: python tools/ci/hidden-desktop/ui_tests.py "new=$env:new" "old=$env:old"
+      - name: What they said
+        if: ${{ failure() }}
+        run: |
+          foreach ($log in 'logs\ui-new.log', 'logs\ui-old.log') {
+            if (-not (Test-Path $log)) { continue }
+            Write-Host "===== $log"
+            $text = Get-Content -LiteralPath $log -Raw
+            # Each test's part that has a "not ok" in it
+            foreach ($one in ($text -split '(?m)^(?===+ |--- )')) {
+              if ($one -match '(?m)^not ok|did not end|crash') { Write-Host $one.Substring(0, [Math]::Min(3000, $one.Length)) }
+            }
+          }
