@@ -1012,7 +1012,7 @@ jobs:
       - name: Windows left behind check
         if: ${{ !cancelled() && matrix.arch == 'arm64' }}
         timeout-minutes: 15
-        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 3 --engine
+        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 4 --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
       # What a user and a script get of the screens: where a script is told they

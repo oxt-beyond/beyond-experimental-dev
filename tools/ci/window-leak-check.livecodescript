@@ -21,7 +21,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- is done $OXT_TIMES times in one handler, and that $OXT_ROUNDS times over. After each round,
 -- when the handler has ended, that program counts what the engine has.
 -- A case is a handler "case<name>", and "case<name>Before" makes what it needs. Each has an
--- engine of its own.
+-- engine of its own. The rounds of one whose name ends with "InOneHandler" are all in one
+-- handler, which goes on while it is counted.
 
 local sCount, sRound, sStart
 
@@ -37,17 +38,46 @@ on doBefore
       failed tError
    end try
    put 0 into sRound
-   send "doRound" to me in 100 milliseconds
+   if $OXT_CASE ends with "InOneHandler" then
+      send "doRounds" to me in 100 milliseconds
+   else
+      send "doRound" to me in 100 milliseconds
+   end if
 end doBefore
 
 on doRound
-   local tError
    add 1 to sRound
    if sRound > $OXT_ROUNDS then
       say "over"
       quit 0
       exit doRound
    end if
+   doTimes
+   -- What a system does later: a window that goes, or what belongs to an event. A Mac keeps
+   -- much of it until the handler has ended
+   send "doSay" to me in 300 milliseconds
+end doRound
+
+on doRounds
+   repeat $OXT_ROUNDS times
+      add 1 to sRound
+      doTimes
+      say sRound
+      put the milliseconds into sStart
+      repeat until there is a file ($OXT_FOLDER & "/seen" & sCount)
+         if the milliseconds - sStart > 60000 then
+            quit 2
+            exit to top
+         end if
+         wait 5 milliseconds
+      end repeat
+   end repeat
+   say "over"
+   quit 0
+end doRounds
+
+private command doTimes
+   local tError
    try
       repeat $OXT_TIMES times
          dispatch "case" & $OXT_CASE
@@ -57,10 +87,7 @@ on doRound
    catch tError
       failed tError
    end try
-   -- What a system does later: a window that goes, or what belongs to an event. A Mac keeps
-   -- much of it until the handler has ended
-   send "doSay" to me in 300 milliseconds
-end doRound
+end doTimes
 
 on doSay
    say sRound
@@ -392,6 +419,16 @@ on caseControls
    wait 1 millisecond with messages
    enable button "standard" of stack "One"
 end caseControls
+
+-- And in a handler that goes on: what the system lends to draw a control is given back then
+on casePicturesInOneHandlerBefore
+   caseControlsBefore
+end casePicturesInOneHandlerBefore
+
+on casePicturesInOneHandler
+   local tPicture
+   export snapshot from card 1 of stack "One" to tPicture as PNG
+end casePicturesInOneHandler
 
 on caseEffectsBefore
    openOne "One", "100,100,400,300"

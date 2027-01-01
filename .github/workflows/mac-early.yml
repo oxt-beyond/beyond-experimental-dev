@@ -1,5 +1,6 @@
 # For this branch only, not for main: what the engine leaves behind of its
-# windows on a Mac, with the standalone engine alone, compiled before (6).
+# windows on a Mac, with the standalone engine alone, compiled at once from the
+# state whose libraries are in the cache, with the newest repair in it (7).
 name: Mac engine, early
 
 on:
@@ -14,12 +15,91 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
   RELEASE: v0.2.10-experimental.4
-  # The run that compiled the engine of this state
-  COMPILED: 53117275488
 
 jobs:
+  engine:
+    name: Compile the standalone engine
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      ARCH: arm64
+      TARGET_ARCH: arm64
+      XCODE_TARGET_SDK: macosx
+      XCODE_HOST_SDK: macosx
+      PREBUILT_MAC_ARCHS: arm64
+      MODE: release
+      BUILDTYPE: Release
+      XCODE_VERSION: '16.4'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 23a03ed4480c13ea1da6867f1d6bd2f438bc79c1
+      - name: The repair
+        run: |
+          python3 - <<'END'
+          p = 'engine/src/mac-theme-draw.mm'
+          s = open(p, encoding='utf-8').read()
+          call = '\tOXTMacThemeDraw(t_cgcontext, p_type, *p_info);\n'
+          assert s.count(call) == 1
+          s = s.replace(call, '\t@autoreleasepool\n\t{\n\t' + call + '\t}\n')
+          open(p, 'w', encoding='utf-8').write(s)
+          END
+          git diff
+      - name: Select Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      - name: Choose the JDK
+        run: |
+          for v in JAVA_HOME_17_arm64 JAVA_HOME_11_arm64 JAVA_HOME_21_arm64; do
+            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then
+              echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"; exit 0
+            fi
+          done
+          exit 1
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        run: |
+          scripts=$(cat prebuilt/versions/* prebuilt/scripts/*.sh prebuilt/scripts/*.inc \
+                        prebuilt/build-libraries.sh prebuilt/package-libs.sh \
+                        prebuilt/thirdparty.gyp config/*.gypi | shasum -a 256 | cut -c1-16)
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+      - name: Restore prebuilt libraries
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Fetch prebuilt libraries
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          cd prebuilt
+          PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac
+      - name: Configure
+        run: ./config.sh --platform mac
+      - name: Build
+        run: |
+          set -o pipefail
+          find build-mac -name '*.xcodeproj' -maxdepth 4 | head -40
+          xcodebuild -project build-mac/livecode/engine/engine.xcodeproj \
+            -configuration Release -target standalone \
+            -jobs "$(sysctl -n hw.ncpu)" 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E '(error|\*\* BUILD|Undefined symbols|duplicate symbol|^ld: )' || true
+          tail -5 "$RUNNER_TEMP/xcodebuild.log"
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
+      - name: Pack
+        run: |
+          ls _build/mac/Release
+          tar -C _build/mac/Release -cJf engine.tar.xz Standalone-Community.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: early-mac-engine
+          path: engine.tar.xz
+
   left:
     name: What is left on ${{ matrix.runs-on }}
+    needs: engine
     strategy:
       fail-fast: false
       matrix:
@@ -30,109 +110,18 @@ jobs:
       - uses: actions/checkout@v7
       - name: The engines
         run: |
-          gh run download "$COMPILED" --repo "$GITHUB_REPOSITORY" --name early-mac-engine --dir dl
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name early-mac-engine --dir dl
           mkdir new old
           tar -C new -xJf dl/engine.tar.xz
           gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern '*-mac-universal-binaries.tar.xz' --dir dl-old
           tar -C old -xJf dl-old/*.tar.xz
           echo "NEW=$(find "$PWD/new" -name Standalone-Community -type f | head -1)" >> "$GITHUB_ENV"
           echo "OLD=$(find "$PWD/old" -name Standalone-Community -type f | head -1)" >> "$GITHUB_ENV"
-      - name: What the system keeps by itself
+      - name: As the builds run it
+        if: ${{ !cancelled() }}
+        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 4 --log left.log --engine "$NEW"
+      - name: Pictures in one handler, beside the newest release
         if: ${{ !cancelled() }}
         run: |
-          mkdir asks && cat > asks/asks.mm <<'END'
-          #import <Cocoa/Cocoa.h>
-          #include <CoreVideo/CVDisplayLink.h>
-          #include <unistd.h>
-          static volatile int s_fired;
-          static CVReturn fired(CVDisplayLinkRef, const CVTimeStamp *, const CVTimeStamp *, CVOptionFlags, CVOptionFlags *, void *)
-          { s_fired++; return kCVReturnSuccess; }
-          @interface View : NSView { NSTrackingArea *m_area; @public bool m_keeps; } @end
-          @implementation View
-          - (void)updateTrackingAreas
-          {
-            [super updateTrackingAreas];
-            if (m_area != nil && m_keeps) return;
-            if (m_area != nil) { [self removeTrackingArea: m_area]; [m_area release]; }
-            m_area = [[NSTrackingArea alloc] initWithRect: [self bounds] options: (NSTrackingMouseEnteredAndExited |
-              NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect | NSTrackingEnabledDuringMouseDrag)
-              owner: self userInfo: nil];
-            [self addTrackingArea: m_area];
-          }
-          @end
-          static void turn(double p_seconds)
-          {
-            NSDate *t_end = [NSDate dateWithTimeIntervalSinceNow: p_seconds];
-            NSEvent *t_event;
-            while ((t_event = [NSApp nextEventMatchingMask: NSEventMaskAny untilDate: t_end inMode: NSDefaultRunLoopMode dequeue: YES]))
-              [NSApp sendEvent: t_event];
-          }
-          int main(int argc, char **argv)
-          {
-            NSString *what = [NSString stringWithUTF8String: argv[1]];
-            int times = atoi(argv[2]);
-            NSWindow *window = nil;
-            @autoreleasepool
-            {
-              [NSApplication sharedApplication];
-              [NSApp setActivationPolicy: NSApplicationActivationPolicyRegular];
-              [NSApp finishLaunching];
-              window = [[NSWindow alloc] initWithContentRect: NSMakeRect(100, 100, 300, 200) styleMask: NSWindowStyleMaskTitled
-                backing: NSBackingStoreBuffered defer: NO];
-              View *view = [[View alloc] initWithFrame: NSMakeRect(0, 0, 300, 200)];
-              view->m_keeps = [what isEqualToString: @"area-kept"];
-              [window setContentView: view];
-              [window orderFront: nil];
-              turn(0.5);
-            }
-            CGWindowID number = (CGWindowID)[window windowNumber];
-            for (int i = 0; i < times; i++)
-              @autoreleasepool
-              {
-                if ([what isEqualToString: @"link"])
-                {
-                  CVDisplayLinkRef link;
-                  CVDisplayLinkCreateWithActiveCGDisplays(&link);
-                  CVDisplayLinkSetOutputCallback(link, &fired, nil);
-                  CVDisplayLinkStart(link);
-                  s_fired = 0;
-                  while (s_fired < 2) usleep(1000);
-                  CVDisplayLinkStop(link);
-                  CVDisplayLinkRelease(link);
-                }
-                else if ([what isEqualToString: @"screen"])
-                  CGImageRelease(CGWindowListCreateImage(CGRectMake(50, 50, 400, 300), kCGWindowListOptionOnScreenOnly, kCGNullWindowID, kCGWindowImageDefault));
-                else if ([what isEqualToString: @"window"])
-                  CGImageRelease(CGWindowListCreateImage(CGRectMake(100, 100, 100, 100), kCGWindowListOptionIncludingWindow, number, kCGWindowImageBoundsIgnoreFraming));
-                else if ([what isEqualToString: @"info"])
-                {
-                  CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
-                  if (list) CFRelease(list);
-                }
-                else if ([what isEqualToString: @"allowed"])
-                  CGPreflightScreenCaptureAccess();
-                else if ([what hasPrefix: @"area"])
-                {
-                  [window setFrame: NSMakeRect(100, 100, i % 2 ? 300 : 360, i % 2 ? 222 : 280) display: YES];
-                  turn(0.002);
-                }
-              }
-            @autoreleasepool { turn(0.5); }
-            printf("%s %d times, the screen may be seen: %d\n", argv[1], times, CGPreflightScreenCaptureAccess());
-            fflush(stdout);
-            sleep(20);
-            return 0;
-          }
-          END
-          clang++ -Wno-deprecated-declarations -mmacosx-version-min=11.0 -framework Cocoa -framework CoreVideo -o asks/asks asks/asks.mm
-          for what in link screen window info allowed area area-kept; do
-            for times in 1 101 301; do
-              asks/asks $what $times > asks/said 2>&1 & pid=$!
-              for i in $(seq 100); do grep -q times asks/said && break; sleep 0.5; done
-              echo "== $(grep times asks/said || cat asks/said)"
-              sudo heap $pid > asks/heap
-              grep -E 'All zones: .* bytes' asks/heap
-              grep -E ' (NSMutableDictionary|NSMutableDictionary \(Storage\)|NSTrackingArea|CVDisplayLink|CVCGDisplayLink|CGImage)  ' asks/heap | cut -c1-70 || true
-              kill $pid; wait $pid || true
-            done
-          done
+          python3 tools/ci/window_leak_check.py --only PicturesInOneHandler --engine "$NEW" --before "$OLD" || true
+          python3 tools/ci/window_leak_check.py --only PicturesInOneHandler --engine "$OLD" || true

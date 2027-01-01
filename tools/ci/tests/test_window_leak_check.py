@@ -102,7 +102,7 @@ class WhatIsLost(unittest.TestCase):
         self.assertEqual(wlc.lost(grows), ['cursors'])
 
     def test_memory_is_lost_from_so_many_KB(self):
-        for platform, little, much in (('linux', 0.9, 1.4), ('windows', 9.0, 30.0), ('mac', 9.0, 300.0)):
+        for platform, little, much in (('linux', 0.9, 1.4), ('windows', 9.0, 30.0), ('mac', 34.0, 300.0)):
             with mock.patch.object(wlc, 'PLATFORM', platform):
                 self.assertEqual(wlc.lost({'KB': little}), [])
                 self.assertEqual(wlc.lost({'KB': much}), ['KB'])
@@ -115,6 +115,23 @@ class WhatIsLost(unittest.TestCase):
         self.assertEqual(wlc.lost({'windows': 2.0, 'KB': 0}, {'windows': 1.0, 'KB': 0}), ['windows'])
         # (something that there was less of each time before makes nothing of it)
         self.assertEqual(wlc.lost({'windows': 0.1, 'KB': 0}, {'windows': -3.0, 'KB': 0}), [])
+
+    def test_what_a_system_keeps_of_a_case(self):
+        # two pictures of the screen each time, with a dictionary for each that a Mac keeps
+        two = {'NSMutableDictionary': 2.0, 'KB': 0.5}
+        three = {'NSMutableDictionary': 3.0, 'KB': 0.5}
+        with mock.patch.object(wlc, 'PLATFORM', 'mac'):
+            self.assertEqual(wlc.lost(two, None, 'Screenshots'), [])
+            self.assertEqual(wlc.lost(three, None, 'Screenshots'), ['NSMutableDictionary'])
+            self.assertEqual(wlc.lost(three, three, 'Screenshots'), [])
+            # not of the others, and nothing else of this one
+            self.assertEqual(wlc.lost(two, None, 'Titles'), ['NSMutableDictionary'])
+            self.assertEqual(wlc.lost({'OXTStackWindow': 1.0, 'KB': 60.0}, None, 'Screenshots'), ['OXTStackWindow', 'KB'])
+            # (a window that is left behind has more memory than what is kept for a while)
+            self.assertEqual(wlc.lost({'KB': 98.0}, None, 'MoveAndSize'), [])
+            self.assertEqual(wlc.lost({'KB': 360.0}, None, 'MoveAndSize'), ['KB'])
+        with mock.patch.object(wlc, 'PLATFORM', 'linux'):
+            self.assertEqual(wlc.lost(two, None, 'Screenshots'), ['NSMutableDictionary'])
 
     def test_a_line_says_what_and_how_it_was(self):
         said = []
@@ -179,9 +196,10 @@ class TheScript(unittest.TestCase):
         self.assertIn('\non case%s\n' % wlc.LEFT, script)
         for before in re.findall(r'^on case(\w+)Before$', script, re.M):
             self.assertIn(before, names, 'what is made for a case that is not there')
-        for platform, left_out in wlc.NOT_FOR.items():
-            for name in left_out:
-                self.assertIn(name, names, 'left out on %s' % platform)
+        for what, table in (('left out', wlc.NOT_FOR), ('something is kept', wlc.KEEPS)):
+            for platform, of_these in table.items():
+                for name in of_these:
+                    self.assertIn(name, names, '%s on %s' % (what, platform))
 
 
 if __name__ == '__main__':

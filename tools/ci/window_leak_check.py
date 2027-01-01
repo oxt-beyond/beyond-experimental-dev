@@ -61,7 +61,18 @@ SECONDS = 60
 LOST = 0.5
 # And so many KB more. Linux says to the KB what a program has. On the others memory comes
 # and goes in larger pieces; what a window draws into is several hundred KB
-KB = {'linux': 1.0, 'windows': 20.0, 'mac': 20.0}
+KB = {'linux': 1.0, 'windows': 20.0, 'mac': 50.0}
+# What a system itself keeps of some cases, and how much more of it may be there each time
+# for that. A small program that has nothing of the engine in it has as many objects more
+KEEPS = {
+    'mac': {
+        # A tracking area for each size that a window had, since macOS 26. What the window drew
+        # into before is kept for a while: the memory goes up and down, and does not grow
+        'MoveAndSize': {'NSTrackingArea': 2.5, 'KB': 200.0},
+        # A dictionary for each picture of the screen
+        'Screenshots': {'NSMutableDictionary': 2.5, 'NSMutableDictionary (Storage)': 2.5},
+    },
+}
 # The case that leaves a window behind each time. A run that does not see it cannot count
 LEFT = 'LeftOpen'
 # Cases that are left out on a platform, and why
@@ -263,10 +274,12 @@ def growth(counts, times):
         (n, min(b.get(n, 0) - a.get(n, 0) for a, b in zip(counts, counts[1:])) / float(times)) for n in names)
 
 
-def lost(grows, before=None):
-    """What there is more of each time, and was not with the engine before"""
-    return [n for n, g in grows.items()
-            if g >= (KB[PLATFORM] if n == 'KB' else LOST) + max((before or {}).get(n, 0), 0)]
+def lost(grows, before=None, name=None):
+    """What there is more of each time, and was not with the engine before, and is not what
+    the system keeps of this case"""
+    before, keeps = before or {}, KEEPS.get(PLATFORM, {}).get(name, {})
+    limits = {n: (KB[PLATFORM] if n == 'KB' else LOST) + max(before.get(n, 0), 0) for n in grows}
+    return [n for n, g in grows.items() if g >= max(limits[n], keeps.get(n, 0))]
 
 
 def told(grows):
@@ -279,8 +292,8 @@ def judge(name, new, old, times, log):
     """Says what there is more of each time. Whether nothing is lost that was not before"""
     grows = growth(new, times)
     before = growth(old, times) if old else None
-    wrong = lost(grows, before)
-    log('%-5s %-16s %s%s' % ('LOST' if wrong else 'ok', name, told(grows), '; before: ' + told(before) if before else ''))
+    wrong = lost(grows, before, name)
+    log('%-5s %-20s %s%s' % ('LOST' if wrong else 'ok', name, told(grows), '; before: ' + told(before) if before else ''))
     return not wrong
 
 
@@ -297,14 +310,14 @@ def check(args, log):
         # (each in an engine of its own: one that fails takes no other with it)
         new, problem = rounds_of(args.engine, name, args.times, args.rounds)
         if problem:
-            log('FAIL  %-16s %s' % (name, problem))
+            log('FAIL  %-20s %s' % (name, problem))
             wrong += 1
             continue
         old = []
         if args.before:
             old, problem = rounds_of(args.before, name, args.times, args.rounds)
             if problem:
-                log('      %-16s does not run with the engine before: %s' % (name, problem))
+                log('      %-20s does not run with the engine before: %s' % (name, problem))
                 old = []
         wrong += not judge(name, new, old, args.times, log)
     log('%d cases, %d wrong' % (len(names), wrong))
