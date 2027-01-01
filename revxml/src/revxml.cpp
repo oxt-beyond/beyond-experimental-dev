@@ -160,7 +160,7 @@ int retvalue = 0;
 SetGlobal("xmlvariable",tmessage,&retvalue);
 char mcmessage[256];
 // MDW-2013-07-09: [[ RevXmlXPath ]]
-sprintf(mcmessage,"global xmlvariable;try;send \"%s xmlvariable\" to current card of stack the topstack;catch errno;end try;put 0 into xmlvariable",messagename);
+snprintf(mcmessage, sizeof(mcmessage), "global xmlvariable;try;send \"%s xmlvariable\" to current card of stack the topstack;catch errno;end try;put 0 into xmlvariable",messagename);
 SendCardMessage(mcmessage, &retvalue);
 }
 
@@ -206,11 +206,17 @@ void CB_startElement(const char *name, const char **attributes)
 	if (buflen)
 		buffer[buflen-1] = '\0';
 	int retvalue = 0;
-	char mcmessage[256];
 	SetGlobal("xmlvariable",buffer,&retvalue);
-	sprintf(mcmessage,"global xmlvariable;send \"revStartXMLNode %s,xmlvariable\" to current card of stack the topstack;put 0 into xmlvariable",
-		name);
+
+	// (a name can have any length)
+	static const char s_format[] = "global xmlvariable;send \"revStartXMLNode %s,xmlvariable\" to current card of stack the topstack;put 0 into xmlvariable";
+	size_t t_size = sizeof(s_format) + strlen(name);
+	char *mcmessage = (char *)malloc(t_size);
+	if (mcmessage == NULL)
+		return;
+	snprintf(mcmessage, t_size, s_format, name);
 	SendCardMessage(mcmessage, &retvalue);
+	free(mcmessage);
 }
 
 /*MESSAGE: endElement - Called when an element's closing tag is encountered, or immediately\par
@@ -437,7 +443,7 @@ void XML_MaxEntityAmplification(char *args[], int nargs, char **retstring,
 	*error = False;
 	char *result = (char *)malloc(INTSTRSIZE);
 	if (result != NULL)
-		sprintf(result, "%u", CXMLDocument::maxamplification);
+		snprintf(result, INTSTRSIZE, "%u", CXMLDocument::maxamplification);
 	*retstring = (result != NULL ? result : (char *)calloc(1,1));
 }
 
@@ -519,7 +525,7 @@ void XML_NewDocument(char *args[], int nargs, char **retstring,
 				doclist.add(newdoc);
 				unsigned int docid = newdoc->GetID();
 				result = (char *)malloc(INTSTRSIZE);
-				sprintf(result,"%d",docid);
+				snprintf(result, INTSTRSIZE, "%d", docid);
 			}
 			else {
 				delete newdoc;
@@ -528,7 +534,7 @@ void XML_NewDocument(char *args[], int nargs, char **retstring,
 		}
 		else {
 			result = (char *)malloc(1024);
-			sprintf(result,"%s\n%s",xmlerrors[XMLERR_BADXML],newdoc->GetError());
+			snprintf(result, 1024, "%s\n%s", xmlerrors[XMLERR_BADXML],newdoc->GetError());
 			delete newdoc;
 		}
 	}
@@ -581,7 +587,7 @@ void XML_AddDTD(char *args[], int nargs, char **retstring,
                 result = istrdup(xmlerrors[XMLERR_BADDOCID]);
             else  if (!tdoc->AddDTD(args[1], (unsigned long)strlen(args[1]))) {
                 result = (char *)malloc(1024);
-                sprintf(result,"%s\n%s",xmlerrors[XMLERR_BADDTD],tdoc->GetError());
+                snprintf(result, 1024, "%s\n%s", xmlerrors[XMLERR_BADDTD],tdoc->GetError());
             }
         }
     }
@@ -611,7 +617,7 @@ void XML_ValidateDTD(char *args[], int nargs, char **retstring,
 					result = istrdup(xmlerrors[XMLERR_BADDOCID]);
 			else  if (!tdoc->ValidateDTD(args[1], (unsigned long)strlen(args[1]))) {
 					result = (char *)malloc(1024);
-					sprintf(result,"%s\n%s",xmlerrors[XMLERR_BADDTD],tdoc->GetError());
+					snprintf(result, 1024, "%s\n%s", xmlerrors[XMLERR_BADDTD],tdoc->GetError());
 			}
 	}
 	*retstring = (result != NULL ? result : (char *)calloc(1,1));
@@ -673,7 +679,7 @@ void XML_NewDocumentFromFile(char *args[], int nargs, char **retstring,
 				doclist.add(newdoc);
 				unsigned int docid = newdoc->GetID();
 				result = (char *)malloc(INTSTRSIZE);
-				sprintf(result,"%d",docid);
+				snprintf(result, INTSTRSIZE, "%d", docid);
 			}
 			else
 			{
@@ -684,7 +690,7 @@ void XML_NewDocumentFromFile(char *args[], int nargs, char **retstring,
 		else
 		{
 			result = (char *)malloc(1024);
-			sprintf(result,"%s\n%s",xmlerrors[XMLERR_BADXML],newdoc->GetError());
+			snprintf(result, 1024, "%s\n%s", xmlerrors[XMLERR_BADXML],newdoc->GetError());
 			delete newdoc;
 		}
 		free(tfile);
@@ -844,7 +850,7 @@ void XML_Documents(char *args[], int nargs, char **retstring,
 		for (theIterator = vdoclist->begin(); theIterator != vdoclist->end(); theIterator++){
 			CXMLDocument *tdoc = (CXMLDocument *)(*theIterator);
 			char idbuffer[INTSTRSIZE];
-			sprintf(idbuffer,"%d",tdoc->GetID());
+			snprintf(idbuffer, sizeof(idbuffer), "%d", tdoc->GetID());
 			strcat(result,idbuffer);
 			if (++numdocs != (int)vdoclist->size())
 				strcat(result,"\n");
@@ -1298,7 +1304,7 @@ void XML_AddXML(char *args[], int nargs, char **retstring,
 				if (!t_parsed)
                 {
 					result = (char *)malloc(1024);
-					sprintf(result,"%s\n%s",xmlerrors[XMLERR_BADXML],tnewdoc.GetError());
+					snprintf(result, 1024, "%s\n%s", xmlerrors[XMLERR_BADXML],tnewdoc.GetError());
 				}
 				else
                 {
@@ -1311,7 +1317,7 @@ void XML_AddXML(char *args[], int nargs, char **retstring,
 					if (!tnewdoc.GetRootElement(&newelement))
 					{
 						result = (char *)malloc(1024);
-						sprintf(result,"%s\n%s",xmlerrors[XMLERR_BADXML],tnewdoc.GetError());
+						snprintf(result, 1024, "%s\n%s", xmlerrors[XMLERR_BADXML],tnewdoc.GetError());
 					}
                     else if (!telement.MoveRemoteElement(&newelement, false, false))
                         result = istrdup(xmlerrors[XMLERR_BADCOPY]);
@@ -1782,7 +1788,7 @@ void XML_ChildCount(char *args[], int nargs, char **retstring,
 				maxdepth = atoi(args[3]);
 				int childcount = telement.ChildCount(childname,maxdepth);
 				result = (char *)malloc(INTSTRSIZE);
-				sprintf(result,"%d",childcount);
+				snprintf(result, INTSTRSIZE, "%d", childcount);
 			}
 		}
 	}
@@ -1841,7 +1847,7 @@ void XML_Children(char *args[], int nargs, char **retstring,
 						if (!curelement->IsTextNode())
 							util_concatstring(curelement->GetName(), (int)strlen(curelement->GetName()), result, buflen , bufsize);
 						if (bracketflag) {
-							sprintf(subscriptbuf,"[%d]",curelement->GetIndex());
+							snprintf(subscriptbuf, sizeof(subscriptbuf), "[%d]",curelement->GetIndex());
 							util_concatstring(subscriptbuf, (int)strlen(subscriptbuf),
 								result, buflen , bufsize);
 						}
@@ -1924,7 +1930,7 @@ void XML_Tree(char *args[], int nargs, char **retstring,
 						
 
 						if (bracketflag) {
-							sprintf(subscriptbuf,"[%d]", curelement->GetIndex());
+							snprintf(subscriptbuf, sizeof(subscriptbuf), "[%d]", curelement->GetIndex());
 							util_concatstring(subscriptbuf, (int)strlen(subscriptbuf),
 								result, buflen , bufsize);
 						}
@@ -2018,7 +2024,7 @@ void XML_ListOfChildText(char *args[], int nargs, char **retstring,
 						else if (t_path_type == pathTypeNameWithCount)
 						{
 							util_concatstring(curelement -> GetName(), (int)strlen(curelement -> GetName()), result, buflen, bufsize);
-							sprintf(subscriptbuf,"[%d]",curelement -> GetIndex());
+							snprintf(subscriptbuf, sizeof(subscriptbuf), "[%d]",curelement -> GetIndex());
 							util_concatstring(subscriptbuf, (int)strlen(subscriptbuf), result, buflen , bufsize);
 						}
 						else if (t_path_type == pathTypeFull)
@@ -3048,7 +3054,7 @@ void XML_xsltLoadStylesheet(char *args[], int nargs, char **retstring, Bool *pas
 					unsigned int docid = newdoc->GetID();
 
 					result = (char *)malloc(INTSTRSIZE);
-					sprintf(result,"%d",docid);
+					snprintf(result, INTSTRSIZE, "%d", docid);
 				
 					*retstring = istrdup(result);
 					free(result);
@@ -3104,7 +3110,7 @@ void XML_xsltLoadStylesheetFromFile(char *args[], int nargs, char **retstring, B
 			doclist.add(newdoc);
 			unsigned int docid = newdoc->GetID();
 			result = (char *)malloc(INTSTRSIZE);
-			sprintf(result,"%d",docid);
+			snprintf(result, INTSTRSIZE, "%d", docid);
 			*retstring = istrdup(result);
 			free(result);
 		}

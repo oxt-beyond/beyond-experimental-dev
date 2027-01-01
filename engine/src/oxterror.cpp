@@ -107,7 +107,7 @@ void OXTError::add(uint2 id, uint2 line, uint2 pos, const char *msg)
 void OXTError::add(uint2 id, uint2 line, uint2 pos, uint32_t v)
 {
 	char t_buffer[U4L];
-	sprintf(t_buffer, "%u", v);
+	snprintf(t_buffer, sizeof(t_buffer), "%u", v);
 	add(id, line, pos, t_buffer);
 }
 

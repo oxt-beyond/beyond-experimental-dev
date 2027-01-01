@@ -1075,7 +1075,7 @@ static char *set_array(const char *arg1, const char *arg2,
         OXTNameRef t_key;
 		if (value->keys == NULL ||  value->keys[i] == NULL)
 		{
-			sprintf(tbuf,"%d",i+1);
+			snprintf(tbuf, sizeof(tbuf), "%u", i + 1);
 			/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)tbuf, OXTCStringLength(tbuf), t_key);
 		}
 		else
@@ -1650,7 +1650,7 @@ static char *set_array_utf8(const char *arg1, const char *arg2,
         OXTNameRef t_key;
 		if (value->keys == NULL ||  value->keys[i] == NULL)
 		{
-			sprintf(tbuf,"%d",i+1);
+			snprintf(tbuf, sizeof(tbuf), "%u", i + 1);
 			/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)tbuf, OXTCStringLength(tbuf), t_key);
 		}
 		else

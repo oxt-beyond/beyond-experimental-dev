@@ -131,7 +131,7 @@ bool OXTUuidGenerateSHA1(const OXTUuid& p_namespace_id, OXTStringRef p_name, OXT
 
 void OXTUuidToCString(const OXTUuid& p_uuid, char r_uuid_string[kOXTUuidCStringLength])
 {
-	sprintf(r_uuid_string,
+	snprintf(r_uuid_string, kOXTUuidCStringLength,
 			"%08lx-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x",
 			(unsigned long)p_uuid . time_low,
 			(unsigned int)p_uuid . time_mid,

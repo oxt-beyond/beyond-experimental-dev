@@ -57,7 +57,7 @@ template<typename T>
 void check_describe(OXTTypeInfoRef p_type_info, T p_value, const char *p_format_str)
 {
     char t_format[256];
-    sprintf(t_format, p_format_str, p_value);
+    snprintf(t_format, sizeof(t_format), p_format_str, p_value);
     OXTAutoForeignValueRef t_boxed_value;
     EXPECT_TRUE(OXTForeignValueCreate(p_type_info, &p_value, &t_boxed_value));
     OXTAutoStringRef t_description;
