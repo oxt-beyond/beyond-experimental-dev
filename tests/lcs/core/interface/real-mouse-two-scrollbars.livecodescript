@@ -20,7 +20,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 A mouse that is moved and clicked on the screen, and what it does to the objects of a stack.
 */
 
-local sLibrary
+local sLibrary, sHasArrows
 
 on TestSetup
    local tProblem
@@ -107,7 +107,7 @@ end TestThumbLetGoOutside
 -- A press on each part of a scrollbar with these handlers. Once the buttons are up it has done what it does: it does
 -- not scroll on, and the thumb stays where it is when the mouse moves
 private command PressABar pName, pPress, pHandlers
-   local tPart, tPos
+   local tPart, tPos, tDone
    repeat for each item tPart in "the arrow before 25,the arrow behind 315,the track 200,the thumb 125"
       set the defaultStack to "RealMouse"
       create scrollbar "bar"
@@ -122,8 +122,16 @@ private command PressABar pName, pPress, pHandlers
       choose browse tool
       show scrollbar "bar"
       put the thumbPos of scrollbar "bar" into tPos
-      if pName is "a handler that waits" then
-         TestAssertIs pName & "," && word 1 to -2 of tPart, tPos, item itemOffset(word -2 of tPart, "before,behind,track,thumb") of "299,301,399,300"
+      if pName is "no handler" and tPos is 201 then
+         -- (many looks of GTK 3 have no arrows: the track is there)
+         put false into sHasArrows
+      end if
+      if pName is "no handler" or pName is "a handler that waits" then
+         put "299,301,399,300" into tDone
+         if not sHasArrows then
+            put "201,399,399,300" into tDone
+         end if
+         TestAssertIs pName & "," && word 1 to -2 of tPart, tPos, item itemOffset(word -2 of tPart, "before,behind,track,thumb") of tDone
       end if
       UseMouse "wait 400;" && Over("230,200") & "; wait 20;" && Over("280,30") & "; wait 20"
       TestAssertIs pName & "," && word 1 to -2 of tPart & ", and it is over", the thumbPos of scrollbar "bar", tPos
@@ -132,6 +140,8 @@ private command PressABar pName, pPress, pHandlers
 end PressABar
 
 on TestThePressIsOver
+   put true into sHasArrows
+   PressABar "no handler", "down 1; wait 30; up 1", empty
    PressABar "a handler that waits", "down 1; wait 30; up 1; wait 200", \
          "on mouseDown" & return & "wait 150 milliseconds with messages" & return & "end mouseDown"
    PressABar "a handler that hides it", "down 1; wait 30; up 1", \
