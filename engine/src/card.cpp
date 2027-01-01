@@ -1364,30 +1364,10 @@ Exec_stat OXTCard::handle(Handler_type htype, OXTNameRef mess, OXTParameter *par
 	{
 		if (objptrs != NULL && (stat == ES_NOT_HANDLED || stat == ES_PASS))
 		{
-			bool t_has_passed;
-			t_has_passed = false;
-			
-			OXTObjptr *tptr = objptrs->prev();
-			do
-			{
-				// MW-2011-08-08: [[ Groups ]] Use 'getrefasgroup()' to test for groupness.
-				OXTGroup *optr = tptr->getrefasgroup();
-				// MW-2011-08-08: [[ Groups ]] Use 'isbackground()' rather than !F_GROUP_ONLY.
-				if (optr != pass_from && optr != nil && optr -> isbackground())
-				{
-					stat = optr->handle(htype, mess, params, nil);
-					if (stat == ES_PASS)
-						t_has_passed = true;
-				}
-				tptr = tptr->prev();
-			}
-			while (tptr != objptrs->prev() && (stat == ES_PASS || stat == ES_NOT_HANDLED));
+			stat = handleinbackgrounds(htype, mess, params, pass_from, nullptr, stat);
 
 			if (!opened)
 				clear();
-				
-			if (t_has_passed)
-				stat = ES_PASS;
 		}
 
 		if (parent && (stat == ES_PASS || stat == ES_NOT_HANDLED))
@@ -1424,29 +1404,10 @@ Exec_stat OXTCard::handledynamic(Handler_type htype, OXTNameRef mess, OXTParamet
 	t_card_passed = stat == ES_PASS;
 	if (objptrs != NULL && (stat == ES_NOT_HANDLED || stat == ES_PASS))
 	{
-		bool t_has_passed;
-		t_has_passed = false;
-
-		OXTObjptr *tptr = objptrs->prev();
-		do
-		{
-			OXTGroup *optr = tptr->getrefasgroup();
-			if (optr != nil && optr -> isbackground() &&
-				(p_static_card == nil || p_static_card -> getobjptrforcontrol(optr) == nil))
-			{
-				stat = optr->handle(htype, mess, params, nil);
-				if (stat == ES_PASS)
-					t_has_passed = true;
-			}
-			tptr = tptr->prev();
-		}
-		while (tptr != objptrs->prev() && (stat == ES_PASS || stat == ES_NOT_HANDLED));
+		stat = handleinbackgrounds(htype, mess, params, nullptr, p_static_card, stat);
 
 		if (!opened)
 			clear();
-
-		if (t_has_passed)
-			stat = ES_PASS;
 	}
 
 	if (t_card_passed && stat == ES_NOT_HANDLED)

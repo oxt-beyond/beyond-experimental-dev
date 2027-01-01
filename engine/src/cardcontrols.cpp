@@ -147,6 +147,8 @@ void OXTCard::ensureids()
 
 void OXTCard::clear()
 {
+	if (objptrs == NULL)
+		return;
 	OXTObjptr *tptr = objptrs;
 	do
 	{
