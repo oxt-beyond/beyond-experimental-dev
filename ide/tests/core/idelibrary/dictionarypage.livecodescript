@@ -60,6 +60,15 @@ private command __Try pWhich
    TestAssert "one of another folder is made anew:" && pWhich, \
          (quote & sStyles & "bootstrap.min.css") is in tPage and "/another folder/" is not in tPage
    
+   -- OXT-Beyond Experimental: as an earlier version in this same folder made
+   -- it, without the sheet that has the colour chosen for the IDE
+   filter lines of tPage without "*/oxt-accent.css*"
+   put tPage into url ("binfile:" & tFile)
+   revIDEEnsureDictionaryUrl pWhich
+   put url ("binfile:" & tFile) into tPage
+   TestAssert "one of an earlier version is made anew:" && pWhich, \
+         (quote & sStyles & "oxt-accent.css" & quote) is in tPage and (quote & sStyles & "bootstrap.min.css") is in tPage
+   
    -- (the page of the APIs may have been made to open on a word)
    put "<!-- kept -->" after tPage
    put tPage into url ("binfile:" & tFile)

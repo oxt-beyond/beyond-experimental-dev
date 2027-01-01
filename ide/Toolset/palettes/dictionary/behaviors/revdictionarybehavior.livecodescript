@@ -55,6 +55,8 @@ on openStack
    get dictReadAppearance()
    if there is a stack "revIDELibrary" then
       oxtIDESubscribe "ideSystemAppearanceChanged"
+      -- OXT-Beyond Experimental: and have the colour chosen for the IDE
+      oxtIDESubscribe "ideLookColorChanged"
    end if
    oxtIDEGenerateDictionaryHTML sTab, sEntry["library"], sEntry["entry"], sEntry["type"]
    -- OXT-Beyond: (the page made opens on that word, and keeps it)
@@ -107,6 +109,15 @@ on showTab pTab
    -- (the page puts itself in the dark before it is first drawn)
    if sDark is true then
       put "?appearance=dark" after tUrl
+   end if
+   -- OXT-Beyond Experimental: (and in the colour chosen for the IDE)
+   if dictAccent() is not empty then
+      if sDark is true then
+         put "&" after tUrl
+      else
+         put "?" after tUrl
+      end if
+      put "accent=" & dictAccent() after tUrl
    end if
    -- (in the web IDE it cannot read that, and reads the IDE's page)
    dictMarkWebPage
@@ -310,10 +321,43 @@ private command dictApplyAppearance
    try
       -- (the script answers a string: the browser widget refuses any
       -- other answer, as a script error)
-      do "document.documentElement.classList.toggle('oxt-dark', " & (sDark is true) & "); 'ok'" in widget "Dictionary" of me
+      -- (OXT-Beyond Experimental: and the colour chosen for the IDE, whose
+      -- shades are others in the dark)
+      do "document.documentElement.classList.toggle('oxt-dark', " & (sDark is true) & "); " & \
+            "if (typeof oxtAccent === 'function') oxtAccent('" & dictAccent() & "'); 'ok'" in widget "Dictionary" of me
    catch tError
    end try
 end dictApplyAppearance
+
+-- OXT-Beyond Experimental: the colour chosen for the IDE (oxtIDEColors) as
+-- the pages take it: the colour of words and the one behind white words, for
+-- the appearance read, as six hex digits each with a "-" between them
+-- (html_viewer/css/oxt-accent.css). Empty by default: the pages are as they
+-- were
+private function dictAccent
+   local tInk, tSolid, tError
+   try
+      if oxtIDELookAccent() is "Default" then
+         return empty
+      end if
+      put oxtIDELookColor("accentInk", sDark is true) into tInk
+      put oxtIDELookColor("accent", sDark is true) into tSolid
+   catch tError
+      return empty
+   end try
+   if tInk is not a color or tSolid is not a color then
+      return empty
+   end if
+   return format("%02x%02x%02x-%02x%02x%02x", item 1 of tInk, item 2 of tInk, item 3 of tInk, \
+         item 1 of tSolid, item 2 of tSolid, item 3 of tSolid)
+end dictAccent
+
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   if the mode of me is not 0 then
+      dictApplyAppearance
+   end if
+end ideLookColorChanged
 
 -- In the web IDE the page cannot take the dark from its URL: the web
 -- engine's browser widget shows a file from an object URL, which carries
@@ -324,7 +368,7 @@ end dictApplyAppearance
 -- templates), before it is first drawn. It is said again at each switch,
 -- for the next page
 private command dictMarkWebPage
-   local tAppearance, tError
+   local tAppearance, tAccent, tError
    if the platform is not "HTML5" then
       exit dictMarkWebPage
    end if
@@ -334,7 +378,9 @@ private command dictMarkWebPage
       put "light" into tAppearance
    end if
    try
-      do "document.documentElement.setAttribute('data-oxt-dictionary-appearance', '" & tAppearance & "'); 'ok'" as "JavaScript"
+      -- (OXT-Beyond Experimental: and the colour chosen for the IDE)
+      put "document.documentElement.setAttribute('data-oxt-dictionary-accent', '" & dictAccent() & "'); " into tAccent
+      do tAccent & "document.documentElement.setAttribute('data-oxt-dictionary-appearance', '" & tAppearance & "'); 'ok'" as "JavaScript"
    catch tError
    end try
 end dictMarkWebPage

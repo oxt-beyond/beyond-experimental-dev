@@ -67,6 +67,10 @@ class TheIDEOfACheckout(unittest.TestCase):
                 ('ide/Toolset/palettes/new/new.livecodescript', b'script "new"\n'),
                 ('ide/Toolset/palettes/revsearch.rev', STACK + b'new'),
                 ('ide-support/revsaveasstandalone.livecodescript', b'script "revSaveAsStandalone"\n-- new\n'),
+                ('ide/Documentation/html_viewer/api.html.template', b'<head>new</head>\r\n'),
+                ('ide/Documentation/html_viewer/css/new.css', b'a { color: red; }\n'),
+                ('ide/Documentation/html_viewer/resources/data/api/oxt_dictionary.oxtstack', STACK + b'new'),
+                ('ide/Documentation/specs/notes.md', b'not installed\n'),
                 ('engine/src/dispatch.cpp', b'// not the IDE\n')):
             write(self.checkout, name, data)
 
@@ -81,6 +85,8 @@ class TheIDEOfACheckout(unittest.TestCase):
         write(tools, 'Toolset/libraries/revsaveasstandalone.livecodescript', b'script "revSaveAsStandalone"\n')
         write(tools, 'Toolset/palettes/gone.livecodescript', b'script "gone"\n')
         write(tools, 'Extensions/com.livecode.widget.browser/module.lcm', b'built')
+        write(tools, 'Documentation/html_viewer/api.html.template', b'<head>old</head>\n')
+        write(tools, 'Documentation/html_viewer/resources/data/api/oxt_dictionary.oxtstack', STACK + b'old')
         os.utime(self.same, (1000, 1000))
         said, wrong = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(said), contextlib.redirect_stderr(wrong):
@@ -97,12 +103,18 @@ class TheIDEOfACheckout(unittest.TestCase):
         self.assertEqual(read(tools, 'Toolset/palettes/new/new.livecodescript'), b'script "new"\n')
         self.assertEqual(read(tools, 'Toolset/libraries/revsaveasstandalone.livecodescript'),
                          b'script "revSaveAsStandalone"\n-- new\n')
-        self.assertIn("4 of the IDE's 5 files", said)
+        # (the Dictionary's pages are the IDE's too)
+        self.assertEqual(read(tools, 'Documentation/html_viewer/api.html.template'), b'<head>new</head>\n')
+        self.assertEqual(read(tools, 'Documentation/html_viewer/css/new.css'), b'a { color: red; }\n')
+        self.assertIn("6 of the IDE's 7 files", said)
 
     def test_the_rest_is_the_releases(self):
         tools, said, _, _ = self.lay()
         self.assertEqual(read(tools, 'Extensions/com.livecode.widget.browser/module.lcm'), b'built')
         self.assertEqual(read(tools, 'Toolset/palettes/gone.livecodescript'), b'script "gone"\n')
+        self.assertEqual(read(tools, 'Documentation/html_viewer/resources/data/api/oxt_dictionary.oxtstack'),
+                         STACK + b'old')
+        self.assertFalse(os.path.exists(os.path.join(tools, 'Documentation', 'specs')))
         # (the same but for its line ends in the checkout: not written)
         self.assertEqual(os.stat(self.same).st_mtime, 1000)
         self.assertNotIn('revtools', said)
