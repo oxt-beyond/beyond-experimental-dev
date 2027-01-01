@@ -88,6 +88,18 @@ on TestTeardown
 end TestTeardown
 
 -- What the plugin was told since the last time, without what comes by the way
+-- Waits until the plugin has been told pName, for 10 seconds at the most
+private command __WaitFor pName
+   global gTestPluginsTold
+   local tUntil
+   put the milliseconds + 10000 into tUntil
+   repeat while the milliseconds < tUntil and not (return & gTestPluginsTold contains return & pName)
+      wait 20 milliseconds with messages
+   end repeat
+   -- (what comes with it)
+   wait 100 milliseconds with messages
+end __WaitFor
+
 private function __Told pName
    global gTestPluginsTold
    local tLine, tTold
@@ -130,7 +142,8 @@ end TestAnotherTool
 on TestObjects
    local tId
    select button "One" of stack kStack
-   wait 300 milliseconds with messages
+   -- (the IDE says it a moment later, and on a busy computer that is longer)
+   __WaitFor "revSelectedObjectChanged"
    TestAssert "something else is selected", __Told("revSelectedObjectChanged") is not empty
    set the name of button "One" of stack kStack to "Three"
    __AssertSame "another name, and the one before", __Told("revNameChanged"), "revNameChanged Three One"
