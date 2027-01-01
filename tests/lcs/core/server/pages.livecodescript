@@ -255,7 +255,8 @@ on TestServerPageOfUploadIsKept
    local tRequest, tAnswer, tFolder, tEnd
    put numToByte(13) & numToByte(10) into tEnd
    WritePage "kept.lc", "<?lc|" & \
-         "put header ~Content-Type: text/plain~|" & \
+         "put header ~Content-Type: text/plain; charset=utf-8~|" & \
+         "set the outputTextEncoding to ~utf-8~|" & \
          "put ~field=~ & $_POST[~field~] & ~;~ & return|" & \
          "put ~name=~ & $_FILES[~file~][~name~] & ~;~ & return|" & \
          "put ~size=~ & $_FILES[~file~][~size~] & ~;~ & return|" & \
