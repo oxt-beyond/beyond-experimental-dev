@@ -133,13 +133,13 @@ private:
 	friend class OXTHcplte;
 	OXTCdata *bdata;
 	iconlist *icons;
-	OXTStringRef label;
-	OXTNameRef menuname;
-	OXTStringRef menustring;
+	OXTAutoStringRef label;
+	OXTNewAutoNameRef menuname;
+	OXTAutoStringRef menustring;
 	OXTField *entry;
 	OXTStackHandle menu;
-	OXTStringRef acceltext;
-	OXTArrayRef tabs;
+	OXTAutoStringRef acceltext;
+	OXTAutoArrayRef tabs;
 	OXTPlatformMenuRef m_system_menu;
 
 	// The lines of the button's text, in tabs: one for each tab, or each line of its menu. Without
@@ -292,7 +292,7 @@ public:
 
 	OXTStringRef getmenustring()
 	{
-		return menustring;
+		return *menustring;
 	}
 	uint1 getmenumode()
 	{
