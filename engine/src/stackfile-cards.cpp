@@ -205,8 +205,11 @@ IO_stat OXTCard::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t
 		OXTObjptr *tptr = objptrs;
 		do
 		{
-			if ((stat = tptr->save(stream, p_part)) != IO_NORMAL)
-				return stat;
+			// (A card has a place for a group that was ungrouped on another card. What is
+			// on a card that is copied comes after it, so that goes without this place)
+			if (p_part == 0 || tptr->getref() != NULL)
+				if ((stat = tptr->save(stream, p_part)) != IO_NORMAL)
+					return stat;
 			tptr = tptr->next();
 		}
 		while (tptr != objptrs);
@@ -224,7 +227,10 @@ IO_stat OXTCard::saveobjects(IO_handle p_stream, uint4 p_part, uint32_t p_versio
 		t_objptr = objptrs;
 		do
 		{
-			if ((t_stat = t_objptr -> getref() -> save(p_stream, p_part, false, p_version)) != IO_NORMAL)
+			OXTControl *t_control;
+			t_control = t_objptr -> getref();
+			if (t_control != NULL &&
+			    (t_stat = t_control -> save(p_stream, p_part, false, p_version)) != IO_NORMAL)
 				return t_stat;
 			t_objptr = t_objptr -> next();
 		}

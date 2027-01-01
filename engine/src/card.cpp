@@ -2435,12 +2435,14 @@ OXTRectangle OXTCard::computecrect()
 		OXTObjptr *optr = objptrs;
 		do
 		{
-			if (optr->getref()->isvisible())
+			// (A card that is not open can have a place for a group that is not there any more)
+			OXTControl *t_control = optr->getref();
+			if (t_control != NULL && t_control->isvisible())
 			{
 				if (minrect.width == 0)
-					minrect = optr->getref()->getrect();
+					minrect = t_control->getrect();
 				else
-					minrect = OXTU_union_rect(optr->getref()->getrect(), minrect);
+					minrect = OXTU_union_rect(t_control->getrect(), minrect);
 			}
 			optr = optr->next();
 		}

@@ -588,3 +588,37 @@ on TestRelayerWithABackgroundOnNoCard
 		TestAssertIs "until it is deleted, at card" && tCard, _Names(1), "bg bg1 a"
 	end repeat
 end TestRelayerWithABackgroundOnNoCard
+
+// Another card goes on to name a group that is ungrouped, and is saved like that. When the
+// stack comes from its file there is no such group
+on TestCardThatNamesAGroupThatIsNotInTheFile
+	local tFile
+	_Start
+	_SharedGroup "bg", "1,2"
+	create button "a" in card 2
+	set the rect of button "a" of card 2 to 10,20,110,45
+	ungroup group "bg"
+	put the tempName into tFile
+	save stack "Shared" as tFile
+	delete stack "Shared"
+	go stack tFile
+	set the defaultStack to "Shared"
+	TestAssertIs "its size is that of what it has", the formattedRect of card 2, "10,20,110,45"
+	delete stack "Shared"
+	go stack tFile
+	set the defaultStack to "Shared"
+	copy card 2
+	paste
+	TestAssertIs "a copy of it has what it has", _Names(2), "a"
+	TestAssertIs "and it is a card of the stack", the number of cards of stack "Shared", 4
+	delete stack "Shared"
+	go stack tFile
+	set the defaultStack to "Shared"
+	cut card 2
+	TestAssertIs "it can be cut", the number of cards of stack "Shared", 2
+	go last card
+	paste
+	TestAssertIs "and come back", _Names(3), "a"
+	delete stack "Shared"
+	delete file tFile
+end TestCardThatNamesAGroupThatIsNotInTheFile
