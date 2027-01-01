@@ -75,7 +75,8 @@ class TheTheme(unittest.TestCase):
         self.assertIn('[NSAppearance appearanceNamed: NSAppearanceNameAqua]', resolve)
         # no conversion outside it, which took the appearance last drawn in
         self.assertNotIn('colorUsingColorSpaceName', self.colour)
-        self.assertIn('static NSColor *control_highlight_color(void) { return [NSColor controlHighlightColor]; }', self.theme)
+        self.assertIn('static NSColor *control_highlight_color(void) { return [NSColor controlHighlightColor]; }\n',
+                      self.theme)
         self.assertIn('OXTMacThemeResolveColor(control_highlight_color(), t_light)', self.colour)
         self.assertIn('OXTMacThemeResolveColor(t_color, t_light)', self.colour)
 

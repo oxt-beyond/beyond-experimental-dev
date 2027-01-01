@@ -407,7 +407,8 @@ class TheEngine(unittest.TestCase):
         # lines are drawn; OXTBlock::draw, from its own colour until it is
         # drawn; each puts back what was there, and nothing returns between
         paragraph = c_function(read('engine', 'src', 'fieldtext-painting.cpp'), 'OXTParagraph::draw')
-        fill = paragraph.index('dc -> fillrect(t_inner_border_rect);')
+        fill = paragraph.index('OXTParagraphFillRect(dc, t_inner_border_rect . x, t_inner_border_rect . y, '
+                               't_inner_border_rect . width, t_inner_border_rect . height);')
         set_ = paragraph.index('t_old_words_back = parent -> setwordsback(&t_words_back);')
         lines = paragraph.index('lptr->draw(dc, t_current_x,')
         loop_end = paragraph.index('while (lptr != lines);')
