@@ -864,7 +864,10 @@ bool OXTExecContext::EvaluateExpression(OXTExpression *p_expr, Exec_errors p_err
 {
 	OXTAssert(p_expr != nil);
 	
-	p_expr -> eval_ctxt(*this, r_result);
+	// OXT-Beyond: (r_result is the caller's variable. One of this function's own would take
+	//   more of the stack for each operator that a handler is called in.)
+	if (!OXTExecIsTooDeepForAValue(*this, &r_result))
+		p_expr -> eval_ctxt(*this, r_result);
 	
 	if (!HasError())
 		return true;
@@ -908,7 +911,8 @@ bool OXTExecContext::TryToEvaluateExpressionAsDouble(OXTExpression *p_expr, uint
     return TryUntilItWorks(*this, line, pos, p_error, [&]()
     {
         OXTExecValue t_value;
-        p_expr -> eval_ctxt(*this, t_value);
+        if (!OXTExecIsTooDeepForAValue(*this, &t_value))
+            p_expr -> eval_ctxt(*this, t_value);
         // SN-2014-12-22: [[ Bug 14277 ]] Check whether the evaluation went well before doing any conversion
         if (HasError())
             return false;
@@ -992,7 +996,8 @@ static bool EvalExprAsStrictNumber(OXTExecContext* self, OXTExpression *p_expr, 
 	
     OXTExecValue t_value;
 	
-	p_expr -> eval_ctxt(*self, t_value);
+	if (!OXTExecIsTooDeepForAValue(*self, &t_value))
+		p_expr -> eval_ctxt(*self, t_value);
     
     if (t_value . type == kOXTExecValueTypeNone
         || (OXTExecTypeIsValueRef(t_value . type) && OXTValueIsEmpty(t_value . valueref_value)))
@@ -1023,7 +1028,8 @@ static bool EvalExprAsNumber(OXTExecContext* self, OXTExpression *p_expr, Exec_e
 	
     OXTExecValue t_value;
     
-	p_expr -> eval_ctxt(*self, t_value);
+	if (!OXTExecIsTooDeepForAValue(*self, &t_value))
+		p_expr -> eval_ctxt(*self, t_value);
     
     if (!self -> HasError())
         OXTExecTypeConvertAndReleaseAlways(*self, t_value . type, &t_value, p_type, &r_value);
@@ -1140,7 +1146,8 @@ bool OXTExecContext::EvalExprAsNonStrictBool(OXTExpression *p_expr, Exec_errors 
     if (OXTfastpaths)
     {
         OXTExecValue t_exec_value;
-        p_expr -> eval_ctxt(*this, t_exec_value);
+        if (!OXTExecIsTooDeepForAValue(*this, &t_exec_value))
+            p_expr -> eval_ctxt(*this, t_exec_value);
         if (!HasError())
         {
             if (t_exec_value . type == kOXTExecValueTypeBool)
@@ -1985,7 +1992,8 @@ bool OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest)
     {
         if (!OXTValueCopy(self . valueref_value, r_dest . valueref_value))
         {
-            r_dest = OXTExecValue();
+            r_dest . type = kOXTExecValueTypeNone;
+            r_dest . valueref_value = nil;
             return false;
         }
     }

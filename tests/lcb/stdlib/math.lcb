@@ -272,4 +272,16 @@ public handler TestRandomNumber()
 end handler
 
 
+public handler TestSquareRoot()
+	test "square root" when the square root of 4 is 2
+	test "square root (0)" when the square root of 0 is 0
+	test "square root (a fraction)" when the square root of 0.25 is 0.5
+	test "sqrt" when Sqrt(9) is 3
+
+	-- (There is no error: it is no number, which isn't even equal to itself)
+	variable tNone as Number
+	put the square root of -1 into tNone
+	test "square root (-ve)" when not (tNone is tNone)
+end handler
+
 end module

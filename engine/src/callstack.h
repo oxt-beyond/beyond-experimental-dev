@@ -41,7 +41,8 @@ void OXTCallStackBegin(void *p_here);
 // How many bytes of it are taken
 uint32_t OXTCallStackGetTaken(void *p_here);
 
-// Whether handlers call each other as deep as they may already
+// Whether handlers call each other as deep as they may already: to the recursionLimit, or,
+// when that is more than there is, until the stack is nearly full
 bool OXTHandlersAreTooDeep(void *p_here);
 
 #if defined(__EMSCRIPTEN__)
@@ -54,8 +55,8 @@ bool OXTEmscriptenIsCallStackFull(uint32_t p_taken, bool p_in_a_handler);
 uint32_t OXTCallStackGetRecursionLimit(void);
 void OXTCallStackSetRecursionLimit(uint32_t p_limit, void *p_here);
 
-// While there is one of these, handlers can call each other as deep as they like: for
-// a message of the debugger, or of an external
+// While there is one of these, handlers can call each other as deep as there is room for:
+// for a message of the debugger, or of an external
 class OXTNoRecursionLimit
 {
 public:
@@ -71,11 +72,31 @@ private:
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// The lowest address that the stack can have, or nil when that is not known, and how
+// many bytes of it there are to be left: for these functions alone
+extern const char *OXTcallstackend;
+extern uintptr_t OXTcallstackrest;
+
+// Whether fewer than so many bytes are left. (What is on another stack, below this one or
+// above it, is further away. And when the end is nil, everything is.)
+inline bool OXTCallStackHasLess(void *p_here, uintptr_t p_bytes)
+{
+	return reinterpret_cast<uintptr_t>(p_here) - reinterpret_cast<uintptr_t>(OXTcallstackend) < p_bytes;
+}
+
 // Whether so little of the stack is left that a function which calls itself for each
 // thing in a thing (an array in an array) has to stop there, whatever the recursionLimit
 // is. It is false where the system does not say where the stack ends, and in another
 // thread, which has a stack of its own.
-bool OXTCallStackIsNearlyFull(void *p_here);
+// (It is here as each value is asked this that is worked out for another one.)
+inline bool OXTCallStackIsNearlyFull(void *p_here)
+{
+#if defined(__EMSCRIPTEN__)
+	return OXTEmscriptenIsCallStackFull(OXTCallStackGetTaken(p_here), true);
+#else
+	return OXTCallStackHasLess(p_here, OXTcallstackrest);
+#endif
+}
 
 // What a function that asks this for its caller has as its variable. In a page it is in
 // the frame of the caller, and has a size: what is taken of the browser's stack is

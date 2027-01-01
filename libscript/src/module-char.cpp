@@ -284,10 +284,10 @@ extern "C" OXT_DLLEXPORT_DEF bool OXTCharRepeatForEachChar(void*& x_iterator, OX
 extern "C" OXT_DLLEXPORT_DEF void
 OXTStringExecReverseCharsOf(OXTStringRef &x_string)
 {
-    OXTStringRef t_reversed = nullptr;
-    if (!OXTStringCopyReversed(x_string, t_reversed))
+    OXTAutoStringRef t_reversed;
+    if (!OXTStringCopyReversed(x_string, &t_reversed))
         return;
-    OXTValueAssign(x_string, t_reversed);
+    OXTValueAssign(x_string, *t_reversed);
 }
 
 ////////////////////////////////////////////////////////////////

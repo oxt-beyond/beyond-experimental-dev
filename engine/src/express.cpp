@@ -434,6 +434,9 @@ void OXTExpression::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 void OXTExpression::eval_typed(OXTExecContext& ctxt, OXTExecValueType p_type, void *r_value)
 {
 	OXTExecValue t_value;
+	// OXT-Beyond: f(f(f(... and all others that work out a value for another one
+	if (OXTExecIsTooDeepForAValue(ctxt, &t_value))
+		return;
 	eval_ctxt(ctxt, t_value);
 	if (!ctxt . HasError())
 		OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value , p_type, r_value);

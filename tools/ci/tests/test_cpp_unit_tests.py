@@ -256,8 +256,10 @@ class CheckTarget(unittest.TestCase):
     def test_every_engine_test_file_is_built_or_said_not_to_be(self):
         lists = read_gyp('engine/engine-sources.gypi')['variables']
         listed = lists['engine_test_source_files'] + lists['engine_language_test_source_files']
-        # (what is the same in every kind of the engine, and is in one program alone)
-        listed += [f for f in read_gyp('engine/kernel-standalone.gyp')['variables']['module_test_sources'] if f.startswith('test/')]
+        # (what is the same in every kind of the engine, or needs the server's OpenSSL, and is in one program alone)
+        for kind in ('standalone', 'server'):
+            sources = read_gyp('engine/kernel-%s.gyp' % kind)['variables']['module_test_sources']
+            listed += [f for f in sources if f.startswith('test/')]
         self.assertEqual(sorted(listed), sorted(set(listed)), 'a program would build a file twice')
         files = sorted(f for f in os.listdir(os.path.join(REPO, 'engine', 'test')) if f.endswith('.cpp'))
         for name in files:

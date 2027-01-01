@@ -184,6 +184,7 @@ struct OXTInterfaceFieldRanges;
 struct OXTInterfaceFieldRange;
 // SN-2014-11-04: [[ Bug 13934 ]] Add forward declaration for the friends function of OXTField
 struct OXTFieldLayoutSettings;
+struct OXTParagraphCursorRect;
 
 // Specifies how styling should be applied to replaced text.
 enum OXTFieldStylingMode
@@ -222,10 +223,14 @@ private:
 	int4 textx;
 	int4 texty;
 	uint4 textheight;
+	// (Ask gettextwidth(): this is as wide or wider)
 	uint2 textwidth;
 	int2 indent;
-	uint2 fixeda;
-	uint2 fixedd;
+	// (With a fixedLineHeight, how far the text of each line goes up and down
+	// from its baseline. When the deepest goes further down than a line is high,
+	// the baselines are above their lines, and the first is less than nothing)
+	int32_t fixeda;
+	int32_t fixedd;
 	uint2 fixedheight;
 	findex_t foundlength;
 	uint2 scrollbarwidth;
@@ -252,6 +257,10 @@ private:
     // MM-2014-08-11: [[ Bug 13149 ]] Used to flag if a recompute is required during the next draw.
     bool m_recompute : 1;
 
+	// OXT-Beyond: the widest paragraph is narrower than it was, or gone. Which one is the widest now
+	// is looked for when the width is asked for (gettextwidth)
+	bool m_widest_gone : 1;
+
 	// OXT-Beyond: the colour of a paragraph's or a text run's own that the
 	// words being drawn or read are on (getwordsback), else nil
 	const OXTColor *m_words_back;
@@ -265,7 +274,7 @@ private:
 	
 	static int2 clickx;
 	static int2 clicky;
-	static int2 goalx;
+	static int4 goalx;
 
 	static OXTRectangle cursorrectp;
     static OXTRectangle cursorrects;
@@ -456,14 +465,16 @@ public:
 
 	void removecursor();
 	void drawcursor(OXTContext *context, const OXTRectangle &drect);
-	void positioncursor(Boolean force, Boolean goal, OXTRectangle &drect, int4 y, bool primary);
+	void positioncursor(Boolean force, Boolean goal, OXTParagraphCursorRect &drect, int4 y, bool primary);
 	void replacecursor(Boolean force, Boolean goal);
 	void autotabcursorrects(OXTRectangle &x_primary, OXTRectangle &x_secondary);
 	void dragtext();
 	void computedrag();
 	void drawrect(OXTDC *dc, const OXTRectangle &dirty);
 	void draw3dhilite(OXTDC *dc, const OXTRectangle &trect);
-	void setfocus(int2 x, int2 y);
+	// (These three take a place in card coords that a key goes to, too, and that can be far
+	// out of the field: where the caret is when the text was scrolled away from it)
+	void setfocus(int4 x, int4 y);
 	uint4 clearhilites();
 	void reverse();
 	enum LineExtend
@@ -473,8 +484,8 @@ public:
 		kLineExtendWithin,
 	};
 	void readylineextend(LineExtend p_how);
-	void startselection(int2 x, int2 y, Boolean words);
-	void extendselection(int2 x, int2 y);
+	void startselection(int4 x, int4 y, Boolean words);
+	void extendselection(int4 x, int4 y);
 	void endselection();
 	// (virtual: what selects an object needs the class of the field only)
 	virtual void unselect(Boolean clear, Boolean internal);
@@ -1058,6 +1069,17 @@ public:
 
 	// OXT-Beyond: whether the text ends above the bottom of the field
 	bool textleavesroom(void) const;
+
+	// OXT-Beyond: how wide the text is, which is as wide as its widest paragraph
+	uint2 gettextwidth(void);
+
+	// OXT-Beyond: finds out again how far down the cursor's paragraph and the first selected one are,
+	// after a paragraph above them has changed its height
+	void findfocusedy(void);
+
+	// OXT-Beyond: takes the size of a paragraph out of that of the text, before the paragraph is deleted
+	// or its lines are (when it has lines again, updateparagraph counts them)
+	void uncountparagraph(OXTParagraph *p_paragraph);
     
 protected:
     

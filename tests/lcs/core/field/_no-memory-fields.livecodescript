@@ -23,6 +23,9 @@ on startUp
    repeat for each item tForm in "text,plainText,formattedText,unicodeText,htmlText,rtfText,styledText,markdownText"
       _tryForm tForm
    end repeat
+   repeat for each item tForm in "linkText,metadata,metadata of a line,letters"
+      _tryLong tForm
+   end repeat
    _trySort
    _log "done"
    quit 0
@@ -79,6 +82,46 @@ private command _tryForm pForm
    _log pForm & ":" && tGet && tSet && (the pForm of field "To" is the pForm of field "To") && \
          (the number of chars of field "To" > 500000)
 end _tryForm
+
+-- There is memory for the text as it comes, and none for one thing that is in it
+private command _tryLong pWhat
+   local tForm, tLong, tValue, tError, tSame
+   put char 1 to 1000000 of sPiece into tLong
+   set the text of field "From" to "ab"
+   put "htmlText" into tForm
+   switch pWhat
+      case "linkText"
+         set the linkText of char 1 of field "From" to tLong
+         break
+      case "metadata"
+         set the metadata of char 1 of field "From" to tLong
+         break
+      case "metadata of a line"
+         set the metadata of line 1 of field "From" to tLong
+         break
+      case "letters"
+         put "rtfText" into tForm
+         set the text of field "From" to char 1 to 240000 of tLong
+         break
+   end switch
+   put the tForm of field "From" into tValue
+   set the text of field "To" to "as it was"
+
+   _takeMemory
+   try
+      set the tForm of field "To" to tValue
+   catch tError
+   end try
+   put empty into sFill
+   put the text of field "To" is "as it was" into tSame
+
+   set the tForm of field "To" to tValue
+   _log "long" && pWhat & ":" && item 1 of line 1 of tError && tSame && \
+         (the text of field "To" is the text of field "From") && \
+         (the linkText of char 1 of field "To" is the linkText of char 1 of field "From") && \
+         (the metadata of char 1 of field "To" is the metadata of char 1 of field "From") && \
+         (the metadata of line 1 of field "To" is the metadata of line 1 of field "From")
+end _tryLong
 
 -- A field with more lines than there is memory to list
 private command _trySort

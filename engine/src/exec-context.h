@@ -678,8 +678,20 @@ OXT_CALL_STACK_MARKED bool OXTExecIsTooDeep(OXTExecContext& ctxt)
 	return OXTExecIsTooDeep(ctxt, &t_here);
 }
 
-// The same for what takes more of the stack only in a page than it took to read it there, and
-// is so frequent that nothing is asked elsewhere: an element in an index, a call in a parameter
+// The same for a value that is worked out for another one: an operand, a parameter, an index.
+// That can take more of the stack than it took to read it, and it is so frequent that it has to
+// cost next to nothing. So p_here is what the caller has on the stack anyway, and nothing is
+// asked in a page, where it costs more: what needs it there has OXTExecIsTooDeepInAPage.
+inline bool OXTExecIsTooDeepForAValue(OXTExecContext& ctxt, void *p_here)
+{
+#if defined(__EMSCRIPTEN__)
+	return false;
+#else
+	return OXTCallStackIsNearlyFull(p_here) && OXTExecIsTooDeep(ctxt, p_here);
+#endif
+}
+
+// An element in an index, or a call in a parameter, in a page
 #if defined(__EMSCRIPTEN__)
 OXT_CALL_STACK_MARKED bool OXTExecIsTooDeepInAPage(OXTExecContext& ctxt)
 {

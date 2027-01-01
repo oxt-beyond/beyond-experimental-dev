@@ -168,7 +168,8 @@ on TestPlayers
    _TestKind "player"
 end TestPlayers
 
--- (Places in a field are kept in integers of 16 bits in between)
+-- (Places in a field were kept in integers of 16 bits in between. Those down a paragraph have
+-- more now, see core/field/tall-paragraphs)
 on TestAParagraphThatIsVeryHigh
    local tText, tTop
    set the defaultStack to kStack
@@ -182,6 +183,8 @@ on TestAParagraphThatIsVeryHigh
    set the text of field "high" to tText
    go stack kStack
    select after char 700 of field "high"
+   TestAssert "the insertion point some 80,000 pixels down is shown", the scroll of field "high" > 32767
+   set the scroll of field "high" to 0
    put the formattedTop of char 700 of field "high" into tTop
    TestDiagnostic tTop && the formattedHeight of field "high"
    TestAssert "the place of a char some 80,000 pixels down", tTop > 32767

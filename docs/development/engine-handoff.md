@@ -207,8 +207,14 @@ other part. The number is that of the script tests and the IDE's tests together,
 
 The tests for more of the engine showed faults that are older than this work. Those of RTF, of
 HTML lists, of server pages and of the script editor's colours are repaired, each with a test
-that fails on the released engine. One is open: the metadata of a line is not in a field's
-`rtfText`. It follows the work on the memory of fields (stage 3), which changes the same code.
+that fails on the released engine. The metadata of a line is in a field's `rtfText` too, in a
+group of its own (`{\*\oxtlinemetadata ...}`) that other programs and older engines pass over.
+After that, random RTF, HTML and server requests went through the released engine, the new one
+and one built with AddressSanitizer, and random fields through their own `htmlText` and
+`rtfText`, and the texts were drawn too. What that showed is repaired, with a test for each
+fault. Then each request for memory that RTF, HTML and a server page make failed in turn. A
+script now gets error 1 wherever something would be missing, and the field it was for stays as
+it is.
 
 ### Beside the stages: repairs of the canvas, pictures and paint tools
 
@@ -245,6 +251,25 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 (`GoesToEndOfSelection`). The press of a scrollbar ends with the button whatever a handler did
 (`ispressed` in `scrolbar.cpp`), and a key opens a menu wherever the mouse is (`openmenu`).
 
+Places down a paragraph have 32 bits, and so have the keys' (`OXTParagraphCursorRect` in
+`paragraf.h`), so a paragraph can be higher than 32,767 pixels. What is drawn is cropped first
+(`OXTParagraphFillRect`), as a canvas takes rectangles of 16 bits. Places along a line still
+have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 again there.
+
+### Beside the stages: faster fields
+
+A field lays out again only what an edit has changed. What it knows of its whole text is kept
+up by hand: how high it is (`textheight`), how wide (`gettextwidth()`, which looks for the
+widest line again when that one has changed or gone), how far letters and the labels of lists
+go beyond their lines (`gettextoverhang()`), and how far down the insertion point and the
+first selected line are (`findfocusedy()`). Call `uncountparagraph()` before a paragraph, or
+its lines, are taken out of an open field.
+
+The rule for all of it: after an edit, a field measures and looks as a fresh copy of it does.
+The test `core/field/layout-after-edits` holds it to that with edits by chance, and is the
+first one to run after a change there. A layout that gets faster also has to put each line's
+end where it was: `core/field/words-too-wide` looks at that.
+
 ## What stays as it is, on purpose
 
 * **Old behavior that stacks rely on.** Six old faults change what scripts get when they
@@ -265,7 +290,6 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 
 The tests of what was not tested before found about 60. These are left:
 
-* The metadata of a line is not in a field's `rtfText`.
 * A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
   rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
   4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When

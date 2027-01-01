@@ -84,12 +84,15 @@ on TestStackFilesMoreThan65535
 end TestStackFilesMoreThan65535
 
 on TestListsOfAClone
-   local tName
+   local tDocument
    _MakeStack
    set the stackFiles of stack kStack to _Some(2)
    set the externals of stack kStack to "one" & return & "two"
    set the title of stack kStack to "A title"
+   -- (on Windows it gets the letter of the drive)
    set the documentFilename of stack kStack to "/a/document.txt"
+   put the documentFilename of stack kStack into tDocument
+   TestAssert "the documentFilename", tDocument ends with "/a/document.txt"
    create group "Bar"
    set the menubar of stack kStack to "Bar"
 
@@ -107,7 +110,7 @@ on TestListsOfAClone
    TestAssertIs "the stackFiles of the first", the stackFiles of stack kStack, _Some(2)
    TestAssertIs "the externals of the first", the externals of stack kStack, "one" & return & "two"
    TestAssertIs "the title of the first", the title of stack kStack, "A title"
-   TestAssertIs "the documentFilename of the first", the documentFilename of stack kStack, "/a/document.txt"
+   TestAssertIs "the documentFilename of the first", the documentFilename of stack kStack, tDocument
    TestAssertIs "the menubar of the first", the menubar of stack kStack, "Bar"
 
    delete stack kStack

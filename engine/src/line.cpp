@@ -45,6 +45,7 @@ OXTLine::OXTLine(OXTParagraph *paragraph)
     dirtywidth = 0.0f;
     m_offset = 0;
     m_word_too_wide = false;
+    m_has_new_text = false;
 }
 
 OXTLine::~OXTLine()
@@ -54,7 +55,7 @@ OXTLine::~OXTLine()
 // SN-2015-01-21: [[ Bug 14229 ]] We want to get the length of the line we replace
 void OXTLine::takewidth(OXTLine *lptr)
 {
-    if (width != lptr -> width)
+    if (width != lptr -> width || lptr -> m_has_new_text)
         dirtywidth = OXTU_max(width, lptr->width);
 }
 
@@ -627,6 +628,13 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int16_t p_linewidth)
             t_remaining = sgptr->Fit(p_linewidth - t_segment_pos);
         else
             t_remaining = NULL;
+        
+        // OXT-Beyond: when there was no room for it, all of the segment is in
+        // the next line now. Its width was added to that of this line, which
+        // was then as wide as if it did not wrap, and not where its textAlign
+        // puts it.
+        if (t_remaining != NULL && sgptr->GetParent() != this)
+            break;
         
         // Fitting has been completed; get the width of the segment so that
         // the segment boundaries can be calculated
