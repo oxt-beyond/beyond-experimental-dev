@@ -1,3 +1,4 @@
 11:01 the stack check in a page
 11:22 with externalv0, and the newest parts
 11:33 the newest joint state; an expression asks without calling anything; script tests and speed
+12:01 joined e09b32f6fb: every part that is there, handlers stop before the page's own stack is full; what a wait keeps of a deep stack
