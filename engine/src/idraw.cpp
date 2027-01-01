@@ -592,7 +592,9 @@ void OXTImage::magredrawrect(OXTContext *dest_context, const OXTRectangle &drect
 	uint2 dy = drect.y / kMagnification * kMagnification;
 	uint2 sbytes = t_magimage->stride;
 	uint4 yoffset = dy / kMagnification * sbytes;
-	while (dy < drect.y + drect.height)
+	// OXT-Beyond: (the magnifier is larger than what it magnifies when the image has no size,
+	//   or when the Magnify stack got another one. There is nothing to show in the rest)
+	while (dy < drect.y + drect.height && dy / kMagnification < t_magimage->height)
 	{
 		// IM-2014-04-22: [[ Bug 12239 ]] Add brackets to ensure pointer arithmetic is
 		// performed on the uint8_t pointer rather than the uint32_t pointer
