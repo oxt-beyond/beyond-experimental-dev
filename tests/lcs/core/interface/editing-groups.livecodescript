@@ -219,3 +219,30 @@ on TestTheGroupIsPlacedIntoItself
    go card "One"
    TestAssertIs "also when its card is open", _Controls("One"), "Group,Inside,Outside"
 end TestTheGroupIsPlacedIntoItself
+
+-- (The button stayed on the card and was in the new group, too, and then the new group was empty)
+on TestAControlOfTheCardIsGrouped
+   set the defaultStack to "EditGroups"
+   start editing group "Group" of card "One"
+   group button "Outside" of card "One"
+   set the name of it to "New"
+   TestAssertIs "the group is there with what is edited", the number of controls of this card, 3
+   TestAssertIs "with the button", the short name of the owner of button "Outside" of this card, "New"
+   TestAssert "around it", the loc of button "Outside" of this card is within the rect of group "New" of this card
+   stop editing
+   TestAssertIs "it is in the group that was edited", _Controls("One"), "Group,Inside,New,Outside"
+   TestAssertIs "the group is its", the short name of the owner of group "New" of card "One", "Group"
+   TestAssertIs "and the button is the new one's", the short name of the owner of button "Outside" of card "One", "New"
+
+   start editing group "Group" of card "One"
+   group button "Inside" of this card and group "New" of this card
+   set the name of it to "Newer"
+   stop editing
+   TestAssertIs "what is in the group is grouped there, as before", _Controls("One"), "Group,Newer,Inside,New,Outside"
+   start editing group "Group" of card "One"
+   ungroup group "Newer" of this card
+   ungroup group "New" of this card
+   stop editing
+   TestAssertIs "and ungrouped", _Controls("One"), "Group,Inside,Outside"
+   TestAssertIs "with its owner", the short name of the owner of button "Outside" of card "One", "Group"
+end TestAControlOfTheCardIsGrouped

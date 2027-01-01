@@ -306,6 +306,9 @@ private command removeAll
       do "reset the template" & tName
    end repeat
    choose browse tool
+   -- ("reset paint" has others)
+   set the grid to true
+   set the gridSize to 4
    repeat for each line tStack in the mainStacks
       if tStack is among the items of "Runner,Home" then next repeat
       set the defaultStack to tStack
@@ -316,7 +319,11 @@ private command removeAll
       delete stack tStack
    end repeat
    set the lockMenus to false
-   set the clipboardData to empty
+   try
+      set the clipboardData to empty
+   catch tStack
+      -- (0.2.10 has no clipboard without windows)
+   end try
    unlock messages
 end removeAll
 

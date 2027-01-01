@@ -1844,8 +1844,10 @@ void OXTInterfaceExecGroupControls(OXTExecContext& ctxt, OXTObjectPtr *p_control
     {
         cptr = (OXTControl *)p_controls[i] . object;
         t_card = cptr->getcard(p_controls[i] . part_id);
-        // (One that was named before is there already)
-        if (!t_card -> removecontrol(cptr, False, True))
+        // (One that was named before is there already. While a group is edited, the card that shows
+        // it has the id of the card that it is on, which what is not in the group comes from)
+        if (!t_card -> removecontrol(cptr, False, True) &&
+            !static_cast<OXTCard *>(t_required_parent) -> removecontrol(cptr, False, True))
             continue;
         cptr -> getstack() -> removecontrol(cptr);
         cptr -> appendto(controls);
