@@ -37,12 +37,14 @@ using std::nothrow;
 
 typedef int int4;
 
-char *string_from_utf16(const unsigned short *p_string, int p_length)
+char *string_from_utf16(const unsigned short *p_string, int p_length, int *r_length)
 {
 	char *t_result;
 	t_result = (char *)malloc(p_length);
 	for(int i = 0; i < p_length; ++i)
 		t_result[i] = p_string[i];
+	if (r_length != NULL)
+		*r_length = p_length;
 	return t_result;
 }
 
