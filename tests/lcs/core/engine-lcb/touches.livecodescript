@@ -40,6 +40,9 @@ constant kMove = 2
 constant kPad = "50,50"
 constant kOther = "50,150"
 
+-- How long what a widget is told of may take to come
+constant kWaitSeconds = 10
+
 on TestSetup
    TestSkipIfNot "platform", "android"
 
@@ -79,88 +82,107 @@ private command _Tap pPlace
    _Finger kUp, 0, pPlace
 end _Tap
 
--- What a widget was told of since the last time, each with how many fingers there were
-private function _Told pWidget
-   local tTold
-   put the touchesSaid of widget pWidget of stack "Touches" into tTold
-   set the touchesSaid of widget pWidget of stack "Touches" to empty
-   return tTold
-end _Told
+-- Waits until a property of a widget is pExpected, and then a moment for one thing too many
+private command _WaitUntil pProperty, pWidget, pExpected
+   local tEnd
+   put the milliseconds + kWaitSeconds * 1000 into tEnd
+   repeat until word 1 to -1 of the pProperty of widget pWidget of stack "Touches" is pExpected \
+         or the milliseconds > tEnd
+      wait 10 milliseconds with messages
+   end repeat
+   wait 50 milliseconds with messages
+end _WaitUntil
 
-private function _MouseTold pWidget
-   return word 1 to -1 of the mouseSaid of widget pWidget of stack "Touches"
-end _MouseTold
+-- What a widget is told of since the last time, each with how many fingers there were. (A finger
+-- that comes down has moved there, too, and the engine can tell it a moment later)
+private command _ExpectTold pDescription, pWidget, pExpected
+   _WaitUntil "touchesSaid", pWidget, pExpected
+   TestAssertIs pDescription, the touchesSaid of widget pWidget of stack "Touches", pExpected
+   set the touchesSaid of widget pWidget of stack "Touches" to empty
+end _ExpectTold
+
+-- What it is told of the mouse, from the start of the test on
+private command _ExpectMouse pDescription, pWidget, pExpected
+   _WaitUntil "mouseSaid", pWidget, pExpected
+   TestAssertIs pDescription, word 1 to -1 of the mouseSaid of widget pWidget of stack "Touches", pExpected
+end _ExpectMouse
 
 on TestAWidgetHasTheFingers
    _Finger kDown, 0, kPad
-   TestAssertIs "a widget is told of a finger", _Told("Pad"), "start 1, move 1"
+   _ExpectTold "a widget is told of a finger", "Pad", "start 1, move 1"
    _Finger kDown, 1, kOther
-   TestAssertIs "and of the next one, wherever that is", _Told("Pad"), "start 2, move 2"
+   _ExpectTold "and of the next one, wherever that is", "Pad", "start 2, move 2"
    _Finger kUp, 0, kPad
    _Finger kUp, 1, kOther
-   TestAssertIs "until all are lifted", _Told("Pad"), "finish 2, finish 1"
-   TestAssertIs "the widget under the second is not told", _Told("Other"), empty
+   _ExpectTold "until all are lifted", "Pad", "finish 2, finish 1"
+   _ExpectTold "the widget under the second is not told", "Other", empty
    _Tap kOther
-   TestAssertIs "but of the one after them", _Told("Other"), "start 1, move 1, finish 1"
-   TestAssertIs "and that is the mouse too", _MouseTold("Other"), "down up"
+   _ExpectTold "but of the one after them", "Other", "start 1, move 1, finish 1"
+   _ExpectMouse "and that is the mouse too", "Other", "down up"
 end TestAWidgetHasTheFingers
 
 on TestClearTouches
    _Finger kDown, 0, kPad
-   get _Told("Pad")
+   _ExpectTold "a widget has a finger", "Pad", "start 1, move 1"
    mobileClearTouches
-   TestAssertIs "the widget is told that its finger does not count", _Told("Pad"), "cancel 1"
+   _ExpectTold "it is told that its finger does not count", "Pad", "cancel 1"
    _Finger kUp, 0, kPad
-   TestAssertIs "and no more of that one", _Told("Pad"), empty
+   _ExpectTold "and no more of that one", "Pad", empty
    -- (The app stopped here)
    _Tap kPad
-   TestAssertIs "but of the next one", _Told("Pad"), "start 1, move 1, finish 1"
+   _ExpectTold "but of the next one", "Pad", "start 1, move 1, finish 1"
    _Tap kOther
-   TestAssertIs "and another widget of one on it", _Told("Other"), "start 1, move 1, finish 1"
+   _ExpectTold "and another widget of one on it", "Other", "start 1, move 1, finish 1"
 end TestClearTouches
 
 on TestClearTouchesOfTheMouse
    _Finger kDown, 0, kPad
+   _ExpectTold "a widget has a finger", "Pad", "start 1, move 1"
+   _ExpectMouse "which is the mouse too", "Pad", "down"
    mobileClearTouches
    _Finger kUp, 0, kPad
-   TestAssertIs "the widget is told that the press does not count", _MouseTold("Pad"), "down cancel"
+   _ExpectMouse "it is told that the press does not count", "Pad", "down cancel"
+   -- (The app stopped here)
    _Tap kOther
-   TestAssertIs "another widget has the next one", _MouseTold("Other"), "down up"
+   _ExpectMouse "another widget has the next one", "Other", "down up"
 end TestClearTouchesOfTheMouse
 
 on TestDeletedWidget
    _Finger kDown, 0, kPad
+   _ExpectTold "a widget has a finger", "Pad", "start 1, move 1"
    delete widget "Pad" of stack "Touches"
    _Finger kMove, 0, kOther
    _Finger kUp, 0, kOther
-   TestAssertIs "the finger on a deleted widget is for no other", _Told("Other"), empty
+   _ExpectTold "the finger on a deleted widget is for no other", "Other", empty
    -- (The app stopped here)
    _Tap kOther
-   TestAssertIs "the next one is for the widget that it is on", _Told("Other"), "start 1, move 1, finish 1"
+   _ExpectTold "the next one is for the widget that it is on", "Other", "start 1, move 1, finish 1"
 end TestDeletedWidget
 
 on TestDeletedWidgetWithASecondFinger
    _Finger kDown, 0, kPad
+   _ExpectTold "a widget has a finger", "Pad", "start 1, move 1"
    delete widget "Pad" of stack "Touches"
    -- (The app stopped here)
    _Finger kDown, 1, kOther
-   TestAssertIs "the second finger is for the widget that it is on", _Told("Other"), "start 1, move 1"
+   _ExpectTold "the second finger is for the widget that it is on", "Other", "start 1, move 1"
    _Finger kUp, 0, kPad
-   TestAssertIs "which is not told of the first", _Told("Other"), empty
+   _ExpectTold "which is not told of the first", "Other", empty
    _Finger kUp, 1, kOther
-   TestAssertIs "but when its own is lifted", _Told("Other"), "finish 1"
+   _ExpectTold "but when its own is lifted", "Other", "finish 1"
 end TestDeletedWidgetWithASecondFinger
 
 on TestWidgetHiddenByItsOwnHandler
    set the scriptOfFinish of widget "Pad" of stack "Touches" to \
          "hide widget" && quote & "Pad" & quote && "of stack" && quote & "Touches" & quote
    _Tap kPad
+   _WaitUntil "visible", "Pad", false
    TestAssert "the widget is hidden when the finger is lifted", not the visible of widget "Pad" of stack "Touches"
-   get _Told("Pad")
+   set the touchesSaid of widget "Pad" of stack "Touches" to empty
    show widget "Pad" of stack "Touches"
    _Tap kPad
-   TestAssertIs "the fingers are counted from 1 again", _Told("Pad"), "start 1, move 1, finish 1"
+   _ExpectTold "the fingers are counted from 1 again", "Pad", "start 1, move 1, finish 1"
    _Tap kOther
-   TestAssertIs "and another widget has the one on it", _Told("Other"), "start 1, move 1, finish 1"
-   TestAssertIs "which the first is not told of", _Told("Pad"), empty
+   _ExpectTold "and another widget has the one on it", "Other", "start 1, move 1, finish 1"
+   _ExpectTold "which the first is not told of", "Pad", empty
 end TestWidgetHiddenByItsOwnHandler
