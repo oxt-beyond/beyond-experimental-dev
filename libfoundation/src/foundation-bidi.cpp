@@ -60,23 +60,23 @@ struct isolating_run_sequence
 
 static bool bidiIncrementISRIndex(uint8_t *classes, level_run*& x_run, uindex_t &x_index)
 {
-    if (x_run == nil)
-        return false;
-    
-    if (++x_index < x_run->start + x_run->length)
+    while (x_run != nil)
     {
-        // Ignore BNs
-        if (classes[x_index] == kOXTUnicodeDirectionBoundaryNeutral)
-            return bidiIncrementISRIndex(classes, x_run, x_index);
-        return true;
+        if (++x_index < x_run->start + x_run->length)
+        {
+            // Ignore BNs
+            if (classes[x_index] != kOXTUnicodeDirectionBoundaryNeutral)
+                return true;
+        }
+        else
+        {
+            x_run = x_run -> next_run;
+            if (x_run != nil)
+                x_index = x_run -> start - 1;
+        }
     }
-    
-    x_run = x_run -> next_run;
-    if (x_run == nil)
-        return false;
-    
-    x_index = x_run -> start - 1;
-    return bidiIncrementISRIndex(classes, x_run, x_index);
+
+    return false;
 }
 
 static uint8_t bidiPeekNextISRCharClass(uint8_t *classes, uint8_t alternative, level_run* p_run, uindex_t p_index)
@@ -88,25 +88,23 @@ static uint8_t bidiPeekNextISRCharClass(uint8_t *classes, uint8_t alternative, l
 
 static bool bidiDecrementISRIndex(uint8_t *classes, level_run*& x_run, uindex_t& x_index)
 {
-    if (x_run == nil || x_index == 0)
-        return false;
-    
-    // AL-2014-06-24: [[ Bug 12343 ]] Runs are 0-indexed.
-    if (--x_index < x_run -> start)
+    while (x_run != nil && x_index != 0)
     {
-        x_run = x_run -> prev_run;
-        if (x_run != nil)
+        // AL-2014-06-24: [[ Bug 12343 ]] Runs are 0-indexed.
+        if (--x_index < x_run -> start)
+        {
+            x_run = x_run -> prev_run;
+            if (x_run == nil)
+                return false;
             x_index = x_run -> start + x_run -> length - 1;
+        }
+
+        // Ignore BNs
+        if (classes[x_index] != kOXTUnicodeDirectionBoundaryNeutral)
+            return true;
     }
-    
-    if (x_run == nil)
-        return false;
-    
-    // Ignore BNs
-    if (classes[x_index] == kOXTUnicodeDirectionBoundaryNeutral)
-        return bidiDecrementISRIndex(classes, x_run, x_index);
-    
-    return true;
+
+    return false;
 }
 
 static uint8_t bidiPeekPrevISRCharClass(uint8_t *classes, uint8_t alternative, level_run* p_run, uindex_t p_index)
@@ -148,35 +146,30 @@ static void bidiApplyRuleW1(isolating_run_sequence& irs, uint8_t *classes)
 static void bidiApplyRuleW2(isolating_run_sequence& irs, uint8_t *classes)
 {
     // ----- RULE W2 -----
-    // Search backwards from European numbers for strong types
+    // European numbers whose last strong type before them is an Arabic letter
+    // are Arabic numbers
+    // OXT-Beyond: that type is kept here on the way. It was looked for
+    //   backwards from each digit, as far as the start of a text that has none:
+    //   a line of 120,000 digits took seconds each time it was laid out. (And
+    //   so in W7.)
     level_run *t_run = irs.first_run;
     uindex_t t_index = t_run->start;
     uint8_t t_class;
+    uint8_t t_strong = irs.sos;
     do
     {
         t_class = classes[t_index];
-        if (t_class == kOXTUnicodeDirectionEuropeanNumber)
+        switch (t_class)
         {
-            uint8_t t_strong;
-            level_run *t_run_b = t_run;
-            uindex_t t_index_b = t_index;
-            bool t_valid;
-            do
-            {
-                t_valid = bidiDecrementISRIndex(classes, t_run_b, t_index_b);
-                if (t_valid)
-                    t_strong = classes[t_index_b];
-            }
-            while (t_valid
-                   && t_strong != kOXTUnicodeDirectionRightToLeft
-                   && t_strong != kOXTUnicodeDirectionLeftToRight
-                   && t_strong != kOXTUnicodeDirectionRightToLeftArabic);
-            
-            if (!t_valid)
-                t_strong = irs.sos;
-            
-            if (t_strong == kOXTUnicodeDirectionRightToLeftArabic)
-                classes[t_index] = kOXTUnicodeDirectionArabicNumber;
+            case kOXTUnicodeDirectionRightToLeft:
+            case kOXTUnicodeDirectionLeftToRight:
+            case kOXTUnicodeDirectionRightToLeftArabic:
+                t_strong = t_class;
+                break;
+            case kOXTUnicodeDirectionEuropeanNumber:
+                if (t_strong == kOXTUnicodeDirectionRightToLeftArabic)
+                    classes[t_index] = kOXTUnicodeDirectionArabicNumber;
+                break;
         }
     }
     while (bidiIncrementISRIndex(classes, t_run, t_index));
@@ -331,35 +324,24 @@ static void bidiApplyRuleW6(isolating_run_sequence& irs, uint8_t *classes)
 static void bidiApplyRuleW7(isolating_run_sequence& irs, uint8_t *classes)
 {
     // ----- RULE W7 -----
-    // Search backwards from EN for first strong type and make them L if L found
+    // European numbers whose last strong type before them is L are L
     level_run *t_run = irs.first_run;
     uindex_t t_index = t_run->start;
     uint8_t t_class;
+    uint8_t t_strong = irs.sos;
     do
     {
         t_class = classes[t_index];
-        if (t_class == kOXTUnicodeDirectionEuropeanNumber)
+        switch (t_class)
         {
-            // Search backwards for the first strong type
-            uint8_t t_strong;
-            level_run *t_run_b = t_run;
-            uindex_t t_index_b = t_index;
-            bool t_valid;
-            do
-            {
-                t_valid = bidiDecrementISRIndex(classes, t_run_b, t_index_b);
-                if (t_valid)
-                    t_strong = classes[t_index_b];
-            }
-            while (t_valid
-                   && t_strong != kOXTUnicodeDirectionRightToLeft
-                   && t_strong != kOXTUnicodeDirectionLeftToRight);
-            
-            if (!t_valid)
-                t_strong = irs.sos;
-            
-            if (t_strong == kOXTUnicodeDirectionLeftToRight)
-                classes[t_index] = kOXTUnicodeDirectionLeftToRight;
+            case kOXTUnicodeDirectionRightToLeft:
+            case kOXTUnicodeDirectionLeftToRight:
+                t_strong = t_class;
+                break;
+            case kOXTUnicodeDirectionEuropeanNumber:
+                if (t_strong == kOXTUnicodeDirectionLeftToRight)
+                    classes[t_index] = kOXTUnicodeDirectionLeftToRight;
+                break;
         }
     }
     while (bidiIncrementISRIndex(classes, t_run, t_index));
