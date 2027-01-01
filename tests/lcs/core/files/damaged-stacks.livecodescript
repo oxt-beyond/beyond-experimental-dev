@@ -531,6 +531,41 @@ on TestListInACustomPropertyIsSaved
    delete file tFile
 end TestListInACustomPropertyIsSaved
 
+on TestFontThatIsNotThere
+   -- a button with a textSize of its own, whose flags then say that it has no
+   -- font, which is not in the file. What is there says still that the size is
+   -- its own, and asking for it, or showing it, ended the engine
+   TestSkipIfNot "write"
+   local tFile, tFormat, tBytes, tAt, tFlags, tName, tButton
+   put the tempName into tFile
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      create invisible stack "Damaged"
+      create button "TheButton" in card 1 of stack "Damaged"
+      set the textSize of button 1 of stack "Damaged" to 31
+      put _Saved(tFile, tFormat) into tBytes
+
+      -- the flags are the four bytes after the name (which ends with a nul
+      -- before 7.0), 8 in the last of them says that there is a font, and the
+      -- font is the four bytes after them
+      put byteOffset("TheButton", tBytes) + the length of "TheButton" into tAt
+      if tFormat < 7 then
+         add 1 to tAt
+      end if
+      put byteToNum(byte tAt + 3 of tBytes) into tFlags
+      TestAssert "the button has a font in the format" && tFormat, (tFlags bitAnd 8) > 0
+      put numToByte(tFlags - 8) into byte tAt + 3 to tAt + 7 of tBytes
+      put _Shown(tFile, tBytes, "a button whose font is not in the file of the format" && tFormat) into tName
+      if tName is "Damaged" then
+         put the long id of button 1 of stack tName into tButton
+         TestAssertIs "it has no size of its own", the textSize of tButton, empty
+         TestAssertIs "but that of its stack", the effective textSize of tButton, the effective textSize of stack tName
+         TestAssertIs "and its name", the short name of tButton, "TheButton"
+         delete stack tName
+      end if
+   end repeat
+   delete file tFile
+end TestFontThatIsNotThere
+
 -- What the card of the next test was told, in order
 local sTold
 

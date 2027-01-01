@@ -368,7 +368,15 @@ IO_stat OXTObject::load(IO_handle stream, uint32_t version)
 			s_last_font_index = t_font_index;
 	}
 	else
+	{
 		flags &= ~F_FONT;
+
+		// OXT-Beyond: A damaged file can have the byte that says which of the
+		//   font's settings are the object's own, and no font. It has none of
+		//   its own then. The engine ended when it looked for one.
+		if (m_font_attrs == nil)
+			m_font_flags &= ~FF_HAS_ALL_FATTR;
+	}
 
 	return IO_NORMAL;
 }
