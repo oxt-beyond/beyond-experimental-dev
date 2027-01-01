@@ -40,6 +40,7 @@ import random_objects  # noqa: E402
 import random_programs  # noqa: E402
 
 MODULES = (random_language, random_behaviors, random_objects)
+ENGINE_SOURCE = os.path.join(CI, '..', '..', 'engine', 'src')
 
 
 def table_texts(module):
@@ -47,7 +48,7 @@ def table_texts(module):
     maker = module.Maker
     yield from (text for texts in maker.words.values() for text in texts)
     yield from (text for tables in maker.expressions.values() for table in tables for _, text in table)
-    for name in ('STATEMENTS', 'BLOCKS', 'LOOPS'):
+    for name in ('STATEMENTS', 'BLOCKS', 'LOOPS', 'ALL', 'ITSELF'):
         yield from (text for _, text in getattr(module, name, ()))
     for table in getattr(module, 'KINDS', {}).values():
         yield from (text for _, text in table)
@@ -62,7 +63,7 @@ class Programs(unittest.TestCase):
                 self.assertNotEqual(module.program('a', 7), module.program('b', 7))
 
     def test_the_tables_name_nothing_that_is_not_there(self):
-        own = {'part', 'written part', 'script'}
+        own = {'part', 'written part', 'script', 'own'}
         for module in MODULES:
             for text in table_texts(module):
                 for word, _ in random_language.WORD.findall(text):
@@ -210,6 +211,31 @@ class Programs(unittest.TestCase):
                 first = text.split("'")[0].split(' ')[0]
                 if not first.startswith('{'):
                     self.assertIn(first, seen[how], text)
+
+    def test_what_objects_do_in_the_middle(self):
+        """A handler is for a message that the engine sends, and only handlers name their object. What
+        is done during a statement, or later, is there"""
+        with open(os.path.join(ENGINE_SOURCE, 'oxtstring.cpp'), encoding='utf-8') as f:
+            messages = set(re.findall(r'\{ "(\w+)", &OXTM_\w+ \}', f.read()))
+        # (The engine puts these together, in OXTControl::newmessage)
+        messages |= {'new' + kind for kind in ('Button', 'Field', 'Graphic', 'Group', 'Image')}
+        handlers = during = 0
+        for number in range(3000):
+            lines = random_objects.program('middle', number)[1]
+            there = {line.split(':')[0] for line in lines if line.startswith('during ')}
+            self.assertEqual(there, {'during %d' % (i + 1) for i in range(len(there))})
+            for line in lines:
+                handler = re.match(r"(?:when|passing) (\w+) in [^:]+: (?=.)", line)
+                if handler:
+                    handlers += 1
+                    self.assertIn(handler.group(1), messages)
+                else:
+                    self.assertNotIn('itself', line)
+                for one in re.findall(r'\bduring\((\d+), |\blater (\d+)', line):
+                    during += 1
+                    self.assertIn('during ' + ''.join(one), there, line)
+        self.assertGreater(handlers, 5000)
+        self.assertGreater(during, 1000)
 
 
 # It takes the lines of a program one by one, and a few of them do what their name says

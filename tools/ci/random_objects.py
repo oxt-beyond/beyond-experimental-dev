@@ -31,9 +31,19 @@ and again, so that one of them comes to what another one has left:
   menus     buttons with menus, and a scrollbar
   windows   three stacks: opened in every way, closed, hidden, renamed, deleted
 
+Most of them change something in the middle of what the engine is doing, too, which is where
+it may go on with what is not there any more:
+
+  when closeCard in card 2: delete card 1     a handler, which "itself" in its statement is the
+                                              object of. "passing" in the place of "when" is one
+                                              that passes the message
+  during 3: cut button 'B'                    what is done when a statement comes to during(3, x),
+                                              which gives x, or when "later 3" has its turn
+
 "|" in a statement is the end of a line, and "'" a quote."""
 
 import random
+import re
 
 import random_language
 
@@ -81,6 +91,10 @@ WORDS = {
 }
 
 # What each kind of program does, and how often one of its statements is this one
+ALL = (
+    (1, 'wait 0 milliseconds with messages'), (1, "set the cNote of {own} to {number}"), (1, 'get the cNote of {own}'),
+    (1, "set the behavior of {own} to the long id of {own}"), (1, "send 'mouseUp' to {own}"),
+)
 CARDS = (
     (5, 'go {card}'), (4, 'start editing {group}'), (4, 'stop editing'), (4, 'place {background} onto {card}'),
     (4, 'remove {background} from {card}'), (4, 'ungroup {group}'), (3, 'group {control} and {control}'),
@@ -167,7 +181,45 @@ WINDOWS = (
     (1, 'wait 0 milliseconds with messages'), (1, 'lock screen'), (1, 'unlock screen'),
     (1, "set the fullscreenMode of {a stack} to 'showAll'"), (1, 'set the scaleFactor of {a stack} to 2'),
 )
+# What a handler does with the object that it is in
+ITSELF = (
+    (6, 'delete itself'), (2, 'cut itself'), (1, 'copy itself'), (2, 'clone itself'), (2, 'hide itself'),
+    (1, "set the name of itself to 'B'"), (1, 'set the id of itself to {number}000'), (1, 'select itself'),
+    (1, "set the script of itself to empty"), (1, 'set the layer of itself to {layer}'),
+    (1, 'relayer itself to {side} {control}'), (1, 'group itself'), (1, 'ungroup itself'), (1, 'start editing itself'),
+    (1, 'remove itself from card 1'), (1, 'place itself onto {card}'), (1, 'close itself'), (1, 'go itself'),
+    (1, 'focus on itself'), (1, 'set the rect of itself to {rect}'), (1, 'move itself to 50,50 in 1 milliseconds'),
+)
 KINDS = {'cards': CARDS, 'fields': FIELDS, 'pictures': PICTURES, 'menus': MENUS, 'windows': WINDOWS}
+
+# The objects that get a handler in each kind of program, and the messages that come to them. (A card
+# and the stack get those of the objects in them, too)
+OPENING = """openCard closeCard preOpenCard openBackground closeBackground preOpenBackground openControl closeControl
+    preOpenControl"""
+MOUSE = ' mouseDown mouseUp mouseRelease mouseMove mouseEnter mouseLeave mouseWithin mouseStillDown mouseDoubleDown'
+HANDLERS = {
+    'cards': (['{control}', '{group}'], OPENING + """ newCard deleteCard newBackground deleteBackground newGroup deleteGroup
+        newButton deleteButton newField deleteField newImage deleteImage selectedObjectChanged newTool nameChanged idChanged
+        resizeControl moveControl moveStopped undoChanged objectSelectionStarted objectSelectionEnded propertyChanged"""),
+    'fields': (["field 'F'", "field 'G'"], OPENING + MOUSE + """ openField closeField exitField textChanged
+        selectionChanged keyDown keyUp rawKeyDown rawKeyUp enterInField returnInField tabKey backspaceKey deleteKey arrowKey
+        cutKey copyKey pasteKey undoKey commandKeyDown linkClicked dragStart dragMove dragDrop dragEnd dragEnter dragLeave
+        focusIn focusOut scrollbarDrag newField deleteField undoChanged"""),
+    'pictures': (["image 'I'", "graphic 'P'", "button 'B'"], OPENING + MOUSE + """ newImage deleteImage newGraphic
+        deleteGraphic newTool selectedObjectChanged resizeControl resizeControlStarted resizeControlEnded colorChanged
+        undoChanged nodeChanged gradientEditStarted gradientEditEnded dragStart dragEnd moveControl"""),
+    'menus': (['{menu button}', "scrollbar 'V'"], OPENING + MOUSE + """ menuPick focusIn focusOut keyDown keyUp rawKeyDown
+        openField closeField textChanged newButton deleteButton deleteScrollbar scrollbarDrag scrollbarBeginning scrollbarEnd
+        scrollbarLineInc scrollbarLineDec scrollbarPageInc scrollbarPageDec arrowKey returnKey enterKey tabKey escapeKey
+        nameChanged resizeStack"""),
+    'windows': (['{a stack}', 'card 1 of {a stack}'], OPENING + """ openStack closeStack preOpenStack resumeStack
+        suspendStack resizeStack moveStack iconifyStack uniconifyStack closeStackRequest saveStackRequest newStack deleteStack
+        nameChanged mainStackChanged idChanged updateScreen libraryStack releaseStack reloadStack focusIn focusOut"""),
+}
+
+
+# A value in a statement, where during(3, x) can stand as well
+VALUE = re.compile(r"'[^']*'|(?<![\w.'-])-?\d+(?![\w.'])")
 
 
 class Maker(random_language.Tables):
@@ -175,12 +227,49 @@ class Maker(random_language.Tables):
 
     words = WORDS
 
+    def __init__(self, chance, how):
+        super().__init__(chance)
+        self.how = how
+        self.objects = HANDLERS[how][0] + ["stack 'S'", "stack 'S'", 'card 1', 'card 2']
+        self.words = dict(WORDS, own=self.objects)
+        # How many statements there are that are done during others
+        self.during = 0
+
+    def statement(self, own=None):
+        """A statement, for a handler with own as the object that it can change, too"""
+        statement = self.fill(self.one_of(KINDS[self.how] + ALL), 0)
+        if own and self.chance.random() < .4:
+            statement = self.fill(self.one_of(ITSELF), 0)
+        if self.during and self.chance.random() < .1:
+            return 'later %d' % self.number()
+        values = list(VALUE.finditer(statement))
+        if self.during and values and self.chance.random() < .4:
+            value = self.chance.choice(values)
+            statement = '%sduring(%d, %s)%s' % (statement[:value.start()], self.number(), value.group(),
+                                               statement[value.end():])
+        return statement
+
+    def number(self):
+        return self.chance.randint(1, self.during)
+
+    def handler(self):
+        """A statement that an object does when a message comes"""
+        return '%s %s in %s: %s' % (self.chance.choice(['when', 'passing']),
+                                    self.chance.choice(HANDLERS[self.how][1].split()),
+                                    self.fill(self.chance.choice(self.objects), 0), self.statement(own=True))
+
+    def program(self):
+        self.during = self.chance.choice([0, 0, 1, 2, 4])
+        return (['during %d: %s' % (number, self.statement()) for number in range(1, self.during + 1)] +
+                [self.handler() for _ in range(self.chance.choice([0, 0, 2, 4, 8, 16]))] +
+                [self.statement() for _ in range(self.chance.choice([3, 5, 10, 20]))])
+
 
 def program(seed, number):
     """(how it is run, its lines): the same for the same seed and number, always"""
-    maker = Maker(random.Random('%s/%s' % (seed, number)))
-    how = maker.chance.choice(sorted(KINDS) + ['cards'])
-    return how, [maker.fill(maker.one_of(KINDS[how]), 0) for _ in range(maker.chance.choice([3, 5, 10, 20]))]
+    chance = random.Random('%s/%s' % (seed, number))
+    how = chance.choice(sorted(KINDS) + ['cards'])
+    return how, Maker(chance, how).program()
 
 
 def text_of(how, lines):

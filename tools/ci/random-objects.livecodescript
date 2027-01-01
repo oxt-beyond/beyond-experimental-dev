@@ -19,12 +19,15 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- Run by tools/ci/random_programs.py: the programs of random_objects.py.
 -- $RANDOM_PROGRAMS is a file with them, each after a line "@@@ number how". A program is
 -- a list of statements. Each is run on its own, so that the others are run as well when it
--- throws an error, and with the stack "S" as the defaultStack. What each program gives is
+-- throws an error, and with the stack "S" as the defaultStack. "when closeCard in card 2:" in
+-- front of one gives the card a handler that runs it, and "during 3:" is for "during(3, x)" and
+-- "later 3" in others. What each program gives is
 -- written to stdout after a line "### number": a line for each statement, then what is in
 -- the stacks, how the cards are drawn after another one was there, and what is in the
 -- stacks when "S" comes from the file that it was saved in.
 
 local sOut, sFile, sPicture
+local sHandled, sDuring, sDepth, sTurns, sDialogs
 
 on startup
    local tAll, tProgram, tError
@@ -61,11 +64,27 @@ private command runOne pProgram
    put tNumber into url ("binfile:" & $RANDOM_PROGRAMS & ".at")
    write return & "### " & tNumber & return to stdout
    put empty into sOut
+   put empty into sHandled
+   put empty into sDuring
+   put 0 into sDepth
+   put 0 into sTurns
+   put 0 into sDialogs
    makeAll
    repeat for each line tLine in pProgram
-      runStatement tLine
+      switch word 1 of tLine
+         case "when"
+         case "passing"
+            addHandler tLine
+            break
+         case "during"
+            put word 3 to -1 of tLine into sDuring[char 1 to -2 of word 2 of tLine]
+            break
+         default
+            runStatement tLine
+      end switch
    end repeat
    tell "left", state()
+   put 0 into sTurns
    runStatement "unlock screen|undo|go card 2 of stack 'S'|go card 1 of stack 'S'|wait 0 milliseconds with messages"
    tell "drawn", looks()
    runStatement "save stack 'S' as sFile|lock messages|delete stack 'S'|unlock messages|go stack sFile"
@@ -74,14 +93,76 @@ private command runOne pProgram
    write textEncode(sOut, "utf-8") to stdout
 end runOne
 
+-- pLine: "when closeCard in card 2: delete card 1", with "passing" in the place of "when"
+-- if the handler passes the message
+private command addHandler pLine
+   local tWords, tMessage, tObject, tNumber, tPass, tError
+   put char 1 to (offset(": ", pLine) - 1) of pLine into tWords
+   put word 2 of tWords into tMessage
+   put the number of elements of sHandled + 1 into tNumber
+   put char (offset(": ", pLine) + 2) to -1 of pLine into sHandled[tNumber]
+   put word 4 to -1 of tWords into tObject
+   replace "'" with quote in tObject
+   if word 1 of tWords is "passing" then put "pass" && tMessage & return into tPass
+   try
+      do "put the long id of" && tObject && "into tObject"
+      set the script of tObject to the script of tObject & return & "on" && tMessage & return & \
+            "dispatch" && quote & "handle" & quote && "to stack" && quote & "Runner" & quote && "with" && \
+            tNumber & ", the long id of me" & return & tPass & "end" && tMessage
+      tell "ok", the result
+   catch tError
+      tell "error", item 1 of line 1 of tError
+   end try
+end addHandler
+
+-- What a handler of the program does, in the middle of what the engine is doing
+on handle pNumber, pItself
+   local tStatement
+   put sHandled[pNumber] into tStatement
+   replace "itself" with pItself in tStatement
+   runWithin "handler" && pNumber, tStatement
+end handle
+
+-- A value in a statement, and what is done when the engine asks for it
+function during pNumber, pValue
+   runWithin "during" && pNumber, sDuring[pNumber]
+   return pValue
+end during
+
+on later pNumber
+   send "doLater" && pNumber to me in 0 milliseconds
+   return empty
+end later
+
+on doLater pNumber
+   runWithin "later" && pNumber, sDuring[pNumber]
+end doLater
+
+private command runWithin pWhat, pStatement
+   local tStack
+   -- (It can come to itself again)
+   if pStatement is empty or sDepth > 2 or sTurns > 30 then exit runWithin
+   add 1 to sDepth
+   add 1 to sTurns
+   put the defaultStack into tStack
+   tell "within", pWhat
+   runStatement pStatement
+   if there is a stack tStack then set the defaultStack to tStack
+   subtract 1 from sDepth
+end runWithin
+
 private command runStatement pStatement
-   local tError, tOut, tMessage
+   local tError, tOut, tIsDialog
    if there is a stack "S" then
       set the defaultStack to "S"
    else
       set the defaultStack to "Nowhere"
    end if
-   if word 1 of pStatement is among the items of "modal,sheet" then send "endModal" to me in 0 milliseconds
+   put word 1 of pStatement is among the items of "modal,sheet" into tIsDialog
+   if tIsDialog then
+      add 1 to sDialogs
+      send "endDialog" to me in 0 milliseconds
+   end if
    replace "'" with quote in pStatement
    replace "|" with return in pStatement
    try
@@ -92,21 +173,37 @@ private command runStatement pStatement
    catch tError
       tell "error", item 1 of line 1 of tError
    end try
-   repeat for each line tMessage in the pendingMessages
-      if item 3 of tMessage is "endModal" then cancel item 1 of tMessage
-   end repeat
+   if not tIsDialog then exit runStatement
+   subtract 1 from sDialogs
+   if sDialogs > 0 then exit runStatement
+   cancelAll "endDialog"
 end runStatement
 
+private command cancelAll pMessages
+   local tMessage
+   repeat for each line tMessage in the pendingMessages
+      if item 3 of tMessage is among the items of pMessages then cancel item 1 of tMessage
+   end repeat
+end cancelAll
+
 -- "modal" and "sheet" go on once the stack is closed (12 is the mode of one that is iconic)
-on endModal
+on endDialog
    local tStack
    repeat for each line tStack in the openStacks
-      if the mode of stack tStack is among the items of "5,6,12" then close stack tStack
+      -- (A program can give two stacks the same name. The one that is found then may be closed.
+      -- It gets another name, so that the next turn finds the one that is open)
+      if the mode of stack tStack is 0 then
+         lock messages
+         set the name of stack tStack to tStack & "2"
+         unlock messages
+      else if the mode of stack tStack is among the items of "5,6,12" then
+         close stack tStack
+      end if
    end repeat
-   send "endModal" to me in 10 milliseconds
+   send "endDialog" to me in 10 milliseconds
    -- (The number of that message is no result of the statement)
    return empty
-end endModal
+end endDialog
 
 -- What a program changes: the stacks "S", with its substack "Sub", and "T"
 private command makeAll
@@ -199,6 +296,7 @@ end makeAll
 -- Nothing that a program has left is there for the next one
 private command removeAll
    local tStack, tName
+   cancelAll "doLater,endDialog"
    set the defaultStack to "Runner"
    lock messages
    if the mode of stack "Runner" is not 0 then close stack "Runner"
@@ -211,9 +309,8 @@ private command removeAll
    repeat for each line tStack in the mainStacks
       if tStack is among the items of "Runner,Home" then next repeat
       set the defaultStack to tStack
-      -- A menu that is open holds its stack
-      type numToChar(27)
       stop editing
+      closeMenus
       set the defaultStack to "Runner"
       set the cantDelete of stack tStack to false
       delete stack tStack
@@ -222,6 +319,18 @@ private command removeAll
    set the clipboardData to empty
    unlock messages
 end removeAll
+
+-- A menu that is open holds the defaultStack. It takes the key while its button has the focus
+private command closeMenus
+   local tButton
+   type numToChar(27)
+   repeat with tButton = 1 to the number of buttons of this card
+      if the style of button tButton of this card is "menu" and the focusedObject is not empty then
+         focus on button tButton of this card
+         type numToChar(27)
+      end if
+   end repeat
+end closeMenus
 
 private command removeFile
    try
