@@ -1,6 +1,0 @@
-- A field of very many lines, a card, group or stack with very many parts, and a menu with very many lines no longer end the engine when there is no memory for them, or for a copy of them. The script gets error 1, "Running low on memory", and what was there is as it was (oxt-beyond/beyond-experimental-dev#109)
-- `split`, `combine`, `filter`, `sort`, `replace`, `matchChunk` and the like give error 1 when there is no memory for the many pieces of a long text. The engine ended (oxt-beyond/beyond-experimental-dev#109)
-- A stack file, a script or a HyperCard stack with so many parts that there is no memory for them is not opened, and the script is told. The engine ended (oxt-beyond/beyond-experimental-dev#109)
-- A script that opens a socket is told when there is no memory to look up the name of the host. It waited for good (oxt-beyond/beyond-experimental-dev#109)
-- `put url ... into url ...` writes nothing when there was no memory to read the first one. It could leave an empty file (oxt-beyond/beyond-experimental-dev#109)
-- A stack whose objects and texts have more than 65,535 fonts, sizes and styles between them can't be saved, and the script is told. A file was written that could not be opened (oxt-beyond/beyond-experimental-dev#109)
