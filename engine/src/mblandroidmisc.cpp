@@ -97,52 +97,45 @@ bool OXTParseParameters(OXTParameter*& p_parameters, const char *p_format, ...)
 				if (t_success)
                 {
                     OXTAutoStringRef t_string;
-                    /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
-					*(va_arg(t_args, bool *)) = OXTStringIsEqualTo(*t_string, kOXTTrueString, kOXTCompareCaseless);
+                    t_success = ctxt . ConvertToString(*t_value, &t_string);
+                    if (t_success)
+                        *(va_arg(t_args, bool *)) = OXTStringIsEqualTo(*t_string, kOXTTrueString, kOXTCompareCaseless);
                 }
 				break;
 				
 			case 's':
+			{
+				char *t_cstring = nil;
 				if (t_success)
                 {
                     OXTAutoStringRef t_string;
-                    /* UNCHECKED */ ctxt . ConvertToString(*t_value, &t_string);
-                    char *temp;
-                    /* UNCHECKED */ OXTStringConvertToCString(*t_string, temp);
-					*(va_arg(t_args, char **)) = temp;
+                    t_success = ctxt . ConvertToString(*t_value, &t_string) &&
+						OXTStringConvertToCString(*t_string, t_cstring);
                 }
-				else
-					*(va_arg(t_args, char **)) = nil;
+				*(va_arg(t_args, char **)) = t_cstring;
 				break;
+			}
                 
 			case 'd':
+			{
+				OXTAutoDataRef t_data;
 				if (t_success)
-                {
-                    OXTAutoDataRef t_data;
-                    /* UNCHECKED */ ctxt . ConvertToData(*t_value, &t_data);
-                    *(va_arg(t_args, OXTDataRef *)) = OXTValueRetain(*t_data);
-                }
-				else
-                    *(va_arg(t_args, OXTDataRef *)) = OXTValueRetain(kOXTEmptyData);
+					t_success = ctxt . ConvertToData(*t_value, &t_data);
+				*(va_arg(t_args, OXTDataRef *)) = t_success ? t_data . Take() : OXTValueRetain(kOXTEmptyData);
 				break;
+			}
                 
             case 'x':
             {
 				if (t_success)
-                {
-                    /* UNCHECKED */ ctxt . ConvertToString(*t_value, *(va_arg(t_args, OXTStringRef *)));
-                }
-				else
-					t_success = false;
+                    t_success = ctxt . ConvertToString(*t_value, *(va_arg(t_args, OXTStringRef *)));
 				break;
             }
                 
 			case 'a':
             {
 				if (t_success)
-                /* UNCHECKED */ ctxt . ConvertToArray(*t_value, *(va_arg(t_args, OXTArrayRef *)));
-				else
-					t_success = false;
+					t_success = ctxt . ConvertToArray(*t_value, *(va_arg(t_args, OXTArrayRef *)));
 				break;
             }
 				
@@ -152,8 +145,8 @@ bool OXTParseParameters(OXTParameter*& p_parameters, const char *p_format, ...)
 				if (t_success)
                 {
                     OXTAutoStringRef t_string;
-                    ctxt . ConvertToString(*t_value, &t_string);
-					t_success = OXTU_stoi2x4(*t_string, i1, i2, i3, i4) == True;
+					t_success = ctxt . ConvertToString(*t_value, &t_string) &&
+						OXTU_stoi2x4(*t_string, i1, i2, i3, i4) == True;
                 }
 				if (t_success)
 					OXTU_set_rect(*(va_arg(t_args, OXTRectangle *)), i1, i2, i3 - i1, i4 - i2);
@@ -200,54 +193,33 @@ bool OXTSystemPick(OXTStringRef p_options, bool p_use_checkmark, uint32_t p_init
 {
 	r_chosen_index = 0;
 	
-	OXTStringRef *t_options_array = nil;
-	OXTPickList *t_pick_list = nil;
-	
-	OXTAutoProperListRef t_options_list;
-	uindex_t t_count = 0;
-	
 	// Split the string on new lines
-	bool t_success = true;
-	t_success = OXTStringSplitByDelimiter(p_options, kOXTLineEndString, kOXTStringOptionCompareExact, &t_options_list);
+	OXTAutoProperListRef t_options_list;
+	if (!OXTStringSplitByDelimiter(p_options, kOXTLineEndString, kOXTStringOptionCompareExact, &t_options_list))
+		return false;
 	
-	if (t_success)
-	{
-		t_count = OXTProperListGetLength(*t_options_list);
-		t_success = OXTMemoryNewArray(t_count, t_options_array);
-		
-		for (uindex_t i = 0; t_success && i < t_count; i++)
-			t_options_array[i] = static_cast<OXTStringRef>(OXTProperListFetchElementAtIndex(*t_options_list, i));
-	}
+	// The list owns the options
+	OXTAutoArray<OXTStringRef> t_options;
+	if (!t_options . New(OXTProperListGetLength(*t_options_list)))
+		return false;
+	for (uindex_t i = 0; i < t_options . Size(); i++)
+		t_options[i] = static_cast<OXTStringRef>(OXTProperListFetchElementAtIndex(*t_options_list, i));
 	
-	if (t_success)
-	{
-		t_success = OXTMemoryNew(t_pick_list);
-		
-		t_pick_list -> options = t_options_array;
-		t_pick_list -> option_count = t_count;
-		t_pick_list -> initial = p_initial_index;
-	}
+	OXTPickList t_pick_list;
+	t_pick_list . options = t_options . Ptr();
+	t_pick_list . option_count = t_options . Size();
+	t_pick_list . initial = p_initial_index;
 	
-	if (t_success)
-	{
-		uindex_t *t_result = nil;
-		uint32_t t_chosen_index;
-		
-		bool t_cancelled;
-		
-		t_success = OXTSystemPickOption(t_pick_list, 1, t_result, t_chosen_index, p_use_checkmark, false, false, false, t_cancelled, p_button_rect);
-		
-		r_chosen_index = t_cancelled ? 0 : *t_result;
-	}
+	OXTAutoMallocPointer<uindex_t> t_chosen;
+	uindex_t t_chosen_count = 0;
+	bool t_cancelled = false;
+	if (!OXTSystemPickOption(&t_pick_list, 1, &t_chosen, t_chosen_count, p_use_checkmark, false, false, false, t_cancelled, p_button_rect))
+		return false;
 	
-	if (t_success)
-	{
-		// cleanup
-		OXTMemoryDeleteArray(t_options_array);
-		OXTMemoryDelete(t_pick_list);
-	}
+	if (!t_cancelled && t_chosen_count > 0)
+		r_chosen_index = (*t_chosen)[0];
 	
-	return t_success;
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -309,7 +281,8 @@ uint32_t OXTAndroidSystem::TextConvert(const void *p_string, uint32_t p_string_l
 	//OXTLog("text conversion %d to %d", p_from_charset, p_to_charset);
 
 	OXTAutoDataRef t_from_data, t_to_data;
-	/* UNCHECKED */ OXTDataCreateWithBytes((const byte_t *)p_string, p_string_length, &t_from_data);
+	if (!OXTDataCreateWithBytes((const byte_t *)p_string, p_string_length, &t_from_data))
+		return 0;
 
 	const char *t_from_charset, *t_to_charset;
 	t_from_charset = OXTCharsetToName(p_from_charset);
@@ -708,7 +681,8 @@ bool OXTSystemExportImageToAlbum(OXTStringRef& r_save_result, OXTDataRef p_raw_d
 {
     // SN-2015-01-05: [[ Bug 11417 ]] The file extension has a trailing '\n', which causes issues on Android.
     OXTAutoStringRef t_android_filetype;
-    OXTStringCopySubstring(p_file_extension, OXTRangeMake(0, OXTStringGetLength(p_file_extension) - 1), &t_android_filetype);
+    if (!OXTStringCopySubstring(p_file_extension, OXTRangeMake(0, OXTStringGetLength(p_file_extension) - 1), &t_android_filetype))
+        return false;
     
     if (!OXTAndroidCheckRuntimePermission(OXTSTR("android.permission.WRITE_EXTERNAL_STORAGE")))
         return false;
@@ -779,6 +753,7 @@ bool OXTSystemFileGetDoNotBackup(OXTStringRef p_path, bool& r_no_backup)
 bool OXTSystemFileSetDataProtection(OXTStringRef p_path, OXTStringRef p_protection_string, OXTStringRef& r_status)
 {
     // not implemented on Android
+    r_status = OXTValueRetain(kOXTEmptyString);
     return false;
 }
 

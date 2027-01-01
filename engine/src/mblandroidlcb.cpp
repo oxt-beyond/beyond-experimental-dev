@@ -56,9 +56,8 @@ JNIEXPORT jobject JNICALL Java_com_runrev_android_LCBInvocationHandler_doNativeL
     if (OXTErrorCatch(&t_error))
     {
         OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringFormat(&t_string, "%@", *t_error);
-        
-        OXTsystem->Debug(*t_string);
+        if (OXTStringFormat(&t_string, "%@", *t_error))
+            OXTsystem->Debug(*t_string);
     }
     
     return t_result;
