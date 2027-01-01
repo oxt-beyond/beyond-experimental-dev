@@ -674,10 +674,9 @@ private:
 //   there was room to read a script says nothing about it: it is run where others have called
 //   it, and which takes more of the stack, to read a thing or to run it, is not the same with
 //   each compiler. (EvalExprAs... and EvaluateExpression ask it for each expression.)
-OXT_CALL_STACK_MARKED bool OXTExecIsTooDeep(OXTExecContext& ctxt)
+OXT_ASKS_FOR_ITS_CALLER bool OXTExecIsTooDeep(OXTExecContext& ctxt)
 {
-	OXT_CALL_STACK_MARK(t_here);
-	if (!OXTCallStackIsNearlyFull(t_here))
+	if (!OXTCallStackIsNearlyFullHere())
 		return false;
 	ctxt . LegacyThrow(EE_RECURSION_LIMIT);
 	return true;

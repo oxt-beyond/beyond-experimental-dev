@@ -1484,10 +1484,8 @@ OXTExpression *OXTScriptPoint::insertbinop(OXTExpression *nfact,
 	return nfact;
 }
 
-bool OXTScriptPoint::istoodeep(void *p_here)
+bool OXTScriptPoint::errortoodeep(void)
 {
-	if (!OXTCallStackIsNearlyFull(p_here))
-		return false;
 	adderror(PE_OUTOFMEMORY);
 	return true;
 }

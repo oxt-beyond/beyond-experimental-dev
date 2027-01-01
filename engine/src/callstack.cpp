@@ -34,8 +34,16 @@ static const uint32_t kStackSize = 8 * 1024 * 1024;
 //   after a recursionlimit check has failed.
 static const uint32_t kLeftByLimit = 65536;
 
+// What there is to be on the stack for the functions that the one which stops calls,
+//   and those that made it stop
+static const uint32_t kLeftForTheRest = 131072;
+
 static const char *s_bottom = nil;
-const char *g_call_stack_end = nil;
+// (the lowest address it can have, or nil when that is not known)
+static const char *s_end = nil;
+#if !defined(__EMSCRIPTEN__)
+const char *g_call_stack_last_part = nil;
+#endif
 static uint32_t s_recursion_limit = kRecursionLimit;
 static bool s_limited = true;
 
@@ -89,7 +97,10 @@ static const char *find_end(const char *p_here)
 void OXTCallStackBegin(void *p_here)
 {
 	s_bottom = static_cast<const char *>(p_here);
-	g_call_stack_end = find_end(s_bottom);
+	s_end = find_end(s_bottom);
+#if !defined(__EMSCRIPTEN__)
+	g_call_stack_last_part = s_end != nil ? s_end + kLeftForTheRest : nil;
+#endif
 }
 
 uint32_t OXTCallStackGetTaken(void *p_here)
@@ -112,12 +123,17 @@ bool OXTHandlersAreTooDeep(void *p_here)
 #endif
 }
 
-#if defined(__EMSCRIPTEN__)
 bool OXTCallStackIsNearlyFull(void *p_here)
 {
-	return OXTCallStackEndIsNear(p_here) || OXTEmscriptenIsCallStackFull(OXTCallStackGetTaken(p_here), true);
-}
+	// (What is on another stack, below this one or above it, is further away)
+	if (s_end != nil && size_t(static_cast<const char *>(p_here) - s_end) < kLeftForTheRest)
+		return true;
+#if defined(__EMSCRIPTEN__)
+	return OXTEmscriptenIsCallStackFull(OXTCallStackGetTaken(p_here), true);
+#else
+	return false;
 #endif
+}
 
 uint32_t OXTCallStackGetRecursionLimit(void)
 {
