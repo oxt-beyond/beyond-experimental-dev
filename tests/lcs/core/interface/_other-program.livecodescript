@@ -124,6 +124,17 @@ on OtherProgramListens
    send "OtherProgramListens" to me in 5 milliseconds
 end OtherProgramListens
 
+-- the colour of the screen at this place
+function OnTheScreen pX, pY
+   local tColor
+   wait 100 milliseconds with messages
+   import snapshot from rect (pX, pY, pX + 1, pY + 1)
+   get the imageData of the last image
+   put byteToNum(byte 2 of it) & comma & byteToNum(byte 3 of it) & comma & byteToNum(byte 4 of it) into tColor
+   delete the last image
+   return tColor
+end OnTheScreen
+
 -- what its objects say
 command Logs pWhat
    put pWhat & ", " after sLogged
