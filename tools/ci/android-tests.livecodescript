@@ -51,6 +51,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- (a put with no container: tag LiveCode), which android_tests.py reads:
 --
 --    OXTTESTS COUNT <number of tests>
+--    OXTTESTS LANGUAGE <name>              the language the app is in, as
+--                                          Java names it (ar_EG)
 --    OXTTESTS RESUME <line>                after a restart: the last test
 --                                          that began (see below)
 --    OXTTESTS AGAIN <line>,<line>,...      started to run those tests
@@ -190,6 +192,7 @@ on androidTestsStart
       delete the last char of sTests
    end if
    androidSay "COUNT" && the number of lines of sTests
+   androidSay "LANGUAGE" && mobileCurrentLocale()
 
    -- started to run tests again (see the top): those alone, then END
    local tAgain

@@ -98,7 +98,8 @@ and with --check-jni its Java each call that the app makes into it: a wrong
 one stops the app at once. Both need an emulator whose adb can be root.
 With --language the app is in that language, as on a phone that is set to
 it: Java's String.format then writes its digits (Arabic's in ar-EG), and the
-engine has to read what its Java layer tells it all the same. With --only,
+engine has to read what its Java layer tells it all the same. The run fails
+when the app itself does not say that it is in that language. With --only,
 only those of the package's tests are run whose "lcs: <test>" matches: the
 app is started with them as with tests to run again. The two together run a
 few tests a second time in another language, with the package of the first.
@@ -426,6 +427,7 @@ class Run:
         self.resumed = []        # the RESUME lines
         self.again = []          # the lines run again (their lines were lost)
         self.pids = set()        # the app's processes, as pidof saw them
+        self.languages = set()   # what the app said it is in (LANGUAGE), over every start
         self.again_said = None   # the lines the app said it runs again (AGAIN), this start
         self.begun = []          # the lines that began, this start
         self.finished = []       # the lines that said DONE, this start
@@ -444,6 +446,9 @@ class Run:
             self.count = number
         elif kind == 'RESUME' and number is not None:
             self.resumed.append(number)
+        elif kind == 'LANGUAGE' and len(words) > 1:
+            # (Java's own name for it, ar_EG, as mobileCurrentLocale() has it)
+            self.languages.add(words[1].replace('_', '-'))
         elif kind == 'AGAIN':
             # AGAIN <line>,<line>,...: started with tests to run again, the
             # app runs those alone (none: no test, then END)
@@ -1158,6 +1163,10 @@ def run_command(args):
         problems.append('faults that the memory check found')
     if unchecked:
         problems.append("Android does not say that it checked the app's calls into Java")
+    if args.language and r.languages != {args.language}:
+        # (never a run that says it was in that language, and was not)
+        problems.append('the app does not say that it is in %s: %s' % (
+            args.language, ', '.join(sorted(r.languages)) or 'it says nothing of it'))
     return problems
 
 

@@ -2772,6 +2772,17 @@ probe's `--check-jni` does ("JNI DETECTED ERROR IN APPLICATION" in the log):
 a call with the Java environment of another thread, or with an object that
 is gone, otherwise works most of the time. Both can be ticked at once.
 
+On a phone in Arabic, Persian or Bengali, Java writes a number in other
+digits than the 0 to 9 that the engine, SQLite and a page read, where nobody
+asks it for those. The tests of what a phone tells the engine
+(`core/engine/phone-commands`, `android-notifications` and
+`android-browsers`) therefore run a second time, in the job of the engine
+built here, with the app in Arabic: `android_tests.py run --language ar-EG
+--only <regex>`. Android can have one app in another language than the phone
+from version 13 on, and a run fails when the app itself does not say that it
+is in that language. To run all tests in another language, start the
+workflow by hand with a `language`.
+
 An emulator is about fifteen times slower than a computer in the tests that
 make many stacks, and a test is stopped after 60 seconds. A test that goes
 through hundreds of cases therefore asks `TestTakesCase`

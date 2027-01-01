@@ -30,4 +30,10 @@ Builder VM sends a "OnDo" message with <script> as parameter to the
 widget, which can then handle that messages to run the code
 appropriately.
 
+On Android, the page of a browser widget reads JavaScript as it reads an
+address: a percent sign with two hexadecimal digits right after it, as in
+`i%10` or `"%20"`, is the character that has this number. Write `%25` for
+such a percent sign there (`i%2510`), or put a space after one that is an
+operator (`i % 10`).
+
 References: do (command), widget (object)
