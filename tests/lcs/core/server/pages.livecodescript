@@ -271,7 +271,7 @@ on TestServerPageOfCookies
    TestAssert "a cookie of the page has its last value", "Set-Cookie: plain=again" & return is in tAnswer["headers"]
    TestAssert "a cookie with a path and a domain", "Set-Cookie: placed=1; Path=/shop; Domain=example.org" & return is in tAnswer["headers"]
    TestAssert "a cookie for a secure connection, until a day", \
-         "Set-Cookie: safe=1; Expires=Sun, 9 Sep 2001 01:46:40" is in tAnswer["headers"] and "; Secure" & return is in tAnswer["headers"]
+         "Set-Cookie: safe=1; Expires=Sun, 09 Sep 2001 01:46:40 GMT; Secure" & return is in tAnswer["headers"]
    TestAssert "a cookie that no script of the page sees", "Set-Cookie: hidden=1; HttpOnly" & return is in tAnswer["headers"]
    delete variable tRequest["HTTP_COOKIE"]
    put AnswerOf("cookies.lc", tRequest) into tAnswer

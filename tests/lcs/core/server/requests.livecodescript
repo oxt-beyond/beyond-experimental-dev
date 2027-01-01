@@ -252,10 +252,10 @@ on TestServerHeadersOfParts
    CheckFields "one at the end", "$_POST", tRequest, "a=one/1"
    put "Content-Disposition: form-data; name='a" & return & return & "one" into tParts[1]
    put FormOf(tParts) into tRequest["body"]
-   CheckFields "a name whose quotes have no end", "$_POST", tRequest, "0"
+   CheckFields "a name whose quotes have no end", "$_POST", tRequest, "a=one/1"
    put "Content-Disposition: form-data; name='a\" & return & return & "one" into tParts[1]
    put FormOf(tParts) into tRequest["body"]
-   CheckFields "a backslash at the end of that", "$_POST", tRequest, "0"
+   CheckFields "a backslash at the end of that", "$_POST", tRequest, "a=one/1"
 end TestServerHeadersOfParts
 
 -- A request of more than 64 KB is kept in a file when it has been read once. It can be read again,
