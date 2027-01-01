@@ -1125,7 +1125,8 @@ void OXTEngineExecDispatch(OXTExecContext& ctxt, int p_handler_type, OXTNameRef 
 
 ///////////////////////////////////////////////////////////////////////////////
 
-static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, OXTStringRef p_script, OXTNameRef& r_message, OXTParameter*& r_params)
+// False if there is no memory for it. (The parameters that are made by then are there)
+static bool OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, OXTStringRef p_script, OXTNameRef& r_message, OXTParameter*& r_params)
 {
 	OXTParameter *params = NULL;
 	OXTParameter *tparam = NULL;
@@ -1167,8 +1168,13 @@ static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, O
                     t_expression = kOXTEmptyString;
                 }
 
-                OXTParameter *newparam = new (nothrow) OXTParameter;
-                OXTMust(newparam != nullptr);
+                // (A text can have any number of them)
+                OXTParameter *newparam = OXTMemoryHasRoom() ? new (nothrow) OXTParameter : nullptr;
+                if (newparam == nullptr)
+                {
+                    r_params = params;
+                    return false;
+                }
 
                 // MW-2011-08-11: [[ Bug 9668 ]] Make sure we copy 'pdata' if we use it, since
                 //   mptr (into which it points) only lasts as long as this method call.
@@ -1207,8 +1213,8 @@ static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, O
 	}
 	
     OXTAutoStringRef t_msg;
-    OXTMust(OXTStringCopySubstring(p_script, t_msg_range, &t_msg) && OXTNameCreate(*t_msg, r_message));
 	r_params = params;
+    return OXTStringCopySubstring(p_script, t_msg_range, &t_msg) && OXTNameCreate(*t_msg, r_message);
 }
 
 // OXT-Beyond: the same, for the object that gets the message. A function in the
@@ -1218,8 +1224,10 @@ static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, O
 static OXT_NOT_DURING_CALLS bool OXTEngineSplitScriptIntoMessageAndParametersFor(OXTExecContext& ctxt, OXTObject *p_object, OXTStringRef p_script, OXTNameRef& r_message, OXTParameter*& r_params)
 {
 	OXTObjectHandle t_there(p_object);
-	OXTEngineSplitScriptIntoMessageAndParameters(ctxt, p_script, r_message, r_params);
-	if (ctxt . EnsureObjectIsThere(t_there, EE_SEND_BADTARGET))
+	bool t_success = OXTEngineSplitScriptIntoMessageAndParameters(ctxt, p_script, r_message, r_params);
+	if (!t_success)
+		ctxt . Throw();
+	else if (ctxt . EnsureObjectIsThere(t_there, EE_SEND_BADTARGET))
 		return true;
 
 	while (r_params != NULL)

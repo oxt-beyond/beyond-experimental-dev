@@ -573,6 +573,8 @@ static void OXTExecFetchList(OXTExecContext& ctxt, const OXTPropertyInfo *prop, 
 
     if (p_format(t_value, t_count, p_delimiter, r_value . stringref_value))
         r_value . type = kOXTExecValueTypeStringRef;
+    else
+        ctxt . Throw();
     OXTPropertyFreeList(t_value, t_count);
 }
 
@@ -590,6 +592,8 @@ static void OXTExecFetchMixedList(OXTExecContext& ctxt, const OXTPropertyInfo *p
         OXTExecFetchMixed(r_value);
     else if (p_format(t_value, t_count, p_delimiter, r_value . stringref_value))
         r_value . type = kOXTExecValueTypeStringRef;
+    else
+        ctxt . Throw();
     OXTPropertyFreeList(t_value, t_count);
 }
 

@@ -30,8 +30,27 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "mblsyntax.h"
 #include "exec.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
+
+// What an array of a script has for a file that goes with a mail. What it has not is nil.
+static void fetch_attachment(OXTExecContext& ctxt, OXTArrayRef p_array, OXTAttachmentData& r_attachment)
+{
+	OXTValueRef t_value;
+	if (!OXTArrayFetchValue(p_array, false, OXTNAME("data"), t_value) ||
+		!ctxt . ConvertToData(t_value, r_attachment . data))
+		r_attachment . data = nil;
+	if (!OXTArrayFetchValue(p_array, false, OXTNAME("file"), t_value) ||
+		!ctxt . ConvertToString(t_value, r_attachment . file))
+		r_attachment . file = nil;
+	if (!OXTArrayFetchValue(p_array, false, OXTNAME("type"), t_value) ||
+		!ctxt . ConvertToString(t_value, r_attachment . type))
+		r_attachment . type = nil;
+	if (!OXTArrayFetchValue(p_array, false, OXTNAME("name"), t_value) ||
+		!ctxt . ConvertToString(t_value, r_attachment . name))
+		r_attachment . name = nil;
+}
 
 void OXTMailDoComposeMail(OXTExecContext& ctxt, OXTStringRef p_to, OXTStringRef p_cc, OXTStringRef p_bcc, OXTStringRef p_subject, OXTStringRef p_body, OXTArrayRef p_attachments, OXTMailType p_type)
 {	
@@ -42,69 +61,46 @@ void OXTMailDoComposeMail(OXTExecContext& ctxt, OXTStringRef p_to, OXTStringRef 
 		return;
 
 	OXTAutoArray<OXTAttachmentData> t_attachments;
+	bool t_success;
+	t_success = true;
 
 	if (p_attachments != nil && !OXTArrayIsEmpty(p_attachments))
 	{
-		OXTValueRef t_data;
-		OXTValueRef t_file;
-		OXTValueRef t_type;
-		OXTValueRef t_name;
-		OXTAttachmentData t_attachment;
-		
-		if (OXTArrayIsSequence(p_attachments))
+		bool t_is_sequence;
+		t_is_sequence = OXTArrayIsSequence(p_attachments);
+		for(uindex_t i = 0; t_success && i < (t_is_sequence ? OXTArrayGetCount(p_attachments) : 1); i++)
 		{
-			for(uindex_t i = 0; i < OXTArrayGetCount(p_attachments); i++)
-			{
-				OXTValueRef t_value;
-				if (!OXTArrayFetchValueAtIndex(p_attachments, i + 1, t_value) || !OXTValueIsArray(t_value))
-					continue;
+			OXTValueRef t_value;
+			t_value = p_attachments;
+			if (t_is_sequence && (!OXTArrayFetchValueAtIndex(p_attachments, i + 1, t_value) || !OXTValueIsArray(t_value)))
+				continue;
 
-                if (!OXTArrayFetchValue((OXTArrayRef)t_value, false, OXTNAME("data"), t_data) ||
-                    !ctxt . ConvertToData(t_data, t_attachment . data))
-                    t_attachment . data = nil;
-                
-                if (!OXTArrayFetchValue((OXTArrayRef)t_value, false, OXTNAME("file"), t_file) ||
-                    !ctxt . ConvertToString(t_file, t_attachment . file))
-                    t_attachment . file = nil;
-                
-                if (!OXTArrayFetchValue((OXTArrayRef)t_value, false, OXTNAME("type"), t_type) ||
-                    !ctxt . ConvertToString(t_type, t_attachment . type))
-                    t_attachment . type = nil;
-                
-                if (!OXTArrayFetchValue((OXTArrayRef)t_value, false, OXTNAME("name"), t_name) ||
-                    !ctxt . ConvertToString(t_name, t_attachment . name))
-                    t_attachment . name = nil;
-
-				OXTMust(t_attachments . Push(t_attachment));
-			}	
-		}
-		else
-		{
-			if (!OXTArrayFetchValue(p_attachments, false, OXTNAME("data"), t_data) ||
-                !ctxt . ConvertToData(t_data, t_attachment . data))
-                t_attachment . data = nil;
-            
-            if (!OXTArrayFetchValue(p_attachments, false, OXTNAME("file"), t_file) ||
-                !ctxt . ConvertToString(t_file, t_attachment . file))
-                t_attachment . file = nil;
-            
-            if (!OXTArrayFetchValue(p_attachments, false, OXTNAME("type"), t_type) ||
-                !ctxt . ConvertToString(t_type, t_attachment . type))
-                t_attachment . type = nil;
-            
-            if (!OXTArrayFetchValue(p_attachments, false, OXTNAME("name"), t_name) ||
-                !ctxt . ConvertToString(t_name, t_attachment . name))
-                t_attachment . name = nil;
-		
-			OXTMust(t_attachments . Push(t_attachment));
+			t_success = OXTMemoryHasRoom() && t_attachments . Push(OXTAttachmentData());
+			if (t_success)
+				fetch_attachment(ctxt, (OXTArrayRef)t_value, t_attachments[t_attachments . Size() - 1]);
 		}
 	}
 
-	OXTAutoStringRef t_result;
+	// (A mail does not go without what there was no memory for)
+	if (!t_success)
+		ctxt . Throw();
+	else if (OXTNoMemoryEnsureValueIsWhole(ctxt))
+	{
+		OXTAutoStringRef t_result;
 
-	OXTSystemSendMailWithAttachments(p_to, p_cc, p_bcc, p_subject, p_body, p_type, t_attachments . Ptr(), t_attachments . Size(), &t_result);
+		OXTSystemSendMailWithAttachments(p_to, p_cc, p_bcc, p_subject, p_body, p_type, t_attachments . Ptr(), t_attachments . Size(), &t_result);
 
-	ctxt . SetTheResultToValue(*t_result);
+		ctxt . SetTheResultToValue(*t_result);
+	}
+
+	// (They stayed in memory for good)
+	for (uindex_t i = 0; i < t_attachments . Size(); i++)
+	{
+		OXTValueRelease(t_attachments[i] . data);
+		OXTValueRelease(t_attachments[i] . file);
+		OXTValueRelease(t_attachments[i] . type);
+		OXTValueRelease(t_attachments[i] . name);
+	}
 }
 
 void OXTMailExecSendEmail(OXTExecContext& ctxt, OXTStringRef p_to, OXTStringRef p_cc, OXTStringRef p_subject, OXTStringRef p_body)

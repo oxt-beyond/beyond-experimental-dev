@@ -1820,7 +1820,11 @@ void OXTIdeScriptReplace::exec_ctxt(OXTExecContext & ctxt)
     si = 0;
     ei = INT32_MAX;
     t_target -> resolvechars(0, si, ei, t_start_index, t_end_index - t_start_index);
-    t_target -> settextindex(0, OXTU_max(si, 0), ei, *t_text, False);
+    if (t_target -> settextindex(0, OXTU_max(si, 0), ei, *t_text, False) != ES_NORMAL)
+    {
+        ctxt . Throw();
+        return;
+    }
 
     TokenizeField(t_target, t_state, CT_CHARACTER, t_start, t_start + OXTStringGetLength(*t_text) - 1, colourize_paragraph);
 
