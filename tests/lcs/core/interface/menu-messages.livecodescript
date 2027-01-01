@@ -253,6 +253,31 @@ on TestMessagesOfAStackThatIsTheMenu
    _TestCases "pulldown stack" & return & "popup stack"
 end TestMessagesOfAStackThatIsTheMenu
 
+-- Two clicks of a script: the first opens an option menu, and the second chooses an item of it, however
+-- soon it comes. (On Windows the first one closed the menu again. Elsewhere the second one counted as a part
+-- of the first when it came within a quarter of a second: nothing was chosen, and the menu stayed open.)
+on TestAnItemOfAnOptionMenuIsClicked
+   TestSkipIf "platform", "android,iphone"
+   local tLine, tLines, tChosen
+   repeat with tLine = 1 to 30
+      put "Line" && tLine & return after tLines
+   end repeat
+   _Make "option text"
+   set the text of button "Pop" to char 1 to -2 of tLines
+   set the menuHistory of button "Pop" to 1
+   put empty into gMenuMessages
+   click at 60,40
+   TestAssertIs "the first click opens the menu", _Logged(), "mouseDown Pop 1"
+   TestAssertIs "the menu stays open", the menuObject, "button" && quote & "Pop" & quote
+   set the defaultStack to kStack
+   click at 60,140
+   TestAssertIs "the second click closes it", the menuObject, empty
+   put the label of button "Pop" into tChosen
+   TestAssert "and chooses the item that is there:" && tChosen, \
+         word 1 of tChosen is "Line" and word 2 of tChosen > 1
+   TestAssertIs "the button hears of it", _Logged(), "menuPick Pop" && tChosen && "Line 1, mouseUp Pop 1"
+end TestAnItemOfAnOptionMenuIsClicked
+
 -- The mouse itself is somewhere while a script clicks: here it rests where the menu opens. What the script
 -- clicks and types does the same then. (On Windows the menu closed at once, or its item was chosen: Windows
 -- says where the mouse is when a window opens under it.)
