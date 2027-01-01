@@ -840,7 +840,7 @@ bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb)
 	uint32_t t_rowbytes = pm.rowbytes;
 	// the bytes of one row once unpacked
 	uint32_t t_rowlen = t_rowbytes;
-	bool t_planar = false;
+	bool t_planar = false, t_triples = false;
 	uint32_t t_unit = 1;
 	if (pm.pixelsize == 32 && (pm.packtype == 0 || pm.packtype == 4) && p_packed && t_rowbytes >= 8)
 	{
@@ -848,10 +848,14 @@ bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb)
 		t_rowlen = (uint32_t)w * (pm.cmpcount == 4 ? 4 : 3);
 	}
 	else if (pm.pixelsize == 32 && pm.packtype == 2)
+	{
+		t_triples = true;
 		t_rowlen = (uint32_t)w * 3;
+	}
 	else if (pm.pixelsize == 16 && (pm.packtype == 0 || pm.packtype == 3))
 		t_unit = 2;
-	if (t_rowlen < (uint32_t)((w * pm.pixelsize + 7) / 8) && !t_planar && pm.packtype != 2)
+	// a row has to have all of its pixels, whatever the picture says
+	if (t_rowlen < (uint32_t)((w * pm.pixelsize + 7) / 8) && !t_planar && !t_triples)
 		return false;
 	uint8_t *t_row = new (std::nothrow) uint8_t[t_rowlen + 8];
 	if (t_row == NULL)
@@ -862,7 +866,7 @@ bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb)
 		memset(t_row, 0, t_rowlen + 8);
 		if (t_unpacked)
 		{
-			uint32_t t_len = pm.packtype == 2 ? t_rowlen : t_rowbytes;
+			uint32_t t_len = t_triples ? t_rowlen : t_rowbytes;
 			const uint8_t *t_src = r.take(t_len);
 			if (t_src == NULL)
 				break;
@@ -889,7 +893,7 @@ bool read_pixels(Reader &r, const PixMap &pm, bool p_packed, uint32_t *r_argb)
 			}
 			else if (pm.pixelsize == 32)
 			{
-				if (pm.packtype == 2)
+				if (t_triples)
 					v = 0xFF000000 | ((uint32_t)t_row[x * 3] << 16) | ((uint32_t)t_row[x * 3 + 1] << 8) | t_row[x * 3 + 2];
 				else
 					v = 0xFF000000 | ((uint32_t)t_row[x * 4 + 1] << 16) | ((uint32_t)t_row[x * 4 + 2] << 8) | t_row[x * 4 + 3];

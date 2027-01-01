@@ -51,11 +51,13 @@ on TestJScript
    TestAssertIs "a script without result", __DoAs("x = 1", "JScript"), empty
 end TestJScript
 
--- The dictionary shows this in place of VBScript's CreateObject
+-- The example that the dictionary gives for VBScript's CreateObject, word for word
 on TestJScriptWithAnObjectOfWindows
    __NeedLanguages
-   TestAssertIs "GetFileName", __DoAs("result = new ActiveXObject('Scripting.FileSystemObject')" & \
-         ".GetFileName('C:\\folder\\name.txt')", "JScript"), "name.txt"
+   local tScript
+   put "var tFiles = new ActiveXObject('Scripting.FileSystemObject');" & return & \
+        "result = tFiles.GetFileName('C:\\folder\\name.txt');" into tScript
+   TestAssertIs "GetFileName", __DoAs(tScript, "JScript"), "name.txt"
 end TestJScriptWithAnObjectOfWindows
 
 -- As in LiveCode 9.6.3: a mistake in the script leaves the result empty

@@ -768,10 +768,12 @@ one is full screen on the second, which is taken away
   a script sees the screens 0,0,1280,1024 and 1280,0,2304,768; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1 and 1, at most 1, and 1
   Main is on screen 2
   --
+  ? the screens are 0,0,1280,1024
+  ? desktopChanged of Main
   resizeStack(1280,1024,1024,768) of Main
   moveStack(0,0) of Main
-  the screens are 0,0,1280,1024
-  desktopChanged of Main
+  ? the screens are 0,0,1280,1024
+  ? desktopChanged of Main
   a script sees Main: 1280x1024 at 0,0, frame 0,0,0,0, mode 1, full screen
   the window of Main: 1280x1024 at 0,0, normal, focused, fullscreen, border, handles, title, menu, minimize box, maximize box, can be sized, can be moved, can be minimized, can be maximized, can be closed, placed by the user, active, from 32x32 to 65535x65535
   a script sees the screens 0,0,1280,1024; the main one is 0,0,1280,1024, its middle 640,512; the windowBoundingRect is 0,0,2304,1024; the scale is 1, at most 1, and 1

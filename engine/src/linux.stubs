@@ -130,6 +130,7 @@ pango libpango-1.0.so.0
 	pango_font_description_get_style: (pointer) -> (integer)
 	pango_font_description_copy: (pointer) -> (pointer)
 	pango_font_describe: (pointer) -> (pointer)
+	pango_font_get_glyph_extents: (pointer, integer, pointer, pointer) -> ()
 	pango_context_get_metrics: (pointer, pointer, pointer) -> (pointer)
 	pango_font_metrics_get_strikethrough_position: (pointer) -> (integer)
 	pango_font_metrics_get_underline_thickness: (pointer) -> (integer)

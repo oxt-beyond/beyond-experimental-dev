@@ -655,6 +655,60 @@ on TestCanvasTextScaledAndTurned
          2 * item 1 of tPlain - 50 & comma & item 2 of tPlain & comma & 2 * item 3 of tPlain - 50 & comma & item 4 of tPlain)
 end TestCanvasTextScaledAndTurned
 
+-- A letter that no font has is drawn as a box. On Linux it ended the engine where the canvas
+-- was turned by half, or mirrored
+on TestCanvasLettersThatNoFontHas
+   TestSkipIfNot "ui"
+   local tPlain, tPlace, tText
+   put numToCodepoint(888) & "L" into tText
+   DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", 24), ListOf("text", tText, ListOf(0,0))
+   put NumberOfDots() into tPlain
+   TestAssert "the letters are drawn", tPlain > 0
+
+   repeat for each item tPlace in "1 -1 0,-1 1 0,-1 -1 0,1 1 90,1 1 180,1 1 270,1 -1 90"
+      DrawLarge ListOf("translate", ListOf(50,40)), ListOf("scale", ListOf(word 1 of tPlace, word 2 of tPlace)), ListOf("rotate", word 3 of tPlace), \
+            ColorStep(0,0,0), ListOf("font", "Helvetica", 24), ListOf("text", tText, ListOf(0,0))
+      if the platform is "Linux" then
+         TestAssert "as many dots with" && tPlace & ":" && NumberOfDots() && "and" && tPlain, abs(NumberOfDots() - tPlain) <= tPlain / 10
+      else
+         TestAssert "the letters are drawn with" && tPlace, NumberOfDots() > 0
+      end if
+   end repeat
+end TestCanvasLettersThatNoFontHas
+
+-- And letters that are far too large or too small, or too far away. Pango, which draws text on
+-- Linux, wrote outside of a box that is a pixel high, had no memory for one that is very large,
+-- and counted the pixels to a letter in a number that was too small for them
+on TestCanvasLettersOfEverySize
+   TestSkipIfNot "ui"
+   TestSkipIfNot "platform", "Linux"
+   local tText, tSize, tMatrix
+   put numToCodepoint(888) & "L" & numToCodepoint(888) into tText
+   repeat for each item tSize in "0,0.001,0.5,1,1.5,2,3,5000,60000"
+      DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", tSize), ListOf("text", tText, ListOf(0,0))
+      TestAssert "letters of" && tSize, the number of bytes of sPixels is 100 * 80 * 4
+   end repeat
+   repeat for each line tMatrix in "0.04,0,0,0.04,50,40" & return & "0.001,0,0,1,50,40" & return & "1,0,0,0.001,50,40" & return & "90000,0,0,90000,50,40" & return & \
+         "1,0,0,90000,50,40" & return & "90000,0,0,1,50,40" & return & "1,0,-2147483648,1,50,40" & return & "1,-2147483648,0,1,50,40" & return & \
+         "1,2,2,4,50,40" & return & "1,0,0,1,-4294967296,40" & return & "1e20,0,0,1e20,50,40"
+      DrawLarge ListOf("transform", ListOf(item 1 of tMatrix, item 2 of tMatrix, item 3 of tMatrix, item 4 of tMatrix, item 5 of tMatrix, item 6 of tMatrix)), \
+            ColorStep(0,0,0), ListOf("font", "Helvetica", 24), ListOf("text", tText, ListOf(0,0))
+      TestAssert "letters with the transform" && tMatrix, the number of bytes of sPixels is 100 * 80 * 4
+   end repeat
+end TestCanvasLettersOfEverySize
+
+-- How many pixels are not clear
+private function NumberOfDots
+   local tDot, tCount
+   put 0 into tCount
+   repeat with tDot = 0 to sWidth * sHeight - 1
+      if byteToNum(byte tDot * 4 + 1 of sPixels) > 127 then
+         add 1 to tCount
+      end if
+   end repeat
+   return tCount
+end NumberOfDots
+
 -- Where a rectangle is when 50,40 stays in its place
 private function MirroredRect pRect, pAcross, pDown
    if pAcross is -1 then

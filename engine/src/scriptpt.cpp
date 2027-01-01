@@ -1377,8 +1377,10 @@ bool OXTScriptPoint::readalias(OXTStringRef& r_other, OXTStringRef& r_name)
 	// Both have a beginning and a *, or neither
 	bool t_begins;
 	t_begins = OXTStringEndsWithCString(*t_name, (const char_t *)"*", kOXTStringOptionCompareExact);
+	uindex_t t_shortest;
+	t_shortest = t_begins ? 2 : 1;
 	if (t_begins != OXTStringEndsWithCString(*t_other, (const char_t *)"*", kOXTStringOptionCompareExact) ||
-			OXTStringGetLength(*t_name) < (t_begins ? 2 : 1) || OXTStringGetLength(*t_other) < (t_begins ? 2 : 1))
+			OXTStringGetLength(*t_name) < t_shortest || OXTStringGetLength(*t_other) < t_shortest)
 		return false;
 
 	r_other = t_other . Take();

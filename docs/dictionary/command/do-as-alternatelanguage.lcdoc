@@ -90,8 +90,8 @@ the <do as alternateLanguage> command will set the <result> to
   optional feature. It is turned on, but can be turned off.
 - In the versions of Windows 11 that come out from 2027 on, and in
   Windows Server 2028, it is turned off until somebody turns it on.
-- Later versions will not have it at all. Microsoft has not named a
-  date for that.
+- The versions of Windows 11 that come out after 2027, and the Windows
+  Server after 2028, are to be without it. It cannot be turned on there.
 
 Where VBScript is turned off or gone, `do ... as "VBScript"` sets the
 <result> to "alternate language not found", and VBScript is not among
@@ -107,8 +107,9 @@ PowerShell:
 
 For scripts that are to go on working, JScript is the nearest language.
 Windows 10 and 11 have it, Microsoft's plan for VBScript leaves it
-alone, and it uses the same objects of Windows. Write `new ActiveXObject` where VBScript has `CreateObject`,
-and two backslashes for each one in a path:
+alone, and it uses the same objects of Windows. Write
+`new ActiveXObject` where VBScript has `CreateObject`, and two
+backslashes for each one in a path:
 
     put "var tFiles = new ActiveXObject('Scripting.FileSystemObject');" & return & \
         "result = tFiles.GetFileName('C:\\folder\\name.txt');" into tScript

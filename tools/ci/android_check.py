@@ -3377,6 +3377,7 @@ def takes_every_size(args, adb, a, pid, names):
         else:
             time.sleep(KEYBOARD_STILL)
             given = said()
+            closings = keyboard_closings(a, pid)
             log('The keyboard shows: the stack was given %s' % (
                 'no size' if not given else ', '.join('%d by %d' % x for x in given)))
             if given:
@@ -3385,11 +3386,10 @@ def takes_every_size(args, adb, a, pid, names):
             window, density = resize(across, down, share)
             look(what + ' while the keyboard shows', window, sizes[window], covered=True, density=density)
             up = keyboard_shown(a) is not False
-            closings = keyboard_closings(a, pid)
             if up and not keyboard(window, False):
                 problems.append('the keyboard did not go in %d s' % KEYBOARD_WAIT)
             else:
-                if up and not keyboard_closings(a, pid) - closings:
+                if up and not keyboard_closes(a, pid, closings):
                     # back_lost goes by this line, and would be blind without it
                     problems.append('the keyboard went, and the log has no "InsetsController: hide(ime()" of the '
                                     'probe\'s, by which a back key that the keyboard had is known')
@@ -3570,6 +3570,27 @@ def keyboard_closings(a, pid):
     _, said = a('logcat', '-d', '-v', 'epoch', '-s', 'InsetsController')
     found = (KEYBOARD_CLOSES.match(line) for line in (said or '').splitlines())
     return {m.group(1) for m in found if m and m.group(2) in pid.split()}
+
+
+def keyboard_closes(a, pid, closings):
+    """Whether the log has the probe's process say that its soft keyboard
+    goes away, at another time than `closings` (keyboard_closings). Android
+    says that the keyboard is not shown (keyboard_shown) from the moment it
+    is told to go, and the app hears of it later, through the keyboard's own
+    process, so the line is waited for, at most KEYBOARD_WAIT s: in run
+    53103556473 it was not there yet, on a screen that was still turning.
+    What the log has of the keyboard is said when it does not come."""
+    asked = time.time()
+    while not keyboard_closings(a, pid) - closings:
+        if time.time() - asked > KEYBOARD_WAIT:
+            _, said = a('logcat', '-d', '-v', 'epoch', '-s', 'InsetsController', 'InputMethodManager', 'ImeTracker')
+            lines = (said or '').splitlines()
+            log('What the log has of the keyboard (the probe\'s process is %s):%s' % (pid, '' if lines else ' nothing'))
+            for line in lines[-20:]:
+                log('  ' + line.strip())
+            return False
+        time.sleep(1)
+    return True
 
 
 def probe_finishes(a):

@@ -690,11 +690,14 @@ TEST_F(opening_a_stack, by_kind_place_and_screen)
 		size_t t_at = t_opening . find(" = ");
 		std::string t_expected = t_opening . substr(t_at + 3);
 		std::string t_like = t_opening . substr(0, t_at);
-#ifdef _MAC_DESKTOP
-		// There a sheet of a stack that has no window is a dialog, and a drawer finds its own place
+#ifdef _MACOSX
 		const size_t t_end = std::min(t_expected . find(':'), t_expected . size());
+#ifdef _MAC_DESKTOP
+		// There a sheet of a stack that has no window is a dialog
 		if (t_like . compare(0, 5, "sheet") == 0 && t_like . find("hidden") != std::string::npos)
 			t_expected . insert(t_end, ", modal");
+#endif
+		// And a drawer finds its own place, in the server's engine too
 		if (t_like . compare(0, 6, "drawer") == 0)
 			t_expected . replace(0, t_end, "stays");
 #endif

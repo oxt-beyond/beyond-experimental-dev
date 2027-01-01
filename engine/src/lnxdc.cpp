@@ -80,9 +80,9 @@ OXTScreenDC::~OXTScreenDC()
             if (colornames[i] != NULL)
                 OXTValueRelease(colornames[i]);
 		}
-		delete colors;
-		delete colornames;
-		delete allocs;
+		delete[] colors;
+		delete[] colornames;
+		delete[] allocs;
 	}
 }
 

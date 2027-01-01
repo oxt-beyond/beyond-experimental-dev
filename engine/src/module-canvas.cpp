@@ -5969,9 +5969,12 @@ extern "C" OXT_DLLEXPORT_DEF void OXTCanvasGetPixelDataOfCanvas(OXTCanvasRef p_c
     uint32_t t_pixel_count;
     t_pixel_count = t_width * t_height;
     
+    // (The data keeps this memory and frees it with OXTMemoryDeallocate. It was made with
+    // new[] before.)
     uint32_t *t_my_pixels, *t_data_ptr;
-    t_my_pixels = new (nothrow) uint32_t[t_pixel_count];
-    memcpy(t_my_pixels, t_pixels, t_pixel_count * sizeof(uint32_t));
+    if (!OXTMemoryAllocate(size_t(t_pixel_count) * sizeof(uint32_t), t_my_pixels))
+        return;
+    memcpy(t_my_pixels, t_pixels, size_t(t_pixel_count) * sizeof(uint32_t));
     
     t_data_ptr = t_my_pixels;
 #if (kOXTGPixelFormatNative != kOXTGPixelFormatARGB)
@@ -5984,7 +5987,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTCanvasGetPixelDataOfCanvas(OXTCanvasRef p_c
 #endif
     
     if (!OXTDataCreateWithBytesAndRelease((byte_t *)t_my_pixels, t_width * t_height * sizeof(uint32_t), r_data))
-        return;
+        OXTMemoryDeallocate(t_my_pixels);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTCanvasGetPixelWidthOfCanvas(OXTCanvasRef p_canvas, uinteger_t& r_width)

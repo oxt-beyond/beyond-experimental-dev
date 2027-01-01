@@ -1927,6 +1927,8 @@ jobs:
             Remove-WindowsCapability -Online | Out-Null
           if (Test-Path -LiteralPath 'Registry::HKEY_CLASSES_ROOT\VBScript\CLSID') {
             Write-Host '::warning::VBScript is still there, so its absence was not tried'
+          } else {
+            Write-Host 'VBScript is gone'
           }
 
       - name: Script languages of Windows, without VBScript

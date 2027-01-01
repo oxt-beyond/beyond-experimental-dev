@@ -2138,7 +2138,7 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
                                     for(uint32_t j = 0; s_export_html_list_types[j] != nil; j++)
                                         if (OXTStringIsEqualToCString(t_tag . attrs[i] . value,
 																	 s_export_html_list_types[j],
-																	 s_export_html_list_types[j][1] == '\0' ? kOXTStringOptionCompareExact : kOXTStringOptionCompareCaseless))
+																	 strlen(s_export_html_list_types[j]) == 1 ? kOXTStringOptionCompareExact : kOXTStringOptionCompareCaseless))
                                         {
                                             t_style = j;
                                             break;

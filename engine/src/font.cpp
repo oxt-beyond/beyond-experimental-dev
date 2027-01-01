@@ -220,7 +220,7 @@ int32_t OXTFontGetSize(OXTFontRef self)
 
 void *OXTFontGetHandle(OXTFontRef self)
 {
-    return OXTFontTextGetHandle(self, self->fontstruct);
+    return OXTFontTextGetHandle(self->name, self->style, self->fontstruct);
 }
 
 bool OXTFontHasPrinterMetrics(OXTFontRef self)

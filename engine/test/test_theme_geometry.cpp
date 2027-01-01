@@ -425,7 +425,11 @@ TEST(theme_geometry, a_thumb_that_is_out_of_reach)
 
 	// (What the thumb stands for is all that there is, so its way is 0 / 0)
 	EXPECT_EQ("17,0,8,17", Text(OXTThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 100, 0), 8, false, false) . thumb));
-	EXPECT_EQ("17,0,8,17", Text(OXTThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 100, 50), 8, false, false) . thumb));
+
+	// (And from any other place it has no end. Intel's processors make the smallest integer
+	// of that, and the others the largest (OXTRealToInteger): a rectangle has 16 bits of it)
+	EXPECT_EQ(OXTRealToInteger<int32_t>(t_endless) < 0 ? "17,0,8,17" : "16,0,8,17",
+			Text(OXTThemeWindowsScrollbarGetParts(t_rect, false, Values(0, 100, 100, 50), 8, false, false) . thumb));
 	EXPECT_EQ("0,0,11,21", Text(OXTThemeWindowsSliderGetParts(t_rect, false, Values(0, 100, 0, -1e19), 11, 21) . thumb));
 	EXPECT_EQ("0,0,11,21", Text(OXTThemeLookScaleGetThumb(t_rect, false, Values(0, t_endless, 0, t_endless), 11, 21)));
 

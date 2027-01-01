@@ -23,7 +23,8 @@ known ones, one for each engine.
   python3 tools/ci/android_check.py ide --install DIR --work DIR --sdk SDK --jdk JDK \\
       --no-units --builds debug --probe tests [--android-engine beyond]
   python3 tools/ci/android_tests.py run --work DIR --serial SERIAL --sdk SDK --engine NAME \\
-      [--timeout SECONDS] [--again-check] [--baseline FILE] [--update-baseline] [--results FILE]
+      [--timeout SECONDS] [--again-check] [--memory-check] [--check-jni] [--baseline FILE]
+      [--update-baseline] [--results FILE]
   python3 tools/ci/android_tests.py compare --old FILE --new FILE
 
 prepare puts into --work what the standalone is built from, beside the
@@ -92,6 +93,9 @@ failed test's output and what the device said as the app stopped to --log
 (default <work>/android-tests-<engine>.log), with the tests run again and
 what the device's log says of the lines it dropped (liblog's entries in its
 events buffer), and under GitHub Actions a summary to the job summary.
+With --memory-check Android's C library checks the app's memory as it runs,
+and with --check-jni its Java each call that the app makes into it: a wrong
+one stops the app at once. Both need an emulator whose adb can be root.
 
 compare reads two runs' results (LiveCode 9.6.3's engine and OXT-Beyond's,
 say) and says which tests fail with the second engine and not with the
@@ -159,6 +163,12 @@ LOG_BUFFER = '16M'
 # a block, is said in the device's log. (The functions that freed a block
 # would take most of the time.)
 MEMORY_CHECK = 'guard free_track=2000 free_track_backtrace_num_frames=0'
+# What has Android check the app's calls into Java with --check-jni (CheckJNI
+# of its Java), and what its log says of a process it does this for. The app
+# has the first when Android starts it. With --memory-check it has a Java of
+# its own, begun by the program that wraps it, which asks for the second
+JNI_CHECK = (('debug.checkjni', '1'), ('dalvik.vm.checkjni', 'true'))
+JNI_CHECKED = r'(?m)^\w/[^(]*\(\s*(\d+)\): (?:CheckJNI is ON|Late-enabling .*(?:-Xcheck:jni|CheckJNI))'
 # The launch's extra that gives the app the tests to run again (the runner
 # script's kAgainExtra): their lines, comma-separated, or AGAIN_NONE for
 # none. The device's log is not lossless: on Android 13 liblog does not
@@ -633,8 +643,19 @@ class Device:
     def check_memory(self, wait=60, sleep=time.sleep):
         """Has the device check the app's memory (MEMORY_CHECK), each time it
         starts. It takes an emulator, or a device whose adb can be root."""
-        value = "LIBC_DEBUG_MALLOC_OPTIONS='%s'" % MEMORY_CHECK
-        name = 'wrap.' + IDENTIFIER
+        self.have('memory', [('wrap.' + IDENTIFIER, "LIBC_DEBUG_MALLOC_OPTIONS='%s'" % MEMORY_CHECK)], wait, sleep)
+        log('The device checks the memory of the app: %s' % MEMORY_CHECK)
+
+    def check_jni(self, wait=60, sleep=time.sleep):
+        """Has the device check each call of the app into Java, each time it
+        starts: one with the Java environment of another thread, or with an
+        object that is gone, stops the app there and then, not once in many
+        runs somewhere else. It takes what check_memory does."""
+        self.have('JNI', JNI_CHECK, wait, sleep)
+        log("The device checks the app's calls into Java (CheckJNI)")
+
+    def have(self, what, properties, wait, sleep):
+        """Gives the device these properties, as root."""
         _, said = self.a('root')
         # (adb goes away for a moment and comes back as root)
         for _ in range(wait):
@@ -643,12 +664,19 @@ class Device:
                 break
             sleep(1)
         else:
-            raise CheckError('no memory check: adb is not root on %s (%s)' % (self.serial, said.strip()))
-        self.a('shell', 'setprop %s "%s"' % (name, value))
-        _, got = self.a('shell', 'getprop', name)
-        if got.strip() != value:
-            raise CheckError('no memory check: %s is "%s" on %s' % (name, got.strip(), self.serial))
-        log('The device checks the memory of the app: %s' % MEMORY_CHECK)
+            raise CheckError('no %s check: adb is not root on %s (%s)' % (what, self.serial, said.strip()))
+        for name, value in properties:
+            self.a('shell', 'setprop %s "%s"' % (name, value))
+            _, got = self.a('shell', 'getprop', name)
+            if got.strip() != value:
+                raise CheckError('no %s check: %s is "%s" on %s' % (what, name, got.strip(), self.serial))
+
+    def jni_checked(self, pids):
+        """Whether the device's log says of one of these processes of the app
+        that its calls into Java were checked. (The log may have lost what it
+        said of the first, but with --again-check there is one at the end)"""
+        _, out = self.a('logcat', '-d', '-v', 'brief', timeout=120)
+        return bool(set(pids).intersection(re.findall(JNI_CHECKED, out)))
 
     def listen(self):
         """Clears the device's log and reads the app's lines from now on, and
@@ -965,6 +993,8 @@ def run_command(args):
                                                                len(idents)))
         if args.memory_check:
             device.check_memory()
+        if args.check_jni:
+            device.check_jni()
         device.listen()
 
         def report(line, result):
@@ -981,6 +1011,8 @@ def run_command(args):
         expected = set(n for n, name in enumerate(idents, 1) if 'lcs: ' + name in known)
         r = run_tests(device, len(idents), args.timeout, args.restarts, report=report,
                       again_starts=args.again_starts, again_check=args.again_check, expected=expected)
+        # (never a run that says it checked, and did not)
+        unchecked = args.check_jni and not device.jni_checked(r.pids)
         try:
             dropped = mark_app(device.dropped(), r.pids)
         except CheckError as e:
@@ -1083,6 +1115,8 @@ def run_command(args):
         annotate('error', "the memory check found faults of the %s engine: %d line(s) of the log, the first: %s" % (
             engine, len(device.memory), device.memory[0]))
         problems.append('faults that the memory check found')
+    if unchecked:
+        problems.append("Android does not say that it checked the app's calls into Java")
     return problems
 
 
@@ -1159,6 +1193,9 @@ def main(argv=None):
     r.add_argument('--update-baseline', action='store_true')
     r.add_argument('--memory-check', action='store_true',
                    help="have the device check the app's memory (slow; an emulator without Google Play)")
+    r.add_argument('--check-jni', action='store_true',
+                   help="have the device check the app's calls into Java: a wrong one stops the app at once (an "
+                        'emulator without Google Play)')
     r.add_argument('--results')
     r.add_argument('--log')
     r.add_argument('--log-all', action='store_true', help='log the output of every test, not only the failed')
