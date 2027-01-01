@@ -158,9 +158,6 @@ public:
 	Boolean operator!=(const OXTString &two) const;
 };
 
-// The lines of a text, in an array that is made anew
-void OXTU_break_string(const OXTString &s, OXTString *&ptrs, uint2 &nptrs, Boolean isunicode = False);
-
 ////////////////////////////////////////////////////////////////////////////////
 
 #ifndef _DEBUG_MEMORY

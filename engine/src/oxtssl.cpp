@@ -862,41 +862,31 @@ bool OXTSSLContextLoadCertificates(SSL_CTX *p_ssl_ctx, OXTStringRef *r_error)
 	
 	const char *t_certificates;
 	t_certificates = OXTSecuritySslCertificates();
-	if (t_certificates != nil && OXTCStringLength(t_certificates) > 0)
+	if (t_certificates != nil && *t_certificates != '\0')
 	{
-		OXTString *certs = NULL;
-		uint2 ncerts = 0;
-
-		/* UNCHECKED */ OXTU_break_string(t_certificates, certs, ncerts);
-		if (t_success && ncerts > 0)
+		// One file or folder on each line
+		while (t_success && *t_certificates != '\0')
 		{
-			uint2 i;
-			for (i = 0; t_success && i < ncerts; i++)
-			{
-                OXTAutoStringRef t_oldcertpath;
-                if (t_success)
-                    t_success = OXTStringCreateWithOldString(certs[i], &t_oldcertpath);
-				
-                OXTAutoStringRef t_certpath;
-                if (t_success)
-                    t_success = OXTS_resolvepath(*t_oldcertpath, &t_certpath);
-                
-                OXTAutoStringRefAsUTF8String t_certpath_utf8;
-                if (t_success)
-                    t_success = t_certpath_utf8.Lock(*t_certpath);
-                
-                if (t_success)
-                    t_success = (OXTS_exists(*t_certpath, True) && load_ssl_ctx_certs_from_file(p_ssl_ctx, *t_certpath_utf8)) ||
-                    (OXTS_exists(*t_certpath, False) && load_ssl_ctx_certs_from_folder(p_ssl_ctx, *t_certpath));
-				
-				if (!t_success)
-				{
-					if (r_error != nil)
-						OXTStringFormat(*r_error, "Error loading CA file and/or directory %@", *t_certpath);
-				}
-			}
+			size_t t_length;
+			t_length = strcspn(t_certificates, "\n");
+
+			OXTAutoStringRef t_path, t_certpath;
+			OXTAutoStringRefAsUTF8String t_certpath_utf8;
+			t_success = OXTStringCreateWithNativeChars((const char_t *)t_certificates, (uindex_t)t_length, &t_path) &&
+					OXTS_resolvepath(*t_path, &t_certpath) &&
+					t_certpath_utf8.Lock(*t_certpath);
+
+			if (t_success)
+				t_success = (OXTS_exists(*t_certpath, True) && load_ssl_ctx_certs_from_file(p_ssl_ctx, *t_certpath_utf8)) ||
+						(OXTS_exists(*t_certpath, False) && load_ssl_ctx_certs_from_folder(p_ssl_ctx, *t_certpath));
+
+			if (!t_success && r_error != nil)
+				/* UNCHECKED */ OXTStringFormat(*r_error, "Error loading CA file and/or directory %@", *t_certpath);
+
+			t_certificates += t_length;
+			if (*t_certificates == '\n')
+				t_certificates++;
 		}
-		delete[] certs;
 	}
 	else
 	{

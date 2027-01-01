@@ -187,51 +187,6 @@ Boolean OXTString::operator !=(const OXTString &two) const
 	return (Boolean)(OXTU_strncasecmp(sptr, two.sptr, length) != 0);
 }
 
-void OXTU_break_string(const OXTString &s, OXTString *&ptrs, uint2 &nptrs,
-                      Boolean isunicode)
-{
-	delete[] ptrs;
-	ptrs = NULL;
-	nptrs = 0;
-	uint4 len = s.getlength();
-	if (isunicode && (long)len & 1)
-		len--;
-	const char *string = s.getstring();
-	if (string == NULL)
-		return;
-	const char *sptr = string;
-	nptrs = 1;
-	uint4 tlen = len;
-	while (tlen)
-	{
-		tlen -= OXTU_charsize(isunicode);
-		if (OXTU_comparechar(sptr, '\n', isunicode) && tlen)
-			nptrs++;
-		sptr += OXTU_charsize(isunicode);
-	}
-	ptrs = new OXTString[nptrs];
-	uint2 curptr = 0;
-	sptr = string;
-	const char *eptr =  sptr;
-	Boolean wasfound = False;
-	uint4 l = len;
-	ptrs[0].set(sptr, len);
-	while (l)
-	{
-		if (((wasfound = OXTU_strchr(eptr, l, '\n', isunicode)) == True && l)
-		        || sptr != NULL)
-		{
-			uint2 length = wasfound ? eptr - sptr : (string + len) - sptr ;
-			ptrs[curptr++].set(sptr, length);
-			if (!wasfound)
-				break;
-			eptr += OXTU_charsize(isunicode);
-			l -= OXTU_charsize(isunicode);
-			sptr = eptr;
-		}
-	}
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 #if !defined(_DEBUG_MEMORY)
