@@ -446,6 +446,45 @@ __OXTScriptIsDefinitionWellFormed(OXTScriptModuleRef self,
 	}
 }
 
+// Whether the value, with all that is in it, is one that code can have. (A file can have a
+// type where a value is, and nothing knows what type that would be of.)
+static bool
+__OXTScriptIsValueWellFormed(OXTValueRef p_value)
+{
+	switch(OXTValueGetTypeCode(p_value))
+	{
+		case kOXTValueTypeCodeTypeInfo:
+			return false;
+		
+		case kOXTValueTypeCodeProperList:
+		{
+			auto t_list = static_cast<OXTProperListRef>(p_value);
+			for(uindex_t i = 0; i < OXTProperListGetLength(t_list); i++)
+			{
+				if (!__OXTScriptIsValueWellFormed(OXTProperListFetchElementAtIndex(t_list, i)))
+					return false;
+			}
+			return true;
+		}
+		
+		case kOXTValueTypeCodeArray:
+		{
+			uintptr_t t_iterator = 0;
+			OXTNameRef t_key;
+			OXTValueRef t_element;
+			while(OXTArrayIterate(static_cast<OXTArrayRef>(p_value), t_iterator, t_key, t_element))
+			{
+				if (!__OXTScriptIsValueWellFormed(t_element))
+					return false;
+			}
+			return true;
+		}
+		
+		default:
+			return true;
+	}
+}
+
 // The parts of a module refer to each other by their numbers. As its file may be damaged,
 // this is whether there is something with each of these numbers, and whether it is of a
 // kind that can be there. (What the bytecode refers to is checked when that is, in
@@ -480,6 +519,12 @@ __OXTScriptIsModuleWellFormed(OXTScriptModuleRef self)
 	for(uindex_t i = 0; i < self->definition_count; i++)
 	{
 		if (!__OXTScriptIsDefinitionWellFormed(self, self->definitions[i]))
+			return false;
+	}
+	
+	for(uindex_t i = 0; i < self->value_count; i++)
+	{
+		if (!__OXTScriptIsValueWellFormed(self->values[i]))
 			return false;
 	}
 	
