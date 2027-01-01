@@ -61,8 +61,10 @@ void OXTField::do_recompute(bool p_force_layout)
 	uint2 fheight;
 	fheight = gettextheight();
 
-	uint2 t_old_fixeda;
+	int32_t t_old_fixeda;
 	t_old_fixeda = fixeda;
+	int32_t t_old_above, t_old_below;
+	gettextoverhang(t_old_above, t_old_below);
 
 	bool t_old_leaves_room;
 	t_old_leaves_room = textleavesroom();
@@ -71,14 +73,14 @@ void OXTField::do_recompute(bool p_force_layout)
 	fixeda = fixedd = 0;
 	textwidth = 0;
 	m_widest_gone = false;
-	m_label_overhang = 0;
+	m_text_ascent = m_text_descent = m_label_overhang = 0;
 	do
 	{
 		// MW-2012-01-25: [[ ParaStyles ]] Whether to flow or noflow is decided on a
 		//   per-paragraph basis.
 		pgptr -> layout(p_force_layout);
 
-		uint2 ascent, descent, width;
+		uint2 ascent, descent, width, t_label_overhang;
 		pgptr->getmaxline(width, ascent, descent);
 		if (ascent > fixeda)
 			fixeda = ascent;
@@ -86,11 +88,14 @@ void OXTField::do_recompute(bool p_force_layout)
 			fixedd = descent;
 		if (width > textwidth)
 			textwidth = width;
+
+		// OXT-Beyond: (also of those that are not laid out again. The field
+		//   forgot how large their labels are)
+		pgptr->includelabel(ascent, descent, t_label_overhang);
+		growtextheights(ascent, descent, t_label_overhang);
 		pgptr = pgptr->next();
 	}
 	while (pgptr != paragraphs);
-	m_text_ascent = fixeda;
-	m_text_descent = fixedd;
 	if (flags & F_FIXED_HEIGHT)
 	{
 		fixedheight = fheight;
@@ -110,6 +115,13 @@ void OXTField::do_recompute(bool p_force_layout)
 		pgptr = pgptr->next();
 	}
 	while (pgptr != paragraphs);
+
+	// OXT-Beyond: when the lines show less above or below their places than before, the
+	//   rest of that would stay on the screen.
+	int32_t t_above, t_below;
+	gettextoverhang(t_above, t_below);
+	if (t_above < t_old_above || t_below < t_old_below)
+		layer_redrawrect(getshownrect());
 
 	// OXT-Beyond: the lines of vGrid come and go in all of the field (drawrect).
 	if (getflag(F_VGRID) && textleavesroom() != t_old_leaves_room)
@@ -155,6 +167,14 @@ uint2 OXTField::gettextwidth(void)
 	return textwidth;
 }
 
+void OXTField::findfocusedy(void)
+{
+	if (focusedparagraph != NULL)
+		focusedy = paragraphtoy(focusedparagraph);
+	if (firstparagraph != NULL)
+		firsty = paragraphtoy(firstparagraph);
+}
+
 void OXTField::uncountparagraph(OXTParagraph *p_paragraph)
 {
 	textheight -= p_paragraph -> getheight(fixedheight);
@@ -190,7 +210,7 @@ void OXTField::gettextoverhang(int32_t& r_above, int32_t& r_below)
     // when even its descent is higher than the line.)
     if (fixedheight != 0)
     {
-        r_above += OXTMax(m_text_ascent - (int2)fixeda, 0);
+        r_above += OXTMax(m_text_ascent - fixeda, 0);
         r_below += OXTMax(m_text_descent - fixedd, 0);
     }
 }
@@ -501,22 +521,29 @@ bool OXTParagraph::layout(bool p_force, bool p_check_redraw)
 	//   drawn anew after an edit
 	uint2 t_width, t_ascent, t_descent, t_label_overhang;
 	getmaxline(t_width, t_ascent, t_descent);
-	t_label_overhang = 0;
-	if (getliststyle() != kOXTParagraphListStyleNone && getliststyle() != kOXTParagraphListStyleSkip)
-	{
-		coord_t t_label_ascent, t_label_descent;
-		t_label_ascent = OXTFontGetAscent(parent -> getfontref());
-		t_label_descent = OXTFontGetDescent(parent -> getfontref());
-		t_ascent = OXTMax(t_ascent, OXTRealToInteger<uint2>(ceilf(t_label_ascent)));
-		t_descent = OXTMax(t_descent, OXTRealToInteger<uint2>(ceilf(t_label_descent)));
-		t_label_overhang = OXTRealToInteger<uint2>(ceilf(OXTMax(0.0f, OXTMax(t_label_ascent - lines -> GetAscent(), t_label_descent - lines -> GetDescent()))));
-	}
+	includelabel(t_ascent, t_descent, t_label_overhang);
 	parent -> growtextheights(t_ascent, t_descent, t_label_overhang);
     
     if (p_check_redraw)
         return t_count != countlines();
     
     return false;
+}
+
+// OXT-Beyond: the label of a list is in the field's font, which can be larger than the
+//   text of its line
+void OXTParagraph::includelabel(uint2& x_ascent, uint2& x_descent, uint2& r_label_overhang)
+{
+	r_label_overhang = 0;
+	if (getliststyle() == kOXTParagraphListStyleNone || getliststyle() == kOXTParagraphListStyleSkip)
+		return;
+
+	coord_t t_label_ascent, t_label_descent;
+	t_label_ascent = OXTFontGetAscent(parent -> getfontref());
+	t_label_descent = OXTFontGetDescent(parent -> getfontref());
+	x_ascent = OXTMax(x_ascent, OXTRealToInteger<uint2>(ceilf(t_label_ascent)));
+	x_descent = OXTMax(x_descent, OXTRealToInteger<uint2>(ceilf(t_label_descent)));
+	r_label_overhang = OXTRealToInteger<uint2>(ceilf(OXTMax(0.0f, OXTMax(t_label_ascent - lines -> GetAscent(), t_label_descent - lines -> GetDescent()))));
 }
 
 uindex_t OXTParagraph::countlines()

@@ -226,8 +226,11 @@ private:
 	// (Ask gettextwidth(): this is as wide or wider)
 	uint2 textwidth;
 	int2 indent;
-	uint2 fixeda;
-	uint2 fixedd;
+	// (With a fixedLineHeight, how far the text of each line goes up and down
+	// from its baseline. When the deepest goes further down than a line is high,
+	// the baselines are above their lines, and the first is less than nothing)
+	int32_t fixeda;
+	int32_t fixedd;
 	uint2 fixedheight;
 	findex_t foundlength;
 	uint2 scrollbarwidth;
@@ -1069,6 +1072,10 @@ public:
 
 	// OXT-Beyond: how wide the text is, which is as wide as its widest paragraph
 	uint2 gettextwidth(void);
+
+	// OXT-Beyond: finds out again how far down the cursor's paragraph and the first selected one are,
+	// after a paragraph above them has changed its height
+	void findfocusedy(void);
 
 	// OXT-Beyond: takes the size of a paragraph out of that of the text, before the paragraph is deleted
 	// or its lines are (when it has lines again, updateparagraph counts them)

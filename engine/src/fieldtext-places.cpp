@@ -444,7 +444,7 @@ void OXTParagraph::indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, co
 //   does), and the baseline is where draw() hands the line its text: the top
 //   plus the line's ascent (the field's fixed ascent with a fixedLineHeight),
 //   less one, rounded up.
-coord_t OXTParagraph::indextobaseline(findex_t tindex, uint2 fixedheight, uint2 fixedascent)
+coord_t OXTParagraph::indextobaseline(findex_t tindex, uint2 fixedheight, int32_t fixedascent)
 {
 	coord_t y = computetopmargin();
 	OXTLine *lptr = lines;

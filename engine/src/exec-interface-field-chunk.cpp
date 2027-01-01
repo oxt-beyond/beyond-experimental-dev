@@ -970,7 +970,12 @@ void FinishLayout(OXTFieldLayoutSettings &x_layout_settings)
         {
             x_layout_settings . field -> removecursor();
             if (x_layout_settings . text_size_changed)
+            {
+                // OXT-Beyond: the cursor and the selection are lower or higher now, if this
+                //  was above them (inherited from LiveCode)
+                x_layout_settings . field -> findfocusedy();
                 x_layout_settings . field -> resetscrollbars(False);
+            }
         }
 
         // MW-2011-08-18: [[ Layers ]] Invalidate the dirty rect.
