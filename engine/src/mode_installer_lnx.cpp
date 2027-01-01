@@ -75,7 +75,11 @@ bool OXTSystemListProcesses(OXTSystemListProcessesCallback p_callback, void* p_c
 			// Work out if the entry is a process id
 			int32_t t_pid;
             OXTAutoStringRef t_dname;
-            /* UNCHECKED */ OXTStringCreateWithCString(t_entry -> d_name, &t_dname);
+			if (!OXTStringCreateWithCString(t_entry -> d_name, &t_dname))
+			{
+				t_success = false;
+				break;
+			}
 			if (!OXTU_strtol(*t_dname, t_pid))
 				continue;
 
@@ -84,14 +88,14 @@ bool OXTSystemListProcesses(OXTSystemListProcessesCallback p_callback, void* p_c
 			char t_path[6 + I4L + 1];
 			struct stat64 t_stat;
 			sprintf(t_path, "/proc/%u", t_pid);
-			stat64(t_path, &t_stat);
-			if (t_stat . st_uid != getuid())
+			// (It can be over since its name was read)
+			if (stat64(t_path, &t_stat) != 0 || t_stat . st_uid != getuid())
 				continue;
 
 			// We have a viable process to report. First fetch its path
             OXTAutoStringRef t_exe_link, t_exe_path;
-            /* UNCHECKED */ OXTStringFormat(&t_exe_link, "/proc/%u/exe", t_pid);
-			if (!OXTS_resolvepath(*t_exe_link, &t_exe_path))
+			if (!OXTStringFormat(&t_exe_link, "/proc/%u/exe", t_pid) ||
+				!OXTS_resolvepath(*t_exe_link, &t_exe_path))
 			{
 				t_success = false;
 				break;
@@ -121,8 +125,8 @@ bool OXTSystemListProcesses(OXTSystemListProcessesCallback p_callback, void* p_c
 				t_status[0] = '\0';
 
             OXTAutoStringRef t_status_str;
-            /* UNCHECKED */ OXTStringCreateWithSysString(t_status, &t_status_str);
-			t_success = p_callback(p_context, t_pid, *t_exe_path, *t_status_str);
+			t_success = OXTStringCreateWithSysString(t_status, &t_status_str) &&
+				p_callback(p_context, t_pid, *t_exe_path, *t_status_str);
 		}
 	}
 
@@ -175,9 +179,8 @@ bool OXTSystemListProcessModules(uint32_t p_process_id, OXTSystemListProcessModu
 			continue;
 
 		OXTAutoStringRef t_path_str;
-        /* UNCHECKED */ OXTStringCreateWithSysString(t_path, &t_path_str);
-
-		t_success = p_callback(p_context, *t_path_str);
+		t_success = OXTStringCreateWithSysString(t_path, &t_path_str) &&
+			p_callback(p_context, *t_path_str);
 	}
 
 	fclose(t_stream);
@@ -279,8 +282,8 @@ static void *OXTExecutableFindSection(const char *p_name)
 	if (t_success)
 	{
         OXTAutoStringRefAsUTF8String t_mccmd_utf8;
-        t_mccmd_utf8 . Lock(OXTStartupGetEnginePath());
-		t_exe = fopen(*t_mccmd_utf8, "rb");
+		if (t_mccmd_utf8 . Lock(OXTStartupGetEnginePath()))
+			t_exe = fopen(*t_mccmd_utf8, "rb");
 		if (t_exe == NULL)
 			t_success = false;
 	}
@@ -292,41 +295,36 @@ static void *OXTExecutableFindSection(const char *p_name)
 			t_success = false;
 
 	// Allocate memory for the section table
-	Elf_Shdr *t_sections;
-	t_sections = nil;
+	OXTAutoMallocPointer<Elf_Shdr> t_sections;
 	if (t_success)
-		t_success = OXTMemoryAllocate(sizeof(Elf_Shdr) * t_header . e_shnum, t_sections);
+		t_success = OXTMemoryAllocate(sizeof(Elf_Shdr) * t_header . e_shnum, &t_sections);
 
 	// Now read in the sections
 	for(uint32_t i = 0; t_success && i < t_header . e_shnum; i++)
 	{
 		if (fseek(t_exe, t_header . e_shoff + i * t_header . e_shentsize, SEEK_SET) != 0 ||
-			fread(&t_sections[i], sizeof(Elf_Shdr), 1, t_exe) != 1)
+			fread(&(*t_sections)[i], sizeof(Elf_Shdr), 1, t_exe) != 1)
 			t_success = false;
 	}
 
 	// Next allocate memory for the string table, and read it in
-	char *t_strings;
-	t_strings = nil;
+	OXTAutoMallocPointer<char> t_strings;
 	if (t_success)
 		t_success =
-			OXTMemoryAllocate(t_sections[t_header . e_shstrndx] . sh_size, t_strings) &&
-			fseek(t_exe, t_sections[t_header . e_shstrndx] . sh_offset, SEEK_SET) == 0 &&
-			fread(t_strings, t_sections[t_header . e_shstrndx] . sh_size, 1, t_exe) == 1;
+			OXTMemoryAllocate((*t_sections)[t_header . e_shstrndx] . sh_size, &t_strings) &&
+			fseek(t_exe, (*t_sections)[t_header . e_shstrndx] . sh_offset, SEEK_SET) == 0 &&
+			fread(*t_strings, (*t_sections)[t_header . e_shstrndx] . sh_size, 1, t_exe) == 1;
 
 	// Now we can search for our section
 	void *t_address;
 	t_address = NULL;
 	for(uint32_t i = 0; t_success && i < t_header . e_shnum; i++)
-		if (strcmp(p_name, t_strings + t_sections[i] . sh_name) == 0)
+		if (strcmp(p_name, *t_strings + (*t_sections)[i] . sh_name) == 0)
 		{
-			t_address = (void *)t_sections[i] . sh_addr;
+			t_address = (void *)(*t_sections)[i] . sh_addr;
 			break;
 		}
 
-	// Free up all the resources we allocated
-	OXTMemoryDeallocate(t_strings);
-	OXTMemoryDeallocate(t_sections);
 	if (t_exe != NULL)
 		fclose(t_exe);
 
