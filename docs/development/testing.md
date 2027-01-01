@@ -389,6 +389,8 @@ There is no list of reports to pass over: each one is repaired. What to do with 
 
 The flags: `-fsanitize=float-cast-overflow` is not in `-fsanitize=undefined`, and finds the first of these. `-fno-sanitize=vptr` leaves out a check that needs RTTI, which the engine is built without.
 
+Clang's sanitizer finds all this and looks for more. In January 2027 all tests ran on an engine built with Clang 18 as well. It found places that were counted from a null pointer, and enums that hold what an external gives them (repaired), and some 450 kinds of calls of a function through a pointer to another type of function (`-fsanitize=function`), nearly all from the table of properties in `exec-property.cpp`. Those are left as they are: the types differ only in what a pointer points to, and no processor passes such pointers in different ways, nor does the web engine.
+
 ## Random programs
 
 `tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. A program that ends the engine, or that does not end, is a finding.
