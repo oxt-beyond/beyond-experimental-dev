@@ -3541,7 +3541,7 @@ IO_stat OXTHcstak::read(IO_handle stream)
 		break;
 	case HC_MACBIN:
 		{
-			setmacname(&header[2], strnlen(&header[2], OXTU_min((uint1)header[1], 63)));
+			setmacname(&header[2], (uindex_t)strnlen(&header[2], OXTU_min((uint1)header[1], 63)));
 			t_data_size = hc_get_uint4(&header[83]);
 			t_rsrc_size = hc_get_uint4(&header[87]);
 			uint4 roffset = (128 + t_data_size + 127) & ~127U;
@@ -3573,7 +3573,7 @@ IO_stat OXTHcstak::read(IO_handle stream)
 			{
 				// named after the Mac file inside it, as a MacBinary file is
 				const char *t_mac_name = (const char *)t_real_name;
-				setmacname(t_mac_name, strnlen(t_mac_name, OXTU_min(t_real_name_size, 63U)));
+				setmacname(t_mac_name, (uindex_t)strnlen(t_mac_name, OXTU_min(t_real_name_size, 63U)));
 			}
 		}
 		break;
@@ -3594,7 +3594,7 @@ IO_stat OXTHcstak::read(IO_handle stream)
 				delete[] t_file;
 				return IO_ERROR;
 			}
-			setmacname(t_name, strlen(t_name));
+			setmacname(t_name, (uindex_t)strlen(t_name));
 			delete[] t_name;
 			t_data = t_decoded_data;
 			t_rsrc = t_decoded_rsrc;
