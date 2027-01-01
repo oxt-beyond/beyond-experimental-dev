@@ -1265,7 +1265,11 @@ class Files(unittest.TestCase):
         'measured/field-lists/formattedText$',
         # where text from right to left is
         r'measured/(text-(arabic|hebrew|mixed|nofont)-.*|field-bidi)/\w*Rects$',
+        # a line that is aligned right, whose text goes on behind a tab in the next one
+        r'measured/field-tabs/(formattedWidth|\w*Rects)$',
     )
+    # and what the screen of every system shows otherwise: that line
+    SHOWN_OTHERWISE = 'field-tabs$'
 
     def measurements(self):
         names = set(re.findall(r'\bmetric \w+, "(\w+)"', self.script))
@@ -1275,12 +1279,15 @@ class Files(unittest.TestCase):
     def measured_otherwise(self, name):
         return bool(re.match('|'.join(self.MEASURED_OTHERWISE), name))
 
-    def test_the_same_measurements_were_changed_on_every_system(self):
+    def test_the_same_measurements_and_pictures_were_changed_on_every_system(self):
         for system in ('windows', 'macos', 'linux', 'android', 'web'):
             changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-%s.txt' % system))
             for name in self.measurements():
                 if self.measured_otherwise(name):
                     self.assertTrue(drawing_diff.why_changed(name, changed), (system, name))
+            for case in self.cases():
+                if re.match(self.SHOWN_OTHERWISE, case):
+                    self.assertTrue(drawing_diff.why_changed(drawing_diff.ON_SCREEN + case, changed), (system, case))
 
     # What is printed otherwise, as the screen shows it, of what has no text or has it between two points
     PRINTED_OTHERWISE = '(effect|gradient|ink|stroke)-|text-.*-box|field-(fixed|pictures|runs|table|tabs)$'
@@ -1310,7 +1317,8 @@ class Files(unittest.TestCase):
             if not re.search('arabic|hebrew|mixed|nofont|thai|emoji|bidi', case):
                 self.assertEqual(bool(drawing_diff.why_changed(case, changed)),
                                  bool(re.match(self.IN_A_PDF_OTHERWISE + self.THEMED_OTHERWISE, case)), case)
-                self.assertIsNone(drawing_diff.why_changed('screen/' + case, changed), case)
+                self.assertEqual(bool(drawing_diff.why_changed('screen/' + case, changed)),
+                                 bool(re.match(self.SHOWN_OTHERWISE, case)), case)
             # and with the formatForPrinting no other page without Hebrew, Arabic, a list or a
             # letter that no font has, which has a font of its own
             if not re.search('arabic|hebrew|mixed|nofont|styled|bidi|lists', case):
@@ -1350,7 +1358,8 @@ class Files(unittest.TestCase):
                              self.measured_otherwise(name) or bool(re.match(wider, name)), name)
         for case in cases:
             self.assertEqual(bool(drawing_diff.why_changed(drawing_diff.ON_SCREEN + case, changed)),
-                             bool(re.match(lacks + '|text-tabs-|(styled-html|field-lists|field-bidi)$', case)), case)
+                             bool(re.match(lacks + '|text-tabs-|(styled-html|field-lists|field-bidi)$|'
+                                           + self.SHOWN_OTHERWISE, case)), case)
             # (no PDF is made there)
             self.assertIsNone(drawing_diff.why_changed(case, changed), case)
 
@@ -1364,7 +1373,7 @@ class Files(unittest.TestCase):
         joined = (r'screen/(text-(arabic|mixed)-|field-bidi$)|measured/(text-(arabic|mixed)-.*/\w*Width'
                   r'|text-arabic-.*/(themedAreas|lines|formattedText|formattedHeight))$')
         for name in every:
-            if self.measured_otherwise(name):
+            if self.measured_otherwise(name) or re.match(drawing_diff.ON_SCREEN + self.SHOWN_OTHERWISE, name):
                 continue
             if re.match(joined, name):
                 self.assertTrue(drawing_diff.why_changed(name, changed), name)
@@ -1384,7 +1393,8 @@ class Files(unittest.TestCase):
             self.assertTrue([x for x in every if drawing_diff.why_changed(x, [entry])], entry)
         for case in cases:
             self.assertEqual(bool(drawing_diff.why_changed(drawing_diff.ON_SCREEN + case, changed)),
-                             bool(re.match('text-(arabic|mixed)-|(controls-buttons|field-bidi)$', case)), case)
+                             bool(re.match('text-(arabic|mixed)-|(controls-buttons|field-bidi)$|'
+                                           + self.SHOWN_OTHERWISE, case)), case)
         self.assertTrue(drawing_diff.why_changed('controls-buttons', changed))
         # Joined letters are as wide as they are drawn, and a text of them wraps elsewhere then
         joined = (r'measured/(text-(arabic|mixed)-.*/(\w*Width|themedAreas|formattedText)'

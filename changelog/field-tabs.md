@@ -1,0 +1,2 @@
+- Fields that wrap their text: what comes after a tab and has no room in its line goes to the next one, also when a part of it has a color or another style, or a line separator comes after it. It ran out of the field (oxt-beyond/beyond-experimental-dev#109)
+- Fields that wrap their text: a line with a tab is centred, or aligned right, by its own width when the words after the tab go to the next line. Most of it was out of view, or all, and the `formattedWidth` was too large (oxt-beyond/beyond-experimental-dev#109)
