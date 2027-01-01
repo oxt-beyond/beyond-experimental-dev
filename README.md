@@ -6222,6 +6222,9 @@ What was done to make the engine easier to test and change is in the
 Whoever goes on with that work begins with [the handoff page](docs/development/engine-handoff.md):
 the goal, what is open and what comes next.
 
+Working on a window of the IDE? [The color of the IDE](docs/development/ide-colors.md)
+says how it gets its colors, so that it follows the one the user has chosen.
+
 ## Known limitations and plans
 
 Known limitations, in rough order of importance:
