@@ -971,11 +971,6 @@ command probeRecursion
             put false into tPassed
          end if
          put tCase & "=" & sCalls & "/" & item 1 of line 1 of tError & space after tDetail
-         if tCase is "probeCallsAndWaits" then
-            do "String(globalThis.oxtMostUsed) + '/' + String(globalThis.oxtMostStack)" as "JavaScript"
-            put "{saved" && the result & "} " after tDetail
-            do "globalThis.oxtMostUsed = 0; 1" as "JavaScript"
-         end if
       end repeat
    end repeat
    set the recursionLimit to tStart

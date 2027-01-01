@@ -68,6 +68,22 @@ static bool add_sound(AVAssetWriterInput *p_to, CMAudioFormatDescriptionRef p_fo
 	return t_added;
 }
 
+// Gives p_part its tenths of a second, one after the other, each when the film wants it
+static void add_all(AVAssetWriterInput *p_part, int p_count, dispatch_group_t p_parts, bool (^p_add)(int p_number))
+{
+	__block int t_next = 0;
+	dispatch_group_enter(p_parts);
+	[p_part requestMediaDataWhenReadyOnQueue: dispatch_queue_create("part", DISPATCH_QUEUE_SERIAL) usingBlock: ^{
+		while ([p_part isReadyForMoreMediaData])
+			if (t_next == p_count || !p_add(t_next++))
+			{
+				[p_part markAsFinished];
+				dispatch_group_leave(p_parts);
+				return;
+			}
+	}];
+}
+
 static bool make_film(NSString *p_file, int p_seconds, bool p_has_sound, bool p_has_pictures)
 {
 	NSError *t_error = nil;
@@ -104,26 +120,20 @@ static bool make_film(NSString *p_file, int p_seconds, bool p_has_sound, bool p_
 	if (![t_film startWriting])
 		return fail("to begin", [t_film error]);
 	[t_film startSessionAtSourceTime: kCMTimeZero];
-	// (a tenth of a second of each at a time, as the one waits for the other)
-	bool t_added = true;
-	for (int i = 0; t_added && i < p_seconds * kPictures; i++)
-	{
-		for (AVAssetWriterInput *t_input in [t_film inputs])
-			while (![t_input isReadyForMoreMediaData] && [t_film status] == AVAssetWriterStatusWriting)
-				[NSThread sleepForTimeInterval: 0.005];
-		if (t_adaptor != nil)
-			t_added = add_picture(t_adaptor, i);
-		if (t_added && t_sound != nil)
-			t_added = add_sound(t_sound, t_form, i * (kRate / kPictures), kRate / kPictures);
-	}
-	if (!t_added)
+	// (the sound and the pictures wait for each other, so that each has to come on its own)
+	dispatch_group_t t_parts = dispatch_group_create();
+	const dispatch_time_t t_late = dispatch_time(DISPATCH_TIME_NOW, 60 * (int64_t)NSEC_PER_SEC);
+	if (t_pictures != nil)
+		add_all(t_pictures, p_seconds * kPictures, t_parts, ^(int i) { return add_picture(t_adaptor, i); });
+	if (t_sound != nil)
+		add_all(t_sound, p_seconds * kPictures, t_parts, ^(int i) { return add_sound(t_sound, t_form, i * (kRate / kPictures), kRate / kPictures); });
+	if (dispatch_group_wait(t_parts, t_late) != 0)
 		return fail("a part of it", [t_film error]);
-	for (AVAssetWriterInput *t_input in [t_film inputs])
-		[t_input markAsFinished];
 	[t_film endSessionAtSourceTime: CMTimeMake(p_seconds, 1)];
-	dispatch_semaphore_t t_over = dispatch_semaphore_create(0);
-	[t_film finishWritingWithCompletionHandler: ^{ dispatch_semaphore_signal(t_over); }];
-	dispatch_semaphore_wait(t_over, DISPATCH_TIME_FOREVER);
+	dispatch_group_enter(t_parts);
+	[t_film finishWritingWithCompletionHandler: ^{ dispatch_group_leave(t_parts); }];
+	if (dispatch_group_wait(t_parts, t_late) != 0)
+		return fail("its end", [t_film error]);
 	return [t_film status] == AVAssetWriterStatusCompleted || fail("the end", [t_film error]);
 }
 
