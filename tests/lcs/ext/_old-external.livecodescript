@@ -82,6 +82,7 @@ private command _ask
    _say "message", "no such message 1,2"
    _say "toUTF8", _accented()
    _say "toNative", _accented()
+   _say "toNative", "cafe" & numToCodepoint(0x301)
    _say "file", "/"
    _write "nothing said", oldSilent() is empty
 end _ask

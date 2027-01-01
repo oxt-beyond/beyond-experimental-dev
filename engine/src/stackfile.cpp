@@ -85,15 +85,30 @@ static bool attempt_to_loadfile(IO_handle& r_stream, OXTStringRef& r_path, const
 	return false;
 }
 
+// The folders that openstartup looks in, as the engine starts
+void OXTDispatch::setstartfolders(void)
+{
+	startdir . Reset();
+	OXTS_getcurdir(&startdir);
+
+	OXTStringRef t_engine = OXTStartupGetEnginePath();
+	uindex_t t_separator;
+	if (!OXTStringLastIndexOfChar(t_engine, PATH_SEPARATOR, UINDEX_MAX, kOXTStringOptionCompareExact, t_separator))
+		t_separator = 0;
+	enginedir . Reset();
+	OXTMust(OXTStringCopySubstring(t_engine, OXTRangeMake(0, t_separator), &enginedir));
+}
+
 Boolean OXTDispatch::openstartup(OXTStringRef sname, OXTStringRef& outpath, IO_handle &stream)
 {
-	if (enginedir == nil)
+	// (A server has none)
+	if (!enginedir . IsSet())
 		return False;
 
-	if (attempt_to_loadfile(stream, outpath, "%s/%@", startdir, sname))
+	if (!OXTStringIsEmpty(*startdir) && attempt_to_loadfile(stream, outpath, "%@/%@", *startdir, sname))
 		return True;
 
-	if (attempt_to_loadfile(stream, outpath, "%s/%@", enginedir, sname))
+	if (attempt_to_loadfile(stream, outpath, "%@/%@", *enginedir, sname))
 		return True;
 
 	return False;

@@ -50,13 +50,7 @@ extern void send_startup_message(bool p_do_relaunch = true);
 
 IO_stat OXTDispatch::startup(void)
 {
-	OXTMust(OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir));
-	startdir = OXTS_getcurdir();
-	char *eptr = strrchr(enginedir, PATH_SEPARATOR);
-	if (eptr != NULL)
-		*eptr = '\0';
-	else
-		*enginedir = '\0';
+	setstartfolders();
 
 #ifdef _DEBUG
 	// MW-2013-06-13: [[ CloneAndRun ]] When compiling in DEBUG mode, first check
