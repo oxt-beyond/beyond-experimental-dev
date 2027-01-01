@@ -1056,9 +1056,11 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 	if (t_success)
 	{
         OXTAutoStringRefAsUTF8String t_params_output_utf8;
-        /* UNCHECKED */ t_params_output_utf8 . Lock(p_params . output);
-		t_output = BIO_new_file(*t_params_output_utf8, "wb");
-		if (t_output == nil)
+		if (!t_params_output_utf8 . Lock(p_params . output))
+			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
+		if (t_success)
+			t_output = BIO_new_file(*t_params_output_utf8, "wb");
+		if (t_success && t_output == nil)
 			t_success = OXTDeployThrow(kOXTDeployErrorNoOutput);
 	}
 
