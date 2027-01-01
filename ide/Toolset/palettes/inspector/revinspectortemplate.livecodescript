@@ -251,6 +251,8 @@ on inspectorTreeMenuDisplay
    set the text of button "inspectMenu" of this stack to tInspect & return & "-" \
          & return & tSendMessageList
    
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "inspectMenu" of this stack
    popup button "inspectMenu" of this stack at the mouseloc
    
    set the defaultStack to tDefaultStack

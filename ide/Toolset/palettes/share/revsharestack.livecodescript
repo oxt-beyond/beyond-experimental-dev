@@ -723,6 +723,8 @@ on lkAction pAction
          end if
          break
       case "licence"
+         -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+         oxtIDELookMenu the long id of button "licenceMenu" of me
          popup button "licenceMenu" of me at the left of graphic "licence_box" of me, the bottom of graphic "licence_box" of me + 2
          break
    end switch

@@ -301,7 +301,7 @@ private command pbBuild
 
    -- The header
    put lkBox("heroBg", lkR(0, 0, kWidth, kHeroHeight), lkColor("side"), 0, empty) into tObj
-   lkGradient tObj, "15,23,42|20,24,54|36,27,82", "0,0", kWidth & "," & kHeroHeight
+   lkGradient tObj, lkSideRamp(), "0,0", kWidth & "," & kHeroHeight
    put lkBox("heroMark", lkR(kPad, 22, kPad + 52, 74), lkColor(tTone), 26, empty) into tObj
    lkGradient tObj, lkMix(lkColor(tTone), "255,255,255", 0.2) & "|" & lkMix(lkColor(tTone), "15,23,42", 0.15), \
          kPad & ",22", (kPad + 52) & ",74"
@@ -320,7 +320,7 @@ private command pbBuild
       add 32 to tTop
       put lkBox("barTrack", lkR(kPad, tTop, kWidth - kPad, tTop + 8), lkColor("line"), 4, empty) into tObj
       put lkBox("barFill", lkR(kPad, tTop, kPad + 8, tTop + 8), lkColor("violet"), 4, empty) into tObj
-      lkGradient tObj, "139,92,246|20,184,166", kPad & "," & tTop, (kWidth - kPad) & "," & tTop
+      lkGradient tObj, lkAccentRamp("139,92,246|20,184,166", "tile"), kPad & "," & tTop, (kWidth - kPad) & "," & tTop
       add 20 to tTop
       put lkLabel("detail", lkR(kPad, tTop, kWidth - kPad, tTop + 20), empty, 13, lkColor("muted"), empty) into tObj
       set the dontWrap of tObj to true

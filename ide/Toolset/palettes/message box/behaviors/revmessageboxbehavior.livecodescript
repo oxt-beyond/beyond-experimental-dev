@@ -120,6 +120,8 @@ on openStack
    oxtIDESubscribe "ideActiveStacksChanged"
    -- OXT-Beyond: the lists' rows follow a switch between light and dark
    oxtIDESubscribe "ideSystemAppearanceChanged"
+   -- OXT-Beyond Experimental: and another colour chosen for the IDE
+   oxtIDESubscribe "ideLookColorChanged"
    
    if oxtIDEGetPreference("revPaletteFrameSize") is empty then oxtIDESetPreference "revPaletteFrameSize", "small"
    
@@ -248,6 +250,11 @@ on ideSystemAppearanceChanged
          break
    end switch
 end ideSystemAppearanceChanged
+
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   ideSystemAppearanceChanged
+end ideLookColorChanged
 
 -- OXT-Beyond: the script typed in the Message Box (the Single Line
 -- message and the Multiple Lines script) keeps the colours it was given

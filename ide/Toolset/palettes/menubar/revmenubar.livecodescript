@@ -107,6 +107,11 @@ on ideSystemAppearanceChanged
    end if
 end ideSystemAppearanceChanged
 
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   mbRefreshLook
+end ideLookColorChanged
+
 on closeStackRequest
    oxtIDEQuit
 end closeStackRequest
@@ -129,6 +134,8 @@ on subscribeMessages
    oxtIDESubscribe "ideSystemAppearanceChanged"
    -- OXT-Beyond: View > Modern Toolbar
    oxtIDESubscribe "idePreferenceChanged:revMenubar_look"
+   -- OXT-Beyond Experimental: View > IDE Color
+   oxtIDESubscribe "ideLookColorChanged"
 end subscribeMessages
 
 local sTextMenuDisabledText, sTextMenuText, sPluginMenuText  --script locals
@@ -921,13 +928,13 @@ private function mbColor pName
          case "line"
             return "51,65,85"
          case "press"
-            return "30,41,59"
+            return mbLook("softPress", "30,41,59")
          case "hilite"
-            return "46,16,101"
+            return mbLook("soft", "46,16,101")
          case "hilitePress"
-            return "59,25,128"
+            return mbLook("softPress", "59,25,128")
          case "hiliteLine"
-            return "167,139,250"
+            return mbLook("softInk", "167,139,250")
       end switch
    else
       switch pName
@@ -940,17 +947,31 @@ private function mbColor pName
          case "line"
             return "203,213,225"
          case "press"
-            return "226,232,240"
+            return mbLook("softPress", "226,232,240")
          case "hilite"
-            return "237,233,254"
+            return mbLook("soft", "237,233,254")
          case "hilitePress"
-            return "221,214,254"
+            return mbLook("softPress", "221,214,254")
          case "hiliteLine"
-            return "124,58,237"
+            return mbLook("softInk", "124,58,237")
       end switch
    end if
    return "15,23,42"
 end mbColor
+
+-- OXT-Beyond Experimental: the purple of what is on and the grey behind
+-- what is pressed, or what they are with another colour chosen for the IDE
+-- (oxtIDEColors)
+private function mbLook pUse, pPurple
+   local tColor
+   try
+      put oxtIDELookColor(pUse, sMbDark is true, pPurple) into tColor
+   catch tColor
+      put empty into tColor
+   end try
+   if tColor is not a color then return pPurple
+   return tColor
+end mbLook
 
 private function mbHex pColor
    return "#" & format("%02x%02x%02x", item 1 of pColor, item 2 of pColor, item 3 of pColor)
@@ -1223,6 +1244,7 @@ command mbApplyColors
          set the textColor of group "toolbar" of me to empty
       end if
    end if
+   mbApplyMenuHilite
    if there is a button "Divider" of group "revMenuBar" of me then
       if tModern then
          set the threeD of button "Divider" of group "revMenuBar" of me to false
@@ -1240,6 +1262,22 @@ command mbApplyColors
    end if
    set the cantModify of me to tCantModify
 end mbApplyColors
+
+-- OXT-Beyond Experimental: the menu that is open, and the item chosen in
+-- it, in the colour chosen for the IDE (oxtIDEColors), in either look of the
+-- toolbar. By default it is the system's, as it was.
+private command mbApplyMenuHilite
+   local tError
+   if there is not a group "revMenuBar" of me then exit mbApplyMenuHilite
+   try
+      oxtIDELookMenu the long id of group "revMenuBar" of me
+      -- (and the line under the menus, which is lit while the window has
+      -- the focus)
+      set the focusColor of group "revMenuBar" of me to the hiliteColor of group "revMenuBar" of me
+   catch tError
+      -- (the system's colour)
+   end try
+end mbApplyMenuHilite
 
 -- The look again: when the preference changes, and when the desktop
 -- switches between light and dark
@@ -2479,6 +2517,8 @@ private function oxtMenubarViewMenu pContext
    put toggleMenuItem("Toolbar Text/^@T", the cToolbarText of stack "revPreferences") & return after tView  --tp 24-1, add shortcut
    -- OXT-Beyond: the toolbar in the look of the Tools palette (mbRefreshLook)
    if not oxtEnvironmentIsWeb() then put toggleMenuItem("Modern Toolbar", oxtMenubarIsModern()) & return after tView
+   -- OXT-Beyond Experimental: the colour the IDE's windows are drawn in
+   put oxtMenubarColorSubmenu() & return after tView
    put "-" & return after tView
    put toggleMenuItem("Palettes", gREVPalettes is empty) & return after tView
    put "-" & return after tView
@@ -2493,6 +2533,45 @@ private function oxtMenubarViewMenu pContext
    mbApplyGridSetting  --tp 24-1, ensure grid setting is correct in menu, a custom prop
    return modifyMenu("View", tView)
 end oxtMenubarViewMenu
+
+-- OXT-Beyond Experimental: View > IDE Color: the colours the IDE can be
+-- drawn in (oxtIDEColors), the one it has with a check mark, and a colour
+-- of the user's own. The menu stays without it when that library is not
+-- there.
+private function oxtMenubarColorSubmenu
+   local tMenu, tName, tChosen, tOwn, tError
+   try
+      put oxtIDELookAccent() into tChosen
+      put "IDE Color" into tMenu
+      repeat for each item tName in oxtIDELookAccents()
+         put return & tab & toggleMenuItem(oxtIDELookAccentLabel(tName), tName is tChosen) after tMenu
+      end repeat
+      put return & tab & "-" after tMenu
+      put oxtIDELookOwnColor() into tOwn
+      if tOwn is not empty then
+         put return & tab & toggleMenuItem(oxtIDELookAccentLabel("Own"), tChosen is "Own") after tMenu
+      end if
+      put return & tab & "Choose Your Own..." after tMenu
+   catch tError
+      return "(IDE Color"
+   end try
+   return tMenu
+end oxtMenubarColorSubmenu
+
+-- A pick of it, by the name that the menu shows
+private command oxtMenubarColorPick pWhich
+   local tName
+   if pWhich is "Choose Your Own..." then
+      oxtIDEChooseLookColor
+      exit oxtMenubarColorPick
+   end if
+   repeat for each item tName in (oxtIDELookAccents() & ",Own")
+      if oxtIDELookAccentLabel(tName) is pWhich then
+         oxtIDESetLookAccent tName
+         exit repeat
+      end if
+   end repeat
+end oxtMenubarColorPick
 
 ################################################################################
 
@@ -2881,6 +2960,8 @@ on oxtMenubarPopupContextualMenu pTargets
             break
       end switch
    end if
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "context" of me
    popup button "context" of me
 end oxtMenubarPopupContextualMenu
 
@@ -3837,6 +3918,11 @@ on oxtMenubarDevelopmentMenuPick pWhich
 end oxtMenubarDevelopmentMenuPick
 
 on oxtMenubarViewMenuPick pWhich
+   -- OXT-Beyond Experimental: a colour for the IDE
+   if pWhich begins with "IDE Color|" then
+      oxtMenubarColorPick char 11 to -1 of pWhich
+      exit oxtMenubarViewMenuPick
+   end if
    switch pWhich
       case "Show IDE Stacks In Lists"
       case "Show Invisible Objects"

@@ -577,8 +577,8 @@ private command leBuildSide
    else
       -- The mark
       put lkBox("sideMark", "20,22,56,58", lkColor("violet"), 22, empty) into tObj
-      lkGradient tObj, "124,58,237|219,39,119", "20,22", "56,58"
-      lkGlow tObj, "168,85,247", 16, 110
+      lkGradient tObj, lkAccentRamp("124,58,237|219,39,119", "tile"), "20,22", "56,58"
+      lkGlow tObj, lkAccentFor("168,85,247"), 16, 110
       get lkIcon("sideMarkIcon", "graduation-cap", "255,255,255", "28,30,48,50", empty)
       get lkLabel("sideTitle", lkR(66, 21, kSide - 8, 45), "Learn", 19, "255,255,255", empty)
       get lkLabel("sideSub", lkR(66, 45, kSide - 8, 61), "Lessons, guides and examples", 11, lkColor("sideMuted"), empty)
@@ -1657,7 +1657,7 @@ private function leLineHtml pLine, @rKind
    end if
    put "para" into rKind
    if tItalic then
-      return "<p><i><font color=" & quote & lkHex(lkAccentInk("67,56,202")) & quote & ">" & lkEscape(tText) & "</font></i></p>"
+      return "<p><i><font color=" & quote & lkHex(lkAccentInk(lkAccentFor("67,56,202"))) & quote & ">" & lkEscape(tText) & "</font></i></p>"
    end if
    if tUnder then
       return "<p><u>" & lkEscape(tText) & "</u></p>"
@@ -1904,7 +1904,7 @@ private command leRenderLanding
       -- (the lessons are how-tos: a course in coding is the Academy's)
       leHero "HOW-TO", "Everyday tasks, one idea at a time", \
             the number of lines of sTitles[sSection] - 2 && "short lessons, each with code you can copy: from your first button to arrays, SQLite, sockets and widgets.", \
-            leSectionInfo(sSection, "credit"), "124,58,237|219,39,119|249,115,22", \
+            leSectionInfo(sSection, "credit"), leHeroRamp("124,58,237|219,39,119|249,115,22"), \
             "Start with lesson 1|go 3|play", "Read the foreword|go 2|book-open", \
             "New to coding? Try the Academy|academy|graduation-cap"
       leLessonTiles
@@ -1912,12 +1912,19 @@ private command leRenderLanding
       leHero "GUIDES", "The xTalk guide", \
             "Everything about the language and the IDE in" && the number of lines of sTitles[sSection] - 1 && \
             "pages: scripts and messages, every kind of object, the Data Grid, databases, debugging, and building the engine yourself.", \
-            leSectionInfo(sSection, "credit"), "2,132,199|79,70,229|124,58,237", \
+            leSectionInfo(sSection, "credit"), leHeroRamp("2,132,199|79,70,229|124,58,237"), \
             "Start reading|go 2|play", empty
       leChapterTiles
    end if
    leEndPage
 end leRenderLanding
+
+-- OXT-Beyond Experimental: a banner's colours, which run through purple:
+-- with a colour chosen for the IDE they run through the section's own
+-- colour, and none through purple
+private function leHeroRamp pRamp
+   return lkAccentRamp(pRamp, "banner", leSectionInfo(sSection, "accent"))
+end leHeroRamp
 
 -- The big banner at the top of a first page: a gradient, lights that
 -- float over it, and its words laid out from the top down (it is as tall
@@ -2638,7 +2645,7 @@ private command leRenderGallery
    leHero "EXAMPLES", "Open it, run it, take it apart", \
          "Stacks to learn from: first lessons, guided tours, small apps that each do one thing, and what a stack can do in a browser. Every one is yours to open, run and change.", \
          "Each card says who made the stack. A remastered one shows its scripts beside it, in colour; in the others, choose Object > Stack Script, or any control's script, to read how it works.", \
-         "234,88,12|219,39,119|124,58,237", empty, empty
+         leHeroRamp("234,88,12|219,39,119|124,58,237"), empty, empty
    if tKeys is empty then
       put leHtmlField("p_none", sX, sColW, "<p>No example has" && quote & lkEscape(sSearch["examples"]) & quote && "in it.</p>", 15, lkColor("soft")) into tObj
       add the height of tObj + 20 to sY

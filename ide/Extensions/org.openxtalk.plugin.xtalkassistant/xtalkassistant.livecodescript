@@ -201,6 +201,7 @@ constant kUiBg = "241,245,249"
 constant kUiCard = "255,255,255"
 constant kUiCardLine = "226,232,240"
 constant kUiAccent = "124,58,237"
+constant kUiAccentPress = "109,40,217"
 constant kUiAccentText = "255,255,255"
 constant kUiAccentSub = "203,213,225"
 constant kUiInk = "15,23,42"
@@ -617,6 +618,8 @@ private command xtaOpenWindow
    if there is a stack "revIDELibrary" then
       try
          dispatch "revIDESubscribe" to me with "ideSystemAppearanceChanged"
+         -- OXT-Beyond Experimental: and in the colour chosen for the IDE
+         dispatch "revIDESubscribe" to me with "ideLookColorChanged"
       catch tError
       end try
    end if
@@ -726,7 +729,7 @@ private command xtaBuildWindow
    set the style of graphic "ActivitySpin" to "oval"
    set the filled of graphic "ActivitySpin" to false
    set the lineSize of graphic "ActivitySpin" to 2
-   set the foregroundColor of graphic "ActivitySpin" to kUiAccent
+   set the foregroundColor of graphic "ActivitySpin" to xtaUi("Accent")
    set the startAngle of graphic "ActivitySpin" to 0
    set the arcAngle of graphic "ActivitySpin" to 270
    xtaUiLabel "Activity", empty, "48,382," & (kWindowWidth - 100) & ",402", 11
@@ -887,7 +890,15 @@ end xtaUiMonoFont
 -- (revLearnKit's lkColor), with white text, not grey. The header, the
 -- mark and the buttons filled with the accent are the same in both.
 -- "AccentInk" is the accent as the colour of text: lighter in the dark.
+-- OXT-Beyond Experimental: the purples are shades of the colour chosen for
+-- the IDE, when one is (xtaLook).
 private function xtaUi pName
+   switch pName
+      case "Accent"
+         return xtaLook("accent2", kUiAccent)
+      case "AccentPress"
+         return xtaLook("accent2Press", kUiAccentPress)
+   end switch
    if sUiDark is true then
       switch pName
          case "Bg"
@@ -911,7 +922,7 @@ private function xtaUi pName
          case "Bad"
             return "248,113,113"
          case "AccentInk"
-            return "196,181,253"
+            return xtaLook("accent2Ink", "196,181,253")
          case "CodeBg"
             return "2,6,23"
          case "CodeHead"
@@ -919,11 +930,11 @@ private function xtaUi pName
          case "OutputBg"
             return "15,23,42"
          case "Tint"
-            return "46,38,84"
+            return xtaLook("tint", "46,38,84")
          case "InlineBg"
-            return "59,47,107"
+            return xtaLook("soft", "59,47,107")
          case "InlineInk"
-            return "221,214,254"
+            return xtaLook("softInk", "221,214,254")
          case "AddBg"
             return "20,60,40"
          case "AddInk"
@@ -956,7 +967,7 @@ private function xtaUi pName
       case "Bad"
          return kUiBad
       case "AccentInk"
-         return kUiAccent
+         return xtaLook("accent2Ink", kUiAccent)
       case "CodeBg"
          return kUiCodeBg
       case "CodeHead"
@@ -966,11 +977,11 @@ private function xtaUi pName
       case "OutputBg"
          return kUiOutputBg
       case "Tint"
-         return kUiTint
+         return xtaLook("tint", kUiTint)
       case "InlineBg"
-         return kUiInlineBg
+         return xtaLook("soft", kUiInlineBg)
       case "InlineInk"
-         return kUiInlineInk
+         return xtaLook("softInk", kUiInlineInk)
       case "AddBg"
          return "220,252,231"
       case "AddInk"
@@ -982,6 +993,41 @@ private function xtaUi pName
    end switch
    return kUiInk
 end xtaUi
+
+-- OXT-Beyond Experimental: a purple of the windows: as it is, and with a
+-- colour chosen for the IDE that colour's shade for pUse, as the IDE's
+-- other windows have it (oxtIDELookColor). In an IDE with no such choice,
+-- as it is. pDark is for a place that is as dark in the light appearance
+private function xtaLook pUse, pPurple, pDark
+   local tColour
+   if pDark is empty then put sUiDark into pDark
+   try
+      put oxtIDELookColor(pUse, pDark is true, pPurple) into tColour
+   catch tColour
+      put empty into tColour
+   end try
+   if tColour is not a color then
+      return pPurple
+   end if
+   return tColour
+end xtaLook
+
+-- The same for the gradients: the header's last colour, and the mark's two
+-- (a line each), which are pStock with no colour chosen
+private function xtaLookRamp pUse, pStock
+   local tRamp
+   try
+      if oxtIDELookAccent() is not "Default" then
+         put replaceText(oxtIDELookRamp(pUse), "\|", return) into tRamp
+      end if
+   catch tRamp
+      put empty into tRamp
+   end try
+   if tRamp is empty then
+      return pStock
+   end if
+   return tRamp
+end xtaLookRamp
 
 -- Reads the desktop's appearance into sUiDark, as the IDE's Tools palette
 -- reads it: macOS's and Windows' systemAppearance, and on Linux, where
@@ -1051,6 +1097,16 @@ private function xtaFollowAppearance
    if not xtaReadAppearance() then
       return false
    end if
+   xtaPaintAgain
+   return true
+end xtaFollowAppearance
+
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   xtaPaintAgain
+end ideLookColorChanged
+
+private command xtaPaintAgain
    if there is a stack kWindow then
       lock screen
       xtaPaintWindow
@@ -1058,19 +1114,30 @@ private function xtaFollowAppearance
       xtaPaintPill
       unlock screen
    end if
-   return true
-end xtaFollowAppearance
+end xtaPaintAgain
 
 -- The colours of the window's controls that change with the appearance:
 -- when it is made, and again when the appearance changes. The status
 -- line keeps what it says, in the new colour of its kind.
 private command xtaPaintWindow
-   local tOld, tKind, tName, tButton, tIndex, tScroll
+   local tOld, tKind, tName, tButton, tIndex, tScroll, tWas, tAccent
    if there is not a stack kWindow then
       exit xtaPaintWindow
    end if
    lock screen
    lock messages
+   -- OXT-Beyond Experimental: the accent, in which the window's buttons
+   -- and the prompt's line are, and the one they have been in
+   put xtaUi("Accent") into tAccent
+   put the cAccent of stack kWindow into tWas
+   if tWas is empty then
+      put tAccent into tWas
+   end if
+   set the cAccent of stack kWindow to tAccent
+   xtaUiBand the long id of graphic "uiBand" of card 1 of stack kWindow, the width of stack kWindow
+   set the backgroundColor of graphic "uiMark" of card 1 of stack kWindow to tAccent
+   xtaUiMark the long id of graphic "uiMark" of card 1 of stack kWindow
+   set the foregroundColor of graphic "ActivitySpin" of card 1 of stack kWindow to tAccent
    set the linkColor of stack kWindow to xtaUi("AccentInk")
    set the linkHiliteColor of stack kWindow to xtaUi("AccentInk")
    set the linkVisitedColor of stack kWindow to xtaUi("AccentInk")
@@ -1108,7 +1175,9 @@ private command xtaPaintWindow
    set the foregroundColor of button "Include" of stack kWindow to xtaUi("Ink")
    set the backgroundColor of graphic "PromptBg" of stack kWindow to xtaUi("Card")
    -- (the accent while the prompt has the focus: the window's behavior)
-   if the foregroundColor of graphic "PromptBg" of stack kWindow is not kUiAccent then
+   if the foregroundColor of graphic "PromptBg" of stack kWindow is tWas then
+      set the foregroundColor of graphic "PromptBg" of stack kWindow to tAccent
+   else
       set the foregroundColor of graphic "PromptBg" of stack kWindow to xtaUi("FieldLine")
    end if
    set the foregroundColor of field "PromptHint" of stack kWindow to xtaUi("Muted")
@@ -1116,11 +1185,15 @@ private command xtaPaintWindow
    set the foregroundColor of field "uiFooter" of stack kWindow to xtaUi("Muted")
    set the backgroundColor of graphic "MoreArrow" of stack kWindow to xtaUi("Ink")
    xtaUiMenuColors the long id of button "More" of stack kWindow
-   -- the flat buttons that are not filled with the accent
+   -- the flat buttons, filled with the accent or not
    repeat with tIndex = 1 to the number of buttons of card 1 of stack kWindow
       put the long id of button tIndex of card 1 of stack kWindow into tButton
-      if the style of tButton is "roundrect" and the backgroundColor of tButton is not kUiAccent then
-         xtaUiButtonColors tButton, xtaUi("CardLine"), xtaUi("Ink"), xtaUi("FieldLine")
+      if the style of tButton is "roundrect" then
+         if the backgroundColor of tButton is tWas then
+            xtaUiButtonColors tButton, tAccent, kUiAccentText, xtaUi("AccentPress")
+         else
+            xtaUiButtonColors tButton, xtaUi("CardLine"), xtaUi("Ink"), xtaUi("FieldLine")
+         end if
       end if
    end repeat
    unlock messages
@@ -1159,8 +1232,8 @@ private command xtaUiChrome pTitle, pWidth, pHeight
    set the roundRadius of graphic "uiMark" to 9
    set the filled of graphic "uiMark" to true
    set the lineSize of graphic "uiMark" to 0
-   set the backgroundColor of graphic "uiMark" to kUiAccent
-   xtaUiFill the long id of graphic "uiMark", "157,108,242", "109,40,217", "12,9", "12,35"
+   set the backgroundColor of graphic "uiMark" to xtaUi("Accent")
+   xtaUiMark the long id of graphic "uiMark"
    xtaUiLabel "uiMarkGlyph", numToCodepoint(10022), "12,9,38,35", 14
    set the foregroundColor of field "uiMarkGlyph" to kUiAccentText
    set the textAlign of field "uiMarkGlyph" to "center"
@@ -1187,8 +1260,18 @@ end xtaUiChrome
 -- The header's gradient across a window pWidth wide (and the window's
 -- behavior keeps it there as the window is resized)
 private command xtaUiBandWidth pWidth
-   xtaUiFill the long id of graphic "uiBand", kUiHeadFrom, kUiHeadTo, "0,0", pWidth & ",0"
+   xtaUiBand the long id of graphic "uiBand", pWidth
 end xtaUiBandWidth
+
+private command xtaUiBand pObj, pWidth
+   xtaUiFill pObj, kUiHeadFrom, line -1 of xtaLookRamp("side", kUiHeadTo), "0,0", pWidth & ",0"
+end xtaUiBand
+
+private command xtaUiMark pObj
+   local tColours
+   put xtaLookRamp("tile", "157,108,242" & return & kUiAccentPress) into tColours
+   xtaUiFill pObj, line 1 of tColours, line 2 of tColours, "12,9", "12,35"
+end xtaUiMark
 
 -- A linear gradient on graphic pObj, from pFrom at point pStart to pTo at
 -- pEnd (an engine without gradients keeps the graphic's own colour)
@@ -1228,7 +1311,7 @@ private command xtaUiButtons pStack, pPrimary
       set the opaque of tButton to true
       set the textStyle of tButton to "bold"
       if the short name of tButton is among the items of pPrimary then
-         xtaUiButtonColors tButton, kUiAccent, kUiAccentText, "109,40,217"
+         xtaUiButtonColors tButton, xtaUi("Accent"), kUiAccentText, xtaUi("AccentPress")
       else
          xtaUiButtonColors tButton, xtaUi("CardLine"), xtaUi("Ink"), xtaUi("FieldLine")
       end if
@@ -1589,8 +1672,8 @@ private command xtaSetPill pText, pKind
          put "153,27,27" into tInk
          break
       default
-         put "76,29,149" into tGround
-         put "221,214,254" into tInk
+         put xtaLook("accent2Press", "76,29,149") into tGround
+         put xtaLook("selectionText", "221,214,254") into tInk
    end switch
    lock messages
    set the backgroundColor of graphic "PillBg" of stack kWindow to tGround
@@ -1758,7 +1841,7 @@ private command xtaPaintActivity
    if sWork["kind"] is "ask" then
       set the foregroundColor of graphic "ActivitySpin" of stack kWindow to xtaUi("Warn")
    else
-      set the foregroundColor of graphic "ActivitySpin" of stack kWindow to kUiAccent
+      set the foregroundColor of graphic "ActivitySpin" of stack kWindow to xtaUi("Accent")
    end if
    if field "Activity" of stack kWindow is not sWork["phase"] then
       set the text of field "Activity" of stack kWindow to sWork["phase"]
@@ -3115,7 +3198,7 @@ private command xtaDocAnswer @xDoc, pText, pTurn, pInk, pNew
          put "link" into tLink["textStyle"]
          put 10 into tLink["textSize"]
          -- (Learn's lighter violet, which reads on the dark head)
-         put "196,181,253" into tLink["textColor"]
+         put xtaLook("accent2Ink", "196,181,253", true) into tLink["textColor"]
          put "copy," & pTurn & comma & tBlock into tLink["linkText"]
          xtaRunAdd tRuns, "     ", tRun
          xtaRunAdd tRuns, "Copy", tLink

@@ -50,9 +50,20 @@ end navbarAppearance
 -- the dark sheet of Linux, where a theme's is a blue for light words.
 -- (pAppearance and pPlatform answer for that appearance and system; empty
 -- is this desktop's.)
+-- OXT-Beyond Experimental: with a colour chosen for the IDE it is that.
 function navbarHighlight pAppearance, pPlatform
+   local tChosen
    if pPlatform is empty then put the platform into pPlatform
    if pAppearance is empty then put navbarAppearance() into pAppearance
+   try
+      if oxtIDELookAccent() is not "Default" then
+         put oxtIDELookColor("accentInk", pAppearance is "dark") into tChosen
+      end if
+   catch tChosen
+      -- (the editor without the IDE)
+      put empty into tChosen
+   end try
+   if tChosen is a color then return tChosen
    if pPlatform is "Linux" and pAppearance is "dark" then return kHighlightDark
    if pPlatform is not "MacOS" then return empty
    if pAppearance is "dark" then return kHighlightDark

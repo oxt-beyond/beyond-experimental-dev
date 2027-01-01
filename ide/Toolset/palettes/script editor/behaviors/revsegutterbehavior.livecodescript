@@ -658,6 +658,8 @@ on mouseDown pButtonNumber
    put the cLine of tTarget & return & the cState of tTarget & return & (not the cInvalid of tTarget) & return & the long id of tTarget into tContext
    set the cContext of button "Breakpoint Context Menu" of me to tContext
    updateContextMenu tContext
+   -- OXT-Beyond Experimental: lit in the IDE's colour (oxtIDEColors)
+   oxtIDELookMenu the long id of button "Breakpoint Context Menu" of me
    popup button "Breakpoint Context Menu" of me
 end mouseDown
 

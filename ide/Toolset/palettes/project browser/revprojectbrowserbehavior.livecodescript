@@ -140,6 +140,8 @@ on preOpenStack
    oxtIDESubscribe "ideShowInProjectBrowser"
    -- OXT-Beyond: the rows' colours follow a switch between light and dark
    oxtIDESubscribe "ideSystemAppearanceChanged"
+   -- OXT-Beyond Experimental: and another colour chosen for the IDE
+   oxtIDESubscribe "ideLookColorChanged"
    
    local tTextSize
    put oxtIDEGetPreference("pb_textSize") into tTextSize
@@ -474,11 +476,19 @@ end idePreferenceChanged
 -- both are done again (as for a change of text size); before, the rows
 -- kept the other appearance's colours until the browser was reopened.
 on ideSystemAppearanceChanged
+   -- OXT-Beyond Experimental: a closed one still hears this, and is set up
+   -- and drawn when it opens (preOpenStack)
+   if the mode of me is 0 then exit ideSystemAppearanceChanged
    lock screen
    setUpProjectView
    buildProjectView true
    unlock screen
 end ideSystemAppearanceChanged
+
+-- OXT-Beyond Experimental: another colour was chosen for the IDE
+on ideLookColorChanged
+   ideSystemAppearanceChanged
+end ideLookColorChanged
 
 on ideShowInProjectBrowser pTarget
    lock screen

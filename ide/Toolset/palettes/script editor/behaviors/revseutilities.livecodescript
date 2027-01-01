@@ -1632,6 +1632,24 @@ function seDefaultScriptSelection pObjectType, pStyle
    return tStart & comma & tEnd
 end seDefaultScriptSelection
 
+-- OXT-Beyond Experimental: the colour behind the chosen handler in the list
+-- of them: the one chosen in Preferences > Appearance for the tools and
+-- palettes, or a shade of the colour chosen for the IDE when that is as it
+-- came (oxtIDEToolSelectorColor). The engine draws the chosen line's words in
+-- the field's own colour on Windows and Linux, which is white, or dark where
+-- the desktop is dark, and on a Mac it leaves them as they are. So they need
+-- a deep shade under them in the one appearance and a light one in the other
+function seHandlerListHilite
+   local tDark
+   put oxtIDEAppearanceIsDark() is true into tDark
+   if tDark is (the platform is "MacOS") then
+      return oxtIDEToolSelectorColor("selection", tDark)
+   else if tDark then
+      return oxtIDEToolSelectorColor("mark", tDark)
+   end if
+   return oxtIDEToolSelectorColor("row", tDark)
+end seHandlerListHilite
+
 on pFixupMacElements
    set the backgroundColor of btn "Compile" of stack "revNewScriptEditor 1" to "" -- default
    set the backgroundColor of btn "More" of stack "revNewScriptEditor 1" to "" -- default
@@ -1643,7 +1661,7 @@ on pFixupMacElements
    
    -- tperry 13-09-2025
    -- we should check the appearance of a few things
-   set the hiliteColor of fld "handlers" of group "Left Bar" of stack "revNewScriptEditor 1" of stack "revNewScriptEditor" to the cToolSelectorColor of stack "revPreferences"
+   set the hiliteColor of fld "handlers" of group "Left Bar" of stack "revNewScriptEditor 1" of stack "revNewScriptEditor" to seHandlerListHilite()
    -- specifically the popup menu of the script editor, and the apply button
    if there is a stack "revNewScriptEditor 1" then
       if the platform contains "mac" then

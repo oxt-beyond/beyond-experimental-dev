@@ -751,10 +751,21 @@ end inspectorSectionChanged
 -- that is being typed is set first, as when another section is chosen. While
 -- a popup of an editor is open (a gradient's, say) all stays as it is: to
 -- make the editors again would close it.
+-- OXT-Beyond Experimental: and the same when another colour was chosen for
+-- the IDE: the alignment and style buttons, the trees and the icons of a
+-- navigation bar are drawn in it
 on ideSystemAppearanceChanged
+   inspectorMakeAgain
+end ideSystemAppearanceChanged
+
+on ideLookColorChanged
+   inspectorMakeAgain
+end ideLookColorChanged
+
+private command inspectorMakeAgain
    local tScroll
    if return & "revPropertyPopup " is in return & the openStacks then
-      exit ideSystemAppearanceChanged
+      exit inspectorMakeAgain
    end if
    lock screen
    updateFocusedEditor
@@ -768,7 +779,7 @@ on ideSystemAppearanceChanged
       set the vScroll of group "inspector" of me to tScroll
    end if
    unlock screen
-end ideSystemAppearanceChanged
+end inspectorMakeAgain
 
 on updateFocusedEditor
    if oxtIDEStackOfObject(the focusedObject) is the long name of me then

@@ -235,9 +235,9 @@ private command xtcwBuild
    set the minHeight of me to kMinHeight
    set the rect of me to 0, 0, kWidth, kHeight
    set the backgroundColor of me to lkColor("bg")
-   set the linkColor of me to lkAccentInk(lkColor("teal"))
-   set the linkHiliteColor of me to lkAccentText(lkColor("teal"), 0.3)
-   set the linkVisitedColor of me to lkAccentInk(lkColor("teal"))
+   set the linkColor of me to lkAccentInk(xtcwAccent())
+   set the linkHiliteColor of me to lkAccentText(xtcwAccent(), 0.3)
+   set the linkVisitedColor of me to lkAccentInk(xtcwAccent())
    put kComposeMin into sComposeHeight
    xtcwBuildSide
    xtcwBuildHeader
@@ -253,15 +253,21 @@ private command xtcwBuild
    end if
 end xtcwBuild
 
+-- OXT-Beyond Experimental: the chat's own colour, a teal, or the one
+-- chosen for the IDE (lkAccentFor), as its gradients are (lkAccentRamp)
+private function xtcwAccent
+   return lkAccentFor(lkColor("teal"))
+end xtcwAccent
+
 private command xtcwBuildSide
    local tObj, tY, tLine, tIndex, tKey, tName
    get lkGroup("side", lkR(0, 0, kSide, kHeight), empty)
    put lkBox("sideBg", lkR(0, 0, kSide, kHeight), lkColor("side"), 0, "side") into tObj
-   lkGradient tObj, "15,23,42|17,32,56|14,48,72", "0,0", "0," & kHeight
+   lkGradient tObj, lkAccentRamp("15,23,42|17,32,56|14,48,72", "side"), "0,0", "0," & kHeight
    -- The mark
-   put lkBox("sideMark", "20,22,56,58", lkColor("teal"), 22, "side") into tObj
-   lkGradient tObj, "13,148,136|2,132,199", "20,22", "56,58"
-   lkGlow tObj, "45,212,191", 16, 110
+   put lkBox("sideMark", "20,22,56,58", xtcwAccent(), 22, "side") into tObj
+   lkGradient tObj, lkAccentRamp("13,148,136|2,132,199", "tile"), "20,22", "56,58"
+   lkGlow tObj, lkAccentFor("45,212,191"), 16, 110
    get lkIcon("sideMarkIcon", "message-circle", "255,255,255", "28,30,48,50", "side")
    get lkLabel("sideTitle", lkR(66, 21, kSide - 8, 45), "xTalk Chat", 19, "255,255,255", "side")
    get lkLabel("sideSub", lkR(66, 45, kSide - 8, 61), "Talk with xTalk developers", 11, lkColor("sideMuted"), "side")
@@ -269,7 +275,7 @@ private command xtcwBuildSide
    -- The highlight under the conversation in front
    put lkBox("navHi", lkR(10, 108, kSide - 10, 140), lkColor("side2"), 16, "side") into tObj
    lkBorder tObj, lkColor("sideLine")
-   put lkBox("navBar", "10,115,14,133", lkColor("teal"), 4, "side") into tObj
+   put lkBox("navBar", "10,115,14,133", xtcwAccent(), 4, "side") into tObj
    hide graphic "navHi"
    hide graphic "navBar"
 
@@ -309,7 +315,7 @@ private command xtcwBuildSide
    get lkGroup("me", lkR(10, kHeight - 70, kSide - 10, kHeight - 12), "side")
    put lkBox("me_bg", lkR(10, kHeight - 70, kSide - 10, kHeight - 12), lkColor("side2"), 16, "me") into tObj
    lkBorder tObj, lkColor("sideLine")
-   put lkOval("me_avatar", lkR(22, kHeight - 59, 58, kHeight - 23), lkColor("teal"), "me") into tObj
+   put lkOval("me_avatar", lkR(22, kHeight - 59, 58, kHeight - 23), xtcwAccent(), "me") into tObj
    put lkLabel("me_initials", lkR(22, kHeight - 51, 58, kHeight - 31), empty, 14, "255,255,255", "me", "center") into tObj
    set the textStyle of tObj to "bold"
    put lkLabel("me_name", lkR(68, kHeight - 60, kSide - 92, kHeight - 42), empty, 14, "255,255,255", "me") into tObj
@@ -367,7 +373,7 @@ end xtcwCaption
 private command xtcwBadge pName
    local tObj, tTop
    put the top of group pName + 8 into tTop
-   put lkBox(pName & "_badgeBg", lkR(kSide - 52, tTop, kSide - 22, tTop + 18), lkColor("teal"), 9, pName) into tObj
+   put lkBox(pName & "_badgeBg", lkR(kSide - 52, tTop, kSide - 22, tTop + 18), xtcwAccent(), 9, pName) into tObj
    put lkLabel(pName & "_badge", lkR(kSide - 52, tTop + 1, kSide - 22, tTop + 17), empty, 10, "255,255,255", pName, "center") into tObj
    set the textStyle of tObj to "bold"
    hide graphic (pName & "_badgeBg")
@@ -385,12 +391,12 @@ end xtcwRoomName
 private command xtcwBuildHeader
    local tObj
    get lkGroup("hdr", lkR(kSide, 0, kWidth, kHeaderHeight), empty)
-   put lkIcon("hdrIcon", "hash", lkAccentInk(lkColor("teal")), lkR(kSide + 40, 22, kSide + 64, 46), "hdr") into tObj
+   put lkIcon("hdrIcon", "hash", lkAccentInk(xtcwAccent()), lkR(kSide + 40, 22, kSide + 64, 46), "hdr") into tObj
    put lkLabel("hdrTitle", lkR(kSide + 74, 16, kWidth - 260, 52), empty, 26, lkColor("ink"), "hdr") into tObj
    set the dontWrap of tObj to true
    put lkLabel("hdrTag", lkR(kSide + 40, 54, kWidth - 260, 72), empty, 13, lkColor("soft"), "hdr") into tObj
    set the dontWrap of tObj to true
-   put lkBox("hdrLine", lkR(kSide + 40, 78, kSide + 96, 81), lkColor("teal"), 3, "hdr") into tObj
+   put lkBox("hdrLine", lkR(kSide + 40, 78, kSide + 96, 81), xtcwAccent(), 3, "hdr") into tObj
    -- A private conversation says it is private
    get lkGroup("hdrLock", lkR(kWidth - 260, 26, kWidth - 40, 52), "hdr")
    put lkBox("hdrLock_bg", lkR(kWidth - 260, 26, kWidth - 40, 52), lkTint(lkColor("emerald"), 0.12), 13, "hdrLock") into tObj
@@ -425,12 +431,12 @@ private command xtcwBuildPeople
    put lkBox("ppl_bg", lkR(kWidth - kPeopleWidth - 16, kHeaderHeight + 4, kWidth - 16, kHeight - 16), lkColor("panel"), 18, "ppl") into tObj
    lkBorder tObj, lkColor("line")
    lkShadow tObj, 18, 4, 18
-   get lkIcon("ppl_icon", "users", lkAccentInk(lkColor("teal")), lkR(0, 0, 18, 18), "ppl")
+   get lkIcon("ppl_icon", "users", lkAccentInk(xtcwAccent()), lkR(0, 0, 18, 18), "ppl")
    put lkLabel("ppl_title", lkR(0, 0, 160, 20), "Online now", 15, lkColor("ink"), "ppl") into tObj
    set the textStyle of tObj to "bold"
    set the dontWrap of tObj to true
-   put lkBox("ppl_countBg", lkR(0, 0, 30, 20), lkTint(lkColor("teal"), 0.14), 10, "ppl") into tObj
-   put lkLabel("ppl_count", lkR(0, 0, 30, 18), "0", 11, lkAccentText(lkColor("teal"), 0.3), "ppl", "center") into tObj
+   put lkBox("ppl_countBg", lkR(0, 0, 30, 20), lkTint(xtcwAccent(), 0.14), 10, "ppl") into tObj
+   put lkLabel("ppl_count", lkR(0, 0, 30, 18), "0", 11, lkAccentText(xtcwAccent(), 0.3), "ppl", "center") into tObj
    set the textStyle of tObj to "bold"
    put lkLabel("ppl_list", lkR(0, 0, 200, 300), empty, 13, lkColor("ink"), "ppl") into tObj
    set the dontWrap of tObj to true
@@ -451,14 +457,14 @@ private command xtcwBuildComposer
    put lkInput("compose", lkR(0, 0, 100, 20), empty, 14, "cmp") into tObj
    set the dontWrap of tObj to false
    set the vScrollbar of tObj to false
-   set the hiliteColor of tObj to lkTint(lkColor("teal"), 0.25)
+   set the hiliteColor of tObj to lkTint(xtcwAccent(), 0.25)
    -- A long message scrolls under the kit's slim thumb, as the messages do
    if lkDark() then
       lkScroller "cmpThumb", the long id of tObj, "148,163,184", 50, "cmp"
    else
       lkScroller "cmpThumb", the long id of tObj, "100,116,139", 50, "cmp"
    end if
-   get lkButton("cmp_send", 0, 0, 34, "Send", "send", "primary", lkColor("teal"), "cmp", "send", 92)
+   get lkButton("cmp_send", 0, 0, 34, "Send", "send", "primary", xtcwAccent(), "cmp", "send", 92)
    -- Under the box, the marks a message can carry, a button each
    repeat for each line tLine in xtcwFormats()
       set the itemDelimiter to tab
@@ -930,7 +936,7 @@ private command xtcwSyncNav
       end if
       if sNavKey[tName] is sView then
          lkSetLook tName, "ink0", "255,255,255"
-         lkIconInk the long id of image (tName & "_icon"), xtcwNavIcon(tName), lkMix(lkColor("teal"), "255,255,255", 0.35)
+         lkIconInk the long id of image (tName & "_icon"), xtcwNavIcon(tName), lkMix(xtcwAccent(), "255,255,255", 0.35)
          put the top of group tName into sNavTarget
          put true into tFound
       else
@@ -945,7 +951,7 @@ private command xtcwSyncNav
          set the top of graphic "navBar" to sNavY + 7
          show graphic "navHi"
          show graphic "navBar"
-         lkGlow the long id of graphic "navBar", lkColor("teal"), 10, 160
+         lkGlow the long id of graphic "navBar", xtcwAccent(), 10, 160
       end if
    else
       hide graphic "navHi"
@@ -1101,7 +1107,7 @@ command xtcwShow pKey
             end if
          end repeat
          set the itemDelimiter to comma
-         lkIconInk the long id of image "hdrIcon", "hash", lkAccentInk(lkColor("teal"))
+         lkIconInk the long id of image "hdrIcon", "hash", lkAccentInk(xtcwAccent())
          hide group "hdrLock"
          put "Message the" && tTitle && "room" into field "cmp_hint"
       else
@@ -1113,7 +1119,7 @@ command xtcwShow pKey
             put "Not online now: they will see your message when they come." into tTag
          end if
          put space & "Only the two of you can read this conversation." after tTag
-         lkIconInk the long id of image "hdrIcon", "user", lkAccentInk(lkColor("teal"))
+         lkIconInk the long id of image "hdrIcon", "user", lkAccentInk(xtcwAccent())
          show group "hdrLock"
          put "Message" && tTitle && "privately" into field "cmp_hint"
          xtcwSyncPrivate
@@ -1315,7 +1321,7 @@ private function xtcwBodyHtml pMsg, pLineBefore
          put char 2 to -1 of tTrim into tText
          put word 1 to -1 of tText into tText
          put " rightindent=" & quote & "40" & quote & " padding=" & quote & "2" & quote & " bgcolor=" & quote & lkHex(lkColor("panel")) & quote into tAttrs
-         put "<p" & tAttrs & "><font bgcolor=" & quote & lkHex(lkColor("teal")) & quote & "> </font>   <font color=" & quote & lkHex(lkColor("soft")) & quote & ">" & xtcwInlineHtml(tText) & "</font></p>" after tOut
+         put "<p" & tAttrs & "><font bgcolor=" & quote & lkHex(xtcwAccent()) & quote & "> </font>   <font color=" & quote & lkHex(lkColor("soft")) & quote & ">" & xtcwInlineHtml(tText) & "</font></p>" after tOut
          next repeat
       else if (char 1 to 2 of tTrim is among the items of "- ,* ,+ ") and the number of chars of tTrim > 2 then
          -- A bullet
@@ -1548,7 +1554,7 @@ private function xtcwInlineHtml pLine
          if tMine > 0 then
             put "<font color=" & quote & lkHex(lkAccentInk(lkColor("amber"))) & quote & " bgcolor=" & quote & lkHex(lkTint(lkColor("amber"), 0.16)) & quote & "><b>" & lkEscape(char tPos to tEnd of pLine) & "</b></font>" after tOut
          else
-            put "<font color=" & quote & lkHex(lkAccentInk(lkColor("teal"))) & quote & "><b>" & lkEscape(char tPos to tEnd of pLine) & "</b></font>" after tOut
+            put "<font color=" & quote & lkHex(lkAccentInk(xtcwAccent())) & quote & "><b>" & lkEscape(char tPos to tEnd of pLine) & "</b></font>" after tOut
          end if
          put tEnd + 1 into tPos
          next repeat
@@ -1641,8 +1647,8 @@ private command xtcwRenderWelcome
    put 36 into tY
    get lkGroup("welcome", lkR(kSide, 0, tW, the height of me), empty)
    -- The hero
-   put lkBox("w_hero", lkR(tX, tY, tX + tCol, tY + 210), lkColor("teal"), 22, "welcome") into tObj
-   lkGradient tObj, "13,148,136|2,132,199|79,70,229", tX & "," & tY, (tX + tCol) & "," & (tY + 210)
+   put lkBox("w_hero", lkR(tX, tY, tX + tCol, tY + 210), xtcwAccent(), 22, "welcome") into tObj
+   lkGradient tObj, lkAccentRamp("13,148,136|2,132,199|79,70,229", "banner"), tX & "," & tY, (tX + tCol) & "," & (tY + 210)
    lkShadow tObj, 24, 8, 30
    -- (three soft lights, each as large as the banner, so that none of them
    -- shows outside it; they get their places with the banner's height)
@@ -1700,8 +1706,8 @@ private command xtcwRenderWelcome
       put tX + (tIndex - 1) * (tCardW + 14) into tCol
       put lkBox("w_card" & tIndex, lkR(tCol, tTop, tCol + tCardW, tBottom), lkColor("panel"), 16, "welcome") into tObj
       lkBorder tObj, lkColor("line")
-      put lkBox("w_cardIconBg" & tIndex, lkR(tCol + 18, tTop + 18, tCol + 50, tTop + 50), lkTint(lkColor("teal"), 0.12), 10, "welcome") into tObj
-      get lkIcon("w_cardIcon" & tIndex, tIcon, lkAccentInk(lkColor("teal")), lkR(tCol + 26, tTop + 26, tCol + 42, tTop + 42), "welcome")
+      put lkBox("w_cardIconBg" & tIndex, lkR(tCol + 18, tTop + 18, tCol + 50, tTop + 50), lkTint(xtcwAccent(), 0.12), 10, "welcome") into tObj
+      get lkIcon("w_cardIcon" & tIndex, tIcon, lkAccentInk(xtcwAccent()), lkR(tCol + 26, tTop + 26, tCol + 42, tTop + 42), "welcome")
       put lkLabel("w_cardTitle" & tIndex, lkR(tCol + 18, tTop + 62, tCol + tCardW - 16, tTop + 82), tTitle, 14, lkColor("ink"), "welcome") into tObj
       set the textStyle of tObj to "bold"
       xtcwFit tObj
@@ -1727,7 +1733,7 @@ private command xtcwRenderWelcome
       put xtcwSuggestedName() into tName
    end if
    put lkInput("w_name", lkR(tX + 14, tY + 11, tX + 330, tY + 31), tName, 14, "welcome") into tObj
-   get lkButton("w_go", tX + 356, tY + 1, 38, "Go online", "power", "primary", lkColor("teal"), "welcome", "go online", 140, "welcome")
+   get lkButton("w_go", tX + 356, tY + 1, 38, "Go online", "power", "primary", xtcwAccent(), "welcome", "go online", 140, "welcome")
    add 54 to tY
    create button "w_client" in group "welcome"
    set the style of button "w_client" to "checkbox"
@@ -2093,8 +2099,20 @@ private command xtcwWhoMenu pPk
    end if
    set the text of button "whoMenu" to tMenu
    set the cWho of button "whoMenu" to pPk
+   xtcwLookMenu the long id of button "whoMenu"
    popup button "whoMenu"
 end xtcwWhoMenu
+
+-- OXT-Beyond Experimental: the line chosen in a menu is lit in the colour
+-- chosen for the IDE, when one is (oxtIDEColors)
+private command xtcwLookMenu pMenu
+   local tError
+   try
+      oxtIDELookMenu pMenu
+   catch tError
+      -- (an IDE with no such choice: the system's colour)
+   end try
+end xtcwLookMenu
 
 -- A name in a menu: no character that a menu reads as markup
 private function xtcwMenuSafe pName
@@ -2174,6 +2192,7 @@ private command xtcwGearMenu
       put "Forget who you are on this computer..." after tMenu
    end if
    set the text of button "gearMenu" to tMenu
+   xtcwLookMenu the long id of button "gearMenu"
    popup button "gearMenu"
 end xtcwGearMenu
 
