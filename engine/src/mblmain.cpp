@@ -63,12 +63,12 @@ static uint2 nvars;
 static void create_var(OXTStringRef p_var)
 {
 	OXTAutoStringRef t_vname;
-	/* UNCHECKED */ OXTStringFormat(&t_vname, "$%d", nvars++);
+	OXTMust(OXTStringFormat(&t_vname, "$%d", nvars++));
 	
 	OXTVariable *tvar;
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTNameCreate(*t_vname, &t_name);
-	/* UNCHECKED */ OXTVariable::ensureglobal(*t_name, tvar);
+	OXTMust(OXTNameCreate(*t_vname, &t_name));
+	OXTMust(OXTVariable::ensureglobal(*t_name, tvar));
 	tvar->setvalueref(p_var);
 	
 	OXTStartupAddStack(p_var);
@@ -77,7 +77,7 @@ static void create_var(OXTStringRef p_var)
 static void create_var(uint4 p_v)
 {
 	OXTVariable *tvar;
-	/* UNCHECKED */ OXTVariable::ensureglobal(OXTNAME("$#"), tvar);
+	OXTMust(OXTVariable::ensureglobal(OXTNAME("$#"), tvar));
 	tvar->setnvalue(p_v);
 }
 

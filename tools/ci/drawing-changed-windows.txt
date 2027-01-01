@@ -131,3 +131,14 @@ drawn/printed-ideal/shape-rectangle-* what is filled lies where it does on the s
 printed-ideal/shape-roundrect-*     what is filled lies where it does on the screen, up to the middle of its line
 drawn/printed/shape-roundrect-*     what is filled lies where it does on the screen, up to the middle of its line
 drawn/printed-ideal/shape-roundrect-* what is filled lies where it does on the screen, up to the middle of its line
+
+# engine/src/customprinter-context.cpp (OXTCustomPrinterShape) and customprinter-text.cpp;
+# tests/lcs/core/printing/shapes-in-a-pdf.livecodescript, and engine/test/test_printed_drawing.cpp,
+# which compares them with the screen. The line around a field or a shape was up to half a dot from
+# its place, and a dot too small for it, so that a field had none at its right and its bottom
+lines/text-*        the line around a field lies where the screen has it
+lines/blend-*       the line around a shape lies where the screen has it
+shape-oval-*        a shape and the line around it lie where the screen has them
+shape-rectangle-*   a shape and the line around it lie where the screen has them
+shape-roundrect-*   a shape and the line around it lie where the screen has them
+field-bidi          the colour behind words is printed, and the line around them lies where the screen has it

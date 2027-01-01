@@ -104,8 +104,11 @@ __OXTSystemStringFinalize(void)
 }
 
 #define ALLOC_PAD 64
-static bool do_iconv(iconv_t fd, const char *in, size_t in_len, char * &out, size_t &out_len)
+// Returns false where there is no memory, and where the bytes are no text in the encoding
+static bool do_iconv(iconv_t fd, const char *in, size_t in_len, char * &out, size_t &out_len, bool& r_is_text)
 {
+	r_is_text = true;
+
 	// Begin conversion. As a start, assume both encodings take the same
 	// space. This is probably wrong but the array is grown as needed.
 	size_t t_status = 0;
@@ -116,8 +119,7 @@ static bool do_iconv(iconv_t fd, const char *in, size_t in_len, char * &out, siz
     /* Reset the iconv file descriptor */
     iconv(fd, nullptr, nullptr, nullptr, nullptr);
 
-    t_out = (char*)malloc(in_len);
-    if (t_out == nil)
+    if (!OXTMemoryAllocate(in_len, t_out))
         return false;
 
     t_alloc_remain = in_len;
@@ -138,14 +140,11 @@ static bool do_iconv(iconv_t fd, const char *in, size_t in_len, char * &out, siz
 				uindex_t t_offset;
                 t_offset = t_out_cursor - t_out;
 
-                char *t_new_out = (char*)realloc(t_out, t_offset + t_alloc_remain + ALLOC_PAD);
-                if (t_new_out == nil)
+                if (!OXTMemoryReallocate(t_out, t_offset + t_alloc_remain + ALLOC_PAD, t_out))
                 {
-                    free(t_out);
+                    OXTMemoryDeallocate(t_out);
                     return false;
                 }
-
-                t_out = t_new_out;
 				
 				// Adjust the pointers because the output buffer may have moved
                 t_out_cursor = t_out + t_offset;
@@ -161,7 +160,8 @@ static bool do_iconv(iconv_t fd, const char *in, size_t in_len, char * &out, siz
 				//	EINVAL	-	incomplete multibyte character at end of input
 				//	EBADF	-	invalid conversion file descriptor
 				// None of these are recoverable so abort
-                free(t_out);
+                OXTMemoryDeallocate(t_out);
+				r_is_text = false;
 				return false;
 			}
 		}
@@ -178,9 +178,11 @@ static bool do_iconv(iconv_t fd, const char *in, size_t in_len, char * &out, siz
 	return true;
 }
 
-OXT_DLLEXPORT_DEF
-bool OXTStringCreateWithSysString(const char *p_system_string, OXTStringRef &r_string)
+// Returns false where there is no memory, and where the bytes are no text in the system's encoding
+static bool create_with_sys_string(const char *p_system_string, OXTStringRef &r_string, bool& r_is_text)
 {
+    r_is_text = true;
+
     // Is the string empty?
     if (p_system_string == nil || *p_system_string == 0)
     {
@@ -201,7 +203,7 @@ bool OXTStringCreateWithSysString(const char *p_system_string, OXTStringRef &r_s
 	size_t t_utf16_byte_len;
 	bool t_success;
     t_success = do_iconv(s_iconv_unicode_from_sys_fd, p_system_string, t_len,
-                         t_utf16_bytes, t_utf16_byte_len);
+                         t_utf16_bytes, t_utf16_byte_len, r_is_text);
 	
 	if (!t_success)
 		return false;
@@ -219,10 +221,20 @@ bool OXTStringCreateWithSysString(const char *p_system_string, OXTStringRef &r_s
 }
 
 OXT_DLLEXPORT_DEF
+bool OXTStringCreateWithSysString(const char *p_system_string, OXTStringRef &r_string)
+{
+    bool t_is_text;
+    return create_with_sys_string(p_system_string, r_string, t_is_text);
+}
+
+OXT_DLLEXPORT_DEF
 bool OXTStringCreateWithSysStringLossy(const char *p_system_string, OXTStringRef &r_string)
 {
-    if (OXTStringCreateWithSysString(p_system_string, r_string))
+    bool t_is_text;
+    if (create_with_sys_string(p_system_string, r_string, t_is_text))
         return true;
+    if (t_is_text)
+        return false;
 
     OXTAutoStringRef t_string;
     if (!OXTStringCreateMutable(0, &t_string))
@@ -242,8 +254,8 @@ bool OXTStringCreateWithSysStringLossy(const char *p_system_string, OXTStringRef
             t_bytes[t_length] = '\0';
 
             OXTAutoStringRef t_char;
-            t_found = OXTStringCreateWithSysString(t_bytes, &t_char);
-            if (t_found && !OXTStringAppend(*t_string, *t_char))
+            t_found = create_with_sys_string(t_bytes, &t_char, t_is_text);
+            if (t_found ? !OXTStringAppend(*t_string, *t_char) : t_is_text)
                 return false;
         }
 
@@ -297,19 +309,18 @@ bool OXTStringConvertToSysString(OXTStringRef p_string, char *& r_system_string,
 	bool t_success;
 	char *t_sys_string;
 	size_t t_sys_len;
-	t_success = do_iconv(t_fd, t_mc_string, t_mc_len, t_sys_string, t_sys_len);
+	bool t_is_text;
+	t_success = do_iconv(t_fd, t_mc_string, t_mc_len, t_sys_string, t_sys_len, t_is_text);
 	
 	if (!t_success)
 		return false;
 	
     // iconv doesn't append a null character
-    char *t_term = (char*)realloc(t_sys_string, t_sys_len + 1);
-    if (t_term == nil)
+    if (!OXTMemoryReallocate(t_sys_string, t_sys_len + 1, t_sys_string))
     {
-        free(t_sys_string);
+        OXTMemoryDeallocate(t_sys_string);
         return false;
     }
-    t_sys_string = t_term;
     t_sys_string[t_sys_len] = '\0';
 
 	r_system_string = t_sys_string;

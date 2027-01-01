@@ -60,7 +60,7 @@ typedef enum
 
 static OXTAndroidContactStatus s_contact_status = kOXTAndroidContactWaiting; 
 static int32_t s_contact_selected = 0;
-static OXTString s_contacts_selected = "";
+static OXTStringRef s_contacts_selected = nil;
 
 extern bool OXTAndroidCheckRuntimePermission(OXTStringRef p_permission);
 bool OXTSystemPickContact(int32_t& r_result)
@@ -256,7 +256,8 @@ bool OXTSystemFindContact(OXTStringRef p_contact_name, OXTStringRef& r_result)
         return false;
     
     OXTAndroidEngineRemoteCall("findContact", "vx", nil, p_contact_name);
-    return OXTStringCreateWithCString(s_contacts_selected . getstring(), r_result);
+    r_result = OXTValueRetain(s_contacts_selected != nil ? s_contacts_selected : kOXTEmptyString);
+    return true;
 }
 
 // Get data from Java and assign the values to class values that are then returned to the 
@@ -315,7 +316,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doShowContactCanceled(JNIE
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doFindContact(JNIEnv *env, jobject object, jstring p_contacts_found)
 {
-    char *t_temp_string;
-    OXTJavaStringToNative(OXTJavaGetThreadEnv(), p_contacts_found, t_temp_string);
-    s_contacts_selected = t_temp_string;
+    // (The ids of the contacts. Without the memory for them none is found)
+    OXTAutoStringRef t_found;
+    if (!OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), p_contacts_found, &t_found))
+        t_found = kOXTEmptyString;
+    OXTValueAssign(s_contacts_selected, *t_found);
 }

@@ -35,15 +35,15 @@ typedef bool (*PathFunction)(OXTStringRef, OXTStringRef&);
 static std::string Text(OXTStringRef p_string)
 {
 	OXTAutoStringRefAsUTF8String t_text;
-	/* UNCHECKED */ t_text.Lock(p_string);
+	OXTMust(t_text.Lock(p_string));
 	return *t_text;
 }
 
 static OXTStringRef Path(const std::string& p_path)
 {
 	OXTStringRef t_path = nil;
-	/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)p_path.data(), (uindex_t)p_path.size(),
-			kOXTStringEncodingUTF8, false, t_path);
+	OXTMust(OXTStringCreateWithBytes((const byte_t *)p_path.data(), (uindex_t)p_path.size(),
+			kOXTStringEncodingUTF8, false, t_path));
 	return t_path;
 }
 

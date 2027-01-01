@@ -26,9 +26,10 @@ set it, and the display (GTK_IM_MODULE=xim), which is older. The keys of the two
 handler that is not done when the next key comes, as those of many stacks have.
 
 Up to 0.2.10 letters changed places then: what the input method gave while a handler ran was in
-front of what the handler was for, so "한글" became "ㄱ한ㄹㅡ". Over the display nothing could be typed
-in a window that had been made anew, nor with an input method that was started after the app, and the
-engine stood still for good now and then.
+front of what the handler was for, so "한글" became "ㄱ한ㄹㅡ". Plain letters too are given back by it,
+and a click in another field that came right after them was there before them, so they went into that
+one. Over the display nothing could be typed in a window that had been made anew, nor with an input
+method that was started after the app, and the engine stood still for good now and then.
 
 Needs Xvfb, openbox, xdotool, dbus-daemon, and ibus with its part for the engine's GTK (ibus-gtk or
 ibus-gtk3), ibus-hangul, ibus-m17n and m17n-db. Exit status 0 when every check passed, 1 otherwise.
@@ -57,8 +58,8 @@ DELAY, LONGER = 50, 20
 # How often something is typed before what comes of it counts: a busy computer can be late once
 TRIES = 3
 
-# The fields, from the window's corner: where they are clicked
-FIELDS = {'field one': (100, 50), 'field two': (100, 250)}
+# Where the fields are clicked, from the window's corner
+CLICKS = {'field one': (100, 50), 'field two': (100, 250), 'start of field one': (13, 28)}
 HANDLER = ('on keyDown', 'local tEnd', 'put the milliseconds + %d into tEnd' % (DELAY + LONGER),
            'repeat until the milliseconds > tEnd', 'end repeat', 'pass keyDown', 'end keyDown')
 START = ('set the rect of field "Words" to 10,10,390,200\n'
@@ -85,18 +86,21 @@ DOES = {
 # else happens between two letters. (The Korean one begins with Latin letters.)
 CASES = (
     ('letters with none', PLAIN, 'abc DEF', 'abc DEF|'),
+    ('letters with none, and another field is clicked', PLAIN, 'abcdef<field two>ghi', 'abcdef|ghi'),
     ('letters with none, and Tab goes to a button', PLAIN, 'abc<Tab><Tab>def', 'abc|def'),
     ('a Korean word', KOREAN, '<Hangul>gksrmf ', '한글 |'),
     ('a Korean word with Return in it', KOREAN, '<Hangul>gks<Return>rmf ', '한\n글 |'),
     ('a Korean word of which a part is deleted', KOREAN, '<Hangul>gksrm<BackSpace>f ', '한ㄱㄹ |'),
     ('a Korean word, and the cursor is moved', KOREAN, '<Hangul>gks<Left>rmf ', '글 한|'),
     ('a Korean word, and another field is clicked', KOREAN, '<Hangul>gks<field two>rmf ', '한|글 '),
+    ('a Korean word, and the text before it is clicked', KOREAN, '<Hangul>gksrm<start of field one>f ', 'ㄹ 한그|'),
     ('a Korean word, and Tab goes to another field', KOREAN, '<Hangul>gks<Tab>rmf ', '한|글 '),
     ('a Korean word in a window that is made anew', KOREAN, '<made anew><Hangul>gksrmf ', '한글 |'),
     ('a Korean word in one that was closed', KOREAN, '<closed and opened><Hangul>gksrmf ', '한글 |'),
     ('a Hindi word', HINDI, 'namaste ', 'नमस्ते |'),
     ('a Hindi word with Return in it', HINDI, 'nam<Return>aste ', 'नम\nअस्ते |'),
     ('a Hindi word of which a part is deleted', HINDI, 'nam<BackSpace>aste ', 'नअस्ते |'),
+    ('a Hindi word, and another field is clicked', HINDI, 'nam<field two>aste ', 'नम्|अस्ते '),
     ('Ethiopic words', ETHIOPIC, 'selam ' * 4, 'ሰላም ' * 4 + '|'),
 )
 
@@ -200,13 +204,13 @@ class InputMethodTest(Test):
         window = self.window()
         self.has_keyboard(window)
         self.do(CLEAR)
-        for field in ('field two', 'field one'):
-            self.click(window, field)
+        for place in ('field two', 'field one'):
+            self.click(window, place)
         self.use(name)
         for is_named, part in parts(keys):
             if not is_named:
                 self.xdotool('type', '--delay', DELAY, part)
-            elif part in FIELDS:
+            elif part in CLICKS:
                 self.click(window, part)
             elif part in DOES:
                 self.do(DOES[part])
@@ -215,8 +219,8 @@ class InputMethodTest(Test):
             else:
                 self.xdotool('key', '--delay', DELAY, part)
 
-    def click(self, window, field):
-        self.xdotool('mousemove', '--window', window, *FIELDS[field], 'click', 1)
+    def click(self, window, place):
+        self.xdotool('mousemove', '--window', window, *CLICKS[place], 'click', 1)
 
     def becomes(self, wanted, seconds=6):
         """What is in the fields: that, and it stays, or what it is at the end"""

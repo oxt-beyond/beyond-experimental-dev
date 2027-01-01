@@ -79,7 +79,7 @@ static void set_handle(OXTFontStruct& x_font, OXTSysFontHandle p_handle)
 void OXTMacFonts::make(OXTNameRef p_name, uint2 p_size, uint2 p_style, bool p_printer, OXTFontStruct& r_font)
 {
 	OXTAutoStringRef t_name;
-	/* UNCHECKED */ OXTFontNameWithoutEncoding(p_name, &t_name);
+	OXTMust(OXTFontNameWithoutEncoding(p_name, &t_name));
 	
 	// MM-2014-06-02: [[ CoreText ]] Updated to use core text fonts.
 	set_handle(r_font, (OXTSysFontHandle)coretext_font_create_with_name_size_and_style(*t_name, p_size, (p_style & FA_WEIGHT) > 0x05, (p_style & FA_ITALIC) != 0));

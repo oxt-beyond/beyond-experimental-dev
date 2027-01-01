@@ -55,10 +55,10 @@ void OXTSystemSensorInitialize(void)
 
 void OXTSystemSensorFinalize(void)
 {
-    /* UNCHECKED */ OXTMemoryDelete(s_acceleration_reading);
-    /* UNCHECKED */ OXTMemoryDelete(s_location_reading);
-    /* UNCHECKED */ OXTMemoryDelete(s_heading_reading);
-    /* UNCHECKED */ OXTMemoryDelete(s_rotation_rate_reading);
+    OXTMemoryDelete(s_acceleration_reading);
+    OXTMemoryDelete(s_location_reading);
+    OXTMemoryDelete(s_heading_reading);
+    OXTMemoryDelete(s_rotation_rate_reading);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

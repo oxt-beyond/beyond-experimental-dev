@@ -54,7 +54,7 @@ class TheEngine(unittest.TestCase):
 
     def test_a_tall_button_takes_the_flexible_bezel(self):
         self.assertIn('[t_button setBezelStyle: p_info . dest . height > kOXTMacFlexiblePushHeight ? '
-                      'NSBezelStyleRegularSquare : NSRoundedBezelStyle];', self.function('OXTMacThemeCreateButton('))
+                      'NSBezelStyleRegularSquare : NSBezelStyleRounded];', self.function('OXTMacThemeCreateButton('))
 
     def test_in_its_own_rect(self):
         # (the push bezel's frame is 5 points wider on either side; the flexible one's is

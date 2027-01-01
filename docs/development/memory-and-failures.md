@@ -105,6 +105,10 @@ only for a large block. So `new (nothrow) T[n]` needs a look at the result where
 comes from a script, a file or the network. (Nothing says so where one is missing: these have
 no note.)
 
+`malloc` and `realloc` don't know of the reserve, and don't say why they failed. So the engine
+asks with `OXTMemoryAllocate`, `OXTMemoryReallocate` and their like, and a library that takes
+functions for its memory, as zlib does, gets those.
+
 ### What to write
 
 1. **In a function that can say so, say so.** That is the normal case: look at the result, and
@@ -147,6 +151,18 @@ no note.)
 6. **When something can fail for another reason, that is a case of its own.** A value from an
    extension may have no text, a file may be gone, a name may be wrong. A stack can bring that
    about, and somebody will. It gets its own answer, and a test.
+
+Where the system calls the engine, and where the engine calls the system, these come down to:
+
+- **A function that the system calls** (an input method, a window, Java) has nobody to tell.
+  What is small uses `OXTMust`. If what is large can't be had, no message is sent, or its
+  text is empty.
+- **A job that can't begin**, such as printing, gives back its own error, as for a printer
+  that is gone. Drawing that has begun leaves out the piece and goes on (4).
+- **A setting** makes the new value first, and lets go of the old one after that.
+- **What Java gives** may be nothing at all. That counts as an empty text.
+- **What the system gave, the system's function releases**, in an owner that knows it
+  (`OXTAutoCustomPointer<T, function>`).
 
 `/* UNCHECKED */` is for none of these. There were 1,857 in the engine when this was sorted, and
 CI fails if a pull request has more of them than the main branch.
@@ -218,6 +234,11 @@ copies of a picture that it scales down. So libgraphics asks for that memory fir
 `libfoundation/test/test_memory.cpp` and `engine/test/test_nomemory.cpp` run a process with a
 limit on its memory (`setrlimit`), use up what there is, and look at what comes next. They show
 how to do the same for other code.
+
+`libfoundation/test/test_without_memory.cpp` has a list of functions that make a value. It calls
+each of them once for every block that it asks for, without that block: first the large ones,
+then the small ones. It has to work all the same or to say that there was no memory, with
+nothing lost or changed. A new function goes into that list.
 
 In `tests/lcs`, the files whose names end in `-without-memory` and `old-external` start an engine
 with little memory (`ulimit -v`). Its stack takes what there is, tries one statement, and says
