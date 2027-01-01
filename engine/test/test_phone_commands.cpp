@@ -257,7 +257,7 @@ bool OXTSystemPickDateAndTime(OXTDateTime *p_current, OXTDateTime *p_min, OXTDat
 {
 	return pick("date and time", p_current, p_min, p_max, p_step, p_cancel, p_done, r_result, r_cancelled, p_rect);
 }
-static uindex_t s_picked[2] = { 2, 1 };
+// (Who asks gives the answer's memory back)
 bool OXTSystemPickOption(OXTPickList *p_lists, uindex_t p_count, uindex_t *& r_result, uindex_t& r_count, bool p_hilited, bool p_picker, bool p_cancel, bool p_done, bool& r_cancelled, OXTRectangle p_rect)
 {
 	ask("option");
@@ -269,8 +269,11 @@ bool OXTSystemPickOption(OXTPickList *p_lists, uindex_t p_count, uindex_t *& r_r
 		ask(t_list, p_lists[i].initial);
 	}
 	ask(p_hilited, p_picker, p_cancel, p_done, p_rect);
-	r_result = s_picked;
-	r_count = p_count;
+	static const uindex_t s_picked[2] = { 2, 1 };
+	OXTAutoArray<uindex_t> t_picked;
+	for (uindex_t i = 0; i < p_count; i++)
+		EXPECT_TRUE(t_picked.Push(s_picked[i]));
+	t_picked.Take(r_result, r_count);
 	r_cancelled = s_cancelled;
 	return s_can;
 }
@@ -313,13 +316,7 @@ void OXTSystemSendMailWithAttachments(OXTStringRef p_to, OXTStringRef p_cc, OXTS
 {
 	ask_text(r, "mail", p_type, p_to, p_cc, p_bcc, p_subject, p_body);
 	for (uindex_t i = 0; i < p_count; i++)
-	{
 		ask("with", p_attachments[i].data, p_attachments[i].file, p_attachments[i].type, p_attachments[i].name);
-		OXTValueRelease(p_attachments[i].data);
-		OXTValueRelease(p_attachments[i].file);
-		OXTValueRelease(p_attachments[i].type);
-		OXTValueRelease(p_attachments[i].name);
-	}
 }
 
 bool OXTArrayDataToCalendar(OXTArrayRef p_array, OXTCalendar& r)

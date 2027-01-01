@@ -268,9 +268,10 @@ TEST_F(socket_watcher, says_it_again_when_nobody_could_be_told)
 	s_not_told = -3;
 	Watch({{1, t_a[0], kRead}});
 	Write(t_a[1], "hello");
-	EXPECT_EQ(Found(), "1:read");
+	EXPECT_EQ(Taken(), "1:read");
 	EXPECT_EQ(s_not_told, 0);
 	EXPECT_EQ(Read(t_a[0]), "hello");
+	m_watcher.LookAgain();
 	EXPECT_EQ(Found(50), "nothing");
 
 	// (and it can be stopped meanwhile)
