@@ -1456,6 +1456,7 @@
 			'test/test_stackfile.cpp',
 			'test/test_templateobjects.cpp',
 			'test/test_time64.cpp',
+			'test/test_md5.cpp',
 			'test/test_errors.cpp',
 			'test/test_diagnostics.cpp',
 			'test/test_mac_modifier_keys.cpp',
