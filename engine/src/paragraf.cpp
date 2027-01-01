@@ -1311,13 +1311,18 @@ OXTBlock *OXTParagraph::GetBlockBeside(OXTBlock *p_block, bool p_to_right) const
     return (t_onwards ? t_segment->next() : t_segment->prev())->GetBlockAtEdge(!p_to_right);
 }
 
-// Takes the index over the next word in the direction of the block that it is in. A word can go on in the block
-// beside it, but not where the text goes the other way from there: what comes next in the text is seen elsewhere
-// then. x_block becomes the block that the index is in. Returns whether there was a word.
-bool OXTParagraph::MoveOverWord(bool p_to_right, OXTBlock*& x_block, findex_t& x_index)
+// Takes the index over the next char or word in the direction of the block that it is in. That can go on in the
+// block beside it (a letter and its accent can have two styles), but not where the text goes the other way from
+// there: what comes next in the text is seen elsewhere then. x_block becomes the block that the index is in.
+// Returns whether there was a char or a word.
+bool OXTParagraph::MoveOver(bool p_to_right, bool p_by_words, OXTBlock*& x_block, findex_t& x_index)
 {
     bool t_forward = p_to_right != x_block->is_rtl();
-    findex_t t_to = t_forward ? EndOfNextWord(x_index) : StartOfPrevWord(x_index);
+    findex_t t_to;
+    if (p_by_words)
+        t_to = t_forward ? EndOfNextWord(x_index) : StartOfPrevWord(x_index);
+    else
+        t_to = t_forward ? NextChar(x_index) : PrevChar(x_index);
     while (t_forward ? t_to > x_block->GetEdge(true) : t_to < x_block->GetEdge(false))
     {
         OXTBlock *t_beside = GetBlockBeside(x_block, p_to_right);
@@ -1330,11 +1335,11 @@ bool OXTParagraph::MoveOverWord(bool p_to_right, OXTBlock*& x_block, findex_t& x
         x_block = t_beside;
     }
 
-    bool t_has_word = false;
-    for (findex_t i = OXTMin(x_index, t_to); !t_has_word && i < OXTMax(x_index, t_to); i = IncrementIndex(i))
-        t_has_word = !TextIsWordBreak(GetCodepointAtIndex(i));
+    bool t_was_one = !p_by_words;
+    for (findex_t i = OXTMin(x_index, t_to); !t_was_one && i < OXTMax(x_index, t_to); i = IncrementIndex(i))
+        t_was_one = !TextIsWordBreak(GetCodepointAtIndex(i));
     x_index = t_to;
-    return t_has_word;
+    return t_was_one;
 }
 
 // Puts the insertion point to this index of the block, or takes it on from there over a char or a word to the
@@ -1367,13 +1372,8 @@ bool OXTParagraph::MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there,
             p_block = t_beside;
             p_index = p_block->GetEdge(p_to_right == p_block->is_rtl());
         }
-        else if (p_by_words)
-            p_is_there = MoveOverWord(p_to_right, p_block, p_index) || p_is_there;
         else
-        {
-            p_index = t_forward ? NextChar(p_index) : PrevChar(p_index);
-            p_is_there = true;
-        }
+            p_is_there = MoveOver(p_to_right, p_by_words, p_block, p_index) || p_is_there;
     }
     return t_places > 1;
 }
@@ -1721,7 +1721,8 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 
 	findex_t t_index;
 	t_index = lptr->GetCursorIndex(OXTU_max(x, 0), False, moving_forward);
-	if (!keeps_focus || (IsSeenInOrder() && IsSeenAt(t_index, focusedindex, fixedheight)))
+	// (A char without a width is gone over at once, but the key never goes back to where it came from)
+	if (!keeps_focus || ((t_index > focusedindex) == moving_forward && IsSeenInOrder() && IsSeenAt(t_index, focusedindex, fixedheight)))
 		focusedindex = t_index;
 	if (extend)
 	{

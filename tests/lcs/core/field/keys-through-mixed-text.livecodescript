@@ -26,8 +26,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- sentence are here too: they went to the ends of the paragraph.
 --
 -- In the texts below the capitals stand for letters of Hebrew, which go from right to
--- left, | for a tab, / for a line of its own (char 11) and ^ for a paragraph. Each place
--- is the number of chars before it. "ab ABC cd" is seen as ab CBA cd.
+-- left, | for a tab, / for a line of its own (char 11) and ^ for a paragraph. The * is a
+-- point under the letter before it and is one char with it. Each place is the number of
+-- chars before it. "ab ABC cd" is seen as ab CBA cd.
 --
 -- The keys are those of Emacs: a script can type them, but not the arrows, and they are
 -- the same moves of the engine. They are none on a Mac, which has such keys itself.
@@ -66,6 +67,7 @@ private function _Text pCase
          put tChar after tText
       end if
    end repeat
+   replace "*" with numToCodepoint(0x05B4) in tText
    replace "|" with tab in tText
    replace "/" with numToChar(11) in tText
    replace "^" with return in tText
@@ -186,6 +188,30 @@ on TestKeysThroughStyles
       TestAssertIs tCase & ", to the left", _Press("b"), word 1 to -1 of tBack
    end repeat
 end TestKeysThroughStyles
+
+-- A letter and the point under it are one char, also when one of them has a style of its
+-- own: they are two pieces then, with no place between them
+on TestKeysThroughAPointWithAStyle
+   local i
+   repeat with i = 4 to 5
+      _SetText "ab A*BC cd", "auto", "visual"
+      set the textStyle of codepoint i of field "Text" to "bold"
+      TestAssertIs "codepoint" && i && "is bold, to the right", _Press("f"), "1 2 3 5 4 3 7 8 9"
+      TestAssertIs "codepoint" && i && "is bold, to the left", _Press("b"), "8 7 6 4 5 6 2 1 0"
+   end repeat
+end TestKeysThroughAPointWithAStyle
+
+-- A space without a width is seen at one point with what stands before it. The key to the
+-- left stayed behind one at the end of the text
+on TestKeysFromBehindASpaceWithoutAWidth
+   local tMovement
+   repeat for each item tMovement in "visual,logical"
+      _SetText "ab", "auto", tMovement
+      set the text of field "Text" to "ab" & numToCodepoint(0x200B)
+      select after field "Text"
+      TestAssertIs tMovement & ", to the left", _Press("b"), "2 1 0"
+   end repeat
+end TestKeysFromBehindASpaceWithoutAWidth
 
 -- Where a paragraph ends the next one in the direction of the text comes
 on TestKeysFromParagraphToParagraph

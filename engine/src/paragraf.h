@@ -454,7 +454,7 @@ public:
     bool IsSeenInOrder() const;
     bool IsReadToRight() const;
     OXTBlock *GetBlockBeside(OXTBlock *p_block, bool p_to_right) const;
-    bool MoveOverWord(bool p_to_right, OXTBlock*& x_block, findex_t& x_index);
+    bool MoveOver(bool p_to_right, bool p_by_words, OXTBlock*& x_block, findex_t& x_index);
 
 	// Initialize the text buffer
 	// Called by:
