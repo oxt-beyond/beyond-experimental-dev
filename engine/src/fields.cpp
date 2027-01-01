@@ -517,7 +517,16 @@ bool OXTField::hasroomforcopyof(OXTParagraph *p_paragraphs)
 	return OXTOrTellScript(OXTMemoryHasRoomFor(t_text . SizeOfParagraphs() + t_text . SizeOfLines(this), t_text . LargestBlockOfLines()));
 }
 
-// The same for a copy of one of its texts, with the lines that it is shown in if p_is_shown
+bool OXTField::hasroomfortext(OXTStringRef p_text, bool p_is_shown)
+{
+	OXTFieldTextSize t_text;
+	t_text . AddText(p_text);
+	if (!p_is_shown)
+		return OXTMemoryHasRoomFor(t_text . SizeOfParagraphs());
+	return OXTMemoryHasRoomFor(t_text . SizeOfParagraphs() + t_text . SizeOfLines(this), t_text . LargestBlockOfLines());
+}
+
+// The size of a copy of one of its texts, with the lines that it is shown in if p_is_shown
 static size_t getsizeoftext(OXTField *p_field, OXTCdata *p_data, bool p_is_shown, size_t& x_largest)
 {
 	if (p_data->getdata() <= 1)
@@ -891,20 +900,8 @@ Exec_stat OXTField::settextindex(uint4 parid, findex_t si, findex_t ei, OXTStrin
 	else if (parid == 0)
         parid = getcard()->getid();
     
-	if (!OXTStringIsEmpty(p_text))
-	{
-		OXTFieldTextSize t_text;
-		t_text . AddText(p_text);
-		size_t t_size = t_text . SizeOfParagraphs();
-		size_t t_largest = 0;
-		if (isshown(parid))
-		{
-			t_size += t_text . SizeOfLines(this);
-			t_largest = t_text . LargestBlockOfLines();
-		}
-		if (!OXTMemoryHasRoomFor(t_size, t_largest))
-			return ES_ERROR;
-	}
+	if (!OXTStringIsEmpty(p_text) && !hasroomfortext(p_text, isshown(parid)))
+		return ES_ERROR;
 
 	state &= ~CS_CHANGED;
 	if (!undoing)

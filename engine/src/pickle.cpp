@@ -169,7 +169,7 @@ static IO_stat pickle_object_to_stream(IO_handle p_stream, uint32_t p_version, O
 		OXTLogicalFontTableBuild(p_object, p_part, p_version);
         
 		// Write out the font table to the stream.
-		OXTLogicalFontTableSave(p_stream, p_version);
+		t_stat = OXTLogicalFontTableSave(p_stream, p_version);
 	}
     
 	// Write the object

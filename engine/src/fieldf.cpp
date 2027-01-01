@@ -50,6 +50,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 #include "scrollmessages.h"
 #include "line.h"
+#include "nomemory.h"
 #include "graphics_util.h"
 
 #include "context.h"
@@ -1625,6 +1626,10 @@ void OXTField::typetext(OXTStringRef newtext)
 	OXTScrollMessagesWait t_wait;
 
 	if (OXTStringIsEmpty(newtext))
+		return;
+	
+	// (It is what somebody has selected in another program, and can be long)
+	if (!OXTOrTellScript(hasroomfortext(newtext, true)))
 		return;
     
 	// (A handler of the messages may delete the field)

@@ -44,7 +44,7 @@ on TestObjectsWithoutMemory
    end if
    delete file tLog
    set the itemDelimiter to comma
-   repeat for each word tStep in "opened fromData saved clonedStack clonedCard clonedField grouped substacks menu listed"
+   repeat for each word tStep in "opened fromData saved clonedStack clonedCard clonedField grouped substacks menu listed imported"
       filter lines of tText with (tStep & ":*") into tLine
       TestAssertIs tStep, word 1 to 3 of tLine, tStep & ": true true"
       -- (How much memory there is at once, and which of its steps comes to the end of it,

@@ -3,7 +3,7 @@ script "NoMemoryObjects"
 -- have little memory. Each step works on a stack with some thousand objects and a field of
 -- 20,000 lines, first when there is memory and then with more and more until there is enough:
 -- a line for each goes into the file that OXT_NO_MEMORY_LOG names.
-local sLog, sFill, sFilled, sGiven, sPiece, sFile, sCopy, sTold
+local sLog, sFill, sFilled, sGiven, sPiece, sFile, sCopy, sTold, sHyperCard
 
 on startUp
    local tStep
@@ -18,12 +18,15 @@ on startUp
    put "." after sPiece
    put the tempName into sFile
    put sFile & "2" into sCopy
+   put sFile & "3" into sHyperCard
    _makeStack
-   repeat for each word tStep in "opened fromData saved clonedStack clonedCard clonedField grouped substacks menu listed"
+   _makeHyperCardStack
+   repeat for each word tStep in "opened fromData saved clonedStack clonedCard clonedField grouped substacks menu listed imported"
       _tryStep tStep
    end repeat
    delete file sFile
    delete file sCopy
+   delete file sHyperCard
    _log "done"
    quit 0
 end startUp
@@ -60,6 +63,33 @@ private command _makeStack
    save stack "Many" as sFile
    delete stack "Many"
 end _makeStack
+
+-- A stack of HyperCard with a card whose field has 60,000 lines. (A block has its length, its type and
+-- its id in front, and the lines end with char 13)
+private command _makeHyperCardStack
+   local tZeros, tLines, tStack, tCard, tBackground
+   repeat 2048 times
+      put numToByte(0) after tZeros
+   end repeat
+   repeat 60000 times
+      put numToByte(13) after tLines
+   end repeat
+   put "STAK" & byte 1 to 8 of tZeros & binaryEncode("N", 10) & byte 1 to 20 of tZeros & \
+         binaryEncode("N", 7) & byte 1 to 396 of tZeros & binaryEncode("nn", 342, 512) & \
+         byte 1 to 1094 of tZeros into tStack
+   put "BKGD" & binaryEncode("N", 7) & byte 1 to 40 of tZeros into tBackground
+   put "CARD" & binaryEncode("N", 8) & byte 1 to 24 of tZeros & binaryEncode("Nn", 7, 1) & \
+         byte 1 to 6 of tZeros & binaryEncode("n", 1) & byte 1 to 4 of tZeros into tCard
+   -- Its one part is a field with the id 1, and its one text is that of the card's part 1
+   put binaryEncode("nnccnnnn", 32, 1, 2, 0, 10, 10, 200, 300) & byte 1 to 18 of tZeros & \
+         binaryEncode("nn", -1, 60001) & byte 1 of tZeros & tLines & byte 1 to 3 of tZeros after tCard
+   put _block(tStack) & _block(tBackground) & _block(tCard) & _block("TAIL" & byte 1 to 8 of tZeros) \
+         into url ("binfile:" & sHyperCard)
+end _makeHyperCardStack
+
+private function _block pBytes
+   return binaryEncode("N", the number of bytes of pBytes + 4) & pBytes
+end _block
 
 -- With each try there is four times as much as before, until it is enough: the memory ends at
 -- another place of the step each time. The script is told, or it is done.
@@ -104,7 +134,7 @@ end _Result
 -- without the memory that it had)
 private command _ready pStep
    _close
-   if pStep is not among the words of "opened fromData" then go invisible stack sFile
+   if pStep is not among the words of "opened fromData imported" then go invisible stack sFile
 end _ready
 
 private command _close
@@ -204,6 +234,12 @@ function _listed
    end repeat
    return tList
 end _listed
+
+function _imported
+   go invisible stack sHyperCard
+   -- (In such a stack a field without more words is one of the background)
+   return the number of cards of this stack && the number of lines of card field 1 of card 1 of this stack
+end _imported
 
 -- All the memory there is, but for less than 256 KB in one piece
 private command _takeMemory

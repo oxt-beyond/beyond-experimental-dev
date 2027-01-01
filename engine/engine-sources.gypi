@@ -1454,6 +1454,7 @@
 			'test/test_damaged_scripts.cpp',
 			'test/test_irle.cpp',
 			'test/test_stackfile.cpp',
+			'test/test_fonttable.cpp',
 			'test/test_templateobjects.cpp',
 			'test/test_time64.cpp',
 			'test/test_md5.cpp',

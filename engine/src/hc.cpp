@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cdata.h"
 #include "button.h"
 #include "field.h"
+#include "OXTBlock.h"
 #include "paragraf.h"
 #include "image.h"
 #include "scrolbar.h"
@@ -54,6 +55,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "nomemory.h"
 #include "currentstacks.h"
 #include "templateobjects.h"
+
+// What a text, script or name takes beside its characters, about, in bytes
+#define HC_SIZE_OF_VALUE 64
 
 static uint4 maxid;
 // The HyperCard instruments (hcnotes.h) the stack's scripts name, a bit
@@ -951,6 +955,22 @@ IO_stat OXTHctext::parse(char *sptr, uint4 p_avail, uint4 &r_length)
 		}
 	}
 	return IO_NORMAL;
+}
+
+size_t OXTHctext::getsizeofparagraphs() const
+{
+	size_t t_lines = 1;
+	size_t t_length = 0;
+	if (string != NULL)
+	{
+		t_length = strlen(string);
+		for (size_t i = 0 ; i < t_length ; i++)
+			if (string[i] == '\n')
+				t_lines++;
+	}
+	// A run of a style that goes over the end of a line is one in each
+	return sizeof(OXTCdata) + t_lines * (sizeof(OXTParagraph) + HC_SIZE_OF_VALUE) +
+	       (t_lines + nruns) * (sizeof(OXTBlock) + sizeof(Blockatts)) + 2 * t_length;
 }
 
 OXTCdata *OXTHctext::buildf(OXTHcstak *hcsptr, OXTField *parent)
@@ -2328,7 +2348,8 @@ static void hc_parse_layer(char *sptr, uint4 p_size, uint4 p_offset, uint2 &x_no
 			return;
 	}
 	uint2 i;
-	for (i = 0 ; i < t_wanted ; i++)
+	// (Without room for more, readblocks has the stack refused)
+	for (i = 0 ; i < t_wanted && OXTMemoryHasRoom() ; i++)
 	{
 		if (offset > p_size || p_size - offset < 30)
 		{
@@ -2365,7 +2386,7 @@ static void hc_parse_layer(char *sptr, uint4 p_size, uint4 p_offset, uint2 &x_no
 		}
 		offset += t_part_size;
 	}
-	while (p_ntext--)
+	while (p_ntext-- && OXTMemoryHasRoom())
 	{
 		if (offset >= p_size)
 		{
@@ -3762,12 +3783,16 @@ IO_stat OXTHcstak::readblocks(const uint1 *p_data, uint4 p_size)
 			}
 			break;
 		case HC_PAGE:
-			OXTU_realloc((char **)&pbuffers, npbuffers,
-			            npbuffers + 1, sizeof(char *));
-			OXTU_realloc((char **)&pbuffersizes, npbuffers,
-			            npbuffers + 1, sizeof(uint4));
-			OXTU_realloc((char **)&pbufferids, npbuffers,
-			            npbuffers + 1, sizeof(uint4));
+			if (!OXTOrTellScript(OXTU_tryrealloc((char **)&pbuffers, npbuffers,
+			                                     npbuffers + 1, sizeof(char *)) &&
+			                     OXTU_tryrealloc((char **)&pbuffersizes, npbuffers,
+			                                     npbuffers + 1, sizeof(uint4)) &&
+			                     OXTU_tryrealloc((char **)&pbufferids, npbuffers,
+			                                     npbuffers + 1, sizeof(uint4))))
+			{
+				t_stat = IO_ERROR;
+				break;
+			}
 			pbuffersizes[npbuffers] = size;
 			pbufferids[npbuffers] = hc_get_uint4(&t_buffer[8]);
 			pbuffers[npbuffers++] = t_buffer;
@@ -3837,8 +3862,12 @@ IO_stat OXTHcstak::readblocks(const uint1 *p_data, uint4 p_size)
 				{
 					// The font names are kept in the table's block, which
 					// lives as long as the importer does.
-					OXTU_realloc((char **)&fontbuffers, nfontbuffers,
-					            nfontbuffers + 1, sizeof(char *));
+					if (!OXTOrTellScript(OXTU_tryrealloc((char **)&fontbuffers, nfontbuffers,
+					                                     nfontbuffers + 1, sizeof(char *))))
+					{
+						t_stat = IO_ERROR;
+						break;
+					}
 					fontbuffers[nfontbuffers++] = t_buffer;
 					delete[] fonts;
 					fonts = hc_make<Hcfont>(t_count);
@@ -3867,8 +3896,9 @@ IO_stat OXTHcstak::readblocks(const uint1 *p_data, uint4 p_size)
 			break;
 		}
 		delete[] t_buffer;
-		if (t_stat != IO_NORMAL)
-			return t_stat;
+		// (The blocks can have a great many small things in them)
+		if (t_stat != IO_NORMAL || !OXTOrTellScript(OXTMemoryHasRoom()))
+			return IO_ERROR;
 	}
 	return IO_NORMAL;
 }
@@ -3884,20 +3914,23 @@ struct HCIdUse
 	OXTObject *object;
 };
 
-static void hc_collect_ids(OXTControl *p_controls, OXTAutoArray<HCIdUse> &x_ids)
+static bool hc_collect_ids(OXTControl *p_controls, OXTAutoArray<HCIdUse> &x_ids)
 {
 	OXTControl *t_control = p_controls;
 	if (t_control == NULL)
-		return;
+		return true;
 	do
 	{
 		HCIdUse t_use = { t_control->getid(), t_control };
-		OXTMust(x_ids.Push(t_use));
-		if (t_control->gettype() == CT_GROUP)
-			hc_collect_ids(((OXTGroup *)t_control)->getcontrols(), x_ids);
+		if (!x_ids.Push(t_use))
+			return false;
+		if (t_control->gettype() == CT_GROUP &&
+		    !hc_collect_ids(((OXTGroup *)t_control)->getcontrols(), x_ids))
+			return false;
 		t_control = t_control->next();
 	}
 	while (t_control != p_controls);
+	return true;
 }
 
 static void hc_describe(OXTObject *p_object, OXTGroup *p_icons, OXTGroup *p_cursors, char *r_buffer, size_t p_size)
@@ -3927,18 +3960,23 @@ static void hc_describe(OXTObject *p_object, OXTGroup *p_icons, OXTGroup *p_curs
 static void hc_report_id_clashes(OXTStack *p_stack, OXTGroup *p_icons, OXTGroup *p_cursors)
 {
 	OXTAutoArray<HCIdUse> t_ids;
+	bool t_has_all = true;
 	OXTCard *t_card = p_stack->getcards();
 	if (t_card != NULL)
 	{
 		do
 		{
 			HCIdUse t_use = { t_card->getid(), t_card };
-			OXTMust(t_ids.Push(t_use));
+			t_has_all = t_ids.Push(t_use);
 			t_card = t_card->next();
 		}
-		while (t_card != p_stack->getcards());
+		while (t_has_all && t_card != p_stack->getcards());
 	}
-	hc_collect_ids(p_stack->getcontrols(), t_ids);
+	if (!t_has_all || !hc_collect_ids(p_stack->getcontrols(), t_ids))
+	{
+		hcstat_append("Warning: there is no memory to look for objects with the same id");
+		return;
+	}
 	for (uindex_t i = 0 ; i < t_ids.Size() ; i++)
 	{
 		OXTObject *t_parent = t_ids[i].object->getparent();
@@ -4293,6 +4331,48 @@ void OXTHcstak::buildinstruments(OXTStack *sptr)
 	}
 }
 
+// What build makes of the script, the name, the parts and the texts of a card or a background. The texts
+// of a background's fields are with the cards that have them
+template<typename T> static size_t hc_size_of_list(T *p_list, size_t (*p_size_of)(T *))
+{
+	size_t t_size = 0;
+	T *t_item = p_list;
+	if (t_item != NULL)
+		do
+		{
+			t_size += p_size_of(t_item);
+			t_item = t_item->next();
+		}
+		while (t_item != p_list);
+	return t_size;
+}
+
+static size_t hc_size_of_string(const char *p_string)
+{
+	return p_string == NULL ? 0 : HC_SIZE_OF_VALUE + 2 * strlen(p_string);
+}
+
+template<typename T> static size_t hc_size_of_layer(T *p_layer)
+{
+	return hc_size_of_string(p_layer->name) + hc_size_of_string(p_layer->script) +
+	       (p_layer->nobjects + 2) * sizeof(OXTObjptr) +
+	       hc_size_of_list<OXTHcbutton>(p_layer->hcbuttons, [](OXTHcbutton *p_button) {
+	           return sizeof(OXTButton) + hc_size_of_string(p_button->name) + hc_size_of_string(p_button->script);
+	       }) +
+	       // (one that scrolls has a scrollbar)
+	       hc_size_of_list<OXTHcfield>(p_layer->hcfields, [](OXTHcfield *p_field) {
+	           return sizeof(OXTField) + sizeof(OXTScrollbar) + hc_size_of_string(p_field->name) + hc_size_of_string(p_field->script);
+	       }) +
+	       hc_size_of_list<OXTHctext>(p_layer->hctexts, [](OXTHctext *p_text) { return p_text->getsizeofparagraphs(); });
+}
+
+size_t OXTHcstak::getsizeofobjects()
+{
+	return hc_size_of_string(script) +
+	       hc_size_of_list<OXTHccard>(hccards, [](OXTHccard *p_card) { return sizeof(OXTCard) + hc_size_of_layer(p_card); }) +
+	       hc_size_of_list<OXTHcbkgd>(hcbkgds, [](OXTHcbkgd *p_background) { return sizeof(OXTGroup) + hc_size_of_layer(p_background); });
+}
+
 OXTStack *OXTHcstak::build()
 {
 	OXTStack *sptr = OXTTemplatesGetStack()->clone();
@@ -4423,7 +4503,11 @@ IO_stat hc_import(OXTStringRef name, IO_handle stream, OXTStack *&sptr)
 	hcstat_append("Loading stack %s...", t_name);
 	uindex_t startlen = OXTStringGetLength(s_import_status);
 	IO_stat stat;
-	if ((stat = hcstak->read(stream)) == IO_NORMAL)
+	stat = hcstak->read(stream);
+	// The stack is made of many small things, and with half of them it is none. So it is measured first
+	if (stat == IO_NORMAL && !OXTOrTellScript(OXTMemoryHasRoomFor(hcstak->getsizeofobjects())))
+		stat = IO_ERROR;
+	if (stat == IO_NORMAL)
 		sptr = hcstak->build();
 	
 	delete hcstak;

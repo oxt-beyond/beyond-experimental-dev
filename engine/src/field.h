@@ -534,6 +534,9 @@ public:
 	// Whether there is memory to put a copy of these paragraphs in the field that is open. If not, the
 	// script is told
 	bool hasroomforcopyof(OXTParagraph *p_paragraphs);
+	// Whether there is memory for a text in which each line becomes a paragraph, with the lines that it is
+	// shown in if p_is_shown. (Nobody is told if not)
+	bool hasroomfortext(OXTStringRef p_text, bool p_is_shown);
 	// Whether the field is still open after a message, so that its text can be edited
 	bool stillopen(void) const { return opened && focusedparagraph != NULL; }
 	// Put the caret there with nothing selected, whether the field has the focus or not
