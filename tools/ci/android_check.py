@@ -3389,7 +3389,7 @@ def takes_every_size(args, adb, a, pid, names):
             if up and not keyboard(window, False):
                 problems.append('the keyboard did not go in %d s' % KEYBOARD_WAIT)
             else:
-                if up and not keyboard_closings(a, pid) - closings:
+                if up and not keyboard_closed(a, pid, closings):
                     # back_lost goes by this line, and would be blind without it
                     problems.append('the keyboard went, and the log has no "InsetsController: hide(ime()" of the '
                                     'probe\'s, by which a back key that the keyboard had is known')
@@ -3570,6 +3570,23 @@ def keyboard_closings(a, pid):
     _, said = a('logcat', '-d', '-v', 'epoch', '-s', 'InsetsController')
     found = (KEYBOARD_CLOSES.match(line) for line in (said or '').splitlines())
     return {m.group(1) for m in found if m and m.group(2) in pid.split()}
+
+
+def keyboard_closed(a, pid, closings):
+    """Waits at most KEYBOARD_WAIT s until the log has the probe say that its
+    soft keyboard went away after `closings` (keyboard_closings): whether it
+    does. Android's input service says that the keyboard is down as soon as
+    the app asks it to go, and the app writes its line once its window is
+    told so: in run 53103556473 the log, read at once, had none yet. What
+    the log does have of the keyboard is shown when the line never comes."""
+    asked = time.time()
+    while not keyboard_closings(a, pid) - closings:
+        if time.time() - asked > KEYBOARD_WAIT:
+            _, said = a('logcat', '-d', '-v', 'epoch', '-s', 'InsetsController', 'InputMethodManager', 'ImeTracker')
+            log('What the log has of the keyboard:\n%s' % '\n'.join((said or '').splitlines()[-20:]))
+            return False
+        time.sleep(1)
+    return True
 
 
 def probe_finishes(a):
