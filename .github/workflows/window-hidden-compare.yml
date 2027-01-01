@@ -1,0 +1,68 @@
+# For this branch only, not for main: the released engine and the one of this
+# branch on a desktop that nobody sees (tools/ci/hidden-desktop), at a screen
+# scale that no runner has by itself.
+name: Windows of stacks, unseen
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/window-hidden-compare.yml', 'tools/ci/hidden-desktop/**']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RELEASE: v0.2.10-experimental.4
+  RUN: ''
+  ARTIFACT: OXT-Beyond-win-x86_64
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  hidden:
+    name: Unseen on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Turn on visual styles
+        continue-on-error: true
+        run: |
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: The two engines
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          New-Item -ItemType Directory old, new, said | Out-Null
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-binaries.zip' --dir dl-old
+          & $seven e -y -oold (Get-ChildItem dl-old\*.zip).FullName win-x86_64-bin\standalone-community.exe -r | Select-Object -Last 3
+          if ($env:RUN) {
+            gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name $env:ARTIFACT --dir dl-new
+            & $seven e -y -onew (Get-ChildItem dl-new -Recurse -Filter '*binaries.zip').FullName win-x86_64-bin\standalone-community.exe -r | Select-Object -Last 3
+          } else { Copy-Item old\* new }
+      - name: Both, without and with a screen scale
+        run: |
+          $failed = 0
+          foreach ($scale in 100, 150, 175) {
+            python -c "import sys; sys.path.insert(0, 'tools/ci'); import windows_screen as w; w.set_scale(int(sys.argv[1])); s = w.Screen(); print(s.size(), s.scale())" $scale
+            foreach ($which in 'old', 'new') {
+              python tools\ci\hidden-desktop\hidden.py $which\standalone-community.exe said\$which-$scale.txt --manifest
+              if ($LASTEXITCODE -ne 0) { $failed = 1 }
+            }
+            git diff --no-index --stat said\old-$scale.txt said\new-$scale.txt
+            git --no-pager diff --no-index -U2 said\old-$scale.txt said\new-$scale.txt
+            if ($LASTEXITCODE -ne 0) { $failed = 1 } else { Write-Host "the same at $scale percent" }
+          }
+          exit $failed
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: said-${{ matrix.runner }}
+          path: said
