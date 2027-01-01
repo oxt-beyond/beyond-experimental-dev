@@ -348,13 +348,33 @@ bool OXTFiltersQuotedPrintableDecode(OXTStringRef p_src, OXTDataRef& r_dst)
 static char_t gzip_header[GZIP_HEADER_SIZE] = { (char_t)0x1f, (char_t)0x8b,
     Z_DEFLATED, 0, 0, 0, 0, 0, 0, 3 };
 
+// OXT-Beyond: zlib gets its own memory here as well. So a small block comes from the engine's
+// reserve when there is no other, and where there is none at all that is known to be the reason.
+static voidpf __OXTFiltersAllocateForZlib(voidpf, uInt p_count, uInt p_size)
+{
+	void *t_block;
+	return OXTMemoryAllocate(size_t(p_count) * p_size, t_block) ? t_block : Z_NULL;
+}
+
+static void __OXTFiltersFreeForZlib(voidpf, voidpf p_block)
+{
+	OXTMemoryDeallocate(p_block);
+}
+
+static void __OXTFiltersClearZlibStream(z_stream& r_stream)
+{
+	memset(&r_stream, 0, sizeof(z_stream));
+	r_stream.zalloc = __OXTFiltersAllocateForZlib;
+	r_stream.zfree = __OXTFiltersFreeForZlib;
+}
+
 bool OXTFiltersCompress(OXTDataRef p_source, OXTDataRef& r_result)
 {
 	const byte_t *t_src_ptr = OXTDataGetBytePtr(p_source);
 	uindex_t t_src_len = OXTDataGetLength(p_source);
 
 	z_stream zstrm;
-	memset((char *)&zstrm, 0, sizeof(z_stream));
+	__OXTFiltersClearZlibStream(zstrm);
 	if (deflateInit2(&zstrm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, 0) != Z_OK)
 		return false;
 
@@ -473,7 +493,7 @@ bool OXTFiltersDecompress(OXTDataRef p_source, OXTDataRef& r_result)
 	}
 
 	z_stream zstrm;
-	memset((char *)&zstrm, 0, sizeof(z_stream));
+	__OXTFiltersClearZlibStream(zstrm);
 	if (inflateInit2(&zstrm, -MAX_WBITS) != Z_OK)
 		return false;
 
@@ -511,6 +531,8 @@ bool OXTFiltersDecompress(OXTDataRef p_source, OXTDataRef& r_result)
 				break;
 			t_success = inflateReset(&zstrm) == Z_OK;
 		}
+		else if (t_error == Z_MEM_ERROR)
+			t_success = false;
 		else if (t_error != Z_OK && t_error != Z_BUF_ERROR)
 		{
 			// (What is behind the first part may be none, after all)
