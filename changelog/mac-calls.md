@@ -1,0 +1,3 @@
+- macOS: windows, sheets, the panels for files and folders, colors, color profiles, the sound volume and aliases use the system's current calls instead of those that Apple has given up. Scripts get what they got (oxt-beyond/beyond-experimental-dev#109)
+- macOS: the compiler names every outdated call of the engine and its libraries from now on, which fails the build. One that stays, because no newer one gives the same, has the reason beside it (oxt-beyond/beyond-experimental-dev#109)
+- Tests: the Mac's panels for files, folders and colors are opened and answered with real keys on every build, over everything and as sheets, and a script has to get from them what the releases gave (oxt-beyond/beyond-experimental-dev#109)
