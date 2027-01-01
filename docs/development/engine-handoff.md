@@ -269,6 +269,12 @@ The test `core/field/layout-after-edits` holds it to that with edits by chance, 
 first one to run after a change there. A layout that gets faster also has to put each line's
 end where it was: `core/field/words-too-wide` looks at that.
 
+Where a point is not a whole number of the screen's pixels, as at 150%, a field that is drawn
+in part looks as one that is drawn whole, but for shades that nobody sees: the pictures of a
+GTK theme (the frame, the scrollbars) differ by up to 16 of 255 there, and lines by 1. On
+Linux each letter goes to a whole pixel, so `OXTGContextDrawPlatformText` works out where
+a text is in all of the window, however little of it is drawn.
+
 ## What stays as it is, on purpose
 
 * **Old behavior that stacks rely on.** Six old faults change what scripts get when they

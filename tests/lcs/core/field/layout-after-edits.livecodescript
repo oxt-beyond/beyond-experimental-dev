@@ -1222,6 +1222,34 @@ on TestBoxStaysInTheFieldAtAScale
    end repeat
 end TestBoxStaysInTheFieldAtAScale
 
+-- A letter that begins in the middle of a pixel of the screen was drawn in the pixel to the
+-- left or in the one to the right, whichever it was by where the part that was drawn again
+-- began. So the letters of a word were not in line any more
+on TestLettersOfAPartAtAScale
+   if the platform is not "Linux" then
+      TestSkip "the letters of a part, at a scale", "the letters are Pango's"
+      exit TestLettersOfAPartAtAScale
+   end if
+   local tAnew, tShown, tScroll, tLeft
+   _ShowFieldAtAScale
+   set the dontWrap of field "Text" to true
+   create button "Over"
+   set the style of button "Over" to "transparent"
+   set the showName of button "Over" to false
+   set the rect of button "Over" to 0, 0, 9, 200
+   repeat with tScroll = 60 to 90 step 3
+      set the hScroll of field "Text" to tScroll
+      put _ScreenDrawnAgain() into tAnew
+      repeat with tLeft = 13 to 200 step 11
+         set the left of button "Over" to tLeft
+         wait 0 milliseconds with messages
+      end repeat
+      put _Screen() into tShown
+      TestAssert "scrolled by" && tScroll, tShown is tAnew
+      if tShown is not tAnew then TestDiagnostic _Difference(tShown, tAnew, sScreenWidth)
+   end repeat
+end TestLettersOfAPartAtAScale
+
 -- (A theme's frame is a picture, whose shades are not quite the same in a part of it)
 private command _ShowFieldAtAScale
    _ShowField
