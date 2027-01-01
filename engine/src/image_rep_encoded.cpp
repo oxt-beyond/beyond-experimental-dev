@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "image.h"
 
 #include "imageloader.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -137,6 +138,10 @@ bool OXTEncodedImageRep::LoadHeader(uindex_t &r_width, uindex_t &r_height, uint3
 		t_success = m_loader->GetMetadata(m_metadata);
 		ClearImageLoader();
     }
+	// (A loader that failed once does so from then on. But there can be memory for the picture
+	// another time)
+	else if (OXTNoMemoryIsWhy())
+		ClearImageLoader();
 	
 	return t_success;
 }
@@ -178,7 +183,8 @@ uint32_t OXTEncodedImageRep::GetDataCompression()
 	OXTImageLoaderFormat t_format;
 	
 	if (GetDataStream(t_stream) && OXTImageLoader::IdentifyFormat(t_stream, t_format))
-		/* UNCHECKED */ OXTImageLoaderFormatToCompression(t_format, m_compression);
+		// (A format that has none of its own leaves it as it is)
+		OXTImageLoaderFormatToCompression(t_format, m_compression);
 
 	if (t_stream != nil)
 		OXTS_close(t_stream);
@@ -231,7 +237,12 @@ bool OXTReferencedImageRep::GetDataStream(IO_handle &r_stream)
             if (s_fetcher == nil || !s_fetcher(m_file_name, &t_dataref))
                 return false;
 
-            /* UNCHECKED */ OXTMemoryAllocateCopy(OXTDataGetBytePtr(*t_dataref), OXTDataGetLength(*t_dataref), m_url_data);
+            // (There will be room for it another time)
+            if (!OXTMemoryAllocateCopy(OXTDataGetBytePtr(*t_dataref), OXTDataGetLength(*t_dataref), m_url_data))
+            {
+                m_url_load_attempted = false;
+                return false;
+            }
             m_url_data_size = OXTDataGetLength(*t_dataref);
         }
 
@@ -248,9 +259,9 @@ bool OXTReferencedImageRep::GetDataStream(IO_handle &r_stream)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-OXTResidentImageRep::OXTResidentImageRep(const void *p_data, uindex_t p_size)
+OXTResidentImageRep::OXTResidentImageRep(void *p_data, uindex_t p_size)
 {
-	/* UNCHECKED */ OXTMemoryAllocateCopy(p_data, p_size, m_data);
+	m_data = p_data;
 	m_size = p_size;
 }
 
@@ -267,9 +278,9 @@ bool OXTResidentImageRep::GetDataStream(IO_handle &r_stream)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-OXTVectorImageRep::OXTVectorImageRep(const void *p_data, uindex_t p_size)
+OXTVectorImageRep::OXTVectorImageRep(void *p_data, uindex_t p_size)
 {
-	/* UNCHECKED */ OXTMemoryAllocateCopy(p_data, p_size, m_data);
+	m_data = p_data;
 	m_size = p_size;
 }
 
@@ -316,8 +327,7 @@ uint32_t OXTVectorImageRep::GetDataCompression()
 
 OXTCompressedImageRep::OXTCompressedImageRep(OXTImageCompressedBitmap *p_compressed)
 {
-	m_compressed = nil;
-	/* UNCHECKED */ OXTImageCopyCompressedBitmap(p_compressed, m_compressed);
+	m_compressed = p_compressed;
 }
 
 OXTCompressedImageRep::~OXTCompressedImageRep()

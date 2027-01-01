@@ -117,7 +117,8 @@ void OXTStringsExecFilterExpression(OXTExecContext& ctxt, OXTStringRef p_source,
 void OXTStringsEvalIsAscii(OXTExecContext& ctxt, OXTValueRef p_string, bool& r_result);
 void OXTStringsEvalIsNotAscii(OXTExecContext& ctxt, OXTValueRef p_string, bool& r_result);
 
-void OXTStringsExecSort(OXTExecContext& ctxt, Sort_type p_dir, Sort_type p_form, OXTStringRef *p_strings_array, uindex_t p_count, OXTExpression *p_by, OXTStringRef*& r_sorted_array, uindex_t& r_sorted_count);
+// (False if there is no memory for it)
+bool OXTStringsExecSort(OXTExecContext& ctxt, Sort_type p_dir, Sort_type p_form, OXTStringRef *p_strings_array, uindex_t p_count, OXTExpression *p_by, OXTStringRef*& r_sorted_array, uindex_t& r_sorted_count);
 
 // The lines or items of a text in order. The first one says whether it could; the second one says
 // so in the script's error
@@ -132,28 +133,14 @@ void OXTStringsCountChunks(OXTExecContext& ctxt, Chunk_term p_chunk_type, OXTStr
 void OXTStringsEvalTextChunk(OXTExecContext& ctxt, OXTMarkedText p_source, OXTStringRef& r_string);
 void OXTStringsEvalByteChunk(OXTExecContext& ctxt, OXTMarkedText p_source, OXTDataRef& r_bytes);
 
-void OXTStringsMarkLinesOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkLinesOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkParagraphsOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkParagraphsOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkSentencesOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkSentencesOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkItemsOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkItemsOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkTrueWordsOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkTrueWordsOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkWordsOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkWordsOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkTokensOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkTokensOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkCharsOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkCharsOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkCodepointsOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkCodepointsOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkCodeunitsOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
-void OXTStringsMarkCodeunitsOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
+// Marks a part of a marked text: "item 2 to 4" and, by a word, "last item". Where p_force is true,
+// delimiters are added for lines and items that are not there. (A place is an integer of 64 bits,
+// see kOXTChunkFarthestPlace)
+void OXTStringsMarkTextChunkByRange(OXTExecContext& ctxt, Chunk_term p_chunk_type, int64_t p_first, int64_t p_last, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
+void OXTStringsMarkTextChunkByOrdinal(OXTExecContext& ctxt, Chunk_term p_chunk_type, Chunk_term p_ordinal_type, bool p_force, bool p_whole_chunk, bool p_further_chunks, OXTMarkedText& x_mark);
+uinteger_t OXTStringsChooseAnyChunk(OXTExecContext& ctxt, Chunk_term p_chunk_type, OXTMarkedText& x_mark);
 
-void OXTStringsMarkBytesOfTextByRange(OXTExecContext& ctxt, integer_t p_first, integer_t p_last, OXTMarkedText& x_mark);
+void OXTStringsMarkBytesOfTextByRange(OXTExecContext& ctxt, int64_t p_first, int64_t p_last, OXTMarkedText& x_mark);
 void OXTStringsMarkTextOfChunkForBytes(OXTExecContext& ctxt, OXTMarkedText& x_mark);
 void OXTStringsMarkBytesOfTextByOrdinal(OXTExecContext& ctxt, Chunk_term p_ordinal_type, OXTMarkedText& x_mark);
 

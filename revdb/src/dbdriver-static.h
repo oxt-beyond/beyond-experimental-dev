@@ -35,22 +35,12 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "external-static.h"
 
-/* revDB's support code has a strclone of its own, a macro (unxsupport.cpp) */
-#undef strclone
-
-/* revDB's own support functions (unxsupport.cpp), which the engine
- * declares too (osspec.h) */
-#define OXTU_path2std EXTERNAL_STATIC_NAME(OXTU_path2std)
-#define OXTU_path2native EXTERNAL_STATIC_NAME(OXTU_path2native)
-#define OXTU_fix_path EXTERNAL_STATIC_NAME(OXTU_fix_path)
-#define OXTS_getcurdir EXTERNAL_STATIC_NAME(OXTS_getcurdir)
-#define OXTS_resolvepath EXTERNAL_STATIC_NAME(OXTS_resolvepath)
-
 /* The classes and functions of dbdriver.h and dbdrivercommon.h */
 #define DBObject EXTERNAL_STATIC_NAME(DBObject)
 #define DBList EXTERNAL_STATIC_NAME(DBList)
 #define DBConnection EXTERNAL_STATIC_NAME(DBConnection)
 #define DBConnection2 EXTERNAL_STATIC_NAME(DBConnection2)
+#define DBConnection3 EXTERNAL_STATIC_NAME(DBConnection3)
 #define DBCursor EXTERNAL_STATIC_NAME(DBCursor)
 #define DBCursor2 EXTERNAL_STATIC_NAME(DBCursor2)
 #define DBCursor3 EXTERNAL_STATIC_NAME(DBCursor3)
@@ -71,6 +61,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #define parse_data EXTERNAL_STATIC_NAME(parse_data)
 #define parse_value EXTERNAL_STATIC_NAME(parse_value)
 #define DBNullValue EXTERNAL_STATIC_NAME(DBNullValue)
+#define DBNoMemory EXTERNAL_STATIC_NAME(DBNoMemory)
 
 /* What revDB looks up in a driver (revdb.cpp) */
 #define newdbconnectionref EXTERNAL_STATIC_NAME(newdbconnectionref)

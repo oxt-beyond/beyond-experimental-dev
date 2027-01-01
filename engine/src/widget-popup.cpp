@@ -62,6 +62,7 @@
 
 #include "dispatch.h"
 #include "graphics_util.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -354,7 +355,7 @@ extern "C" OXT_DLLEXPORT_DEF OXTStringRef OXTWidgetExecPopupMenuAtLocation(OXTSt
 	OXTAutoStringRef t_string;
 	
 	if (t_handler.GetPick() != nil)
-		ctxt.ConvertToString(t_handler.GetPick(), &t_string);
+		OXTOrTellIfNoMemory(ctxt.ConvertToString(t_handler.GetPick(), &t_string));
 	
 	return t_string.Take();
 }
@@ -435,7 +436,8 @@ extern "C" OXT_DLLEXPORT_DEF OXTValueRef OXTWidgetExecPopupAtLocationWithPropert
 	t_at = t_host->getstack()->stacktogloballoc(OXTGPointToOXTPoint(OXTWidgetMapPointToGlobal(OXTWidgetGetCurrent(), t_point)));
     
 	OXTNewAutoNameRef t_kind;
-	/* UNCHECKED */ OXTNameCreate(p_kind, &t_kind);
+	if (!OXTNameCreate(p_kind, &t_kind))
+		return nil;
 	
 	OXTValueRef t_result;
 	if (OXTWidgetPopupAtLocationWithProperties(*t_kind, t_at, p_properties, t_result))

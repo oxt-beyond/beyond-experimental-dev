@@ -38,8 +38,8 @@ static AudioDeviceID get_default_audio_device_id(void)
     UInt32 t_prop_size;
     t_id = kAudioObjectUnknown;
     t_prop_size = sizeof(AudioDeviceID);
-    if (AudioHardwareServiceHasProperty(kAudioObjectSystemObject, &t_addr))
-        AudioHardwareServiceGetPropertyData(kAudioObjectSystemObject, &t_addr, 0, NULL, &t_prop_size, &t_id);
+    if (AudioObjectHasProperty(kAudioObjectSystemObject, &t_addr))
+        AudioObjectGetPropertyData(kAudioObjectSystemObject, &t_addr, 0, NULL, &t_prop_size, &t_id);
     
     return t_id;
 }
@@ -50,13 +50,13 @@ static bool get_device_mute(AudioDeviceID p_device, bool& r_mute)
     t_addr . mElement = kAudioObjectPropertyElementMaster;
     t_addr . mScope = kAudioDevicePropertyScopeOutput;
     t_addr . mSelector = kAudioDevicePropertyMute;
-    if (!AudioHardwareServiceHasProperty(p_device, &t_addr))
+    if (!AudioObjectHasProperty(p_device, &t_addr))
         return false;
     
     UInt32 t_prop_size;
     UInt32 t_mute;
     t_prop_size = sizeof(UInt32);
-    if (AudioHardwareServiceGetPropertyData(p_device, &t_addr, 0, NULL, &t_prop_size, &t_mute) != noErr)
+    if (AudioObjectGetPropertyData(p_device, &t_addr, 0, NULL, &t_prop_size, &t_mute) != noErr)
         return false;
     
     r_mute = (t_mute == 1);
@@ -67,7 +67,7 @@ void OXTMacPlatformGetGlobalVolume(double& r_volume)
 {
     AudioObjectPropertyAddress t_addr;
     t_addr . mElement = kAudioObjectPropertyElementMaster;
-    t_addr . mSelector = kAudioHardwareServiceDeviceProperty_VirtualMasterVolume;
+    t_addr . mSelector = kAudioHardwareServiceDeviceProperty_VirtualMainVolume;
     t_addr . mScope = kAudioDevicePropertyScopeOutput;
     
     AudioDeviceID t_device_id;
@@ -80,8 +80,8 @@ void OXTMacPlatformGetGlobalVolume(double& r_volume)
     // AL-2014-08-12: [[ Bug 13160 ]] If the system audio is muted, return 0
     bool t_mute;
     if (t_device_id == kAudioObjectUnknown ||
-        !AudioHardwareServiceHasProperty(t_device_id, &t_addr) ||
-        AudioHardwareServiceGetPropertyData(t_device_id, &t_addr, 0, NULL, &t_prop_size, &t_volume) != noErr ||
+        !AudioObjectHasProperty(t_device_id, &t_addr) ||
+        AudioObjectGetPropertyData(t_device_id, &t_addr, 0, NULL, &t_prop_size, &t_volume) != noErr ||
         !get_device_mute(t_device_id, t_mute))
     {
         r_volume = 1.0;
@@ -97,11 +97,11 @@ static bool set_device_mute(AudioDeviceID p_device, bool p_mute)
     t_addr . mElement = kAudioObjectPropertyElementMaster;
     t_addr . mScope = kAudioDevicePropertyScopeOutput;
     t_addr . mSelector = kAudioDevicePropertyMute;
-    if (!AudioHardwareServiceHasProperty(p_device, &t_addr))
+    if (!AudioObjectHasProperty(p_device, &t_addr))
         return false;
     
     Boolean t_can_set;
-    if (AudioHardwareServiceIsPropertySettable(p_device, &t_addr, &t_can_set) != noErr ||
+    if (AudioObjectIsPropertySettable(p_device, &t_addr, &t_can_set) != noErr ||
         !t_can_set)
         return false;
     
@@ -109,7 +109,7 @@ static bool set_device_mute(AudioDeviceID p_device, bool p_mute)
     UInt32 t_mute;
     t_prop_size = sizeof(UInt32);
     t_mute = p_mute ? 1 : 0;
-    if (AudioHardwareServiceSetPropertyData(p_device, &t_addr, 0, NULL, t_prop_size, &t_mute) != noErr)
+    if (AudioObjectSetPropertyData(p_device, &t_addr, 0, NULL, t_prop_size, &t_mute) != noErr)
         return false;
     
     return true;
@@ -120,16 +120,16 @@ static bool set_device_volume(AudioDeviceID p_device, double p_volume)
     AudioObjectPropertyAddress t_addr;
     t_addr . mElement = kAudioObjectPropertyElementMaster;
     t_addr . mScope = kAudioDevicePropertyScopeOutput;
-    t_addr . mSelector = kAudioHardwareServiceDeviceProperty_VirtualMasterVolume;
-    if (!AudioHardwareServiceHasProperty(p_device, &t_addr))
+    t_addr . mSelector = kAudioHardwareServiceDeviceProperty_VirtualMainVolume;
+    if (!AudioObjectHasProperty(p_device, &t_addr))
         return false;
     
-    if (!AudioHardwareServiceHasProperty(p_device, &t_addr))
+    if (!AudioObjectHasProperty(p_device, &t_addr))
         return false;
     
     Boolean t_can_set;
     t_can_set = NO;
-    if (AudioHardwareServiceIsPropertySettable(p_device, &t_addr, &t_can_set) != noErr ||
+    if (AudioObjectIsPropertySettable(p_device, &t_addr, &t_can_set) != noErr ||
         !t_can_set)
         return false;
     
@@ -137,7 +137,7 @@ static bool set_device_volume(AudioDeviceID p_device, double p_volume)
     Float32 t_volume;
     t_prop_size = sizeof(Float32);
     t_volume = p_volume;
-    if (AudioHardwareServiceSetPropertyData(p_device, &t_addr, 0, NULL, t_prop_size, &t_volume) != noErr)
+    if (AudioObjectSetPropertyData(p_device, &t_addr, 0, NULL, t_prop_size, &t_volume) != noErr)
         return false;
     
     return true;

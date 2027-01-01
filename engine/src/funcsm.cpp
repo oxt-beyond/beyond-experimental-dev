@@ -78,7 +78,7 @@ bool OXTParamFunction::params_to_doubles(OXTExecContext& ctxt, real64_t *&r_doub
             for (uinteger_t i = 1 ; i <= OXTArrayGetCount(*t_array) ; ++i)
             {
                 OXTValueRef t_value;
-                /* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_array, i, t_value);
+                (void)OXTArrayFetchValueAtIndex(*t_array, i, t_value);
 
                 if (OXTValueIsEmpty(t_value))
                     t_number = 0.0;

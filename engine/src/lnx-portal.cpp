@@ -395,7 +395,11 @@ static OXTImageBitmap *OXTLinuxTakePictureFile(const char *p_uri)
     uindex_t t_frame_count;
     t_frames = nil;
     t_frame_count = 0;
-    /* UNCHECKED */ OXTImageDecode(t_stream, t_frames, t_frame_count);
+    if (!OXTImageDecode(t_stream, t_frames, t_frame_count))
+    {
+        t_frames = nil;
+        t_frame_count = 0;
+    }
     OXTS_close(t_stream);
     OXTS_unlink(*t_path);
 

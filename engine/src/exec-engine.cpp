@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "uidc.h"
 #include "license.h"
+#include "nomemory.h"
 #include "debug.h"
 #include "param.h"
 #include "property.h"
@@ -353,6 +354,14 @@ void OXTEngineEvalVariableNames(OXTExecContext& ctxt, OXTStringRef& r_string)
 
 void OXTEngineEvalParam(OXTExecContext& ctxt, integer_t p_index, OXTValueRef& r_value)
 {
+	// OXT-Beyond: without a handler there are none, as the paramCount says: param(1) is
+	// empty then, as it is for any that was not given. In a server page it ended the engine.
+	if (ctxt.GetHandler() == nil)
+	{
+		r_value = OXTValueRetain(kOXTEmptyString);
+		return;
+	}
+	
     if (OXTValueCopy(ctxt.GetHandler()->getparam(p_index), r_value))
         return;
     
@@ -619,6 +628,37 @@ void OXTEngineExecPutOutputUnicode(OXTExecContext& ctxt, OXTDataRef p_value)
 		ctxt . LegacyThrow(EE_PUT_CANTSETINTO);
 }
 
+// The element of an array that a chunk is a part of, where its keys have been worked out, or nil
+// where the variable itself says where. (The variable is looked up again: a function since can have
+// replaced the script whose variable it was)
+static OXTContainer *OXTEngineGetElementOfVariable(OXTExecContext& ctxt, const OXTVariableChunkPtr& p_var)
+{
+	if (p_var . element != nil)
+		p_var . variable -> refetch(ctxt, *p_var . element);
+	return p_var . element;
+}
+
+// The whole text of a variable or an element, with the new part in it
+static void OXTEngineSetTextOfVariable(OXTExecContext& ctxt, const OXTVariableChunkPtr& p_var, OXTValueRef p_text)
+{
+	OXTContainer *t_element = OXTEngineGetElementOfVariable(ctxt, p_var);
+	if (t_element != nil)
+		t_element -> set(ctxt, p_text, kOXTVariableSetInto);
+	else
+		p_var . variable -> set(ctxt, p_text, kOXTVariableSetInto);
+}
+
+// The new part alone
+static void OXTEngineReplaceTextOfVariable(OXTExecContext& ctxt, const OXTVariableChunkPtr& p_var, OXTValueRef p_text)
+{
+	OXTRange t_range = OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish);
+	OXTContainer *t_element = OXTEngineGetElementOfVariable(ctxt, p_var);
+	if (t_element != nil)
+		t_element -> replace(ctxt, p_text, t_range);
+	else
+		p_var . variable -> replace(ctxt, p_text, t_range);
+}
+
 void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int p_where, OXTVariableChunkPtr p_var)
 {	
 	p_var . variable -> clearuql();
@@ -652,8 +692,12 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                 if (!OXTDataMutableCopyAndRelease((OXTDataRef)p_var . mark . text, &t_data))
                     return;
                 
-                /* UNCHECKED */ OXTDataReplace(*t_data, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish), (OXTDataRef)p_value);
-                p_var . variable -> set(ctxt, *t_data, kOXTVariableSetInto);
+                if (!OXTDataReplace(*t_data, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish), (OXTDataRef)p_value))
+                {
+                    ctxt . Throw();
+                    return;
+                }
+                OXTEngineSetTextOfVariable(ctxt, p_var, *t_data);
             }
             else
             {
@@ -661,7 +705,7 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                 //  can take advantage of the fact that z has only one reference. Otherwise it requires a copy
                 OXTValueRelease(p_var . mark . text);
                 
-                p_var . variable -> replace(ctxt, (OXTDataRef)p_value, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish));
+                OXTEngineReplaceTextOfVariable(ctxt, p_var, p_value);
             }
         }
         else
@@ -695,8 +739,12 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                 if (!OXTStringMutableCopyAndRelease((OXTStringRef)p_var . mark . text, &t_string))
                     return;
             
-                /* UNCHECKED */ OXTStringReplace(*t_string, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish), *t_value_string);
-                p_var . variable -> set(ctxt, *t_string, kOXTVariableSetInto);
+                if (!OXTStringReplace(*t_string, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish), *t_value_string))
+                {
+                    ctxt . Throw();
+                    return;
+                }
+                OXTEngineSetTextOfVariable(ctxt, p_var, *t_string);
             }
             else
             {
@@ -704,7 +752,7 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                 //  can take advantage of the fact that z has only one reference. Otherwise it requires a copy
                 OXTValueRelease(p_var . mark . text);
                 
-                p_var . variable -> replace(ctxt, *t_value_string, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish));
+                OXTEngineReplaceTextOfVariable(ctxt, p_var, *t_value_string);
             }
         }
 	}
@@ -840,7 +888,7 @@ void OXTEngineExecWaitFor(OXTExecContext& ctxt, double p_delay, int p_units, boo
 	OXTU_play();
 	if (p_units == F_UNDEFINED)
 	{
-		if (OXTscreen->wait(p_delay, p_messages, p_messages) || OXTEngineAreScriptsAborted())
+		if (OXTscreen->waitforscript(p_delay, p_messages, p_messages) || OXTEngineAreScriptsAborted())
 			ctxt . LegacyThrow(EE_WAIT_ABORT);
 		return;
 	}
@@ -879,7 +927,7 @@ void OXTEngineExecWaitUntil(OXTExecContext& ctxt, OXTExpression *p_condition, bo
         if (t_stop == true)
 			return;
 
-		if (OXTscreen->wait(WAIT_INTERVAL, p_messages, True))
+		if (OXTscreen->waitforscript(WAIT_INTERVAL, p_messages, True))
 		{
 			ctxt . LegacyThrow(EE_WAIT_ABORT);
 			return;
@@ -901,7 +949,7 @@ void OXTEngineExecWaitWhile(OXTExecContext& ctxt, OXTExpression *p_condition, bo
         if (t_continue == false)
 			return;
 
-		if (OXTscreen->wait(WAIT_INTERVAL, p_messages, True))
+		if (OXTscreen->waitforscript(WAIT_INTERVAL, p_messages, True))
 		{
 			ctxt . LegacyThrow(EE_WAIT_ABORT);
 			return;
@@ -931,7 +979,12 @@ void OXTEngineExecDeleteVariableChunks(OXTExecContext& ctxt, OXTVariableChunkPtr
             p_chunks[i] . variable -> set(ctxt, *t_string, kOXTVariableSetInto);
         } */
         // SN-2014-04-11 [[ FasterVariables ]] Deletiong of the content of a variable is now done without copying
-        p_chunks[i] . variable -> deleterange(ctxt, OXTRangeMakeMinMax(p_chunks[i] . mark . start, p_chunks[i] . mark . finish));
+        OXTRange t_range = OXTRangeMakeMinMax(p_chunks[i] . mark . start, p_chunks[i] . mark . finish);
+        OXTContainer *t_element = OXTEngineGetElementOfVariable(ctxt, p_chunks[i]);
+        if (t_element != nil)
+            t_element -> deleterange(ctxt, t_range);
+        else
+            p_chunks[i] . variable -> deleterange(ctxt, t_range);
 	}
 }
 
@@ -1080,7 +1133,8 @@ void OXTEngineExecDispatch(OXTExecContext& ctxt, int p_handler_type, OXTNameRef 
 
 ///////////////////////////////////////////////////////////////////////////////
 
-static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, OXTStringRef p_script, OXTNameRef& r_message, OXTParameter*& r_params)
+// False if there is no memory for it. (The parameters that are made by then are there)
+static bool OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, OXTStringRef p_script, OXTNameRef& r_message, OXTParameter*& r_params)
 {
 	OXTParameter *params = NULL;
 	OXTParameter *tparam = NULL;
@@ -1116,9 +1170,19 @@ static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, O
                 t_exp_range = OXTRangeMakeMinMax(t_start_offset, t_offset);
 
                 OXTAutoStringRef t_expression;
-                /* UNCHECKED */ OXTStringCopySubstring(p_script, t_exp_range, &t_expression);
+                if (!OXTStringCopySubstring(p_script, t_exp_range, &t_expression))
+                {
+                    OXTNoMemoryTellScript();
+                    t_expression = kOXTEmptyString;
+                }
 
-                OXTParameter *newparam = new (nothrow) OXTParameter;
+                // (A text can have any number of them)
+                OXTParameter *newparam = OXTMemoryHasRoom() ? new (nothrow) OXTParameter : nullptr;
+                if (newparam == nullptr)
+                {
+                    r_params = params;
+                    return false;
+                }
 
                 // MW-2011-08-11: [[ Bug 9668 ]] Make sure we copy 'pdata' if we use it, since
                 //   mptr (into which it points) only lasts as long as this method call.
@@ -1157,9 +1221,8 @@ static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, O
 	}
 	
     OXTAutoStringRef t_msg;
-    /* UNCHECKED */ OXTStringCopySubstring(p_script, t_msg_range, &t_msg);
-	/* UNCHECKED */ OXTNameCreate(*t_msg, r_message);
 	r_params = params;
+    return OXTStringCopySubstring(p_script, t_msg_range, &t_msg) && OXTNameCreate(*t_msg, r_message);
 }
 
 // OXT-Beyond: the same, for the object that gets the message. A function in the
@@ -1169,8 +1232,10 @@ static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, O
 static OXT_NOT_DURING_CALLS bool OXTEngineSplitScriptIntoMessageAndParametersFor(OXTExecContext& ctxt, OXTObject *p_object, OXTStringRef p_script, OXTNameRef& r_message, OXTParameter*& r_params)
 {
 	OXTObjectHandle t_there(p_object);
-	OXTEngineSplitScriptIntoMessageAndParameters(ctxt, p_script, r_message, r_params);
-	if (ctxt . EnsureObjectIsThere(t_there, EE_SEND_BADTARGET))
+	bool t_success = OXTEngineSplitScriptIntoMessageAndParameters(ctxt, p_script, r_message, r_params);
+	if (!t_success)
+		ctxt . Throw();
+	else if (ctxt . EnsureObjectIsThere(t_there, EE_SEND_BADTARGET))
 		return true;
 
 	while (r_params != NULL)
@@ -1221,7 +1286,7 @@ static void OXTEngineSendOrCall(OXTExecContext& ctxt, OXTStringRef p_script, OXT
         // the empty string.
         
         OXTAutoListRef t_param_list;
-        OXTListCreateMutable(',', &t_param_list);
+        OXTMust(OXTListCreateMutable(',', &t_param_list));
         OXTParameter *t_param_ptr;
         t_param_ptr = t_params;
         
@@ -1752,7 +1817,7 @@ void OXTEngineEvalErrorObjectAsObject(OXTExecContext& ctxt, OXTObjectPtr& r_obje
     ctxt . LegacyThrow(EE_CHUNK_NOTARGET);
 }
 
-void OXTEngineMarkVariable(OXTExecContext& ctxt, OXTVarref *p_variable, bool p_data, OXTMarkedText& r_mark)
+void OXTEngineMarkVariable(OXTExecContext& ctxt, OXTExpression *p_variable, bool p_data, OXTMarkedText& r_mark)
 {
     if (p_variable == nil)
 	{
@@ -1807,7 +1872,11 @@ void OXTEngineDoEvalUuid(OXTExecContext& ctxt, OXTStringRef p_namespace_id, OXTS
     OXTUuid t_namespace, t_uuid;
     // Attempt to convert it to a uuid.
     OXTAutoMallocPointer<char> t_namespace_id;
-    /* UNCHECKED */ OXTStringConvertToCString(p_namespace_id, &t_namespace_id);
+    if (!OXTStringConvertToCString(p_namespace_id, &t_namespace_id))
+    {
+        ctxt . Throw();
+        return;
+    }
     
     if (!OXTUuidFromCString(*t_namespace_id, t_namespace))
     {
@@ -1815,12 +1884,9 @@ void OXTEngineDoEvalUuid(OXTExecContext& ctxt, OXTStringRef p_namespace_id, OXTS
         return;
     }
     
-    if (p_is_md5)
-        OXTUuidGenerateMD5(t_namespace, p_name, t_uuid);
-    else
-        OXTUuidGenerateSHA1(t_namespace, p_name, t_uuid);
-    
-    if (OXTEngineUuidToStringRef(t_uuid, r_uuid))
+    if ((p_is_md5 ? OXTUuidGenerateMD5(t_namespace, p_name, t_uuid) :
+                    OXTUuidGenerateSHA1(t_namespace, p_name, t_uuid)) &&
+        OXTEngineUuidToStringRef(t_uuid, r_uuid))
         return;
     
     ctxt . Throw();

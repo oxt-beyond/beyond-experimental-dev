@@ -33,10 +33,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "deploy.h"
 
-#if defined(_LINUX) || defined(_MACOSX)
-#include <sys/stat.h>
-#endif
-
 ////////////////////////////////////////////////////////////////////////////////
 //
 // This section contains definitions for the various structures needed to
@@ -508,7 +504,7 @@ static bool OXTDeployToLinuxReadHeader(OXTDeployFileRef p_file, bool p_is_androi
 }
 
 template<typename T>
-static bool OXTDeployToLinuxReadSectionHeaders(OXTDeployFileRef p_file, typename T::Ehdr& p_header, typename T::Shdr*& r_table)
+static bool OXTDeployToLinuxReadSectionHeaders(OXTDeployFileRef p_file, typename T::Ehdr& p_header, OXTAutoArray<typename T::Shdr>& r_table)
 {
 	// First check that we can read the section headers - they must be the size
 	// we think they should be.
@@ -516,8 +512,7 @@ static bool OXTDeployToLinuxReadSectionHeaders(OXTDeployFileRef p_file, typename
 		return OXTDeployThrow(kOXTDeployErrorLinuxBadSectionSize);
 
 	// Allocate the array of the entries
-	r_table = new (nothrow) typename T::Shdr[p_header . e_shnum];
-	if (r_table == NULL)
+	if (!r_table . New(p_header . e_shnum))
 		return OXTDeployThrow(kOXTDeployErrorNoMemory);
 
 	// Next read each entry in from the file
@@ -533,7 +528,7 @@ static bool OXTDeployToLinuxReadSectionHeaders(OXTDeployFileRef p_file, typename
 }
 
 template<typename T>
-static bool OXTDeployToLinuxReadProgramHeaders(OXTDeployFileRef p_file, typename T::Ehdr& p_header, typename T::Phdr*& r_table)
+static bool OXTDeployToLinuxReadProgramHeaders(OXTDeployFileRef p_file, typename T::Ehdr& p_header, OXTAutoArray<typename T::Phdr>& r_table)
 {
 	// First check that we can read the program headers - they must be the size
 	// we think they should be.
@@ -541,8 +536,7 @@ static bool OXTDeployToLinuxReadProgramHeaders(OXTDeployFileRef p_file, typename
 		return OXTDeployThrow(kOXTDeployErrorLinuxBadSegmentSize);
 
 	// Allocate the array of the entries
-	r_table = new (nothrow) typename T::Phdr[p_header . e_phnum];
-	if (r_table == NULL)
+	if (!r_table . New(p_header . e_phnum))
 		return OXTDeployThrow(kOXTDeployErrorNoMemory);
 
 	// Next read each entry in from the file
@@ -558,7 +552,7 @@ static bool OXTDeployToLinuxReadProgramHeaders(OXTDeployFileRef p_file, typename
 }
 
 template<typename T>
-static bool OXTDeployToLinuxReadString(OXTDeployFileRef p_file, typename T::Shdr& p_string_header, uint32_t p_index, char*& r_string)
+static bool OXTDeployToLinuxReadString(OXTDeployFileRef p_file, typename T::Shdr& p_string_header, uint32_t p_index, OXTAutoArray<char>& r_string)
 {
 	bool t_success = true;
 
@@ -569,16 +563,13 @@ static bool OXTDeployToLinuxReadString(OXTDeployFileRef p_file, typename T::Shdr
 	// As the string table does not contain any string lengths and they are
 	// just NUL terminated, we must gradually load portions until a NUL is
 	// reached.
-	char *t_buffer = nullptr;
-	uint32_t t_length = 0;
-    
 	while(t_success)
 	{
 		// Compute how much data to read - this is either the fixed chunk
 		// size of 32, or the rest of the data in the section; whichever is
 		// smaller.
 		uint32_t t_request;
-		t_request = OXTU_min(32U, p_string_header . sh_size - (p_index + t_length));
+		t_request = OXTU_min(32U, p_string_header . sh_size - (p_index + r_string . Size()));
 
 		// If we are about to request 0 bytes, then this is a malformed
 		// string.
@@ -588,7 +579,7 @@ static bool OXTDeployToLinuxReadString(OXTDeployFileRef p_file, typename T::Shdr
 		// Try to read the chunk of data
 		char t_piece[32];
 		if (t_success)
-			t_success = OXTDeployFileReadAt(p_file, t_piece, t_request, p_string_header . sh_offset + p_index + t_length);
+			t_success = OXTDeployFileReadAt(p_file, t_piece, t_request, p_string_header . sh_offset + p_index + r_string . Size());
 
 		// Adjust the size of request, by whether there is NUL in the piece
 		uint32_t t_piece_size;
@@ -609,28 +600,19 @@ static bool OXTDeployToLinuxReadString(OXTDeployFileRef p_file, typename T::Shdr
 		// Resize the output buffer and copy in the new data
 		if (t_success)
 		{
-			char *t_new_buffer;
-			t_new_buffer = (char *)realloc(t_buffer, t_length + t_piece_size);
-			if (t_new_buffer != NULL)
-			{
-				t_buffer = t_new_buffer;
-				memcpy(t_buffer + t_length, t_piece, t_piece_size);
-				t_length += t_piece_size;
-			}
+			uindex_t t_length;
+			t_length = r_string . Size();
+			if (r_string . Extend(t_length + t_piece_size))
+				memcpy(r_string . Ptr() + t_length, t_piece, t_piece_size);
 			else
 				t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
 		}
 
 		// Next check to see if we are done, by looking at the last
 		// (new) byte in the buffer.
-		if (t_success && t_buffer[t_length - 1] == '\0')
+		if (t_success && r_string[r_string . Size() - 1] == '\0')
 			break;
 	}
-
-	if (t_success)
-		r_string = t_buffer;
-	else
-		free(t_buffer);
 
 	return t_success;
 }
@@ -668,9 +650,9 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
 	// First thing we do is open the files.
 	OXTDeployFileRef t_engine, t_output;
 	t_engine = t_output = NULL;
-	if (t_success && !OXTDeployFileOpen(p_params . engine, kOXTOpenFileModeRead, t_engine))
+	if (t_success && !OXTDeployFileOpen(*p_params . engine, kOXTOpenFileModeRead, t_engine))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
-	if (t_success && !OXTDeployFileOpen(p_params . output, kOXTOpenFileModeCreate, t_output))
+	if (t_success && !OXTDeployFileOpen(*p_params . output, kOXTOpenFileModeCreate, t_output))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoOutput);
 
 	// Now read in the main ELF header
@@ -679,14 +661,12 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
 		t_success = OXTDeployToLinuxReadHeader<T>(t_engine, p_is_android, t_header);
 
 	// Next read in the section header table
-	typename T::Shdr *t_section_headers;
-	t_section_headers = NULL;
+	OXTAutoArray<typename T::Shdr> t_section_headers;
 	if (t_success)
 		t_success = OXTDeployToLinuxReadSectionHeaders<T>(t_engine, t_header, t_section_headers);
 
 	// Next read in the program header table
-	typename T::Phdr *t_program_headers;
-	t_program_headers = NULL;
+	OXTAutoArray<typename T::Phdr> t_program_headers;
 	if (t_success)
 		t_success = OXTDeployToLinuxReadProgramHeaders<T>(t_engine, t_header, t_program_headers);
 
@@ -697,22 +677,25 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
 	t_payload_section = NULL;
 	for(uint32_t i = 0; t_success && i < t_header . e_shnum && t_project_section == NULL; i++)
 	{
-        OXTAutoMallocPointer<char> t_section_name;
-		t_success = OXTDeployToLinuxReadString<T>(t_engine, t_section_headers[t_header . e_shstrndx], t_section_headers[i] . sh_name, &t_section_name);
+        OXTAutoArray<char> t_section_name;
+		if (t_header . e_shstrndx >= t_section_headers . Size())
+			t_success = OXTDeployThrow(kOXTDeployErrorLinuxBadStringIndex);
+		if (t_success)
+			t_success = OXTDeployToLinuxReadString<T>(t_engine, t_section_headers[t_header . e_shstrndx], t_section_headers[i] . sh_name, t_section_name);
 
 		// Notice that the whole name is compared, this is to ensure we match
 		// .project only and not .project<otherchar>. (Most names are shorter:
 		// the first section has none at all.)
-		if (t_success && strcmp(*t_section_name, ".project") == 0)
+		if (t_success && strcmp(t_section_name . Ptr(), ".project") == 0)
 			t_project_section = &t_section_headers[i];
-		if (t_success && strcmp(*t_section_name, ".payload") == 0)
+		if (t_success && strcmp(t_section_name . Ptr(), ".payload") == 0)
 			t_payload_section = &t_section_headers[i];
 	}
 
 	if (t_success && t_project_section == NULL)
 		t_success = OXTDeployThrow(kOXTDeployErrorLinuxNoProjectSection);
 
-	if (t_success && (!OXTStringIsEmpty(p_params . payload)) && t_payload_section == NULL)
+	if (t_success && (!OXTStringIsEmpty(*p_params . payload)) && t_payload_section == NULL)
 		t_success = OXTDeployThrow(kOXTDeployErrorLinuxNoPayloadSection);
 
 	// Next check that there are no loadable sections after the project section.
@@ -721,7 +704,7 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
     // we check segment ordering later).
 	if (t_success)
     {
-		for (typename T::Shdr* t_section = t_project_section + 1; t_section < t_section_headers + t_header . e_shnum; t_section += 1)
+		for (typename T::Shdr* t_section = t_project_section + 1; t_section < t_section_headers . Ptr() + t_header . e_shnum; t_section += 1)
         {
 			 if (t_section -> sh_addr > t_project_section -> sh_addr)
 			 {
@@ -819,7 +802,7 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
         t_end_offset = t_project_section->sh_offset + t_project_section->sh_size;
             
         t_end_size = 0;
-        for (size_t i = 0; i < t_header.e_shnum; i++)
+        for (uindex_t i = 0; i < t_header.e_shnum; i++)
         {
             uint32_t t_section_end = t_section_headers[i].sh_offset + t_section_headers[i].sh_size;
             if (t_section_end > t_end_offset + t_end_size)
@@ -839,7 +822,7 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
 		t_project_segment -> p_memsz += t_payload_delta + t_project_delta;
 
         // Update the sections that follow the project/payload
-		for (typename T::Shdr* t_section = t_project_section + 1; t_section < t_section_headers + t_header . e_shnum; t_section += 1)
+		for (typename T::Shdr* t_section = t_project_section + 1; t_section < t_section_headers . Ptr() + t_header . e_shnum; t_section += 1)
         {
 			if (t_section -> sh_offset >= t_end_offset)
 				t_section -> sh_offset += t_project_delta + t_payload_delta;
@@ -858,7 +841,7 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
 		// Update the segments that follow the project/payload
         // Note that segments aren't necessarily in increasing order of file
         // offset.
-        for (typename T::Phdr* t_segment = t_program_headers; t_segment < t_program_headers + t_header.e_phnum; t_segment += 1)
+        for (typename T::Phdr* t_segment = t_program_headers . Ptr(); t_segment < t_program_headers . Ptr() + t_header.e_phnum; t_segment += 1)
         {
             // Skip segments that precede the segment we adjusted
             if (t_segment == t_project_segment || t_segment->p_offset < t_end_offset)
@@ -896,7 +879,7 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
 	if (t_success)
 		t_success = OXTDeployFileWriteAt(t_output, &t_header, sizeof(typename T::Ehdr), 0);
 	if (t_success)
-		t_success = OXTDeployFileWriteAt(t_output, t_program_headers, t_segment_table_size, t_segment_table_offset);
+		t_success = OXTDeployFileWriteAt(t_output, t_program_headers . Ptr(), t_segment_table_size, t_segment_table_offset);
 
 	// Write out the remaining original data
 	if (t_success)
@@ -904,27 +887,13 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
 
 	// Finally write out the new section table
 	if (t_success)
-		t_success = OXTDeployFileWriteAt(t_output, t_section_headers, t_section_table_size, t_section_table_offset);
-
-	delete[] t_program_headers;
-	delete[] t_section_headers;
+		t_success = OXTDeployFileWriteAt(t_output, t_section_headers . Ptr(), t_section_table_size, t_section_table_offset);
 
 	OXTDeployFileClose(t_engine);
 	OXTDeployFileClose(t_output);
 
-	// OK-2010-02-22: [[Bug 8624]] - Standalones not being made executable if they contain accented chars in path.
-	OXTStringRef t_path;
-	t_path = p_params.output;
-	
-	// If on Mac OS X or Linux, make the file executable
-#if defined(_MACOSX) || defined(_LINUX)
 	if (t_success)
-    {
-        OXTAutoStringRefAsUTF8String t_utf8_path;
-        /* UNCHECKED */ t_utf8_path . Lock(t_path);
-        chmod(*t_utf8_path, 0755);
-        }
-#endif
+		t_success = OXTDeployFileMakeExecutable(*p_params . output);
 	
 	return t_success ? ES_NORMAL : ES_ERROR;
 }
@@ -940,7 +909,7 @@ Exec_stat OXTDeployToELF(const OXTDeployParameters& p_params, bool p_is_android)
     
     OXTDeployFileRef t_engine;
     t_engine = NULL;
-    if (t_success && !OXTDeployFileOpen(p_params . engine, kOXTOpenFileModeRead, t_engine))
+    if (t_success && !OXTDeployFileOpen(*p_params . engine, kOXTOpenFileModeRead, t_engine))
         t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
     
     char t_ident[EI_NIDENT];

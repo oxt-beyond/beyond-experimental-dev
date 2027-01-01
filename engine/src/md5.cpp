@@ -260,18 +260,18 @@ void md5_init(md5_state_t *pms)
 	pms->abcd[3] = 0x10325476;
 }
 
-void md5_append(md5_state_t *pms, const md5_byte_t *data, int nbytes)
+void md5_append(md5_state_t *pms, const md5_byte_t *data, size_t nbytes)
 {
 	const md5_byte_t *p = data;
-	int left = nbytes;
-	int offset = (pms->count[0] >> 3) & 63;
-	md5_word_t nbits = (md5_word_t)nbytes << 3;
+	size_t left = nbytes;
+	size_t offset = (pms->count[0] >> 3) & 63;
+	md5_word_t nbits = (md5_word_t)(nbytes << 3);
 
-	if (nbytes <= 0)
+	if (nbytes == 0)
 		return;
 
 	/* Update the message length. */
-	pms->count[1] += nbytes >> 29;
+	pms->count[1] += (md5_word_t)(nbytes >> 29);
 	pms->count[0] += nbits;
 	if (pms->count[0] < nbits)
 		pms->count[1]++;
@@ -279,7 +279,7 @@ void md5_append(md5_state_t *pms, const md5_byte_t *data, int nbytes)
 	/* Process an initial partial block. */
 	if (offset)
 	{
-		int copy = (offset + nbytes > 64 ? 64 - offset : nbytes);
+		size_t copy = (offset + nbytes > 64 ? 64 - offset : nbytes);
 
 		memcpy(pms->buf + offset, p, copy);
 		if (offset + copy < 64)

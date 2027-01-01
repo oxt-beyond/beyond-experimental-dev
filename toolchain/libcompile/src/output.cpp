@@ -38,10 +38,16 @@
 //////////
 
 static FILE *s_output = NULL;
+static const char *s_output_path = NULL;
 
-void OutputFileBegin(FILE *p_file)
+void OutputFileBegin(FILE *p_file, const char *p_path)
 {
     s_output = p_file;
+    s_output_path = p_path;
+
+    // No path means that nobody asked for the file.
+    if (p_file == NULL && p_path != NULL)
+        Error_CouldNotWriteOutputFile(p_path);
 }
 
 void OutputWrite(const char *p_string)
@@ -91,7 +97,15 @@ void OutputEnd(void)
     if (s_output == NULL)
         return;
     
-    fclose(s_output);
+    // What doesn't fit on the disk shows only when the last of it is written.
+    bool t_written;
+    t_written = ferror(s_output) == 0;
+    if (fclose(s_output) != 0)
+        t_written = false;
+    s_output = NULL;
+
+    if (!t_written)
+        Error_CouldNotWriteOutputFile(s_output_path);
 }
 
 /* This is the same as OutputWriteS, but escapes special XML
@@ -151,7 +165,7 @@ void OutputWriteXmlS(const char *p_left, const char *p_string, const char *p_rig
 	}
 	else
 	{
-		/* UNCHECKED */ abort();
+		abort();
 	}
 }
 

@@ -128,7 +128,7 @@ static bool measure_array_entry_with_key(uindex_t p_key_length, OXTValueRef p_va
         t_size += 4 + OXTDataGetLength((OXTDataRef)p_value);
         break;
 	default:
-		OXTAssert(false);
+		// (a list, written as no value: save_array_to_stream)
 		break;
 	}
 
@@ -515,7 +515,7 @@ IO_stat OXTArraySaveToHandleLegacy(OXTArrayRef self, IO_handle p_stream)
 	array_info_context_t t_info;
 	t_info . is_large = false;
 	t_info . non_array_count = 0;
-	OXTArrayApply(self, get_array_info, &t_info);
+	(void)OXTArrayApply(self, get_array_info, &t_info);
 
 	uint32_t t_writable_nfilled;
 	t_writable_nfilled = t_info . non_array_count;
@@ -576,7 +576,8 @@ static bool save_array_to_stream(void *p_context, OXTArrayRef p_array, OXTNameRe
 		break;
     case kOXTValueTypeCodeData:
         t_type = VF_STRING;
-        OXTStringDecode((OXTDataRef)p_value, kOXTStringEncodingNative, false, &t_string_buffer);
+        if (!OXTStringDecode((OXTDataRef)p_value, kOXTStringEncodingNative, false, &t_string_buffer))
+            return false;
         t_str_value = *t_string_buffer;
         break;
 	case kOXTValueTypeCodeNumber:
@@ -596,7 +597,14 @@ static bool save_array_to_stream(void *p_context, OXTArrayRef p_array, OXTNameRe
         }
 		break;
     default:
-        OXTUnreachableReturn(false);
+		// OXT-Beyond: A list, or another kind of value that only newer stack
+		//   files and extensions have. These formats have nothing for it, and
+		//   it is written as no value, as it is measured. A damaged file can
+		//   have one in a custom property, and saving its stack in a format
+		//   before 7.0 ended the engine.
+		t_type = VF_UNDEFINED;
+		t_str_value = kOXTEmptyString;
+		break;
 	}
 
 	// OXT-Beyond: The key written, and measured, is a native copy

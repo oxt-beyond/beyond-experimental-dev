@@ -1,0 +1,60 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- A widget that shows a window of the system in its place (native-views.livecodescript): the one
+-- whose number its "view" is given, 0 for none.
+widget com.livecode.lcs_tests.core.interface.native_view
+
+use com.livecode.canvas
+use com.livecode.engine
+use com.livecode.foreign
+use com.livecode.widget
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond"
+metadata title is "Native View"
+
+-- (a number comes back as it is, and is a pointer then)
+foreign handler _NumberAsPointer(in pNumber as CLong) returns optional Pointer binds to "c:labs"
+
+property view get mView set SetView
+
+private variable mView as Integer
+
+public handler OnCreate()
+   put 0 into mView
+end handler
+
+public handler OnPaint()
+   set the paint of this canvas to solid paint with color [0, 0, 1]
+   fill rectangle path of my bounds on this canvas
+end handler
+
+private handler SetView(in pView as Integer)
+   put pView into mView
+   if pView is 0 then
+      set my native layer to nothing
+   else
+      variable tView as optional Pointer
+      unsafe
+         put _NumberAsPointer(pView) into tView
+      end unsafe
+      set my native layer to tView
+   end if
+end handler
+
+end widget

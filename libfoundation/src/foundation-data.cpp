@@ -675,21 +675,18 @@ bool OXTDataReplaceBytes(OXTDataRef self, OXTRange p_range, const byte_t *p_byte
     
     __OXTDataClampRange(self, p_range);
     
-    // Work out the new size of the string.
-    uindex_t t_new_char_count;
-    t_new_char_count = self->byte_count - p_range.length + p_byte_count;
-    
-    if (t_new_char_count > self->byte_count)
+    // (The size of all the data with the new bytes isn't worked out here: it can be more than
+    // an uindex_t can say. It was, and the data was taken to be shorter then.)
+    if (p_byte_count > p_range.length)
     {
-        // Expand the string at the end of the range by the amount extra we
-        // need.
-        if (!__OXTDataExpandAt(self, p_range.offset + p_range.length, t_new_char_count - self->byte_count))
+        // Expand the data at the end of the range by the amount extra we need.
+        if (!__OXTDataExpandAt(self, p_range.offset + p_range.length, p_byte_count - p_range.length))
             return false;
     }
-    else if (t_new_char_count < self->byte_count)
+    else if (p_byte_count < p_range.length)
     {
         // Shrink the last part of the range by the amount less we need.
-        __OXTDataShrinkAt(self, p_range.offset + (p_range.length - (self->byte_count - t_new_char_count)), (self->byte_count - t_new_char_count));
+        __OXTDataShrinkAt(self, p_range.offset + p_byte_count, p_range.length - p_byte_count);
     }
     
     // Copy across the replacement chars.

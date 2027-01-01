@@ -64,7 +64,8 @@ public:
 		OXTScriptPoint sp(p_text);
 
 		// Create a new chunk object to parse the reference into
-		/* UNCHECKED */ OXTAutoPointer<OXTChunk> t_chunk = new (nothrow) OXTChunk(False);
+		OXTAutoPointer<OXTChunk> t_chunk = new (nothrow) OXTChunk(False);
+		OXTMust(*t_chunk != nullptr);
 
 		// Attempt to parse a chunk. We also check that there is no 'junk' at
 		// the end of the string - if there is, its an error. Note the errorlock
@@ -103,7 +104,7 @@ public:
 		case OT_ENCRYPT_STACK:
 			{
 				OXTStack *t_stack = nil;
-				/* UNCHECKED */ OXTStackSecurityCreateStack(t_stack);
+				OXTMust(OXTStackSecurityCreateStack(t_stack));
 				return t_stack;
 			}
 		case OT_CARD:

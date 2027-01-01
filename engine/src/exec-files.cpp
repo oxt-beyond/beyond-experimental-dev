@@ -42,6 +42,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "util.h"
 #include "uidc.h"
 #include "oxterror.h"
+#include "nomemory.h"
+#include "textwriter.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -164,14 +166,17 @@ OXTFilesEvalFileItemsOfDirectory(OXTExecContext& ctxt,
 		return;
 	}
 	OXTAutoListRef t_list;
-	if (OXTS_getentries(p_directory, p_files, p_detailed, p_utf8, &t_list))
+	if (!OXTS_getentries(p_directory, p_files, p_detailed, p_utf8, &t_list))
 	{
-		OXTListCopyAsString(*t_list, r_string);
+		// (A folder that can't be read has nothing in it. Where there is no memory for the
+		// list, the script has to know)
+		OXTOrTellIfNoMemory(false);
+		r_string = OXTValueRetain(kOXTEmptyString);
+		return;
 	}
-	else
-	{
-		OXTStringCopy(kOXTEmptyString, r_string);
-	}
+
+	if (!OXTListCopyAsString(*t_list, r_string))
+		ctxt . Throw();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -240,7 +245,8 @@ void OXTFilesEvalOpenFiles(OXTExecContext& ctxt, OXTStringRef& r_string)
 
 void OXTFilesEvalTempName(OXTExecContext& ctxt, OXTStringRef& r_string)
 {
-	OXTS_tmpnam(r_string);
+	// (It is empty when there can be none)
+	(void)OXTS_tmpnam(r_string);
 }
 
 void OXTFilesEvalSpecialFolderPath(OXTExecContext& ctxt, OXTStringRef p_folder, OXTStringRef& r_path)
@@ -254,9 +260,10 @@ void OXTFilesEvalSpecialFolderPath(OXTExecContext& ctxt, OXTStringRef p_folder, 
     bool t_error;
     OXTNewAutoNameRef t_path;
     t_error = false;
-    OXTNameCreate(p_folder, &t_path);
+    if (!OXTNameCreate(p_folder, &t_path))
+        t_error = true;
     // We have a special, mode-specific resource folder
-    if (OXTNameIsEqualToCaseless(*t_path, OXTN_resources))
+    else if (OXTNameIsEqualToCaseless(*t_path, OXTN_resources))
         OXTModeGetResourcesFolder(r_path);
     else if (!OXTS_getspecialfolder(*t_path, r_path))
         t_error = true;
@@ -494,7 +501,11 @@ void OXTFilesEvalSetRegistryWithType(OXTExecContext& ctxt, OXTStringRef p_key, O
 	if (t_type == kOXTSRegistryValueTypeSz || t_type == kOXTSRegistryValueTypeMultiSz
 		|| t_type == kOXTSRegistryValueTypeExpandSz || t_type == kOXTSRegistryValueTypeLink)
 	{
-		/* UNCHECKED */ ctxt.ConvertToString(p_value, (OXTStringRef&)&t_converted);
+		if (!ctxt.ConvertToString(p_value, (OXTStringRef&)&t_converted))
+		{
+			ctxt.Throw();
+			return;
+		}
 	}
     else if (t_type == kOXTSRegistryValueTypeNone)
     {
@@ -504,7 +515,11 @@ void OXTFilesEvalSetRegistryWithType(OXTExecContext& ctxt, OXTStringRef p_key, O
     }
 	else    // Includes REG_BINARY, REG_DWORD (and variants), REG_QWORD
 	{
-		/* UNCHECKED */ ctxt.ConvertToData(p_value, (OXTDataRef&)&t_converted);
+		if (!ctxt.ConvertToData(p_value, (OXTDataRef&)&t_converted))
+		{
+			ctxt.Throw();
+			return;
+		}
 	}
 
 	OXTAutoStringRef t_error;
@@ -798,8 +813,7 @@ void OXTFilesExecLaunchUrl(OXTExecContext& ctxt, OXTStringRef p_url)
     {
         // MW-2008-04-02: [[ Bug 6306 ]] Make sure we escape invalid URL characters to save
         //   the user having to do so.
-        OXTAutoStringRef t_mutable_string;
-        /* UNCHECKED */ OXTStringCreateMutable(0, &t_mutable_string);
+        OXTTextWriter t_escaped;
         uindex_t t_index = 0;
         while (t_index != OXTStringGetLength((p_url)))
         {
@@ -812,15 +826,18 @@ void OXTFilesExecLaunchUrl(OXTExecContext& ctxt, OXTStringRef p_url)
             // MW-2008-06-12: [[ Bug 6446 ]] We must not escape '#' because this breaks URL
             //   anchors.
             if (t_char < 128 && (isalnum(t_char) || strchr("$-_.+!*'%(),;/?:@&=#", t_char) != NULL))
-                /* UNCHECKED */ OXTStringAppendNativeChar(*t_mutable_string, t_char);
+                t_escaped . AppendNativeChars(&t_char, 1);
             else
-                OXTStringAppendFormat(*t_mutable_string, "%%%02X", t_char);
-            //t_new_ep . appendstringf("%%%02X", t_char);
+                t_escaped . AppendFormat("%%%02X", t_char);
 
             t_index += 1;
         }
 
-        t_new_url = *t_mutable_string;
+        if (!t_escaped . Finish(&t_new_url))
+        {
+            ctxt . Throw();
+            return;
+        }
     }
     else
         t_new_url = p_url;
@@ -1129,7 +1146,8 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 		break;
 	}
 
-	uint4 size; 
+	// (A count that a script gives times 8 can be more than an uint4 has)
+	uint64_t t_size;
 
     if (p_encoding != kOXTFileEncodingNative && p_encoding != kOXTFileEncodingBinary)
     {
@@ -1141,30 +1159,30 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 	{
 	case FU_INT1:
 	case FU_UINT1:
-		size = p_count;
+		t_size = p_count;
 		break;
 	case FU_INT2:
 	case FU_UINT2:
-		size = p_count * 2;
+		t_size = (uint64_t)p_count * 2;
 		break;
 	case FU_INT4:
 	case FU_UINT4:
 	case FU_REAL4:
-		size = p_count * 4;
+		t_size = (uint64_t)p_count * 4;
 		break;
 	case FU_INT8:
 	case FU_UINT8:
-		size = p_count * 4;
+		t_size = (uint64_t)p_count * 4;
 		break;
 	case FU_REAL8:
-		size = p_count * 8;
+		t_size = (uint64_t)p_count * 8;
         break;
     case FU_CHARACTER:
     case FU_CODEPOINT:
     case FU_CODEUNIT:
     // AL-2014-25-06: [[ Bug 12650 ]] Unit type can be FU_BYTE
     case FU_BYTE:
-        size = p_count;
+        t_size = p_count;
         break;
     default:
         r_stat = IO_ERROR;
@@ -1172,7 +1190,13 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
     }
 
     OXTAutoNativeCharArray t_current;
-	/* UNCHECKED */ t_current.New(size);
+    if (t_size > UINT32_MAX || !t_current.New((uindex_t)t_size))
+    {
+        r_stat = IO_ERROR;
+        return;
+    }
+
+    uint4 size = (uint4)t_size;
 
     uint4 tsize = 0;
 
@@ -1238,7 +1262,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			int1 *i1ptr = (int1 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", i1ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", i1ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1252,7 +1276,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			int2 *i2ptr = (int2 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", i2ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", i2ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1266,7 +1290,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			int4 *i4ptr = (int4 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", i4ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", i4ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1280,7 +1304,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			int4 *i8ptr = (int4 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", i8ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", i8ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1294,7 +1318,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			real4 *r4ptr = (real4 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%f", r4ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%f", r4ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1308,7 +1332,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			real8 *r8ptr = (real8 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%lf", r8ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%lf", r8ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1322,7 +1346,7 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			uint1 *u1ptr = (uint1 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", u1ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", u1ptr[i]);
 				if (i != 0)
 					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
@@ -1336,10 +1360,11 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			uint2 *u2ptr = (uint2 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", u2ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", u2ptr[i]);
 				if (i != 0)
-					t_success && OXTStringAppendNativeChar(t_buffer, ',');
-				t_success && OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
+					t_success = OXTStringAppendNativeChar(t_buffer, ',');
+                if (t_success)
+                    t_success = OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
 			}
 		}
 		break;
@@ -1350,11 +1375,11 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
 				// OXT-Beyond: (as it is. Above 2147483647 it came out below zero)
-				t_num_chars = sprintf(buffer, "%u", u4ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%u", u4ptr[i]);
 				if (i != 0)
-					t_success && OXTStringAppendNativeChar(t_buffer, ',');
+					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
-                    t_success && OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
+                    t_success = OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
 			}
 		}
 		break;
@@ -1364,11 +1389,11 @@ void OXTFilesExecPerformReadFixedFor(OXTExecContext& ctxt, IO_handle p_stream, i
 			uint4 *u8ptr = (uint4 *)t_current.Chars();
 			for (uint4 i = 0 ; t_success && i < p_count ; i++)
 			{
-				t_num_chars = sprintf(buffer, "%d", u8ptr[i]);
+				t_num_chars = snprintf(buffer, sizeof(buffer), "%d", u8ptr[i]);
 				if (i != 0)
-					t_success && OXTStringAppendNativeChar(t_buffer, ',');
+					t_success = OXTStringAppendNativeChar(t_buffer, ',');
                 if (t_success)
-                    t_success && OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
+                    t_success = OXTStringAppendNativeChars(t_buffer, (char_t *)buffer, t_num_chars);
 			}
 		}
         break;
@@ -1452,6 +1477,8 @@ struct OXTFilesBytesRead
 // For a UTF-8 character, it might read more than one codepoint, the number of codeunit read is returned
 // SN-2014-06-18 [[ Bug 12538 ]] Read from process until empty
 // Added p_empty_allowed, to allow a read to fail in case we read 'until empty'
+// (If there is no memory for it, its bytes go back to the stream, and r_stat is IO_ERROR: the script
+// gets what was read before it, and can read on from there.)
 uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenum_t p_encoding, bool p_empty_allowed, real8 &x_duration, IO_handle p_stream, OXTStringRef x_buffer, OXTFilesBytesRead &r_bytes, IO_stat &r_stat)
 {
     uint4 t_codeunit_added = 0;
@@ -1459,17 +1486,18 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
 
 	do
 	{
-		OXTAutoByteArray t_bytes;
+		// (A letter of UTF-8 has up to six)
+		byte_t t_bytes[6] = {};
 		uint4 t_bytes_read = 0;
+		bool t_is_added = true;
 		switch(p_encoding)
 		{
 			case kOXTFileEncodingNative:
-			t_bytes . New(1);
-			r_stat = OXTS_readall(t_bytes.Bytes(), 1, p_stream, t_bytes_read);
+			r_stat = OXTS_readall(t_bytes, 1, p_stream, t_bytes_read);
 
 			if (t_bytes_read == 1)
 			{
-				OXTStringAppendNativeChar(x_buffer, (char)t_bytes.Bytes()[0]);
+				t_is_added = OXTStringAppendNativeChar(x_buffer, (char)t_bytes[0]);
 				t_codeunit_added = 1;
 			}
             // SN-2014-12-02: [[ Bug 14135 ]] Do not wait if reading empty may occur
@@ -1480,21 +1508,19 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
 		case kOXTFileEncodingUTF16:
 		case kOXTFileEncodingUTF16LE:
 		case kOXTFileEncodingUTF16BE:
-			t_bytes . New(2);
-			r_stat = OXTS_readall(t_bytes.Bytes(), 2, p_stream, t_bytes_read);
+			r_stat = OXTS_readall(t_bytes, 2, p_stream, t_bytes_read);
 
 			if (t_bytes_read == 2 ||
 					(t_bytes_read == 1 && r_stat == IO_EOF))
 			{
 				unichar_t t_codeunit;
+				memcpy(&t_codeunit, t_bytes, sizeof(t_codeunit));
 
 				// Reverse the bytes in case it's needed
 				if (p_encoding == kOXTFileEncodingUTF16BE)
-					t_codeunit = OXTSwapInt16HostToBig(((unichar_t*)t_bytes . Bytes())[0]);
-				else
-					t_codeunit = *(unichar_t*)t_bytes . Bytes();
+					t_codeunit = OXTSwapInt16HostToBig(t_codeunit);
 
-				OXTStringAppendChar(x_buffer, t_codeunit);
+				t_is_added = OXTStringAppendChar(x_buffer, t_codeunit);
 				t_codeunit_added = 1;
             }
             // SN-2014-12-02: [[ Bug 14135 ]] Do not wait if reading empty may occur
@@ -1505,17 +1531,17 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
         case kOXTFileEncodingUTF32:
         case kOXTFileEncodingUTF32LE:
         case kOXTFileEncodingUTF32BE:
-            t_bytes . New(4);
-            r_stat = OXTS_readall(t_bytes.Bytes(), 4, p_stream, t_bytes_read);
+            r_stat = OXTS_readall(t_bytes, 4, p_stream, t_bytes_read);
             
             if (t_bytes_read == 4 || r_stat == IO_EOF)
             {
                 OXTAutoStringRef t_string;
                 
-                /* UNCHECKED */ OXTStringCreateWithBytes(t_bytes . Bytes(), t_bytes_read, OXTS_file_to_string_encoding((OXTFileEncodingType)p_encoding), false, &t_string);
-                /* UNCHECKED */ OXTStringAppend(x_buffer, *t_string);
-                
-                t_codeunit_added = OXTStringGetLength(*t_string);
+                t_is_added = OXTStringCreateWithBytes(t_bytes, t_bytes_read, OXTS_file_to_string_encoding((OXTFileEncodingType)p_encoding), false, &t_string) &&
+                             OXTStringAppend(x_buffer, *t_string);
+
+                if (t_is_added)
+                    t_codeunit_added = OXTStringGetLength(*t_string);
             }
             // SN-2014-12-02: [[ Bug 14135 ]] Do not wait if reading empty may occur
             else if (!p_empty_allowed)
@@ -1523,12 +1549,11 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
             break;
                 
 		case kOXTFileEncodingUTF8:
-			t_bytes . New(1);
-			r_stat = OXTS_readall(t_bytes . Bytes(), 1, p_stream, t_bytes_read);
+			r_stat = OXTS_readall(t_bytes, 1, p_stream, t_bytes_read);
 
 			if (t_bytes_read == 1)
 			{
-				byte_t t_byte = t_bytes . Bytes()[0];
+				byte_t t_byte = t_bytes[0];
 				uint4 t_to_read;
 				bool t_sequence_correct;
 
@@ -1559,11 +1584,7 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
 					// Read all the expected bytes from the lead one
 					for (uint4 i = 1; i < t_to_read + 1 && t_sequence_correct; )
 					{
-						// OXT-Beyond: Extend is given the new size, which was
-						//   the old one, so all but the first byte of a letter
-						//   were written behind the end of the buffer.
-						/* UNCHECKED */ t_bytes . Extend(i + 1);
-						r_stat = OXTS_readall(t_bytes . Bytes() + i, 1, p_stream, t_rsize);
+						r_stat = OXTS_readall(t_bytes + i, 1, p_stream, t_rsize);
 						if (t_rsize != 1)
 						{
 							// If we couldn't read the byte, let's wait first
@@ -1575,7 +1596,7 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
 						else
 						{
 							// The sequence is correct if the byte starts with 110xxxxx
-							t_sequence_correct = *((byte_t*)t_bytes . Bytes() + i) < 0xC0;
+							t_sequence_correct = t_bytes[i] < 0xC0;
 							++i;
 
 							t_bytes_read += t_rsize;
@@ -1586,14 +1607,15 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
 				if (t_sequence_correct)
 				{
 					OXTAutoStringRef t_codepoints;
-					OXTStringCreateWithBytes(t_bytes . Bytes(), t_bytes_read, kOXTStringEncodingUTF8, false, &t_codepoints);
-					t_codeunit_added = OXTStringGetLength(*t_codepoints);
-					OXTStringAppend(x_buffer, *t_codepoints);
+					t_is_added = OXTStringCreateWithBytes(t_bytes, t_bytes_read, kOXTStringEncodingUTF8, false, &t_codepoints) &&
+					             OXTStringAppend(x_buffer, *t_codepoints);
+					if (t_is_added)
+						t_codeunit_added = OXTStringGetLength(*t_codepoints);
 				}
 				else
 				{
 					// Append the <?> character ('?' in a diamond) instead of the sequence
-					OXTStringAppendChar(x_buffer, 0xFFFD);
+					t_is_added = OXTStringAppendChar(x_buffer, 0xFFFD);
 					t_codeunit_added = 1;
 
 					// Put back the last char if there is no stream error
@@ -1602,7 +1624,7 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
 					if (r_stat == IO_NORMAL)
 					{
 						t_bytes_read--;
-						OXTFilesPutBack(p_stream, t_bytes . Bytes() + t_bytes_read, 1);
+						OXTFilesPutBack(p_stream, t_bytes + t_bytes_read, 1);
 					}
 				}
             }
@@ -1615,8 +1637,15 @@ uint4 OXTFilesExecPerformReadCodeUnit(OXTExecContext& ctxt, int4 p_index, intenu
 			r_stat = IO_ERROR;
 		}
 
+		if (!t_is_added)
+		{
+			OXTFilesPutBack(p_stream, t_bytes, t_bytes_read);
+			r_stat = IO_ERROR;
+			return 0;
+		}
+
 		if (t_codeunit_added != 0)
-			r_bytes . Add(t_bytes . Bytes(), t_bytes_read);
+			r_bytes . Add(t_bytes, t_bytes_read);
 	}
     // SN-2014-06-18 [[ Bug 12538 ]] Read from process until empty
     // We only read once in case the reading is allowed to return empty
@@ -1694,7 +1723,10 @@ bool OXTFilesExecPerformReadChunk(OXTExecContext &ctxt, int4 p_index, intenum_t 
         uindex_t t_initial_length;
         
         if (!OXTStringMutableCopySubstring(x_buffer, OXTRangeMake(p_last_boundary, UINDEX_MAX), &t_read_buffer))
+        {
+            r_stat = IO_ERROR;
             return false;
+        }
         
         // We keep track of the number of codeunit that we have copied for the
         //  main buffer.
@@ -1711,7 +1743,10 @@ bool OXTFilesExecPerformReadChunk(OXTExecContext &ctxt, int4 p_index, intenum_t 
                 OXTAutoStringRef t_last_codeunits;
                 if (!OXTStringCopySubstring(*t_read_buffer, OXTRangeMake(t_initial_length, UINDEX_MAX), &t_last_codeunits)
                         || !OXTStringAppend(x_buffer, *t_last_codeunits))
+                {
+                    r_stat = IO_ERROR;
                     return false;
+                }
 
                 r_new_boundary = OXTStringGetLength(x_buffer);
 
@@ -1746,14 +1781,21 @@ bool OXTFilesExecPerformReadChunk(OXTExecContext &ctxt, int4 p_index, intenum_t 
                 {
                     // (a first half alone: what follows it is a codepoint of its own)
                     if (!OXTStringRemove(*t_read_buffer, OXTRangeMake(t_length, t_next_read)))
+                    {
+                        r_stat = IO_ERROR;
                         return false;
+                    }
                     OXTFilesPutBack(x_stream, t_bytes . bytes, t_bytes . count);
                 }
             }
 
             OXTRange t_cu_range, t_char_range;
             t_cu_range = OXTRangeMake(0, OXTStringGetLength(*t_read_buffer));
-            OXTStringUnmapIndices(*t_read_buffer, kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range);
+            if (!OXTStringUnmapIndices(*t_read_buffer, kOXTCharChunkTypeGrapheme, t_cu_range, t_char_range))
+            {
+                r_stat = IO_ERROR;
+                return false;
+            }
 
             // OXT-Beyond: something has to come before it. (The codeunits of a number that
             //   is too high for a codepoint are not one char, but nothing is before them.)
@@ -1764,7 +1806,10 @@ bool OXTFilesExecPerformReadChunk(OXTExecContext &ctxt, int4 p_index, intenum_t 
                 OXTAutoStringRef t_new_codeunits;
                 if (!OXTStringCopySubstring(*t_read_buffer, OXTRangeMake(t_initial_length, UINDEX_MAX), &t_new_codeunits)
                         || !OXTStringAppend(x_buffer, *t_new_codeunits))
+                {
+                    r_stat = IO_ERROR;
                     return false;
+                }
                 
                 // The last codeunit is now on part of a new character:
                 //  we can end here the loop, and appendmust end now the loop and mark the position
@@ -1829,7 +1874,7 @@ void OXTFilesExecPerformReadUnicodeFor(OXTExecContext& ctxt, IO_handle p_stream,
     }
 
     OXTAutoStringRef t_output;
-    OXTStringCreateMutable(0, &t_output);
+    OXTMust(OXTStringCreateMutable(0, &t_output));
     OXTFilesBytesRead t_behind;
 
     uint4 t_last_char_boundary = 0;
@@ -1921,7 +1966,7 @@ void OXTFilesExecPerformReadTextUntil(OXTExecContext& ctxt, IO_handle p_stream, 
 	}
 
     OXTAutoStringRef t_output;
-    /* UNCHECKED */ OXTStringCreateMutable(0, &t_output);
+    OXTMust(OXTStringCreateMutable(0, &t_output));
 
     // We don't accept binary or badly processed files
     if (p_encoding == kOXTFileEncodingText
@@ -1936,7 +1981,11 @@ void OXTFilesExecPerformReadTextUntil(OXTExecContext& ctxt, IO_handle p_stream, 
     IO_stat t_stat = IO_NORMAL;
 
     OXTAutoStringRef t_norm_sent;
-    OXTStringNormalizedCopyNFC(p_sentinel, &t_norm_sent);
+    if (!OXTStringNormalizedCopyNFC(p_sentinel, &t_norm_sent))
+    {
+        r_stat = IO_ERROR;
+        return;
+    }
 
     OXTAutoArray<unichar_t> t_norm_buf;
     OXTFilesBytesRead t_behind;
@@ -1970,16 +2019,23 @@ void OXTFilesExecPerformReadTextUntil(OXTExecContext& ctxt, IO_handle p_stream, 
         else if (!OXTStringIsEmpty(*t_norm_sent))
         {
             // Normalise the character read and append it to the normalised buffer
-            unichar_t *t_norm_chunk;
-            uint4 t_norm_chunk_size;
-
-            OXTUnicodeNormaliseNFC(OXTStringGetCharPtr(*t_output) + t_last_char_boundary, t_new_char_boundary - t_last_char_boundary, t_norm_chunk, t_norm_chunk_size);
+            // (Each codeunit was at least a byte: a damaged letter can be several)
+            unichar_t t_chunk[sizeof(t_behind . bytes)];
+            OXTRange t_chunk_range = OXTRangeMakeMinMax(t_last_char_boundary, t_new_char_boundary);
+            OXTAssert(t_chunk_range . length <= ELEMENTS(t_chunk));
+            OXTStringGetChars(*t_output, t_chunk_range, t_chunk);
+            OXTAutoArray<unichar_t> t_norm_chunk;
 
             // Append the normalised chunk read to the normalised buffer
             uint4 t_previous_size = t_norm_buf . Size();
-            /* UNCHECKED */ t_norm_buf . Extend(t_previous_size + t_norm_chunk_size);
-            memcpy(t_norm_buf . Ptr() + t_previous_size, t_norm_chunk, t_norm_chunk_size * sizeof(unichar_t));
-            OXTMemoryDelete(t_norm_chunk);
+            if (!OXTUnicodeNormaliseNFC(t_chunk, t_chunk_range . length, t_norm_chunk . PtrRef(), t_norm_chunk . SizeRef()) ||
+                !t_norm_buf . Extend(t_previous_size + t_norm_chunk . Size()))
+            {
+                t_last_char_boundary = t_new_char_boundary;
+                t_stat = IO_ERROR;
+                break;
+            }
+            memcpy(t_norm_buf . Ptr() + t_previous_size, t_norm_chunk . Ptr(), t_norm_chunk . Size() * sizeof(unichar_t));
 
             uint4 i = OXTStringGetLength(*t_norm_sent) - 1;
             uint4 j = t_norm_buf . Size() - 1;
@@ -2003,12 +2059,13 @@ void OXTFilesExecPerformReadTextUntil(OXTExecContext& ctxt, IO_handle p_stream, 
                         // We already have the next char loaded
                         // If it's a '\n', we remove it
                         if (OXTStringGetCharAtIndex(*t_output, t_new_char_boundary) == '\n')
-                            /* UNCHECKED */ OXTStringRemove(*t_output, OXTRangeMake(t_new_char_boundary, 1));
+                            OXTMust(OXTStringRemove(*t_output, OXTRangeMake(t_new_char_boundary, 1)));
                     }
                     else if (OXTFilesReadLineFeed(p_stream, p_encoding))
                     {
                         // Reaching that point, we want to change the last char of the buffer (being a lone <CR>) to an LF
-                        /* UNCHECKED */ OXTStringReplace(*t_output, OXTRangeMake(t_last_char_boundary, 1), OXTSTR("\n"));
+                        // (Neither this nor the one above needs memory: the text gets no longer)
+                        OXTMust(OXTStringReplace(*t_output, OXTRangeMake(t_last_char_boundary, 1), OXTSTR("\n")));
                     }
                 }
                 --p_count;
@@ -2022,8 +2079,10 @@ void OXTFilesExecPerformReadTextUntil(OXTExecContext& ctxt, IO_handle p_stream, 
     // OXT-Beyond: it goes back to the stream, where it was lost. (Only behind the first
     //   half of a pair is anything read too far here.)
     OXTFilesPutBack(p_stream, t_behind . bytes, t_behind . count);
-    OXTStringCopySubstring(*t_output, OXTRangeMake(0, t_last_char_boundary), r_output);
-    r_stat = t_stat;
+    if (!OXTStringCopySubstring(*t_output, OXTRangeMake(0, t_last_char_boundary), r_output))
+        r_stat = IO_ERROR;
+    else
+        r_stat = t_stat;
 }
 
 void OXTFilesExecPerformReadBinaryUntil(OXTExecContext& ctxt, IO_handle stream, int4 p_index, uint4 p_count, const OXTStringRef p_sentinel, Boolean words, double p_max_wait, int p_time_units, OXTDataRef &r_output, IO_stat &r_stat)
@@ -2043,8 +2102,8 @@ void OXTFilesExecPerformReadBinaryUntil(OXTExecContext& ctxt, IO_handle stream, 
 
 	uint4 tsize;
 	tsize = BUFSIZ;
-	OXTAutoNativeCharArray t_buffer;
-	/* UNCHECKED */ t_buffer.New(BUFSIZ);
+	OXTAutoByteArray t_buffer;
+	OXTMust(t_buffer.New(BUFSIZ));
 
 	uint4 fullsize;
 	if (OXTStringGetLength(p_sentinel) == 0)
@@ -2061,10 +2120,15 @@ void OXTFilesExecPerformReadBinaryUntil(OXTExecContext& ctxt, IO_handle stream, 
 		uint4 rsize = fullsize;
 		if (size + rsize > tsize)
 		{
-			/* UNCHECKED */ t_buffer.Extend(tsize + BUFSIZ);
+			if (tsize > UINT32_MAX - BUFSIZ || !t_buffer.Extend(tsize + BUFSIZ))
+			{
+				// (What was read so far is the script's)
+				r_stat = IO_ERROR;
+				break;
+			}
 			tsize += BUFSIZ;
 		}
-		r_stat = OXTS_readall(t_buffer.Chars() + size, rsize, stream, rsize);
+		r_stat = OXTS_readall(t_buffer.Bytes() + size, rsize, stream, rsize);
 		size += rsize;
 		if (rsize < fullsize)
 		{
@@ -2100,11 +2164,11 @@ void OXTFilesExecPerformReadBinaryUntil(OXTExecContext& ctxt, IO_handle stream, 
 			{
 				if (doingspace)
 				{
-					if (!isspace(t_buffer.Chars()[size - 1]))
+					if (!isspace(t_buffer.Bytes()[size - 1]))
 						doingspace = False;
 				}
 				else
-					if (isspace(t_buffer.Chars()[size - 1]))
+					if (isspace(t_buffer.Bytes()[size - 1]))
                     {
 						if (--p_count == 0)
 							break;
@@ -2118,12 +2182,12 @@ void OXTFilesExecPerformReadBinaryUntil(OXTExecContext& ctxt, IO_handle stream, 
 				{
 					uint4 i = endcount;
 					uint4 j = size - 1;
-                    while (i && j && t_buffer.Chars()[j] == OXTStringGetNativeCharAtIndex(p_sentinel, i))
+                    while (i && j && t_buffer.Bytes()[j] == OXTStringGetNativeCharAtIndex(p_sentinel, i))
 					{
 						i--;
 						j--;
 					}
-					if (i == 0 && (t_buffer.Chars()[j] == OXTStringGetNativeCharAtIndex(p_sentinel, 0)))
+					if (i == 0 && (t_buffer.Bytes()[j] == OXTStringGetNativeCharAtIndex(p_sentinel, 0)))
 					{
 						if (--p_count == 0)
 							break;
@@ -2132,10 +2196,16 @@ void OXTFilesExecPerformReadBinaryUntil(OXTExecContext& ctxt, IO_handle stream, 
 			}
 		}
 	}
-	t_buffer.Shrink(size);
     // AL-2014-06-12: [[ Bug 12195 ]] If the encoding is binary, return the bytes read as data
-    if (!OXTDataCreateWithBytes((byte_t*)t_buffer . Chars(), size, (OXTDataRef&)r_output))
-        r_stat = IO_ERROR;
+	if (size == 0)
+		r_output = OXTValueRetain(kOXTEmptyData);
+	else
+	{
+		// (The data takes the buffer as it is: there is no second one)
+		t_buffer.Shrink(size);
+		if (!t_buffer.CreateDataAndRelease(r_output))
+			r_stat = IO_ERROR;
+	}
 }
 
 static void OXTFilesReadComplete(OXTExecContext& ctxt, OXTValueRef p_output, IO_stat p_stat, Boolean t_textmode)
@@ -2187,37 +2257,33 @@ static void OXTFilesReadComplete(OXTExecContext& ctxt, OXTValueRef p_output, IO_
 
 void OXTFilesExecReadUntil(OXTExecContext& ctxt, IO_handle p_stream, index_t p_index, OXTStringRef p_sentinel, double p_max_wait, int p_time_units, intenum_t p_encoding, OXTValueRef &r_output, IO_stat &r_stat)
 {
-	OXTAutoStringRef t_sentinel;
-	if (p_sentinel != nil)
-		OXTStringCopy(p_sentinel, &t_sentinel);
-	else
-		/* UNCHECKED */ OXTStringCreateWithCString("end", &t_sentinel);
+	OXTStringRef t_sentinel = p_sentinel != nil ? p_sentinel : OXTSTR("end");
 
 	// MW-2009-11-03: [[ Bug 8402 ]] Use a different stream array, depending on what
 	//   type of stream we are reading from.
     if (p_encoding == kOXTFileEncodingBinary)
-        OXTFilesExecPerformReadBinaryUntil(ctxt, p_stream, p_index, 1, *t_sentinel, False, p_max_wait, p_time_units, (OXTDataRef&)r_output, r_stat);
+        OXTFilesExecPerformReadBinaryUntil(ctxt, p_stream, p_index, 1, t_sentinel, False, p_max_wait, p_time_units, (OXTDataRef&)r_output, r_stat);
 	else
-        OXTFilesExecPerformReadTextUntil(ctxt, p_stream, p_index, 1, *t_sentinel, False, p_max_wait, p_time_units, p_encoding, (OXTStringRef &)r_output, r_stat);
+        OXTFilesExecPerformReadTextUntil(ctxt, p_stream, p_index, 1, t_sentinel, False, p_max_wait, p_time_units, p_encoding, (OXTStringRef &)r_output, r_stat);
 }
 
 void OXTFilesExecReadFor(OXTExecContext& ctxt, IO_handle p_stream, index_t p_index, uint4 p_count, int p_unit_type, double p_max_wait, int p_time_units, intenum_t p_encoding, OXTValueRef &r_output, IO_stat &r_stat)
 {
-	OXTAutoStringRef t_sentinel;
+	OXTStringRef t_sentinel;
     Boolean t_words;
 
 	switch (p_unit_type)
 	{
 	case FU_LINE:
-		OXTStringCreateWithCString("\n", &t_sentinel);
+		t_sentinel = OXTSTR("\n");
         t_words = False;
 		break;
 	case FU_ITEM:
-		OXTStringCreateWithCString(",", &t_sentinel);
+		t_sentinel = OXTSTR(",");
         t_words = False;
 		break;
 	case FU_WORD:
-		OXTStringCreateWithCString(" ", &t_sentinel);
+		t_sentinel = OXTSTR(" ");
         t_words = True;
         break;
     default:
@@ -2230,9 +2296,9 @@ void OXTFilesExecReadFor(OXTExecContext& ctxt, IO_handle p_stream, index_t p_ind
 	}
 
     if (p_encoding == kOXTFileEncodingBinary)
-        OXTFilesExecPerformReadBinaryUntil(ctxt, p_stream, p_index, p_count, *t_sentinel, t_words, p_max_wait, p_time_units, (OXTDataRef&)r_output, r_stat);
+        OXTFilesExecPerformReadBinaryUntil(ctxt, p_stream, p_index, p_count, t_sentinel, t_words, p_max_wait, p_time_units, (OXTDataRef&)r_output, r_stat);
     else
-        OXTFilesExecPerformReadTextUntil(ctxt, p_stream, p_index, p_count, *t_sentinel, t_words, p_max_wait, p_time_units, p_encoding, (OXTStringRef&)r_output, r_stat);
+        OXTFilesExecPerformReadTextUntil(ctxt, p_stream, p_index, p_count, t_sentinel, t_words, p_max_wait, p_time_units, p_encoding, (OXTStringRef&)r_output, r_stat);
 }
 
 void OXTFilesExecReadFromStdin(OXTExecContext& ctxt, OXTStringRef p_sentinel, uint4 p_count, int p_unit_type, double p_max_wait, int p_time_units, uint2 p_repeat_form)
@@ -2343,7 +2409,8 @@ void OXTFilesExecReadFromFileOrDriverUntil(OXTExecContext& ctxt, bool p_driver, 
 	
     OXTValueRef t_output;
     t_output = nil;
-	if (OXTStringGetLength(p_sentinel) == 1 && OXTStringGetNativeCharAtIndex(p_sentinel, 0) == '\004')
+	// ("until not empty" has no text: OXTFilesExecReadUntil knows that form)
+	if (p_sentinel != nil && OXTStringGetLength(p_sentinel) == 1 && OXTStringGetNativeCharAtIndex(p_sentinel, 0) == '\004')
 	{
 		OXTAutoDataRef t_data;
         t_stat = IO_read_to_eof(t_stream, &t_data);
@@ -2497,7 +2564,11 @@ void OXTFilesExecWriteToStream(OXTExecContext& ctxt, IO_handle p_stream, OXTStri
             case kOXTFileEncodingNative:
                 {
                     OXTAutoStringRefAsCString t_output;
-                    /* UNCHECKED */ t_output . Lock(p_data);
+                    if (!t_output . Lock(p_data))
+                    {
+                        r_stat = IO_ERROR;
+                        break;
+                    }
                     // OXT-Beyond: (its own length. That of the text is more where
                     // a character of it is several units, as an emoji is, and what
                     // is behind these chars in the memory was written too)
@@ -2507,13 +2578,21 @@ void OXTFilesExecWriteToStream(OXTExecContext& ctxt, IO_handle p_stream, OXTStri
             case kOXTFileEncodingUTF8:
                 {
                     OXTAutoStringRefAsUTF8String t_output;
-                    /* UNCHECKED */ t_output . Lock(p_data);
+                    if (!t_output . Lock(p_data))
+                    {
+                        r_stat = IO_ERROR;
+                        break;
+                    }
                     r_stat = OXTS_write(*t_output, sizeof(char), t_output . Size(), p_stream);
                     break;
                 }
             case kOXTFileEncodingUTF16:
                 {
-                    r_stat = OXTS_write(OXTStringGetCharPtr(p_data), sizeof(unichar_t), len, p_stream);
+                    const unichar_t *t_chars = OXTStringGetCharPtr(p_data);
+                    if (t_chars == nil && len != 0)
+                        r_stat = IO_ERROR;
+                    else
+                        r_stat = OXTS_write(t_chars, sizeof(unichar_t), len, p_stream);
                     break;
                 }
             case kOXTFileEncodingUTF16LE:
@@ -2546,7 +2625,11 @@ void OXTFilesExecWriteToStream(OXTExecContext& ctxt, IO_handle p_stream, OXTStri
 				if (!OXTStringFirstIndexOfChar(p_data, ',', t_data_pos, kOXTCompareExact, t_end_pos))
 					t_end_pos = len;
 				OXTAutoStringRef s;
-				/* UNCHECKED */ OXTStringCopySubstring(p_data, OXTRangeMakeMinMax(t_data_pos, t_end_pos), &s); 
+				if (!OXTStringCopySubstring(p_data, OXTRangeMakeMinMax(t_data_pos, t_end_pos), &s))
+				{
+					r_stat = IO_ERROR;
+					break;
+				}
 				real8 n;
 				if (!OXTTypeConvertStringToReal(*s, n))
 				{
@@ -2652,6 +2735,8 @@ void OXTFilesExecWriteToStderr(OXTExecContext& ctxt, OXTStringRef p_data, int p_
 
 void OXTFilesExecWriteToFileOrDriver(OXTExecContext& ctxt, OXTNameRef p_file, OXTStringRef p_data, bool p_is_end, int p_unit_type, int64_t p_at, bool p_has_at)
 {
+	if (!OXTNoMemoryEnsureValueIsWhole(ctxt))
+		return;
 	
 	IO_handle t_stream = NULL;
     OXTFileEncodingType t_encoding;
@@ -2677,6 +2762,7 @@ void OXTFilesExecWriteToFileOrDriver(OXTExecContext& ctxt, OXTNameRef p_file, OX
                                           &t_text_data, 
                                           nullptr))
         {
+            ctxt . SetTheResultToStaticCString("error writing file");
             return;
         }
         OXTFilesExecWriteToStream(ctxt, t_stream, *t_text_data, p_unit_type, t_encoding, t_stat);
@@ -2748,6 +2834,9 @@ static intenum_t OXTFilesProcessWriteEncoding(Encoding_type p_encoding)
 
 void OXTFilesExecWriteToProcess(OXTExecContext& ctxt, OXTNameRef p_process, OXTStringRef p_data, int p_unit_type)
 {
+	if (!OXTNoMemoryEnsureValueIsWhole(ctxt))
+		return;
+
 	uindex_t t_index;
 	if (!IO_findprocess(p_process, t_index)  || OXTprocesses[t_index].mode == OM_NEITHER || 
 		OXTprocesses[t_index].mode == OM_READ)
@@ -2764,25 +2853,29 @@ void OXTFilesExecWriteToProcess(OXTExecContext& ctxt, OXTNameRef p_process, OXTS
 
     if (OXTprocesses[t_index].encoding != EN_BINARY)
 	{
-		OXTStringRef t_text_data;
+		OXTAutoStringRef t_text_data;
         if (!OXTStringNormalizeLineEndings(p_data, 
                                           OXTFilesTextLineEndingStyle(),
                                           false, 
-                                          t_text_data, 
+                                          &t_text_data, 
                                           nullptr))
         {
+            ctxt . SetTheResultToStaticCString("error writing to process");
             return;
         }
 		// MW-2004-11-17: EOD should only happen when writing to processes in text-mode
-		if (OXTStringFirstIndexOfChar(t_text_data, '\004', 0, kOXTCompareExact, t_offset))
+		if (OXTStringFirstIndexOfChar(*t_text_data, '\004', 0, kOXTCompareExact, t_offset))
 		{
 			OXTAutoStringRef t_substring;
-			OXTStringCopySubstring(t_text_data, OXTRangeMake(0, t_offset), &t_substring);
-			OXTValueAssign(t_text_data, *t_substring);
+			if (!OXTStringCopySubstring(*t_text_data, OXTRangeMake(0, t_offset), &t_substring))
+			{
+				ctxt . SetTheResultToStaticCString("error writing to process");
+				return;
+			}
+			t_text_data . Reset(*t_substring);
 			haseof = True;
 		}
-        OXTFilesExecWriteToStream(ctxt, t_stream, t_text_data, p_unit_type, OXTFilesProcessWriteEncoding(OXTprocesses[t_index].encoding), t_stat);
-		OXTValueRelease(t_text_data);
+        OXTFilesExecWriteToStream(ctxt, t_stream, *t_text_data, p_unit_type, OXTFilesProcessWriteEncoding(OXTprocesses[t_index].encoding), t_stat);
 	}
 	else
         OXTFilesExecWriteToStream(ctxt, t_stream, p_data, p_unit_type, OXTFilesProcessWriteEncoding(OXTprocesses[t_index].encoding), t_stat);
@@ -2889,8 +2982,9 @@ typedef struct
 }
 ST;
 
+// (Of the server engine too: there "kill HUP process" sent a TERM)
 static ST signal_table[] = {
-#if defined(TARGET_PLATFORM_LINUX)
+#if defined(_LINUX)
                                {"abrt", SIGABRT}, {"alrm", SIGALRM}, {"bus", SIGBUS}, {"chld", SIGCHLD},
                                {"cld", SIGCLD}, {"cont", SIGCONT}, {"emt", SIGBOGUS}, {"fpe", SIGFPE},
                                {"hup", SIGHUP}, {"ill", SIGILL}, {"info", SIGBOGUS}, {"int", SIGINT},
@@ -2931,7 +3025,11 @@ void OXTFilesExecKillProcess(OXTExecContext& ctxt, OXTStringRef p_process, OXTSt
 
 	uindex_t t_index;
 	OXTNewAutoNameRef t_process_name;
-	/* UNCHECKED */ OXTNameCreate(p_process, &t_process_name);
+	if (!OXTNameCreate(p_process, &t_process_name))
+	{
+		ctxt . Throw();
+		return;
+	}
 	if (IO_findprocess(*t_process_name, t_index))
 	{
 		if (t_sig == SIGTERM || t_sig == SIGKILL)
@@ -2942,6 +3040,9 @@ void OXTFilesExecKillProcess(OXTExecContext& ctxt, OXTStringRef p_process, OXTSt
 		{
 			while (--t_count)
 			{
+				// (The server engine hears of no process that ends: each "kill process"
+				// took a second there, and the result was "process didn't die")
+				OXTS_checkprocesses();
 				if (OXTprocesses[t_index].pid == 0)
 					break;
 				if (OXTscreen->wait(SHELL_INTERVAL, False, False))
@@ -3092,34 +3193,37 @@ void OXTFilesSetCurrentFolder(OXTExecContext& ctxt, OXTStringRef p_value)
 }
 
 // MW-2011-11-24: [[ Nice Folders ]] Handle fetching of the special folder types.
+// (A folder that the system doesn't have is empty)
+static void OXTFilesGetSpecialFolder(OXTExecContext& ctxt, OXTNameRef p_type, OXTStringRef& r_value)
+{
+	if (!OXTS_getspecialfolder(p_type, r_value))
+		r_value = OXTValueRetain(kOXTEmptyString);
+	ctxt . SetTheResultToEmpty();
+}
+
 void OXTFilesGetEngineFolder(OXTExecContext& ctxt, OXTStringRef& r_value)
 {
-	/* UNCHECKED */ OXTS_getspecialfolder(OXTN_engine, r_value);
-	ctxt . SetTheResultToEmpty();
+	OXTFilesGetSpecialFolder(ctxt, OXTN_engine, r_value);
 }
 
 void OXTFilesGetHomeFolder(OXTExecContext& ctxt, OXTStringRef& r_value)
 {
-	/* UNCHECKED */ OXTS_getspecialfolder(OXTN_home, r_value);
-	ctxt . SetTheResultToEmpty();
+	OXTFilesGetSpecialFolder(ctxt, OXTN_home, r_value);
 }
 
 void OXTFilesGetDocumentsFolder(OXTExecContext& ctxt, OXTStringRef& r_value)
 {
-	/* UNCHECKED */ OXTS_getspecialfolder(OXTN_documents, r_value);
-	ctxt . SetTheResultToEmpty();
+	OXTFilesGetSpecialFolder(ctxt, OXTN_documents, r_value);
 }
 
 void OXTFilesGetDesktopFolder(OXTExecContext& ctxt, OXTStringRef& r_value)
 {
-	/* UNCHECKED */ OXTS_getspecialfolder(OXTN_desktop, r_value);
-	ctxt . SetTheResultToEmpty();
+	OXTFilesGetSpecialFolder(ctxt, OXTN_desktop, r_value);
 }
 
 void OXTFilesGetTemporaryFolder(OXTExecContext& ctxt, OXTStringRef& r_value)
 {
-	/* UNCHECKED */ OXTS_getspecialfolder(OXTN_temporary, r_value);
-	ctxt . SetTheResultToEmpty();
+	OXTFilesGetSpecialFolder(ctxt, OXTN_temporary, r_value);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

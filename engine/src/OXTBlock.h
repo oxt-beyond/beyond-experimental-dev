@@ -100,7 +100,8 @@ public:
 
 	// MW-2012-02-14: [[ FontRefs ]] To open a block, we need the parent's fontref.
 	void open(OXTFontRef parent_font);
-	void close();
+	// (Its paragraph opens it again at once when it is laid out anew)
+	void close(bool p_opened_again = false);
 
 	// MW-2012-02-14: [[ FontRefs ]] Compute a concrete font for the block using the given
 	//   parent font.
@@ -137,6 +138,19 @@ public:
 		kWordTooWide
 	};
 	WordEnd followword(coord_t width, findex_t& x_break_index, bool& x_found);
+
+	// OXT-Beyond: whether the block's text up to one of those marks, which ends at
+	// index, fits in width
+	enum MarkFit
+	{
+		kMarkFits,
+		// It is too wide, but what ends further on may fit: an Arabic letter in front
+		// of a mark is narrower once the next one joins it
+		kMarkTooWide,
+		// It is so much too wide that nothing behind it fits
+		kMarkFarTooWide
+	};
+	MarkFit fitmark(coord_t width, findex_t index);
 	void split(findex_t p_index);
     // SN-2014-08-13: [[ Bug 13016 ]] Added a parameter for the left of the cell
 	void drawstring(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex_t start, findex_t length, Boolean image, uint32_t style);
@@ -172,7 +186,8 @@ public:
 	void importattrs(const OXTFieldCharacterStyle& x_style);
 	
 	// MW-2012-03-04: [[ StackFile5500 ]] Measure the size of the serialized attributes.
-	uint32_t measureattrs(uint32_t p_version);
+	// False, and the script is told, if there is no memory to find it out.
+	bool measureattrs(uint32_t p_version, uint32_t& r_size);
 
 	Boolean getshift(int2 &out);
 	void setshift(int2 in);
@@ -204,7 +219,7 @@ public:
 	void freeatts();
 	void freerefs();
 	void openimage();
-	void closeimage();
+	void closeimage(bool p_opened_again = false);
 
 	// MW-2012-05-04: [[ Values ]] linkText / imageSource / metaData are now uniqued
 	//   strings.
@@ -413,7 +428,7 @@ public:
 	codepoint_t GetCodepointAtIndex(findex_t p_index) const;
 	
 	// Finds the first linebreak character in the block
-	bool GetFirstLineBreak(findex_t &r_index);
+	bool GetFirstLineBreak(findex_t p_limit, findex_t &r_index);
 	
 	// Returns true if the block's text was stored in Unicode format (required
 	// when reading the existing (non-Unicode) stack file format)

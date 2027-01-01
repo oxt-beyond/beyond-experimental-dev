@@ -235,7 +235,7 @@ bool OXTMacPlatformMapKeyCode(uint32_t p_mac_keycode, uint32_t p_modifier_flags,
     // PLATFORM-TODO: Shifted keysym handling should be in the engine rather than
     //   here.
     bool t_is_shift;
-    t_is_shift = (p_modifier_flags & (NSShiftKeyMask | NSAlphaShiftKeyMask)) != 0;
+    t_is_shift = (p_modifier_flags & (NSEventModifierFlagShift | NSEventModifierFlagCapsLock)) != 0;
     if (t_is_shift)
         r_keycode = shift_keysyms[p_mac_keycode];
     else
@@ -257,18 +257,18 @@ OXTPlatformModifiers OXTMacPlatformMapNSModifiersToModifiers(NSUInteger p_modifi
 	OXTPlatformModifiers t_modifiers;
 	t_modifiers = 0;
 	
-	if ((p_modifiers & NSShiftKeyMask) != 0)
+	if ((p_modifiers & NSEventModifierFlagShift) != 0)
 		t_modifiers |= kOXTPlatformModifierShift;
-	if ((p_modifiers & NSAlternateKeyMask) != 0)
+	if ((p_modifiers & NSEventModifierFlagOption) != 0)
 		t_modifiers |= kOXTPlatformModifierOption;
 	
 	// COCOA-TODO: Abstract Command/Control switching.
-	if ((p_modifiers & NSControlKeyMask) != 0)
+	if ((p_modifiers & NSEventModifierFlagControl) != 0)
 		t_modifiers |= kOXTPlatformModifierCommand;
-	if ((p_modifiers & NSCommandKeyMask) != 0)
+	if ((p_modifiers & NSEventModifierFlagCommand) != 0)
 		t_modifiers |= kOXTPlatformModifierControl;
 	
-	if ((p_modifiers & NSAlphaShiftKeyMask) != 0)
+	if ((p_modifiers & NSEventModifierFlagCapsLock) != 0)
 		t_modifiers |= kOXTPlatformModifierCapsLock;
 
 	return t_modifiers;
@@ -515,7 +515,7 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
     // do not produce a mapped char. That will allow a different treatment, as we
     // do not want to use the numeric value of the native char to get the rawKeyDown
     // parameter.
-    if (([event modifierFlags] & NSNumericPadKeyMask) != 0)
+    if (([event modifierFlags] & NSEventModifierFlagNumericPad) != 0)
     {
         // (after an accent that does not go with it, it types the accent as well)
         if (!OXTMacMapNSStringToCodepoint([event characters], r_unmapped) &&
@@ -533,7 +533,7 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
     
     // MW-2014-07-17: [[ Bug 12747 ]] For reasons currently unknown to me, if Cmd is in the modifier
     //   flags, the characters / charactersIgnoringModifiers fields seem to be inverted.
-    if (([event modifierFlags] & NSCommandKeyMask) == 0)
+    if (([event modifierFlags] & NSEventModifierFlagCommand) == 0)
     {
         if (!OXTMacMapNSStringToCodepoint([event characters], r_mapped))
             r_mapped = 0xffffffffU;
@@ -543,7 +543,7 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
         
         // MW-2014-08-26: [[ Bug 13279 ]] If Ctrl is used, then Space onwards gets mapped to 0 onwards,
         //   so undo this.
-        if (([event modifierFlags] & NSControlKeyMask) != 0 &&
+        if (([event modifierFlags] & NSEventModifierFlagControl) != 0 &&
             r_mapped < 32)
         {
             r_mapped = r_unmapped;
@@ -654,20 +654,20 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
 	NSUInteger t_length;
 	t_length = [t_string length];
 	
-	unichar_t *t_chars;
-	t_chars = new unichar_t[t_length];
+	// (What there is no memory for is not typed)
+	OXTAutoArray<unichar_t> t_chars;
+	if (!t_chars . New(t_length))
+		return;
 	
-	[t_string getCharacters: t_chars range: NSMakeRange(0, t_length)];
+	[t_string getCharacters: t_chars . Ptr() range: NSMakeRange(0, t_length)];
 	
 	// Insert the text replacing the given range and setting the selection after
 	// it... (It isn't clear what should - if anything - be selected after insert!).
 	OXTPlatformCallbackSendTextInputInsertText(t_window,
-											  t_chars, t_length,
+											  t_chars . Ptr(), t_length,
 											  OXTRangeMake(replacementRange . location, replacementRange . length),
 											  OXTRangeMake(replacementRange . location + t_length, 0),
 											  false);
-	
-	delete[] t_chars;
 	
 	// It appears that 'insert' is a commit operation - we've already told the input field to
 	// not mark text, so now we just need to tell the input context.
@@ -736,19 +736,19 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
 	NSUInteger t_length;
 	t_length = [t_string length];
 	
-	unichar_t *t_chars;
-	t_chars = new unichar_t[t_length];
+	// (What there is no memory for is not typed)
+	OXTAutoArray<unichar_t> t_chars;
+	if (!t_chars . New(t_length))
+		return;
 	
-	[t_string getCharacters: t_chars range: NSMakeRange(0, t_length)];
+	[t_string getCharacters: t_chars . Ptr() range: NSMakeRange(0, t_length)];
 
 	OXTPlatformCallbackSendTextInputInsertText(t_window,
-											  t_chars, t_length,
+											  t_chars . Ptr(), t_length,
 											  OXTRangeMake(replacementRange . location, replacementRange . length),
 											  OXTRangeMake(replacementRange . location + newSelection . location, newSelection . length),
 											  true);
 
-	delete[] t_chars;
-	
 	// If the operation had a zero length string, it means remove markedText
 	// (it seems!).
 	if (t_length == 0)
@@ -826,17 +826,20 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
 	if (t_window == nil)
 		return nil;
 	
-	unichar_t *t_chars;
+	// (the text is ours, or there is none)
+	OXTAutoMallocPointer<unichar_t> t_chars;
 	uindex_t t_char_count;
 	OXTRange t_actual_range;
 	OXTPlatformCallbackSendTextInputQueryText(t_window,
 											 OXTRangeMake(aRange . location, aRange . length),
-											 t_chars, t_char_count,
+											 &t_chars, t_char_count,
 											 t_actual_range);
+	if (!t_chars)
+		return nil;
 	
 	NSString *t_string;
 	NSAttributedString *t_attr_string;
-	t_string = [[NSString alloc] initWithCharacters: t_chars length: t_char_count];
+	t_string = [[NSString alloc] initWithCharacters: *t_chars length: t_char_count];
 	t_attr_string = [[[NSAttributedString alloc] initWithString: t_string] autorelease];
 	[t_string release];
 	
@@ -874,14 +877,14 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
 	
     //OXTLog("firstRectForCharacterRange(%d, %d -> %d, %d) = [%d, %d, %d, %d]", aRange . location, aRange . length, t_actual_range . offset, t_actual_range . length, t_rect . x, t_rect . y, t_rect . width, t_rect . height);
 	
-	t_ns_rect . origin = [[self window] convertBaseToScreen: t_ns_rect . origin];
+	t_ns_rect . origin = [[self window] convertPointToScreen: t_ns_rect . origin];
 	
 	return t_ns_rect;
 }
 
 - (NSUInteger)characterIndexForPoint:(NSPoint)aPoint
 {
-	aPoint = [[self window] convertScreenToBase: aPoint];
+	aPoint = [[self window] convertPointFromScreen: aPoint];
 	
 	OXTPoint t_location;
 	t_location = [self mapNSPointToOXTPoint: aPoint];

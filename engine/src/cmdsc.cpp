@@ -255,8 +255,10 @@ void OXTClipboardCmd::exec_ctxt(OXTExecContext& ctxt)
         // chunk or not - otherwise things like 'cut tVar' where
         // tVar contains 'line x of field y' do not go through the
         // correct code path.
+        OXTSamePlace t_same;
         OXTObjectPtr t_first_object;
-        if (!targets -> getobj(ctxt, t_first_object, True))
+        if (!t_same . Begin(ctxt, targets) ||
+            !targets -> getobj(ctxt, t_first_object, True))
             return;
         
         if (targets -> istextchunk())
@@ -300,6 +302,8 @@ void OXTClipboardCmd::exec_ctxt(OXTExecContext& ctxt)
             
             while (chunkptr != NULL)
             {
+                // OXT-Beyond: (what a variable said the last time is no part of this one)
+                chunkptr -> give_back_components();
                 if (chunkptr -> istextchunk())
                 {
                     ctxt . LegacyThrow(EE_CLIPBOARD_BADMIX);
@@ -871,6 +875,17 @@ void OXTDelete::exec_ctxt(OXTExecContext& ctxt)
 	}
     else if (targets != NULL && targets -> issubstringchunk())
 	{
+		// OXT-Beyond: each part is looked for once here. Only the keys of an array are needed again
+		bool t_has_keys = false;
+		for (OXTChunk *t_chunk = targets; t_chunk != nil && !t_has_keys; t_chunk = t_chunk -> next)
+		{
+			OXTVarref *t_variable = t_chunk -> getrootvarref();
+			t_has_keys = t_variable != nil && t_variable -> haskeys();
+		}
+		OXTSamePlace t_same;
+		if (t_has_keys && !t_same . Begin(ctxt, targets))
+			return;
+
 		OXTAutoArray<OXTVariableChunkPtr> t_chunks;
         bool t_return;
         t_return = false;
@@ -914,8 +929,10 @@ void OXTDelete::exec_ctxt(OXTExecContext& ctxt)
         // chunk or not - otherwise things like 'delete tVar' where
         // tVar contains 'line x of field y' do not go through the
         // correct code path.
+        OXTSamePlace t_same;
         OXTObjectPtr t_first_object;
-        if (!targets -> getobj(ctxt, t_first_object, True))
+        if (!t_same . Begin(ctxt, targets) ||
+            !targets -> getobj(ctxt, t_first_object, True))
             return;
         
         if (targets -> istextchunk())
@@ -1013,10 +1030,26 @@ void OXTChangeProp::exec_ctxt(OXTExecContext &ctxt)
 {
 	if (targets != NULL)
 	{
-		if (targets -> istextchunk())
+		// OXT-Beyond: the object first, as for "delete": a variable can have the text
+		//   "line 2 of button 1". (That was the whole button the first time, and what a
+		//   later text said was taken for that line.)
+		targets -> give_back_components();
+		bool t_is_text_chunk = targets -> istextchunk();
+		OXTObjectPtr t_obj;
+		if (!targets -> getobj(ctxt, t_obj, True))
+		{
+			if (t_is_text_chunk)
+				ctxt . LegacyThrow(EE_CHUNK_CANTFINDOBJECT);
+			ctxt . LegacyThrow(EE_DISABLE_NOOBJ);
+			return;
+		}
+		
+		// (only a button has parts that can be disabled or hilited)
+		if (t_is_text_chunk ||
+			(targets -> istextchunk() && t_obj . object -> gettype() == CT_BUTTON))
 		{
 			OXTObjectChunkPtr t_obj_chunk;
-            if (!targets -> evalobjectchunk(ctxt, false, true, t_obj_chunk))
+            if (!targets -> evalobjectchunkof(ctxt, t_obj, false, true, t_obj_chunk))
 			{
                 ctxt . LegacyThrow(EE_DISABLE_NOOBJ);
                 return;
@@ -1049,13 +1082,6 @@ void OXTChangeProp::exec_ctxt(OXTExecContext &ctxt)
 		}
 		else
 		{
-			OXTObjectPtr t_obj;
-            if (!targets -> getobj(ctxt, t_obj, True))
-			{
-                ctxt . LegacyThrow(EE_DISABLE_NOOBJ);
-                return;
-			}
-			
 			switch (prop) {
 			case P_DISABLED:
 				if (value)
@@ -1896,8 +1922,10 @@ void OXTReplace::exec_ctxt(OXTExecContext& ctxt)
 	
 	if (mode == kIgnoreStyles)
 	{
+		OXTSamePlace t_same;
 		OXTAutoStringRef t_target;
-		if (!ctxt . EvalExprAsMutableStringRef(container, EE_REPLACE_BADCONTAINER, &t_target))
+		if (!t_same . Begin(ctxt, container) ||
+			!ctxt . EvalExprAsMutableStringRef(container, EE_REPLACE_BADCONTAINER, &t_target))
 			return;
 
 		OXTStringsExecReplace(ctxt, *t_pattern, *t_replacement, *t_target);

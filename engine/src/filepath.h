@@ -28,6 +28,7 @@ extern bool OXTPathIsAbsolute(OXTStringRef p_path);
 extern bool OXTPathAppend(OXTStringRef p_base, OXTStringRef p_path, OXTStringRef &r_new);
 
 // Takes "..", "." and what is between two slashes that have nothing between them out of a path
-extern void OXTU_fix_path(OXTStringRef in, OXTStringRef& r_out);
+// False if there is no memory for it
+extern bool OXTU_fix_path(OXTStringRef in, OXTStringRef& r_out);
 
 #endif//__FILEPATH_H__

@@ -75,14 +75,14 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 struct OXTTextLayoutLinkedFontEntry
 {
-	char *face;
+	WCHAR *face;
 	uint32_t u, v;
 };
 
 struct OXTTextLayoutLinkedFont
 {
 	OXTTextLayoutLinkedFont *next;
-	char *name;
+	WCHAR *name;
 	OXTTextLayoutLinkedFontEntry *entries;
 	uint32_t entry_count;
 };
@@ -95,7 +95,7 @@ struct OXTTextLayoutFont
 {
 	OXTTextLayoutFont *next;
 	OXTTextLayoutLinkedFont *linking;
-	LOGFONTA info;
+	LOGFONTW info;
 	HFONT handle;
 	SCRIPT_CACHE cache;
 	uint16_t default_glyph;
@@ -130,6 +130,28 @@ struct OXTTextLayoutState
 	OXTTextLayoutRun *runs;
 	uint32_t run_count;
 	uint32_t run_limit;
+
+	OXTTextLayoutState(void)
+		: dc(nil), primary_font(nil), runs(nil), run_count(0), run_limit(0)
+	{
+	}
+
+	OXTTextLayoutState(const OXTTextLayoutState&) = delete;
+	OXTTextLayoutState& operator = (const OXTTextLayoutState&) = delete;
+
+	// The runs own what was made for them
+	~OXTTextLayoutState(void)
+	{
+		for(uint32_t i = 0; i < run_count; i++)
+		{
+			OXTMemoryDeallocate(runs[i] . chars);
+			OXTMemoryDeallocate(runs[i] . clusters);
+			OXTMemoryDeallocate(runs[i] . glyphs);
+			OXTMemoryDeallocate(runs[i] . advances);
+			OXTMemoryDeallocate(runs[i] . goffsets);
+		}
+		OXTMemoryDeleteArray(runs);
+	}
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -158,23 +180,23 @@ static void OXTTextLayoutFontDestroy(OXTTextLayoutFont *self)
 	OXTMemoryDelete(self);
 }
 
-static OXTTextLayoutFont *OXTTextLayoutFontFind(const LOGFONTA& p_info)
+static OXTTextLayoutFont *OXTTextLayoutFontFind(const LOGFONTW& p_info)
 {
 	for(OXTTextLayoutFont *t_font = s_fonts; t_font != nil; t_font = t_font -> next)
-		if (OXTMemoryEqual(&p_info, &t_font -> info, sizeof(LOGFONTA)))
+		if (OXTMemoryEqual(&p_info, &t_font -> info, sizeof(LOGFONTW)))
 			return t_font;
 
 	return nil;
 }
 
 // OXT-Beyond: OXTTextLayoutFontFind compares every byte of a LOGFONT, so those
-// behind the end of the face's name must always be the same. GetObjectA leaves
+// behind the end of the face's name must always be the same. GetObject leaves
 // them as they were, which was whatever the stack held: a font that was there
 // already was not found and was made again, and a line of text was printed to a
 // PDF in one run at one time and in two at another.
-static void OXTTextLayoutSetFace(LOGFONTA& x_info, const char *p_face)
+static void OXTTextLayoutSetFace(LOGFONTW& x_info, const WCHAR *p_face)
 {
-	char t_face[LF_FACESIZE];
+	WCHAR t_face[LF_FACESIZE];
 	OXTMemoryClear(t_face, sizeof(t_face));
 	for(uint32_t i = 0; i < LF_FACESIZE - 1 && p_face[i] != '\0'; i++)
 		t_face[i] = p_face[i];
@@ -186,10 +208,11 @@ static bool OXTTextLayoutFontFromHFONT(void *p_font, OXTTextLayoutFont*& r_font)
 	bool t_success;
 	t_success = true;
 
-	// First fetch the HFONT's LOGFONT structure
-	LOGFONTA t_logfont;
+	// First fetch the HFONT's LOGFONT structure, whose name can have the letters of
+	// every alphabet
+	LOGFONTW t_logfont;
 	if (t_success)
-		if (!GetObjectA(p_font, sizeof(LOGFONTA), &t_logfont))
+		if (!GetObjectW(p_font, sizeof(LOGFONTW), &t_logfont))
 			t_success = false;
 
 	if (t_success)
@@ -217,7 +240,7 @@ static bool OXTTextLayoutFontFromHFONT(void *p_font, OXTTextLayoutFont*& r_font)
 
 	if (t_success)
 	{
-		self -> handle = CreateFontIndirectA(&t_logfont);
+		self -> handle = CreateFontIndirectW(&t_logfont);
 		if (self -> handle == nil)
 			t_success = false;
 	}
@@ -229,7 +252,7 @@ static bool OXTTextLayoutFontFromHFONT(void *p_font, OXTTextLayoutFont*& r_font)
 
 		// Now see if the font is a linked font
 		for(OXTTextLayoutLinkedFont *t_links = s_linked_fonts; t_links != nil; t_links = t_links -> next)
-			if (OXTCStringEqualCaseless(t_links -> name, self -> info . lfFaceName))
+			if (_wcsicmp(t_links -> name, self -> info . lfFaceName) == 0)
 			{
 				self -> linking = t_links;
 				break;
@@ -245,7 +268,7 @@ static bool OXTTextLayoutFontFromHFONT(void *p_font, OXTTextLayoutFont*& r_font)
 
 static bool OXTTextLayoutFontWithLink(OXTTextLayoutFont *p_base, OXTTextLayoutLinkedFontEntry *p_link, OXTTextLayoutFont*& r_font)
 {
-	LOGFONTA t_logfont;
+	LOGFONTW t_logfont;
 	t_logfont = p_base -> info;
 	OXTTextLayoutSetFace(t_logfont, p_link -> face);
 
@@ -258,7 +281,7 @@ static bool OXTTextLayoutFontWithLink(OXTTextLayoutFont *p_base, OXTTextLayoutLi
 	}
 	
 	HFONT t_hfont;
-	t_hfont = CreateFontIndirectA(&t_logfont);
+	t_hfont = CreateFontIndirectW(&t_logfont);
 	if (t_hfont == nil)
 		return false;
 
@@ -274,18 +297,31 @@ static bool OXTTextLayoutFontWithLink(OXTTextLayoutFont *p_base, OXTTextLayoutLi
 
 static void OXTTextLayoutLinkedFontDestroy(OXTTextLayoutLinkedFont *self)
 {
+	if (self == nil)
+		return;
+
 	for(uint32_t i = 0; i < self -> entry_count; i++)
-		OXTCStringFree(self -> entries[i] . face);
+		OXTMemoryDeleteArray(self -> entries[i] . face);
 	OXTMemoryDeleteArray(self -> entries);
-	OXTCStringFree(self ->  name);
+	OXTMemoryDeleteArray(self -> name);
 	OXTMemoryDelete(self);
+}
+
+// A copy of the first p_length characters, with a NUL behind them
+static bool OXTTextLayoutCopyName(const WCHAR *p_name, size_t p_length, WCHAR*& r_name)
+{
+	if (!OXTMemoryNewArray(uindex_t(p_length + 1), r_name))
+		return false;
+
+	OXTMemoryCopy(r_name, p_name, p_length * sizeof(WCHAR));
+	return true;
 }
 
 //////////
 
-typedef bool (*OXTRegistryListValuesCallback)(void *context, const char *name, DWORD p_type, void *value, uint32_t value_length);
+typedef bool (*OXTRegistryListValuesCallback)(void *context, const WCHAR *name, DWORD p_type, void *value, uint32_t value_length);
 
-static bool OXTRegistryListValues(HKEY p_root, const char *p_key, OXTRegistryListValuesCallback p_callback, void *p_context)
+static bool OXTRegistryListValues(HKEY p_root, const WCHAR *p_key, OXTRegistryListValuesCallback p_callback, void *p_context)
 {
 	bool t_success;
 	t_success = true;
@@ -294,20 +330,19 @@ static bool OXTRegistryListValues(HKEY p_root, const char *p_key, OXTRegistryLis
 	HKEY t_handle;
 	t_handle = nil;
 	if (t_success)
-		if (RegOpenKeyExA(p_root, p_key, 0, KEY_QUERY_VALUE, &t_handle) != ERROR_SUCCESS)
+		if (RegOpenKeyExW(p_root, p_key, 0, KEY_QUERY_VALUE, &t_handle) != ERROR_SUCCESS)
 			t_success = false;
 
 	// Next determine the maximum length of the value names.
 	DWORD t_max_name_length;
 	if (t_success)
-		if (RegQueryInfoKeyA(t_handle, nil, nil, nil, nil, nil, nil, nil, &t_max_name_length, nil, nil, nil) != ERROR_SUCCESS)
+		if (RegQueryInfoKeyW(t_handle, nil, nil, nil, nil, nil, nil, nil, &t_max_name_length, nil, nil, nil) != ERROR_SUCCESS)
 			t_success = false;
 
 	// Allocate a buffer big enough for the name
-	char *t_name_buffer;
-	t_name_buffer = nil;
+	OXTAutoArray<WCHAR> t_name_buffer;
 	if (t_success)
-		t_success = OXTMemoryNewArray(t_max_name_length + 1, t_name_buffer);
+		t_success = t_name_buffer . New(t_max_name_length + 1);
 
 	if (t_success)
 	{
@@ -322,36 +357,33 @@ static bool OXTRegistryListValues(HKEY p_root, const char *p_key, OXTRegistryLis
 			LSTATUS t_result;
 			if (t_success)
 			{
-				t_result = RegEnumValueA(t_handle, t_index, t_name_buffer, &t_name_length, nil, nil, nil, &t_value_length);
+				t_result = RegEnumValueW(t_handle, t_index, t_name_buffer . Ptr(), &t_name_length, nil, nil, nil, &t_value_length);
 				if (t_result == ERROR_NO_MORE_ITEMS)
 					break;
 				if (t_result != ERROR_SUCCESS)
 					t_success = false;
 			}
 
-			void *t_value_buffer;
-			t_value_buffer = nil;
+			// A text in the registry doesn't have to end with a NUL. The two
+			// more that are here, and are 0, end it and a list of texts.
+			OXTAutoArray<byte_t> t_value_buffer;
 			if (t_success)
-				t_success = OXTMemoryAllocate(t_value_length, t_value_buffer);
+				t_success = t_value_buffer . New(t_value_length + 2 * sizeof(WCHAR));
 
 			DWORD t_type;
 			if (t_success)
 			{
 				t_name_length = t_max_name_length + 1;
-				if (RegEnumValueA(t_handle, t_index, t_name_buffer, &t_name_length, nil, &t_type, (LPBYTE)t_value_buffer, &t_value_length) != ERROR_SUCCESS)
+				if (RegEnumValueW(t_handle, t_index, t_name_buffer . Ptr(), &t_name_length, nil, &t_type, (LPBYTE)t_value_buffer . Ptr(), &t_value_length) != ERROR_SUCCESS)
 					t_success = false;
 			}
 
 			if (t_success && p_callback != nil)
-				p_callback(p_context, t_name_buffer, t_type, t_value_buffer, t_value_length);
-
-			OXTMemoryDeallocate(t_value_buffer);
+				p_callback(p_context, t_name_buffer . Ptr(), t_type, t_value_buffer . Ptr(), t_value_length);
 
 			t_index++;
 		}
 	}
-
-	OXTMemoryDeleteArray(t_name_buffer);
 
 	if (t_handle != nil)
 		RegCloseKey(t_handle);
@@ -359,13 +391,13 @@ static bool OXTRegistryListValues(HKEY p_root, const char *p_key, OXTRegistryLis
 	return t_success;
 }
 
-static bool OXTTextLayoutFontLinkCallback(void *p_context, const char *p_key, DWORD p_type, void *p_value, uint32_t p_value_length)
+static bool OXTTextLayoutFontLinkCallback(void *p_context, const WCHAR *p_key, DWORD p_type, void *p_value, uint32_t p_value_length)
 {
 	bool t_success;
 	t_success = true;
 
 	// Ignore the empty key
-	if (OXTCStringEqual(p_key, ""))
+	if (p_key[0] == '\0')
 		return true;
 
 	// Ignore a non REG_MULTI_SZ type
@@ -379,48 +411,38 @@ static bool OXTTextLayoutFontLinkCallback(void *p_context, const char *p_key, DW
 		t_success = OXTMemoryNew(t_font);
 
 	if (t_success)
-		t_success = OXTCStringClone(p_key, t_font -> name);
+		t_success = OXTTextLayoutCopyName(p_key, wcslen(p_key), t_font -> name);
 
 	// Attempt to parse the font link string - it should be of type
 	// REG_MULTI_SZ and be a list of entries of the form:
 	//   file, face, [ scale, scale ]
 	if (t_success)
 	{
-		char *t_ptr;
+		const WCHAR *t_ptr;
 		uint32_t t_len;
-		t_ptr = (char *)p_value;
-		t_len = p_value_length;
+		t_ptr = (const WCHAR *)p_value;
+		t_len = p_value_length / sizeof(WCHAR);
 		while(t_success && t_len > 0)
 		{
-			char *t_end;
-			for(t_end = t_ptr; *t_end != '\0' && t_len > 0; t_end += 1, t_len -= 1)
+			const WCHAR *t_end;
+			for(t_end = t_ptr; t_len > 0 && *t_end != '\0'; t_end += 1, t_len -= 1)
 				;
 
-			if (t_end - t_ptr > 0)
+			// The face is what is between the first comma and the second one, if there is
+			// a second one
+			const WCHAR *t_face;
+			t_face = wcschr(t_ptr, ',');
+			if (t_face != nil)
 			{
-				char **t_items;
-				uint32_t t_item_count;
-				t_items = nil;
-				t_item_count = 0;
-				if (t_success)
-					t_success = OXTCStringSplit(t_ptr, ',', t_items, t_item_count);
-
-				if (t_item_count >= 2)
-				{
-					if (t_success)
-						t_success = OXTMemoryResizeArray(t_font -> entry_count + 1, t_font -> entries, t_font -> entry_count);
-				
-					if (t_success)
-						t_success = OXTCStringClone(t_items[1], t_font -> entries[t_font -> entry_count - 1] . face);
-				}
-
-				for(uint32_t i = 0; i < t_item_count; i++)
-					OXTCStringFree(t_items[i]);
-				OXTMemoryDeleteArray(t_items);
+				t_face += 1;
+				t_success = OXTMemoryResizeArray(t_font -> entry_count + 1, t_font -> entries, t_font -> entry_count) &&
+							OXTTextLayoutCopyName(t_face, wcscspn(t_face, L","), t_font -> entries[t_font -> entry_count - 1] . face);
 			}
 
+			// The last text may have no NUL behind it
 			t_ptr = t_end + 1;
-			t_len -= 1;
+			if (t_len > 0)
+				t_len -= 1;
 		}
 	}
 
@@ -434,7 +456,7 @@ static bool OXTTextLayoutFontLinkCallback(void *p_context, const char *p_key, DW
 
 bool OXTTextLayoutInitialize(void)
 {
-	OXTRegistryListValues(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontLink\\SystemLink", OXTTextLayoutFontLinkCallback, nil);
+	OXTRegistryListValues(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\FontLink\\SystemLink", OXTTextLayoutFontLinkCallback, nil);
 	return true;
 }
 
@@ -607,40 +629,33 @@ static bool OXTTextLayoutShapeItem(OXTTextLayoutState& self, SCRIPT_ANALYSIS p_a
 	}
 
 	// Allocate a big enough cluster array for the item
-	WORD *t_clusters;
-	uint32_t t_cluster_limit;
-	t_clusters = nil;
-	t_cluster_limit = 0;
+	OXTAutoArray<WORD> t_clusters;
 	if (t_success)
-		t_success = OXTMemoryResizeArray(p_char_count, t_clusters, t_cluster_limit);
+		t_success = t_clusters . New(p_char_count);
 
 	// Loop until we succeed in generating some glyphs - note that this loop
 	// is a little hairy. It loops until we don't get E_OUTOFMEMORY, but
 	// additionally, may loop with USP_E_SCRIPT_NOT_IN_FONT, in which case
 	// t_script_font will have changed, as might p_analysis.
-	WORD *t_glyphs;
-	SCRIPT_VISATTR *t_attrs;
-	uint32_t t_glyph_limit, t_attr_limit, t_glyph_count;
-	t_glyphs = nil;
-	t_attrs = nil;
-	t_glyph_limit = 0;
-	t_attr_limit = 0;
+	OXTAutoArray<WORD> t_glyphs;
+	OXTAutoArray<SCRIPT_VISATTR> t_attrs;
+	uint32_t t_glyph_count;
 	t_glyph_count = 0;
 	while(t_success)
 	{
 		// Make sure we have enough room in the glyph buffer
 		uint32_t t_new_glyph_limit;
-		t_new_glyph_limit = (t_glyph_limit == 0 ? p_char_count + p_char_count / 2 + 16 : t_glyph_limit + p_char_count / 2);
+		t_new_glyph_limit = (t_glyphs . Size() == 0 ? p_char_count + p_char_count / 2 + 16 : t_glyphs . Size() + p_char_count / 2 + 16);
 		t_success = 
-			OXTMemoryResizeArray(t_new_glyph_limit, t_glyphs, t_glyph_limit) &&
-			OXTMemoryResizeArray(t_new_glyph_limit, t_attrs, t_attr_limit);
+			t_glyphs . Resize(t_new_glyph_limit) &&
+			t_attrs . Resize(t_new_glyph_limit);
 
 		// Now try to shape
 		HRESULT t_result;
 		if (t_success)
 		{
 			SelectObject(self . dc, t_layout_font -> handle);
-			t_result = ScriptShape(self . dc, &t_layout_font -> cache, p_chars, p_char_count, t_glyph_limit, &p_analysis, t_glyphs, t_clusters, t_attrs, (int *)&t_glyph_count);
+			t_result = ScriptShape(self . dc, &t_layout_font -> cache, p_chars, p_char_count, t_glyphs . Size(), &p_analysis, t_glyphs . Ptr(), t_clusters . Ptr(), t_attrs . Ptr(), (int *)&t_glyph_count);
 			if (t_result != S_OK && t_result != E_OUTOFMEMORY && t_result != USP_E_SCRIPT_NOT_IN_FONT)
 				t_success = false;
 		}
@@ -666,7 +681,7 @@ static bool OXTTextLayoutShapeItem(OXTTextLayoutState& self, SCRIPT_ANALYSIS p_a
 	// Assuming nothing failed, we now have a sequence of glyphs to place (only
 	// if we aren't just testing for shaping success).
 	if (t_success && p_try == nil)
-		t_success = OXTTextLayoutPlaceItem(self, p_analysis, p_chars, p_char_count, t_clusters, t_glyphs, t_attrs, t_glyph_count, t_layout_font);
+		t_success = OXTTextLayoutPlaceItem(self, p_analysis, p_chars, p_char_count, t_clusters . Ptr(), t_glyphs . Ptr(), t_attrs . Ptr(), t_glyph_count, t_layout_font);
 	
 	// If we are testing for shaping success then scan the glyph buffer for
 	// undefined glyphs.
@@ -684,12 +699,7 @@ static bool OXTTextLayoutShapeItem(OXTTextLayoutState& self, SCRIPT_ANALYSIS p_a
 		*p_try = t_glyph_count != 0 && t_undefined != t_glyph_count && t_glyphs[0] != t_layout_font -> default_glyph;
 	}
 
-	// Free up the arrays we allocated - placing causes the contents to be
-	// copied/processed into separate run buffers.
-	OXTMemoryDeleteArray(t_clusters);
-	OXTMemoryDeleteArray(t_glyphs);
-	OXTMemoryDeleteArray(t_attrs);
-
+	// Placing copied what the arrays hold into the buffers of the run.
 	return t_success;
 }
 
@@ -708,10 +718,9 @@ static bool OXTTextLayoutLinkItem(OXTTextLayoutState& self, SCRIPT_ANALYSIS p_an
 	// combining cases and surrogates.
 
 	// Make an array to hold cached text layout fonts, we get these as needed.
-	OXTTextLayoutFont **t_fonts;
-	t_fonts = nil;
+	OXTAutoArray<OXTTextLayoutFont *> t_fonts;
 	if (t_success)
-		t_success = OXTMemoryNewArray(p_font -> linking -> entry_count + 1, t_fonts);
+		t_success = t_fonts . New(p_font -> linking -> entry_count + 1);
 
 	// The first entry in the array is always the font we start with.
 	if (t_success)
@@ -719,13 +728,12 @@ static bool OXTTextLayoutLinkItem(OXTTextLayoutState& self, SCRIPT_ANALYSIS p_an
 
 	// We shape cluster by cluster, so determine the cluster boundaries using
 	// ScriptBreak.
-	SCRIPT_LOGATTR *t_breaks;
-	t_breaks = nil;
+	OXTAutoArray<SCRIPT_LOGATTR> t_breaks;
 	if (t_success)
-		t_success = OXTMemoryNewArray(p_char_count, t_breaks);
+		t_success = t_breaks . New(p_char_count);
 
 	if (t_success)
-		if (ScriptBreak(p_chars, p_char_count, &p_analysis, t_breaks) != S_OK)
+		if (ScriptBreak(p_chars, p_char_count, &p_analysis, t_breaks . Ptr()) != S_OK)
 			t_success = false;
 
 	// Now loop cluster by cluster, determining the font of each one. Note that
@@ -794,9 +802,6 @@ static bool OXTTextLayoutLinkItem(OXTTextLayoutState& self, SCRIPT_ANALYSIS p_an
 			t_success = OXTTextLayoutShapeItem(self, p_analysis, p_chars + t_span_start, t_span_finish - t_span_start, t_span_font, nil);
 	}
 
-	OXTMemoryDeleteArray(t_breaks);
-	OXTMemoryDeleteArray(t_fonts);
-
 	return t_success;
 }
 
@@ -819,6 +824,22 @@ struct OXTTextLayoutStyleItemContext
 
 	OXTTextLayoutPiece *pieces;
 	uint32_t piece_count;
+
+	OXTTextLayoutStyleItemContext(OXTTextLayoutFont *p_primary_font)
+		: primary_font(p_primary_font), current_font(p_primary_font), pieces(nil), piece_count(0)
+	{
+	}
+
+	OXTTextLayoutStyleItemContext(const OXTTextLayoutStyleItemContext&) = delete;
+	OXTTextLayoutStyleItemContext& operator = (const OXTTextLayoutStyleItemContext&) = delete;
+
+	// The pieces own their characters
+	~OXTTextLayoutStyleItemContext(void)
+	{
+		for(uint32_t i = 0; i < piece_count; i++)
+			OXTMemoryDeleteArray(pieces[i] . chars);
+		OXTMemoryDeleteArray(pieces);
+	}
 };
 
 static int CALLBACK OXTTextLayoutStyleItemCallback(HDC p_dc, HANDLETABLE *p_handles, const ENHMETARECORD *p_record, int p_object_count, LPARAM p_context)
@@ -880,24 +901,21 @@ static int CALLBACK OXTTextLayoutStyleItemCallback(HDC p_dc, HANDLETABLE *p_hand
 			if (t_char_count == 0)
 				break;
 
-			unichar_t *t_chars;
-			t_chars = nil;
+			OXTAutoMallocPointer<unichar_t> t_chars;
 			t_success =
-				OXTMemoryNewArray(t_char_count, t_chars) &&
+				OXTMemoryNewArray(t_char_count, &t_chars) &&
 				OXTMemoryResizeArray(context -> piece_count + 1, context -> pieces, context -> piece_count);
 			if (t_success)
 			{
-				OXTMemoryCopy(t_chars, (char *)p_record + t_record -> emrtext . offString, t_char_count * sizeof(unichar_t));
+				OXTMemoryCopy(*t_chars, (char *)p_record + t_record -> emrtext . offString, t_char_count * sizeof(unichar_t));
 
 				OXTTextLayoutPiece *t_piece;
 				t_piece = &context -> pieces[context -> piece_count - 1];
 				t_piece -> font = context -> current_font;
 				t_piece -> x = t_record -> emrtext . ptlReference . x;
-				t_piece -> chars = t_chars;
+				t_piece -> chars = t_chars . Release();
 				t_piece -> char_count = t_char_count;
 			}
-			else
-				OXTMemoryDeleteArray(t_chars);
 		}
 		break;
 	}
@@ -928,10 +946,10 @@ static bool OXTTextLayoutOrderPieces(OXTTextLayoutStyleItemContext& x_context, c
 	else if (t_total != p_char_count)
 		return false;
 
-	OXTTextLayoutPiece *t_ordered;
-	if (!OXTMemoryNewArray(x_context . piece_count, t_ordered))
+	OXTAutoArray<OXTTextLayoutPiece> t_ordered;
+	if (!t_ordered . New(x_context . piece_count))
 		return false;
-	OXTMemoryCopy(t_ordered, x_context . pieces, x_context . piece_count * sizeof(OXTTextLayoutPiece));
+	OXTMemoryCopy(t_ordered . Ptr(), x_context . pieces, x_context . piece_count * sizeof(OXTTextLayoutPiece));
 
 	// Look for the piece that the text goes on with, time and again. Two can
 	// have the same characters: the nearer one is next.
@@ -949,10 +967,7 @@ static bool OXTTextLayoutOrderPieces(OXTTextLayoutStyleItemContext& x_context, c
 				t_next = j;
 
 		if (t_next == x_context . piece_count)
-		{
-			OXTMemoryDeleteArray(t_ordered);
 			return false;
-		}
 
 		OXTTextLayoutPiece t_piece;
 		t_piece = t_ordered[t_next];
@@ -961,8 +976,7 @@ static bool OXTTextLayoutOrderPieces(OXTTextLayoutStyleItemContext& x_context, c
 		t_offset += t_piece . char_count;
 	}
 
-	OXTMemoryCopy(x_context . pieces, t_ordered, x_context . piece_count * sizeof(OXTTextLayoutPiece));
-	OXTMemoryDeleteArray(t_ordered);
+	OXTMemoryCopy(x_context . pieces, t_ordered . Ptr(), x_context . piece_count * sizeof(OXTTextLayoutPiece));
 
 	r_first = t_first;
 	return true;
@@ -1044,11 +1058,7 @@ static bool OXTTextLayoutStyleItem(OXTTextLayoutState& self, SCRIPT_ANALYSIS p_a
 
 	// Now process the metafile to get the subranges of text styled to the
 	// appropriate fallback font.
-	OXTTextLayoutStyleItemContext t_context;
-	t_context . primary_font = p_primary_font;
-	t_context . current_font = p_primary_font;
-	t_context . pieces = nil;
-	t_context . piece_count = 0;
+	OXTTextLayoutStyleItemContext t_context(p_primary_font);
 	if (t_success)
 		if (!EnumEnhMetaFile(nil, t_metafile, OXTTextLayoutStyleItemCallback, &t_context, nil))
 			t_success = false;
@@ -1080,10 +1090,6 @@ static bool OXTTextLayoutStyleItem(OXTTextLayoutState& self, SCRIPT_ANALYSIS p_a
 		}
 	}
 
-	for(uint32_t i = 0; i < t_context . piece_count; i++)
-		OXTMemoryDeleteArray(t_context . pieces[i] . chars);
-	OXTMemoryDeleteArray(t_context . pieces);
-
 	// Free the metafile
 	if (t_metafile != nil)
 		DeleteEnhMetaFile(t_metafile);
@@ -1099,25 +1105,20 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 	// The state structure we use to record the list of runs and the dc we use
 	// for processing.
 	OXTTextLayoutState self;
-	OXTMemoryClear(&self, sizeof(OXTTextLayoutState));
 
 	// OXT-Beyond: leave out a NUL. The screen shows nothing for one, and the
 	// PDF would have the box of a character that the font does not have.
-	unichar_t *t_chars;
+	OXTAutoArray<unichar_t> t_chars;
 	uint32_t t_char_count;
-	t_chars = nil;
 	t_char_count = 0;
 	if (t_success)
-		t_success = OXTMemoryNewArray(p_char_count, t_chars);
+		t_success = t_chars . New(p_char_count);
 	for(uint32_t i = 0; i < p_char_count && t_success; i++)
 		if (p_chars[i] != 0)
 			t_chars[t_char_count++] = p_chars[i];
 
 	if (t_success && t_char_count == 0)
-	{
-		OXTMemoryDeleteArray(t_chars);
 		return true;
-	}
 
 	if (t_success)
 	{
@@ -1140,12 +1141,10 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 	// many items might be generated, nor is the ScriptItemize function
 	// incremental, thus we must loop with an every increasing buffer until
 	// we have enough room.
-	SCRIPT_ITEM *t_items;
-	uint32_t t_item_limit, t_item_count;
+	OXTAutoArray<SCRIPT_ITEM> t_items;
+	uint32_t t_item_count;
 	SCRIPT_STATE t_script_state;
 	SCRIPT_CONTROL t_script_control;
-	t_items = nil;
-	t_item_limit = 0;
 	t_item_count = 0;
 	OXTMemoryClear(&t_script_state, sizeof(SCRIPT_STATE));
 	OXTMemoryClear(&t_script_control, sizeof(SCRIPT_CONTROL));
@@ -1157,7 +1156,7 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 	{
 		// Increase the item array by 32 each time
 		if (t_success)
-			t_success = OXTMemoryResizeArray(t_item_limit + 32, t_items, t_item_limit);
+			t_success = t_items . Resize(t_items . Size() + 32);
 		
 		// Attempt to itemize
 		// (OXT-Beyond: it adds an item for the end to those it is allowed, and
@@ -1165,7 +1164,7 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 		HRESULT t_result;
 		if (t_success)
 		{
-			t_result = ScriptItemize(t_chars, t_char_count, t_item_limit - 1, &t_script_control, &t_script_state, t_items, (int *)&t_item_count);
+			t_result = ScriptItemize(t_chars . Ptr(), t_char_count, t_items . Size() - 1, &t_script_control, &t_script_state, t_items . Ptr(), (int *)&t_item_count);
 			if (t_result != S_OK && t_result != E_OUTOFMEMORY)
 				t_success = false;
 		}
@@ -1181,20 +1180,18 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 		t_success = OXTTextLayoutStyleItem(
 						self,
 						t_items[i] . a,
-						t_chars + t_items[i] . iCharPos,
+						t_chars . Ptr() + t_items[i] . iCharPos,
 						t_items[i + 1] . iCharPos - t_items[i] . iCharPos,
 						self . primary_font);
 
 	// At this point we should have an array of runs to render. First though we
 	// need to compute the visual to logical mapping.
-	uint8_t *t_levels;
-	int *t_map;
-	t_levels = nil;
-	t_map = nil;
+	OXTAutoArray<uint8_t> t_levels;
+	OXTAutoArray<int> t_map;
 	if (t_success)
 		t_success =
-			OXTMemoryNewArray(self . run_count, t_levels) &&
-			OXTMemoryNewArray(self . run_count, t_map);
+			t_levels . New(self . run_count) &&
+			t_map . New(self . run_count);
 
 	// Work out the run mapping, but only if we have runs to map!
 	if (t_success && self . run_count > 0)
@@ -1202,7 +1199,7 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 		for(uint32_t i = 0; i < self . run_count; i++)
 			t_levels[i] = self . runs[i] . embedding_level;
 
-		if (ScriptLayout(self . run_count, t_levels, t_map, nil) != S_OK)
+		if (ScriptLayout(self . run_count, t_levels . Ptr(), t_map . Ptr(), nil) != S_OK)
 			t_success = false;
 	}
 
@@ -1218,10 +1215,9 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 			t_run = &self . runs[t_map[i]];
 
 			// Allocate a temporary array for the glyph structures
-			OXTTextLayoutGlyph *t_glyphs;
-			t_glyphs = nil;
+			OXTAutoArray<OXTTextLayoutGlyph> t_glyphs;
 			if (t_success)
-				t_success = OXTMemoryNewArray(t_run -> glyph_count, t_glyphs);
+				t_success = t_glyphs . New(t_run -> glyph_count);
 
 			if (t_success)
 			{
@@ -1248,34 +1244,13 @@ bool OXTTextLayout(const unichar_t *p_chars, uint32_t p_char_count, OXTFontStruc
 				t_span . chars = t_run -> chars;
 				t_span . clusters = t_run -> clusters;
 				t_span . char_count = t_run -> char_count;
-				t_span . glyphs = t_glyphs;
+				t_span . glyphs = t_glyphs . Ptr();
 				t_span . glyph_count = t_run -> glyph_count;
 				t_span . font = t_run -> font -> handle;
 				t_success = p_callback(p_context, &t_span);
 			}
-
-			// Free the temporary array.
-			OXTMemoryDeleteArray(t_glyphs);
 		}
 	}
-
-	// Free all the arrays and other resources that have been allocated.
-	OXTMemoryDeleteArray(t_map);
-	OXTMemoryDeleteArray(t_levels);
-
-	for(uint32_t i = 0; i < self . run_count; i++)
-	{
-		OXTMemoryDeallocate(self . runs[i] . chars);
-		OXTMemoryDeallocate(self . runs[i] . clusters);
-		OXTMemoryDeallocate(self . runs[i] . glyphs);
-		OXTMemoryDeallocate(self . runs[i] . advances);
-		OXTMemoryDeallocate(self . runs[i] . goffsets);
-	}
-
-	OXTMemoryDeleteArray(self . runs);
-	
-	OXTMemoryDeleteArray(t_items);
-	OXTMemoryDeleteArray(t_chars);
 
 	// self.dc is the pooled s_layout_dc; do not delete it here.
 

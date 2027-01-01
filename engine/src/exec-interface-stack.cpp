@@ -57,6 +57,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stackfileformat.h"
 #include "oxterror.h"
 #include "interface-settings.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -372,35 +373,35 @@ static void OXTInterfaceDecorationFormat(OXTExecContext& ctxt, const OXTInterfac
         else
         {
 			OXTListRef t_output;
-			/* UNCHECKED */ OXTListCreateMutable(',', t_output);
+			OXTMust(OXTListCreateMutable(',', t_output));
 			
             if (p_input . decorations & WD_TITLE)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTtitlestring);
+				OXTMust(OXTListAppendCString(t_output, OXTtitlestring));
 				
             if (p_input . decorations & WD_MENU)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTmenustring);
+				OXTMust(OXTListAppendCString(t_output, OXTmenustring));
             if (p_input . decorations & WD_MINIMIZE)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTminimizestring);
+				OXTMust(OXTListAppendCString(t_output, OXTminimizestring));
 				
             if (p_input . decorations & WD_MAXIMIZE)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTmaximizestring);
+				OXTMust(OXTListAppendCString(t_output, OXTmaximizestring));
 		
             if (p_input . decorations & WD_CLOSE)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTclosestring);
+				OXTMust(OXTListAppendCString(t_output, OXTclosestring));
 				
             if (p_input . decorations & WD_METAL)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTmetalstring);
+				OXTMust(OXTListAppendCString(t_output, OXTmetalstring));
 				
             if (p_input . decorations & WD_UTILITY)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTutilitystring);
+				OXTMust(OXTListAppendCString(t_output, OXTutilitystring));
 			
             if (p_input . decorations & WD_NOSHADOW)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTnoshadowstring);
+				OXTMust(OXTListAppendCString(t_output, OXTnoshadowstring));
 				
             if (p_input . decorations & WD_FORCETASKBAR)
-				/* UNCHECKED */ OXTListAppendCString(t_output, OXTforcetaskbarstring);
+				OXTMust(OXTListAppendCString(t_output, OXTforcetaskbarstring));
 				
-            /* UNCHECKED */ OXTListCopyAsStringAndRelease(t_output, r_output);
+            OXTMust(OXTListCopyAsStringAndRelease(t_output, r_output));
 			return;
         }
     }
@@ -680,7 +681,7 @@ void OXTStack::GetLayer(OXTExecContext& ctxt, integer_t& r_layer)
 
 void OXTStack::GetFileName(OXTExecContext& ctxt, OXTStringRef& r_file_name)
 {
-	r_file_name = OXTValueRetain(filename);
+	r_file_name = OXTValueRetain(*filename);
 }
 
 void OXTStack::SetFileName(OXTExecContext& ctxt, OXTStringRef p_file_name)
@@ -692,7 +693,7 @@ void OXTStack::SetFileName(OXTExecContext& ctxt, OXTStringRef p_file_name)
 		return;
 	}
 	
-	OXTValueAssign(filename, p_file_name);
+	filename . Reset(p_file_name);
 }
 
 void OXTStack::GetEffectiveFileName(OXTExecContext& ctxt, OXTStringRef& r_file_name)
@@ -705,7 +706,7 @@ void OXTStack::GetEffectiveFileName(OXTExecContext& ctxt, OXTStringRef& r_file_n
 		return;
 	}
 
-	r_file_name = OXTValueRetain(filename);
+	r_file_name = OXTValueRetain(*filename);
 }
 
 void OXTStack::GetSaveCompressed(OXTExecContext& ctxt, bool& r_setting)
@@ -865,18 +866,18 @@ void OXTStack::SetAlwaysBuffer(OXTExecContext& ctxt, bool setting)
 
 void OXTStack::GetLabel(OXTExecContext& ctxt, OXTStringRef& r_label)
 {
-	r_label = OXTValueRetain(title);
+	r_label = OXTValueRetain(*title);
 }
 
 void OXTStack::SetLabel(OXTExecContext& ctxt, OXTStringRef p_label)
 {
-	OXTValueAssign(title, p_label);
+	title . Reset(p_label);
 	dirtywindowname();
 }
 
 void OXTStack::GetUnicodeLabel(OXTExecContext& ctxt, OXTDataRef& r_label)
 {
-	if (OXTStringEncode(title, kOXTStringEncodingUTF16, false, r_label))
+	if (OXTStringEncode(*title, kOXTStringEncodingUTF16, false, r_label))
 		return;
 		
 	ctxt . Throw();
@@ -1193,7 +1194,11 @@ void OXTStack::SetMainStack(OXTExecContext& ctxt, OXTStringRef p_main_stack)
 	OXTStack *stackptr = nil;
 
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTNameCreate(p_main_stack, &t_name);
+	if (!OXTNameCreate(p_main_stack, &t_name))
+	{
+		ctxt . Throw();
+		return;
+	}
 	if ((stackptr = OXTdispatcher -> findstackname(*t_name)) == nil)
 	{
 		ctxt . LegacyThrow(EE_STACK_NOMAINSTACK);
@@ -1361,7 +1366,9 @@ void OXTStack::SetSubstacks(OXTExecContext& ctxt, OXTStringRef p_substacks)
 			if (tsub == nil)
 			{
 				OXTNewAutoNameRef t_stack_name;
-				/* UNCHECKED */ OXTNameCreate(*t_name_string, &t_stack_name);
+				t_success = OXTMemoryHasRoom() && OXTNameCreate(*t_name_string, &t_stack_name);
+				if (!t_success)
+					break;
 				OXTStack *toclone = OXTdispatcher -> findstackname(*t_stack_name);
 				t_was_mainstack = OXTdispatcher -> ismainstack(toclone) == True;	
 
@@ -1413,6 +1420,13 @@ void OXTStack::SetSubstacks(OXTExecContext& ctxt, OXTStringRef p_substacks)
 		//   for now.
 		OXTRedrawDirtyScreen();
 		return;
+	}
+
+	// (The others stay when the list can't be read to its end. They were in no stack any more.)
+	while (oldsubs != nil)
+	{
+		OXTStack *t_sub = (OXTStack *)oldsubs->remove(oldsubs);
+		t_sub->appendto(substacks);
 	}
 
 	ctxt . Throw();
@@ -1545,32 +1559,29 @@ void OXTStack::SetEditBackground(OXTExecContext& ctxt, bool p_value)
 
 void OXTStack::GetExternals(OXTExecContext& ctxt, OXTStringRef& r_externals)
 {
-	if (externalfiles == nil)
-		return;
-
-	r_externals = OXTValueRetain(externalfiles);
+	r_externals = OXTValueRetain(*externalfiles);
 }
 
 void OXTStack::SetExternals(OXTExecContext& ctxt, OXTStringRef p_externals)
 {
-	OXTValueAssign(externalfiles, p_externals);
+	externalfiles . Reset(p_externals);
 }
 
 void OXTStack::GetExternalCommands(OXTExecContext& ctxt, OXTStringRef& r_commands)
 {
-	if (m_externals != nil)
+	if (*m_externals != nil)
 		m_externals -> ListHandlers(HT_MESSAGE, r_commands);
 }
 
 void OXTStack::GetExternalFunctions(OXTExecContext& ctxt, OXTStringRef& r_functions)
 {
-	if (m_externals != nil)
+	if (*m_externals != nil)
 		m_externals -> ListHandlers(HT_FUNCTION, r_functions);
 }
 
 void OXTStack::GetExternalPackages(OXTExecContext& ctxt, OXTStringRef& r_externals)
 {
-	if (m_externals != nil)
+	if (*m_externals != nil)
 		m_externals -> ListExternals(r_externals);
 }
 
@@ -1617,14 +1628,14 @@ void OXTStack::GetHcStack(OXTExecContext& ctxt, bool& r_setting)
 void OXTStack::GetSize(OXTExecContext& ctxt, uinteger_t& r_size)
 {
 	uint4 t_size;
-	/* UNCHECKED */ OXTU_stoui4(STACK_SIZE, t_size);
+	OXTU_stoui4(STACK_SIZE, t_size);
 	r_size = t_size;
 }
 
 void OXTStack::GetFreeSize(OXTExecContext& ctxt, uinteger_t& r_size)
 {
 	uint4 t_size;
-	/* UNCHECKED */ OXTU_stoui4(FREE_SIZE, t_size);
+	OXTU_stoui4(FREE_SIZE, t_size);
 	r_size = t_size;
 }
 
@@ -1653,14 +1664,7 @@ void OXTStack::GetStackFiles(OXTExecContext& ctxt, OXTStringRef& r_files)
 
 void OXTStack::SetStackFiles(OXTExecContext& ctxt, OXTStringRef p_files)
 {
-	while (nstackfiles--)
-	{
-		OXTValueRelease(stackfiles[nstackfiles].stackname);
-		OXTValueRelease(stackfiles[nstackfiles].filename);
-	}
-	delete[] stackfiles; /* Allocated with new[] */
-
-    if (stringtostackfiles(p_files, &stackfiles, nstackfiles))
+    if (setstackfiles(p_files))
         return;
 
 	ctxt . Throw();
@@ -1683,7 +1687,7 @@ void OXTStack::SetMenuBar(OXTExecContext& ctxt, OXTStringRef p_menubar)
 
 	if (t_success && !OXTNameIsEqualToCaseless(getmenubar(), *t_new_menubar))
 	{
-        OXTValueAssign(_menubar, *t_new_menubar);
+        _menubar . Reset(*t_new_menubar);
         
         if (!hasmenubar())
             flags &= ~F_MENU_BAR;
@@ -1751,37 +1755,17 @@ void OXTStack::SetFormatForPrinting(OXTExecContext& ctxt, bool setting)
 		purgefonts();
 }
 
-// How the links of all stacks look now, for one that gets this of its own
-static Linkatts *copy_link_settings(void)
-{
-	Linkatts *t_links;
-	/* UNCHECKED */ t_links = new (nothrow) Linkatts(OXTInterfaceLinkSettings());
-	if (t_links -> colorname != nil)
-		OXTValueRetain(t_links -> colorname);
-	if (t_links -> hilitecolorname != nil)
-		OXTValueRetain(t_links -> hilitecolorname);
-	if (t_links -> visitedcolorname != nil)
-		OXTValueRetain(t_links -> visitedcolorname);
-	return t_links;
-}
-
 void OXTStack::SetLinkAtt(OXTExecContext& ctxt, Properties which, OXTInterfaceNamedColor p_color)
 {
 	if (p_color . name != nil && OXTStringGetLength(p_color . name) == 0)
 	{
-		if (linkatts != nil)
-		{
-			OXTValueRelease(linkatts->colorname);
-			OXTValueRelease(linkatts->hilitecolorname);
-			OXTValueRelease(linkatts->visitedcolorname);
-			delete linkatts;
-			linkatts = nil;
-		}
+		linkatts . Reset();
 	}
 	else
 	{
-		if (linkatts == nil)
-			linkatts = copy_link_settings();
+		// (The other colours are then those that all stacks have now)
+		if (*linkatts == nil)
+			linkatts = new (nothrow) OXTStackLinks(OXTInterfaceLinkSettings());
 		switch (which)
 		{
 		case P_LINK_COLOR:
@@ -1805,7 +1789,7 @@ void OXTStack::SetLinkAtt(OXTExecContext& ctxt, Properties which, OXTInterfaceNa
 
 void OXTStack::GetLinkColor(OXTExecContext& ctxt, OXTInterfaceNamedColor& r_color)
 {
-	if (linkatts == nil)
+	if (*linkatts == nil)
 		r_color . name = OXTValueRetain(kOXTEmptyString);
 	else
 	{
@@ -1827,7 +1811,7 @@ void OXTStack::GetEffectiveLinkColor(OXTExecContext& ctxt, OXTInterfaceNamedColo
 
 void OXTStack::GetLinkHiliteColor(OXTExecContext& ctxt, OXTInterfaceNamedColor& r_color)
 {
-	if (linkatts == nil)
+	if (*linkatts == nil)
 		r_color . name = OXTValueRetain(kOXTEmptyString);
 	else
 	{
@@ -1851,7 +1835,7 @@ void OXTStack::GetEffectiveLinkHiliteColor(OXTExecContext& ctxt, OXTInterfaceNam
 
 void OXTStack::GetLinkVisitedColor(OXTExecContext& ctxt, OXTInterfaceNamedColor& r_color)
 {
-	if (linkatts == nil)
+	if (*linkatts == nil)
 		r_color . name = OXTValueRetain(kOXTEmptyString);
 	else
 	{
@@ -1876,7 +1860,7 @@ void OXTStack::GetEffectiveLinkVisitedColor(OXTExecContext& ctxt, OXTInterfaceNa
 
 void OXTStack::GetUnderlineLinks(OXTExecContext& ctxt, bool*& r_value)
 {
-	if (linkatts == nil)
+	if (*linkatts == nil)
 		r_value = nil;
 	else
 	{
@@ -1889,19 +1873,15 @@ void OXTStack::SetUnderlineLinks(OXTExecContext& ctxt, bool* p_value)
 {
     if (p_value == nil)
     {
-        if (linkatts == NULL)
+        if (*linkatts == nil)
             return;
 
-        OXTValueRelease(linkatts->colorname);
-        OXTValueRelease(linkatts->hilitecolorname);
-        OXTValueRelease(linkatts->visitedcolorname);
-        delete linkatts;
-        linkatts = nil;
+        linkatts . Reset();
     }
     else
     {
-        if (linkatts == nil)
-            linkatts = copy_link_settings();
+        if (*linkatts == nil)
+            linkatts = new (nothrow) OXTStackLinks(OXTInterfaceLinkSettings());
 
         linkatts->underline = *p_value;
     }
@@ -2409,24 +2389,24 @@ void OXTStack::SetScriptOnly(OXTExecContext& ctxt, bool p_script_only)
 // MERG-2015-10-11: [[ DocumentFilename ]] Add stack documentFilename property
 void OXTStack::GetDocumentFilename(OXTExecContext &ctxt, OXTStringRef& r_document_filename)
 {
-    r_document_filename = OXTValueRetain(m_document_filename);
+    r_document_filename = OXTValueRetain(*m_document_filename);
 }
 
 void OXTStack::SetDocumentFilename(OXTExecContext &ctxt, OXTStringRef p_document_filename)
 {
-    OXTStringRef t_resolved_filename;
+    OXTAutoStringRef t_resolved_filename;
     
     if (OXTStringIsEmpty(p_document_filename))
     {
         t_resolved_filename = p_document_filename;
     }
-    else if (!OXTS_resolvepath(p_document_filename, t_resolved_filename))
+    else if (!OXTS_resolvepath(p_document_filename, &t_resolved_filename))
     {
         ctxt . LegacyThrow(EE_DOCUMENTFILENAME_BADFILENAME);
         return;
     }
     
-    OXTValueAssign(m_document_filename, t_resolved_filename);
+    m_document_filename . Reset(*t_resolved_filename);
     
     m_window->UpdateDocumentFilename();
 

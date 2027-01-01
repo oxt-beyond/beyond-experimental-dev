@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidjava.h"
 
 #include "mblsyntax.h"
+#include "nomemory.h"
 
 #include <string.h>
 
@@ -64,6 +65,21 @@ static bool s_in_popup_dialog = false;
 static int s_popup_dialog_action = -1;
 static OXTStringRef s_popup_dialog_text = nil;
 static OXTDialogResult s_dialog_result;
+
+// Waits for the end of the dialog that Java was asked for (p_shown: whether it did that). False if there
+// is none, or if the app goes first, and its dialog with it: it is as if the user had canceled it
+static bool wait_for_dialog(bool p_shown, bool p_dispatch)
+{
+	while (s_in_popup_dialog)
+		if (!p_shown || !OXTAndroidWaitForAnswer(p_dispatch))
+		{
+			s_in_popup_dialog = false;
+			s_dialog_result = kOXTDialogResultCanceled;
+			return false;
+		}
+
+	return true;
+}
 
 int32_t OXTScreenDC::popupanswerdialog(OXTStringRef p_buttons[], uint32_t p_button_count, uint32_t p_type, OXTStringRef p_title, OXTStringRef p_message, bool p_blocking)
 {
@@ -86,10 +102,10 @@ int32_t OXTScreenDC::popupanswerdialog(OXTStringRef p_buttons[], uint32_t p_butt
 
 	s_in_popup_dialog = true;
 	s_popup_dialog_action = -1;
-	OXTAndroidEngineRemoteCall("popupAnswerDialog", "vxxxxx", nil, p_title, p_message, *t_ok_button, *t_cancel_button, *t_other_button);
+	bool t_shown = OXTAndroidEngineRemoteCall("popupAnswerDialog", "vxxxxx", nil, p_title, p_message, *t_ok_button, *t_cancel_button, *t_other_button);
 
-	while(s_in_popup_dialog)
-		OXTscreen -> wait(60.0, !p_blocking, True);
+	if (!wait_for_dialog(t_shown, !p_blocking))
+		return -1;
 
 	if (s_popup_dialog_action == 1 && p_button_count >= 3)
 		s_popup_dialog_action = 2;
@@ -117,11 +133,11 @@ bool OXTScreenDC::popupaskdialog(uint32_t p_type, OXTStringRef p_title, OXTStrin
 		return false;
 
 	s_in_popup_dialog = true;
-	OXTAndroidEngineRemoteCall("popupAskDialog", "vbxxxb", nil, p_type == AT_PASSWORD, p_title, p_message, p_initial, p_hint);
+	bool t_shown = OXTAndroidEngineRemoteCall("popupAskDialog", "vbxxxb", nil, p_type == AT_PASSWORD, p_title, p_message, p_initial, p_hint);
 
-	while(s_in_popup_dialog)
-		OXTscreen -> wait(60.0, True, True);
-    
+	if (!wait_for_dialog(t_shown, true))
+		return false;
+
 	if (s_popup_dialog_text != nil)
 	{
 		r_result = s_popup_dialog_text;
@@ -144,7 +160,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doAskDialogDone(JNIEnv *en
 
 	if (result != nil)
 	{
-		OXTJavaStringToStringRef(env, result, s_popup_dialog_text);
+		OXTOrTellScript(OXTJavaStringToStringRef(env, result, s_popup_dialog_text));
 		// TODO - java -> stringref conversion
 	}
 	OXTAndroidBreakWait();
@@ -153,6 +169,14 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doAskDialogDone(JNIEnv *en
 ////////////////////////////////////////////////////////////////////////////////
 
 static OXTDateTime s_selected_date;
+
+// The seconds of a date, which the dialog of Java wants. Not every date has any that it can have.
+static bool seconds_of_date(OXTExecContext& ctxt, const OXTDateTime& p_date, int32_t& r_seconds)
+{
+	OXTAutoValueRef t_seconds;
+	return OXTD_convert_from_datetime(ctxt, p_date, CF_SECONDS, CF_UNDEFINED, &t_seconds) &&
+		ctxt . ConvertToInteger(*t_seconds, r_seconds);
+}
 
 bool OXTSystemPickDate(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *p_max, bool p_use_cancel, bool p_use_done, OXTDateTime *r_result, bool &r_canceled, OXTRectangle p_button_rect)
 {
@@ -167,41 +191,22 @@ bool OXTSystemPickDate(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *
     t_min = 0;
     t_max = 0;
     
-    t_use_min = p_min != nil;
-    t_use_max = p_max != nil;
-    
     OXTExecContext ctxt(nil, nil, nil);
     
-    if (p_current != nil)
-    {
-        OXTAutoValueRef t_val;
-		OXTD_convert_from_datetime(ctxt, *p_current, CF_SECONDS, CF_UNDEFINED, &t_val);
-		/* UNCHECKED */ ctxt.ConvertToInteger(*t_val, t_current);
-    }
-    else
+    // A date that the dialog can't have is taken as if it weren't there
+    if (p_current == nil || !seconds_of_date(ctxt, *p_current, t_current))
         t_current = OXTS_time();
     
-    if (t_use_min)
-    {
-        OXTAutoValueRef t_val;
-		OXTD_convert_from_datetime(ctxt, *p_min, CF_SECONDS, CF_UNDEFINED, &t_val);
-        /* UNCHECKED */ ctxt.ConvertToInteger(*t_val, t_min);
-    }
-    if (t_use_max)
-    {
-        OXTAutoValueRef t_val;
-		OXTD_convert_from_datetime(ctxt, *p_max, CF_SECONDS, CF_UNDEFINED, &t_val);
-        /* UNCHECKED */ ctxt.ConvertToInteger(*t_val, t_max);
-    }
+    t_use_min = p_min != nil && seconds_of_date(ctxt, *p_min, t_min);
+    t_use_max = p_max != nil && seconds_of_date(ctxt, *p_max, t_max);
 
     s_in_popup_dialog = true;
     s_dialog_result = kOXTDialogResultUnknown;
 	// IM-2012-10-31 [[ BZ 10483 ]] - make sure we have the timezone bias for the date
 	OXTS_getlocaldatetime(s_selected_date);
-    OXTAndroidEngineRemoteCall("showDatePicker", "vbbiii", nil, t_use_min, t_use_max, t_min, t_max, t_current);
+    bool t_shown = OXTAndroidEngineRemoteCall("showDatePicker", "vbbiii", nil, t_use_min, t_use_max, t_min, t_max, t_current);
     
-    while(s_in_popup_dialog)
-		OXTscreen -> wait(60.0, True, True);
+    wait_for_dialog(t_shown, true);
 
     if (s_dialog_result == kOXTDialogResultError)
         return false;
@@ -243,13 +248,13 @@ bool OXTSystemPickTime(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *
     
 	OXTExecContext ctxt(nil, nil, nil);
     
-    OXTDateTime t_current;
+    OXTDateTime t_current = {};
     if (p_current != nil)
         t_current = *p_current;
     else
     {
         OXTAutoNumberRef t_time;
-		/* UNCHECKED */ OXTNumberCreateWithInteger(OXTS_time(), &t_time);
+		OXTMust(OXTNumberCreateWithInteger(OXTS_time(), &t_time));
         OXTD_convert_to_datetime(ctxt, *t_time, CF_SECONDS, CF_UNDEFINED, t_current);
     }
     
@@ -262,11 +267,10 @@ bool OXTSystemPickTime(OXTDateTime *p_current, OXTDateTime *p_min, OXTDateTime *
     s_dialog_result = kOXTDialogResultUnknown;
 	// IM-2012-10-31 [[ BZ 10483 ]] - make sure we have the timezone bias for the date
 	s_selected_date = t_current;
-    OXTAndroidEngineRemoteCall("showTimePicker", "vii", nil, t_hour, t_minute);
+    bool t_shown = OXTAndroidEngineRemoteCall("showTimePicker", "vii", nil, t_hour, t_minute);
     
-    while (s_in_popup_dialog)
-        OXTscreen->wait(60.0, True, True);
-    
+    wait_for_dialog(t_shown, true);
+
     if (s_dialog_result == kOXTDialogResultError)
         return false;
     
@@ -341,11 +345,10 @@ bool OXTSystemPickOption(OXTPickList *p_pick_lists, uindex_t p_pick_list_count, 
         OXTLog("selected index: %d", t_selected_index);
         s_in_popup_dialog = true;
         s_dialog_result = kOXTDialogResultUnknown;
-        OXTAndroidEngineRemoteCall("showListPicker", "vlsbibbb", nil, t_joptionlist, t_title, t_has_selection, t_selected_index, p_use_hilite, p_use_cancel, p_use_done);
-        
-        while (s_in_popup_dialog)
-            OXTscreen->wait(60.0, True, True);
-        
+        bool t_shown = OXTAndroidEngineRemoteCall("showListPicker", "vlsbibbb", nil, t_joptionlist, t_title, t_has_selection, t_selected_index, p_use_hilite, p_use_cancel, p_use_done);
+
+        wait_for_dialog(t_shown, true);
+
         if (s_dialog_result == kOXTDialogResultError)
             t_success = false;
         
@@ -355,8 +358,9 @@ bool OXTSystemPickOption(OXTPickList *p_pick_lists, uindex_t p_pick_list_count, 
             if (t_success)
             {
                 OXTAutoArray<uindex_t> t_indices;
-                t_indices . Push(s_selected_index + 1);
-                t_indices . Take(r_result, r_result_count);
+                t_success = t_indices . Push(s_selected_index + 1);
+                if (t_success)
+                    t_indices . Take(r_result, r_result_count);
             }
         }
         

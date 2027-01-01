@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "variable.h"
+#include "nomemory.h"
 
 #include <foundation-system.h>
 #include <foundation-unicode.h>
@@ -1243,13 +1244,20 @@ em_fetch_converter(const char *p_encoding)
 
 	/* UTF-16LE, so that iconv puts no byte order mark first (as Linux's) */
 	iconv_t t_converter = iconv_open("UTF-16LE", p_encoding);
-	if (s_record_count < sizeof(s_records) / sizeof(s_records[0]))
+	if (t_converter == (iconv_t)-1)
+	{
+		/* Not kept: if it was for want of memory, there can be some the next
+		 * time. And the text lacks what is in this code page then */
+		if (errno == ENOMEM)
+			OXTNoMemoryTellScript();
+	}
+	else if (s_record_count < sizeof(s_records) / sizeof(s_records[0]))
 	{
 		s_records[s_record_count].encoding = p_encoding;
 		s_records[s_record_count].converter = t_converter;
 		s_record_count += 1;
 	}
-	else if (t_converter != (iconv_t)-1)
+	else
 	{
 		/* Never kept: there are fewer code pages than records */
 		iconv_close(t_converter);
@@ -1672,9 +1680,19 @@ OXTNumberRef OXTEmscriptenUtilCreateNumberWithReal(real64_t p_value)
 extern "C" OXT_DLLEXPORT_DEF
 OXTStringRef OXTEmscriptenUtilCreateStringWithCharsAndRelease(unichar_t *p_utf16_string, uint32_t p_length)
 {
+	// (The page had no memory for it)
+	if (p_utf16_string == nil)
+	{
+		OXTErrorThrowOutOfMemory();
+		return nil;
+	}
+
 	OXTStringRef t_string = nil;
 	if (!OXTStringCreateWithCharsAndRelease(p_utf16_string, p_length, t_string))
+	{
+		OXTMemoryDeleteArray(p_utf16_string);
 		return nil;
+	}
 	
 	return t_string;
 }
@@ -1701,9 +1719,19 @@ OXTProperListRef OXTEmscriptenUtilCreateMutableProperList()
 extern "C" OXT_DLLEXPORT_DEF
 OXTDataRef OXTEmscriptenUtilCreateDataWithBytesAndRelease(byte_t *p_bytes, uindex_t p_byte_count)
 {
+	// (The page had no memory for it)
+	if (p_bytes == nil)
+	{
+		OXTErrorThrowOutOfMemory();
+		return nil;
+	}
+
 	OXTDataRef t_data = nil;
 	if (!OXTDataCreateWithBytesAndRelease(p_bytes, p_byte_count, t_data))
+	{
+		OXTMemoryDeleteArray(p_bytes);
 		return nil;
+	}
 	
 	return t_data;
 }

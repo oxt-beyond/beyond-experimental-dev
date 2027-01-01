@@ -81,9 +81,12 @@ bool OXTSystemComposeTextMessage(OXTStringRef p_recipients, OXTStringRef p_body)
 {
     s_text_status = kOXTAndroidTextWaiting;
 
-    OXTAndroidEngineRemoteCall("composeTextMessage", "vxx", nil, p_recipients, p_body);
+    // (If nobody could be asked, or the app goes first, it is as if the user had canceled it)
+    if (!OXTAndroidEngineRemoteCall("composeTextMessage", "vxx", nil, p_recipients, p_body))
+        OXTAndroidTextCanceled();
     while (s_text_status == kOXTAndroidTextWaiting)
-		OXTscreen->wait(60.0, False, True);
+        if (!OXTAndroidWaitForAnswer(false))
+            OXTAndroidTextCanceled();
 	
 	OXTScriptResultSet(s_text_status == kOXTAndroidTextSent ? "sent" : "cancel");
 

@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 
 #include "filepath.h"
+#include "scrollmessages.h"
 
 #include "module-resources.h"
 
@@ -69,7 +70,15 @@ bool OXTImageCompress(OXTImageBitmap *p_bitmap, bool p_dither, OXTImageCompresse
 
 	bool t_alpha;
 
-	OXTImageBitmapHasTransparency(p_bitmap, t_alpha);
+	// A PNG with a palette says that some of its colors are clear, and not
+	// whether they are partly clear. Those pixels can't be held by the "rle"
+	// form, whose mask has one bit for each, so the bitmap is asked for them.
+	if (OXTImageBitmapHasTransparency(p_bitmap, t_alpha) && !t_alpha)
+	{
+		OXTImageBitmapCheckTransparency(p_bitmap);
+		t_alpha = p_bitmap->has_alpha;
+		p_bitmap->has_transparency = true;
+	}
 
 	// OXT-Beyond: the paintCompression "none" (EX_RAW) holds changed pixels
 	//   uncompressed (OXTImage::setbitmap); when they are compressed after all,
@@ -204,7 +213,7 @@ void OXTImage::openimage()
 		t_width = rect . width;
 		t_height = rect . height;
 		
-		/* UNCHECKED */ getsourcegeometry(t_width, t_height);
+		getsourcegeometry(t_width, t_height);
 		
 		// On open, set the width & height to the formatted width & height
 		OXTRectangle t_old_rect;
@@ -406,6 +415,8 @@ void OXTImage::reopen(bool p_newfile, bool p_lock_size)
 
 IO_stat OXTImage::import(OXTStringRef newname, IO_handle stream, IO_handle mstream)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	OXTImageCompressedBitmap *t_compressed = nil;
@@ -454,22 +465,23 @@ IO_stat OXTImage::import(OXTStringRef newname, IO_handle stream, IO_handle mstre
 		if (isunnamed() && t_name != nil)
         {
             OXTNewAutoNameRef t_name_nameref;
-            /* UNCHECKED */ OXTNameCreate(t_name, &t_name_nameref);
-			setname(*t_name_nameref);
+            t_success = OXTNameCreate(t_name, &t_name_nameref);
+			if (t_success)
+				setname(*t_name_nameref);
         }
-		if (isunnamed() && newname != nil)
+		if (t_success && isunnamed() && newname != nil)
 		{
             OXTNewAutoNameRef t_name_nameref;
+            OXTAutoStringRef t_leaf;
             uindex_t t_offset;
             if (OXTStringLastIndexOfChar(newname, PATH_SEPARATOR, UINDEX_MAX, kOXTCompareExact, t_offset))
-            {
-                /* UNCHECKED */ OXTStringCopySubstring(newname, OXTRangeMakeMinMax(t_offset + 1, OXTStringGetLength(newname)), t_name);
-                /* UNCHECKED */ OXTNameCreate(t_name, &t_name_nameref);
-            }
+                t_success = OXTStringCopySubstring(newname, OXTRangeMakeMinMax(t_offset + 1, OXTStringGetLength(newname)), &t_leaf)
+                    && OXTNameCreate(*t_leaf, &t_name_nameref);
             else
-                /* UNCHECKED */ OXTNameCreate(newname, &t_name_nameref);
+                t_success = OXTNameCreate(newname, &t_name_nameref);
 
-			setname(*t_name_nameref);
+			if (t_success)
+				setname(*t_name_nameref);
 		}
 	}
 

@@ -27,6 +27,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "lnx-selection.h"
 #include "clickcounter.h"
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #define XLOOKUPSTRING_SIZE 32
 #define CONFIGURE_WAIT 0.5
 #define FOCUS_WAIT 0.5
@@ -41,11 +45,51 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <gtk/gtk.h>
 
+class OXTField;
+
+// OXT-Beyond: What an input method says: a text for the field, or what it composes so far
+// and where the caret is in that. (Nothing, when it does not compose any more)
+struct OXTLinuxInputText
+{
+    OXTLinuxInputText(OXTStringRef p_text, bool p_composing, int32_t p_caret)
+        : composing(p_composing), caret(p_caret)
+    {
+        text = OXTValueRetain(p_text);
+    }
+
+    OXTAutoStringRef text;
+    bool composing;
+    int32_t caret;
+};
+
+// What it says at once when it is to begin anew: a text, and whether it composes nothing any more
+struct OXTLinuxInputReset
+{
+    OXTAutoStringRef text;
+    bool ends = false;
+};
+
+// A key that an input method has. It comes again when that leaves it to the engine.
+struct OXTLinuxGivenKey
+{
+    GdkEventType type;
+    guint32 time;
+    guint16 keycode;
+};
 
 class OXTEventnode : public OXTDLlist
 {
 public:
 	GdkEvent* event;
+    // OXT-Beyond: What an input method said, where the event is nothing (GDK_NOTHING), or what
+    // it said to this key
+    std::unique_ptr<OXTLinuxInputText> said;
+    // Whether the event is a key that it has had already
+    bool had_by_input_method = false;
+    // Whether this is an answer of the input method, or a key that it gives back. It is older
+    // than all that waits, as it is for a key that has had its turn
+    bool is_answer = false;
+
 	OXTEventnode(GdkEvent* e)
 	{
 		event = e;
@@ -143,6 +187,47 @@ private:
 	bool m_was_held;
 };
 
+// OXT-Beyond: While one of these is in scope, the C library has the characters of the user's
+// locale. Otherwise it has those of "C" once GTK runs (gtk_init_check in lnxans.cpp), for all that
+// the engine does itself. An input method of X11 (XIM) gives only the characters of the locale
+// that is set when GTK opens it: none but those of ASCII.
+class OXTLinuxUserCharacters
+{
+public:
+	OXTLinuxUserCharacters(void);
+	~OXTLinuxUserCharacters(void);
+
+private:
+	std::string m_own;
+};
+
+// OXT-Beyond: While one of these is in scope, what the input method says is for the field that has
+// the keyboard now, and does not wait for its turn (OXTScreenDC::m_im_is_asked), or it does wait
+class OXTLinuxInputMethodIsAsked
+{
+public:
+	OXTLinuxInputMethodIsAsked(bool& x_is_asked, bool& x_has_said, bool p_is_asked = true)
+		: m_is_asked(x_is_asked), m_has_said(x_has_said), m_was_asked(x_is_asked), m_had_said(x_has_said)
+	{
+		m_is_asked = p_is_asked;
+		m_has_said = false;
+	}
+	~OXTLinuxInputMethodIsAsked(void)
+	{
+		// (A handler that waits for messages can have had it asked in the middle of this)
+		m_is_asked = m_was_asked;
+		m_has_said = m_had_said;
+	}
+	OXTLinuxInputMethodIsAsked(const OXTLinuxInputMethodIsAsked&) = delete;
+	OXTLinuxInputMethodIsAsked& operator=(const OXTLinuxInputMethodIsAsked&) = delete;
+
+private:
+	bool& m_is_asked;
+	bool& m_has_said;
+	bool m_was_asked;
+	bool m_had_said;
+};
+
 OXTGFloat OXTLinuxGetLogicalToScreenScale(void);
 
 // The <id> field holds the PI_* index of the required cursor. The handle is
@@ -204,6 +289,40 @@ class OXTScreenDC : public OXTUIDC
     // Input context for IME integration
     GtkIMContext *m_im_context = nullptr;
 
+    // OXT-Beyond: The window that it works for
+    Window m_im_window = nullptr;
+    // Whether the input method is given a key whose turn it is. What it says to that
+    // is dealt with at once. But it can be another program, and then what it says comes later,
+    // when the engine or a dialog of GTK looks for events, which is in the middle of a script
+    // too: that waits for its turn among the events.
+    bool m_im_is_asked = false;
+    // Whether it has said something since it is asked, and whether it composes something, be it
+    // that it does not show it
+    bool m_im_has_said = false;
+    bool m_im_composes = false;
+    // Whether it is another program, which answers later (those that GTK brings along answer at
+    // once), and whether it is one of X11 itself, which answers with keys
+    bool m_im_answers_later = false;
+    bool m_im_is_of_x11 = false;
+    // How long the next event waits for what it says to the last key (0: not at all)
+    double m_im_awaited_until = 0.0;
+    // Whether it has had the key that is dealt with, or has given it back
+    bool m_im_had_key = false;
+    bool m_im_gave_key = false;
+    // While the field that shows what it composes has it begin anew
+    OXTLinuxInputReset *m_im_reset = nullptr;
+    // The key that it is given at the moment, those that it has, and whether what it says is for
+    // no field
+    GdkEventKey *m_im_key = nullptr;
+    std::vector<OXTLinuxGivenKey> m_im_has_keys;
+    bool m_im_is_left = false;
+    // The field that a text of its goes into at the moment (only to compare it), and what it
+    // composes since then
+    OXTField *m_im_field = nullptr;
+    std::unique_ptr<OXTLinuxInputText> m_im_composes_next;
+    // What the field shows of what is composed. It keeps that when the user clicks elsewhere
+    OXTAutoStringRef m_im_shown;
+
 public:
 	
 	GdkDisplay *dpy = nullptr;
@@ -237,7 +356,8 @@ public:
 	virtual Pixmap createpixmap(uint2 width, uint2 height,
 	                            uint2 depth, Boolean purge);
     
-	virtual OXTBitmap *createimage(uint2 depth, uint2 width, uint2 height, bool set, uint1 value);
+	// (OXT-Beyond: a picture can have more rows or columns than a uint2 has room for)
+	virtual OXTBitmap *createimage(uint2 depth, int32_t width, int32_t height, bool set, uint1 value);
 	virtual void destroyimage(OXTBitmap *image);
 #ifndef _LINUX_GTK3
 	virtual void putimage(Drawable dest, OXTBitmap *source, int2 sx, int2 sy, int2 dx, int2 dy, uint2 w, uint2 h);
@@ -318,7 +438,6 @@ public:
 
     virtual OXTDragAction dodragdrop(Window w, OXTDragActionSet p_allowed_actions, OXTImage *p_image, const OXTPoint* p_image_offset);
 
-	void setupcolors();
 	GdkScreen* getscreen();
 #ifndef _LINUX_GTK3
 	GdkColormap* getcmap();
@@ -352,9 +471,15 @@ public:
     bool GetFilteredEvent(event_filter, GdkEvent* &r_event, void *, bool p_may_block = false);
     // The same, for the events that are in the queue already
     bool TakeFilteredEvent(event_filter, GdkEvent* &r_event, void *);
+    // What the events that wait say is to be drawn of this window, added to the region,
+    // which is made with the first of them. They are done with then
+    void TakeExposed(GdkWindow *p_window, OXTRegionRef& x_region);
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);
+    void EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_t p_caret);
+    OXTEventnode *GetLastAnswer(void);
+    void EnqueueAnswer(OXTEventnode *p_node);
     
     // What a window manager has said of a window can turn out to be true
     // after all when it says nothing more (lnx-window.cpp)
@@ -379,6 +504,17 @@ public:
     void IME_OnPreeditEnd(GtkIMContext*);
     void IME_OnPreeditStart(GtkIMContext*);
     void IME_OnRetrieveSurrounding(GtkIMContext*);
+    void IME_Say(OXTStringRef p_text, bool p_composing, int32_t p_caret);
+    bool IME_Shows(OXTStringRef p_text);
+    void IME_Insert(OXTStringRef p_text);
+    void IME_Compose(OXTStringRef p_text, int32_t p_caret);
+    static OXTField *IME_GetField(void);
+    bool IME_FilterKey(GdkEventKey& p_event, bool p_given_back);
+    bool IME_GivesBack(const GdkEvent *p_event);
+    void IME_AwaitAnswer(void);
+    void IME_TakeBack(GdkEventKey& p_event);
+    void IME_SetWindow(Window p_window);
+    void IME_LeaveWindow(Window p_window);
     
     virtual void clearIME(Window w);
     virtual void configureIME(int32_t x, int32_t y);

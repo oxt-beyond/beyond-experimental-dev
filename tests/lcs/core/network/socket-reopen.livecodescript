@@ -35,8 +35,6 @@ local sPort, sPeer, sEnds, sOpened, sHeard, sCame
 on TestSetup
    -- a browser's page cannot listen on a socket
    TestSkipIf "platform", "HTML5"
-   -- the server engine does not watch its sockets
-   TestSkipIf "environment", "server"
    put empty into sPeer
    put empty into sEnds
    put empty into sOpened
@@ -205,7 +203,8 @@ on TestListenInPlaceOfOneThatHasEnded
          exit repeat
       end if
       -- (nothing of it is left for the next round: the system now and then uses the same
-      -- port for two connections to different listeners, and LiveCode gives them one name)
+      -- port for two connections to different listeners, and LiveCode gives them one name:
+      -- connections-from-one-port)
       close socket __Client("new" & tTry)
       close socket sPeer
       close socket sPort

@@ -120,7 +120,7 @@ static OXTRectangle mcrect_from_cocoa(NSRect p_rect)
 	}
 	
 	// Initialize the window.
-	self = [super initWithContentRect: t_bounds styleMask: NSBorderlessWindowMask backing: NSBackingStoreBuffered defer: NO];
+	self = [super initWithContentRect: t_bounds styleMask: NSWindowStyleMaskBorderless backing: NSBackingStoreBuffered defer: NO];
 	
 	// Make sure the window is not opaque to events, and renders everything
 	// at 50% transparency.
@@ -133,7 +133,6 @@ static OXTRectangle mcrect_from_cocoa(NSRect p_rect)
 	// Setup the region used to display the selected area.
 	m_region = [[NSBox alloc] initWithFrame: NSZeroRect];
 	[m_region setTitlePosition: NSNoTitle];
-	[m_region setBorderType: NSLineBorder];
 	[m_region setBoxType: NSBoxCustom];
 	[m_region setBorderWidth: 1];
 	[m_region setBorderColor: [NSColor whiteColor]];
@@ -246,13 +245,21 @@ static void OXTMacPlatformCGImageToOXTImageBitmap(CGImageRef p_image, OXTPoint p
 		t_hscale = (OXTGFloat)t_width / (OXTGFloat)t_image_width;
 		t_vscale = (OXTGFloat)t_height / (OXTGFloat)t_image_height;
 		
+		// (without memory for it there is no picture)
+		r_bitmap = nil;
+		
 		OXTImageBitmap *t_bitmap;
-		/* UNCHECKED */ OXTImageBitmapCreate(t_width, t_height, t_bitmap);
+		if (!OXTImageBitmapCreate(t_width, t_height, t_bitmap))
+			return;
 		
 		OXTImageBitmapClear(t_bitmap);
 		
 		CGContextRef t_context;
-		/* UNCHECKED */ OXTOSXCreateCGContextForBitmap(t_bitmap, t_context);
+		if (!OXTOSXCreateCGContextForBitmap(t_bitmap, t_context))
+		{
+			OXTImageFreeBitmap(t_bitmap);
+			return;
+		}
 		
 		// Draw the image scaled down onto the bitmap
 		CGContextScaleCTM(t_context, t_hscale, t_vscale);
@@ -410,7 +417,7 @@ void OXTPlatformScreenSnapshotOfUserArea(OXTPoint *p_size, OXTSnapshotOutcome& r
 	
 	// The stack keeps the keyboard, so its Escape key is looked at before it gets there
 	id t_monitor;
-	t_monitor = [NSEvent addLocalMonitorForEventsMatchingMask: NSKeyDownMask
+	t_monitor = [NSEvent addLocalMonitorForEventsMatchingMask: NSEventMaskKeyDown
 													  handler: ^NSEvent *(NSEvent *event)
 													  {
 														  if ([event keyCode] != kEscapeKey)

@@ -18,6 +18,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
    (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
    Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
 
+// OXT-Beyond: all that there is of WebView is what Apple wants nobody to use any
+// more. What it has in its place, WKWebView, runs the page in another process and
+// answers a script later, so a browser made with it would be another one.
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 #include "osxbrowser.h"
 
 #import <AppKit/AppKit.h>
@@ -308,7 +313,7 @@ static NSRect RectToNSRect(NSWindow *p_window, Rect p_rect)
     NSInteger t_result = [t_dialog runModal];
     
     // If the user didn't cancel it, get the selection
-    if (t_result == NSFileHandlingPanelOKButton)
+    if (t_result == NSModalResponseOK)
     {
         // Get the URL that was selected and convert to a file path
         NSURL* t_url = [[t_dialog URL] filePathURL];
@@ -566,9 +571,11 @@ char *TAltBrowser::ExecuteScript(const char *p_javascript_string)
 		// To be consistent with the Windows implementation, we return the value of the "result" global variable.
 		// In order to do this, we simply put "result;" at the end of the string to execute, and it will be evaluated
 		// as an expression and returned.
+		static const char s_result[] = "\nresult;";
+		size_t t_size = strlen(p_javascript_string) + sizeof(s_result);
 		char *t_script;
-		t_script = (char *)malloc(strlen(p_javascript_string) + 7 + 1);
-		sprintf(t_script, "%s\n%s", p_javascript_string, "result;");
+		t_script = (char *)malloc(t_size);
+		snprintf(t_script, t_size, "%s%s", p_javascript_string, s_result);
 		
 		NSString *t_javascript;
 		t_javascript = [[NSString alloc] initWithCString:t_script];
@@ -1008,8 +1015,8 @@ void TAltBrowser::Print()
 	nativeView = m_web_browser;
 	
 	NSPrintInfo * info = [NSPrintInfo sharedPrintInfo];
-    [info setHorizontalPagination: NSAutoPagination];
-	[info setVerticalPagination:NSAutoPagination];
+    [info setHorizontalPagination: NSPrintingPaginationModeAutomatic];
+	[info setVerticalPagination:NSPrintingPaginationModeAutomatic];
 	[info setHorizontallyCentered:NO];
 	[info setVerticallyCentered:NO];
 	[info setOrientation:NSPaperOrientationPortrait];

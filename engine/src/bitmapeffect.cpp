@@ -484,7 +484,7 @@ IO_stat OXTBitmapEffectsUnpickle(OXTBitmapEffectsRef& self, OXTObjectInputStream
 
 	// Assign the effects to the output pointer
 	if (t_stat == IO_NORMAL)
-		OXTBitmapEffectsAssign(self, t_new_self);
+		OXTMust(OXTBitmapEffectsAssign(self, t_new_self));
 
 	// And finalize the temporary copy.
 	OXTBitmapEffectsFinalize(t_new_self);
@@ -737,7 +737,7 @@ bool OXTBitmapEffectsGetProperty(OXTExecContext& ctxt, OXTBitmapEffectsRef& self
                     // Fetch the property, then store it into the array.
                     OXTBitmapEffectFetchProperty(ctxt, t_effect, s_bitmap_effect_properties[i] . value, t_value);
                     OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value , kOXTExecValueTypeValueRef, &(&t_valueref));
-                    OXTArrayStoreValue(*v, false, OXTNAME(s_bitmap_effect_properties[i] . token), *t_valueref);
+                    OXTMust(OXTArrayStoreValue(*v, false, OXTNAME(s_bitmap_effect_properties[i] . token), *t_valueref));
                 }
             }
             r_value . arrayref_value = OXTValueRetain(*v);

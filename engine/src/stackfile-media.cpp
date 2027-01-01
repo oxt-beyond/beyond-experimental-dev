@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objectstream.h"
 #include "globals.h"
 #include "stackfileformat.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -55,6 +56,23 @@ OXTStringRef *OXTImage::s_control_color_names;
 uint16_t OXTImage::s_control_pixmap_count;
 OXTPatternInfo *OXTImage::s_control_pixmapids;
 uint16_t OXTImage::s_control_color_flags;
+
+void OXTImage::forgetcontrolcolors(void)
+{
+	delete[] s_control_colors; /* Allocated with new[] */
+	s_control_colors = nil;
+	if (s_control_color_names != nil)
+		for (uint32_t i = 0; i < s_control_color_count; i++)
+			OXTValueRelease(s_control_color_names[i]);
+	delete[] s_control_color_names; /* Allocated with new[] */
+	s_control_color_names = nil;
+	s_control_color_count = 0;
+	OXTMemoryDeleteArray(s_control_pixmapids);
+	s_control_pixmapids = nil;
+	s_control_pixmap_count = 0;
+	s_control_color_flags = 0;
+	s_have_control_colors = false;
+}
 
 IO_stat OXTImage::extendedsave(OXTObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version)
 {
@@ -183,9 +201,12 @@ IO_stat OXTImage::extendedload(OXTObjectInputStream& p_stream, uint32_t p_versio
             if (t_stat == IO_NORMAL)
 			{
 				s_control_colors = new (nothrow) OXTColor[s_control_color_count];
-				s_control_color_names = new (nothrow) OXTStringRef[s_control_color_count];
+				s_control_color_names = new (nothrow) OXTStringRef[s_control_color_count]();
 				if (nil == s_control_colors || nil == s_control_color_names)
+				{
+					OXTErrorThrowOutOfMemory();
 					t_stat = checkloadstat(IO_ERROR);
+				}
 			}
 
 			for (uint32_t i = 0; t_stat == IO_NORMAL && i < s_control_color_count; i++)
@@ -235,10 +256,7 @@ IO_stat OXTImage::extendedload(OXTObjectInputStream& p_stream, uint32_t p_versio
 	{
 		// OXT-Beyond: (they stayed the colours of the next image, of any stack,
 		//   whose load gave them back a second time: signal 11 or 6)
-		delete[] s_control_colors;
-		s_control_colors = nil;
-		delete[] s_control_color_names;
-		s_control_color_names = nil;
+		forgetcontrolcolors();
 	}
 
 	return t_stat;
@@ -250,7 +268,8 @@ IO_stat OXTImage::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 
 	recompress();
 	// OXT-Beyond: pixels held uncompressed are saved compressed, as ever.
-	if (!ensurecompressed())
+	// (Without memory to compress what was painted there is nothing to save it as)
+	if (isediting() || !ensurecompressed())
 		return IO_ERROR;
 	if ((stat = IO_write_uint1(OT_IMAGE, stream)) != IO_NORMAL)
 		return stat;
@@ -265,6 +284,16 @@ IO_stat OXTImage::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	if (ncolors != 0 || npatterns != 0 ||
 		(m_rep != nil && m_rep -> GetType() == kOXTImageRepCompressed))
 	{
+		// (The names of the image's colors come first: without them nothing may be switched)
+		OXTImageCompressedBitmap *t_compressed = nil;
+		OXTStringRef *t_names = nil;
+		if (m_rep != nil && m_rep -> GetType() == kOXTImageRepCompressed)
+		{
+			t_compressed = static_cast<OXTCompressedImageRep*>(m_rep)->GetCompressed();
+			if (!OXTMemoryNewArray(t_compressed->color_count, t_names))
+				return IO_ERROR;
+		}
+
 		s_have_control_colors = true;
 		s_control_color_count = ncolors;
 		s_control_colors = colors;
@@ -273,16 +302,12 @@ IO_stat OXTImage::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 		s_control_pixmap_count = npatterns;
 		s_control_pixmapids = patterns;
 
-		if (m_rep != nil && m_rep -> GetType() == kOXTImageRepCompressed)
+		if (t_compressed != nil)
 		{
-			OXTImageCompressedBitmap *t_compressed;
-			t_compressed = static_cast<OXTCompressedImageRep*>(m_rep)->GetCompressed();
-			
 			ncolors = t_compressed->color_count;
 			colors = t_compressed->colors;
+			colornames = t_names;
 			dflags = OXTImage::cmasks[OXTMin(ncolors, MAX_CMASK)];
-			if (!OXTMemoryNewArray(ncolors, colornames))
-				return IO_ERROR;
 		}
 		else
 		{
@@ -456,17 +481,7 @@ IO_stat OXTImage::load(IO_handle stream, uint32_t version)
 	resizequality = INTERPOLATION_BOX;
 	
 	// MW-2013-09-05: [[ Bug 11127 ]] Make sure the control color statics are reset.
-	// OXT-Beyond: (with delete[], as extendedload made them with new[])
-	delete[] s_control_colors;
-	s_control_colors = nil;
-	delete[] s_control_color_names;
-	s_control_color_names = nil;
-	s_control_color_count = 0;
-	s_control_pixmap_count = 0;
-	OXTMemoryDeleteArray(s_control_pixmapids);
-	s_control_pixmapids = nil;
-	s_control_color_flags = 0;
-	s_have_control_colors = false;
+	forgetcontrolcolors();
 	
 	if ((stat = OXTObject::load(stream, version)) != IO_NORMAL)
 		return stat;
@@ -485,7 +500,9 @@ IO_stat OXTImage::load(IO_handle stream, uint32_t version)
 		if ((stat = IO_read_stringref_new(&t_filename, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return stat;
 
-		/* UNCHECKED */ setfilename(*t_filename);
+		// (An image whose file is not there has its name nevertheless)
+		if (!setfilename(*t_filename) && OXTNoMemoryIsWhy())
+			OXTNoMemoryTellScript();
 	}
 	else
 		if (ncolors || flags & F_COMPRESSION || flags & F_TRUE_COLOR)
@@ -526,7 +543,12 @@ IO_stat OXTImage::load(IO_handle stream, uint32_t version)
 						// OXT-Beyond: (with new[], as OXTObject::load made the colours and as
 						//   they are freed below; this was a realloc of them)
 						OXTColor *t_colors = new (nothrow) OXTColor[ncolors + 1];
-						if (t_colors != nil)
+						if (t_colors == nil)
+						{
+							OXTErrorThrowOutOfMemory();
+							stat = IO_ERROR;
+						}
+						else
 						{
 							if (ncolors != 0)
 								OXTMemoryCopy(t_colors, colors, sizeof(OXTColor) * ncolors);
@@ -691,7 +713,7 @@ IO_stat OXTPlayer::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			return stat;
 		
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-        if ((stat = IO_write_stringref_new(filename, stream, p_version >= 7000)) != IO_NORMAL)
+        if ((stat = IO_write_stringref_new(*filename, stream, p_version >= 7000)) != IO_NORMAL)
 			return stat;
 		if ((stat = IO_write_uint4(starttime, stream)) != IO_NORMAL)
 			return stat;
@@ -702,7 +724,7 @@ IO_stat OXTPlayer::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			return stat;
 		
 		// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-        if ((stat = IO_write_stringref_new(userCallbackStr, stream, p_version >= 7000)) != IO_NORMAL)
+        if ((stat = IO_write_stringref_new(*userCallbackStr, stream, p_version >= 7000)) != IO_NORMAL)
 			return stat;
 	}
 	return savepropsets(stream, p_version);
@@ -716,8 +738,10 @@ IO_stat OXTPlayer::load(IO_handle stream, uint32_t version)
 		return stat;
 	
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_read_stringref_new(filename, stream, version >= 7000)) != IO_NORMAL)
+	OXTAutoStringRef t_filename;
+	if ((stat = IO_read_stringref_new(&t_filename, stream, version >= 7000)) != IO_NORMAL)
 		return stat;
+	filename.Reset(*t_filename);
 	uint32_t t_starttime, t_endtime;
 	if ((stat = IO_read_uint4(&t_starttime, stream)) != IO_NORMAL)
 		return stat;
@@ -731,8 +755,10 @@ IO_stat OXTPlayer::load(IO_handle stream, uint32_t version)
 	rate = (real8)trate * 10.0 / MAXINT4;
 	
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_read_stringref_new(userCallbackStr, stream, version >= 7000)) != IO_NORMAL)
+	OXTAutoStringRef t_callbacks;
+	if ((stat = IO_read_stringref_new(&t_callbacks, stream, version >= 7000)) != IO_NORMAL)
 		return stat;
+	userCallbackStr.Reset(*t_callbacks);
 	return loadpropsets(stream, version);
 }
 
@@ -758,7 +784,7 @@ IO_stat OXTAudioClip::save(IO_handle stream, uint4 p_part, bool p_force_ext, uin
 		return stat;
 	if ((stat = IO_write_uint4(size, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write(samples, sizeof(int1), size, stream)) != IO_NORMAL)
+	if ((stat = IO_write(*samples, sizeof(int1), size, stream)) != IO_NORMAL)
 		return stat;
 	if ((stat = IO_write_uint2(format, stream)) != IO_NORMAL)
 		return stat;
@@ -784,11 +810,16 @@ IO_stat OXTAudioClip::load(IO_handle stream, uint32_t version)
 		return checkloadstat(stat);
 	if (size != 0)
 	{
-		// (A damaged stack can say more than there is memory for)
-		samples = new (nothrow) int1[size];
-		if (samples == NULL)
+		// (A damaged stack can say more than the file has)
+		if (IO_too_long_to_read(size, stream))
 			return checkloadstat(IO_ERROR);
-		if ((stat = IO_read(samples, size, stream)) != IO_NORMAL)
+		samples = new (nothrow) int1[size];
+		if (!samples)
+		{
+			OXTErrorThrowOutOfMemory();
+			return checkloadstat(IO_ERROR);
+		}
+		if ((stat = IO_read(*samples, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}
 	if ((stat = IO_read_uint2(&format, stream)) != IO_NORMAL)
@@ -827,7 +858,7 @@ IO_stat OXTVideoClip::save(IO_handle stream, uint4 p_part, bool p_force_ext, uin
 		return stat;
 	if ((stat = IO_write_uint4(size, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write(frames, sizeof(uint1), size, stream)) != IO_NORMAL)
+	if ((stat = IO_write(*frames, sizeof(uint1), size, stream)) != IO_NORMAL)
 		return stat;
 	if (flags & F_FRAME_RATE)
 		if ((stat = IO_write_uint2(framerate, stream)) != IO_NORMAL)
@@ -848,8 +879,16 @@ IO_stat OXTVideoClip::load(IO_handle stream, uint32_t version)
 		return checkloadstat(stat);
 	if (size != 0)
 	{
+		// (As above)
+		if (IO_too_long_to_read(size, stream))
+			return checkloadstat(IO_ERROR);
 		frames = new (nothrow) uint1[size];
-		if ((stat = IO_read(frames, size, stream)) != IO_NORMAL)
+		if (!frames)
+		{
+			OXTErrorThrowOutOfMemory();
+			return checkloadstat(IO_ERROR);
+		}
+		if ((stat = IO_read(*frames, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}
 	if (flags & F_FRAME_RATE)

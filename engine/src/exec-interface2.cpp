@@ -82,6 +82,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "resolution.h"
 
 #include "scriptpt.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -813,7 +814,7 @@ void OXTInterfaceGetDashes(OXTExecContext& ctxt, uindex_t& r_count, uinteger_t*&
     OXTAutoArray<uinteger_t> t_dashes;
     
     for (uindex_t i = 0; i < OXTInterfacePaintToolSettings() . dash_count; i++)
-        t_dashes . Push(OXTInterfacePaintToolSettings() . dashes[i]);
+        OXTOrTellScript(t_dashes . Push(OXTInterfacePaintToolSettings() . dashes[i]));
     
     t_dashes . Take(r_dashes, r_count);
 }
@@ -834,7 +835,11 @@ void OXTInterfaceSetDashes(OXTExecContext& ctxt, uindex_t p_count, uinteger_t* p
             ctxt . LegacyThrow(EE_GRAPHIC_NAN);
             return;
         }
-        t_dashes . Push((uint1)p_dashes[i]);
+        if (!t_dashes . Push((uint1)p_dashes[i]))
+        {
+            ctxt . Throw();
+            return;
+        }
         t_dash_length += p_dashes[i];
     }
     
@@ -1218,7 +1223,11 @@ void OXTInterfaceGetDefaultStack(OXTExecContext& ctxt, OXTStringRef& r_value)
 void OXTInterfaceSetDefaultStack(OXTExecContext& ctxt, OXTStringRef p_value)
 {
     OXTNewAutoNameRef t_name;
-    OXTNameCreate(p_value, &t_name);
+    if (!OXTNameCreate(p_value, &t_name))
+    {
+        ctxt . Throw();
+        return;
+    }
 	OXTStack *sptr;
 	sptr = OXTDefaultStackGet()->findstackname(*t_name);
 	
@@ -1919,7 +1928,7 @@ void OXTInterfaceSetBeepSound(OXTExecContext& ctxt, OXTStringRef p_value)
 }
 void OXTInterfaceGetTool(OXTExecContext& ctxt, OXTStringRef& r_value)
 {
-	OXTStringFormat(r_value, "%s tool", OXTtoolnames[OXTToolsGetCurrent()]);
+	OXTMust(OXTStringFormat(r_value, "%s tool", OXTtoolnames[OXTToolsGetCurrent()]));
 }
 
 void OXTInterfaceSetTool(OXTExecContext& ctxt, OXTStringRef p_value)
@@ -2105,7 +2114,7 @@ OXTStack *OXTInterfaceTryToEvalStackFromString(OXTStringRef p_data)
  
     OXTStack *t_stack = nullptr;
     IO_handle stream = OXTS_fakeopen(t_string, t_length);
-    /* UNCHECKED */ OXTdispatcher->readfile(nullptr, nullptr, stream, t_stack);
+    (void)OXTdispatcher->readfile(nullptr, nullptr, stream, t_stack);
     OXTS_close(stream);
     
     return t_stack;
@@ -2922,7 +2931,11 @@ void OXTInterfaceMarkObject(OXTExecContext& ctxt, OXTObjectPtr p_object, Boolean
 {
     if (p_object . object -> gettype() == CT_FIELD || p_object . object -> gettype() == CT_BUTTON)
     {
+        r_mark . text = nil;
         p_object . object -> getstringprop(ctxt, p_object . part_id, P_TEXT, False, (OXTStringRef &)r_mark . text);
+        // (There is none if there was no memory for it)
+        if (ctxt . HasError() || r_mark . text == nil)
+            r_mark . text = OXTValueRetain(kOXTEmptyString);
         
         r_mark . start = 0;
         r_mark . finish = OXTStringGetLength((OXTStringRef)r_mark . text);
@@ -2946,9 +2959,10 @@ void OXTInterfaceMarkContainer(OXTExecContext& ctxt, OXTObjectPtr p_container, B
         case CT_IMAGE:
         case CT_AUDIO_CLIP:
         case CT_VIDEO_CLIP:
+            r_mark . text = nil;
             p_container . object -> getstringprop(ctxt, p_container . part_id, P_TEXT, False, (OXTStringRef &)r_mark . text);
             // (a clip has no text)
-            if (ctxt . HasError())
+            if (ctxt . HasError() || r_mark . text == nil)
                 r_mark . text = OXTValueRetain(kOXTEmptyString);
             r_mark . start = 0;
             r_mark . finish = OXTStringGetLength((OXTStringRef)r_mark . text);

@@ -378,7 +378,13 @@ Parse_stat OXTLocaltoken::parse(OXTScriptPoint &sp)
 				}
                 // PM-2015-01-30: [[ Bug 14439 ]] Make sure minus sign is not ignored when assigning value to var at declaration
                 if (t_is_minus)
-                    /* UNCHECKED */ OXTStringFormat((OXTStringRef&)&init, "-%@", sp.gettoken_stringref());
+                {
+                    if (!OXTStringFormat((OXTStringRef&)&init, "-%@", sp.gettoken_stringref()))
+                    {
+                        OXTperror->add(PE_OUTOFMEMORY, sp);
+                        return PS_ERROR;
+                    }
+                }
                 else
                 {
                     /* Use the name form of the token to ensure initializers are
@@ -425,7 +431,7 @@ Parse_stat OXTLocaltoken::parse(OXTScriptPoint &sp)
 
 		OXTAutoValueRef t_init_value;
 		if (initialised)
-			/* UNCHECKED */ t_init_value = *init;
+			t_init_value = *init;
 		else
 			t_init_value = kOXTNull;
 
@@ -630,6 +636,7 @@ Parse_stat OXTIf::parse(OXTScriptPoint &sp)
 				thenstatements = curstatement = newstatement;
 			else
 			{
+				OXTAssert(curstatement != NULL);
 				curstatement->setnext(newstatement);
 				curstatement = newstatement;
 			}
@@ -653,6 +660,7 @@ Parse_stat OXTIf::parse(OXTScriptPoint &sp)
 				elsestatements = curstatement = newstatement;
 			else
 			{
+				OXTAssert(curstatement != NULL);
 				curstatement->setnext(newstatement);
 				curstatement = newstatement;
 			}
@@ -982,6 +990,7 @@ Parse_stat OXTRepeat::parse(OXTScriptPoint &sp)
 			statements = curstatement = newstatement;
 		else
 		{
+			OXTAssert(curstatement != NULL);
 			curstatement->setnext(newstatement);
 			curstatement = newstatement;
 		}
@@ -1115,7 +1124,9 @@ Parse_stat OXTPass::parse(OXTScriptPoint &sp)
 	Symbol_type type;
 
 	initpoint(sp);
-	if (sp.next(type) != PS_NORMAL ||
+	// OXT-Beyond: in a server page's own text there is no handler, so nothing to pass. It
+	// ended the engine.
+	if (sp.next(type) != PS_NORMAL || sp.gethandler() == nil ||
 		!sp.gethandler()->hasname(sp.gettoken_nameref()))
 	{
 		sp.adderror(PE_PASS_NOMESSAGE);
@@ -1276,6 +1287,7 @@ Parse_stat OXTSwitch::parse(OXTScriptPoint &sp)
 			statements = curstatement = newstatement;
 		else
 		{
+			OXTAssert(curstatement != NULL);
 			curstatement->setnext(newstatement);
 			curstatement = newstatement;
 		}
@@ -1521,10 +1533,12 @@ Parse_stat OXTReturn::parse(OXTScriptPoint &sp)
             return PS_ERROR;
         }
         
-        Handler_type t_handler_type;
-        t_handler_type = sp.gethandler()->gettype();
-        if (t_handler_type != HT_MESSAGE &&
-            t_handler_type != HT_FUNCTION)
+        // OXT-Beyond: (a server page's own text is in no handler)
+        OXTHandler *t_handler;
+        t_handler = sp.gethandler();
+        if (t_handler == nil ||
+            (t_handler->gettype() != HT_MESSAGE &&
+             t_handler->gettype() != HT_FUNCTION))
         {
             sp.adderror(PE_RETURN_BADFORMINCONTEXT);
             return PS_ERROR;
@@ -1765,10 +1779,6 @@ Parse_stat OXTFuncref::parse(OXTScriptPoint &sp, Boolean the)
 
 void OXTFuncref::eval_ctxt(OXTExecContext& ctxt, OXTExecValue& r_value)
 {
-    // OXT-Beyond: f(f(f(...
-    if (OXTExecIsTooDeepInAPage(ctxt))
-        return;
-    
     /* Execute the function */
     
     // OXT-Beyond: a part of this function (OXTComref::exec_ctxt)

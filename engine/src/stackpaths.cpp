@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "osspec.h"
 #include "stack.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -57,19 +58,19 @@ bool OXTStack::resolve_relative_path(OXTStringRef p_path, OXTStringRef& r_resolv
 		uindex_t t_slash;
         if (OXTStringLastIndexOfChar(t_stack_filename, '/', UINDEX_MAX, kOXTCompareExact, t_slash))
         {
-            OXTAutoStringRef t_new_filename;
-            OXTStringCreateMutable(0, &t_new_filename);
-            /* UNCHECKED */ OXTStringAppendSubstring(*t_new_filename, t_stack_filename, OXTRangeMake(0, t_slash + 1));
-                
             // If the relative path begins with "./" or ".\", we must remove this, otherwise
 			// certain system calls will get confused by the path.
+			uindex_t t_start = 0;
 			if (OXTStringBeginsWith(p_path, OXTSTR("./"), kOXTCompareExact) || OXTStringBeginsWith(p_path, OXTSTR(".\\"), kOXTCompareExact))
-				/* UNCHECKED */ OXTStringAppendSubstring(*t_new_filename, p_path, OXTRangeMakeMinMax(2, OXTStringGetLength(p_path)));
-			else
-				/* UNCHECKED */ OXTStringAppend(*t_new_filename, p_path);
-            
-			r_resolved = OXTValueRetain(*t_new_filename);
-			return true;
+				t_start = 2;
+
+			// (Without memory for it there is no such file, and the script gets an error once its
+			// statement is over.)
+			OXTRange t_folder = OXTRangeMake(0, t_slash + 1);
+			OXTRange t_rest = OXTRangeMakeMinMax(t_start, OXTStringGetLength(p_path));
+			if (OXTStringFormat(r_resolved, "%*@%*@", &t_folder, t_stack_filename, &t_rest, p_path))
+				return true;
+			OXTNoMemoryTellScript();
 		}
 	}
     

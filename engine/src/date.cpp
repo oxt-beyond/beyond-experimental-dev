@@ -31,7 +31,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "exec-datetime.h"
-#include "calendardays.h"
 
 // What "convert", "is a date", the date and the time do. How a text is read and written is
 // in dateformat.cpp, and what the system knows (its time zone, its language) in
@@ -49,6 +48,8 @@ struct OXTDateTimeCommonForms
 	OXTAutoStringRef sql_day;
 };
 
+// (No owner: where a program ends without OXTDateTimeFinalize, the texts are gone before what would let go
+// of them)
 static OXTDateTimeCommonForms *s_common_forms = nil;
 static OXTDateTimeLocale *s_english = nil;
 
@@ -138,16 +139,20 @@ void OXTD_date(OXTExecContext &ctxt, Properties p_format, OXTStringRef &r_date)
 	decompose_length(ctxt, p_format, t_length, t_locale);
 
 	// OXT-Beyond: "the sql date" (HyperXTalk's), the local date and time
+	bool t_success;
 	if (t_length == P_SQL)
-		/* UNCHECKED */ OXTDateTimeWrite(*s_english, *s_common_forms -> sql_date, t_datetime, r_date);
+		t_success = OXTDateTimeWrite(*s_english, *s_common_forms -> sql_date, t_datetime, r_date);
 	else if (t_length == P_INTERNET)
-		/* UNCHECKED */ OXTDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_date);
+		t_success = OXTDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_date);
 	else
 	{
 		if (t_length != P_ABBREVIATE && t_length != P_LONG)
 			t_length = P_SHORT;
-		/* UNCHECKED */ OXTDateTimeWrite(*t_locale, *t_locale -> date_formats[t_length - P_SHORT], t_datetime, r_date);
+		t_success = OXTDateTimeWrite(*t_locale, *t_locale -> date_formats[t_length - P_SHORT], t_datetime, r_date);
 	}
+
+	if (!t_success)
+		ctxt . Throw();
 }
 
 void OXTD_time(OXTExecContext &ctxt, Properties p_format, OXTStringRef &r_time)
@@ -159,14 +164,10 @@ void OXTD_time(OXTExecContext &ctxt, Properties p_format, OXTStringRef &r_time)
 	uint4 t_length;
 	decompose_length(ctxt, p_format, t_length, t_locale);
 
-	if (t_length == P_INTERNET)
-	{
-		/* UNCHECKED */ OXTDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_time);
-		return;
-	}
-
 	const OXTAutoStringRef *t_formats = OXTDateTimeUsesTwelveHourTime() ? t_locale -> time_formats : t_locale -> time24_formats;
-	/* UNCHECKED */ OXTDateTimeWrite(*t_locale, *t_formats[t_length == P_LONG ? 1 : 0], t_datetime, r_time);
+	if (t_length == P_INTERNET ? !OXTDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_time)
+							   : !OXTDateTimeWrite(*t_locale, *t_formats[t_length == P_LONG ? 1 : 0], t_datetime, r_time))
+		ctxt . Throw();
 }
 
 // The numbers of the months or of the weekdays, or their names
@@ -238,7 +239,8 @@ void OXTD_dateformat(OXTExecContext &ctxt, Properties p_length, OXTStringRef& r_
 	}
 	else
 		t_format = kOXTEmptyString;
-	/* UNCHECKED */ OXTStringCopySubstring(t_format, OXTRangeMakeMinMax(t_start, OXTStringGetLength(t_format)), r_dateformat);
+	if (!OXTStringCopySubstring(t_format, OXTRangeMakeMinMax(t_start, OXTStringGetLength(t_format)), r_dateformat))
+		ctxt . Throw();
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -406,22 +408,8 @@ static bool hypertalk_seconds_to_datetime(double p_seconds, OXTDateTime& r_datet
 	if (!(fabs(p_seconds) < 1e15))
 		return false;
 
-	int64_t t_seconds = (int64_t)floor(p_seconds + 0.5);
-	int64_t t_days = OXTCalendar::FloorDiv(t_seconds, 86400);
-	int64_t t_time = t_seconds - t_days * 86400;
-
-	int64_t t_year;
-	int t_month, t_day;
-	OXTCalendar::CivilFromDays(t_days - kOXTDateHyperTalkEpochDays, t_year, t_month, t_day);
-
 	OXTDateTime t_datetime;
-	t_datetime . year = (int4)t_year;
-	t_datetime . month = t_month;
-	t_datetime . day = t_day;
-	t_datetime . hour = (int4)(t_time / 3600);
-	t_datetime . minute = (int4)(t_time / 60 % 60);
-	t_datetime . second = (int4)(t_time % 60);
-	t_datetime . bias = 0;
+	OXTDateTimeFromSeconds((int64_t)floor(p_seconds + 0.5) - kOXTDateHyperTalkEpochDays * 86400, t_datetime);
 
 	if (!OXTS_datetimetouniversal(t_datetime))
 		return false;
@@ -436,8 +424,7 @@ static bool hypertalk_seconds_from_datetime(OXTDateTime p_datetime, double& r_se
 	if (!OXTS_datetimetolocal(p_datetime))
 		return false;
 
-	int64_t t_days = OXTCalendar::DaysFromCivil(p_datetime . year, p_datetime . month, p_datetime . day) + kOXTDateHyperTalkEpochDays;
-	r_seconds = (double)t_days * 86400.0 + p_datetime . hour * 3600 + p_datetime . minute * 60 + p_datetime . second;
+	r_seconds = (double)(OXTDateTimeToSeconds(p_datetime) + kOXTDateHyperTalkEpochDays * 86400);
 	return true;
 }
 

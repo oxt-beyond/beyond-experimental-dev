@@ -46,6 +46,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics_util.h"
 #include "module-canvas.h"
 #include "interface-settings.h"
+#include "nomemory.h"
+#include "scrollmessages.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -181,6 +183,8 @@ void OXTImage::GetFileName(OXTExecContext& ctxt, OXTStringRef& r_name)
 
 void OXTImage::SetFileName(OXTExecContext& ctxt, OXTStringRef p_name)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -191,7 +195,7 @@ void OXTImage::SetFileName(OXTExecContext& ctxt, OXTStringRef p_name)
 	if ((m_rep != nil && m_rep->GetType() == kOXTImageRepReferenced &&
 		OXTStringIsEmpty(p_name)) || !OXTStringIsEqualTo(p_name, filename, kOXTCompareExact))
 	{
-		setfilename(p_name);
+		OXTOrTellIfNoMemory(setfilename(p_name));
 		resetimage();
 
         // MW-2013-06-25: [[ Bug 10980 ]] Only set the result to an error if we were
@@ -267,7 +271,7 @@ void OXTImage::GetSize(OXTExecContext& ctxt, uinteger_t& r_size)
 	OXTImageCompressedBitmap *t_compressed = nil;
 	
 	// OXT-Beyond: the size of the data the image would save.
-	ensurecompressed();
+	OXTOrTellIfNoMemory(ensurecompressed());
 	
 	if (m_rep != nil)
 	{
@@ -501,7 +505,7 @@ void OXTImage::SetPlayRate(OXTExecContext& ctxt, double p_rate)
 void OXTImage::GetFormattedHeight(OXTExecContext& ctxt, integer_t& r_height)
 {
 	uindex_t t_width = 0, t_height = 0;
-    /* UNCHECKED */ getsourcegeometry(t_width, t_height);
+    getsourcegeometry(t_width, t_height);
 	
 	r_height = t_height;
 }
@@ -509,7 +513,7 @@ void OXTImage::GetFormattedHeight(OXTExecContext& ctxt, integer_t& r_height)
 void OXTImage::GetFormattedWidth(OXTExecContext& ctxt, integer_t& r_width)
 {
 	uindex_t t_width = 0, t_height = 0;
-    /* UNCHECKED */ getsourcegeometry(t_width, t_height);
+    getsourcegeometry(t_width, t_height);
 	
 	r_width = t_width;
 }
@@ -527,14 +531,22 @@ void OXTImage::GetText(OXTExecContext& ctxt, OXTDataRef& r_text)
     OXTImage* t_image_to_work_on = this;   
     if (m_rep && m_rep->IsLocked())
     {
-        t_image_to_work_on = new OXTImage(*this);
+        t_image_to_work_on = new (nothrow) OXTImage(*this);
+        OXTMust(t_image_to_work_on != nil);
     }
     else
     {
         t_image_to_work_on->recompress();
     }
     // OXT-Beyond: pixels held uncompressed give the data they would save.
-    t_image_to_work_on->ensurecompressed();
+    // (Without memory to copy or to compress them there is no such data)
+    if (t_image_to_work_on->m_rep == nil || t_image_to_work_on->isediting() || !t_image_to_work_on->ensurecompressed())
+    {
+        if (t_image_to_work_on != this)
+            delete t_image_to_work_on;
+        ctxt . Throw();
+        return;
+    }
     
     void *t_data = nil;
 	uindex_t t_size = 0;
@@ -577,6 +589,8 @@ void OXTImage::GetText(OXTExecContext& ctxt, OXTDataRef& r_text)
 
 void OXTImage::SetText(OXTExecContext& ctxt, OXTDataRef p_text)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -627,6 +641,9 @@ void OXTImage::SetText(OXTExecContext& ctxt, OXTDataRef p_text)
 	
 	if (t_success)
 		resetimage();
+	else
+		// (Data that is no picture leaves the image as it was, and nothing is said of it)
+		OXTOrTellIfNoMemory(false);
 }
 
 void OXTImage::GetImageData(OXTExecContext& ctxt, OXTDataRef& r_data)
@@ -713,17 +730,16 @@ void OXTImage::GetImageData(OXTExecContext& ctxt, OXTDataRef& r_data)
             }
         }
     }
-	if (t_success)
-    {
-        /* UNCHECKED */ t_buffer.CreateDataAndRelease(r_data);
+	if (t_success && t_buffer.CreateDataAndRelease(r_data))
         return;
-    }
     
     ctxt . Throw();
 }
 
 void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -748,7 +764,9 @@ void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
                 OXTImageBitmapSet(t_copy, OXTGPixelPackNative(0, 0, 0, 255)); // set to opaque black
 		}
 		
-		if (t_success)
+		// OXT-Beyond: an image without a size has no rows to share the data out to (see
+		//   OXTImageSetMask)
+		if (t_success && t_copy->height != 0)
 		{
 			uint32_t t_stride = OXTMin(t_length / t_copy->height, t_copy->width * 4);
 			uint32_t t_width = t_stride / 4;
@@ -757,12 +775,16 @@ void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
 			uint8_t *t_dst_ptr = (uint8_t*)t_copy->data;
 			for (uindex_t y = 0; y < t_copy->height; y++)
 			{
-                uint32_t *t_src_row = (uint32_t*)t_src_ptr;
                 uint32_t *t_dst_row = (uint32_t*)t_dst_ptr;
 				for (uindex_t x = 0; x < t_width; x++)
 				{
+					// OXT-Beyond: (with data of another size than the image's, a row begins
+					//   anywhere, and not only where an integer may)
+					uint32_t t_pixel;
+					OXTMemoryCopy(&t_pixel, t_src_ptr + x * 4, sizeof(t_pixel));
+
 					uint8_t a, r, g, b;
-                    OXTGPixelUnpack(kOXTGPixelFormatARGB, *t_src_row++, r, g, b, a);
+                    OXTGPixelUnpack(kOXTGPixelFormatARGB, t_pixel, r, g, b, a);
                     
                     // IM-2013-10-25: [[ Bug 11314 ]] Preserve current alpha values when setting the imagedata
                     *t_dst_row = OXTGPixelPackNative(r, g, b, OXTGPixelGetNativeAlpha(*t_dst_row));
@@ -772,9 +794,10 @@ void OXTImage::SetImageData(OXTExecContext& ctxt, OXTDataRef p_data)
 				t_dst_ptr += t_copy->stride;
 			}
 			
-			setbitmap(t_copy, 1.0);
+			t_success = setbitmap(t_copy, 1.0);
 		}
 		
+		OXTOrTellIfNoMemory(t_success);
 		OXTImageFreeBitmap(t_copy);
 		
 		resetimage();
@@ -870,11 +893,8 @@ void OXTImage::GetTransparencyData(OXTExecContext &ctxt, bool p_flatten, OXTData
 		}
 	}
 	
-	if (t_success)
-    {
-        /* UNCHECKED */ t_buffer.CreateDataAndRelease(r_data);
+	if (t_success && t_buffer.CreateDataAndRelease(r_data))
         return;
-    }
     
     ctxt . Throw();
 }
@@ -882,6 +902,8 @@ void OXTImage::GetTransparencyData(OXTExecContext &ctxt, bool p_flatten, OXTData
 extern void OXTImageSetMask(OXTImageBitmap *p_bitmap, uint8_t *p_mask_data, uindex_t p_mask_size, bool p_is_alpha);
 void OXTImage::SetTransparencyData(OXTExecContext &ctxt, bool p_flatten, OXTDataRef p_data)
 {
+	OXTScrollMessagesWait t_wait;
+
     if (m_rep && m_rep->IsLocked())
     {
         ctxt . LegacyThrow(EE_IMAGE_MUTABLELOCK);
@@ -909,9 +931,10 @@ void OXTImage::SetTransparencyData(OXTExecContext &ctxt, bool p_flatten, OXTData
 		{
 			OXTImageSetMask(t_copy, (uint8_t*)OXTDataGetBytePtr(p_data), t_length, !p_flatten);
             // PM-2015-02-09: [[ Bug 14483 ]] Reverted patch for bugfix 14347
-            setbitmap(t_copy, 1.0);
+            t_success = setbitmap(t_copy, 1.0);
 		}
 		
+		OXTOrTellIfNoMemory(t_success);
 		OXTImageFreeBitmap(t_copy);
 		
 		resetimage();
@@ -962,7 +985,7 @@ void OXTImage::GetPaintCompression(OXTExecContext& ctxt, intenum_t& r_compressio
 	// OXT-Beyond: pixels held uncompressed (the paintCompression "none") are
 	//   compressed first, so this is the format the image's text and saved
 	//   data are in, as it always was; the mime library reads it so.
-	ensurecompressed();
+	OXTOrTellIfNoMemory(ensurecompressed());
 	
 	uint4 pc;
 	pc = getcompression();

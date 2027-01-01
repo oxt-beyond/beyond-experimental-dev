@@ -54,6 +54,8 @@ extern "C" OXT_DLLEXPORT_DEF void OXTCharEvalNumberOfCharsIn(OXTStringRef p_targ
 {
     OXTAutoPointer<OXTTextChunkIterator> tci =
             OXTChunkCreateTextChunkIterator(p_target, nil, kOXTChunkTypeCharacter, nil, nil, kOXTStringOptionCompareExact);
+    if (!tci)
+        return;
     r_output = tci -> CountChunks();
 }
 
@@ -71,6 +73,8 @@ extern "C" OXT_DLLEXPORT_DEF void OXTCharEvalIsAmongTheCharsOf(OXTStringRef p_ne
     
     OXTAutoPointer<OXTTextChunkIterator> tci =
             OXTChunkCreateTextChunkIterator(p_target, nil, kOXTChunkTypeCharacter, nil, nil, kOXTStringOptionCompareExact);
+    if (!tci)
+        return;
     r_output = tci -> IsAmong(p_needle);
 }
 
@@ -280,10 +284,10 @@ extern "C" OXT_DLLEXPORT_DEF bool OXTCharRepeatForEachChar(void*& x_iterator, OX
 extern "C" OXT_DLLEXPORT_DEF void
 OXTStringExecReverseCharsOf(OXTStringRef &x_string)
 {
-    OXTStringRef t_reversed = nullptr;
-    if (!OXTStringCopyReversed(x_string, t_reversed))
+    OXTAutoStringRef t_reversed;
+    if (!OXTStringCopyReversed(x_string, &t_reversed))
         return;
-    OXTValueAssign(x_string, t_reversed);
+    OXTValueAssign(x_string, *t_reversed);
 }
 
 ////////////////////////////////////////////////////////////////

@@ -83,9 +83,14 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "iquantization.h"
 #include "stacksecurity.h"
 
+#ifdef _MOBILE
+#include "mbldc.h"
+#endif
+
 #include "exec-interface.h"
 #include "graphics_util.h"
 #include "oxterror.h"
+#include "nomemory.h"
 
 #include <vector>
 
@@ -1934,6 +1939,12 @@ void OXTInterfaceProcessToContainer(OXTExecContext& ctxt, OXTObjectPtr *p_object
 			continue;
 		}
 
+		if (!p_cut && !t_object -> hasroomforcopy())
+		{
+			ctxt . Throw();
+			return;
+		}
+
 		// OXT-Beyond: a copy of a template clip goes. (It went itself, and stayed the
 		// template: so it was deleted twice when the engine ended)
 		bool t_moves;
@@ -2152,15 +2163,18 @@ void OXTInterfaceExecDeleteObjectChunks(OXTExecContext& ctxt, OXTObjectChunkPtr 
 	{
 		if (p_chunks[i] . object -> gettype() == CT_BUTTON)
 		{
-			OXTStringRef t_value; 
-			t_value = nil;
-			p_chunks[i] . object -> getstringprop(ctxt, p_chunks[i] . part_id, P_TEXT, False, t_value);
-
-			/* UNCHECKED */ OXTStringMutableCopyAndRelease(t_value, t_value);
-			/* UNCHECKED */ OXTStringRemove(t_value, OXTRangeMakeMinMax(p_chunks[i] . mark . start, p_chunks[i] . mark . finish));
-			/* UNCHECKED */ OXTStringCopyAndRelease(t_value, t_value);
-			p_chunks[i] . object -> setstringprop(ctxt, p_chunks[i] . part_id, P_TEXT, False, t_value);
-			OXTValueRelease(t_value);
+			OXTAutoStringRef t_text, t_value;
+			p_chunks[i] . object -> getstringprop(ctxt, p_chunks[i] . part_id, P_TEXT, False, &t_text);
+			if (ctxt . HasError())
+				return;
+			if (!OXTStringMutableCopy(*t_text, &t_value) ||
+				!OXTStringRemove(*t_value, OXTRangeMakeMinMax(p_chunks[i] . mark . start, p_chunks[i] . mark . finish)) ||
+				!t_value . MakeImmutable())
+			{
+				ctxt . Throw();
+				return;
+			}
+			p_chunks[i] . object -> setstringprop(ctxt, p_chunks[i] . part_id, P_TEXT, False, *t_value);
 		}
 		else if (p_chunks[i] . object -> gettype() == CT_FIELD)
         {
@@ -2455,6 +2469,12 @@ void OXTInterfaceExecMoveObject(OXTExecContext& ctxt, OXTObject *p_target, OXTPo
 	}
 
 	OXTPoint *t_motion = new (nothrow) OXTPoint[p_motion_count];
+	if (t_motion == nullptr)
+	{
+		OXTErrorThrowOutOfMemory();
+		ctxt . Throw();
+		return;
+	}
 	for (uindex_t i = 0; i < p_motion_count; i++)
 		t_motion[i] = p_motion[i];
 
@@ -2766,6 +2786,8 @@ void OXTInterfaceExecSubwindow(OXTExecContext& ctxt, OXTStack *p_target, OXTStac
 
 void OXTInterfaceExecDrawerOrSheetStack(OXTExecContext& ctxt, OXTStack *p_target, OXTNameRef p_parent_name, bool p_parent_is_thisstack, int p_at, int p_aligned, int p_mode)
 {
+	OXTAssert(p_target != nil);
+
 	OXTStack *parentptr;
     parentptr = nil;
     
@@ -2934,6 +2956,12 @@ void OXTInterfaceExecCreateStack(OXTExecContext& ctxt, OXTObject *p_object, OXTS
 			ctxt.Throw();
 			return;
 		}
+	}
+
+	if (p_with_group && !p_object->hasroomforcopy())
+	{
+		ctxt.Throw();
+		return;
 	}
 
 	if (p_force_invisible)
@@ -3189,6 +3217,12 @@ void OXTInterfaceExecClone(OXTExecContext& ctxt, OXTObject *p_target, OXTStringR
 	// group is edited goes when that ends, and is copied all the same
 	OXTObjectKeeper t_keeper(p_target);
 
+	if (!p_target->hasroomforcopy())
+	{
+		ctxt . Throw();
+		return;
+	}
+
     OXTDefaultStackBefore t_default_before;
     
 	OXTObject *t_object = nil;
@@ -3206,10 +3240,9 @@ void OXTInterfaceExecClone(OXTExecContext& ctxt, OXTObject *p_target, OXTStringR
 				OXTAutoValueRef t_short_name;
 				OXTAutoStringRef t_short_name_str;
 				t_stack->names(P_SHORT_NAME, &t_short_name);
-				/* UNCHECKED */ ctxt.ConvertToString(*t_short_name, &t_short_name_str);
+				OXTMust(ctxt.ConvertToString(*t_short_name, &t_short_name_str));
 				OXTAutoStringRef t_new_name;
-				OXTStringMutableCopy(*t_short_name_str, &t_new_name);
-				OXTStringPrependNativeChars(*t_new_name, (const char_t *)OXTcopystring, OXTCStringLength(OXTcopystring));
+				OXTMust(OXTStringFormat(&t_new_name, "%s%@", OXTcopystring, *t_short_name_str));
 				t_object->setstringprop(ctxt, 0, P_NAME, False, *t_new_name);
 			}
 			OXTDefaultStackSet((OXTStack *)t_object);
@@ -3318,15 +3351,17 @@ void OXTInterfaceExecPutIntoField(OXTExecContext& ctxt, OXTStringRef p_string, i
         // SN-2015-05-05: [[ Bug 15315 ]] Changing the whole text of a field
         //  will delete all the settings of the field, so we only append the
         //  chars which were added (similar to OXTExecResolveCharsOfObject).
-        if (!OXTStringCopySubstring((OXTStringRef)p_chunk . mark . text,
-                                   OXTRangeMake(t_added_start, p_chunk.mark.changed),
-                                   &t_string))
-            return;
-        
         // The insertion position of the added chunk delimiters is at
         // the position prior to the added chunk adjustment
-        t_field -> settextindex(p_chunk .part_id, t_added_start,
-                                t_added_start, *t_string, False);
+        if (!OXTStringCopySubstring((OXTStringRef)p_chunk . mark . text,
+                                   OXTRangeMake(t_added_start, p_chunk.mark.changed),
+                                   &t_string) ||
+            t_field -> settextindex(p_chunk .part_id, t_added_start,
+                                    t_added_start, *t_string, False) != ES_NORMAL)
+        {
+            ctxt . Throw();
+            return;
+        }
     }
      
     integer_t t_start, t_finish;
@@ -3387,10 +3422,15 @@ void OXTInterfaceExecPutIntoObject(OXTExecContext& ctxt, OXTStringRef p_string, 
         else
             t_text = (OXTStringRef)p_chunk . mark . text;
 
-        if (ctxt . HasError() || !OXTStringMutableCopy(*t_text, &t_string))
+        if (ctxt . HasError())
             return;
         
-        /* UNCHECKED */ OXTStringReplace(*t_string, OXTRangeMakeMinMax(t_start, t_finish), p_string);
+        if (!OXTStringMutableCopy(*t_text, &t_string) ||
+            !OXTStringReplace(*t_string, OXTRangeMakeMinMax(t_start, t_finish), p_string))
+        {
+            ctxt . Throw();
+            return;
+        }
         
         p_chunk . object -> setstringprop(ctxt, p_chunk . part_id, P_TEXT, False, *t_string);
 	}
@@ -3420,7 +3460,7 @@ void OXTInterfaceExecPutIntoObject(OXTExecContext& ctxt, OXTExecValue p_value, i
         else
             t_text = (OXTStringRef)p_chunk . mark . text;
         
-        if (ctxt . HasError() || !OXTStringMutableCopy(*t_text, &t_string))
+        if (ctxt . HasError())
             return;
         
         OXTAutoStringRef t_string_value;
@@ -3429,7 +3469,12 @@ void OXTInterfaceExecPutIntoObject(OXTExecContext& ctxt, OXTExecValue p_value, i
         if (ctxt . HasError())
             return;
         
-        /* UNCHECKED */ OXTStringReplace(*t_string, OXTRangeMakeMinMax(t_start, t_finish), *t_string_value);
+        if (!OXTStringMutableCopy(*t_text, &t_string) ||
+            !OXTStringReplace(*t_string, OXTRangeMakeMinMax(t_start, t_finish), *t_string_value))
+        {
+            ctxt . Throw();
+            return;
+        }
         
         p_chunk . object -> setstringprop(ctxt, p_chunk . part_id, P_TEXT, False, *t_string);
 	}
@@ -3583,7 +3628,14 @@ void OXTInterfaceExecImportSnapshot(OXTExecContext& ctxt, OXTStringRef p_display
         if (iptr != nil)
         {
             // IM-2013-08-01: [[ ResIndependence ]] pass image scale when setting bitmap
-            iptr->setbitmap(t_bitmap, 1.0f, true);
+            // (There is no image without memory for its picture)
+            if (!iptr->setbitmap(t_bitmap, 1.0f, true) && OXTNoMemoryIsWhy())
+            {
+                delete iptr;
+                OXTImageFreeBitmap(t_bitmap);
+                ctxt . LegacyThrow(EE_SNAPSHOT_FAILED);
+                return;
+            }
             iptr->attach(OP_CENTER, false);
             OXTAutoValueRef t_id;
             iptr -> names(P_LONG_ID, &t_id);
@@ -3645,7 +3697,14 @@ void OXTInterfaceExecImportSnapshotOfObject(OXTExecContext& ctxt, OXTObject *p_t
     if (iptr != nil)
     {
         // IM-2013-08-01: [[ ResIndependence ]] pass image scale when setting bitmap
-        iptr->setbitmap(t_bitmap, 1.0f, true);
+        // (There is no image without memory for its picture)
+        if (!iptr->setbitmap(t_bitmap, 1.0f, true) && OXTNoMemoryIsWhy())
+        {
+            delete iptr;
+            OXTImageFreeBitmap(t_bitmap);
+            ctxt . LegacyThrow(EE_SNAPSHOT_FAILED);
+            return;
+        }
         iptr->attach(OP_CENTER, false);
         OXTAutoValueRef t_id;
         iptr -> names(P_LONG_ID, &t_id);
@@ -4114,6 +4173,8 @@ void OXTInterfaceExecExportImage(OXTExecContext& ctxt, OXTImage *p_target, int p
 			OXTInterfaceExportBitmap(ctxt, t_bitmap, p_format, p_palette, OXTInterfaceGetDitherImage(p_target), p_metadata, r_data);
             p_target->unlockbitmap(t_bitmap);
 		}
+		else
+			OXTOrTellIfNoMemory(false);
 	}
 }
 void OXTInterfaceExecExportImageToFile(OXTExecContext& ctxt, OXTImage *p_target, int p_format, OXTInterfaceImagePaletteSettings *p_palette, OXTImageMetadata* p_metadata, OXTStringRef p_filename, OXTStringRef p_mask_filename)
@@ -4132,6 +4193,8 @@ void OXTInterfaceExecExportImageToFile(OXTExecContext& ctxt, OXTImage *p_target,
 			OXTInterfaceExportBitmapToFile(ctxt, t_bitmap, p_format, p_palette, OXTInterfaceGetDitherImage(p_target), p_metadata, p_filename, p_mask_filename);
             p_target->unlockbitmap(t_bitmap);
 		}
+		else
+			OXTOrTellIfNoMemory(false);
 	}
 }
 
@@ -4242,12 +4305,16 @@ void OXTInterfaceExecReplaceInField(OXTExecContext& ctxt,
 			break;
 		
 		// The range in the field we must replace is t_found_range + start.
-		t_field -> settextindex(p_container . part_id,
+		if (t_field -> settextindex(p_container . part_id,
 								(findex_t)t_found_range . offset + t_delta,
 								(findex_t)(t_found_range . offset + t_found_range . length) + t_delta,
 								p_replacement,
 								False,
-								p_preserve_styles ? kOXTFieldStylingFromAfter : kOXTFieldStylingNone);
+								p_preserve_styles ? kOXTFieldStylingFromAfter : kOXTFieldStylingNone) != ES_NORMAL)
+		{
+			ctxt . Throw();
+			return;
+		}
 		
 		// Update the field index delta.
 		t_delta += OXTStringGetLength(p_replacement) - t_found_range . length;
@@ -4433,12 +4500,10 @@ void OXTInterfaceExecGo(OXTExecContext& ctxt, OXTCard *p_card, OXTStringRef p_wi
 #ifdef _MOBILE
 	// MW-2011-01-30: [[ Effects ]] On Mobile, we must twiddle with snapshots to
 	//   ensure go stack with visual effect works.
-	if (oldstack == nil && OXTEffectsAreWaiting() && OXTDefaultStackGet() != t_stack)
-	{
-		OXTDefaultStackGet() -> snapshotwindow(OXTDefaultStackGet() -> getcurcard() -> getrect());
-		t_stack -> takewindowsnapshot(OXTDefaultStackGet());
-		OXTRedrawLockScreen();
-	}
+	// (While a script has the screen locked, a stack that is open forgets them: setcard)
+	OXTEffectsToAnotherStack t_effects;
+	if (oldstack == nil && (!OXTRedrawIsScreenLocked() || !t_stack->getopened()))
+		t_effects.begin(t_stack);
 #endif	
 	
 	if (t_stack->setcard(p_card, True, True) == ES_ERROR
@@ -4476,21 +4541,7 @@ void OXTInterfaceExecGo(OXTExecContext& ctxt, OXTCard *p_card, OXTStringRef p_wi
 	
 #ifdef _MOBILE
 	// MW-2011-01-30: [[ Effects ]] Apply any stack level visual efect.
-	if (oldstack == nil && OXTEffectsAreWaiting() && OXTDefaultStackGet() != t_stack)
-	{
-		OXTRedrawUnlockScreen();
-		
-		if (!t_stack -> isdeleted())
-		{
-			// MW-2011-10-17: [[ Bug 9811 ]] Make sure we configure the new card now.
-			OXTRedrawDisableScreenUpdates();
-			t_stack -> view_configure(True);
-			OXTRedrawEnableScreenUpdates();
-			
-			Boolean t_abort;
-			t_stack -> effectrect(t_stack -> getcurcard() -> getrect(), t_abort);
-		}
-	}
+	t_effects.finish(stat == ES_ERROR);
 #endif	
 	
 	t_pause.End();

@@ -222,7 +222,7 @@ bool OXTWidget::getprop(OXTExecContext& ctxt, uint32_t p_part_id, Properties p_w
         return OXTControl::getprop(ctxt, p_part_id, p_which, p_index, p_effective, r_value);
 
     OXTNewAutoNameRef t_name_for_prop;
-    /* UNCHECKED */ lookup_name_for_prop(p_which, &t_name_for_prop);
+    lookup_name_for_prop(p_which, &t_name_for_prop);
     
     // Forward to the custom property handler
     return getcustomprop(ctxt, kOXTEmptyName, *t_name_for_prop, nil, r_value);
@@ -234,7 +234,7 @@ bool OXTWidget::setprop(OXTExecContext& ctxt, uint32_t p_part_id, Properties p_w
         return OXTControl::setprop(ctxt, p_part_id, p_which, p_index, p_effective, p_value);
 
     OXTNewAutoNameRef t_name_for_prop;
-    /* UNCHECKED */ lookup_name_for_prop(p_which, &t_name_for_prop);
+    lookup_name_for_prop(p_which, &t_name_for_prop);
     
     // Forward to the custom property handler
     return setcustomprop(ctxt, kOXTEmptyName, *t_name_for_prop, nil, p_value);

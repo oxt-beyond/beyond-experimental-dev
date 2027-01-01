@@ -136,6 +136,94 @@ on TestOpenByFileDSN
          tMissing begins with "[iODBC][Driver Manager]"
 end TestOpenByFileDSN
 
+-- Names in every alphabet: a letter that the native encoding (ISO-8859-1 here)
+-- hasn't was a "?" in what the driver got
+private function __Opened pSource
+   if sID is an integer then
+      revCloseDatabase sID
+   end if
+   put revOpenDatabase("odbc", pSource, , "", "") into sID
+   return sID is an integer
+end __Opened
+
+private function __WordIn pFile
+   if not __Opened("DRIVER=" & sDriver & ";Database=" & pFile) then return sID
+   return revDataFromQuery(, , sID, "SELECT word FROM words")
+end __WordIn
+
+private command __MakeWord pFile, pWord
+   TestAssert "a database for" && quote & pWord & quote && "opens", \
+         __Opened("DRIVER=" & sDriver & ";Database=" & pFile)
+   revExecuteSQL sID, "CREATE TABLE words (word TEXT)"
+   revExecuteSQL sID, "INSERT INTO words VALUES ('" & pWord & "')"
+end __MakeWord
+
+private command __DeleteFilesIn pFolder
+   repeat for each line tFile in files(pFolder)
+      delete file (pFolder & "/" & tFile)
+   end repeat
+   delete folder pFolder
+end __DeleteFilesIn
+
+on TestFileInAnotherAlphabet
+   local tFolder, tName, tFiles
+   put sFolder & "/" & numToCodepoint(0x0141) & numToCodepoint(0x00F3) & "d" & numToCodepoint(0x017A) into tFolder
+   put numToCodepoint(0x65E5) & numToCodepoint(0x672C) & ".db" into tName
+   create folder tFolder
+   __MakeWord tFolder & "/" & tName, "new"
+   put files(tFolder) into tFiles
+   TestAssertIs "the file has its name", tFiles, tName
+   TestAssertIs "and opens by it", __WordIn(tFolder & "/" & tName), "new"
+
+   -- a file DSN in such a folder
+   put "[ODBC]" & return & "DRIVER = " & sDriver & return & \
+         "Database = " & sDatabaseFile & return into URL ("binfile:" & tFolder & "/oxt.dsn")
+   TestAssert "a file DSN in such a folder opens", __Opened("FILEDSN=" & tFolder & "/oxt.dsn")
+   __DeleteFilesIn tFolder
+end TestFileInAnotherAlphabet
+
+-- Older versions made the file under the name with the "?". It goes on working,
+-- until there is one by the right name
+on TestFileThatAnOlderVersionMade
+   local tFolder, tName
+   put sFolder & "/old" into tFolder
+   put numToCodepoint(0x65E5) & numToCodepoint(0x672C) & ".db" into tName
+   create folder tFolder
+   __MakeWord tFolder & "/??.db", "older"
+   TestAssertIs "the older file opens", __WordIn(tFolder & "/" & tName), "older"
+   TestAssertIs "and no other one is made", files(tFolder), "??.db"
+   __MakeWord tFolder & "/made.db", "right"
+   rename file (tFolder & "/made.db") to (tFolder & "/" & tName)
+   TestAssertIs "one by the right name goes before it", __WordIn(tFolder & "/" & tName), "right"
+   __DeleteFilesIn tFolder
+end TestFileThatAnOlderVersionMade
+
+-- A script that encodes the text by itself, which was the only way, gets what it got
+on TestFileNamedByAScriptInUTF8
+   local tFolder, tName
+   put sFolder & "/encoded" into tFolder
+   create folder tFolder
+   repeat for each item tName in "caf" & numToCodepoint(0x00E9) & ".db," & numToCodepoint(0x65E5) & ".db"
+      __MakeWord textEncode(tFolder & "/" & tName, "UTF-8"), "encoded"
+      TestAssert "the file has its name", there is a file (tFolder & "/" & tName)
+      TestAssertIs "and opens by it", __WordIn(textEncode(tFolder & "/" & tName, "UTF-8")), "encoded"
+      TestAssertIs "and as it is", __WordIn(tFolder & "/" & tName), "encoded"
+   end repeat
+   __DeleteFilesIn tFolder
+end TestFileNamedByAScriptInUTF8
+
+on TestDataSourceInAnotherAlphabet
+   local tName
+   put "B" & numToCodepoint(0x00FC) & "ro " & numToCodepoint(0x65E5) into tName
+   put textEncode("[ODBC Data Sources]" & return & tName & " = SQLite3" & return & return & \
+         "[" & tName & "]" & return & "Driver = " & sDriver & return & \
+         "Database = " & sDatabaseFile & return, "UTF-8") into URL ("binfile:" & sFolder & "/odbc.ini")
+   TestAssert "a data source with such a name opens", __Opened(tName)
+   TestAssert "one by another name does not", not __Opened("x" & tName)
+   TestAssert "and the error is iODBC's (" & sID & ")", \
+         sID is "[iODBC][Driver Manager]Data source name not found and no default driver specified. Driver could not be loaded"
+end TestDataSourceInAnotherAlphabet
+
 on TestOpenFailures
    local tResult
    put revOpenDatabase("odbc", "oxt-no-such-source", , "", "") into tResult
@@ -145,6 +233,9 @@ on TestOpenFailures
    TestAssert "a driver file that is not there does not open", tResult is not an integer
    TestAssert "and iODBC says the driver could not be loaded", \
          tResult begins with "[iODBC][Driver Manager]" and tResult contains "could not be loaded"
+   put revOpenDatabase("odbc", "oxtsqlite", , "", "") into sID
+   TestAssert "a connection that opens then has no error", \
+         sID is an integer and revDatabaseConnectResult(sID) is empty
 end TestOpenFailures
 
 on TestStatements

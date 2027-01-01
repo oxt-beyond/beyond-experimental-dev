@@ -40,14 +40,24 @@ enum OXTChunkType
     kOXTChunkTypeByte,
 };
 
+// OXT-Beyond: a place in a text is an integer of 64 bits, as a text can have more characters than
+// one of 32 bits counts with a sign, and as a script names places that are not there ("char 1 to
+// 5000000000 of tText"). No text goes as far as this, from its start or from its end; and what is
+// worked out with such places always fits.
+const int64_t kOXTChunkFarthestPlace = (int64_t)1 << 48;
+
 typedef uinteger_t (OXTChunkCountCallback(void *context, OXTRange *range));
 
 uinteger_t OXTChunkCountByteChunkCallback(void *context, OXTRange *range);
-uinteger_t OXTChunkCountCodepointChunkCallback(void *context, OXTRange *range);
+uinteger_t OXTChunkCountCodeunitChunkCallback(void *context, OXTRange *range);
 
 uindex_t OXTChunkCountChunkChunksInRange(OXTStringRef p_string, OXTStringRef p_delimiter, OXTStringOptions p_options, OXTRange *p_range);
 
-bool OXTChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, integer_t p_first, integer_t p_last, OXTChunkCountCallback p_callback, void *p_context, OXTRange *p_range, uindex_t& r_first, uindex_t& r_chunk_count);
+// The parts of a text or of data from one to another ("item 2 to 4", "byte -3 to -1"), as how many
+// there are before the first, and how many they are. Where they need not be there (p_strict is
+// false) the numbers are as large as what was asked for, which may be more than a text has room for.
+// No place may be further away than kOXTChunkFarthestPlace.
+bool OXTChunkGetExtentsByRangeInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, int64_t p_first, int64_t p_last, OXTChunkCountCallback p_callback, void *p_context, OXTRange *p_range, int64_t& r_first, int64_t& r_chunk_count);
 bool OXTChunkGetExtentsByExpressionInRange(bool p_strict, bool p_boundary_start, bool p_boundary_end, integer_t p_first, OXTChunkCountCallback p_callback, void *p_context, OXTRange *p_range, uindex_t& r_first, uindex_t& r_chunk_count);
 
 bool OXTChunkGetExtentsOfByteChunkByRangeInRange(OXTDataRef p_data, OXTRange *p_range, integer_t p_first, integer_t p_last, bool p_strict, bool p_boundary_start, bool p_boundary_end, uindex_t& r_first, uindex_t& r_chunk_count);
@@ -264,13 +274,19 @@ public:
 class OXTTextChunkIterator_ICU : public OXTTextChunkIterator
 {
     OXTAutoArray<OXTRange> m_breaks;
-    uindex_t m_break_position;
+    uindex_t m_break_position = 0;
+    bool m_has_all_breaks = false;
+
+    bool FindBreaks(OXTStringRef p_text, uindex_t p_offset);
 public:
     OXTTextChunkIterator_ICU(OXTStringRef p_text, OXTChunkType p_chunk_type);
     // AL-2015-02-10: [[ Bug 14532 ]] Add text chunk iterator constructor for restricted range chunk operations.
     OXTTextChunkIterator_ICU(OXTStringRef p_text, OXTChunkType p_chunk_type, OXTRange p_restriction);
     ~OXTTextChunkIterator_ICU();
     
+    // False if there was no memory for them (OXTChunkCreateTextChunkIterator gives none then)
+    bool HasAllBreaks(void) const { return m_has_all_breaks; }
+
     virtual bool Next();
 };
 
@@ -285,9 +301,13 @@ public:
     OXTTextChunkIterator_Tokenized(OXTStringRef p_text, OXTChunkType p_chunk_type, OXTRange p_restriction);
     ~OXTTextChunkIterator_Tokenized();
     
+    // False if there was no memory for the part of the text it goes through
+    bool HasText() const { return m_sp != nil; }
+    
     virtual bool Next();
 };
 
+// Nil if there is no memory for it
 OXTTextChunkIterator *OXTChunkCreateTextChunkIterator(OXTStringRef p_text, OXTRange *p_range, OXTChunkType p_chunk_type, OXTStringRef p_line_delimiter, OXTStringRef p_item_delimiter, OXTStringOptions p_options);
 
 OXTChunkType OXTChunkTypeSimplify(OXTStringRef p_string, OXTChunkType p_type);

@@ -29,7 +29,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptresult.h"
 #include "system.h"
 #include "eventqueue.h"
+#include "osspec.h"
 #include "urlresult.h"
+
+#if defined(_ANDROID_MOBILE)
+#include "mblandroidutil.h"
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -173,8 +178,8 @@ void OXTUrlProgressEvent::Dispatch(void)
 			case kOXTSystemUrlStatusUploading:
 			{
 				OXTAutoStringRef t_amount, t_total;
-				/* UNCHECKED */ OXTStringFormat(&t_amount, "%u", m_transferred.amount);
-				/* UNCHECKED */ OXTStringFormat(&t_total, "%u", m_transferred.total);
+				OXTMust(OXTStringFormat(&t_amount, "%u", m_transferred.amount) &&
+				       OXTStringFormat(&t_total, "%u", m_transferred.total));
 				m_object -> message_with_valueref_args(OXTM_url_progress, m_url, OXTSTR("uploading"), *t_amount, *t_total);
 			}
 				break;
@@ -185,11 +190,8 @@ void OXTUrlProgressEvent::Dispatch(void)
 			case kOXTSystemUrlStatusLoadingProgress:
 			{
 				OXTAutoStringRef t_amount, t_total;
-				/* UNCHECKED */ OXTStringFormat(&t_amount, "%u", m_transferred.amount);
-				if (m_transferred.total != -1)
-					/* UNCHECKED */ OXTStringFormat(&t_total, "%u", m_transferred.total);
-				else
-					/* UNCHECKED */ OXTStringFormat(&t_total, "%u", 0);
+				OXTMust(OXTStringFormat(&t_amount, "%u", m_transferred.amount) &&
+				       OXTStringFormat(&t_total, "%u", m_transferred.total != -1 ? m_transferred.total : 0));
 				m_object -> message_with_valueref_args(OXTM_url_progress, m_url, OXTSTR("loading"), *t_amount, *t_total);
 			}
 				break;
@@ -203,6 +205,45 @@ void OXTUrlProgressEvent::Dispatch(void)
 				break;
 		}
 	}
+}
+
+// What a script is told when there was no memory for what came (or for a part of it, which
+// is no better). The platform's functions give nil for a part that they have no memory for.
+static OXTStringRef out_of_memory(void)
+{
+	return OXTSTR("Out of memory");
+}
+
+// There is no URL, and why
+static void url_failed(OXTStringRef p_why)
+{
+	OXTUrlResultClear();
+	OXTScriptResultSetValue(p_why);
+}
+
+// Waits until p_context's URL has come to p_end, or to an error. False when that can't be waited for:
+// on the web in a handler that the page itself calls, as nothing can come there before the handler is
+// over, and while the engine quits; on Android when the activity is gone, where all handlers end then
+// (OXTAndroidWaitForAnswer). Each wait is over at once there, so that whoever went on waiting would
+// stand still for good, and the page or the app with it. Nothing is heard of the URL after that.
+static bool wait_for_url(const OXTSystemUrlStatus& p_status, OXTSystemUrlStatus p_end, void *p_context)
+{
+	bool t_waits = true;
+	while (p_status != p_end && p_status != kOXTSystemUrlStatusError)
+	{
+		if (!t_waits)
+		{
+			OXTSystemForgetUrl(p_context);
+			url_failed(OXTSTR("can't wait for the URL here"));
+			return false;
+		}
+#if defined(_ANDROID_MOBILE)
+		t_waits = OXTAndroidWaitForAnswer(true);
+#else
+		t_waits = !OXTscreen -> wait(60.0, True, True);
+#endif
+	}
+	return true;
 }
 
 static void send_url_progress(OXTObjectHandle p_object, OXTSystemUrlStatus p_status, OXTStringRef p_url, int32_t p_amount, int32_t& x_total, const void *p_data)
@@ -237,6 +278,8 @@ struct OXTSGetUrlState
 	uindex_t loaded_size;
 	index_t total_size;
     OXTStringRef error;
+	// There was no memory for all that came
+	bool no_memory;
 };
 
 // AL-2014-07-15: [[ Bug 12478 ]] Rewritten to take downloaded data as a DataRef
@@ -246,6 +289,9 @@ static bool OXTS_geturl_callback(void *p_context, OXTSystemUrlStatus p_status, c
 
 	/* Update request status */
 	context->status = p_status;
+
+	if (p_data == nil && p_status == kOXTSystemUrlStatusLoading)
+		context->no_memory = true;
 
 	/* Handle the different possible interpretations of the data
 	 * argument. */
@@ -270,23 +316,17 @@ static bool OXTS_geturl_callback(void *p_context, OXTSystemUrlStatus p_status, c
 			{
 				if (!OXTDataCopy((OXTDataRef) p_data, context->data))
 				{
+					context->no_memory = true;
 					return false;
 				}
 			}
 			else if (!OXTDataIsEmpty((OXTDataRef) p_data))
 			{
-				if (!OXTDataMutableCopyAndRelease(context->data, context->data))
+				if (!OXTDataMutableCopyAndRelease(context->data, context->data) ||
+					!OXTDataAppend(context->data, (OXTDataRef) p_data) ||
+					!OXTDataCopyAndRelease(context->data, context->data))
 				{
-					return false;
-				}
-
-				if (!OXTDataAppend(context->data, (OXTDataRef) p_data))
-				{
-					return false;
-				}
-
-				if (!OXTDataCopyAndRelease(context->data, context->data))
-				{
+					context->no_memory = true;
 					return false;
 				}
 			}
@@ -331,7 +371,10 @@ void OXTS_geturl(OXTObject *p_target, OXTStringRef p_url)
 	
 	// IM-2013-07-30: [[ Bug 10800 ]] strip whitespace chars from url before attempting to fetch
 	if (!OXTSystemProcessUrl(p_url, kOXTSystemUrlOperationStrip, &t_processed_url))
+	{
+		url_failed(out_of_memory());
 		return;
+	}
 
 	// State structure used as callback context
 	OXTSGetUrlState t_state;
@@ -342,42 +385,29 @@ void OXTS_geturl(OXTObject *p_target, OXTStringRef p_url)
 	t_state . loaded_size = 0;
 	t_state . total_size = -1;
 	t_state . error = OXTValueRetain(kOXTEmptyString);
+	t_state . no_memory = false;
 
-	bool t_success = true;
-
-	/* Start loading the URL */
-	if (t_success)
+	/* Start loading the URL, and wait until it has finished */
+	if (!OXTSystemLoadUrl(*t_processed_url, OXTS_geturl_callback, &t_state))
 	{
-		t_success = OXTSystemLoadUrl(*t_processed_url,
-		                            OXTS_geturl_callback, &t_state);
+		url_failed(OXTSTR("error: load URL failed"));
 	}
-
-	/* Wait until the URL has finished loading */
-	if (t_success)
-	{
-		while (t_success &&
-		       t_state.status != kOXTSystemUrlStatusFinished &&
-		       t_state.status != kOXTSystemUrlStatusError)
-		{
-			/* FIXME if wait() returns non-zero, cancel the URL
-			 * operation! */
-			OXTscreen->wait(kOXTMaxWait,true,true);
-		}
-	}
-
-	/* Process the results */
-	if (t_success)
+	else if (wait_for_url(t_state.status, kOXTSystemUrlStatusFinished, &t_state))
 	{
 		/* Save the data */
 		OXTUrlResultClear();
-		if (t_state.data != nil)
+		if (t_state.data != nil && !t_state.no_memory)
 		{
 			OXTUrlResultSet(t_state.data);
 		}
 
 		/* Save the error (if necessary) */
 		OXTScriptResultClear();
-		if (t_state.status != kOXTSystemUrlStatusFinished &&
+		if (t_state.no_memory)
+		{
+			OXTScriptResultSetValue(out_of_memory());
+		}
+		else if (t_state.status != kOXTSystemUrlStatusFinished &&
 		    t_state.error != nil)
 		{
 			OXTScriptResultSetValue(t_state.error);
@@ -477,7 +507,7 @@ void OXTUrlLoadEvent::Dispatch(void)
 			case kOXTSystemUrlStatusFinished:
             {
                 OXTAutoNumberRef t_num;
-                /* UNCHECKED */ OXTNumberCreateWithUnsignedInteger(OXTDataGetLength(m_data), &t_num);
+                OXTMust(OXTNumberCreateWithUnsignedInteger(OXTDataGetLength(m_data), &t_num));
                 m_object -> message_with_valueref_args(m_message, m_url, OXTSTR("downloaded"), m_data, *t_num);
 				break;
             }
@@ -490,14 +520,16 @@ void OXTUrlLoadEvent::Dispatch(void)
 	}
 }
 
+// (It is there until the URL is, or can't be: the callback deletes it then)
 struct OXTSLoadUrlState
 {
-	OXTStringRef url;
-	OXTSystemUrlStatus status;
-    OXTDataRef data;
+	OXTAutoStringRef url;
+	OXTAutoDataRef data;
 	OXTObjectHandle object;
 	int32_t total;
-	OXTNameRef message;
+	OXTNewAutoNameRef message;
+	// There was no memory for all that came
+	bool no_memory;
 };
 
 // AL-2014-07-15: [[ Bug 12478 ]] Rewritten to take downloaded data as a DataRef
@@ -505,52 +537,52 @@ static bool OXTS_loadurl_callback(void *p_context, OXTSystemUrlStatus p_status, 
 {
 	OXTSLoadUrlState *context;
 	context = static_cast<OXTSLoadUrlState *>(p_context);
-	
-	context -> status = p_status;
-    
-	if (p_status == kOXTSystemUrlStatusLoading)
-        /* UNCHECKED */ OXTDataAppend(context -> data, (OXTDataRef)p_data);
 
-    send_url_progress(context -> object, p_status, context -> url, OXTDataGetLength(context -> data), context -> total, p_data);
+	// (The engine has finished before the URL was there)
+	if (p_status == kOXTSystemUrlStatusNone)
+	{
+		delete context;
+		return true;
+	}
+
+	if (p_status == kOXTSystemUrlStatusLoading &&
+		(p_data == nil || !OXTDataAppend(*context -> data, (OXTDataRef)p_data)))
+		context -> no_memory = true;
+	else if (p_status == kOXTSystemUrlStatusFinished && context -> no_memory)
+	{
+		p_status = kOXTSystemUrlStatusError;
+		p_data = out_of_memory();
+	}
+
+    send_url_progress(context -> object, p_status, *context -> url, OXTDataGetLength(*context -> data), context -> total, p_data);
 	
 	if (p_status == kOXTSystemUrlStatusError || p_status == kOXTSystemUrlStatusFinished)
 	{
 		OXTUrlLoadEvent *t_event;
-		t_event = OXTUrlLoadEvent::CreateUrlLoadEvent(context->object, context->message, context -> url, p_status, context->data, (OXTStringRef)p_data);
+		t_event = OXTUrlLoadEvent::CreateUrlLoadEvent(context->object, *context->message, *context -> url, p_status, *context->data, (OXTStringRef)p_data);
 		if (t_event)
 			post_event(t_event);
+		delete context;
 	}
 	return true;
 }
 
 void OXTS_loadurl(OXTObject *p_object, OXTStringRef p_url, OXTNameRef p_message)
 {
-	bool t_success = true;
-	OXTSLoadUrlState *t_state;
-	OXTStringRef t_processed;
-	t_success = OXTMemoryCreate(t_state) && OXTSystemProcessUrl(p_url, kOXTSystemUrlOperationStrip, t_processed);
-	
-	if (t_success)
-	{
-        t_state -> url = t_processed;
-		t_state -> message = p_message;
-		t_state -> status = kOXTSystemUrlStatusNone;
-		t_state -> object = p_object->GetHandle();
-		OXTDataCreateMutable(0, t_state -> data);
-		
-		t_success = OXTSystemLoadUrl(t_processed, OXTS_loadurl_callback, t_state);
-	}
-	
-	if (t_success)
+	OXTSLoadUrlState *t_state = new (nothrow) OXTSLoadUrlState;
+	t_state -> object = p_object->GetHandle();
+	t_state -> total = 0;
+	t_state -> no_memory = false;
+	t_state -> message.Reset(p_message);
+	OXTMust(OXTDataCreateMutable(0, &t_state -> data));
+
+	if (OXTSystemProcessUrl(p_url, kOXTSystemUrlOperationStrip, &t_state -> url) &&
+		OXTSystemLoadUrl(*t_state -> url, OXTS_loadurl_callback, t_state))
 		OXTScriptResultClear();
 	else
 	{
-        OXTValueRelease(t_state -> data);
-        OXTValueRelease(t_state -> url);
-        OXTValueRelease(t_state -> message);
-		OXTUrlResultClear();
-		OXTScriptResultSet("error: load URL failed");
-        OXTMemoryDestroy(t_state);
+		delete t_state;
+		url_failed(OXTSTR("error: load URL failed"));
 	}
 }
 
@@ -565,6 +597,8 @@ struct OXTSPostUrlState
 	int32_t post_sent;
 	int32_t post_length;
 	int32_t total;
+	// There was no memory for all that came
+	bool no_memory;
 };
 
 // AL-2014-07-15: [[ Bug 12478 ]] Rewritten to use value refs returned by platform url methods.
@@ -582,12 +616,16 @@ static bool OXTS_posturl_callback(void *p_context, OXTSystemUrlStatus p_status, 
                             kOXTStringEncodingNative,
                             false,
                             &t_err))
+        {
+            context -> no_memory = true;
             return false;
+        }
 		OXTValueAssign(context -> data, *t_err);
     }
 	else if (p_status == kOXTSystemUrlStatusLoading)
     {
-		/* UNCHECKED */ OXTDataAppend(context -> data, (OXTDataRef)p_data);
+		if (p_data == nil || !OXTDataAppend(context -> data, (OXTDataRef)p_data))
+			context -> no_memory = true;
     }
 
 	if (p_status == kOXTSystemUrlStatusUploading || p_status == kOXTSystemUrlStatusUploaded)
@@ -608,6 +646,8 @@ void OXTS_posttourl(OXTObject *p_target, OXTDataRef p_data, OXTStringRef p_url)
 	OXTAutoStringRef t_processed;
 	OXTObjectHandle t_obj = nil;
 	OXTSPostUrlState t_state;
+	t_state . data = nil;
+	t_state . no_memory = false;
 	
 	t_success = OXTSystemProcessUrl(p_url, kOXTSystemUrlOperationStrip, &t_processed);
 	if (t_success)
@@ -625,7 +665,7 @@ void OXTS_posttourl(OXTObject *p_target, OXTDataRef p_data, OXTStringRef p_url)
 		t_state . post_length = OXTDataGetLength(p_data);
 		// The total length is not known until the response begins
 		t_state . total = -1;
-        OXTDataCreateMutable(0, t_state . data);
+        OXTMust(OXTDataCreateMutable(0, t_state . data));
         
 		t_success = OXTSystemPostUrl(*t_processed, p_data, OXTDataGetLength(p_data), OXTS_posturl_callback, &t_state);
 	}
@@ -634,11 +674,18 @@ void OXTS_posttourl(OXTObject *p_target, OXTDataRef p_data, OXTStringRef p_url)
 	{
 		OXTUrlResultClear();
         OXTScriptResultClear();
-		
-		while(t_state . status != kOXTSystemUrlStatusFinished && t_state . status != kOXTSystemUrlStatusError)
-			OXTscreen -> wait(60.0, True, True);
-		
-		if (t_state . status == kOXTSystemUrlStatusFinished)
+		t_success = wait_for_url(t_state . status, kOXTSystemUrlStatusFinished, &t_state);
+	}
+	else
+		url_failed(OXTSTR("error: post URL failed"));
+	
+	if (t_success)
+	{
+		if (t_state . no_memory)
+		{
+			url_failed(out_of_memory());
+		}
+		else if (t_state . status == kOXTSystemUrlStatusFinished)
 		{
 			OXTScriptResultClear();
             if (t_state . data != nil)
@@ -720,10 +767,13 @@ void OXTS_putintourl(OXTObject *p_target, OXTDataRef p_data, OXTStringRef p_url)
 	if (t_success)
 	{
 		OXTUrlResultClear();
-		
-		while (t_state.status != kOXTSystemUrlStatusUploaded && t_state.status != kOXTSystemUrlStatusError)
-			OXTscreen->wait(60.0, True, True);
-		
+		t_success = wait_for_url(t_state.status, kOXTSystemUrlStatusUploaded, &t_state);
+	}
+	else
+		url_failed(OXTSTR("error: put URL failed"));
+	
+	if (t_success)
+	{
 		if (t_state.status == kOXTSystemUrlStatusUploaded)
 			OXTScriptResultClear();
 		else
@@ -743,6 +793,8 @@ struct OXTSDownloadUrlState
 	OXTObjectHandle object;
 	int32_t length;
 	int32_t total;
+	// Why the file is not there, or does not have all that came, or nil
+	OXTAutoStringRef error;
 };
 
 // AL-2014-07-15: [[ Bug 12478 ]] Rewritten to use value refs returned by platform url methods.
@@ -753,8 +805,12 @@ static bool OXTS_downloadurl_callback(void *p_context, OXTSystemUrlStatus p_stat
 	
 	context -> status = p_status;
 	
+	// (The script gets it when its wait is over: a handler that runs until then has a result of
+	// its own)
 	if (p_status == kOXTSystemUrlStatusError)
-		OXTScriptResultSetValue((OXTStringRef)p_data);
+		context -> error = (OXTStringRef)p_data;
+	else if (p_status == kOXTSystemUrlStatusLoading && p_data == nil)
+		context -> error = out_of_memory();
 	else if (p_status == kOXTSystemUrlStatusLoading)
 	{
         OXTDataRef t_data;
@@ -764,7 +820,8 @@ static bool OXTS_downloadurl_callback(void *p_context, OXTSystemUrlStatus p_stat
         
         context -> length += t_length;
         // PM-2014-11-03: [[ Bug 13877 ]] Make sure we write bytes
-        OXTS_write(t_bytes, t_length, 1, context -> output);
+        if (OXTS_write(t_bytes, t_length, 1, context -> output) != IO_NORMAL)
+            context -> error = OXTSTR("error writing file");
 	}
 	
 	send_url_progress(context -> object, p_status, context -> url, context -> length, context -> total, p_data);
@@ -807,12 +864,13 @@ void OXTS_downloadurl(OXTObjectHandle p_target, OXTStringRef p_url, OXTStringRef
 		t_success = OXTSystemLoadUrl(*t_processed, OXTS_downloadurl_callback, &t_state);
 	}
 	
-	if (t_success)
+	if (!t_success)
+		OXTScriptResultSet("error: load URL failed");
+	else if (wait_for_url(t_state . status, kOXTSystemUrlStatusFinished, &t_state))
 	{
-		while(t_state . status != kOXTSystemUrlStatusFinished && t_state . status != kOXTSystemUrlStatusError)
-			OXTscreen -> wait(60.0, True, True);
-		
-		if (t_state . status == kOXTSystemUrlStatusFinished)
+		if (*t_state . error != nil)
+			OXTScriptResultSetValue(*t_state . error);
+		else
 			OXTScriptResultClear();
 	}
 

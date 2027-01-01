@@ -24,12 +24,13 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 
 const char DBNullValue[] = "";
+const char DBNoMemory[] = "revdberr,not enough memory";
 
 
 char *longtostring(long inValue)
 {
 	static char numstring[32];
-	sprintf(numstring, "%lu", inValue );
+	snprintf(numstring, sizeof(numstring), "%lu", inValue);
 	return numstring;
 }
 

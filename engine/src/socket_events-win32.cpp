@@ -48,6 +48,17 @@ void OXTSocket::setselect(uint2 sflags)
 	askfor(event);
 }
 
+bool OXTWindowsSocketsHaveWindow(void)
+{
+#if defined(_WINDOWS_SERVER)
+	// (In LiveCode its sockets asked for messages to a window that it did not have: none was
+	// ever connected.)
+	return false;
+#else
+	return OXTStartupHasUI();
+#endif
+}
+
 // A window has the messages from WM_USER to WM_APP for itself. The first few are those that
 // any window of the engine can get (w32dc.h).
 static const UINT kFirstSocketMessage = WM_USER + 0x100;
@@ -59,7 +70,7 @@ UINT OXTSocket::windowmessage() const
 
 bool OXTSocket::askfor(long p_events)
 {
-	if (!OXTStartupHasUI())
+	if (!OXTWindowsSocketsHaveWindow())
 		return WSAEventSelect(fd, OXTWindowsGetSocketEvent(), p_events) == 0;
 
 	// What Windows has posted stays in the queue when the socket is closed, and the next
@@ -108,7 +119,7 @@ bool OXTSocketsHandleWindowMessage(HWND p_window, UINT p_message, WPARAM wParam,
 		if (WSAGETSELECTERROR(lParam))
 		{
 			OXTsockets[i]->error = new (nothrow) char[16 + I4L];
-			sprintf(OXTsockets[i]->error, "Error %d on socket",
+			snprintf(OXTsockets[i]->error, 16 + I4L, "Error %d on socket",
 			        WSAGETSELECTERROR(lParam));
 			OXTsockets[i]->doclose();
 		}
@@ -220,16 +231,14 @@ static void ask_sockets(uindex_t p_first, OXTAutoArray<ReadySocket>& x_ready)
 			t_socket.events |= kOXTSocketEventException;
 		// (a sender that a listener has heard has the listener's descriptor)
 		if ((t_socket.events & OXTsockets[i]->eventswanted()) != 0)
-			/* UNCHECKED */ x_ready.Push(t_socket);
+			OXTMust(x_ready.Push(t_socket));
 	}
 }
 
 static void ask_all_sockets(OXTAutoArray<ReadySocket>& r_ready)
 {
-#if !defined(_WINDOWS_SERVER)
 	for (uindex_t i = 0; i < OXTsockets.GetCount(); i += FD_SETSIZE)
 		ask_sockets(i, r_ready);
-#endif
 }
 
 bool OXTSocketsAnyReady(void)

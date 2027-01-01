@@ -1083,14 +1083,13 @@ static bool __JavaJNIConstructorResult(jclass p_class, jmethodID p_method_id, jv
     return true;
 }
 
-static bool __JavaJNIGetParams(void **args, OXTTypeInfoRef p_signature, jvalue *&r_params)
+static bool __JavaJNIGetParams(void **args, OXTTypeInfoRef p_signature, OXTAutoArray<jvalue>& r_params)
 {
     uindex_t t_param_count = OXTHandlerTypeInfoGetParameterCount(p_signature);
     
     /* There's no need for any local-ref deletion here as the refs held in the
      * jvalues will be global-refs. */
-    OXTAutoArray<jvalue> t_args;
-    if (!t_args . New(t_param_count))
+    if (!r_params . New(t_param_count))
         return false;
     
     for (uindex_t i = 0; i < t_param_count; i++)
@@ -1109,38 +1108,38 @@ static bool __JavaJNIGetParams(void **args, OXTTypeInfoRef p_signature, jvalue *
                 OXTJavaObjectRef t_obj = *(static_cast<OXTJavaObjectRef *>(args[i]));
                 if (t_obj == nullptr)
                 {
-                    t_args[i] . l = nullptr;
+                    r_params[i] . l = nullptr;
                 }
                 else
                 {
-                    t_args[i] . l =
+                    r_params[i] . l =
                         static_cast<jobject>(OXTJavaObjectGetObject(t_obj));
                 }
                 break;
             }
             case kOXTJavaTypeBoolean:
-                t_args[i].z = *(static_cast<jboolean *>(args[i]));
+                r_params[i].z = *(static_cast<jboolean *>(args[i]));
                 break;
             case kOXTJavaTypeByte:
-                t_args[i].b = *(static_cast<jbyte *>(args[i]));
+                r_params[i].b = *(static_cast<jbyte *>(args[i]));
                 break;
             case kOXTJavaTypeChar:
-                t_args[i].c = *(static_cast<jchar *>(args[i]));
+                r_params[i].c = *(static_cast<jchar *>(args[i]));
                 break;
             case kOXTJavaTypeShort:
-                t_args[i].s = *(static_cast<jshort *>(args[i]));
+                r_params[i].s = *(static_cast<jshort *>(args[i]));
                 break;
             case kOXTJavaTypeInt:
-                t_args[i].i = *(static_cast<jint *>(args[i]));
+                r_params[i].i = *(static_cast<jint *>(args[i]));
                 break;
             case kOXTJavaTypeLong:
-                t_args[i].j = *(static_cast<jlong *>(args[i]));
+                r_params[i].j = *(static_cast<jlong *>(args[i]));
                 break;
             case kOXTJavaTypeFloat:
-                t_args[i].f = *(static_cast<jfloat *>(args[i]));
+                r_params[i].f = *(static_cast<jfloat *>(args[i]));
                 break;
             case kOXTJavaTypeDouble:
-                t_args[i].d = *(static_cast<jdouble *>(args[i]));
+                r_params[i].d = *(static_cast<jdouble *>(args[i]));
                 break;
             case kOXTJavaTypeVoid:
             case kOXTJavaTypeUnknown:
@@ -1148,7 +1147,6 @@ static bool __JavaJNIGetParams(void **args, OXTTypeInfoRef p_signature, jvalue *
         }
     }
     
-    t_args . Take(r_params, t_param_count);
     return true;
 }
 
@@ -1433,7 +1431,7 @@ bool OXTJavaPrivateCallJNIMethod(OXTNameRef p_class_name, void *p_method_id, int
     
     /* Any refs in the jvalue array here are global-refs (as they come from
      * OXTJavaObject values) so they don't need to be managed. */
-    jvalue *t_params = nullptr;
+    OXTAutoArray<jvalue> t_params;
     if (p_call_type != OXTJavaCallTypeInterfaceProxy &&
         !__JavaJNIGetParams(p_args, p_signature, t_params))
         return false;
@@ -1459,7 +1457,7 @@ bool OXTJavaPrivateCallJNIMethod(OXTNameRef p_class_name, void *p_method_id, int
                 OXTJavaPrivateFindClass(p_class_name);
             if (!__JavaJNIConstructorResult(t_target_class,
                                             static_cast<jmethodID>(p_method_id),
-                                            &t_params[0],
+                                            t_params.Ptr(),
                                             r_return))
                 return false;
             
@@ -1497,7 +1495,7 @@ bool OXTJavaPrivateCallJNIMethod(OXTNameRef p_class_name, void *p_method_id, int
                 OXTJavaPrivateFindClass(p_class_name);
             if (! __JavaJNIStaticMethodResult(t_target_class,
                                               static_cast<jmethodID>(p_method_id),
-                                              t_params, t_return_type,
+                                              t_params.Ptr(), t_return_type,
                                               r_return))
                 return false;
             
@@ -1584,7 +1582,7 @@ bool OXTJavaPrivateCallJNIMethod(OXTNameRef p_class_name, void *p_method_id, int
             
             __JavaJNISetStaticFieldResult(t_target_class,
                                           static_cast<jfieldID>(p_method_id),
-                                          &t_params[0],
+                                          t_params.Ptr(),
                                           t_field_type);
             break;
         }
@@ -1677,8 +1675,8 @@ bool OXTJavaPrivateGetJObjectClassName(OXTJavaObjectRef p_object, OXTStringRef &
 void* OXTJavaPrivateGetMethodId(OXTNameRef p_class_name, OXTStringRef p_method_name, OXTStringRef p_arguments, OXTStringRef p_return, int p_call_type)
 {
     OXTAutoStringRefAsCString t_method_cstring, t_return_cstring;
-    t_method_cstring . Lock(p_method_name);
-    t_return_cstring . Lock(p_return);
+    if (!t_method_cstring . Lock(p_method_name) || !t_return_cstring . Lock(p_return))
+        return nullptr;
     
     OXTJavaDoAttachCurrentThread();
     

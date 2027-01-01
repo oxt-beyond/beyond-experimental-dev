@@ -47,6 +47,19 @@ protected:
 	bool cancompositeclear(void);
 
 private:
+	// OXT-Beyond: the parts of domark
+	void domark_stroke(const OXTMarkStroke *p_stroke);
+	bool domark_pattern(const OXTMarkFill *p_fill, bool p_is_stroke);
+	void domark_colour(const OXTMarkFill *p_fill, bool p_is_stroke);
+	void domark_polygon(const OXTMarkPolygon& p_polygon, bool p_is_stroke);
+	void domark_text_background(const OXTMarkText& p_text, OXTStringRef p_string);
+	void domark_text(const OXTMarkText& p_text);
+	void domark_rectangle(const OXTMarkRectangle& p_rectangle, bool p_is_stroke);
+	void domark_round_rectangle(const OXTMarkRoundRectangle& p_rectangle, bool p_is_stroke);
+	void domark_arc(const OXTMarkArc& p_arc, bool p_is_stroke);
+	void domark_image(const OXTMarkImage& p_image);
+	void domark_group(OXTMark *p_mark);
+
 	bool m_color;
 	
 	int m_page_width, m_page_height;

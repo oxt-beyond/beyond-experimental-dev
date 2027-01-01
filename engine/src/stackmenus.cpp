@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "field.h"
 #include "globals.h"
 #include "inputstate.h"
+#include "nomemory.h"
 #include "oxttheme.h"
 #include "stack.h"
 #include "templateobjects.h"
@@ -164,14 +165,18 @@ void OXTStack::menumup(uint2 which, OXTStringRef &r_string, uint2 &selline)
             OXTAutoStringRef t_label;
             OXTStringRef t_name = nil;
             if (focused -> gettype() == CT_FIELD)
-			/* UNCHECKED */ static_cast<OXTField *>(focused) -> selectedtext(&t_label);
+            {
+                // (Nothing is chosen from a list whose text there is no memory for)
+                if (!static_cast<OXTField *>(focused) -> selectedtext(&t_label))
+                    OXTNoMemoryTellScript();
+            }
             else
                 focused->getstringprop(ctxt, 0, P_LABEL, true, &t_label);
             t_name = OXTNameGetString(focused->getname());
             if (!OXTStringIsEmpty(t_name) && t_has_tags)
                 r_string = OXTValueRetain(t_name);
             else
-                r_string = OXTValueRetain(*t_label);
+                r_string = OXTValueRetain(t_label . IsSet() ? *t_label : kOXTEmptyString);
             
             /*		{
              // If the name exists, use it in preference to the label
@@ -256,23 +261,17 @@ void OXTStack::findaccel(uint2 key, OXTStringRef &r_pick, bool &r_disabled)
 			}
 			if (bptr->getmenumode() == WM_CASCADE && bptr->getmenu() != NULL)
 			{
-				OXTStringRef t_accel = nil;
-				bptr->getmenu()->findaccel(key, t_accel, r_disabled);
-				if (!OXTStringIsEmpty(t_accel))
+				OXTAutoStringRef t_accel;
+				bptr->getmenu()->findaccel(key, &t_accel, r_disabled);
+				if (!OXTStringIsEmpty(*t_accel))
 				{
-					OXTAutoStringRef t_label;
-					/* UNCHECKED */ OXTStringCreateMutable(0, &t_label);
-					if (t_menuhastags)
-						/* UNCHECKED */ OXTStringAppend(*t_label, OXTNameGetString(bptr->getname()));
-					else
-						/* UNCHECKED */ OXTStringAppend(*t_label, bptr->getlabeltext());
-					
-					/* UNCHECKED */ OXTStringAppendFormat(*t_label, "|%@", t_accel);
+					OXTStringRef t_label = t_menuhastags ? OXTNameGetString(bptr->getname()) : bptr->getlabeltext();
+					if (OXTStringFormat(r_pick, "%@|%@", t_label, *t_accel))
+						return;
 
-                    // SN-2014-09-11: [[ Bug 13405 ]] The string we just built should be returned.
-                    // Changed to a stringCopy, to avoid returning a mutable string.
-					OXTStringCopy(*t_label, r_pick);
-					return;
+					// (The key does nothing then)
+					OXTNoMemoryTellScript();
+					break;
 				}
 			}
 			bptr = (OXTButton *)bptr->next();
@@ -289,37 +288,34 @@ void OXTStack::findaccel(uint2 key, OXTStringRef &r_pick, bool &r_disabled)
 
 void OXTStack::addmnemonic(OXTButton *button, KeySym p_key)
 {
-	OXTU_realloc((char **)&mnemonics, nmnemonics,
-	            nmnemonics + 1, sizeof(Mnemonic));
-	mnemonics[nmnemonics].button = button;
+	Mnemonic t_mnemonic;
+	t_mnemonic.button = button;
 	
 	// Ensure that letter mnemonics are added case-insensitively
 	// (the shift state is handled by the button)
-	KeySym t_key;
-	t_key = OXTKeySymToLower(p_key);
-	mnemonics[nmnemonics].key = t_key;
-	nmnemonics++;
+	t_mnemonic.key = OXTKeySymToLower(p_key);
+	if (!mnemonics . Push(t_mnemonic))
+		OXTNoMemoryTellScript();
 }
 
 void OXTStack::deletemnemonic(OXTButton *button)
 {
-	uint2 i;
-	for (i = 0 ; i < nmnemonics ; i++)
+	for (uindex_t i = 0 ; i < mnemonics . Size() ; i++)
 		if (mnemonics[i].button == button)
 		{
-			while (++i < nmnemonics)
+			while (++i < mnemonics . Size())
 				mnemonics[i - 1] = mnemonics[i];
-			nmnemonics--;
+			Mnemonic t_last;
+			mnemonics . Pop(t_last);
 			break;
 		}
 }
 
 OXTButton *OXTStack::findmnemonic(KeySym p_key)
 {
-	uint2 i;
 	KeySym t_key;
 	t_key = OXTKeySymToLower(p_key);
-	for (i = 0 ; i < nmnemonics ; i++)
+	for (uindex_t i = 0 ; i < mnemonics . Size() ; i++)
 		if (mnemonics[i].key == t_key)
 			return mnemonics[i].button;
 	return NULL;
@@ -338,19 +334,19 @@ void OXTStack::removeaccels(OXTStack *stack)
 
 void OXTStack::addneed(OXTButton *bptr)
 {
-	OXTU_realloc((char **)&needs, nneeds, nneeds + 1, sizeof(OXTButton *));
-	needs[nneeds++] = bptr;
+	// (When the stack goes, each button that is not here would still have it)
+	OXTMust(needs . Push(bptr));
 }
 
 void OXTStack::removeneed(OXTButton *bptr)
 {
-	uint2 i;
-	for (i = 0 ; i < nneeds ; i++)
+	for (uindex_t i = 0 ; i < needs . Size() ; i++)
 		if (needs[i] == bptr)
 		{
-			while (++i < nneeds)
+			while (++i < needs . Size())
 				needs[i - 1] = needs[i];
-			nneeds--;
+			OXTButton *t_last;
+			needs . Pop(t_last);
 			break;
 		}
 }

@@ -51,7 +51,7 @@ void OXTObject::setname(OXTNameRef p_new_name)
 void OXTObject::setname_cstring(const char *p_new_name)
 {
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)p_new_name, OXTCStringLength(p_new_name), &t_name);
+	OXTMust(OXTNameCreateWithNativeChars((const char_t*)p_new_name, OXTCStringLength(p_new_name), &t_name));
 	setname(*t_name);
 }
 
@@ -65,13 +65,11 @@ bool OXTObject::getnameproperty(Properties which, uint32_t p_part_id, OXTValueRe
     OXTAutoPointer<char[]> tmptypestring;
     if (parent && gettype() >= CT_BUTTON && getstack()->hcaddress())
     {
-        tmptypestring.Reset(new (nothrow) char[strlen(itypestring) + 7]);
+        size_t t_size = strlen(itypestring) + 7;
+        tmptypestring.Reset(new (nothrow) char[t_size]);
         if (!tmptypestring)
             return false;
-        if (parent->gettype() == CT_GROUP)
-            sprintf(*tmptypestring, "%s %s", "bkgnd", itypestring);
-        else
-            sprintf(*tmptypestring, "%s %s", "card", itypestring);
+        snprintf(*tmptypestring, t_size, "%s %s", parent->gettype() == CT_GROUP ? "bkgnd" : "card", itypestring);
         itypestring = *tmptypestring;
     }
     switch (which)

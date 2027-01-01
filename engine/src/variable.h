@@ -585,6 +585,13 @@ public:
 	{
 		return handler != nullptr && !isparam && dimensions == 0;
 	}
+	// OXT-Beyond: whether it names an element, by keys that are worked out each time
+	bool haskeys(void) const { return dimensions != 0; }
+
+	// OXT-Beyond: for a container that evalcontainer has made and that is used again later:
+	// the keys are the ones it has, and the variable is the one that the varref means now
+	void refetch(OXTExecContext& ctxt, OXTContainer& x_container);
+
 	OXTHandler *gethandler(void) const { return handler; }
 	uindex_t getindex(void) const { return index; }
 	

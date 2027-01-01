@@ -385,12 +385,12 @@ protected:
 	// OXT-Beyond: how many waits go on, each within the one before (waitDepth)
 	OXTSemaphore m_wait_depth;
 
+	// wait() of an engine without windows. It ends for what comes from the descriptor
+	// 'p_input' as well, if that is not -1.
+	Boolean waitwithinput(real8 duration, Boolean dispatch, Boolean anyevent, int p_input);
+
 	static bool s_application_is_active;
 
-	OXTColor *colors;
-	OXTStringRef *colornames;
-	int2 *allocs;
-	int2 ncolors;
 	Boolean modalclosed;
 	Boolean lockmods;
 	uint2 redshift;
@@ -596,6 +596,9 @@ public:
 	// as soon as something notable happens. If an abort/quit occurs while the
 	// wait is occuring, True will be returned.
 	virtual Boolean wait(real8 duration, Boolean dispatch, Boolean anyevent);
+	// OXT-Beyond: the same for a script's own "wait". With 'anyevent' it ends for what comes on
+	// the standard input too in the server engine on Linux.
+	Boolean waitforscript(real8 duration, Boolean dispatch, Boolean anyevent);
 	integer_t getwaitdepth(void) const { return integer_t(int(m_wait_depth)); }
 	// Notify any current wait loop that something has occurred that it might
 	// not be aware of. This will cause any OS loop to be exited and events

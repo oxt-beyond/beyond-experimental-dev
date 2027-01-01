@@ -20,11 +20,18 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "engine_with_objects.h"
 
+#include "clipboard.h"
 #include "currentstacks.h"
 #include "eventqueue.h"
+#include "field.h"
+#include "graphics.h"
+#include "graphics_util.h"
 #include "inputstate.h"
 #include "lockmessages.h"
+#include "stack-window.h"
 #include "stacklst.h"
+#include "startup.h"
+#include "util.h"
 
 #include <string>
 
@@ -84,6 +91,22 @@ public:
 	bool visit_self(OXTObjectVisitor *) override { return true; }
 };
 
+// A window that is where the test says
+class Window_ : public OXTStackWindow
+{
+public:
+	using OXTStackWindow::OXTStackWindow;
+	OXTRectangle rect = {};
+	OXTRectangle GetRect(void) const override { return rect; }
+};
+
+class StackWithWindow : public Told<OXTStack>
+{
+public:
+	Window_ *window = new Window_(*this);
+	StackWithWindow(void) { m_window . reset(window); }
+};
+
 class event_queue : public EngineWithObjects
 {
 protected:
@@ -113,9 +136,10 @@ protected:
 		EngineWithObjects::TearDown();
 	}
 
-	static Told<OXTStack> *make(const char *p_name, const char *p_card)
+	template <class Stack = Told<OXTStack> >
+	static Stack *make(const char *p_name, const char *p_card)
 	{
-		auto t_stack = new Told<OXTStack>;
+		auto t_stack = new Stack;
 		t_stack -> who = p_name;
 		auto t_card = new Told<OXTCard>;
 		t_card -> who = p_card;
@@ -343,12 +367,83 @@ TEST_F(event_queue, a_stack_that_is_gone_is_told_nothing)
 	EXPECT_EQ(m_one, OXTInputGetMouseStack());
 }
 
+TEST_F(event_queue, a_stack_goes_where_its_window_is)
+{
+	StackWithWindow *t_stack = make<StackWithWindow>("three", "card3");
+	t_stack -> window -> rect = OXTRectangleMake(30, 40, 500, 300);
+	OXTEventQueuePostWindowReshape(t_stack, 2);
+	EXPECT_EQ("", told());
+	EXPECT_EQ(2, t_stack -> view_getbackingscale());
+	EXPECT_TRUE(OXTU_equal_rect(OXTRectangleMake(30, 40, 500, 300), t_stack -> view_getrect()));
+	EXPECT_TRUE(OXTU_equal_rect(OXTRectangleMake(30, 40, 500, 300), t_stack -> view_getstackviewport()));
+
+	// Of several that wait the last counts
+	t_stack -> window -> rect = OXTRectangleMake(0, 0, 200, 100);
+	OXTEventQueuePostWindowReshape(t_stack, 2);
+	OXTEventQueuePostWindowReshape(t_stack, 1);
+	EXPECT_EQ("", told());
+	EXPECT_EQ(1, t_stack -> view_getbackingscale());
+	EXPECT_TRUE(OXTU_equal_rect(OXTRectangleMake(0, 0, 200, 100), t_stack -> view_getstackviewport()));
+	delete t_stack;
+}
+
 TEST_F(event_queue, text_is_composed_in_a_field_only)
 {
 	const uint16_t t_text[] = { 'a', 'b' };
 	OXTEventQueuePostImeCompose(m_one, true, 0, t_text, 2);
 	OXTEventQueuePostImeCompose(m_one, false, 0, nil, 0);
 	EXPECT_EQ("", told());
+}
+
+// An input method writes into the field that has the caret, and what it has begun changes until it ends
+TEST_F(event_queue, text_is_composed_where_the_caret_is)
+{
+	// (A field is laid out in the system's fonts, which on Windows are the screen's unless there are
+	// no windows. What is selected is nobody else's business then either)
+	const bool t_has_ui = OXTStartupHasUI();
+	OXTStartupSetHasUI(false);
+	ASSERT_TRUE(OXTSInitialize());
+	OXTGraphicsInitialize();
+	OXTClipboard::OpenSystemClipboards();
+
+	m_one -> setparent(OXTdispatcher);
+	OXTField *t_field = new OXTField;
+	t_field -> setparent(m_one -> getcard());
+	t_field -> setrect(OXTRectangleMake(10, 10, 200, 100));
+	t_field -> settext(0, OXTSTR("one"), False);
+	t_field -> open();
+	t_field -> kfocus();
+	ASSERT_EQ(t_field, OXTField::getactive());
+	t_field -> seltext(3, 3, True);
+
+	auto t_text = [&](bool p_enabled, uint32_t p_offset, const std::u16string& p_chars)
+	{
+		OXTEventQueuePostImeCompose(m_one, p_enabled, p_offset, (const uint16_t *)p_chars.data(), p_chars.size());
+		told();
+		OXTAutoStringRef t_in_field;
+		EXPECT_TRUE(t_field -> exportasplaintext(uint32_t(0), 0, INT32_MAX, &t_in_field));
+		OXTAutoStringRefAsUTF8String t_utf8;
+		EXPECT_TRUE(t_utf8.Lock(*t_in_field));
+		findex_t t_start, t_end;
+		t_field -> selectedmark(False, t_start, t_end, False);
+		return std::string(*t_utf8) + " " + std::to_string(t_start) + "-" + std::to_string(t_end);
+	};
+	EXPECT_EQ("onek 4-4", t_text(true, 1, u"k"));
+	EXPECT_EQ("oneka 5-5", t_text(true, 1, u"ka"));
+	EXPECT_EQ("one\xE3\x81\x8B\xE3\x81\x8D 5-5", t_text(true, 2, u"\u304B\u304D"));
+	EXPECT_EQ("one\xE6\x9F\xBF 4-4", t_text(false, 1, u"\u67FF"));
+	EXPECT_EQ("one\xE6\x9F\xBF! 5-5", t_text(false, 0, u"!"));
+
+	t_field -> kunfocus();
+	EXPECT_EQ(nullptr, OXTField::getactive());
+	EXPECT_EQ("one\xE6\x9F\xBF! 0-0", t_text(true, 1, u"x"));
+	t_field -> close();
+	delete t_field;
+	OXTClipboard::CloseSystemClipboards();
+	OXTdispatcher -> flushfonts();
+	OXTGraphicsFinalize();
+	OXTSFinalize();
+	OXTStartupSetHasUI(t_has_ui);
 }
 
 TEST_F(event_queue, an_event_of_its_own_is_dispatched_once)

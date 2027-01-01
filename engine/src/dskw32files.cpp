@@ -106,7 +106,7 @@ struct OXTMemoryMappedFileHandle: public OXTMemoryFileHandle
 
 	virtual void Close()
 	{
-		/* UNCHECKED */ UnmapViewOfFile(m_buffer);
+		UnmapViewOfFile(m_buffer);
 		CloseHandle((HANDLE)m_handle);
 		OXTMemoryFileHandle::Close();
 	}
@@ -470,10 +470,10 @@ Boolean OXTWindowsFiles::CreateFolder(OXTStringRef p_path)
 	// fits in it, in MAX_PATH characters, unless its path has the other
 	// form. A path of 248 to 258 characters did not have it.
 	OXTAutoStringRef t_nt_path;
-	OXTWindowsPathToLongForm(p_path, &t_nt_path, MAX_PATH - 12);
-
 	OXTAutoStringRefAsWString t_path_wstr;
-	/* UNCHECKED */ t_path_wstr.Lock(*t_nt_path);
+	if (!OXTWindowsPathToLongForm(p_path, &t_nt_path, MAX_PATH - 12) ||
+		!t_path_wstr.Lock(*t_nt_path))
+		return False;
 
 	if (!CreateDirectoryW(*t_path_wstr, NULL))
         return False;
@@ -484,7 +484,8 @@ Boolean OXTWindowsFiles::CreateFolder(OXTStringRef p_path)
 Boolean OXTWindowsFiles::DeleteFolder(OXTStringRef p_path)
 {
 	OXTAutoStringRefAsWString t_path_wstr;
-	/* UNCHECKED */ t_path_wstr.Lock(p_path);
+	if (!t_path_wstr.Lock(p_path))
+		return False;
 
     if (!RemoveDirectoryW(*t_path_wstr))
         return False;
@@ -512,7 +513,8 @@ Boolean OXTWindowsFiles::DeleteFolder(OXTStringRef p_path)
 Boolean OXTWindowsFiles::DeleteFile(OXTStringRef p_path)
 {
 	OXTAutoStringRefAsWString t_path_wstr;
-	/* UNCHECKED */ t_path_wstr.Lock(p_path);
+	if (!t_path_wstr.Lock(p_path))
+		return False;
 
 	return DeleteFileW(*t_path_wstr);
 }
@@ -589,8 +591,8 @@ bool OXTWindowsFiles::RevealInFileManager(OXTStringRef p_native_path)
 Boolean OXTWindowsFiles::RenameFileOrFolder(OXTStringRef p_old_name, OXTStringRef p_new_name)
 {
 	OXTAutoStringRefAsWString t_old_wstr, t_new_wstr;
-	/* UNCHECKED */ t_old_wstr.Lock(p_old_name);
-	/* UNCHECKED */ t_new_wstr.Lock(p_new_name);
+	if (!t_old_wstr.Lock(p_old_name) || !t_new_wstr.Lock(p_new_name))
+		return False;
 
 	// The Ex form is used to allow directory renaming across drives.
 	// Write-through means this doesn't return until a cross-drive move is complete.
@@ -609,6 +611,21 @@ Boolean OXTWindowsFiles::UnbackupFile(OXTStringRef p_old_name, OXTStringRef p_ne
 
 Boolean OXTWindowsFiles::CreateAlias(OXTStringRef p_target, OXTStringRef p_alias)
 {
+	// The shell link and the file it goes to are told of the paths as UTF-16
+	// strings. The working directory is the leading components of the path
+	OXTAutoStringRefAsWString t_target_wstr, t_alias_wstr, t_working_dir_wstr;
+	if (!t_target_wstr.Lock(p_target) || !t_alias_wstr.Lock(p_alias))
+		return False;
+
+	uindex_t t_index;
+	bool t_has_folder;
+	t_has_folder = OXTStringLastIndexOfChar(p_target, '\\', UINDEX_MAX, kOXTStringOptionCompareExact, t_index);
+	OXTAutoStringRef t_working_dir;
+	if (t_has_folder &&
+		(!OXTStringCopySubstring(p_target, OXTRangeMake(0, t_index), &t_working_dir) ||
+		 !t_working_dir_wstr.Lock(*t_working_dir)))
+		return False;
+
     HRESULT err;
     IShellLinkW *ISHLNKvar1;
     err = CoCreateInstance(CLSID_ShellLink, NULL,
@@ -617,32 +634,17 @@ Boolean OXTWindowsFiles::CreateAlias(OXTStringRef p_target, OXTStringRef p_alias
     if (SUCCEEDED(err))
     {
         IPersistFile *IPFILEvar1;
-		OXTAutoStringRefAsWString t_target_wstr;
-		/* UNCHECKED */ t_target_wstr.Lock(p_target);
-
         ISHLNKvar1->SetPath(*t_target_wstr);
 
-		// Set the working directory to the leading components of the path
-		uindex_t t_index;
-		if (OXTStringLastIndexOfChar(p_target, '\\', UINDEX_MAX, kOXTStringOptionCompareExact, t_index))
-		{
-			OXTAutoStringRef t_working_dir;
-			OXTAutoStringRefAsWString t_working_dir_wstr;
-			/* UNCHECKED */ OXTStringCopySubstring(p_target, OXTRangeMake(0, t_index), &t_working_dir);
-			/* UNCHECKED */ t_working_dir_wstr.Lock(*t_working_dir);
-
+		if (t_has_folder)
 			ISHLNKvar1->SetWorkingDirectory(*t_working_dir_wstr);
-		}
 
 		// The shell link itself is an abstract object and needs to be stored to a file
 		err = ISHLNKvar1->QueryInterface(IID_IPersistFile, (void **)&IPFILEvar1);
 		if (SUCCEEDED(err))
 		{
-			// The IPersistFile interface expects a UTF-16 string
-			OXTAutoStringRefAsWString t_alias_wstr;
-			/* UNCHECKED */ t_alias_wstr.Lock(p_alias);
-
 			err = IPFILEvar1->Save(*t_alias_wstr, TRUE);
+			IPFILEvar1->Release();
 		}
 
         ISHLNKvar1->Release();
@@ -664,6 +666,11 @@ Boolean OXTWindowsFiles::ResolveAlias(OXTStringRef p_target, OXTStringRef& r_des
     WIN32_FIND_DATAW wfd;
 	OXTAutoStringRef t_retrieved_path;
 
+	// The IPersistFile interface expects a UTF-16 string
+	OXTAutoStringRefAsWString t_alias_wstr;
+	if (!t_alias_wstr.Lock(p_target))
+		return false;
+
 	// Create the shell link object
     hres = CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER,
                             IID_IShellLinkW, (void **) &psl);
@@ -675,10 +682,6 @@ Boolean OXTWindowsFiles::ResolveAlias(OXTStringRef p_target, OXTStringRef& r_des
         hres = psl->QueryInterface(IID_IPersistFile, (void **)&ppf);
         if (SUCCEEDED(hres))
         {
-			// The IPersistFile interface expects a UTF-16 string
-			OXTAutoStringRefAsWString t_alias_wstr;
-			/* UNCHECKED */ t_alias_wstr.Lock(p_target);
-
             hres = ppf->Load(*t_alias_wstr, STGM_READ);
             if (SUCCEEDED(hres))
             {
@@ -686,16 +689,17 @@ Boolean OXTWindowsFiles::ResolveAlias(OXTStringRef p_target, OXTStringRef& r_des
                 if (SUCCEEDED(hres))
                 {
 					// The returned path cannot be longer than MAX_PATH
-					OXTAutoArray<unichar_t> t_buffer;
-					/* UNCHECKED */ t_buffer.New(MAX_PATH);
+					unichar_t t_buffer[MAX_PATH];
+					t_buffer[0] = 0;
 
-					hres = psl->GetPath(t_buffer.Ptr(), t_buffer.Size(), &wfd, SLGP_SHORTPATH);
+					hres = psl->GetPath(t_buffer, MAX_PATH, &wfd, SLGP_SHORTPATH);
 
 					// What is the length of the path that was retrieved?
 					size_t t_path_len;
-					/* UNCHECKED */ StringCchLengthW(t_buffer.Ptr(), t_buffer.Size(), &t_path_len);
+					if (FAILED(StringCchLengthW(t_buffer, MAX_PATH, &t_path_len)))
+						t_path_len = 0;
 
-					/* UNCHECKED */ OXTStringCreateWithChars(t_buffer.Ptr(), (uindex_t)t_path_len, &t_retrieved_path);
+					OXTMust(OXTStringCreateWithChars(t_buffer, (uindex_t)t_path_len, &t_retrieved_path));
                 }
             }
             ppf->Release();
@@ -1023,7 +1027,8 @@ IO_handle OXTWindowsFiles::OpenFile(OXTStringRef p_path, intenum_t p_mode, Boole
 		sharemode = FILE_SHARE_READ | FILE_SHARE_WRITE;
 
 	OXTAutoStringRefAsWString t_path_wstr;
-	/* UNCHECKED */ t_path_wstr.Lock(*t_devicepath);
+	if (!t_path_wstr.Lock(*t_devicepath))
+		return NULL;
 
 	t_file_handle = CreateFileW(*t_path_wstr, omode, sharemode, NULL,
 						 createmode, fa, NULL);
@@ -1036,11 +1041,9 @@ IO_handle OXTWindowsFiles::OpenFile(OXTStringRef p_path, intenum_t p_mode, Boole
 	if (t_serial_device)
 	{
 		OXTAutoStringRefAsWString t_serial_wstr;
-		/* UNCHECKED */ t_serial_wstr.Lock(OXTFilesFileSettings() . serial_control);
-
 		DCB dcb;
 		dcb . DCBlength = sizeof(DCB);
-		if (!GetCommState(t_file_handle, &dcb) || !BuildCommDCBW(*t_serial_wstr, &dcb)
+		if (!t_serial_wstr.Lock(OXTFilesFileSettings() . serial_control) || !GetCommState(t_file_handle, &dcb) || !BuildCommDCBW(*t_serial_wstr, &dcb)
 				|| !SetCommState(t_file_handle, &dcb))
 		{
 			OXTS_seterrno(GetLastError());
@@ -1155,29 +1158,31 @@ bool OXTWindowsFiles::GetTemporaryFileName(OXTStringRef& r_tmp_name)
     OXTAutoStringRef t_path;
     OXTAutoStringRef t_stdpath;
     OXTAutoStringRef t_long_path;
-    OXTAutoMallocPointer<char> t_fname;
+    OXTAutoMallocPointer<unichar_t> t_fname;
 
-    // _tempnam numbers its names from the same start in every process,
+    // _wtempnam numbers its names from the same start in every process,
     // and only checks that the file isn't there yet, so two processes
     // asking at the same time got the same name. The process id in the
     // prefix keeps the names of processes running together apart.
-    char t_prefix[32];
-    snprintf(t_prefix, sizeof(t_prefix), "tmp%lx_", (unsigned long)GetCurrentProcessId());
-    t_fname = _tempnam("\\tmp", t_prefix);
+    //
+    // (_tempnam has only the letters of the system's code page. The folder
+    // of a user whose name has others, a Polish or Japanese one on an English
+    // Windows, was not found by it, and the name was one in the root of the
+    // disk, where a user may make no file.)
+    unichar_t t_prefix[32];
+    StringCchPrintfW(t_prefix, sizeof(t_prefix) / sizeof(t_prefix[0]), L"tmp%lx_",
+                     (unsigned long)GetCurrentProcessId());
+    t_fname = _wtempnam(L"\\tmp", t_prefix);
     if (*t_fname == nil)
     {
         r_tmp_name = OXTValueRetain(kOXTEmptyString);
         return true;
     }
-    uindex_t t_length;
 
-    const char *t_ptr = strrchr(*t_fname, '\\');
-    if (t_ptr == nil)
-        t_length = OXTCStringLength(*t_fname);
-    else
-        t_length = t_ptr - *t_fname;
+    const unichar_t *t_ptr = wcsrchr(*t_fname, '\\');
+    size_t t_length = t_ptr == nil ? wcslen(*t_fname) : t_ptr - *t_fname;
 
-    if (!OXTStringCreateWithNativeChars((const char_t*)*t_fname, t_length, &t_path) ||
+    if (!OXTStringCreateWithChars(*t_fname, (uindex_t)t_length, &t_path) ||
         !OXTS_pathfromnative(*t_path, &t_stdpath) ||
         !LongFilePath(*t_stdpath, &t_long_path))
 	{
@@ -1191,13 +1196,9 @@ bool OXTWindowsFiles::GetTemporaryFileName(OXTStringRef& r_tmp_name)
 		return true;
 	}
 
-    OXTAutoStringRef t_tmp_name;
-    if (!OXTStringMutableCopy(*t_long_path, &t_tmp_name) ||
-		!OXTStringAppendFormat(*t_tmp_name, "/%s", t_ptr + 1))
-		return false;
-
-	OXTStringCopy(*t_tmp_name, r_tmp_name);
-	return true;
+    OXTAutoStringRef t_file;
+    return OXTStringCreateWithWString(t_ptr + 1, &t_file) &&
+        OXTStringFormat(r_tmp_name, "%@/%@", *t_long_path, *t_file);
 }
 
 // Utility function: converts FILETIME to a Unix time
@@ -1227,18 +1228,23 @@ bool OXTWindowsFiles::ListFolderEntries(OXTStringRef p_folder, OXTSystemListFold
 
 	// The search is done in the current directory
 	if (p_folder == nil)
-		OXTS_getcurdir_native(&t_dir_native);
+	{
+		if (!OXTS_getcurdir_native(&t_dir_native))
+			return false;
+	}
 	else
 		&t_dir_native = OXTValueRetain (p_folder);
 
 	// Search strings need to have a wild-card added
 	if (OXTStringGetCharAtIndex(*t_dir_native, OXTStringGetLength(*t_dir_native) - 1) == '\\')
 	{
-		/* UNCHECKED */ OXTStringFormat(&t_search_path, "%@*", *t_dir_native);
+		if (!OXTStringFormat(&t_search_path, "%@*", *t_dir_native))
+			return false;
 	}
 	else
 	{
-		/* UNCHECKED */ OXTStringFormat(&t_search_path, "%@\\*", *t_dir_native);
+		if (!OXTStringFormat(&t_search_path, "%@\\*", *t_dir_native))
+			return false;
 	}
 
 	// Iterate through the contents of the directory
@@ -1251,6 +1257,7 @@ bool OXTWindowsFiles::ListFolderEntries(OXTStringRef p_folder, OXTSystemListFold
 		return false;
 	}
 
+	bool t_success = true;
 	do
 	{
 		// Don't list the current directory
@@ -1262,12 +1269,11 @@ bool OXTWindowsFiles::ListFolderEntries(OXTStringRef p_folder, OXTSystemListFold
 		// It's actually an array of wchar, so it allows unicode characters...
 		OXTSystemFolderEntry t_entry;
 
-		OXTStringRef t_unicode_name;
-
-        if (data.cFileName && OXTStringCreateWithChars(data.cFileName, (uindex_t)wcslen(data.cFileName), t_unicode_name))
-			t_entry.name = t_unicode_name;		// OXTStringRef is now in use to handle the unicode chars
-		else
-            t_entry.name = kOXTEmptyString;
+		OXTAutoStringRef t_unicode_name;
+		t_success = OXTStringCreateWithChars(data.cFileName, (uindex_t)wcslen(data.cFileName), &t_unicode_name);
+		if (!t_success)
+			break;
+		t_entry.name = *t_unicode_name;		// OXTStringRef is now in use to handle the unicode chars
 
 		t_entry.data_size = (uint64_t(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
 		t_entry.resource_size = 0;			// Doesn't exist
@@ -1287,14 +1293,12 @@ bool OXTWindowsFiles::ListFolderEntries(OXTStringRef p_folder, OXTSystemListFold
 			t_entry.permissions |= 0222;
 
 		// Hand the structure to the callback
-		p_callback(x_context, &t_entry);
-
-		OXTValueRelease(t_unicode_name);
+		t_success = p_callback(x_context, &t_entry);
 	}
-	while (FindNextFileW(ffh, &data));
+	while (t_success && FindNextFileW(ffh, &data));
 	FindClose(ffh);
 
-	return true;
+	return t_success;
 }
 
 bool OXTWindowsFiles::DescribeFolderEntry(OXTStringRef p_name, const OXTSystemFolderEntry& p_entry, OXTStringRef& r_details)

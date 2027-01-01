@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "object-host.h"
 
 #include "stackfileformat.h"
+#include "nomemory.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 //
@@ -118,6 +119,7 @@ void OXTObject::stoppickling(OXTPickleContext *p_context, OXTDataRef& r_string)
 	if (p_context == NULL)
 		return;
 
+	// (What there is of an object that couldn't be written whole can't be read again)
 	bool t_success;
 	t_success = true;
 
@@ -133,11 +135,15 @@ void OXTObject::stoppickling(OXTPickleContext *p_context, OXTDataRef& r_string)
 			t_success = false;
 	}
 
+	if (p_context -> error)
+		t_success = false;
+
 	if (t_success)
 		t_success = OXTDataCreateWithBytesAndRelease((char_t *)t_buffer, (uindex_t)t_size, r_string);
 
 	if (!t_success)
 	{
+		OXTOrTellIfNoMemory(false);
 		if (t_buffer != NULL)
 			free(t_buffer);
 	}
@@ -163,7 +169,7 @@ static IO_stat pickle_object_to_stream(IO_handle p_stream, uint32_t p_version, O
 		OXTLogicalFontTableBuild(p_object, p_part, p_version);
         
 		// Write out the font table to the stream.
-		OXTLogicalFontTableSave(p_stream, p_version);
+		t_stat = OXTLogicalFontTableSave(p_stream, p_version);
 	}
     
 	// Write the object
@@ -277,8 +283,11 @@ void OXTObject::continuepickling(OXTPickleContext *p_context, OXTObject *p_objec
         {
             t_stat = pickle_object_to_stream(t_stream, kOXTStackFileFormatVersion_5_5, p_object, p_part);
             
-            if (t_stat == IO_NORMAL)
-                pickle_object_to_stream(t_stream, kOXTStackFileFormatVersion_7_0, p_object, p_part);
+            // (Without this one the others do, unless there is no memory)
+            if (t_stat == IO_NORMAL
+                && pickle_object_to_stream(t_stream, kOXTStackFileFormatVersion_7_0, p_object, p_part) != IO_NORMAL
+                && OXTNoMemoryIsWhy())
+                t_stat = IO_ERROR;
         }
     }
     
@@ -292,7 +301,10 @@ void OXTObject::continuepickling(OXTPickleContext *p_context, OXTObject *p_objec
 	}
 
 	if (t_stat != IO_NORMAL)
+	{
+		OXTOrTellIfNoMemory(false);
 		p_context -> error = true;
+	}
 
 	// MW-2012-02-17: [[ LogFonts ]] Clean up the font table.
 	OXTLogicalFontTableFinish();
@@ -309,45 +321,6 @@ void OXTObject::pickle(OXTObject *p_object, uint4 p_part, OXTDataRef& r_data)
 	continuepickling(t_context, p_object, p_part);
 	stoppickling(t_context, r_data);
 }
-
-// This visitor iterates over all objects and does the follows:
-//   - ensures that non-shared data has the right id
-//
-struct UnpickleVisitor: public OXTObjectVisitor
-{
-	unsigned int card;
-
-	UnpickleVisitor(unsigned int p_card)
-		: card(p_card)
-	{
-	}
-
-	bool OnField(OXTField *p_field)
-	{
-		if (!p_field -> getflag(F_SHARED_TEXT))
-		{
-			OXTCdata *t_data;
-			t_data = p_field -> getcarddata(0);
-			if (t_data != NULL)
-				t_data -> setid(card);
-		}
-
-		return true;
-	}
-
-	bool OnButton(OXTButton *p_button)
-	{
-		if (!p_button -> getflag(F_SHARED_HILITE))
-		{
-			OXTCdata *t_data;
-			t_data = p_button -> getdata(0, False);
-			if (t_data != NULL)
-				t_data -> setid(card);
-		}
-
-		return true;
-	}
-};
 
 // MW-2012-03-04: [[ StackFile5500 ]] Read in an object from the given stream - it
 //   will be prepared to be attached to the given stack.
@@ -424,9 +397,7 @@ static bool unpickle_object_from_stream(IO_handle p_stream, uint32_t p_version, 
 		else
 			t_id = p_stack -> getcard() -> getid();
 
-		UnpickleVisitor t_visitor(t_id);
-		if (!t_object -> visit(VISIT_STYLE_DEPTH_LAST, 0, &t_visitor))
-			t_success = false;
+		OXTCdataSetCardOfCopy(t_object, t_id);
 	}
 	
 	if (t_success)
@@ -537,6 +508,7 @@ OXTObject *OXTObject::unpickle(OXTDataRef p_data, OXTStack *p_stack)
 
 	if (!t_success)
 	{
+		OXTOrTellIfNoMemory(false);
 		while(t_result != NULL)
 		{
 			OXTObject *t_object;

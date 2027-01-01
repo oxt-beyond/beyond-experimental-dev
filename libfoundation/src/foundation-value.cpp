@@ -582,10 +582,8 @@ bool __OXTWaitingValues::Add(__OXTValue *p_value)
 	if (m_count == m_room)
 	{
 		uindex_t t_room = m_room != 0 ? m_room * 2 : 64;
-		void *t_values = realloc(m_values, t_room * sizeof(__OXTValue *));
-		if (t_values == nil)
+		if (!OXTMemoryReallocate(m_values, t_room * sizeof(__OXTValue *), m_values))
 			return false;
-		m_values = static_cast<__OXTValue **>(t_values);
 		m_room = t_room;
 	}
 

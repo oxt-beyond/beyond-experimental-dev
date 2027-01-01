@@ -397,8 +397,12 @@ jobs:
       - name: Build
         id: build
         run: |
-          make -C build-linux-"$ARCH"-gtk3/livecode LiveCode-all debug-symbols BUILDTYPE=Release -j"$(nproc)"
-          make -C build-linux-"$ARCH"-gtk3/livecode default BUILDTYPE=Release -j"$(nproc)"
+          # (-Otarget: what a compiler prints stays together, for the check of
+          # its warnings below)
+          make -C build-linux-"$ARCH"-gtk3/livecode LiveCode-all debug-symbols BUILDTYPE=Release -Otarget -j"$(nproc)" 2>&1 \
+            | tee "$RUNNER_TEMP/build-output.log"
+          make -C build-linux-"$ARCH"-gtk3/livecode default BUILDTYPE=Release -Otarget -j"$(nproc)" 2>&1 \
+            | tee -a "$RUNNER_TEMP/build-output.log"
 
       - name: Verify build output
         run: |
@@ -466,6 +470,7 @@ jobs:
             { echo "::error::the build wrote no lcb-extensions.stamp"; exit 1; }
           OXT_SERVER_ENGINE="$B/server-community" OXT_BUILD_BIN="$B" \
             python3 -m unittest -v tools/ci/tests/test_lcb_extensions_stamp.py \
+              tools/ci/tests/test_compiler_output_files.py \
               tools/ci/tests/test_repo_layout_extensions.py \
               tools/ci/tests/test_home_dictionary_startup.py \
               tools/ci/tests/test_server_shell_exit.py \
@@ -521,6 +526,12 @@ jobs:
       - name: What the engine's files need of each other
         if: matrix.arch == 'x86_64'
         run: python3 tools/ci/engine_links.py check --build build-linux-"$ARCH"-gtk3/livecode
+
+      # The list is the one of the GTK 2 build: what only this build compiles
+      # has no warnings. What to do about a new one is at the top of the script.
+      - name: No new compiler warnings
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.arch == 'x86_64' }}
+        run: python3 tools/ci/compiler_warnings.py check --system linux --log "$RUNNER_TEMP/build-output.log"
 
       - name: IDE compile check (repository)
         timeout-minutes: 20
@@ -783,6 +794,7 @@ jobs:
           PACKAGE: ${{ steps.package.outputs.package }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          . tools/ci/gh-tries.sh
           mkdir -p "$RUNNER_TEMP/logs"
           # The pinned runtime and its signature, through GitHub's API with
           # gh first (the releases' web address answered 504 to the runners
@@ -938,7 +950,7 @@ jobs:
           pkgs=(desktop-file-utils shared-mime-info xz-utils mplayer xvfb xauth
                 weston xwayland fuse3 libwebkit2gtk-4.1-0 libx11-dev
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
-                xfwm4 openbox mutter metacity xdotool x11-utils imagemagick
+                xfwm4 openbox mutter metacity xdotool x11-utils libxres1 imagemagick
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
                 python3-xlib python3-gi
                 xsettingsd fonts-dejavu-core gsettings-desktop-schemas gdb
@@ -1142,6 +1154,14 @@ jobs:
           /usr/bin/python3 tools/ci/window_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/window-check.log"
 
+      - name: Windows left behind check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/window_leak_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/window-leak-check.log"
+
       - name: Screens check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
         timeout-minutes: 10
@@ -1215,6 +1235,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           base="$RUNNER_TEMP/drawing-base"
           mkdir -p "$base"
           tag=
@@ -1588,7 +1609,7 @@ jobs:
         timeout-minutes: 20
         run: |
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" gnome-shell gnome-settings-daemon \
-            ibus ibus-gtk3 python3-gi gir1.2-gtk-3.0
+            ibus ibus-gtk3 python3-gi gir1.2-gtk-3.0 ibus-hangul ibus-m17n m17n-db
 
       - name: GNOME check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
@@ -1597,6 +1618,23 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/gnome_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/gnome-check.log"
+
+      - name: Input method check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'system' }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          python3 tools/ci/input_method_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/input-method-check.log"
+
+      - name: Input method check with Ubuntu 26.04's libX11
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.arch == 'x86_64' && matrix.part == 'system' }}
+        timeout-minutes: 5
+        run: |
+          mkdir "$RUNNER_TEMP/x11-26.04"
+          cp -P "$RUNNER_TEMP/pango-26.04"/libX11.so* "$RUNNER_TEMP/x11-26.04"
+          LD_LIBRARY_PATH="$RUNNER_TEMP/x11-26.04" python3 tools/ci/input_method_check.py --only "over the display" \
+            --engine "$OXT_ROOT/Runtime/Linux/x86-64/Standalone" --log "$RUNNER_TEMP/logs/input-method-check-x11-26.04.log"
 
       - name: IDE screenshots, light
         if: ${{ !cancelled() && env.OXT_ROOT != '' && matrix.part == 'ide' }}

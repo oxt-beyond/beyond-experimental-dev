@@ -63,7 +63,7 @@ Key KeyOf(unsigned short p_key, NSString *p_characters, NSString *p_without_modi
 {
 	// (something that no key gives, for what is not set)
 	Key t_key = {0x12345678, 0x12345678, 0x12345678};
-	OXTMacPlatformMapKeyEvent([NSEvent keyEventWithType:NSKeyDown
+	OXTMacPlatformMapKeyEvent([NSEvent keyEventWithType:NSEventTypeKeyDown
 											   location:NSZeroPoint
 										  modifierFlags:p_modifiers
 											  timestamp:0
@@ -132,12 +132,12 @@ TEST(mac_keyboard, a_letter)
 		EXPECT_EQ((codepoint_t)'v', t_key.unmapped);
 
 		// with Command as well
-		t_key = KeyOf(kKeyOfV, @"v", @"v", NSCommandKeyMask);
+		t_key = KeyOf(kKeyOfV, @"v", @"v", NSEventModifierFlagCommand);
 		EXPECT_EQ((codepoint_t)'v', t_key.mapped);
 		EXPECT_EQ((codepoint_t)'v', t_key.unmapped);
 
 		// Control makes it a character that means nothing here
-		t_key = KeyOf(kKeyOfV, @"\x16", @"v", NSControlKeyMask);
+		t_key = KeyOf(kKeyOfV, @"\x16", @"v", NSEventModifierFlagControl);
 		EXPECT_EQ((codepoint_t)'v', t_key.mapped);
 		EXPECT_EQ((codepoint_t)'v', t_key.unmapped);
 	}
@@ -161,17 +161,17 @@ TEST(mac_keyboard, a_key_of_the_keypad)
 {
 	@autoreleasepool
 	{
-		Key t_key = KeyOf(kKeyOfKeypad7, @"7", @"7", NSNumericPadKeyMask);
+		Key t_key = KeyOf(kKeyOfKeypad7, @"7", @"7", NSEventModifierFlagNumericPad);
 		OXTPlatformKeyCode t_code = t_key.code;
 		EXPECT_EQ((codepoint_t)'7', t_key.mapped);
 		EXPECT_EQ((codepoint_t)'7', t_key.unmapped);
 
-		t_key = KeyOf(kKeyOfKeypad7, @"\u00b47", @"7", NSNumericPadKeyMask);
+		t_key = KeyOf(kKeyOfKeypad7, @"\u00b47", @"7", NSEventModifierFlagNumericPad);
 		EXPECT_EQ(t_code, t_key.code);
 		EXPECT_EQ((codepoint_t)'7', t_key.mapped);
 		EXPECT_EQ((codepoint_t)'7', t_key.unmapped);
 
-		t_key = KeyOf(kKeyOfKeypad7, @"", @"", NSNumericPadKeyMask);
+		t_key = KeyOf(kKeyOfKeypad7, @"", @"", NSEventModifierFlagNumericPad);
 		EXPECT_EQ(t_code, t_key.code);
 		EXPECT_EQ(kNoCharacter, t_key.mapped);
 		EXPECT_EQ(kNoCharacter, t_key.unmapped);
@@ -185,7 +185,7 @@ TEST(mac_keyboard, a_key_without_a_character)
 {
 	@autoreleasepool
 	{
-		Key t_key = KeyOf(kKeyOfF1, @"\uf704", @"\uf704", NSFunctionKeyMask);
+		Key t_key = KeyOf(kKeyOfF1, @"\uf704", @"\uf704", NSEventModifierFlagFunction);
 		EXPECT_EQ((OXTPlatformKeyCode)kOXTPlatformKeyCodeF1, t_key.code);
 		EXPECT_EQ(kNoCharacter, t_key.mapped);
 		EXPECT_EQ(kNoCharacter, t_key.unmapped);
@@ -215,7 +215,7 @@ TEST(mac_keyboard, a_key_that_the_engine_does_not_know)
 		{
 			SCOPED_TRACE(t_number);
 
-			Key t_key = KeyOf(t_number, @"\uf735", @"\uf735", NSFunctionKeyMask);
+			Key t_key = KeyOf(t_number, @"\uf735", @"\uf735", NSEventModifierFlagFunction);
 			EXPECT_EQ((OXTPlatformKeyCode)kOXTPlatformKeyCodeUndefined, t_key.code);
 			EXPECT_EQ(kNoCharacter, t_key.mapped);
 			EXPECT_EQ(kNoCharacter, t_key.unmapped);

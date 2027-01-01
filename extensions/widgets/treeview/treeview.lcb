@@ -1330,7 +1330,8 @@ public handler OnClick() returns nothing
 		put tData["path"] into tPath
 		combine tPath with "]["
 		put "Really delete array element at path [" & the result & "]?" into tPrompt
-		execute script "answer \q" & tPrompt & "\q with \qOK\q and \qCancel\q; return it"
+		// (a key can have quotes in it)
+		execute script "answer param(1) with \qOK\q and \qCancel\q; return it" with [tPrompt]
 		if the result is "OK" then
 			removePath(tData["path"])
 		end if
@@ -2119,8 +2120,8 @@ private handler addKey(in pListElt as Integer, in pPath as List, in pLevel as In
 			put "The array element at path [" & the result & "] is not empty. " & \
 					"Would you like to replace it with an empty array or " & \
 					"move it to the first element?" into tPrompt
-			execute script "answer \q" & tPrompt & \
-					"\q with \qCancel\q or \qReplace\q or \qMove\q; return it"
+			execute script "answer param(1) with \qCancel\q or \qReplace\q or \qMove\q; return it" \
+					with [tPrompt]
 			if the result is "Replace" then
 				put "" into tElement
 			else if the result is "Cancel" then

@@ -343,6 +343,8 @@ struct __OXTGPath
 	bool		is_valid;
 	bool		is_mutable;
 	uint32_t	references;
+	// How many points and verbs the path has memory for, once it is a large one
+	size_t		room;
 };
 
 struct __OXTGContext
@@ -399,6 +401,15 @@ inline OXTGIntRectangle OXTGRectangleIntegerBounds(const OXTGRectangle &p_rect)
 	return t_bounds;
 }
 
+// The pixels that are nearest to a rectangle. (As SkRect's round, which leaves it to the
+// compiler what a number becomes that no integer has room for. A script can put a picture
+// that far away.)
+inline SkIRect OXTGSkRectRound(const SkRect& p_rect)
+{
+	return SkIRect::MakeLTRB(OXTRealToInteger<int32_t>(floorf(p_rect . fLeft + 0.5f)), OXTRealToInteger<int32_t>(floorf(p_rect . fTop + 0.5f)),
+			OXTRealToInteger<int32_t>(floorf(p_rect . fRight + 0.5f)), OXTRealToInteger<int32_t>(floorf(p_rect . fBottom + 0.5f)));
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 enum OXTGPixelOwnershipType
@@ -409,6 +420,29 @@ enum OXTGPixelOwnershipType
 };
 
 bool OXTGRasterToSkBitmap(const OXTGRaster& raster, OXTGPixelOwnershipType p_ownership, SkBitmap& bitmap);
+
+// For a step of Skia's that fails when there is no memory for the pixels of a bitmap, which it does
+// not say: what wants the bitmap is told why it can't have it.
+inline bool OXTGMadeWithMemory(bool p_is_made)
+{
+	if (!p_is_made)
+		OXTErrorThrowOutOfMemory();
+	return p_is_made;
+}
+
+// The pixels of a mask, for SkMask::FreeImage to release, or null. (SkMask::AllocImage ends the
+// program when there is no memory for them.)
+uint8_t *OXTGMaskAllocImage(size_t p_size);
+
+// For a step of Skia's that ends the program when there is no memory for it: this asks for the
+// memory first and gives it back again, if it is much. What wants it is told when there is none.
+bool OXTGHasMemoryFor(size_t p_size);
+
+// What a path needs for each of its points, in itself and as the edges that it is filled by
+constexpr size_t kOXTGPathBytesPerPoint = sizeof(SkPoint) + sizeof(uint8_t);
+constexpr size_t kOXTGPathEdgeBytesPerPoint = 80;
+// (Less than this many points is not much either way)
+constexpr size_t kOXTGPathSmallSize = 512;
 SkBlendMode OXTGBlendModeToSkBlendMode(OXTGBlendMode);
 void OXTGAffineTransformToSkMatrix(const OXTGAffineTransform& transform, SkMatrix& r_matrix);
 void OXTGAffineTransformFromSkMatrix(const SkMatrix &matrix, OXTGAffineTransform &r_transform);

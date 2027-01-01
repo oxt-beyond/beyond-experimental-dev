@@ -402,12 +402,12 @@ bool OXTGBlurBox(const SkMask& p_src, SkScalar p_x_radius, SkScalar p_y_radius, 
 	sp = p_src . fImage;
 	
 	uint8_t *dp;
-	dp = SkMask::AllocImage(t_dst_size);
+	dp = OXTGMaskAllocImage(t_dst_size);
 	if (dp == nil)
 		return false;
 	
 	uint8_t *tp;
-	tp = SkMask::AllocImage(t_dst_size);
+	tp = OXTGMaskAllocImage(t_dst_size);
 	if (tp == nil)
 	{
 		SkMask::FreeImage(dp);

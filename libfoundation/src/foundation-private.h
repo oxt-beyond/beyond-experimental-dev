@@ -195,6 +195,9 @@ enum
     // this nor kOXTStringFlagCanBeNative is set, nobody has looked. The same is
     // true of the other flags here: one that is set says that something is known.)
     kOXTStringFlagCantBeNative = 1 << 10,
+    // OXT-Beyond: If set, the string's number is rounded where an integer is made
+    // of it (OXTStringSetIsRounded)
+    kOXTStringFlagIsRounded = 1 << 11,
     
     // All flags that are about the characters: a string that takes over those of
     // another one takes these with them.
@@ -205,7 +208,8 @@ enum
                             kOXTStringFlagHasNumber |
                             kOXTStringFlagCanBeNative |
                             kOXTStringFlagCantBeNative |
-                            kOXTStringFlagIsNotNumber
+                            kOXTStringFlagIsNotNumber |
+                            kOXTStringFlagIsRounded
 };
 
 enum
@@ -576,6 +580,16 @@ inline bool __OXTMemoryGrow(T*& x_block, uindex_t p_needed, uindex_t p_added, bo
 	return true;
 }
 
+// Makes the block for p_char_count characters and the NUL behind them, filled with zeros. A text
+// has one character less than an uindex_t can say, so that there is a number for both together.
+template<typename CharType>
+inline bool __OXTStringNewChars(uindex_t p_char_count, CharType*& r_chars)
+{
+	if (p_char_count == UINDEX_MAX)
+		return OXTErrorThrowOutOfMemory();
+	return OXTMemoryNewArray(p_char_count + 1, r_chars);
+}
+
 // Returns true when an immutable copy that takes a block over leaves it the
 // room it has: that of a long text (16,384 characters or more) which is being
 // added to. A script that looks at the text between two additions (if tList is
@@ -584,6 +598,11 @@ inline bool __OXTMemoryGrow(T*& x_block, uindex_t p_needed, uindex_t p_added, bo
 // the next addition had to copy it to have room again. All other copies are
 // cut to size.
 bool __OXTMemoryKeepsRoom(uindex_t p_count, uindex_t p_capacity);
+
+// The first and the last of libfoundation's parts: what it keeps for when there is no
+// memory left
+bool __OXTMemoryInitialize(void);
+void __OXTMemoryFinalize(void);
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -693,7 +712,7 @@ inline bool __OXTMutableValues::Add(__OXTValue*& x_value)
 	// (When something else holds it too, there is a copy for that. Nothing in a script makes
 	// such an array or list.)
 	if (t_waits && t_value -> references == 1)
-		return m_waiting . Add(t_value);
+		return m_waiting . Add(t_value) || OXTErrorThrowOutOfMemory();
 
 	return __OXTValueImmutableCopy(t_value, true, x_value);
 }
@@ -878,8 +897,8 @@ bool OXTNativeCharsFormatV(char_t*& r_string, uindex_t& r_size, const char *form
 bool OXTUnicodeCharsMapToNative(const unichar_t *uchars, uindex_t uchar_count, char_t *nchars, uindex_t& r_nchar_count, char_t invalid);
 void OXTUnicodeCharsMapFromNative(const char_t *chars, uindex_t char_count, unichar_t *uchars);
 
-uindex_t OXTUnicodeCharsMapToUTF8(const unichar_t *wchars, uindex_t wchar_count, byte_t *utf8bytes, uindex_t utf8byte_count);
-uindex_t OXTUnicodeCharsMapFromUTF8(const byte_t *utf8bytes, uindex_t utf8byte_count, unichar_t *wchars, uindex_t wchar_count);
+size_t OXTUnicodeCharsMapToUTF8(const unichar_t *wchars, size_t wchar_count, byte_t *utf8bytes, size_t utf8byte_count);
+size_t OXTUnicodeCharsMapFromUTF8(const byte_t *utf8bytes, size_t utf8byte_count, unichar_t *wchars, size_t wchar_count);
 
 bool OXTUnicodeCharMapToNative(unichar_t uchar, char_t& r_nchar);
 char_t OXTUnicodeCharMapToNativeLossy(unichar_t nchar);

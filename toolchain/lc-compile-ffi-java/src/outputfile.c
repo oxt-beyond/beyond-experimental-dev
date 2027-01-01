@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
+
 #include <stdlib.h>
 #include <stdio.h>
 
@@ -53,15 +57,17 @@ void GetOutputLCBModuleName(const char* *r_module_name)
     *r_module_name = s_output_lcb_module_name;
 }
 
-FILE *OpenOutputFile(void)
+FILE *OpenOutputFile(const char **r_filename)
 {
+    *r_filename = s_output_file;
     if (s_output_file == NULL)
         return NULL;
     return fopen(s_output_file, "w");
 }
 
-FILE *OpenLCBOutputFile(void)
+FILE *OpenLCBOutputFile(const char **r_filename)
 {
+    *r_filename = s_output_lcb_file;
     if (s_output_lcb_file == NULL)
         return NULL;
     return fopen(s_output_lcb_file, "w");

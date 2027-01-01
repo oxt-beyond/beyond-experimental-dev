@@ -181,6 +181,8 @@ private:
 	bool EnsureBitmapFrames();
 	// IM-2014-11-25: [[ ImageRep ]] Try to obtain premultiplied image frames if not available.
 	bool EnsureImageFrames();
+
+	bool IsLikeImageFrames(const OXTBitmapFrame *p_frames, uindex_t p_frame_count) const;
 	
 	bool m_have_header;
 	bool m_have_frame_durations;
@@ -283,7 +285,8 @@ private:
 class OXTResidentImageRep : public OXTEncodedImageRep
 {
 public:
-	OXTResidentImageRep(const void *p_data, uindex_t p_size);
+	// (The data becomes its own)
+	OXTResidentImageRep(void *p_data, uindex_t p_size);
 	~OXTResidentImageRep();
 
 	OXTImageRepType GetType() { return kOXTImageRepResident; }
@@ -309,7 +312,8 @@ protected:
 class OXTVectorImageRep : public OXTLoadableImageRep
 {
 public:
-	OXTVectorImageRep(const void *p_data, uindex_t p_size);
+	// (The data becomes its own)
+	OXTVectorImageRep(void *p_data, uindex_t p_size);
 	~OXTVectorImageRep();
 
 	OXTImageRepType GetType() { return kOXTImageRepVector; }
@@ -339,6 +343,7 @@ protected:
 class OXTCompressedImageRep : public OXTLoadableImageRep
 {
 public:
+	// (The bitmap becomes its own)
 	OXTCompressedImageRep(OXTImageCompressedBitmap *p_bitmap);
 	~OXTCompressedImageRep();
 

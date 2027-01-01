@@ -56,6 +56,8 @@ public:
 
 	void Add(int p_descriptor)
 	{
+		// (Clear made room for it)
+		OXTAssert(m_sets.Ptr() != nil);
 		FD_SET(p_descriptor % FD_SETSIZE, &m_sets[p_descriptor / FD_SETSIZE]);
 	}
 
@@ -79,7 +81,7 @@ bool IsClosed(int p_descriptor)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-OXTSocketWatcher::OXTSocketWatcher(void (*p_tell)(void))
+OXTSocketWatcher::OXTSocketWatcher(bool (*p_tell)(void))
 	: m_tell(p_tell), m_running(false), m_sockets_changed(false), m_holding(false), m_woken(false), m_stopping(false)
 {
 	pthread_mutex_init(&m_lock, nullptr);
@@ -258,7 +260,12 @@ void OXTSocketWatcher::Run(void)
 			else if (t_events != 0)
 			{
 				t_socket.events = t_events;
-				/* UNCHECKED */ t_found.Push(t_socket);
+				// (without memory for it, it is found again)
+				if (!t_found.Push(t_socket))
+				{
+					t_failed = true;
+					break;
+				}
 			}
 		}
 		// (whatever else it is, it need not take a processor)
@@ -278,8 +285,13 @@ void OXTSocketWatcher::Run(void)
 			t_found.Take(m_found.PtrRef(), m_found.SizeRef());
 			m_holding = true;
 			pthread_mutex_unlock(&m_lock);
-			m_tell();
+			bool t_told = m_tell();
+			if (!t_told)
+				usleep(10000);
 			pthread_mutex_lock(&m_lock);
+			// (nobody is going to deal with it: it is found again)
+			if (!t_told)
+				m_holding = false;
 		}
 	}
 	pthread_mutex_unlock(&m_lock);

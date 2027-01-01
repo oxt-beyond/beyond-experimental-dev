@@ -47,20 +47,22 @@ Exec_stat OXTObject::domess(OXTStringRef sptr, OXTParameter* p_args, bool p_igno
 	OXTObjectKeeper t_keeper(this, OXTObjectKeeper::kIsFreed);
 
 	OXTAutoStringRef t_temp_script;
-	/* UNCHECKED */ OXTStringFormat(&t_temp_script, "on message\n%@\nend message\n", sptr);
+	if (!OXTStringFormat(&t_temp_script, "on message\n%@\nend message\n", sptr))
+		return ES_ERROR;
 	
 	OXTHandlerlist *handlist = new (nothrow) OXTHandlerlist;
+	OXTMust(handlist != nullptr);
 	// SMR 1947, suppress parsing errors, unless the caller wants them; then
 	// they are collected on their own and the parse error list is restored.
 	Parse_stat t_parse_stat;
 	if (r_parse_errors != nil)
 	{
 		OXTAutoStringRef t_old_parse_errors;
-		/* UNCHECKED */ OXTperror->copyasstringref(&t_old_parse_errors);
+		OXTMust(OXTperror->copyasstringref(&t_old_parse_errors));
 		OXTperror->clear();
 		t_parse_stat = handlist->parse(this, *t_temp_script);
 		if (t_parse_stat != PS_NORMAL)
-			/* UNCHECKED */ OXTperror->copyasstringref(*r_parse_errors);
+			OXTMust(OXTperror->copyasstringref(*r_parse_errors));
 		OXTperror->copystringref(*t_old_parse_errors, False);
 	}
 	else
@@ -97,9 +99,14 @@ Exec_stat OXTObject::domess(OXTStringRef sptr, OXTParameter* p_args, bool p_igno
 void OXTObject::eval(OXTExecContext &ctxt, OXTStringRef p_script, OXTValueRef &r_value)
 {
 	OXTAutoStringRef t_temp_script;
-	/* UNCHECKED */ OXTStringFormat(&t_temp_script, "on eval\nreturn %@\nend eval\n", p_script);
+	if (!OXTStringFormat(&t_temp_script, "on eval\nreturn %@\nend eval\n", p_script))
+	{
+		ctxt . Throw();
+		return;
+	}
 	
 	OXTHandlerlist *handlist = new (nothrow) OXTHandlerlist;
+	OXTMust(handlist != nullptr);
 	if (handlist->parse(this, *t_temp_script) != PS_NORMAL)
 	{
 		r_value = OXTSTR("Error parsing expression\n");

@@ -35,6 +35,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "deploy.h"
 
+#include <stddef.h>
+
 constexpr uint32_t kAddressToPEAddress = 60;
 constexpr uint32_t kPEAddressSize = 4;
 constexpr uint32_t kMagicOffset = 0x18;
@@ -50,7 +52,7 @@ constexpr uint16_t kHeaderMagic64 = 0x20b;
 //
 
 #ifndef FIELD_OFFSET
-#define FIELD_OFFSET(type, field)    ((LONG)(intptr_t)&(((type *)0)->field))
+#define FIELD_OFFSET(type, field)    ((LONG)offsetof(type, field))
 #endif
 
 // Defining common types for 32 and 64 bit
@@ -922,14 +924,9 @@ static bool OXTWindowsResourcesAddIcon(OXTWindowsResources& self, OXTStringRef p
 		swap_ICONDIR(t_dir);
 
 	// Now read in the entries - care here to ensure correct structure size
-	ICONDIRENTRY *t_entries;
-	t_entries = NULL;
-	if (t_success)
-	{
-		t_entries = new (nothrow) ICONDIRENTRY[t_dir . idCount];
-		if (t_entries == NULL)
-			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
-	}
+	OXTAutoArray<ICONDIRENTRY> t_entries;
+	if (t_success && !t_entries . New(t_dir . idCount))
+		t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
 
 	if (t_success)
 		for(uint32_t i = 0; i < t_dir . idCount && t_success; i++)
@@ -968,19 +965,14 @@ static bool OXTWindowsResourcesAddIcon(OXTWindowsResources& self, OXTStringRef p
 
 	// We have our grpicon resource leaf, so now we construct the grpicon data
 	// and set.
-	uint8_t *t_grpicon_data;
-	t_grpicon_data = NULL;
-	if (t_success)
-	{
-		t_grpicon_data = (uint8_t *)malloc(sizeof_GRPICONDIR + sizeof_GRPICONDIRENTRY * t_dir . idCount);
-		if (t_grpicon_data == NULL)
-			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
-	}
+	OXTAutoMallocPointer<uint8_t> t_grpicon_data;
+	if (t_success && !OXTMemoryAllocate(sizeof_GRPICONDIR + sizeof_GRPICONDIRENTRY * t_dir . idCount, &t_grpicon_data))
+		t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
 
 	if (t_success)
 	{
 		uint8_t *t_ptr;
-		t_ptr = t_grpicon_data;
+		t_ptr = *t_grpicon_data;
 
 		GRPICONDIR t_grp_dir;
 		t_grp_dir . idReserved = 0;
@@ -1008,8 +1000,7 @@ static bool OXTWindowsResourcesAddIcon(OXTWindowsResources& self, OXTStringRef p
 		}
 
 		// Note: Set takes ownership of the given buffer
-		OXTWindowsResourcesSet(*t_grpicon, t_grpicon_data, sizeof_GRPICONDIR + sizeof_GRPICONDIRENTRY * t_dir . idCount);
-		t_grpicon_data = NULL;
+		OXTWindowsResourcesSet(*t_grpicon, t_grpicon_data . Release(), sizeof_GRPICONDIR + sizeof_GRPICONDIRENTRY * t_dir . idCount);
 	}
 
 	// Now we've constructed the grpicon resource, we must add the icons
@@ -1017,12 +1008,11 @@ static bool OXTWindowsResourcesAddIcon(OXTWindowsResources& self, OXTStringRef p
 		for(uint32_t i = 0; i < t_dir . idCount && t_success; i++)
 		{
 			// First allocate memory and load the image data
-			uint8_t *t_image;
-			t_image = (uint8_t *)malloc(t_entries[i] . dwBytesInRes);
-			if (t_image == NULL && t_entries[i] . dwBytesInRes != 0)
+			OXTAutoMallocPointer<void> t_image;
+			if (!OXTMemoryAllocate(t_entries[i] . dwBytesInRes, &t_image))
 				t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
 			if (t_success)
-				t_success = OXTDeployFileReadAt(t_icon, t_image, t_entries[i] . dwBytesInRes, t_entries[i] . dwImageOffset);
+				t_success = OXTDeployFileReadAt(t_icon, *t_image, t_entries[i] . dwBytesInRes, t_entries[i] . dwImageOffset);
 
 			// Now try to create a new resource
 			OXTWindowsResources *t_icon_res;
@@ -1031,16 +1021,8 @@ static bool OXTWindowsResourcesAddIcon(OXTWindowsResources& self, OXTStringRef p
 					OXTWindowsResourcesFind(*t_icon_res, p_culture_id, t_icon_res);
 
 			if (t_success)
-			{
-				OXTWindowsResourcesSet(*t_icon_res, t_image, t_entries[i] . dwBytesInRes);
-				t_image = NULL;
-			}
-
-			free(t_image);
+				OXTWindowsResourcesSet(*t_icon_res, t_image . Release(), t_entries[i] . dwBytesInRes);
 		}
-
-	free(t_grpicon_data);
-	delete[] t_entries;
 
 	OXTDeployFileClose(t_icon);
 
@@ -1061,62 +1043,29 @@ struct OXTWindowsVersionInfo
 
 static bool OXTWindowsVersionInfoAdd(OXTWindowsVersionInfo *p_parent, const char *p_key, bool p_is_text, const void *p_value, uint32_t p_value_length, OXTWindowsVersionInfo*& r_child)
 {
-	bool t_success;
-	t_success = true;
+	OXTAutoPointer<OXTWindowsVersionInfo> t_child;
+	OXTAutoMallocPointer<void> t_value;
+	OXTAutoMallocPointer<char> t_key;
+	t_child = new (nothrow) OXTWindowsVersionInfo;
+	if (!t_child ||
+		(p_value != NULL && !OXTMemoryAllocateCopy(p_value, p_value_length, &t_value)) ||
+		!OXTCStringClone(p_key, &t_key))
+		return OXTDeployThrow(kOXTDeployErrorNoMemory);
 
-	OXTWindowsVersionInfo *t_child;
-	t_child = NULL;
-	if (t_success)
+	t_child -> is_text = p_is_text;
+	t_child -> key = t_key . Release();
+	t_child -> value = t_value . Release();
+	t_child -> value_length = p_value_length;
+	t_child -> next = NULL;
+	t_child -> children = NULL;
+	if (p_parent != NULL)
 	{
-		t_child = new (nothrow) OXTWindowsVersionInfo;
-		if (t_child == NULL)
-			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
+		t_child -> next = p_parent -> children;
+		p_parent -> children = *t_child;
 	}
 
-	void *t_value;
-	t_value = NULL;
-	if (t_success && p_value != NULL)
-	{
-		t_value = malloc(p_value_length);
-		if (t_value != NULL)
-			memcpy(t_value, p_value, p_value_length);
-		else
-			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
-	}
-
-	char *t_key;
-	t_key = NULL;
-	if (t_success)
-	{
-		t_key = strdup(p_key);
-		if (t_key == NULL)
-			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
-	}
-
-	if (t_success)
-	{
-		t_child -> is_text = p_is_text;
-		t_child -> key = t_key;
-		t_child -> value = t_value;
-		t_child -> value_length = p_value_length;
-		t_child -> next = NULL;
-		t_child -> children = NULL;
-		if (p_parent != NULL)
-		{
-			t_child -> next = p_parent -> children;
-			p_parent -> children = t_child;
-		}
-
-		r_child = t_child;
-	}
-	else
-	{
-		free(t_key);
-		free(t_value);
-		delete t_child;
-	}
-
-	return t_success;
+	r_child = t_child . Release();
+	return true;
 }
 
 static void OXTWindowsVersionInfoMeasure(OXTWindowsVersionInfo *self, uint32_t& x_size)
@@ -1204,6 +1153,9 @@ static void OXTWindowsVersionInfoBuild(OXTWindowsVersionInfo *self, void *p_buff
 
 static void OXTWindowsVersionInfoDestroy(OXTWindowsVersionInfo *self)
 {
+	if (self == NULL)
+		return;
+
 	free(self -> key);
 	free(self -> value);
 	while(self -> children != NULL)
@@ -1216,14 +1168,26 @@ static void OXTWindowsVersionInfoDestroy(OXTWindowsVersionInfo *self)
 	delete self;
 }
 
-static uint64_t OXTWindowsVersionInfoParseVersion(OXTStringRef p_string)
+// The version at p_key of the version info: 0 where there is none, or what is there is not one.
+// False is only for want of memory.
+static bool OXTWindowsVersionInfoFetchVersion(OXTExecContext& ctxt, OXTArrayRef p_info, OXTNameRef p_key, uint64_t& r_version)
 {
+	r_version = 0;
+
+	OXTValueRef t_value;
+	if (!OXTArrayFetchValue(p_info, false, p_key, t_value))
+		return true;
+
+	OXTAutoStringRef t_string;
+	OXTAutoStringRefAsUTF8String t_string_utf8;
+	if (!ctxt . ConvertToString(t_value, &t_string) ||
+		!t_string_utf8 . Lock(*t_string))
+		return false;
+
 	uint32_t a, b, c, d;
-    OXTAutoStringRefAsUTF8String t_string_utf8;
-    /* UNCHECKED */ t_string_utf8 . Lock(p_string);
-	if (sscanf(*t_string_utf8, "%u.%u.%u.%u", &a, &b, &c, &d) != 4)
-		return 0;
-	return 0ULL | ((uint64_t)a << 48) | ((uint64_t)b << 32) | (c << 16) | d;
+	if (sscanf(*t_string_utf8, "%u.%u.%u.%u", &a, &b, &c, &d) == 4)
+		r_version = 0ULL | ((uint64_t)a << 48) | ((uint64_t)b << 32) | (c << 16) | d;
+	return true;
 }
 
 static bool add_version_info_entry(void *p_context, OXTArrayRef p_array, OXTNameRef p_key, OXTValueRef p_value)
@@ -1267,25 +1231,11 @@ static bool OXTWindowsResourcesAddVersionInfo(OXTWindowsResources& self, OXTArra
 	uint64_t t_file_version, t_product_version;
 	t_file_version = t_product_version = 0;
 	if (t_success)
-	{
-        OXTValueRef t_value;
-            
-        if (OXTArrayFetchValue(p_info, false, OXTNAME("FileVersion"), t_value))
-		{
-			OXTAutoStringRef t_string;
-			/* UNCHECKED */ ctxt . ConvertToString(t_value, &t_string);
-            t_file_version = OXTWindowsVersionInfoParseVersion(*t_string); 
-		}
-		if (OXTArrayFetchValue(p_info, false, OXTNAME("ProductVersion"), t_value))
-		{
-			OXTAutoStringRef t_string;
-			/* UNCHECKED */ ctxt . ConvertToString(t_value, &t_string);
-            t_product_version = OXTWindowsVersionInfoParseVersion(*t_string);
-		}
-	}
+		t_success =
+			OXTWindowsVersionInfoFetchVersion(ctxt, p_info, OXTNAME("FileVersion"), t_file_version) &&
+			OXTWindowsVersionInfoFetchVersion(ctxt, p_info, OXTNAME("ProductVersion"), t_product_version);
 	
-	OXTWindowsVersionInfo *t_version_info;
-	t_version_info = NULL;
+	OXTAutoCustomPointer<OXTWindowsVersionInfo, OXTWindowsVersionInfoDestroy> t_version_info;
 	if (t_success)
 	{
 		VS_FIXEDFILEINFO t_fixed_info;
@@ -1303,7 +1253,7 @@ static bool OXTWindowsResourcesAddVersionInfo(OXTWindowsResources& self, OXTArra
 		t_fixed_info . dwProductVersionMS = (uint32_t)(t_product_version >> 32);
 		t_fixed_info . dwProductVersionLS = (uint32_t)(t_product_version & 0xffffffff);
 		OXTDeployByteSwapRecord(false, "lllllllllllll", &t_fixed_info, sizeof(VS_FIXEDFILEINFO));
-		t_success = OXTWindowsVersionInfoAdd(NULL, "VS_VERSION_INFO", false, &t_fixed_info, sizeof(VS_FIXEDFILEINFO), t_version_info);
+		t_success = OXTWindowsVersionInfoAdd(NULL, "VS_VERSION_INFO", false, &t_fixed_info, sizeof(VS_FIXEDFILEINFO), &t_version_info);
 	}
 
 	OXTWindowsVersionInfo *t_var_file_info;
@@ -1313,13 +1263,13 @@ static bool OXTWindowsResourcesAddVersionInfo(OXTWindowsResources& self, OXTArra
 		t_var_info = (1200 << 16) | 0x0409;
 		OXTDeployByteSwap32(false, t_var_info);
 		t_success =
-			OXTWindowsVersionInfoAdd(t_version_info, "VarFileInfo", true, NULL, 0, t_var_file_info) && 
+			OXTWindowsVersionInfoAdd(*t_version_info, "VarFileInfo", true, NULL, 0, t_var_file_info) && 
 			OXTWindowsVersionInfoAdd(t_var_file_info, "Translation", false, &t_var_info, sizeof(DWORD), t_var_file_info);
 	}
 
 	OXTWindowsVersionInfo *t_string_file_info;
 	if (t_success)
-		t_success = OXTWindowsVersionInfoAdd(t_version_info, "StringFileInfo", true, NULL, 0, t_string_file_info);
+		t_success = OXTWindowsVersionInfoAdd(*t_version_info, "StringFileInfo", true, NULL, 0, t_string_file_info);
 
 	OXTWindowsVersionInfo *t_string_table;
 	if (t_success)
@@ -1328,20 +1278,18 @@ static bool OXTWindowsResourcesAddVersionInfo(OXTWindowsResources& self, OXTArra
 	if (t_success)
 		t_success = OXTArrayApply(p_info, add_version_info_entry, t_string_table);
 
-	void *t_data;
+	OXTAutoMallocPointer<void> t_data;
 	uint32_t t_data_size;
-	t_data = NULL;
+	t_data_size = 0;
 	if (t_success)
 	{
-		t_data_size = 0;
-		OXTWindowsVersionInfoMeasure(t_version_info, t_data_size);
-		t_data = malloc(t_data_size);
-		if (t_data != NULL)
+		OXTWindowsVersionInfoMeasure(*t_version_info, t_data_size);
+		if (OXTMemoryAllocate(t_data_size, &t_data))
 		{
 			uint32_t t_offset;
 			t_offset = 0;
-			memset(t_data, 0, t_data_size);
-			OXTWindowsVersionInfoBuild(t_version_info, t_data, t_offset);
+			memset(*t_data, 0, t_data_size);
+			OXTWindowsVersionInfoBuild(*t_version_info, *t_data, t_offset);
 		}
 		else
 			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
@@ -1356,11 +1304,7 @@ static bool OXTWindowsResourcesAddVersionInfo(OXTWindowsResources& self, OXTArra
 			OXTWindowsResourcesFind(*t_resource, 0x0409, t_resource);
 
 	if (t_success)
-		OXTWindowsResourcesSet(*t_resource, t_data, t_data_size);
-	else
-		free(t_data);
-
-	OXTWindowsVersionInfoDestroy(t_version_info);
+		OXTWindowsResourcesSet(*t_resource, t_data . Release(), t_data_size);
 
 	return t_success;
 }
@@ -1384,18 +1328,13 @@ static bool OXTWindowsResourcesAddManifest(OXTWindowsResources& self, OXTStringR
 		t_success = OXTDeployFileMeasure(t_manifest, t_size);
 
 	// Allocate the memory for the manifest
-	void *t_data;
-	t_data = NULL;
-	if (t_success)
-	{
-		t_data = malloc(t_size);
-		if (t_data == NULL)
-			t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
-	}
+	OXTAutoMallocPointer<void> t_data;
+	if (t_success && !OXTMemoryAllocate(t_size, &t_data))
+		t_success = OXTDeployThrow(kOXTDeployErrorNoMemory);
 
 	// Read it in
 	if (t_success)
-		t_success = OXTDeployFileRead(t_manifest, t_data, t_size);
+		t_success = OXTDeployFileRead(t_manifest, *t_data, t_size);
 
 	// Find the relevant resource leaf
 	OXTWindowsResources *t_leaf;
@@ -1406,9 +1345,7 @@ static bool OXTWindowsResourcesAddManifest(OXTWindowsResources& self, OXTStringR
 
 	// Add the resource
 	if (t_success)
-		OXTWindowsResourcesSet(*t_leaf, t_data, t_size);
-	else
-		free(t_data);
+		OXTWindowsResourcesSet(*t_leaf, t_data . Release(), t_size);
 
 	OXTDeployFileClose(t_manifest);
 
@@ -1446,7 +1383,6 @@ static bool OXTWindowsReadResourceEntryData(OXTDeployFileRef p_file, uint32_t p_
 	if (!OXTDeployFileReadAt(p_file, &t_data, sizeof(IMAGE_RESOURCE_DATA_ENTRY), p_start + p_at))
 		return false;
 
-	p_at += sizeof(IMAGE_RESOURCE_DATA_ENTRY);
 	swap_IMAGE_RESOURCE_DATA_ENTRY(t_data);
 
 	r_entry . data . in_file = true;
@@ -1457,7 +1393,13 @@ static bool OXTWindowsReadResourceEntryData(OXTDeployFileRef p_file, uint32_t p_
 	return true;
 }
 
-static bool OXTWindowsReadResourceDir(OXTDeployFileRef p_file, uint32_t p_address, uint32_t p_start, uint32_t p_size, uint32_t p_at, OXTWindowsResources& r_resources)
+// How many directories can be one in the other. (There are three in what Windows itself reads:
+// the kind of a resource, its name, and its language)
+enum { kOXTWindowsResourceMaxDepth = 32 };
+
+// (x_entries_left is how many entries there can be still: each has its own place in the file. One
+// that leads back to a directory that it is in would be read without an end)
+static bool OXTWindowsReadResourceDir(OXTDeployFileRef p_file, uint32_t p_address, uint32_t p_start, uint32_t p_size, uint32_t p_at, uint32_t p_depth, uint32_t& x_entries_left, OXTWindowsResources& r_resources)
 {
 	IMAGE_RESOURCE_DIRECTORY t_dir;
 	if (!OXTDeployFileReadAt(p_file, &t_dir, sizeof(IMAGE_RESOURCE_DIRECTORY), p_start + p_at))
@@ -1466,9 +1408,15 @@ static bool OXTWindowsReadResourceDir(OXTDeployFileRef p_file, uint32_t p_addres
 	p_at += sizeof(IMAGE_RESOURCE_DIRECTORY);
 	swap_IMAGE_RESOURCE_DIRECTORY(t_dir);
 
+	uint32_t t_count;
+	t_count = t_dir . NumberOfIdEntries + t_dir . NumberOfNamedEntries;
+	if (p_depth == kOXTWindowsResourceMaxDepth || t_count > x_entries_left)
+		return OXTDeployThrow(kOXTDeployErrorWindowsNoResourceSection);
+	x_entries_left -= t_count;
+
 	// Make sure we have enough room in the table.
 	r_resources . is_table = true;
-	r_resources . table . entry_count = t_dir . NumberOfIdEntries + t_dir . NumberOfNamedEntries;
+	r_resources . table . entry_count = t_count;
 	r_resources . table . entries = (OXTWindowsResources *)malloc(sizeof(OXTWindowsResources) * r_resources . table . entry_count);
 	if (r_resources . table . entries == NULL && r_resources . table . entry_count != 0)
 	{
@@ -1510,7 +1458,7 @@ static bool OXTWindowsReadResourceDir(OXTDeployFileRef p_file, uint32_t p_addres
 		if (t_entry . DataIsDirectory)
 		{
 			// If the entry is a directory, we recurse
-			if (!OXTWindowsReadResourceDir(p_file, p_address, p_start, p_size, t_entry . OffsetToDirectory, r_resources . table . entries[i]))
+			if (!OXTWindowsReadResourceDir(p_file, p_address, p_start, p_size, t_entry . OffsetToDirectory, p_depth + 1, x_entries_left, r_resources . table . entries[i]))
 				return false;
 		}
 		else
@@ -1530,7 +1478,13 @@ static bool OXTWindowsReadResourceDir(OXTDeployFileRef p_file, uint32_t p_addres
 static bool OXTWindowsResourcesRead(OXTDeployFileRef p_file, uint32_t p_address, uint32_t p_start, uint32_t p_size, OXTWindowsResources& r_resources)
 {
 	OXTWindowsResourcesInitialize(r_resources);
-	return OXTWindowsReadResourceDir(p_file, p_address, p_start, p_size, 0, r_resources);
+
+	uint32_t t_entries_left;
+	if (!OXTDeployFileMeasure(p_file, t_entries_left))
+		return OXTDeployThrow(kOXTDeployErrorBadFile);
+	t_entries_left /= sizeof(IMAGE_RESOURCE_DIRECTORY_ENTRY);
+
+	return OXTWindowsReadResourceDir(p_file, p_address, p_start, p_size, 0, 0, t_entries_left, r_resources);
 }
 
 static void OXTWindowsResourcesMeasureDir(OXTWindowsResources& self, uint32_t& x_header, uint32_t& x_string, uint32_t& x_desc, uint32_t& x_data)
@@ -1733,7 +1687,7 @@ static bool OXTWindowsResourcesWrite(OXTWindowsResources& self, uint32_t p_addre
 //
 
 template<typename DeployPlatformTrait>
-static bool OXTDeployToWindowsReadHeaders(OXTDeployFileRef p_file, IMAGE_DOS_HEADER& r_dos_header, typename DeployPlatformTrait::IMAGE_NT_HEADERS& r_nt_header, IMAGE_SECTION_HEADER*& r_section_headers)
+static bool OXTDeployToWindowsReadHeaders(OXTDeployFileRef p_file, IMAGE_DOS_HEADER& r_dos_header, typename DeployPlatformTrait::IMAGE_NT_HEADERS& r_nt_header, OXTAutoArray<IMAGE_SECTION_HEADER>& r_section_headers)
 {
 	if (!OXTDeployFileRead(p_file, &r_dos_header, sizeof(IMAGE_DOS_HEADER)))
 		return OXTDeployThrow(kOXTDeployErrorWindowsNoDOSHeader);
@@ -1757,11 +1711,10 @@ static bool OXTDeployToWindowsReadHeaders(OXTDeployFileRef p_file, IMAGE_DOS_HEA
 	if (!OXTDeployFileSeekSet(p_file, r_dos_header . e_lfanew + FIELD_OFFSET(typename DeployPlatformTrait::IMAGE_NT_HEADERS, OptionalHeader) + r_nt_header . FileHeader . SizeOfOptionalHeader))
 		return OXTDeployThrow(kOXTDeployErrorWindowsBadSectionHeaderOffset);
 
-	r_section_headers = new (nothrow) IMAGE_SECTION_HEADER[r_nt_header . FileHeader . NumberOfSections];
-	if (r_section_headers == NULL)
+	if (!r_section_headers . New(r_nt_header . FileHeader . NumberOfSections))
 		return OXTDeployThrow(kOXTDeployErrorNoMemory);
 
-	if (!OXTDeployFileRead(p_file, r_section_headers, sizeof(IMAGE_SECTION_HEADER) * r_nt_header . FileHeader . NumberOfSections))
+	if (!OXTDeployFileRead(p_file, r_section_headers . Ptr(), sizeof(IMAGE_SECTION_HEADER) * r_nt_header . FileHeader . NumberOfSections))
 		return OXTDeployThrow(kOXTDeployErrorWindowsNoSectionHeaders);
 
 	for(uint32_t i = 0; i < r_nt_header . FileHeader . NumberOfSections; i++)
@@ -1799,22 +1752,21 @@ Exec_stat OXTDeployToWindows(const OXTDeployParameters& p_params)
 
     // Are we running deploy just for the purpose of changing the EXE icons?
     bool t_icons_only = false;
-    if (OXTStringIsEmpty(p_params.stackfile) && !OXTStringIsEmpty(p_params.app_icon))
+    if (OXTStringIsEmpty(*p_params.stackfile) && !OXTStringIsEmpty(*p_params.app_icon))
         t_icons_only = true;
     
 	// First thing to do is to open the files.
 	OXTDeployFileRef t_engine, t_output;
 	t_engine = t_output = NULL;
-	if (t_success && !OXTDeployFileOpen(p_params . engine, kOXTOpenFileModeRead, t_engine))
+	if (t_success && !OXTDeployFileOpen(*p_params . engine, kOXTOpenFileModeRead, t_engine))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
-	if (t_success && !OXTDeployFileOpen(p_params . output, kOXTOpenFileModeCreate, t_output))
+	if (t_success && !OXTDeployFileOpen(*p_params . output, kOXTOpenFileModeCreate, t_output))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoOutput);
 
 	// First load the headers we need
 	IMAGE_DOS_HEADER t_dos_header;
 	IMAGE_NT_HEADERS t_nt_header;
-	IMAGE_SECTION_HEADER *t_section_headers;
-	t_section_headers = NULL;
+	OXTAutoArray<IMAGE_SECTION_HEADER> t_section_headers;
 	if (t_success)
 		t_success = OXTDeployToWindowsReadHeaders<DeployPlatformTrait>(t_engine, t_dos_header, t_nt_header, t_section_headers);
 
@@ -1880,7 +1832,7 @@ Exec_stat OXTDeployToWindows(const OXTDeployParameters& p_params)
 		t_success = OXTDeployThrow(kOXTDeployErrorWindowsNoResourceSection);
 	if (t_success && !t_icons_only && t_project_section == nil)
 		t_success = OXTDeployThrow(kOXTDeployErrorWindowsNoProjectSection);
-	if (t_success && !OXTStringIsEmpty(p_params . payload) && t_payload_section == nil)
+	if (t_success && !OXTStringIsEmpty(*p_params . payload) && t_payload_section == nil)
 		t_success = OXTDeployThrow(kOXTDeployErrorWindowsNoPayloadSection);
     
 	// Read in the resources
@@ -1897,30 +1849,34 @@ Exec_stat OXTDeployToWindows(const OXTDeployParameters& p_params)
 	
 	// If we are setting both app and doc icons, clear out the existing
 	// icon resources
-	if (t_success && !OXTStringIsEmpty(p_params . app_icon) && !OXTStringIsEmpty(p_params . doc_icon))
+	if (t_success && !OXTStringIsEmpty(*p_params . app_icon) && !OXTStringIsEmpty(*p_params . doc_icon))
 		OXTWindowsResourcesClearIcons(t_resources);
 
-	if (t_success && !OXTStringIsEmpty(p_params . app_icon))
+	if (t_success && !OXTStringIsEmpty(*p_params . app_icon))
 	{
-		t_success = OXTWindowsResourcesAddIcon(t_resources, p_params . app_icon, 111, 0x0409);
+		t_success = OXTWindowsResourcesAddIcon(t_resources, *p_params . app_icon, 111, 0x0409);
 		if (!t_success)
 			t_success = OXTDeployThrow(kOXTDeployErrorWindowsBadAppIcon);
 	}
-	if (t_success && !OXTStringIsEmpty(p_params . doc_icon))
+	if (t_success && !OXTStringIsEmpty(*p_params . doc_icon))
 	{
-		t_success = OXTWindowsResourcesAddIcon(t_resources, p_params . doc_icon, 112, 0x0409);
+		t_success = OXTWindowsResourcesAddIcon(t_resources, *p_params . doc_icon, 112, 0x0409);
 		if (!t_success)
 			t_success = OXTDeployThrow(kOXTDeployErrorWindowsBadDocIcon);
 	}
 
 	// If there is a version info array, then build a VERSIONINFO resource and
 	// add it.
-	if (t_success && !OXTArrayIsEmpty(p_params . version_info))
-		t_success = OXTWindowsResourcesAddVersionInfo(t_resources, p_params . version_info);
+	if (t_success && !OXTArrayIsEmpty(*p_params . version_info))
+		t_success = OXTWindowsResourcesAddVersionInfo(t_resources, *p_params . version_info);
 
 	// Add the manifest to the resources
-	if (t_success && !OXTStringIsEmpty(p_params . manifest))
-		t_success = OXTWindowsResourcesAddManifest(t_resources, p_params . manifest);
+	if (t_success && !OXTStringIsEmpty(*p_params . manifest))
+	{
+		t_success = OXTWindowsResourcesAddManifest(t_resources, *p_params . manifest);
+		if (!t_success)
+			t_success = OXTDeployThrow(kOXTDeployErrorWindowsBadManifest);
+	}
 
 	// Now we have the various references we need and have prepared the
 	// data to output. We write out the first part of the exe and then the main
@@ -1940,7 +1896,7 @@ Exec_stat OXTDeployToWindows(const OXTDeployParameters& p_params)
 	uint32_t t_payload_size = 0;
     if (t_success && t_payload_section != nil)
 	{
-        if (!OXTStringIsEmpty(p_params . payload))
+        if (!OXTStringIsEmpty(*p_params . payload))
         {
             t_success = OXTDeployWritePayload(p_params, false, t_output, t_output_offset, t_payload_size);
             if (t_success)
@@ -2055,16 +2011,13 @@ Exec_stat OXTDeployToWindows(const OXTDeployParameters& p_params)
 
 	// Next we overwrite our section headers array
 	if (t_success)
-		t_success = OXTDeployFileWriteAt(t_output, t_section_headers, sizeof(IMAGE_SECTION_HEADER) * t_section_count, t_section_headers_offset);
+		t_success = OXTDeployFileWriteAt(t_output, t_section_headers . Ptr(), sizeof(IMAGE_SECTION_HEADER) * t_section_count, t_section_headers_offset);
 
 	// Finally write out the modified resources tree
 	if (t_success)
 		t_success = OXTWindowsResourcesWrite(t_resources, t_resource_section_address, t_output, t_resource_section_offset, t_engine, t_resource_section_old_offset);
 
 	OXTWindowsResourcesFinalize(t_resources);
-
-	if (t_section_headers != NULL)
-		delete[] t_section_headers;
 
 	OXTDeployFileClose(t_engine);
 	OXTDeployFileClose(t_output);
@@ -2148,7 +2101,7 @@ Exec_stat OXTDeployToWindows(const OXTDeployParameters& p_params)
 	
 	OXTDeployFileRef t_engine;
 	t_engine = nullptr;
-	if (t_success && !OXTDeployFileOpen(p_params.engine, kOXTOpenFileModeRead, t_engine))
+	if (t_success && !OXTDeployFileOpen(*p_params.engine, kOXTOpenFileModeRead, t_engine))
 	{
 		t_success = OXTDeployThrow(kOXTDeployErrorNoEngine);
 	}

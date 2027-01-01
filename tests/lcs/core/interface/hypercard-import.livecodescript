@@ -782,6 +782,50 @@ on TestHyperCardImportAppleSingle
    _Close tStack
 end TestHyperCardImportAppleSingle
 
+on TestHyperCardImportNameInEveryAlphabet
+   -- a stack is named after its file, whatever letters that has: each that is
+   -- not in the native text of the system was a ?, and so it was in the log
+   local tFolder, tName, tStack, tLog
+   put _NewFolder("names") into tFolder
+   put numToCodepoint(0x141) & "odka " & numToCodepoint(0x65E5) & numToCodepoint(0x1F389) into tName
+   _CopyInput "TestCardsBackgrounds.stack", tFolder & tName
+   _CopyInput "forks/Synthetic.appledouble", tFolder & "._" & tName
+   put _ImportPath(tFolder & tName) into tStack
+   put the hcImportStat into tLog
+   TestAssertIs "it has the stack's cards", the number of cards of stack tStack, 6
+   TestAssertIs "the log names the file", line 1 of tLog, "Loading stack" && tFolder & tName & "..."
+   TestAssertIs "and the resource fork beside it", line 2 of tLog, \
+      "Reading the resource fork from" && tFolder & "._" & tName && "(AppleDouble)"
+   _Close tStack
+   _DeleteFolder tFolder
+end TestHyperCardImportNameInEveryAlphabet
+
+on TestHyperCardImportMacNames
+   -- a file that holds a Mac file has its name in MacRoman, where 8E is an e
+   -- with an accent and B9 a Greek p. It was read as the system's native text
+   local tFolder, tMacName, tName, tData, tAt
+   put _NewFolder("macnames") into tFolder
+   put "Caf" & numToByte(0x8E) && numToByte(0xB9) && "and more" into tMacName
+   put "Caf" & numToCodepoint(0xE9) && numToCodepoint(0x3C0) && "and more" into tName
+
+   put url ("binfile:" & TestGetInputFile("hypercard/TestCardsBackgrounds.stack")) into tData
+   put _MacBinaryOf(tData, tMacName, "STAKWILD") into url ("binfile:" & tFolder & "macbinary")
+   -- (a name of as many bytes in the place of the one it has)
+   put url ("binfile:" & TestGetInputFile("hypercard/forks/TestCardsBackgrounds.applesingle")) into tData
+   put offset("Synthetic Stack", tData) into tAt
+   put tMacName into byte tAt to tAt + the number of bytes of tMacName - 1 of tData
+   put tData into url ("binfile:" & tFolder & "applesingle")
+
+   repeat for each word tFile in "macbinary applesingle"
+      lock messages
+      import stack from file (tFolder & tFile)
+      unlock messages
+      TestAssert tFile, there is a stack tName
+      _Close tName
+   end repeat
+   _DeleteFolder tFolder
+end TestHyperCardImportMacNames
+
 on TestHyperCardImportInventory
    -- what the fork held, in the custom property set uHyperCard
    local tFolder, tStack, tSet
@@ -1036,6 +1080,62 @@ on TestHyperCardImportAddColor
    _DeleteFolder tFolder
 end TestHyperCardImportAddColor
 
+-- The card order is in PAGE blocks, whose own order is in the LIST block. What is made of a
+-- stack without a LIST, with one that names a PAGE that there is none of, without a PAGE, and
+-- with a card that is in no PAGE (each of them 16 bytes here, from the 24th on)
+on TestHyperCardImportWithoutAWholeCardOrder
+   local tFolder, tWhole, tData, tList, tPage, tWhat, tStack, tI, tIds, tLog
+   put _NewFolder("order") into tFolder
+   put url ("binfile:" & TestGetInputFile("hypercard/TestCardsBackgrounds.stack")) into tWhole
+   put byteOffset("LIST", tWhole) into tList
+   put byteOffset("PAGE", tWhole) into tPage
+   repeat for each item tWhat in "no list,a list of another page,no page,a card in no page,a list of another page and a card in no page"
+      put tWhole into tData
+      if tWhat is "no list" then put "FREE" into byte tList to tList + 3 of tData
+      if tWhat begins with "a list of another page" then put numToByte(99) into byte tList + 44 of tData
+      if tWhat is "no page" then put "FREE" into byte tPage to tPage + 3 of tData
+      if tWhat contains "a card in no page" then
+         repeat with tI = 0 to 3
+            put numToByte(0) into byte tPage + 20 + 16 + tI of tData
+         end repeat
+      end if
+      put tData into url ("binfile:" & tFolder & "Order")
+      put _ImportPath(tFolder & "Order") into tStack
+      put empty into tIds
+      repeat with tI = 1 to the number of cards of stack tStack
+         put "," & the id of card tI of stack tStack after tIds
+      end repeat
+      put tWhat & ":" && char 2 to -1 of tIds after tLog
+      if "cards that are in no page were left out" is in the hcImportStat then put " (and others)" after tLog
+      put return after tLog
+      _Close tStack
+   end repeat
+   TestAssertIs "the cards, in their order", tLog, \
+         "no list: 2842,3767,4162,4585,4660,5225" & return & \
+         "a list of another page: 2842,3767,4162,4585,4660,5225" & return & \
+         "no page: 2842,3767,4162,4585,4660,5225" & return & \
+         "a card in no page: 2842,4162,4585,4660,5225 (and others)" & return & \
+         "a list of another page and a card in no page: 2842 (and others)" & return
+   _DeleteFolder tFolder
+end TestHyperCardImportWithoutAWholeCardOrder
+
+-- The colours of a background that has nothing on it: they are its first and only part
+on TestHyperCardImportAddColorOfAnEmptyBackground
+   local tFolder, tFork, tStack
+   put _NewFolder("addcolor-empty") into tFolder
+   _CopyInput "TestCardsBackgrounds.stack", tFolder & "HC Empty"
+   put url ("binfile:" & TestGetInputFile("hypercard/forks/AddColor.rsrc")) into tFork
+   -- (the number of background 2670's colours becomes that of this stack's first background)
+   put binaryEncode("n", 2769) into byte 1878 to 1879 of tFork
+   put tFork into url ("binfile:" & tFolder & "HC Empty.rsrc")
+   put _ImportPath(tFolder & "HC Empty") into tStack
+   TestAssertIs "the background's parts", the number of controls of bkgnd id 2769 of stack tStack, 1
+   TestAssertIs "what it is", the short name of control 1 of bkgnd id 2769 of stack tStack, "HC AddColor"
+   TestAssertIs "a rectangle", _Pixel(the long id of image 1 of bkgnd id 2769 of stack tStack, 450, 315), "0,0,255"
+   _Close tStack
+   _DeleteFolder tFolder
+end TestHyperCardImportAddColorOfAnEmptyBackground
+
 on TestHyperCardImportDamagedStacks
    -- Stacks damaged by a mutation fuzzer, from the test stacks above (see
    -- hypercard/damaged/README.md): each one crashed the engine, in a text
@@ -1059,6 +1159,29 @@ on TestHyperCardImportDamagedStacks
    TestAssert "a picture too wide is logged", "BMAP id 3976 has a damaged rectangle" is in tLog["BitmapUnionTooWide"]
    TestAssert "a picture too big is logged", "BMAP id 3701 is too big to convert" is in tLog["BitmapTooBig"]
 end TestHyperCardImportDamagedStacks
+
+on TestHyperCardImportVeryLongScript
+   -- HyperCard keeps a script under 32 KB, but the file says how long it is. One
+   -- of more than 65,535 characters was written past the end of its memory.
+   local tFolder, tFile, tStack, tLine, tText, tExpected
+   put _NewFolder("hypercard-long-script") into tFolder
+   put "TestVeryLongScript.stack" into tFile
+   repeat with tLine = 1 to 2200
+      put "-- line" && tLine && "of a long script of a stack" & numToByte(13) after tText
+   end repeat
+   put URL ("binfile:" & TestGetInputFile("hypercard/TestStackScript.stack")) into tStack
+   -- Its first block is the stack's: 1,536 bytes, and the script with a NUL. The next starts at 2048
+   put binaryEncode("N", 1536 + length(tText) + 2) & byte 5 to 1536 of tStack & textEncode(tText, "native") & \
+         binaryEncode("n", 0) & byte 2049 to -1 of tStack into URL ("binfile:" & tFolder & tFile)
+
+   get _ImportPath(tFolder & tFile)
+   put tText into tExpected
+   replace numToByte(13) with return in tExpected
+   TestAssert "the script is long enough", length(tText) > 65535 + 4096
+   TestAssert "all of it is there", the script of stack tFile is tExpected
+   _Close tFile
+   _DeleteFolder tFolder
+end TestHyperCardImportVeryLongScript
 
 on TestHyperCardImportPictureTooBigForMemory
    -- BitmapTooBigForMemory.stack (hypercard/damaged/README.md) has a picture

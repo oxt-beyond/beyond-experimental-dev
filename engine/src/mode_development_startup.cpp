@@ -64,22 +64,7 @@ IO_stat OXTDispatch::startup(void)
 
 	// set up image cache before the first stack is opened
 	OXTCachedImageRep::init();
-    OXTAutoStringRef t_startdir;
-    OXTS_getcurdir(&t_startdir);
-	
-    char *t_startdir_cstring, *t_mccmd;
-    /* UNCHECKED */ OXTStringConvertToCString(*t_startdir, t_startdir_cstring);
-    /* UNCHECKED */ OXTStringConvertToCString(OXTStartupGetEnginePath(), t_mccmd);
-    startdir = t_startdir_cstring;
-    enginedir = t_mccmd;
-
-
-	char *eptr;
-	eptr = strrchr(enginedir, PATH_SEPARATOR);
-	if (eptr != NULL)
-		*eptr = '\0';
-	else
-		*enginedir = '\0';
+	setstartfolders();
     
     if (!OXTStartupHasUI() && OXTStartupCountStacks() > 0 && OXTlicenseparameters . license_class == kOXTLicenseClassCommunity)
     {
@@ -101,15 +86,19 @@ IO_stat OXTDispatch::startup(void)
         OXTAutoDataRef t_decompressed;
         {
             OXTAutoDataRef t_compressed;
-            /* UNCHECKED */ OXTDataCreateWithBytes((const char_t*)OXTstartupstack,
-                                                  OXTstartupstack_length,
-                                                  &t_compressed);
-            /* UNCHECKED */ OXTFiltersDecompress(*t_compressed, &t_decompressed);
+            if (!OXTDataCreateWithBytes((const char_t*)OXTstartupstack,
+                                       OXTstartupstack_length,
+                                       &t_compressed) ||
+                !OXTFiltersDecompress(*t_compressed, &t_decompressed))
+            {
+                OXTScriptResultSet("failed to read stackfile");
+                return IO_ERROR;
+            }
         }
         
         IO_handle stream = OXTS_fakeopen(OXTDataGetBytePtr(*t_decompressed),
                                         OXTDataGetLength(*t_decompressed));
-        if ((stat = OXTdispatcher -> readfile(NULL, NULL, stream, sptr)) != IO_NORMAL)
+        if (OXTdispatcher -> readfile(NULL, NULL, stream, sptr) != IO_NORMAL)
         {
             if (OXTStartupCountStacks() == 0 ||
                 OXTdispatcher -> loadfile(OXTStartupGetStack(0), sptr) != IO_NORMAL)
@@ -142,28 +131,19 @@ IO_stat OXTDispatch::startup(void)
         if (!OXTEngineIsQuitting())
         {
             OXTExecContext ctxt(nil, nil, nil);
-            OXTValueRef t_valueref;
-            t_valueref = nil;
-            OXTValueRef t_valueref2;
-            t_valueref2 = nil;
-            OXTScriptResultCopy(t_valueref);
+            OXTAutoValueRef t_valueref;
+            OXTScriptResultCopy(&t_valueref);
             
-            if (OXTValueIsEmpty(t_valueref))
+            if (OXTValueIsEmpty(*t_valueref))
             {
                 sptr -> open();
                 OXTImage::init();
                 
                 X_main_loop();
-                OXTScriptResultCopy(t_valueref2);
-                if (OXTValueIsEmpty(t_valueref2))
-                {
-                    OXTValueRelease(t_valueref);
-                    OXTValueRelease(t_valueref2);
+                t_valueref . Reset();
+                OXTScriptResultCopy(&t_valueref);
+                if (OXTValueIsEmpty(*t_valueref))
                     return IO_NORMAL;
-                }
-                else
-                    OXTValueAssign(t_valueref, t_valueref2);
-                    
             }
 
             // TODO: Script Wiping
@@ -177,17 +157,13 @@ IO_stat OXTDispatch::startup(void)
             
             send_relaunch();
             OXTNewAutoNameRef t_name;
-            if(!ctxt . ConvertToName(t_valueref, &t_name))
+            if(!ctxt . ConvertToName(*t_valueref, &t_name))
             {
                 ctxt . Throw();
                 return IO_ERROR;
             }
 
             sptr = findstackname(*t_name);
-            if (t_valueref != nil)
-                OXTValueRelease(t_valueref);
-            if (t_valueref2 != nil)
-                OXTValueRelease(t_valueref2);
 
             if (sptr == NULL && (stat = loadfile(OXTNameGetString(*t_name), sptr)) != IO_NORMAL)
                 return stat;

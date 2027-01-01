@@ -153,9 +153,10 @@ class RealGyp(unittest.TestCase):
         self.assertIn('-fsigned-char', cflags)
 
     def test_only_arm64_looks_for_no_use_after_a_return(self):
-        self.assertEqual(foundation_tests.asan_options('x86_64'), 'detect_leaks=0')
+        self.assertEqual(foundation_tests.asan_options('x86_64'),
+                         'detect_leaks=0:allocator_may_return_null=1')
         self.assertEqual(foundation_tests.asan_options('aarch64'),
-                         'detect_leaks=0:detect_stack_use_after_return=0')
+                         'detect_leaks=0:allocator_may_return_null=1:detect_stack_use_after_return=0')
 
     def test_the_sources_option_lists_and_builds_nothing(self):
         import contextlib

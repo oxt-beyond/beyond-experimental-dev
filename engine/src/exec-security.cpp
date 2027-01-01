@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "exec.h"
 #include "network-settings.h"
+#include "nomemory.h"
 
 #include "stacksecurity.h"
 #include "osspec.h"
@@ -86,6 +87,14 @@ void OXTSecurityEvalRandomBytes(OXTExecContext& ctxt, uinteger_t p_byte_count, O
 		return;
 	}
 	
+	if (OXTNoMemoryIsWhy())
+	{
+		ctxt.Throw();
+		return;
+	}
+
+	// (What failed here without a value for the script ended the engine)
+	r_bytes = OXTValueRetain(kOXTEmptyData);
 	ctxt.SetTheResultToCString("error: could not get random bytes");
 }
 
@@ -191,7 +200,11 @@ void OXTSecurityGetSslCertificates(OXTExecContext& ctxt, OXTStringRef& r_value)
 void OXTSecuritySetSslCertificates(OXTExecContext& ctxt, OXTStringRef p_value)
 {
     char* t_value;
-    /* UNCHECKED */ OXTStringConvertToCString(p_value, t_value);
+    if (!OXTStringConvertToCString(p_value, t_value))
+    {
+        ctxt . Throw();
+        return;
+    }
 	OXTSecurityTakeSslCertificates(t_value);
 }
 

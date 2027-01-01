@@ -485,10 +485,10 @@ OXTStringRef OXTSTR(const char *p_cstring)
 	OXTAssert(nil != p_cstring);
 
 	OXTStringRef t_string = nullptr;
-	/* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t *)p_cstring, (uindex_t)strlen(p_cstring), t_string);
+	OXTMust(OXTStringCreateWithNativeChars((const char_t *)p_cstring, (uindex_t)strlen(p_cstring), t_string));
 	
 	OXTValueRef t_unique_string = nullptr;
-	/* UNCHECKED */ OXTValueInter(t_string, t_unique_string);
+	OXTMust(OXTValueInter(t_string, t_unique_string));
 	
 	OXTValueRelease(t_string);
 	
@@ -598,9 +598,9 @@ bool OXTStringCreateWithBytes(const byte_t *p_bytes, uindex_t p_byte_count, OXTS
         case kOXTStringEncodingUTF16LE:
         case kOXTStringEncodingUTF16BE:
         {
-            unichar_t *t_buffer;
+            OXTAutoArray<unichar_t> t_buffer;
             uindex_t t_length = p_byte_count / 2;
-			if (!OXTMemoryNewArray(t_length, t_buffer))
+			if (!t_buffer.New(t_length))
 				return false;
 
             for (uindex_t i = 0; i < t_length; i++)
@@ -610,23 +610,19 @@ bool OXTStringCreateWithBytes(const byte_t *p_bytes, uindex_t p_byte_count, OXTS
                 else
                     t_buffer[i] = (unichar_t)OXTSwapInt16LittleToHost(((unichar_t *)p_bytes)[i]);
             }
-            return OXTStringCreateWithCharsAndRelease(t_buffer, t_length, r_string);
+            return OXTStringCreateWithChars(t_buffer.Ptr(), t_length, r_string);
         }
             
         case kOXTStringEncodingUTF8:
         {
-            unichar_t *t_chars;
+            // (There are never more characters than bytes)
+            OXTAutoArray<unichar_t> t_chars;
             uindex_t t_char_count;
-            t_char_count = OXTUnicodeCharsMapFromUTF8(p_bytes, p_byte_count, nil, 0);
-            if (!OXTMemoryNewArray(t_char_count, t_chars))
+            t_char_count = uindex_t(OXTUnicodeCharsMapFromUTF8(p_bytes, p_byte_count, nil, 0));
+            if (!t_chars.New(t_char_count))
                 return false;
-            OXTUnicodeCharsMapFromUTF8(p_bytes, p_byte_count, t_chars, t_char_count);
-            if (!OXTStringCreateWithCharsAndRelease(t_chars, t_char_count, r_string))
-            {
-                OXTMemoryDeleteArray(t_chars);
-                return false;
-            }
-            return true;
+            OXTUnicodeCharsMapFromUTF8(p_bytes, p_byte_count, t_chars.Ptr(), t_char_count);
+            return OXTStringCreateWithChars(t_chars.Ptr(), t_char_count, r_string);
         }
         case kOXTStringEncodingUTF32:
         case kOXTStringEncodingUTF32LE:
@@ -734,6 +730,10 @@ bool OXTStringCreateWithBytesAndRelease(byte_t *p_bytes, uindex_t p_byte_count, 
     if (t_success)
         t_success = __OXTValueCreate(kOXTValueTypeCodeString, t_string);
     
+    // (A text has one character less than an uindex_t can say: __OXTStringNewChars)
+    if (t_success && p_byte_count == UINDEX_MAX)
+        t_success = OXTErrorThrowOutOfMemory();
+    
     if (t_success)
         t_success = OXTMemoryReallocate(p_bytes, p_byte_count + 1, p_bytes);
     
@@ -780,7 +780,7 @@ bool OXTStringCreateWithChars(const unichar_t *p_chars, uindex_t p_char_count, O
     t_not_native = false;
     
     if (t_success)
-        t_success = OXTMemoryNewArray(p_char_count + 1, self -> native_chars);
+        t_success = __OXTStringNewChars(p_char_count, self -> native_chars);
     
     if (t_success)
     {
@@ -794,8 +794,11 @@ bool OXTStringCreateWithChars(const unichar_t *p_chars, uindex_t p_char_count, O
         
         if (t_not_native)
         {
+            // (The two are one member: if there are no chars it is not to be
+            // released again)
             OXTMemoryDeleteArray(self -> native_chars);
-            t_success = OXTMemoryNewArray(p_char_count + 1, self -> chars);
+            self -> native_chars = nil;
+            t_success = __OXTStringNewChars(p_char_count, self -> chars);
         }
     }
 
@@ -861,7 +864,7 @@ bool OXTStringCreateUnicodeWithChars(const unichar_t *p_chars, uindex_t p_char_c
         t_success = __OXTValueCreate(kOXTValueTypeCodeString, self);
     
     if (t_success)
-        t_success = OXTMemoryNewArray(p_char_count + 1, self -> chars);
+        t_success = __OXTStringNewChars(p_char_count, self -> chars);
     
     if (t_success)
     {
@@ -926,7 +929,7 @@ bool OXTStringCreateWithNativeChars(const char_t *p_chars, uindex_t p_char_count
 		t_success = __OXTValueCreate(kOXTValueTypeCodeString, self);
 
 	if (t_success)
-		t_success = OXTMemoryNewArray(p_char_count + 1, self -> native_chars);
+		t_success = __OXTStringNewChars(p_char_count, self -> native_chars);
 
 	if (t_success)
         OXTMemoryCopy(self -> native_chars, p_chars, p_char_count);
@@ -971,6 +974,10 @@ bool OXTStringCreateWithNativeCharBufferAndRelease(char_t* p_chars, uindex_t p_c
     self = nil;
     if (t_success)
         t_success = __OXTValueCreate(kOXTValueTypeCodeString, self);
+    
+    // (A text has one character less than an uindex_t can say: __OXTStringNewChars)
+    if (t_success && p_char_count == UINDEX_MAX)
+        t_success = OXTErrorThrowOutOfMemory();
     
     uindex_t t_capacity = p_buffer_length;
     if (t_success && t_capacity < p_char_count + 1)
@@ -1142,7 +1149,7 @@ bool OXTStringCreateUnicodeStringFromData(OXTDataRef p_data, bool p_is_external_
     const byte_t* t_bytes = OXTDataGetBytePtr(p_data);
     
     if (t_success)
-        t_success = OXTMemoryNewArray(t_byte_count + 1, self -> chars);
+        t_success = __OXTStringNewChars(t_byte_count, self -> chars);
     
     if (t_success)
     {
@@ -1442,9 +1449,8 @@ bool OXTStringFormatV(OXTStringRef& r_string, const char *p_format, va_list p_ar
 
             t_format_size = t_format_end_ptr - t_format_start_ptr;
 
-            /* UNCHECKED */ t_format = (char *)malloc(t_format_size + 1);
-            if (t_format == nil)
-                t_success = false;
+            t_format = nil;
+            t_success = OXTMemoryAllocate(t_format_size + 1, t_format);
 
             char_t *t_string;
             uindex_t t_size;
@@ -1515,7 +1521,7 @@ bool OXTStringFormatV(OXTStringRef& r_string, const char *p_format, va_list p_ar
             }
 					
             OXTMemoryDeallocate(t_string);
-			free(t_format);
+			OXTMemoryDeallocate(t_format);
 		}
 		
 		if (t_success && t_is_valueref)
@@ -2090,7 +2096,7 @@ void OXTStringNativize(OXTStringRef self)
 {
 	__OXTAssertIsString(self);
 
-	/* UNCHECKED */ __OXTStringNativize(self);
+	(void)__OXTStringNativize(self);
 }
 
 static bool __OXTStringConvertCopy(OXTStringRef p_string, bool p_to_unicode,
@@ -2911,6 +2917,18 @@ bool OXTStringConvertToBytes(OXTStringRef self, OXTStringEncoding p_encoding, bo
 	__OXTAssertIsString(self);
     OXTAssert(!p_is_external_rep);
     
+    // OXT-Beyond: more bytes than an uindex_t can say can't be given. The count of
+    // them came out as a small number, and the rest of the text was left out.
+    uindex_t t_unit_size;
+    t_unit_size = p_encoding == kOXTStringEncodingUTF16 ||
+                  p_encoding == kOXTStringEncodingUTF16LE ||
+                  p_encoding == kOXTStringEncodingUTF16BE ? sizeof(unichar_t) :
+                  p_encoding == kOXTStringEncodingUTF32 ||
+                  p_encoding == kOXTStringEncodingUTF32LE ||
+                  p_encoding == kOXTStringEncodingUTF32BE ? sizeof(uint32_t) : sizeof(char_t);
+    if (OXTStringGetLength(self) > UINDEX_MAX / t_unit_size)
+        return OXTErrorThrowOutOfMemory();
+    
     switch(p_encoding)
     {
     // [[ Bug 12204 ]] textEncode ASCII support is actually native
@@ -3134,7 +3152,7 @@ bool OXTStringConvertToUTF8(OXTStringRef p_string, char*& r_utf8string, uindex_t
 	// Allocate an array of chars one byte bigger than needed. As the allocated array
 	// is filled with zeros, this will naturally NUL terminate the string.
     uindex_t t_length;
-    uindex_t t_byte_count;
+    size_t t_byte_count;
     unichar_t* t_unichars;
 	t_length = OXTStringGetLength(p_string);
     
@@ -3145,14 +3163,16 @@ bool OXTStringConvertToUTF8(OXTStringRef p_string, char*& r_utf8string, uindex_t
     
     t_byte_count = OXTUnicodeCharsMapToUTF8(t_unichars, t_char_count, nil, 0);
     
-    if (!OXTMemoryNewArray(t_byte_count + 1, r_utf8string))
+    // (A character can be three bytes)
+    if (!(t_byte_count < UINDEX_MAX ? __OXTStringNewChars(uindex_t(t_byte_count), r_utf8string) :
+                                      OXTErrorThrowOutOfMemory()))
 	{
 		OXTMemoryDeleteArray (t_unichars);
         return false;
 	}
     
     OXTUnicodeCharsMapToUTF8(t_unichars, t_char_count, (byte_t*)r_utf8string, t_byte_count);
-	r_utf8_chars = t_byte_count;
+	r_utf8_chars = uindex_t(t_byte_count);
     
     // Delete temporary unichar_t array
     OXTMemoryDeleteArray(t_unichars);
@@ -3611,7 +3631,7 @@ bool OXTStringBeginsWithCString(OXTStringRef self, const char_t *p_prefix_cstrin
     }
     
 	OXTAutoStringRef t_string;
-	OXTStringCreateWithNativeChars(p_prefix_cstring, (uindex_t)strlen((const char *)p_prefix_cstring), &t_string);
+	OXTMust(OXTStringCreateWithNativeChars(p_prefix_cstring, (uindex_t)strlen((const char *)p_prefix_cstring), &t_string));
 	return OXTStringBeginsWith(self, *t_string, p_options);
 }
 
@@ -3711,7 +3731,7 @@ bool OXTStringEndsWithCString(OXTStringRef self, const char_t *p_suffix_cstring,
     }
     
 	OXTAutoStringRef t_string;
-	OXTStringCreateWithNativeChars(p_suffix_cstring, (uindex_t)strlen((const char *)p_suffix_cstring), &t_string);
+	OXTMust(OXTStringCreateWithNativeChars(p_suffix_cstring, (uindex_t)strlen((const char *)p_suffix_cstring), &t_string));
 	return OXTStringEndsWith(self, *t_string, p_options);
 }
 
@@ -4747,7 +4767,8 @@ bool OXTStringAppend(OXTStringRef self, OXTStringRef p_suffix)
     
     // Otherwise copy and recurse.
 	OXTAutoStringRef t_suffix_copy;
-	OXTStringCopy(p_suffix, &t_suffix_copy);
+	if (!OXTStringCopy(p_suffix, &t_suffix_copy))
+		return false;
 	return OXTStringAppend(self, *t_suffix_copy);
 }
 
@@ -4913,7 +4934,8 @@ bool OXTStringPrepend(OXTStringRef self, OXTStringRef p_prefix)
     
     // Otherwise copy and recurse.
 	OXTAutoStringRef t_prefix_copy;
-	OXTStringCopy(p_prefix, &t_prefix_copy);
+	if (!OXTStringCopy(p_prefix, &t_prefix_copy))
+		return false;
 	return OXTStringPrepend(self, *t_prefix_copy);
 }
 
@@ -5074,7 +5096,8 @@ bool OXTStringInsert(OXTStringRef self, uindex_t p_at, OXTStringRef p_substring)
     
     // Otherwise copy and recurse.
 	OXTAutoStringRef t_substring_copy;
-	OXTStringCopy(p_substring, &t_substring_copy);
+	if (!OXTStringCopy(p_substring, &t_substring_copy))
+		return false;
 	return OXTStringInsert(self, p_at, *t_substring_copy);
 }
 
@@ -5273,6 +5296,19 @@ bool OXTStringSubstring(OXTStringRef self, OXTRange p_range)
 	return true;
 }
 
+// Makes p_range of the text (which has it) p_char_count characters long
+static bool __OXTStringMakeRoomInRange(OXTStringRef self, OXTRange p_range, uindex_t p_char_count)
+{
+    // (The length of the whole text with the new characters isn't worked out here: it can be
+    // more than an uindex_t can say. It was, and the text was taken to be shorter then.)
+    if (p_char_count > p_range . length)
+        return __OXTStringExpandAt(self, p_range . offset + p_range . length, p_char_count - p_range . length);
+    
+    if (p_char_count < p_range . length)
+        __OXTStringShrinkAt(self, p_range . offset + p_char_count, p_range . length - p_char_count);
+    return true;
+}
+
 bool OXTStringReplaceNativeChars(OXTStringRef self, OXTRange p_range, const char_t *p_chars, uindex_t p_char_count)
 {
     OXTAssert(OXTStringIsMutable(self));
@@ -5284,22 +5320,8 @@ bool OXTStringReplaceNativeChars(OXTStringRef self, OXTRange p_range, const char
     
     __OXTStringClampRange(self, p_range);
     
-    // Work out the new size of the string.
-    uindex_t t_new_char_count;
-    t_new_char_count = self -> char_count - p_range . length + p_char_count;
-    
-    if (t_new_char_count > self -> char_count)
-    {
-        // Expand the string at the end of the range by the amount extra we
-        // need.
-        if (!__OXTStringExpandAt(self, p_range . offset + p_range . length, t_new_char_count - self -> char_count))
-            return false;
-    }
-    else if (t_new_char_count < self -> char_count)
-    {
-        // Shrink the last part of the range by the amount less we need.
-        __OXTStringShrinkAt(self, p_range . offset + (p_range . length - (self -> char_count - t_new_char_count)), (self -> char_count - t_new_char_count));
-    }
+    if (!__OXTStringMakeRoomInRange(self, p_range, p_char_count))
+        return false;
     
     if (__OXTStringIsNative(self))
     {
@@ -5330,24 +5352,8 @@ bool OXTStringReplaceChars(OXTStringRef self, OXTRange p_range, const unichar_t 
     
     __OXTStringClampRange(self, p_range);
     
-    // Work out the new size of the string.
-    uindex_t t_new_char_count;
-    t_new_char_count = self -> char_count - p_range . length + p_char_count;
-    
-    index_t t_change;
-    t_change = t_new_char_count - self -> char_count;
-    if (t_change > 0)
-    {
-        // Expand the string at the end of the range by the amount extra we
-        // need.
-        if (!__OXTStringExpandAt(self, p_range . offset + p_range . length, t_change))
-            return false;
-    }
-    else if (t_change < 0)
-    {
-        // Shrink the last part of the range by the amount less we need.
-        __OXTStringShrinkAt(self, p_range . offset + (p_range . length + t_change), -t_change);
-    }
+    if (!__OXTStringMakeRoomInRange(self, p_range, p_char_count))
+        return false;
     
     if (__OXTStringIsNative(self))
     {
@@ -5367,13 +5373,9 @@ bool OXTStringReplaceChars(OXTStringRef self, OXTRange p_range, const unichar_t 
             return true;
         }
         
-        if (t_change > 0)
-            __OXTStringShrinkAt(self, p_range . offset + p_range . length, t_change);
-        else if (t_change < 0)
-        {
-            if (!__OXTStringExpandAt(self, p_range . offset + (p_range . length + t_change), -t_change))
-                return false;
-        }
+        // (As it was before)
+        if (!__OXTStringMakeRoomInRange(self, OXTRangeMake(p_range . offset, p_char_count), p_range . length))
+            return false;
         
 		if (!__OXTStringUnnativize(self))
 		{
@@ -5418,7 +5420,8 @@ bool OXTStringReplace(OXTStringRef self, OXTRange p_range, OXTStringRef p_replac
     
     // Otherwise copy and recurse.
 	OXTAutoStringRef t_replacement_copy;
-	OXTStringCopy(p_replacement, &t_replacement_copy);
+	if (!OXTStringCopy(p_replacement, &t_replacement_copy))
+		return false;
 	return OXTStringReplace(self, p_range, *t_replacement_copy);
 }
 
@@ -5710,7 +5713,7 @@ bool OXTStringFindAndReplaceChar(OXTStringRef self, char_t p_pattern, char_t p_r
 	}
     
 	// Whatever was known about the string as a number no longer holds.
-	self -> flags &= ~(kOXTStringFlagHasNumber | kOXTStringFlagIsNotNumber);
+	self -> flags &= ~(kOXTStringFlagHasNumber | kOXTStringFlagIsNotNumber | kOXTStringFlagIsRounded);
     
 	return true;
 }
@@ -6189,8 +6192,8 @@ bool OXTStringFindAndReplaceChar(OXTStringRef self, codepoint_t p_pattern, codep
         // Do it via the slow-path full string replacement
         OXTAutoStringRef t_pattern, t_replacement;
         unichar_t t_buffer[2];
-        /* UNCHECKED */ OXTStringCreateWithChars(t_buffer, OXTStringCodepointToSurrogates(p_pattern, t_buffer), &t_pattern);
-        /* UNCHECKED */ OXTStringCreateWithChars(t_buffer, OXTStringCodepointToSurrogates(p_replacement, t_buffer), &t_replacement);
+        OXTMust(OXTStringCreateWithChars(t_buffer, OXTStringCodepointToSurrogates(p_pattern, t_buffer), &t_pattern));
+        OXTMust(OXTStringCreateWithChars(t_buffer, OXTStringCodepointToSurrogates(p_replacement, t_buffer), &t_replacement));
         return OXTStringFindAndReplace(self, *t_pattern, *t_replacement, p_options);
     }
     
@@ -6457,6 +6460,12 @@ static bool __OXTStringExpandAt(OXTStringRef self, uindex_t p_at, uindex_t p_cou
 	{
 		return OXTErrorThrowOutOfMemory();
 	}
+	
+	// (OXT-Beyond: the one above lets more than INDEX_MAX characters at once through, for a text
+	// with few or none before them. That works as long as an uindex_t can say how many they are
+	// together with the NUL. With more, the block was made as large as what was over.)
+	if (p_count >= UINDEX_MAX - self->char_count)
+		return OXTErrorThrowOutOfMemory();
 
 	/* Overflow check.  A string's total storage size must fit into a
 	 * size_t.  The maximum capacity (i.e. number of chars) depends on whether it's a
@@ -6775,7 +6784,7 @@ static void __OXTStringChanged(OXTStringRef self, uindex_t basic, uindex_t trivi
 {
     OXTAssert(!__OXTStringIsIndirect(self));
 
-    self -> flags &= ~(kOXTStringFlagHasLongChar | kOXTStringFlagCantBeNative | kOXTStringFlagHasNumber | kOXTStringFlagIsNotNumber);
+    self -> flags &= ~(kOXTStringFlagHasLongChar | kOXTStringFlagCantBeNative | kOXTStringFlagHasNumber | kOXTStringFlagIsNotNumber | kOXTStringFlagIsRounded);
     self -> knowledge . known_at_start = 0;
     self -> knowledge . known_at_end = 0;
     
@@ -7238,6 +7247,7 @@ bool OXTStringSetNumericValue(OXTStringRef self, double p_value)
     
     self -> knowledge . number = p_value;
     self -> flags |= kOXTStringFlagHasNumber;
+    self -> flags &= ~kOXTStringFlagIsRounded;
     
     return true;
 }
@@ -7284,6 +7294,33 @@ bool OXTStringIsNotNumeric(OXTStringRef self)
         self = self -> string;
     
     return (self -> flags & kOXTStringFlagIsNotNumber) != 0;
+}
+
+OXT_DLLEXPORT_DEF
+bool OXTStringSetIsRounded(OXTStringRef self)
+{
+	__OXTAssertIsString(self);
+
+    if (__OXTStringIsIndirect(self))
+        self = self -> string;
+    
+    if (OXTStringIsMutable(self))
+        return false;
+    
+    self -> flags |= kOXTStringFlagIsRounded;
+    
+    return true;
+}
+
+OXT_DLLEXPORT_DEF
+bool OXTStringIsRounded(OXTStringRef self)
+{
+	__OXTAssertIsString(self);
+
+    if (__OXTStringIsIndirect(self))
+        self = self -> string;
+    
+    return (self -> flags & kOXTStringFlagIsRounded) != 0;
 }
 
 OXT_DLLEXPORT bool
@@ -7413,18 +7450,21 @@ static bool __OXTStringMakeImmutable(__OXTString *self)
 {
     // Shrink the char buffer to be just long enough for the characters plus
     // an implicit NUL.
-    if (OXTStringIsNative(self))
+    size_t t_size = size_t(self -> char_count) + 1;
+    bool t_is_native = OXTStringIsNative(self);
+    if (!(t_is_native ? OXTMemoryReallocate(self -> native_chars, t_size, self -> native_chars)
+                      : OXTMemoryReallocate(self -> chars, t_size * sizeof(unichar_t), self -> chars)))
     {
-        if (!OXTMemoryResizeArray(self -> char_count + 1, self -> native_chars, self -> char_count))
+        // (A block with room in it does as it is)
+        if (self -> capacity == 0)
             return false;
-    }
-    else
-    {
-        if (!OXTMemoryResizeArray(self -> char_count + 1, self -> chars, self -> char_count))
-            return false;
+        OXTErrorReset();
     }
     
-    self -> char_count -= 1;
+    if (t_is_native)
+        self -> native_chars[self -> char_count] = '\0';
+    else
+        self -> chars[self -> char_count] = '\0';
     // (OXT-Beyond: no room is left. A copy made native or Unicode kept the
     // number, and gave it to the text that took its block over)
     self -> capacity = 0;

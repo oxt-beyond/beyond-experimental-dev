@@ -47,12 +47,14 @@ bool OXTImageGetRepForReferenceWithStackContext(OXTStringRef p_reference, OXTSta
 	// skip over any file: / binfile: url prefix
 	if (OXTStringBeginsWith(p_reference, OXTSTR("file:"), kOXTStringOptionCompareCaseless))
     {
-		OXTStringCopySubstring(p_reference, OXTRangeMake(5, UINDEX_MAX), &t_prefixless);
+		if (!OXTStringCopySubstring(p_reference, OXTRangeMake(5, UINDEX_MAX), &t_prefixless))
+			return false;
         p_reference = *t_prefixless;
     }
 	else if (OXTStringBeginsWith(p_reference, OXTSTR("binfile:"), kOXTStringOptionCompareCaseless))
     {
-		OXTStringCopySubstring(p_reference, OXTRangeMake(8, UINDEX_MAX), &t_prefixless);
+		if (!OXTStringCopySubstring(p_reference, OXTRangeMake(8, UINDEX_MAX), &t_prefixless))
+			return false;
         p_reference = *t_prefixless;
     }
 

@@ -48,13 +48,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 IO_stat OXTDispatch::startup(void)
 {
-	startdir = OXTS_getcurdir();
-    /* UNCHECKED */ OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir);
-	char *eptr = strrchr(enginedir, PATH_SEPARATOR);
-	if (eptr != NULL)
-		*eptr = '\0';
-	else
-		*enginedir = '\0';
+	setstartfolders();
 
 	// set up image cache before the first stack is opened
 	OXTCachedImageRep::init();
@@ -131,8 +125,8 @@ IO_stat OXTDispatch::startup(void)
 		//   spill file
 		//   rest from project section
 		OXTAutoStringRef t_spill;
-        /* UNCHECKED */ OXTStringFormat(&t_spill, "%@.dat", OXTStartupGetEnginePath());
-		if (!OXTCapsuleFillNoCopy(t_capsule, (const void *)&OXTStandaloneGetCapsuleInfo() . data, 2044, false) ||
+		if (!OXTStringFormat(&t_spill, "%@.dat", OXTStartupGetEnginePath()) ||
+			!OXTCapsuleFillNoCopy(t_capsule, (const void *)&OXTStandaloneGetCapsuleInfo() . data, 2044, false) ||
 			!OXTCapsuleFillFromFile(t_capsule, *t_spill, 0, false) ||
 			!OXTCapsuleFillNoCopy(t_capsule, (const uint8_t *)&OXTStandaloneGetCapsuleInfo() . data + 2044, 2048, true))
 		{
@@ -141,8 +135,8 @@ IO_stat OXTDispatch::startup(void)
 		}
 	}
 	
-	// Process the capsule
-	if (!OXTCapsuleProcess(t_capsule))
+	// Process the capsule. (One without a stack has nothing to open)
+	if (!OXTCapsuleProcess(t_capsule) || t_info . stack == nullptr)
 	{
 		OXTCapsuleClose(t_capsule);
 		return IO_ERROR;

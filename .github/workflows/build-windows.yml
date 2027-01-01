@@ -1123,7 +1123,7 @@ jobs:
       - name: Engine tests
         id: engine_tests
         timeout-minutes: 45
-        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/(stack-windows|sheets)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
+        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/(stack-windows|sheets|font-names)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
 
       # A stack that is opened hidden and then shown is in front of the
       # backdrop, also when it has the keyboard by then. Up to 0.2.10 it was
@@ -1358,13 +1358,11 @@ jobs:
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
           $base = Join-Path $env:RUNNER_TEMP 'drawing-base'
-          $tags = gh release list --repo $env:DRAWING_BASE_REPO --exclude-drafts --limit 30 --json tagName --jq '.[].tagName'
-          $tag = $null
-          foreach ($t in $tags -match '^v[0-9]') {
-            gh release download $t --repo $env:DRAWING_BASE_REPO --pattern '*-win-x86_64-binaries.zip' --dir $base
-            if ($LASTEXITCODE -eq 0) { $tag = $t; break }
-          }
-          if (-not $tag) { throw "no release of $env:DRAWING_BASE_REPO with Windows binaries to compare the drawing with" }
+          # (it prints the tag and the path, and asks again when the network fails)
+          $found = python tools/ci/fetch_newest_release.py --repo $env:DRAWING_BASE_REPO --suffix=-win-x86_64-binaries.zip --dir $base
+          if ($LASTEXITCODE -ne 0) { throw "the newest release could not be downloaded" }
+          if (-not $found) { throw "no release of $env:DRAWING_BASE_REPO with Windows binaries to compare the drawing with" }
+          $tag = ($found -split ' ')[0]
           Write-Host "The release compared with: $tag of $env:DRAWING_BASE_REPO"
           & (Join-Path $env:ProgramFiles '7-Zip\7z.exe') x -y "-o$base" "$base\*-win-x86_64-binaries.zip" | Select-Object -Last 8 | Write-Host
           if ($LASTEXITCODE -ne 0) { throw "7z exited with code $LASTEXITCODE" }
@@ -1440,6 +1438,16 @@ jobs:
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/window_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-check.log"
+
+      # What the windows of stacks leave behind when they close: a script opens
+      # them, changes them and closes them again, many times over, and neither
+      # the engine's memory nor its handles and objects may grow, of which
+      # Windows gives a program 10,000 (tools/ci/window_leak_check.py,
+      # tools/ci/window-leak-check.livecodescript)
+      - name: Windows left behind check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/window_leak_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-leak-check.log"
 
       # What a user and a script get of the screens: where a script is told
       # they are, and what opens on each, at its edges and between two, also
@@ -2159,7 +2167,7 @@ jobs:
 
       - name: Engine tests
         timeout-minutes: 45
-        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --with-windows 'core/(network/|interface/(stack-windows|sheets)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
+        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --with-windows 'core/(network/|interface/(stack-windows|sheets|font-names)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
 
       # (see the win-x86_64 job's step of that name)
       - name: Backdrop show check
@@ -2256,6 +2264,12 @@ jobs:
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/window_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-check.log"
+
+      # What the windows of stacks leave behind, as in the win-x86_64 job
+      - name: Windows left behind check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/window_leak_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-leak-check.log"
 
       # What a user and a script get of the screens, as in the win-x86_64 job
       - name: Screens check

@@ -85,14 +85,19 @@ OXTEffectList *OXTEffectsTake(void)
 	return t_effects;
 }
 
+void OXTEffectsDelete(OXTEffectList *p_effect)
+{
+	while (p_effect != nil)
+	{
+		OXTEffectList *t_next = p_effect -> next;
+		delete p_effect;
+		p_effect = t_next;
+	}
+}
+
 void OXTEffectsForget(void)
 {
-	while (s_effects != nil)
-	{
-		OXTEffectList *t_effect = s_effects;
-		s_effects = t_effect -> next;
-		delete t_effect;
-	}
+	OXTEffectsDelete(OXTEffectsTake());
 }
 
 void OXTEffectsSetRect(const OXTRectangle& p_rect)
@@ -236,7 +241,7 @@ Parse_stat OXTVisualEffect::parse(OXTScriptPoint &sp)
 		bool t_has_id = false;
 	
         if (sp . next(type) == PS_NORMAL && type == ST_ID)
-            OXTStringConvertToCString(sp . gettoken_stringref(), &t_key);
+            OXTMust(OXTStringConvertToCString(sp . gettoken_stringref(), &t_key));
 		
 		if (sp . skip_token(SP_FACTOR, TT_PROPERTY, P_ID) == PS_NORMAL)
 			t_has_id = true;
@@ -304,11 +309,11 @@ void OXTVisualEffect::exec_ctxt(OXTExecContext &ctxt)
             return;
 
 		OXTAutoStringRef t_key;
-		/* UNCHECKED */ OXTStringCreateWithCString(t_parameter -> key, &t_key);
+		OXTMust(OXTStringCreateWithCString(t_parameter -> key, &t_key));
 
 		OXTInterfaceMakeVisualEffectArgument(ctxt, *t_value, *t_key, t_parameter -> has_id, t_argument);
 
-		/* UNCHECKED */ t_args_array . Push(t_argument);
+		OXTMust(t_args_array . Push(t_argument));
 	}
 
     // AL-2014-08-14: [[ Bug 13176 ]] Pass in array Ptr rather than PtrRef

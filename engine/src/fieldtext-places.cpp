@@ -36,11 +36,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "OXTBlock.h"
 #include "util.h"
 #include "oxttheme.h"
+#include "graphics_util.h"
 #include "globals.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTField::positioncursor(Boolean force, Boolean goal, OXTRectangle &drect, int4 yoffset, bool primary)
+void OXTField::positioncursor(Boolean force, Boolean goal, OXTParagraphCursorRect &drect, int4 yoffset, bool primary)
 {
 	if (flags & F_LIST_BEHAVIOR && OXTThemeGetLook() != LF_WIN95)
 	{
@@ -111,7 +112,7 @@ void OXTField::positioncursor(Boolean force, Boolean goal, OXTRectangle &drect, 
 				{
 					// MW-2012-03-13: [[ Bug ]] Make sure we scroll the field towards
 					//   the left edge if the longest line has got cropped.
-					dx = (getcontentx() + textwidth + rightmargin - DEFAULT_BORDER) - (mrect . x + mrect . width);
+					dx = (getcontentx() + gettextwidth() + rightmargin - DEFAULT_BORDER) - (mrect . x + mrect . width);
 					if (dx < 0)
 					{
 						dx =  OXTU_max(-textx, dx);
@@ -139,30 +140,30 @@ void OXTField::positioncursor(Boolean force, Boolean goal, OXTRectangle &drect, 
 		return;
 
 	// MW-2012-01-25: [[ FieldMetrics ]] Compute the dirty rect of the cursor.
-	drect.x = newx;
-	drect.y = newy;
-	drect = OXTU_intersect_rect(drect, mrect);
-	if (drect.width && drect.height
+	// (When the text is scrolled, its place can be far out of the field.)
+	OXTRectangle t_shown;
+	t_shown = OXTRectangle32ToOXTRectangle(OXTRectangle32Intersect(OXTRectangle32Make(newx, newy, drect.width, drect.height), OXTRectangle32FromOXTRectangle(mrect)));
+	if (t_shown.width && t_shown.height
 	        && opened && state & (CS_KFOCUSED | CS_DRAG_TEXT))
 	{
 		if (flags & F_LIST_BEHAVIOR)
 		{
-			drect.x = mrect.x + 2;
-			drect.width = mrect.width - 4;
+			t_shown.x = mrect.x + 2;
+			t_shown.width = mrect.width - 4;
 			if (OXTThemeGetLook() != LF_WIN95)
 			{
-				drect.x--;
-				drect.width += 2;
+				t_shown.x--;
+				t_shown.width += 2;
 			}
 		}
         if (primary)
-            cursorrectp = drect;
+            cursorrectp = t_shown;
         else
-            cursorrects = drect;
+            cursorrects = t_shown;
 		cursorfield = this;
 		cursoron = True;
 		// MW-2011-08-18: [[ Layers ]] Invalidate the dirty rect.
-		layer_redrawrect(drect);
+		layer_redrawrect(t_shown);
 	}
 	else
 	{
@@ -238,7 +239,7 @@ Boolean OXTField::locmarkpoint(OXTPoint p, Boolean wholeline, Boolean wholeword,
 		pgptr = pgptr->next();
 	}
 	int4 y = 0;
-	uint2 pgheight = pgptr->getheight(fixedheight);
+	int4 pgheight = pgptr->getheight(fixedheight);
 	while (pgptr->next() != paragraphs && y + pgheight <= cy)
 	{
 		y += pgheight;
@@ -303,19 +304,17 @@ OXTRectangle OXTField::firstRectForCharacterRange(int32_t& si, int32_t& ei)
 	minx = maxx = x;
 	sptr -> getxextents(t_si, t_ei, minx, maxx);
 	
-	OXTRectangle t_rect;
-	t_rect . x = OXTRealToInteger<int2>(minx + getcontentx());
-	t_rect . y = OXTRealToInteger<int2>(y + yoffset);
-	t_rect . width = OXTRealToInteger<uint2>(maxx - minx);
-	t_rect . height = sptr -> heightoflinewithindex(t_si, fixedheight);
-	
-	return t_rect;
+	return OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(OXTFieldPlaceFromReal(minx + getcontentx()),
+	                                                         OXTFieldPlaceFromReal(y + yoffset),
+	                                                         OXTFieldPlaceFromReal(maxx - minx),
+	                                                         sptr -> heightoflinewithindex(t_si, fixedheight)));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
 OXTLine *OXTParagraph::indextoline(findex_t tindex)
 {
+	ensurelines();
 	OXTLine *lptr = lines;
 	findex_t i, l;
 	do
@@ -331,7 +330,7 @@ OXTLine *OXTParagraph::indextoline(findex_t tindex)
 
 // MW-2012-01-25: [[ ParaStyles ]] The 'include_space' parameter, if true, means that
 //   the returned rect will take into account space before and after.
-OXTRectangle OXTParagraph::getcursorrect(findex_t fi, uint2 fixedheight, bool p_include_space, OXTParagraphCursorType p_type)
+OXTParagraphCursorRect OXTParagraph::getcursorrect(findex_t fi, uint2 fixedheight, bool p_include_space, OXTParagraphCursorType p_type)
 {
 	if (fi < 0)
 		fi = focusedindex;
@@ -347,8 +346,8 @@ OXTRectangle OXTParagraph::getcursorrect(findex_t fi, uint2 fixedheight, bool p_
 	t_space_below = computebottommargin();
 
 	// MW-2012-01-08: [[ ParaStyles ]] Top of text starts after spacing above.
-	OXTRectangle drect;
-	drect.y = int2(1 + t_space_above);
+	OXTParagraphCursorRect drect;
+	drect.y = 1 + t_space_above;
 
 	OXTLine *lptr;
 	findex_t i, l;
@@ -358,26 +357,20 @@ OXTRectangle OXTParagraph::getcursorrect(findex_t fi, uint2 fixedheight, bool p_
 	t_first_line = true;
 	while (fi >= i + l && lptr->next() != lines)
 	{
-		if (fixedheight == 0)
-			drect.y = OXTRealToInteger<int2>(drect.y + ceilf(lptr->GetHeight()));
-		else
-			drect.y += fixedheight;
+		drect.y = OXTMin(drect.y + lptr->GetHeightInParagraph(fixedheight), (int32_t)kOXTFieldFarthestPlace);
 		lptr = lptr->next();
 		lptr->GetRange(i, l);
 		t_first_line = false;
 	};
-	if (fixedheight == 0)
-		drect.height = OXTRealToInteger<uint2>(ceilf(lptr->GetHeight()) - 2);
-	else
-		drect.height = fixedheight - 2;
+	drect.height = lptr->GetHeightInParagraph(fixedheight) - 2;
     if (p_type == kOXTParagraphCursorTypeFull ||
         p_type == kOXTParagraphCursorTypePrimary)
     {
-        drect.x = OXTRealToInteger<int2>(lptr->GetCursorXPrimary(fi, moving_forward));
+        drect.x = OXTFieldPlaceFromReal(lptr->GetCursorXPrimary(fi, moving_forward));
 	}
     else
     {
-        drect.x = OXTRealToInteger<int2>(lptr->GetCursorXSecondary(fi, moving_forward));
+        drect.x = OXTFieldPlaceFromReal(lptr->GetCursorXSecondary(fi, moving_forward));
     }
     
 	// MW-2012-01-08: [[ ParaStyles ]] If we want the 'full height' of the
@@ -419,6 +412,7 @@ void OXTParagraph::indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, co
 	// MW-2012-01-08: [[ ParaStyles ]] Text starts after spacing above.
 	y = computetopmargin();
 	
+	ensurelines();
 	OXTLine *lptr = lines;
 	while (True)
 	{
@@ -429,10 +423,7 @@ void OXTParagraph::indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, co
 			x = getx(tindex, lptr);
 			break;
 		}
-		if (fixedheight == 0)
-            y += ceilf(lptr->GetHeight());
-		else
-			y += fixedheight;
+		y += lptr->GetHeightInParagraph(fixedheight);
 		lptr = lptr->next();
 	}
 }
@@ -443,7 +434,7 @@ void OXTParagraph::indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, co
 //   does), and the baseline is where draw() hands the line its text: the top
 //   plus the line's ascent (the field's fixed ascent with a fixedLineHeight),
 //   less one, rounded up.
-coord_t OXTParagraph::indextobaseline(findex_t tindex, uint2 fixedheight, uint2 fixedascent)
+coord_t OXTParagraph::indextobaseline(findex_t tindex, uint2 fixedheight, int32_t fixedascent)
 {
 	coord_t y = computetopmargin();
 	OXTLine *lptr = lines;
@@ -455,10 +446,7 @@ coord_t OXTParagraph::indextobaseline(findex_t tindex, uint2 fixedheight, uint2 
 		lptr->GetRange(i, l);
 		if (i + l > tindex || lptr->next() == lines)
 			break;
-		if (fixedheight == 0)
-			y += ceilf(lptr->GetHeight());
-		else
-			y += fixedheight;
+		y += lptr->GetHeightInParagraph(fixedheight);
 		lptr = lptr->next();
 	}
 
@@ -471,9 +459,10 @@ coord_t OXTParagraph::indextobaseline(findex_t tindex, uint2 fixedheight, uint2 
 	return y + t_ascent - 1;
 }
 
-uint2 OXTParagraph::getyextent(findex_t tindex, uint2 fixedheight)
+int32_t OXTParagraph::getyextent(findex_t tindex, uint2 fixedheight)
 {
-	uint2 y;
+	ensurelines();
+	int32_t y;
 	OXTLine *lptr = lines;
 	findex_t i, l;
 
@@ -481,10 +470,7 @@ uint2 OXTParagraph::getyextent(findex_t tindex, uint2 fixedheight)
 	y = computetopmargin();
 	do
 	{
-		if (fixedheight == 0)
-            y = OXTRealToInteger<uint2>(y + ceilf(lptr->GetHeight()));
-		else
-			y += fixedheight;
+		y = OXTMin(y + lptr->GetHeightInParagraph(fixedheight), (int32_t)kOXTFieldFarthestPlace);
 		lptr->GetRange(i, l);
 		lptr = lptr->next();
 	}
@@ -602,30 +588,23 @@ void OXTParagraph::getxextents(findex_t &si, findex_t &ei, coord_t &minx, coord_
 	ei -= gettextlengthcr();
 }
 
-void OXTParagraph::getclickindex(int2 x, int2 y,
+void OXTParagraph::getclickindex(int4 x, int4 y,
                                    uint2 fixedheight, findex_t &si, findex_t &ei,
                                    Boolean wholeword, Boolean chunk)
 {
-	uint2 theight;
-	if (fixedheight == 0)
-        theight = OXTRealToInteger<uint2>(ceilf(lines->GetHeight()));
-	else
-		theight = fixedheight;
+	ensurelines();
+	int32_t theight = lines->GetHeightInParagraph(fixedheight);
 
 	// MW-2012-01-08: [[ ParaStyles ]] Text starts after spacing above.
-	uint2 ty = computetopmargin();
+	int4 ty = computetopmargin();
 
 	OXTLine *lptr = lines;
 	while (y > ty + theight && lptr->next() != lines)
 	{
 		ty += theight;
 		lptr = lptr->next();
-		if (fixedheight == 0)
-            theight = OXTRealToInteger<uint2>(ceilf(lptr->GetHeight()));
+		theight = lptr->GetHeightInParagraph(fixedheight);
 	};
-
-	// MW-2012-01-08: [[ ParaStyles ]] Text finishes before spacing below.
-	ty += computebottommargin();
 
 	// MW-2012-01-08: [[ Paragraph Align ]] Adjust the x start taking into account
 	//   indents, list indents and alignment. (Field to Paragraph so -ve)
@@ -730,7 +709,8 @@ coord_t OXTLine::GetCursorXSecondary(findex_t fi, bool moving_forward)
     return GetCursorXHelper(fi, moving_forward);
 }
 
-bool OXTLine::GetRightToLeftExtents(findex_t si, findex_t ei, coord_t& r_left, coord_t& r_right)
+// The outer edges of what the line has of these chars. Returns false where it has none of them
+bool OXTLine::GetExtents(findex_t si, findex_t ei, coord_t& r_left, coord_t& r_right, bool& r_right_to_left)
 {
     bool t_right_to_left = false;
     bool t_found = false;
@@ -769,9 +749,19 @@ bool OXTLine::GetRightToLeftExtents(findex_t si, findex_t ei, coord_t& r_left, c
             sgptr = sgptr->next();
     }
     
-    if (!t_right_to_left || !t_found)
+    r_right_to_left = t_right_to_left;
+    r_left = t_left;
+    r_right = t_right;
+    return t_found;
+}
+
+bool OXTLine::GetRightToLeftExtents(findex_t si, findex_t ei, coord_t& r_left, coord_t& r_right)
+{
+    coord_t t_left, t_right;
+    bool t_right_to_left;
+    if (!GetExtents(si, ei, t_left, t_right, t_right_to_left) || !t_right_to_left)
         return false;
-    
+
     r_left = t_left;
     r_right = t_right;
     return true;

@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "notify.h"
 #include "eventqueue.h"
 #include "redraw.h"
+#include "scriptflow.h"
 #include "exec-interface.h"
 
 #include "mbldc.h"
@@ -39,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidutil.h"
 #include "mblandroidjava.h"
 #include "mblandroidthreads.h"
+#include "nomemory.h"
 
 #include <jni.h>
 #include <android/bitmap.h>
@@ -142,6 +144,8 @@ bool OXTScreenDC::getbeepsound(OXTStringRef& r_beep_sound)
 
 void OXTScreenDC::getbeep(uint4 property, int4& r_value)
 {
+	// (Android has none of these settings)
+	r_value = 0;
 }
 
 void OXTScreenDC::setbeep(uint4 property, int4 beep)
@@ -195,7 +199,7 @@ OXTImageBitmap *OXTScreenDC::snapshot(OXTRectangle &r, uint4 window, OXTStringRe
 	t_copy = nil;
 	
 	// return a copy of the image bitmap
-	OXTImageCopyBitmap(&t_imagebitmap, t_copy);
+	OXTOrTellScript(OXTImageCopyBitmap(&t_imagebitmap, t_copy));
 	
 	AndroidBitmap_unlockPixels(env, t_bitmap);
 	
@@ -325,6 +329,16 @@ Boolean OXTScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
     OXTDeletedObjectsLeaveWait(dispatch);
     
 	return abort;
+}
+
+bool OXTAndroidWaitForAnswer(bool p_dispatch, double p_seconds)
+{
+	OXTscreen -> wait(p_seconds, p_dispatch, True);
+	if (OXTAndroidEngineIsRunning())
+		return true;
+
+	OXTExitToTop::SetAsked(true);
+	return false;
 }
 
 // MW-2011-08-16: [[ Wait ]] This is a no-op on Android at the moment.

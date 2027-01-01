@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidthreads.h"
 #include "mblandroidwindow.h"
 #include "mblandroidopengl.h"
+#include "nomemory.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -104,19 +105,14 @@ public:
 	template <class C>
 	static OXTMessageEvent* create(OXTObjectHandle p_object, const char *p_message)
 	{
-		C *t_event = nil;
-		if (!OXTMemoryCreate(t_event))
+		OXTAutoPointer<C> t_event;
+		t_event = new (nothrow) C;
+		if (!t_event || !t_event->setMessage(p_message))
 			return nil;
-
-		if (!t_event->setMessage(p_message))
-		{
-			OXTMemoryDestroy(t_event);
-			return nil;
-		}
 
 		t_event->setObject(p_object);
 
-		return t_event;
+		return t_event . Release();
 	}
     
     static OXTMessageEvent* create(OXTObjectHandle p_object, const char *p_message)
@@ -128,22 +124,21 @@ public:
 	{
         //OXTLog("dispatch message \"%@\"", OXTNameGetString(m_message));
 		if (m_object.IsValid())
-			m_object -> message(m_message);
+			m_object -> message(*m_message);
 	}
 
 	void Destroy(void)
 	{
-		OXTValueRelease(m_message);
 		delete this;
 	}
 
 protected:
-	OXTNameRef m_message;
+	OXTNewAutoNameRef m_message;
 	OXTObjectHandle m_object;
 
 	bool setMessage(const char *p_message)
 	{
-		return OXTNameCreateWithNativeChars((const char_t*)p_message, strlen(p_message), m_message);
+		return OXTNameCreateWithNativeChars((const char_t*)p_message, strlen(p_message), &m_message);
 	}
 
 	bool setObject(OXTObjectHandle p_object)
@@ -161,7 +156,7 @@ public:
 		//OXTLog("dispatching backPressed event", nil);
 		if (m_object.IsValid())
 		{
-			Exec_stat t_stat = m_object -> message(m_message);
+			Exec_stat t_stat = m_object -> message(*m_message);
 			//OXTLog("message result: %d", t_stat);
 			if (ES_PASS == t_stat || ES_NOT_HANDLED == t_stat)
 			{
@@ -239,6 +234,8 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doResume(JNIEnv *env, jobj
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLowMemory(JNIEnv *env, jobject object)
 {
 	OXTLog("doLowMemory called");
+	if (!OXTAndroidEngineIsOpen())
+		return;
 	static_cast<OXTScreenDC *>(OXTscreen) -> compact_memory();
 }
 
@@ -251,7 +248,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doProcess(JNIEnv *env, job
 //   method - just calls OXTScreenDC::wait().
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doWait(JNIEnv *env, jobject object, double time, bool dispatch, bool anyevent)
 {
-	if (!OXTAndroidEngineIsRunning())
+	if (!OXTAndroidEngineIsRunning() || !OXTAndroidEngineIsOpen())
 		return;
 	
 	OXTscreen -> wait(time, dispatch, anyevent);
@@ -260,6 +257,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doWait(JNIEnv *env, jobjec
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doReconfigure(JNIEnv *env, jobject object, int x, int y, int w, int h, jobject bitmap)
 {
 	OXTLog("doReconfigure(%d, %d, %d, %d, %p)", x, y, w, h, bitmap);
+
+	if (!OXTAndroidEngineIsOpen())
+		return;
 
 	bool t_resizing_bitmap;
 	t_resizing_bitmap = OXTAndroidWindowSetBitmap(env, x, y, bitmap);
@@ -277,6 +277,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doReconfigure(JNIEnv *env,
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doTouch(JNIEnv *env, jobject object, int action, int id, int timestamp, int x, int y)
 {
+	if (!OXTAndroidEngineIsOpen())
+		return;
+
 	OXTEventTouchPhase t_phase;
 	switch(action)
 	{
@@ -312,12 +315,16 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doTouch(JNIEnv *env, jobje
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doKeyPress(JNIEnv *env, jobject object, int modifiers, int char_code, int key_code)
 {
 	//OXTLog("doTouch(%d, %d, %d, %d, %d)", action, id, timestamp, x, y);
+	if (!OXTAndroidEngineIsOpen())
+		return;
 	static_cast<OXTScreenDC *>(OXTscreen) -> handle_key_press(modifiers, char_code, key_code);
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doShake(JNIEnv *env, jobject object, int action, jlong timestamp)
 {
 	OXTLog("doShake(%d, %d)", action, timestamp);
+	if (!OXTAndroidEngineIsOpen())
+		return;
 	static_cast<OXTScreenDC *>(OXTscreen) -> handle_motion((OXTEventMotionType)action, timestamp);
 }
 
@@ -360,31 +367,36 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doMailCanceled(JNIEnv *env
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doBackPressed(JNIEnv *env, jobject object)
 {
-	OXTAndroidBackPressed();
+	if (OXTAndroidEngineIsOpen())
+		OXTAndroidBackPressed();
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doMenuKey(JNIEnv *env, jobject object)
 {
-	OXTAndroidMenuKey();
+	if (OXTAndroidEngineIsOpen())
+		OXTAndroidMenuKey();
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doSearchKey(JNIEnv *env, jobject object)
 {
-	OXTAndroidSearchKey();
+	if (OXTAndroidEngineIsOpen())
+		OXTAndroidSearchKey();
 }
 
 void OXTAndroidOrientationChanged(int orientation);
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doOrientationChanged(JNIEnv *env, jobject object, jint orientation)
 {
-	OXTAndroidOrientationChanged(orientation);
+	if (OXTAndroidEngineIsOpen())
+		OXTAndroidOrientationChanged(orientation);
 }
 
 //////////
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doSystemAppearanceChanged(JNIEnv *env, jobject object)
 {
-	OXTNotificationPostSystemAppearanceChanged();
+	if (OXTAndroidEngineIsOpen())
+		OXTNotificationPostSystemAppearanceChanged();
 }
 
 //////////
@@ -427,12 +439,14 @@ struct OXTKeyboardDeactivatedEvent: public OXTCustomEvent
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doKeyboardShown(JNIEnv *env, jobject object, int height)
 {
-	OXTEventQueuePostCustom(new OXTKeyboardActivatedEvent(height));
+	if (OXTAndroidEngineIsOpen())
+		OXTEventQueuePostCustom(new OXTKeyboardActivatedEvent(height));
 }
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doKeyboardHidden(JNIEnv *env, jobject object)
 {
-	OXTEventQueuePostCustom(new OXTKeyboardDeactivatedEvent);
+	if (OXTAndroidEngineIsOpen())
+		OXTEventQueuePostCustom(new OXTKeyboardDeactivatedEvent);
 }
 
 //////////
@@ -465,7 +479,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doMediaDone(JNIEnv *env, j
     
     if (p_media_content != nil)
 	{
-		OXTJavaStringToStringRef(env, p_media_content, s_media_content);
+		OXTOrTellScript(OXTJavaStringToStringRef(env, p_media_content, s_media_content));
 	}
 
 	OXTAndroidMediaDone(s_media_content);
@@ -480,14 +494,15 @@ extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchFromUrl
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchFromUrl(JNIEnv *env, jobject object, jstring url)
 {
 	OXTAutoStringRef t_url_str;
-    if (OXTJavaStringToStringRef(env, url, &t_url_str))
+    if (OXTAndroidEngineIsOpen() && OXTJavaStringToStringRef(env, url, &t_url_str))
         OXTNotificationPostUrlWakeUp(*t_url_str);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchDataChanged(JNIEnv *env, jobject object) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doLaunchDataChanged(JNIEnv *env, jobject object)
 {
-	/* UNCHECKED */ OXTNotificationPostLaunchDataChanged();
+	if (OXTAndroidEngineIsOpen())
+		OXTNotificationPostLaunchDataChanged();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -508,7 +523,7 @@ static void doSurfaceDestroyedCallback(void *)
 	// Make sure we do a full redraw when we get the surface back. We must do this
 	// before we finish the OpenGL context as we could make OpenGL calls at this
 	// point.
-	if (OXTAndroidOpenGLIsOn())
+	if (OXTAndroidEngineIsOpen() && OXTAndroidOpenGLIsOn())
 		OXTRedrawDirtyScreen();
 
 	OXTAndroidOpenGLSurfaceLost();
@@ -542,6 +557,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_OpenGLView_doSurfaceChanged(JNIEn
 {
 	OXTLog("doSurfaceChanged called");
 
+	if (!OXTAndroidEngineIsOpen())
+		return;
+
 	bool t_is_init;
 	t_is_init = OXTAndroidOpenGLSetView(env, p_view);
 
@@ -553,6 +571,10 @@ JNIEXPORT void JNICALL Java_com_runrev_android_OpenGLView_doSurfaceChanged(JNIEn
 extern "C" JNIEXPORT jstring JNICALL Java_com_runrev_android_Engine_doGetCustomPropertyValue(JNIEnv *env, jobject object, jstring set, jstring property) __attribute__((visibility("default")));
 JNIEXPORT jstring JNICALL Java_com_runrev_android_Engine_doGetCustomPropertyValue(JNIEnv *env, jobject object, jstring set, jstring property)
 {
+    // (There is no stack yet before the first one opens)
+    if (!OXTAndroidEngineIsOpen() || OXTDefaultStackGet() == nil)
+        return nil;
+
     bool t_success = true;
 
     jstring t_js = nil;
@@ -562,16 +584,14 @@ JNIEXPORT jstring JNICALL Java_com_runrev_android_Engine_doGetCustomPropertyValu
     t_success = OXTJavaStringToStringRef(env, set, &t_set) && OXTJavaStringToStringRef(env, property, &t_property);
 
     OXTNewAutoNameRef t_set_name, t_prop_name;
-    if (t_success)
-    {
-        OXTNameCreate(*t_set, &t_set_name);
+    t_success = t_success &&
+        OXTNameCreate(*t_set, &t_set_name) &&
         OXTNameCreate(*t_property, &t_prop_name);
-    }
 
     OXTExecValue t_value;
     OXTExecContext ctxt(nil, nil, nil);
     
-    if (OXTDefaultStackGet() -> getcustomprop(ctxt, *t_set_name, *t_prop_name, nil, t_value))
+    if (t_success && OXTDefaultStackGet() -> getcustomprop(ctxt, *t_set_name, *t_prop_name, nil, t_value))
     {
         OXTAutoStringRef t_string_value;
         OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value , kOXTExecValueTypeStringRef, &(&t_string_value));
@@ -587,6 +607,9 @@ JNIEXPORT jstring JNICALL Java_com_runrev_android_Engine_doGetCustomPropertyValu
 
 JNIEXPORT jobject JNICALL Java_com_runrev_android_Engine_doGetFocusedRect(JNIEnv *env, jobject object)
 {
+    if (!OXTAndroidEngineIsOpen() || OXTDefaultStackGet() == nil)
+        return nullptr;
+
     OXTObject *t_object = OXTField::getactive();
     if (t_object == nullptr)
     {
@@ -727,7 +750,9 @@ private:
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doNativeNotify(JNIEnv *env, jobject object, jlong p_callback, jlong p_context) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doNativeNotify(JNIEnv *env, jobject object, jlong p_callback, jlong p_context)
 {
-	co_yield_to_engine_and_call((co_yield_callback_t)p_callback, (void *)p_context);
+	// (The external whose function it is has gone with the engine)
+	if (OXTAndroidEngineIsOpen())
+		co_yield_to_engine_and_call((co_yield_callback_t)p_callback, (void *)p_context);
 }
 
 bool android_run_on_main_thread(void *p_callback, void *p_callback_state, int p_options)

@@ -1273,42 +1273,6 @@ Boolean OXTCard::del(bool p_check_flag)
     return OXTObject::del(p_check_flag);
 }
 
-struct UpdateDataIdsVisitor: public OXTObjectVisitor
-{
-	unsigned int card_id;
-
-	UpdateDataIdsVisitor(unsigned int p_card_id)
-		: card_id(p_card_id)
-	{
-	}
-
-	bool OnField(OXTField *p_field)
-	{
-		if (!p_field -> getflag(F_SHARED_TEXT))
-		{
-			OXTCdata *t_data;
-			t_data = p_field -> getcarddata(0);
-			if (t_data != NULL)
-				t_data -> setid(card_id);
-		}
-
-		return true;
-	}
-
-	bool OnButton(OXTButton *p_button)
-	{
-		if (!p_button -> getflag(F_SHARED_HILITE))
-		{
-			OXTCdata *t_data;
-			t_data = p_button -> getdata(0, False);
-			if (t_data != NULL)
-				t_data -> setid(card_id);
-		}
-
-		return true;
-	}
-};
-
 void OXTCard::paste(void)
 {
 	OXTStackHandle t_stack = OXTDefaultStackGet() -> GetHandle();
@@ -1325,8 +1289,7 @@ void OXTCard::paste(void)
 
 	// Now we have a new id, make sure we update the ids of all attached non-shared
 	// data.
-	UpdateDataIdsVisitor t_visitor(obj_id);
-	visit(VISIT_STYLE_DEPTH_LAST, 0, &t_visitor);	
+	OXTCdataSetCardOfCopy(this, obj_id);
 
 	setparent(t_stack);
 	if (objptrs != NULL)
@@ -1612,6 +1575,8 @@ OXTCard *OXTCard::clone(Boolean attach, Boolean controls, OXTStack *p_parent)
 			OXTObjptr *optr = objptrs;
 			do
 			{
+				OXTAssert(newoptr != NULL);
+
 				// MW-2011-08-09: [[ Groups ]] If a group is shared then it needs
 				//   special handling.
 				if (optr->getref()->gettype() == CT_GROUP && static_cast<OXTGroup *>(optr -> getref()) -> isshared())
@@ -1687,6 +1652,50 @@ OXTCard *OXTCard::clone(Boolean attach, Boolean controls, OXTStack *p_parent)
 	if (objptrs != NULL && !opened && !isdeleted())
 		clear();
 	return newcptr;
+}
+
+size_t OXTCard::getsizeofcopy(size_t& x_largest)
+{
+	size_t t_size = OXTObject::getsizeofcopy(x_largest);
+	if (objptrs != NULL)
+	{
+		// (A shared group is on the copy too, if that is in the same stack)
+		bool t_is_for_another_stack = getstack() != OXTDefaultStackGet();
+		OXTObjptr *t_place = objptrs;
+		do
+		{
+			OXTControl *t_control = t_place->getref();
+			if (t_control == NULL)
+				t_size += sizeof(OXTObjptr) + 16;
+			else if (t_control->gettype() == CT_GROUP && static_cast<OXTGroup *>(t_control)->isshared() && !t_is_for_another_stack)
+				t_size += sizeof(OXTObjptr) + 16 + t_control->getsizeofcarddata(obj_id, x_largest);
+			else
+				t_size += t_control->getsizeofcopy(x_largest);
+			t_place = t_place->next();
+		}
+		while (t_place != objptrs);
+	}
+	return t_size;
+}
+
+size_t OXTCard::getsizeofdata(size_t& r_places, size_t& x_largest)
+{
+	size_t t_size = 0;
+	r_places = 0;
+	if (objptrs != NULL)
+	{
+		OXTObjptr *t_place = objptrs;
+		do
+		{
+			OXTControl *t_control = t_place->getref();
+			if (t_control != NULL)
+				t_size += t_control->getsizeofcarddata(obj_id, x_largest);
+			r_places += 1;
+			t_place = t_place->next();
+		}
+		while (t_place != objptrs);
+	}
+	return t_size;
 }
 
 void OXTCard::clonedata(OXTCard *source)
@@ -2031,6 +2040,8 @@ static OXTGroup *findgroup(OXTControl *p_control, uint4 p_id)
 
 void OXTCard::restorecontrol(OXTControl *p_control, uint2 p_layer, uint4 p_group)
 {
+	OXTAssert(p_control != nullptr);
+
 	// The one that was before it, and what that is in
 	OXTControl *t_previous = nullptr;
 	OXTObjptr *t_previous_ptr = nullptr;
@@ -2202,7 +2213,7 @@ OXTImage *OXTCard::createimage()
 Boolean OXTCard::removecontrol(OXTControl *cptr, Boolean needredraw, Boolean cf)
 {
 	removedcontrol = NULL;
-	if (objptrs == NULL)
+	if (objptrs == NULL || cptr == NULL)
 		return False;
 
 	OXTStack *t_stack;

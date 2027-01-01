@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxterror.h"
 
 #include "raw-clipboard.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -286,7 +287,7 @@ bool OXTPasteboardCopyAsTypeForLegacyClipboard(const OXTClipboard* p_clipboard, 
             // Copy as text and then encode to UTF-16
             OXTAutoStringRef t_as_text;
             if (p_clipboard->CopyAsText(&t_as_text))
-                return OXTStringEncode(*t_as_text, kOXTStringEncodingUTF16, false, (OXTDataRef&)r_value);
+                return OXTOrTellScript(OXTStringEncode(*t_as_text, kOXTStringEncodingUTF16, false, (OXTDataRef&)r_value));
         }
         else if (p_as_type == TRANSFER_TYPE_STYLED_TEXT)
         {
@@ -957,7 +958,7 @@ void OXTPasteboardProcessToClipboard(OXTExecContext& ctxt, OXTObjectPtr *p_targe
 		{
 			OXTAutoDataRef t_image_data;
 			if (static_cast<OXTImage *>(p_targets[0] . object) -> getclipboardtext(&t_image_data))
-                /* UNCHECKED */ OXTClipboard::GetSystemClipboard()->AddImage(*t_image_data);
+                (void)OXTClipboard::GetSystemClipboard()->AddImage(*t_image_data);
 		}
 
 	// Close the clipboard. If this returns false, then it means the

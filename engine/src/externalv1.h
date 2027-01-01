@@ -210,7 +210,10 @@ enum OXTExternalError
 	kOXTExternalErrorUnlicensed = 42,
 };
 
-enum OXTExternalContextQueryTag
+// (An external can hand the engine any number for some of these, such as a query that only a
+// later engine knows, and gets an error for it. So each of them has its type, which makes
+// every number a value that it can have.)
+enum OXTExternalContextQueryTag : unsigned int
 {
     kOXTExternalContextQueryMe = 1,
     kOXTExternalContextQueryTarget,
@@ -244,7 +247,7 @@ enum OXTExternalContextQueryTag
 	kOXTExternalContextQueryHasLicenseCheck,
 };
 
-enum OXTExternalVariableQueryTag
+enum OXTExternalVariableQueryTag : unsigned int
 {
     kOXTExternalVariableQueryIsTemporary = 1,
     kOXTExternalVariableQueryIsTransient,
@@ -261,7 +264,7 @@ enum OXTExternalVariableQueryTag
     kOXTExternalVariableQueryIsEmpty, // V5
 };
 
-enum OXTExternalInterfaceQueryTag
+enum OXTExternalInterfaceQueryTag : unsigned int
 {
     kOXTExternalInterfaceQueryView = 1,
     kOXTExternalInterfaceQueryViewScale = 2,
@@ -286,7 +289,7 @@ enum
     kOXTExternalObjectUpdateOptionRect = 1 << 0,
 };
 
-enum OXTExternalDispatchType
+enum OXTExternalDispatchType : unsigned int
 {
     kOXTExternalDispatchCommand,
     kOXTExternalDispatchFunction
@@ -311,7 +314,7 @@ enum OXTExternalLicenseType
 	kOXTExternalLicenseTypeBusiness = 3000,
 };
 
-enum OXTExternalHandlerType
+enum OXTExternalHandlerType : unsigned int
 {
     kOXTExternalHandlerTypeNone,
     kOXTExternalHandlerTypeCommand,
@@ -479,7 +482,7 @@ public:
     
 private:
     uint32_t m_references;
-    char* m_string_conversion;
+    OXTAutoMallocPointer<char> m_string_conversion;
 };
 
 class OXTTransientExternalVariable: public OXTExternalVariable
@@ -494,7 +497,7 @@ public:
     virtual void SetValueRef(OXTValueRef value);
     
 private:
-    OXTValueRef m_value;
+    OXTAutoValueRef m_value;
 };
 
 class OXTTemporaryExternalVariable: public OXTTransientExternalVariable

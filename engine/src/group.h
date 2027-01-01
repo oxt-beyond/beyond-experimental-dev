@@ -122,6 +122,7 @@ public:
 
 	// virtual functions from OXTControl
 	IO_stat load(IO_handle stream, uint32_t version);
+	void leaveoutmissingscrollbars(void);
 	IO_stat extendedload(OXTObjectInputStream& p_stream, uint32_t version, uint4 p_length);
 	IO_stat save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version);
 	IO_stat extendedsave(OXTObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
@@ -129,6 +130,8 @@ public:
 
 	virtual Boolean kfocusset(OXTControl *target);
 	virtual OXTControl *clone(Boolean attach, Object_pos p, bool invisible);
+	virtual size_t getsizeofcopy(size_t& x_largest);
+	virtual size_t getsizeofcarddata(uint4 p_card_id, size_t& x_largest);
 
 	// MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.
 	virtual void draw(OXTDC *dc, const OXTRectangle &dirty, bool p_isolated, bool p_sprite);

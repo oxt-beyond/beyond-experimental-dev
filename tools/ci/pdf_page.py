@@ -21,8 +21,10 @@ The drawing diff (tools/ci/drawing_diff.py) compares the PDFs that two
 engines print object by object, which holds them to the byte as long as one
 version of cairo writes both. Another version writes the same page in other
 words: from its top down instead of from its bottom up, with a font as it is
-instead of redrawn, with its links in another place of the file. This module
-reads the words and compares what they say.
+instead of redrawn, with its links in another place of the file. And one version
+writes an area and its line as one thing where both have the same path, which a
+gradient is a pattern of then. This module reads the words and compares what
+they say.
 
   python3 tools/ci/pdf_page.py FILE
       Lists what the pages of a PDF show, mark by mark.
@@ -897,6 +899,14 @@ class State:
         self.font, self.size = None, 0.0
 
 
+class Gradient:
+    """A gradient that areas are filled with: what it says, and the matrix that its
+    places are in."""
+
+    def __init__(self, said, place):
+        self.said, self.place = said, place
+
+
 class Mark(dict):
     """One thing on a page: what it says, by name. seen is the box that is left
     of it after what is cut away, around the box that is there, and loose how
@@ -1006,6 +1016,7 @@ class Drawing:
 
     def __init__(self, page, resources, state):
         self.page, self.document, self.resources, self.state = page, page.document, resources, state
+        self.base = state.matrix        # (the matrix that the places of a pattern begin with)
         self.marks, self.saved, self.path, self.clipping = [], [], [], None
         self.text = self.line = None    # (the matrices of the text and of its line)
         self.behind = []                # (the text that BDC puts behind letters)
@@ -1076,6 +1087,28 @@ class Drawing:
             setattr(self.state, name, value[0] if len(value) == 1 else value)
         return method
 
+    def colours_of(self, name):
+        """What areas are filled with from here on is a pattern (any other way to say a
+        colour's numbers than rg and g is not known here)."""
+        if name != 'Pattern':
+            raise ValueError('the colours of %s' % name)
+        self.state.fill = None
+
+    def pattern(self, name):
+        if self.state.fill is not None and not isinstance(self.state.fill, Gradient):
+            raise ValueError('a pattern where a colour has to be')
+        said = self.document.get(self.named('Pattern', name))
+        if said['PatternType'] != 2 or set(said) - {'Type', 'PatternType', 'Matrix', 'Shading'}:
+            raise ValueError('a pattern of a kind that is not known here')
+        matrix = tuple(float(x) for x in self.document.get(said.get('Matrix', [1, 0, 0, 1, 0, 0])))
+        self.state.fill = Gradient(self.document.get(said['Shading']), times(matrix, self.base))
+
+    def colour(self):
+        """The one colour that something is filled with."""
+        if not isinstance(self.state.fill, tuple):
+            raise ValueError('something that has no colour of its own, and is no area with a gradient')
+        return self.state.fill
+
     # -- paths
     def move(self, x, y):
         if self.path and self.path[-1][0] == 'm':
@@ -1104,6 +1137,18 @@ class Drawing:
     def clip_even(self):
         self.clipping = 'even-odd'
 
+    def cut(self, path, rule):
+        """Cuts away what is outside of a path, from here on."""
+        box, cut = self.state.clip
+        shape = rectangle(path)
+        if shape or not path:
+            box = common(box, shape) if box and shape else None
+            if box and (box[0] == box[2] or box[1] == box[3]):
+                box = None      # (what is kept has no room for anything)
+        else:
+            cut += ((rule, tuple(path)),)
+        self.state.clip = box, cut
+
     def paint(self, fill=None, stroke=False):
         path, state = self.path, self.state
         if path and path[-1][0] == 'm':
@@ -1111,8 +1156,14 @@ class Drawing:
         around = path_box(path)
         # (an area and its line that are transparent are drawn as one thing)
         together = bool(fill and stroke) and (state.fill_alpha, state.stroke_alpha) != (1, 1)
-        if fill and around:
-            self.add('area', around, state, state.fill_alpha, path=tuple(path), rule=fill, colour=state.fill,
+        if fill and around and isinstance(state.fill, Gradient):
+            # (the same as what sh draws where all but the path is cut away)
+            self.state = copy.copy(state)
+            self.cut(path, fill)
+            self.gradient(state.fill.said, state.fill.place, **({'together': True} if together else {}))
+            self.state = state
+        elif fill and around:
+            self.add('area', around, state, state.fill_alpha, path=tuple(path), rule=fill, colour=self.colour(),
                      together=together)
         if stroke and around:
             a, b, c, d = [x * state.width for x in state.matrix[:4]]
@@ -1124,15 +1175,8 @@ class Drawing:
                      ends=state.cap, corners=state.join, sharp=state.miter if state.join == 0 else None, dashes=dashes,
                      first=state.dash[1] * scale if dashes else 0, together=together)
         if self.clipping:
-            box, cut = state.clip
-            shape = rectangle(path)
-            if shape or not path:
-                box = common(box, shape) if box and shape else None
-                if box and (box[0] == box[2] or box[1] == box[3]):
-                    box = None      # (what is kept has no room for anything)
-            else:
-                cut += ((self.clipping, tuple(path)),)
-            state.clip, self.clipping = (box, cut), None
+            self.cut(path, self.clipping)
+            self.clipping = None
         self.path = []
 
     # -- pictures, groups and gradients
@@ -1165,7 +1209,7 @@ class Drawing:
         state = self.state
         says = {'place': state.matrix, 'smooth': bool(said.get('Interpolate')), 'pixels': self.pixels(said, data)}
         if said.get('ImageMask'):
-            says['colour'], says['shows'] = state.fill, said.get('Decode', [0, 1])[0]
+            says['colour'], says['shows'] = self.colour(), said.get('Decode', [0, 1])[0]
         for key in set(said) - {'Type', 'Subtype', 'Width', 'Height', 'ColorSpace', 'BitsPerComponent', 'Filter', 'Length',
                                 'Interpolate', 'SMask', 'ImageMask', 'Decode', None}:
             raise ValueError('a picture with %s' % key)
@@ -1220,8 +1264,11 @@ class Drawing:
         self.picture(said, data)
         return end.end()
 
-    def gradient(self, name):
-        said = self.document.get(self.named('Shading', name))
+    def shading(self, name):
+        self.gradient(self.document.get(self.named('Shading', name)), self.state.matrix)
+
+    def gradient(self, said, place, **says):
+        """Fills all that is not cut away."""
         if said['ShadingType'] not in (2, 3) or set(said) - {'ShadingType', 'ColorSpace', 'Coords', 'Domain', 'Extend',
                                                              'Function'}:
             raise ValueError('a gradient of a kind that is not known here')
@@ -1230,8 +1277,8 @@ class Drawing:
         box = self.state.clip[0]
         if box:
             self.add('gradient', box, self.state, self.state.fill_alpha, shape=said['ShadingType'],
-                     place=self.state.matrix, points=tuple(float(x) for x in said['Coords']), colours=colours,
-                     beyond=tuple(said.get('Extend', [False, False])))
+                     place=place, points=tuple(float(x) for x in said['Coords']), colours=colours,
+                     beyond=tuple(said.get('Extend', [False, False])), **says)
 
     def function(self, value, x):
         """What a function says for a number: how a gradient's colour goes."""
@@ -1295,7 +1342,7 @@ class Drawing:
 
     def letter(self, font, code, characters, place, width):
         state = self.state
-        says = {'characters': characters, 'font': font.name, 'colour': state.fill, 'place': place,
+        says = {'characters': characters, 'font': font.name, 'colour': self.colour(), 'place': place,
                 'wide': width * font.matrix[0] * 1000}
         if self.document.rough:
             says['in line'] = times((state.size, 0, 0, state.size, 0, 0), times(self.bare, state.matrix))
@@ -1326,6 +1373,7 @@ OPERATORS = {
     'RG': lambda d, *c: setattr(d.state, 'stroke', tuple(float(x) for x in c)),
     'g': lambda d, c: setattr(d.state, 'fill', (float(c),) * 3),
     'G': lambda d, c: setattr(d.state, 'stroke', (float(c),) * 3),
+    'cs': Drawing.colours_of, 'scn': Drawing.pattern,
     'w': lambda d, x: setattr(d.state, 'width', x), 'J': lambda d, x: setattr(d.state, 'cap', x),
     'j': lambda d, x: setattr(d.state, 'join', x), 'M': lambda d, x: setattr(d.state, 'miter', x),
     'd': lambda d, *x: setattr(d.state, 'dash', x),
@@ -1333,7 +1381,7 @@ OPERATORS = {
     'W': Drawing.clip, 'W*': Drawing.clip_even, 'n': Drawing.paint,
     'f': lambda d: d.paint('winding'), 'f*': lambda d: d.paint('even-odd'), 'S': lambda d: d.paint(None, True),
     'B': lambda d: d.paint('winding', True), 'B*': lambda d: d.paint('even-odd', True),
-    'Do': Drawing.do, 'sh': Drawing.gradient,
+    'Do': Drawing.do, 'sh': Drawing.shading,
     'BT': Drawing.begin_text, 'ET': Drawing.end_text, 'Tf': Drawing.set_font, 'Td': Drawing.next_line,
     'Tm': Drawing.text_matrix, 'Tj': Drawing.show, 'TJ': Drawing.show,
     'BDC': Drawing.begin_marked, 'BMC': Drawing.begin_marked, 'EMC': Drawing.end_marked,

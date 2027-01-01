@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "aclip.h"
 #include "card.h"
+#include "nomemory.h"
 #include "objptr.h"
 #include "stack.h"
 #include "templateobjects.h"
@@ -332,10 +333,14 @@ OXTCard *OXTStack::getchild(Chunk_term etype, OXTStringRef p_expression, Chunk_t
 		}
 		else
 		{
+			OXTNewAutoNameRef t_expression;
+			if (!OXTNameCreate(p_expression, &t_expression))
+			{
+				OXTNoMemoryTellScript();
+				return NULL;
+			}
 			do
 			{
-                OXTNewAutoNameRef t_expression;
-                /* UNCHECKED */ OXTNameCreate(p_expression, &t_expression);
 				found = cptr->findname(otype, *t_expression);
 				if (found != NULL
 				        && found->countme(backgroundid, (state & CS_MARKED) != 0))

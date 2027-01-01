@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #ifdef WIN32
 #include <windows.h>
 #endif
@@ -117,13 +121,12 @@ public:
 protected:
 	Bool getRowData();
 	Bool getFieldsInformation();
-	PGresult *POSTGRESQL_res;
+	PGresult *POSTGRESQL_res = nullptr;
 };
 
 class DBConnection_POSTGRESQL: public CDBConnection
 {
 public:
-    DBConnection_POSTGRESQL(): m_internal_buffer(nullptr) {}
 	~DBConnection_POSTGRESQL() {disconnect();}
 	Bool connect(char **args, int numargs);
 	void disconnect();
@@ -139,9 +142,8 @@ public:
 	int getConnectionType(void) { return -1; }
 	int getVersion(void) { return 2; }
 protected:
-	PGconn *dbconn;
+	PGconn *dbconn = nullptr;
 	PGresult *ExecuteQuery(char *p_query, DBString *p_arguments, int p_argument_count);
 private:
-    large_buffer_t *m_internal_buffer;
 };
 #endif

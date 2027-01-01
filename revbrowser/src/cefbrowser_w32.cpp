@@ -136,8 +136,9 @@ void OXTCefPlatformRemoveOldFolders(const CefString &p_parent, const char *p_pre
 		else
 			t_has_quit = GetLastError() == ERROR_INVALID_PARAMETER;
 		
+		// (what can't be taken away now is the next program's to take away)
 		if (t_has_quit)
-			/* UNCHECKED */ CefDeleteFile(t_parent + t_found.cFileName, true);
+			CefDeleteFile(t_parent + t_found.cFileName, true);
 	}
 	while (FindNextFileW(t_search, &t_found));
 	FindClose(t_search);

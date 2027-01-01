@@ -1,3 +1,8 @@
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2026-2027); its Git history and CHANGELOG.md say what
+   changed. */
+
 package com.runrev.android.billing.samsung;
 
 import com.runrev.android.billing.*;
@@ -67,7 +72,7 @@ public class SamsungBillingProvider implements BillingProvider
             for (ItemVO knownItem : itemList)
                 loadItemToLocalInventory(knownItem);
 
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd", Locale.getDefault());
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd", Locale.ROOT);
             String today = sdf.format(new Date());
 
             SamsungIapHelper helper = SamsungIapHelper.getInstance(getActivity(), iapMode);

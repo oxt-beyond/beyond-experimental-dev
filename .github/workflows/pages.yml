@@ -272,6 +272,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           NAME: ${{ github.event.repository.name }}
         run: |
+          . tools/ci/gh-tries.sh
           mkdir -p "$RUNNER_TEMP/dist"
           newest=$(gh release list --repo "$REPO" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -n 1)
           if [ -z "$newest" ]; then echo "::error::no release to put on the site"; exit 1; fi
@@ -367,6 +368,7 @@ jobs:
           # d3 7.9.0's dist/d3.min.js (npm pack d3@7.9.0)
           D3_SHA256: f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539
         run: |
+          . tools/ci/gh-tries.sh
           work="$RUNNER_TEMP/codebase-map"
           mkdir -p "$work/engine"
           python3 -c 'import yaml' 2>/dev/null ||
@@ -447,6 +449,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          . tools/ci/gh-tries.sh
           for tag in $(gh release list --repo SethMorrowSoftware/xtalk-suite --exclude-drafts --limit 30 \
                          --json tagName --jq '.[].tagName'); do
             if gh release view "$tag" --repo SethMorrowSoftware/xtalk-suite --json assets --jq '.assets[].name' \

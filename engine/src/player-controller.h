@@ -36,16 +36,12 @@ inline void OXTGraphicsContextAngleAndDistanceToXYOffset(int p_angle, int p_dist
 	r_y_offset = floor(0.5f + p_distance * sin(p_angle * M_PI / 180.0));
 }
 
-inline void setRamp(OXTGColor *&r_colors, OXTGFloat *&r_stops)
+inline void setRamp(OXTGColor (&r_colors)[3], OXTGFloat (&r_stops)[3])
 {
-    if (r_colors == nil)
-    /* UNCHECKED */ OXTMemoryNewArray(3, r_colors);
     r_colors[0] = OXTGColorMakeRGBA(OXTGFloat(183 / 255.0), OXTGFloat(183 / 255.0), OXTGFloat(183 / 255.0), 1.0f);
     r_colors[1] = OXTGColorMakeRGBA(1.0f, 1.0f, 1.0f, 1.0f);
     r_colors[2] = OXTGColorMakeRGBA(OXTGFloat(183 / 255.0), OXTGFloat(183 / 255.0), OXTGFloat(183 / 255.0), 1.0f);
     
-    if (r_stops == nil)
-    /* UNCHECKED */ OXTMemoryNewArray(3, r_stops);
     r_stops[0] = (OXTGFloat)0.00000;
     r_stops[1] = (OXTGFloat)0.50000;
     r_stops[2] = (OXTGFloat)1.00000;

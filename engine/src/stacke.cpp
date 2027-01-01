@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "redraw.h"
 #include "region.h"
+#include "nomemory.h"
 #include "globals.h"
 #include "lockmessages.h"
 #include "inputstate.h"
@@ -251,21 +252,12 @@ bool OXTStackRenderEffect(OXTStackSurface *p_target, OXTRegionRef p_region, void
 void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 {
 	// Get the list of effects.
-	OXTEffectList *t_effects = OXTEffectsTake();
+	OXTAutoCustomPointer<OXTEffectList, OXTEffectsDelete> t_effects = OXTEffectsTake();
 
 	// If the window isn't opened or hasn't been attached (plugin) or if we have no
 	// snapshot to use, this is a no-op.
-	if (!opened || !haswindow() || m_snapshot == nil)
-	{
-		while(t_effects != NULL)
-		{
-			OXTEffectList *t_effect;
-			t_effect = t_effects;
-			t_effects = t_effects -> next;
-			delete t_effect;
-		}
+	if (!opened || !haswindow() || *m_snapshot == nil)
 		return;
-	}
 
 	// Mark the stack as being in an effect.
 	state |= CS_EFFECT;
@@ -308,10 +300,9 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 	
 	// Make a region of the effect area
 	// IM-2013-08-29: [[ ResIndependence ]] scale effect region to device coords
-	OXTRegionRef t_effect_region;
-	t_effect_region = nil;
-	/* UNCHECKED */ OXTRegionCreate(t_effect_region);
-	/* UNCHECKED */ OXTRegionSetRect(t_effect_region, t_effect_area);
+	OXTAutoCustomPointer<__OXTRegion, OXTRegionDestroy> t_effect_region;
+	OXTMust(OXTRegionCreate(&t_effect_region));
+	OXTRegionSetRect(*t_effect_region, t_effect_area);
 	
 	// Lock the screen to prevent any updates occuring until we want them.
 	OXTRedrawLockScreen();
@@ -319,31 +310,36 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 	// By default, we have not aborted.
 	r_abort = False;
 	
-	OXTGImageRef t_initial_image;
-	t_initial_image = OXTGImageRetain(m_snapshot);
+	// What the window shows now. Each effect begins with what the one before it has ended with.
+	OXTAutoCustomPointer<__OXTGImage, OXTGImageRelease> t_initial_image = OXTGImageRetain(*m_snapshot);
 	
-	while(t_effects != nil)
+	for (OXTEffectList *t_effect = *t_effects; t_effect != nil; t_effect = t_effect -> next)
 	{
 		uint32_t t_duration;
-		t_duration = OXTU_max(1, OXTInterfaceRateSettings() . effect_rate / (t_effects -> speed - VE_VERY));
-		if (t_effects -> type == VE_DISSOLVE)
+		t_duration = OXTU_max(1, OXTInterfaceRateSettings() . effect_rate / (t_effect -> speed - VE_VERY));
+		if (t_effect -> type == VE_DISSOLVE)
 			t_duration *= 2;
 		
 		uint32_t t_delta;
 		t_delta = 0;
 		
 		// Create surface at effect_area size.
-		// Render into surface based on t_effects -> image
-		OXTGImageRef t_final_image = nil;
+		// Render into surface based on t_effect -> image
+		OXTAutoCustomPointer<__OXTGImage, OXTGImageRelease> t_final_image;
 		
 		// If this isn't a plain effect, then we must fetch first and last images.
-		if (t_effects -> type != VE_PLAIN)
+		if (t_effect -> type != VE_PLAIN)
 		{
 			// Render the final image.
-			OXTGContextRef t_context = nil;
+			OXTAutoCustomPointer<__OXTGContext, OXTGContextRelease> t_target;
 			
 			// IM-2014-05-20: [[ GraphicsPerformance ]] Create opaque context for snapshot
-			/* UNCHECKED */ OXTGContextCreate(t_device_rect.width, t_device_rect.height, false, t_context);
+			if (!OXTGContextCreate(t_device_rect.width, t_device_rect.height, false, &t_target) && OXTNoMemoryIsWhy())
+			{
+				OXTNoMemoryTellScript();
+				break;
+			}
+			OXTGContextRef t_context = *t_target;
 			
 			OXTGContextTranslateCTM(t_context, -t_device_rect.x, -t_device_rect.y);
 			
@@ -354,14 +350,12 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 			OXTGContextClipToRect(t_context, OXTRectangleToOXTGRectangle(t_user_rect));
 			
 			// Render an appropriate image
-			switch(t_effects -> image)
+			switch(t_effect -> image)
 			{
 				case VE_INVERSE:
 					{
-						OXTContext *t_old_context = nil;
-						/* UNCHECKED */ t_old_context = new (nothrow) OXTGraphicsContext(t_context);
-						curcard->draw(t_old_context, t_user_rect, false);
-						delete t_old_context;
+						OXTGraphicsContext t_old_context(t_context);
+						curcard->draw(&t_old_context, t_user_rect, false);
 						
 						OXTGContextSetFillRGBAColor(t_context, 1.0, 1.0, 1.0, 1.0);
 						OXTGContextSetBlendMode(t_context, kOXTGBlendModeDifference);
@@ -390,47 +384,46 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 					
 				default:
 				{
-					OXTContext *t_old_context = nil;
-					/* UNCHECKED */ t_old_context = new (nothrow) OXTGraphicsContext(t_context);
-					curcard->draw(t_old_context, t_user_rect, false);
-					delete t_old_context;
+					OXTGraphicsContext t_old_context(t_context);
+					curcard->draw(&t_old_context, t_user_rect, false);
 				}
 			}
 			
-			/* UNCHECKED */ OXTGContextCopyImage(t_context, t_final_image);
-			OXTGContextRelease(t_context);
+			if (!OXTGContextCopyImage(t_context, &t_final_image) && OXTNoMemoryIsWhy())
+			{
+				OXTNoMemoryTellScript();
+				break;
+			}
 		}
 		
 		OXTStackEffectContext t_context;
 		t_context.delta = t_delta;
 		t_context.duration = t_duration;
-		t_context.effect = t_effects;
+		t_context.effect = t_effect;
 		t_context.effect_area = t_device_rect;
-		t_context.initial_image = t_initial_image;
-		t_context.final_image = t_final_image;
+		t_context.initial_image = *t_initial_image;
+		t_context.final_image = *t_final_image;
 		
 		// MW-2011-10-20: [[ Bug 9824 ]] Make sure dst point is correct.
 		// Initialize the destination with the start image.
-		m_window->DrawWith(t_effect_region, OXTStackRenderInitial, &t_context);
+		m_window->DrawWith(*t_effect_region, OXTStackRenderInitial, &t_context);
 		
 		// If there is a sound, then start playing it.
-		if (t_effects -> sound != NULL)
+		if (t_effect -> sound != NULL)
 		{
 			OXTAudioClip *acptr;
             OXTNewAutoNameRef t_sound;
-            /* UNCHECKED */ OXTNameCreate(t_effects->sound, &t_sound);
-			if ((acptr = (OXTAudioClip *)getobjname(CT_AUDIO_CLIP, *t_sound)) == NULL)
+			if (!OXTOrTellScript(OXTNameCreate(t_effect->sound, &t_sound)))
+				acptr = NULL;
+			else if ((acptr = (OXTAudioClip *)getobjname(CT_AUDIO_CLIP, *t_sound)) == NULL)
 			{
 				IO_handle stream;
-				if ((stream = OXTS_open(t_effects->sound, kOXTOpenFileModeRead, True, False, 0)) != NULL)
+				if ((stream = OXTS_open(t_effect->sound, kOXTOpenFileModeRead, True, False, 0)) != NULL)
 				{
-					acptr = new (nothrow) OXTAudioClip;
-					acptr->setdisposable();
-					if (!acptr->import(t_effects->sound, stream))
-					{
-						delete acptr;
-						acptr = NULL;
-					}
+					OXTAutoPointer<OXTAudioClip> t_clip = new (nothrow) OXTAudioClip;
+					t_clip->setdisposable();
+					if (t_clip->import(t_effect->sound, stream))
+						acptr = t_clip . Release();
 					OXTS_close(stream);
 				}
 			}
@@ -453,21 +446,22 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 			}
 		}
 		
-		// Initialize CoreImage if needed.
-		if (t_effects -> type != VE_PLAIN)
-		{
-            OXTAutoMallocPointer<char> t_name;
-            /* UNCHECKED */ OXTStringConvertToCString(t_effects -> name, &t_name);
 #ifdef _MAC_DESKTOP
+		// Initialize CoreImage if needed.
+		if (t_effect -> type == VE_UNDEFINED)
+		{
+			OXTAutoMallocPointer<char> t_name;
+			OXTMust(OXTStringConvertToCString(t_effect -> name, &t_name));
+			
 			// IM-2013-08-29: [[ ResIndependence ]] use scaled effect rect for CI effects
-			if (t_effects -> type == VE_UNDEFINED && OXTCoreImageEffectBegin(*t_name, t_initial_image, t_final_image, t_device_rect, t_device_height, t_effects -> arguments))
-				t_effects -> type = VE_CIEFFECT;
-#endif
+			if (OXTCoreImageEffectBegin(*t_name, *t_initial_image, *t_final_image, t_device_rect, t_device_height, t_effect -> arguments))
+				t_effect -> type = VE_CIEFFECT;
 		}
+#endif
 		
 		// Run effect
 		// Now perform the effect loop, but only if there is something to do.
-		if (t_effects -> type != VE_PLAIN || m_window->GetBlendLevel() != blendlevel)
+		if (t_effect -> type != VE_PLAIN || m_window->GetBlendLevel() != blendlevel)
 		{
 			// Calculate timing parameters.
 			double t_start_time;
@@ -477,7 +471,7 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 			{
 				t_context.delta = t_delta;
 				
-				m_window->DrawWith(t_effect_region, OXTStackRenderEffect, &t_context);
+				m_window->DrawWith(*t_effect_region, OXTStackRenderEffect, &t_context);
 				
                 OXTscreen -> sync(getw());
 				
@@ -532,47 +526,15 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 			}
 		}		
 #ifdef _MAC_DESKTOP
-		if (t_effects -> type == VE_CIEFFECT)
+		if (t_effect -> type == VE_CIEFFECT)
 			OXTCoreImageEffectEnd();
 #endif
 		
-		// Free initial surface.
-		OXTGImageRelease(t_initial_image);
-		
-		// initial surface becomes final surface.
-		t_initial_image = t_final_image;
-		t_final_image = nil;
-		
-		// Move to the next effect.
-		OXTEffectList *t_current_effect;
-		t_current_effect = t_effects;
-		t_effects = t_effects -> next;
-		delete t_current_effect;
+		// What it has ended with is what the window shows now
+		t_initial_image = t_final_image . Release();
 	}
 
-	// Make sure the pixmaps are freed and any dangling effects
-	// are cleaned up.
-	if (t_effects != NULL)
-	{
-		/* OVERHAUL - REVISIT: error cleanup needs revised */
-		OXTGImageRelease(t_initial_image);
-//		OXTGSurfaceRelease(t_final_image);
-
-		while(t_effects != NULL)
-		{
-			OXTEffectList *t_current_effect;
-			t_current_effect = t_effects;
-			t_effects = t_effects -> next;
-			delete t_current_effect;
-		}
-	}
-
-	OXTRegionDestroy(t_effect_region);
-	
-	OXTGImageRelease(m_snapshot);
-	m_snapshot = nil;
-	
-	m_snapshot = t_initial_image;
+	m_snapshot = t_initial_image . Release();
 	
 	// Unlock the screen.
 	OXTRedrawUnlockScreen();

@@ -487,7 +487,9 @@ bool OXTPlatformGetControlThemePropString(OXTPlatformControlType p_type, OXTPlat
         return false;
     
     const PangoFontDescription* t_pango = t_style->font_desc;
-    return OXTStringCreateWithCString(pango_font_description_get_family(t_pango), r_string);
+    // (Pango's names are UTF-8)
+    const char *t_family = pango_font_description_get_family(t_pango);
+    return OXTStringCreateWithBytes((const byte_t *)t_family, t_family == nil ? 0 : strlen(t_family), kOXTStringEncodingUTF8, false, r_string);
 }
 
 bool OXTPlatformGetControlThemePropFont(OXTPlatformControlType p_type, OXTPlatformControlPart p_part, OXTPlatformControlState p_state, OXTPlatformThemeProperty p_prop, OXTFontRef& r_font)
@@ -532,9 +534,11 @@ bool OXTPlatformGetControlThemePropFont(OXTPlatformControlType p_type, OXTPlatfo
     {
         t_font_name_cstr = pango_font_description_get_family(t_pango);
         t_font_size = pango_font_description_get_size(t_pango)/PANGO_SCALE;
-        /* UNCHECKED */ OXTPlatformGetControlThemePropInteger(p_type, p_part, p_state, kOXTPlatformThemePropertyTextSize, t_font_size);
+        (void)OXTPlatformGetControlThemePropInteger(p_type, p_part, p_state, kOXTPlatformThemePropertyTextSize, t_font_size);
     }
-    OXTNameCreateWithNativeChars((const char_t*)t_font_name_cstr, strlen(t_font_name_cstr), t_font_name);
+    OXTAutoStringRef t_font_name_string;
+    OXTMust(OXTStringCreateWithBytes((const byte_t *)t_font_name_cstr, strlen(t_font_name_cstr), kOXTStringEncodingUTF8, false, &t_font_name_string));
+    OXTMust(OXTNameCreate(*t_font_name_string, t_font_name));
     
     if (t_found)
         t_found = OXTFontCreate(t_font_name, 0, t_font_size, t_font_ref);

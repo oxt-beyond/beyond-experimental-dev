@@ -547,6 +547,107 @@ static void bidiApplyRuleI2(isolating_run_sequence& irs, uint8_t *classes, uint8
     while (bidiIncrementISRIndex(classes, t_run, t_index));
 }
 
+static inline bool bidi_is_isolate_initiator(uint8_t p_class)
+{
+    return p_class == kOXTUnicodeDirectionLeftToRightIsolate
+        || p_class == kOXTUnicodeDirectionRightToLeftIsolate
+        || p_class == kOXTUnicodeDirectionFirstStrongIsolate;
+}
+
+// OXT-Beyond: a level run that ends with an isolate initiator goes on
+// with the level run its matching PDI starts (BD13), so that the rules
+// see the text either side of an isolate as one sequence, as they would
+// the same text without the isolate. Each level run was a sequence of
+// its own. (Only a text with isolates comes here: what this needs is
+// four times the size of everything else.)
+static bool bidi_link_runs_around_isolates(const uint8_t *p_classes, const uint8_t *p_levels, uindex_t p_length, level_run *x_runs, uindex_t p_run_count)
+{
+    // First the matching PDI of each initiator (BD9):
+    OXTAutoArray<uindex_t> t_matching_pdi;
+    OXTAutoArray<uindex_t> t_open_isolates;
+    if (!t_matching_pdi.New(p_length) || !t_open_isolates.New(p_length))
+        return false;
+    uindex_t t_open_count = 0;
+    for (uindex_t i = 0; i < p_length; i++)
+    {
+        t_matching_pdi[i] = UINDEX_MAX;
+        if (bidi_is_isolate_initiator(p_classes[i]))
+            t_open_isolates[t_open_count++] = i;
+        else if (p_classes[i] == kOXTUnicodeDirectionPopDirectionalIsolate && t_open_count > 0)
+            t_matching_pdi[t_open_isolates[--t_open_count]] = i;
+    }
+
+    // ... then the level run that starts at each character that starts one
+    // ...
+    OXTAutoArray<uindex_t> t_run_starting_at;
+    if (!t_run_starting_at.New(p_length))
+        return false;
+    for (uindex_t i = 0; i < p_length; i++)
+        t_run_starting_at[i] = UINDEX_MAX;
+    for (uindex_t i = 0; i < p_run_count; i++)
+        t_run_starting_at[x_runs[i].start] = i;
+
+    // ... then the links, from the level run that ends with an initiator to
+    // the one its matching PDI starts (an isolate the stack had no room
+    // for has its PDI in the same run, at the same level)
+    for (uindex_t i = 0; i < p_run_count; i++)
+    {
+        uindex_t t_pdi = t_matching_pdi[x_runs[i].start + x_runs[i].length - 1];
+        if (t_pdi == UINDEX_MAX)
+            continue;
+        uindex_t t_next = t_run_starting_at[t_pdi];
+        if (t_next != UINDEX_MAX && p_levels[t_pdi] == p_levels[x_runs[i].start])
+        {
+            x_runs[i].next_run = &x_runs[t_next];
+            x_runs[t_next].prev_run = &x_runs[i];
+        }
+    }
+    return true;
+}
+
+// Whether nothing in a text goes from right to left, and nothing in it begins or ends a part with
+// a direction of its own. In a paragraph that goes from left to right, all of such a text is at
+// level 0: that is what the rules come to, a long way round.
+//
+// By the characters alone, which is quick, and true of most texts. The first character that could
+// make a difference stands at the beginning of Hebrew's block. A text with others than these may
+// still be one: then their classes tell.
+static bool bidiGoesOneWay(const unichar_t *p_chars, uindex_t p_length)
+{
+    for (uindex_t i = 0; i < p_length; i++)
+        if (p_chars[i] >= 0x0590)
+            return false;
+
+    return true;
+}
+
+static bool bidiGoesOneWay(const uint8_t *p_classes, uindex_t p_length)
+{
+    for (uindex_t i = 0; i < p_length; i++)
+    {
+        switch (p_classes[i])
+        {
+            case kOXTUnicodeDirectionLeftToRight:
+            case kOXTUnicodeDirectionEuropeanNumber:
+            case kOXTUnicodeDirectionEuropeanNumberSeparator:
+            case kOXTUnicodeDirectionEuropeanNumberTerminator:
+            case kOXTUnicodeDirectionCommonNumberSeparator:
+            case kOXTUnicodeDirectionBlockSeparator:
+            case kOXTUnicodeDirectionSegmentSeparator:
+            case kOXTUnicodeDirectionWhiteSpaceNeutral:
+            case kOXTUnicodeDirectionOtherNeutral:
+            case kOXTUnicodeDirectionNonSpacingMark:
+            case kOXTUnicodeDirectionBoundaryNeutral:
+                break;
+
+            default:
+                return false;
+        }
+    }
+
+    return true;
+}
+
 bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, uint8_t *&r_levels, uindex_t& r_level_size)
 {
     uint8_t t_base_level;
@@ -558,29 +659,44 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     uindex_t t_length;
     t_length = OXTStringGetLength(p_string);
     
+    const unichar_t *t_chars = OXTStringGetCharPtr(p_string);
+    if (t_chars == nil)
+        return false;
+    
+    // Create an array to store the BiDi level of each character
+    // AL-2014-11-13: [[ Bug 13948 ]] The levels start at zero (as New makes them), since there are some 'default'
+    //  characters whose levels are not set by any of the explicit direction rules of the BiDi algorithm
+    OXTAutoArray<uint8_t> t_level_array;
+    if (!t_level_array.New(t_length))
+        return false;
+    uint8_t *t_levels = t_level_array.Ptr();
+    
+    // OXT-Beyond: the short way, before the classes are asked for and after (a field does this for each of its
+    //  paragraphs whenever it lays them out)
+    if (t_base_level == 0 && bidiGoesOneWay(t_chars, t_length))
+    {
+        t_level_array.Take(r_levels, r_level_size);
+        return true;
+    }
+    
     // Map every codepoint in the string to its bidi class
     OXTAutoArray<uint8_t> t_classes;
 	if (!t_classes.New(t_length))
 	{
 		return false;
 	}
-
-    OXTUnicodeGetProperty(OXTStringGetCharPtr(p_string), t_length, kOXTUnicodePropertyBidiClass, kOXTUnicodePropertyTypeUint8, t_classes.Ptr());
+    OXTUnicodeGetProperty(t_chars, t_length, kOXTUnicodePropertyBidiClass, kOXTUnicodePropertyTypeUint8, t_classes.Ptr());
     
-    // Create an array to store the BiDi level of each character
-    uint8_t *t_levels;
-	if (!OXTMemoryAllocate(t_length, t_levels))
-	{
-		return false;
-	}
-    
-    // AL-2014-11-13: [[ Bug 13948 ]] Set the array of levels to zero, since there are some 'default' characters
-    //  whose levels are not set by any of the explicit direction rules of the BiDi algorithm
-    OXTMemoryClear(t_levels, t_length);
+    if (t_base_level == 0 && bidiGoesOneWay(t_classes.Ptr(), t_length))
+    {
+        t_level_array.Take(r_levels, r_level_size);
+        return true;
+    }
     
     // Directional status stack
     OXTAutoArray<bidi_stack_entry> t_stack;
-    /* UNCHECKED */ t_stack.New(256);
+    if (!t_stack.New(256))
+        return false;
     uindex_t t_depth = 0;
     t_stack[t_depth].clear();
     // OXT-Beyond: the first entry of the stack holds the paragraph's level
@@ -810,9 +926,14 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     // OXT-Beyond: the characters X9 removed, whose levels are set after the
     // others' (below)
     OXTAutoArray<bool> t_removed;
-    /* UNCHECKED */ t_removed.New(t_length);
+    if (!t_removed.New(t_length))
+        return false;
+    bool t_has_isolates = false;
     for (uindex_t i = 0; i < t_length; i++)
+    {
         t_removed[i] = t_classes[i] == kOXTUnicodeDirectionBoundaryNeutral;
+        t_has_isolates |= bidi_is_isolate_initiator(t_classes[i]);
+    }
 
     // OXT-Beyond: removed characters between two characters of the same
     // level take that level, so that the level runs are those of the text
@@ -849,71 +970,32 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
             t_run_cursor++;
         
         uindex_t t_run_number = t_runs.Size();
-        t_runs.Extend(t_run_number + 1);
+        if (!t_runs.Extend(t_run_number + 1))
+            return false;
         t_runs[t_run_number].start = t_run_start;
         t_runs[t_run_number].length = t_run_cursor - t_run_start;
     }
     
     // X10: compute the set of isolating run sequences
-    // OXT-Beyond: a level run that ends with an isolate initiator goes on
-    // with the level run its matching PDI starts (BD13), so that the rules
-    // see the text either side of an isolate as one sequence, as they would
-    // the same text without the isolate. Each level run was a sequence of
-    // its own. First the matching PDI of each initiator (BD9):
-    OXTAutoArray<uindex_t> t_matching_pdi;
-    OXTAutoArray<uindex_t> t_open_isolates;
-    /* UNCHECKED */ t_matching_pdi.New(t_length);
-    /* UNCHECKED */ t_open_isolates.New(t_length);
-    uindex_t t_open_count = 0;
-    for (uindex_t i = 0; i < t_length; i++)
-    {
-        t_matching_pdi[i] = UINDEX_MAX;
-        if (t_classes[i] == kOXTUnicodeDirectionLeftToRightIsolate
-            || t_classes[i] == kOXTUnicodeDirectionRightToLeftIsolate
-            || t_classes[i] == kOXTUnicodeDirectionFirstStrongIsolate)
-            t_open_isolates[t_open_count++] = i;
-        else if (t_classes[i] == kOXTUnicodeDirectionPopDirectionalIsolate && t_open_count > 0)
-            t_matching_pdi[t_open_isolates[--t_open_count]] = i;
-    }
-
-    // ... then the level run that starts at each character that starts one
-    // ...
-    OXTAutoArray<uindex_t> t_run_starting_at;
-    /* UNCHECKED */ t_run_starting_at.New(t_length);
-    for (uindex_t i = 0; i < t_length; i++)
-        t_run_starting_at[i] = UINDEX_MAX;
     for (uindex_t i = 0; i < t_runs.Size(); i++)
     {
         t_runs[i].irs = i;
         t_runs[i].next_run = nil;
         t_runs[i].prev_run = nil;
-        t_run_starting_at[t_runs[i].start] = i;
     }
+    if (t_has_isolates &&
+        !bidi_link_runs_around_isolates(t_classes.Ptr(), t_levels, t_length, t_runs.Ptr(), t_runs.Size()))
+        return false;
 
-    // ... then the links, from the level run that ends with an initiator to
-    // the one its matching PDI starts (an isolate the stack had no room
-    // for has its PDI in the same run, at the same level) ...
-    for (uindex_t i = 0; i < t_runs.Size(); i++)
-    {
-        uindex_t t_pdi = t_matching_pdi[t_runs[i].start + t_runs[i].length - 1];
-        if (t_pdi == UINDEX_MAX)
-            continue;
-        uindex_t t_next = t_run_starting_at[t_pdi];
-        if (t_next != UINDEX_MAX && t_levels[t_pdi] == t_levels[t_runs[i].start])
-        {
-            t_runs[i].next_run = &t_runs[t_next];
-            t_runs[t_next].prev_run = &t_runs[i];
-        }
-    }
-
-    // ... and a sequence from each level run that no other goes on to
+    // A sequence starts with each level run that no other goes on to
     for (uindex_t i = 0; i < t_runs.Size(); i++)
     {
         if (t_runs[i].prev_run != nil)
             continue;
 
         uindex_t t_irs_number = t_irs.Size();
-        t_irs.Extend(t_irs_number + 1);
+        if (!t_irs.Extend(t_irs_number + 1))
+            return false;
         t_irs[t_irs_number].first_run = &t_runs[i];
         level_run *t_last_run = &t_runs[i];
         while (t_last_run->next_run != nil)
@@ -1006,8 +1088,7 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
         if (t_removed[i])
             t_levels[i] = i > 0 ? t_levels[i - 1] : t_base_level;
 
-    r_level_size = t_length;
-    r_levels = t_levels;
+    t_level_array.Take(r_levels, r_level_size);
 
 	return true;
 }

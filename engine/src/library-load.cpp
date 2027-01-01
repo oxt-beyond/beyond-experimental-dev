@@ -393,7 +393,7 @@ void OXTDispatch::addlibrarymapping(OXTStringRef p_mapping)
             || !OXTNameCreate(*t_name, &t_name_as_nameRef))
         return;
 
-    OXTArrayStoreValue(m_library_mapping, false, *t_name_as_nameRef, *t_target);
+    OXTMust(OXTArrayStoreValue(m_library_mapping, false, *t_name_as_nameRef, *t_target));
 }
 
 // SN-2015-04-07: [[ Bug 15164 ]] Change p_name to be a StringRef.

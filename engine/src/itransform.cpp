@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uidc.h"
 
 #include "image.h"
+#include "nomemory.h"
 #include "imagebitmap.h"
 #include "packed.h"
 
@@ -439,7 +440,8 @@ static void scaleimage_bilinear(void *p_src_ptr, uint4 p_src_stride, void *p_dst
 	}
 }
 
-static void scaleimage_bicubic(void *p_src_ptr, uint4 p_src_stride, void *p_dst_ptr, uint4 p_dst_stride, uint4 p_src_width, uint4 p_src_height, uint4 p_dst_width, uint4 p_dst_height)
+// (False if there is no memory for it)
+static bool scaleimage_bicubic(void *p_src_ptr, uint4 p_src_stride, void *p_dst_ptr, uint4 p_dst_stride, uint4 p_src_width, uint4 p_src_height, uint4 p_dst_width, uint4 p_dst_height)
 {
 	int i;
 
@@ -447,10 +449,6 @@ static void scaleimage_bicubic(void *p_src_ptr, uint4 p_src_stride, void *p_dst_
 	const int tmp_bytes_per_line = p_dst_width << 2;
 
 	uint1* const tmp_data = new (nothrow) uint1[tmp_bytes_per_line * p_src_height];
-
-	// Clearing temp and destination data
-	memset(tmp_data, 0, tmp_bytes_per_line * p_src_height);
-	memset(p_dst_ptr, 0, p_dst_stride * p_dst_height);
 
 	// Temporary derivative arrays
 	real8* aa;
@@ -460,6 +458,18 @@ static void scaleimage_bicubic(void *p_src_ptr, uint4 p_src_stride, void *p_dst_
 		aa = new (nothrow) real8[p_src_width], bb = new (nothrow) real8[p_src_width];
 	else
 		aa = new (nothrow) real8[p_src_height], bb = new (nothrow) real8[p_src_height];
+
+	if (tmp_data == nullptr || aa == nullptr || bb == nullptr)
+	{
+		delete[] bb;
+		delete[] aa;
+		delete[] tmp_data;
+		return OXTErrorThrowOutOfMemory();
+	}
+
+	// Clearing temp and destination data
+	memset(tmp_data, 0, tmp_bytes_per_line * p_src_height);
+	memset(p_dst_ptr, 0, p_dst_stride * p_dst_height);
 
 	// resizing rows
 	for(i=0 ; i< (signed)p_src_height ; i++)
@@ -520,6 +530,7 @@ static void scaleimage_bicubic(void *p_src_ptr, uint4 p_src_stride, void *p_dst_
 	delete[] bb;
 	delete[] aa;
 	delete[] tmp_data;
+	return true;
 }
 
 bool OXTImageScaleBitmap(OXTImageBitmap *p_src_bitmap, uindex_t p_width, uindex_t p_height, uint8_t p_quality, OXTImageBitmap *&r_scaled)
@@ -556,8 +567,13 @@ bool OXTImageScaleBitmap(OXTImageBitmap *p_src_bitmap, uindex_t p_width, uindex_
 		scaleimage_box(t_src_ptr, t_src_stride, t_dst_ptr, t_dst_stride, owidth, oheight, p_width, p_height, p_src_bitmap -> has_transparency);
 	else if (p_quality == INTERPOLATION_BILINEAR)
 		scaleimage_bilinear(t_src_ptr, t_src_stride, t_dst_ptr, t_dst_stride, owidth, oheight, p_width, p_height);
-	else if (p_quality == INTERPOLATION_BICUBIC)
-		scaleimage_bicubic(t_src_ptr, t_src_stride, t_dst_ptr, t_dst_stride, owidth, oheight, p_width, p_height);
+	else if (p_quality == INTERPOLATION_BICUBIC &&
+			 !scaleimage_bicubic(t_src_ptr, t_src_stride, t_dst_ptr, t_dst_stride, owidth, oheight, p_width, p_height))
+	{
+		OXTImageFreeBitmap(r_scaled);
+		r_scaled = nullptr;
+		return false;
+	}
 
 	return true;
 }
@@ -933,6 +949,8 @@ bool OXTImageBitmapCreateWithTransformedOXTGImage(OXTGImageRef p_src, OXTGAffine
 		OXTGContextConcatCTM(t_context, p_transform);
 		OXTGContextDrawImage(t_context, p_src, t_image_rect, p_quality);
 		
+		// (Without memory for it there is nothing in the bitmap)
+		t_success = OXTGContextIsValid(t_context) || !OXTNoMemoryIsWhy();
 		OXTImageBitmapCheckTransparency(t_bitmap);
 	}
 	

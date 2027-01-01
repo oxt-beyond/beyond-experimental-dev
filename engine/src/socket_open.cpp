@@ -297,7 +297,7 @@ OXTSocket *OXTS_open_socket(OXTNameRef name, OXTNameRef from, Boolean datagram, 
 		else
 		{
 			OXTOpenSocketCallbackInfo *t_info = nullptr;
-			/* UNCHECKED */ OXTMemoryNew(t_info);
+			OXTMust(OXTMemoryNew(t_info));
 			t_info->m_socket = s;
 			s->resolve_state = kOXTSocketStateResolving;
 			if (!OXTS_name_to_sockaddr(OXTNameGetString(s->name), &t_info->m_sockaddr, open_socket_resolve_callback, t_info))
@@ -335,7 +335,7 @@ static void set_result_to_last_error(void)
 	int t_error = WSAGetLastError();
 	OXTS_seterrno(t_error);
 	char buffer[17 + I4L];
-	sprintf(buffer, "Error %d on socket", t_error);
+	snprintf(buffer, sizeof(buffer), "Error %d on socket", t_error);
 	OXTsockets.GetScriptHost()->SetResult(buffer);
 }
 #endif
@@ -423,14 +423,9 @@ OXTSocket *OXTS_accept(uint2 port, OXTObject *object, OXTNameRef message, Boolea
         port =  OXTSwapInt16NetworkToHost(((struct sockaddr_in *)&addr)->sin_port);
     }
     
-    // AL-2015-01-05: [[ Bug 14287 ]] Create name using the number of chars written to the string.
-    uindex_t t_length;
-    /* UNCHECKED */ OXTAutoPointer<char_t[]> t_port_chars = new (nothrow) char_t[U2L];
-    t_length = sprintf((char *)(*t_port_chars), "%d", port);
-
+	OXTAutoStringRef t_portstring;
 	OXTNewAutoNameRef t_portname;
-	if (!OXTNameCreateWithNativeChars(*t_port_chars, t_length, &t_portname))
-        return nil;
+	OXTMust(OXTStringFormat(&t_portstring, "%d", port) && OXTNameCreate(*t_portstring, &t_portname));
     
 	OXTSocket *t_socket = new OXTSocket(*t_portname, NULL, object, message, datagram, sock, True, False, secure);
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)

@@ -134,7 +134,7 @@ void OXTLicenseSetRevLicenseLimits(OXTExecContext& ctxt, OXTArrayRef p_settings)
                 for(uint32_t i = 0; i < OXTArrayGetCount(*t_split_strings); i++)
                 {
                     // Fetch the string value created with OXTStringSplit
-                    OXTArrayFetchValueAtIndex(*t_split_strings, i+1, t_fetched_string);
+                    (void)OXTArrayFetchValueAtIndex(*t_split_strings, i+1, t_fetched_string);
                     
                     for(uint32_t j = 0; j < sizeof(s_deploy_map) / sizeof(s_deploy_map[0]); j++)
                         if (OXTStringIsEqualToCString((OXTStringRef)t_fetched_string, s_deploy_map[j] . tag, kOXTStringOptionCompareCaseless))
@@ -150,7 +150,7 @@ void OXTLicenseSetRevLicenseLimits(OXTExecContext& ctxt, OXTArrayRef p_settings)
     if (OXTArrayFetchValue(p_settings, t_case_sensitive, OXTNAME("addons"), t_value) && OXTValueIsArray(t_value))
     {
         OXTValueRelease(OXTlicenseparameters . addons);
-        OXTArrayCopy((OXTArrayRef)t_value, OXTlicenseparameters . addons);
+        OXTMust(OXTArrayCopy((OXTArrayRef)t_value, OXTlicenseparameters . addons));
     }
 }
 

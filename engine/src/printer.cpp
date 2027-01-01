@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 
 #include "printer.h"
+#include "nomemory.h"
 
 #include "mode.h"
 
@@ -57,9 +58,9 @@ OXTPrinter::~OXTPrinter(void)
 void OXTPrinter::Initialize(void)
 {
 	m_device_output_type = PRINTER_OUTPUT_DEVICE;
-	m_device_output_location = NULL;
-	m_device_command = NULL;
-	m_device_font_table = NULL;
+	m_device_output_location . Reset();
+	m_device_command . Reset();
+	m_device_font_table . Reset();
 	m_device_features = 0;
 	OXTU_set_rect(m_device_rectangle, 0, 0, PRINTER_DEFAULT_PAGE_WIDTH, PRINTER_DEFAULT_PAGE_HEIGHT);
 	
@@ -74,11 +75,11 @@ void OXTPrinter::Initialize(void)
 	
 	m_job_copies = PRINTER_DEFAULT_JOB_COPIES;
 	m_job_collate = PRINTER_DEFAULT_JOB_COLLATE;
-	m_job_name = nil;
+	m_job_name . Reset();
 	m_job_duplex = PRINTER_DEFAULT_JOB_DUPLEX;
 	m_job_color = PRINTER_DEFAULT_JOB_COLOR;
 	m_job_range_count = PRINTER_PAGE_RANGE_ALL;
-	m_job_ranges = NULL;
+	m_job_ranges . Reset();
 	
 	m_layout_show_borders = false;
 	m_layout_row_spacing = 36;
@@ -90,7 +91,7 @@ void OXTPrinter::Initialize(void)
 	m_loop_layout_x = 0;
 	m_loop_layout_y = 0;
 	m_loop_layout_delta = 0;
-	m_loop_error = NULL;
+	m_loop_error . Reset();
 	m_loop_status = STATUS_READY;
 	m_loop_page = 0;
 	
@@ -104,28 +105,6 @@ void OXTPrinter::Initialize(void)
 void OXTPrinter::Finalize(void)
 {
 	DoFinalize();
-
-	// OXT-Beyond: these strings are C strings that OXTStringConvertTo...
-	//   made with malloc, so they are freed with OXTMemoryDeallocate (free),
-	//   and the page ranges are an array that new[] made, so delete[]. (All
-	//   were freed with delete.)
-	OXTMemoryDeallocate(m_device_output_location);
-	m_device_output_location = NULL;
-	
-	OXTMemoryDeallocate(m_device_command);
-	m_device_command = NULL;
-	
-	OXTMemoryDeallocate(m_device_font_table);
-	m_device_font_table = NULL;
-	
-	OXTValueRelease(m_job_name);
-	m_job_name = nil;
-	
-	delete[] m_job_ranges;
-	m_job_ranges = NULL;
-
-	OXTMemoryDeallocate(m_loop_error);
-	m_loop_error = NULL;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -213,51 +192,53 @@ bool OXTPrinter::CopyDeviceSettings(OXTDataRef &r_settings)
 	void *t_buffer;
 	uint4 t_length;
 	DoFetchSettings(t_buffer, t_length);
-	return OXTDataCreateWithBytesAndRelease((byte_t *)t_buffer, t_length, r_settings);
+	if (OXTDataCreateWithBytesAndRelease((byte_t *)t_buffer, t_length, r_settings))
+		return true;
+	OXTMemoryDeallocate(t_buffer);
+	return false;
 }
 
+// (Each of these leaves the setting as it was if there is no memory for the new one, and the
+// script hears of it)
 void OXTPrinter::SetDeviceOutput(OXTPrinterOutputType p_type, OXTStringRef p_location)
 {
+	// SN-2014-12-22: [[ Bug 14278 ]] Now store the string as a UTF-8 string.
+	OXTAutoMallocPointer<char> t_location;
+	if (p_location != NULL && !OXTStringConvertToUTF8String(p_location, &t_location))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
+
 	m_device_output_type = p_type;
-	
-	// OXT-Beyond: a C string (malloc), as Finalize says.
-	OXTMemoryDeallocate(m_device_output_location);
-	m_device_output_location = NULL;
-	
-	if (p_location != NULL)
-    {
-        char *t_loc;
-        // SN-2014-12-22: [[ Bug 14278 ]] Now store the string as a UTF-8 string.
-        /* UNCHECKED */ OXTStringConvertToUTF8String(p_location, t_loc);
-		m_device_output_location = t_loc;
-    }
+	m_device_output_location . Reset(t_location . Release());
 }
 
 void OXTPrinter::SetDeviceCommand(OXTStringRef p_command)
 {
-	// OXT-Beyond: a C string (malloc), as Finalize says.
-	OXTMemoryDeallocate(m_device_command);
-	if (OXTStringIsEmpty(p_command))
-		m_device_command = NULL;
-	else
-    {
-        // OXT-Beyond: as UTF-8, as the output's file is. (A character that is
-        //   not in the native text became a question mark.)
-        char *t_command;
-        /* UNCHECKED */ OXTStringConvertToUTF8String(p_command, t_command);
-		m_device_command = t_command;
-    }
+	// OXT-Beyond: as UTF-8, as the output's file is. (A character that is
+	//   not in the native text became a question mark.)
+	OXTAutoMallocPointer<char> t_command;
+	if (!OXTStringIsEmpty(p_command) && !OXTStringConvertToUTF8String(p_command, &t_command))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
+
+	m_device_command . Reset(t_command . Release());
 }
 
 void OXTPrinter::SetDeviceFontTable(OXTStringRef p_font_table)
 {
-	// OXT-Beyond: a C string (malloc), as Finalize says.
-	OXTMemoryDeallocate(m_device_font_table);
-    char * t_font_table;
-    /* UNCHECKED */ OXTStringConvertToCString(p_font_table, t_font_table);
-	m_device_font_table = t_font_table;
-}
+	OXTAutoMallocPointer<char> t_font_table;
+	if (!OXTStringConvertToCString(p_font_table, &t_font_table))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
 
+	m_device_font_table . Reset(t_font_table . Release());
+}
 
 OXTRectangle OXTPrinter::GetDeviceRectangle(void)
 {
@@ -336,7 +317,7 @@ void OXTPrinter::SetJobName(OXTStringRef p_name)
 {
 	// OXT-Beyond: kept as the string that it is. (It was kept as native text,
 	//   so that a title in another alphabet became question marks.)
-	OXTValueAssign(m_job_name, p_name);
+	m_job_name . Reset(p_name);
 }
 
 void OXTPrinter::SetJobDuplex(OXTPrinterDuplexMode p_mode)
@@ -354,18 +335,20 @@ void OXTPrinter::SetJobColor(bool p_color)
 
 void OXTPrinter::SetJobRanges(OXTPrinterPageRangeCount p_count, const OXTInterval *p_ranges)
 {
-	// MW-2008-02-28: [[ Bug 5623 ]] Intermittant crash when using printing commands is caused
-	//   by this being deleted, but not set to NULL to prevent it being deleted in future.
-	// OXT-Beyond: made with new[] below, so freed with delete[].
-	delete[] m_job_ranges;
-	m_job_ranges = NULL;
-
-	m_job_range_count = p_count;
+	OXTAutoPointer<OXTInterval[]> t_ranges;
 	if (p_count > 0)
 	{
-		m_job_ranges = new (nothrow) OXTInterval[p_count];
-		memcpy(m_job_ranges, p_ranges, sizeof(OXTInterval) * p_count);
+		t_ranges = new (nothrow) OXTInterval[p_count];
+		if (!t_ranges)
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
+		memcpy(*t_ranges, p_ranges, sizeof(OXTInterval) * p_count);
 	}
+
+	m_job_range_count = p_count;
+	m_job_ranges . Reset(t_ranges . Release());
 }
 
 void OXTPrinter::SetLayoutShowBorders(bool p_show_borders)
@@ -482,7 +465,7 @@ void OXTPrinter::Cancel(void)
 	if (m_loop_nesting == 0)
 		return;
 
-	if (m_loop_status == STATUS_READY)
+	if (IsPrinting())
 		SetStatusFromResult(m_device -> Cancel());
 	
 	// If there is an error or we have already cancelled, this is ignored.
@@ -515,7 +498,7 @@ void OXTPrinter::Break(void)
 	DoPageBreak();
 	
 	// We've started a new page, thus make sure we rest the layout.
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY)
+	if (IsPrinting())
 		ResetLayout();
 
 	// Close and set the result.
@@ -526,7 +509,7 @@ void OXTPrinter::LayoutStack(OXTStack *p_stack, bool p_marked, const OXTRectangl
 {
 	Open();
 
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY)
+	if (IsPrinting())
 	{
 		OXTCard *t_current_card;
 		t_current_card = p_stack -> getcurcard();
@@ -563,7 +546,7 @@ void OXTPrinter::LayoutCardSequence(OXTStack *p_stack, uint32_t p_number_cards, 
 {
 	Open();
 	
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY)
+	if (IsPrinting())
 	{
 		OXTCard *t_current_card;
 		t_current_card = p_stack -> getcurcard();
@@ -644,9 +627,9 @@ void OXTPrinter::Render(OXTCard *p_card, const OXTRectangle& p_src, const OXTRec
 
 void OXTPrinter::DoPageBreak(void)
 {
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY)
+	if (IsPrinting())
 	{
-		if (m_job_range_count <= 0 || OXTU_disjointrangecontains(m_job_ranges, m_job_range_count, m_loop_page))
+		if (IsPageWanted())
 			SetStatusFromResult(m_device -> Show());
 		m_loop_page += 1;
 	}
@@ -656,7 +639,7 @@ void OXTPrinter::DoPageBreak(void)
 
 void OXTPrinter::DoLayout(OXTCard *p_first_card, uint32_t p_number_of_cards, const OXTRectangle& p_src_rect, bool p_marked)
 {
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY)
+	if (IsPrinting())
 	{
 		OXTStack *t_card_owner;
 		t_card_owner = p_first_card -> getstack();
@@ -707,7 +690,7 @@ void OXTPrinter::DoLayout(OXTCard *p_first_card, uint32_t p_number_of_cards, con
 // Interfaces with the printer to do the actual print. This is the only method that does this.
 void OXTPrinter::DoPrint(OXTCard *p_card, const OXTRectangle& p_src, const OXTRectangle& p_dst)
 {
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY && (m_job_range_count <= 0 || OXTU_disjointrangecontains(m_job_ranges, m_job_range_count, m_loop_page)))
+	if (IsPageWanted())
 	{
 		OXTContext *t_context = nil;
 
@@ -735,9 +718,9 @@ void OXTPrinter::DoPrint(OXTCard *p_card, const OXTRectangle& p_src, const OXTRe
 
 		// (Nothing is drawn when a handler of a widget that the card has just opened
 		// has ended the job)
-		if (m_loop_nesting > 0 && m_loop_status == STATUS_READY)
+		if (IsPrinting())
 			SetStatusFromResult(m_device -> Begin(t_src_printer_rect, t_dst_printer_rect, t_context));
-		bool t_begun = m_loop_nesting > 0 && m_loop_status == STATUS_READY;
+		bool t_begun = IsPrinting();
         
         // SN-2014-08-25: [[ Bug 13187 ]] The players' syncbuffering relocated
         OXTPlayer::SyncPlayers(p_card->getstack(), t_context);
@@ -778,36 +761,43 @@ void OXTPrinter::DoPrint(OXTCard *p_card, const OXTRectangle& p_src, const OXTRe
 
 void OXTPrinter::DoMakeAnchor(OXTStringRef p_name, int2 x, int2 y)
 {
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY && (m_job_range_count <= 0 || OXTU_disjointrangecontains(m_job_ranges, m_job_range_count, m_loop_page)))
+	if (IsPageWanted())
     {
-        OXTAutoStringRefAsUTF8String t_name;
-        /* UNCHECKED */ t_name . Lock(p_name);
-		SetStatusFromResult(m_device -> Anchor(*t_name, x, y));
+		// (Without memory for its name the page has no anchor there)
+		OXTAutoStringRefAsUTF8String t_name;
+		if (t_name . Lock(p_name))
+			SetStatusFromResult(m_device -> Anchor(*t_name, x, y));
+		else
+			OXTNoMemoryTellScript();
     }
 }
 
 void OXTPrinter::DoMakeLink(OXTStringRef p_dest, const OXTRectangle& p_area, OXTPrinterLinkType p_type)
 {
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY && (m_job_range_count <= 0 || OXTU_disjointrangecontains(m_job_ranges, m_job_range_count, m_loop_page)))
+	if (IsPageWanted())
 	{
 		OXTPrinterRectangle t_print_area;
 		t_print_area . left = p_area . x;
 		t_print_area . top = p_area . y;
 		t_print_area . right = p_area . x + p_area . width;
 		t_print_area . bottom = p_area . y + p_area . height;
-        OXTAutoStringRefAsUTF8String t_dest;
-        /* UNCHECKED */ t_dest . Lock(p_dest);
-		SetStatusFromResult(m_device -> Link(*t_dest, t_print_area, p_type));
+		OXTAutoStringRefAsUTF8String t_dest;
+		if (t_dest . Lock(p_dest))
+			SetStatusFromResult(m_device -> Link(*t_dest, t_print_area, p_type));
+		else
+			OXTNoMemoryTellScript();
 	}
 }
 
 void OXTPrinter::DoMakeBookmark(OXTStringRef p_title, int2 x, int2 y, uint32_t level, bool closed)
 {
-	if (m_loop_nesting > 0 && m_loop_status == STATUS_READY && (m_job_range_count <= 0 || OXTU_disjointrangecontains(m_job_ranges, m_job_range_count, m_loop_page)))
+	if (IsPageWanted())
 	{
-        OXTAutoStringRefAsUTF8String t_title;
-        /* UNCHECKED */ t_title . Lock(p_title);
-		SetStatusFromResult(m_device -> Bookmark(*t_title, x, y, level, closed));
+		OXTAutoStringRefAsUTF8String t_title;
+		if (t_title . Lock(p_title))
+			SetStatusFromResult(m_device -> Bookmark(*t_title, x, y, level, closed));
+		else
+			OXTNoMemoryTellScript();
 	}
 }
 
@@ -900,19 +890,16 @@ void OXTPrinter::SetStatus(uint32_t p_status, OXTStringRef p_error)
 {
 	m_loop_status = p_status;
 	
-	// OXT-Beyond: a C string (malloc), as Finalize says.
-	if (m_loop_error != NULL)
-	{
-		OXTMemoryDeallocate(m_loop_error);
-		m_loop_error = NULL;
-	}
-	
+	m_loop_error . Reset();
 	if (p_error != nil)
-    {
-        char *t_error;
-        /* UNCHECKED */ OXTStringConvertToCString(p_error, t_error);
-		m_loop_error = t_error;
-    }
+		OXTMust(OXTStringConvertToCString(p_error, &m_loop_error));
+}
+
+// (Without a list of ranges it is every page)
+bool OXTPrinter::IsPageWanted(void) const
+{
+	return IsPrinting() &&
+		(m_job_range_count <= 0 || OXTU_disjointrangecontains(*m_job_ranges, m_job_range_count, m_loop_page));
 }
 
 void OXTPrinter::SetStatusFromResult(OXTPrinterResult p_result)
@@ -957,7 +944,7 @@ void OXTPrinter::SetResult(void)
 	break;
 	
 	case STATUS_ERROR:
-		OXTScriptResultSet(m_loop_error);
+		OXTScriptResultSet(*m_loop_error);
 	break;
 	
 	default:

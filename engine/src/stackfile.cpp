@@ -52,6 +52,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parentscript.h"
 #include "scriptresult.h"
 #include "stackfileformat.h"
+#include "templateobjects.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -61,8 +63,14 @@ static bool attempt_to_loadfile(IO_handle& r_stream, OXTStringRef& r_path, const
 
 	va_list t_args;
 	va_start(t_args, p_path_format);
-	/* UNCHECKED */ OXTStringFormatV(&t_trial_path, p_path_format, t_args);
+	bool t_is_made;
+	t_is_made = OXTStringFormatV(&t_trial_path, p_path_format, t_args);
 	va_end(t_args);
+	if (!t_is_made)
+	{
+		OXTNoMemoryTellScript();
+		return false;
+	}
 
 	IO_handle t_trial_stream;
 	t_trial_stream = OXTS_open(*t_trial_path, kOXTOpenFileModeRead, True, False, 0);
@@ -77,15 +85,30 @@ static bool attempt_to_loadfile(IO_handle& r_stream, OXTStringRef& r_path, const
 	return false;
 }
 
+// The folders that openstartup looks in, as the engine starts
+void OXTDispatch::setstartfolders(void)
+{
+	startdir . Reset();
+	OXTS_getcurdir(&startdir);
+
+	OXTStringRef t_engine = OXTStartupGetEnginePath();
+	uindex_t t_separator;
+	if (!OXTStringLastIndexOfChar(t_engine, PATH_SEPARATOR, UINDEX_MAX, kOXTStringOptionCompareExact, t_separator))
+		t_separator = 0;
+	enginedir . Reset();
+	OXTMust(OXTStringCopySubstring(t_engine, OXTRangeMake(0, t_separator), &enginedir));
+}
+
 Boolean OXTDispatch::openstartup(OXTStringRef sname, OXTStringRef& outpath, IO_handle &stream)
 {
-	if (enginedir == nil)
+	// (A server has none)
+	if (!enginedir . IsSet())
 		return False;
 
-	if (attempt_to_loadfile(stream, outpath, "%s/%@", startdir, sname))
+	if (!OXTStringIsEmpty(*startdir) && attempt_to_loadfile(stream, outpath, "%@/%@", *startdir, sname))
 		return True;
 
-	if (attempt_to_loadfile(stream, outpath, "%s/%@", enginedir, sname))
+	if (attempt_to_loadfile(stream, outpath, "%@/%@", *enginedir, sname))
 		return True;
 
 	return False;
@@ -102,21 +125,18 @@ Boolean OXTDispatch::openenv(OXTStringRef sname, OXTStringRef env,
 	bool t_found;
 	t_found = false;
 
-	OXTStringRef t_rest_of_env;
-	t_rest_of_env = OXTValueRetain(env);
-	while(!t_found && !OXTStringIsEmpty(t_rest_of_env))
+	OXTAutoStringRef t_rest_of_env;
+	t_rest_of_env = env;
+	while(!t_found && !OXTStringIsEmpty(*t_rest_of_env))
 	{
-		OXTAutoStringRef t_env_path;
-		OXTStringRef t_next_rest_of_env;
-		/* UNCHECKED */ OXTStringDivideAtChar(t_rest_of_env, ENV_SEPARATOR, kOXTStringOptionCompareExact, &t_env_path, t_next_rest_of_env);
+		// (env is a name of ours)
+		OXTAutoStringRef t_env_path, t_next_rest_of_env;
+		OXTMust(OXTStringDivideAtChar(*t_rest_of_env, ENV_SEPARATOR, kOXTStringOptionCompareExact, &t_env_path, &t_next_rest_of_env));
 		if (attempt_to_loadfile(stream, outpath, "%@/%@", *t_env_path, sname))
 			t_found = true;
 
-		OXTValueRelease(t_rest_of_env);
-		t_rest_of_env = t_next_rest_of_env;
+		t_rest_of_env . Reset(*t_next_rest_of_env);
 	}
-
-	OXTValueRelease(t_rest_of_env);
 
 	return t_found;
 }
@@ -169,7 +189,7 @@ IO_stat OXTDispatch::readstartupstack(IO_handle stream, OXTStack*& r_stack)
 	// MM-2013-10-30: [[ Bug 11333 ]] Set the filename of android mainstack to apk/mainstack (previously was just apk).
 	//   This solves relative file path referencing issues.
 #ifdef TARGET_SUBPLATFORM_ANDROID
-    /* UNCHECKED */ OXTStringFormat(&t_filename, "%@/mainstack", OXTStartupGetEnginePath());
+    OXTMust(OXTStringFormat(&t_filename, "%@/mainstack", OXTStartupGetEnginePath()));
 #else
    	t_filename = OXTStartupGetEnginePath();
 #endif
@@ -204,7 +224,7 @@ IO_stat OXTDispatch::readscriptonlystartupstack(IO_handle stream, uindex_t p_len
     // MM-2013-10-30: [[ Bug 11333 ]] Set the filename of android mainstack to apk/mainstack (previously was just apk).
     //   This solves relative file path referencing issues.
 #ifdef TARGET_SUBPLATFORM_ANDROID
-    /* UNCHECKED */ OXTStringFormat(&t_filename, "%@/mainstack", OXTStartupGetEnginePath());
+    OXTMust(OXTStringFormat(&t_filename, "%@/mainstack", OXTStartupGetEnginePath()));
 #else
    	t_filename = OXTStartupGetEnginePath();
 #endif
@@ -309,6 +329,7 @@ IO_stat OXTDispatch::trytoreadbinarystack(OXTStringRef p_openpath,
             || IO_discard_cstring_legacy(x_stream, 2) != IO_NORMAL)
         {
             r_result = "stack is corrupted, check for ~ backup file";
+            destroystack(t_stack, False);
             return checkloadstat(IO_ERROR);
         }
     }
@@ -339,10 +360,15 @@ IO_stat OXTDispatch::trytoreadbinarystack(OXTStringRef p_openpath,
     return IO_NORMAL;
 }
 
-static OXTStack* script_only_stack_from_bytes(uint8_t *p_bytes,
-                                             uindex_t p_size,
-                                             OXTStringEncoding p_encoding)
+// Makes the stack that the text of a script-only stack's file is. r_stack is nil if the text is not
+// that of one, which is no failure: the file can be another thing. False if there is no memory
+static bool script_only_stack_from_bytes(uint8_t *p_bytes,
+                                         uindex_t p_size,
+                                         OXTStringEncoding p_encoding,
+                                         OXTStack*& r_stack)
 {
+    r_stack = nullptr;
+
     OXTAutoStringRef t_raw_script_string, t_lc_script_string;
     OXTStringLineEndingStyle t_line_encoding_style;
     
@@ -355,7 +381,7 @@ static OXTStack* script_only_stack_from_bytes(uint8_t *p_bytes,
                                       &t_lc_script_string,
                                       &t_line_encoding_style))
     {
-        return nullptr;
+        return false;
     }
     
     // Now attempt to parse the header line:
@@ -365,14 +391,14 @@ static OXTStack* script_only_stack_from_bytes(uint8_t *p_bytes,
     // Parse 'script' token.
     if (sp . skip_token(SP_FACTOR, TT_PROPERTY, P_SCRIPT) != PS_NORMAL)
     {
-        return nullptr;
+        return true;
     }
     
     // Parse <string> token.
     Symbol_type t_type;
     if (sp . next(t_type) != PS_NORMAL || t_type != ST_LIT)
     {
-        return nullptr;
+        return true;
     }
     
     OXTNewAutoNameRef t_script_name = sp.gettoken_nameref();
@@ -384,13 +410,13 @@ static OXTStack* script_only_stack_from_bytes(uint8_t *p_bytes,
         // Ensure 'behavior' is next 
         if (sp.skip_token(SP_FACTOR, TT_PROPERTY, P_PARENT_SCRIPT) != PS_NORMAL)
         {
-            return nullptr;
+            return true;
         }
         
         // Read the behavior name
         if (sp.next(t_type) != PS_NORMAL || t_type != ST_LIT)
         {
-            return nullptr;
+            return true;
         }
         
         t_behavior_name = sp.gettoken_nameref();
@@ -400,7 +426,7 @@ static OXTStack* script_only_stack_from_bytes(uint8_t *p_bytes,
     Parse_stat t_stat;
     t_stat = sp . next(t_type);
     if (t_stat != PS_EOL && t_stat != PS_EOF)
-        return nullptr;
+        return true;
     
     // MW-2014-10-23: [[ Bug ]] Make sure we trim the correct number of lines.
     // SN-2014-10-16: [[ Merge-6.7.0-rc-3 ]] Update to StringRef
@@ -438,16 +464,17 @@ static OXTStack* script_only_stack_from_bytes(uint8_t *p_bytes,
                                            OXTStringGetLength(*t_lc_script_string)
                                            - t_index), &t_lc_script_body))
     {
-        return nullptr;
+        return false;
     }
     
     // Create a stack.
-    OXTStack *t_stack;
-    if (!OXTStackSecurityCreateStack(t_stack))
-        return nullptr;
+    OXTAutoPointer<OXTStack> t_stack;
+    if (!OXTStackSecurityCreateStack(&t_stack))
+        return false;
     
     // Set it up as script only.
-    t_stack -> setasscriptonly(*t_lc_script_body);
+    if (!t_stack -> setasscriptonly(*t_lc_script_body))
+        return false;
     
     // Set its name.
     t_stack -> setname(*t_script_name);
@@ -458,10 +485,11 @@ static OXTStack* script_only_stack_from_bytes(uint8_t *p_bytes,
     // If we parsed a behavior reference, then set it.
     if (*t_behavior_name != nullptr)
     {
-        t_stack->setparentscript_onload(0, *t_behavior_name);
+        OXTOrTellScript(t_stack->setparentscript_onload(0, *t_behavior_name));
     }
     
-    return t_stack;
+    r_stack = t_stack . Release();
+    return true;
 }
 
 IO_stat OXTDispatch::trytoreadscriptonlystackofsize(OXTStringRef p_openpath,
@@ -471,7 +499,14 @@ IO_stat OXTDispatch::trytoreadscriptonlystackofsize(OXTStringRef p_openpath,
                                                    OXTStack* &r_stack,
                                                    const char* &r_result)
 {
-    OXTAutoPointer<byte_t[]> t_bytes = new byte_t[p_size];
+    // (The file is as long as it likes)
+    OXTAutoPointer<byte_t[]> t_bytes = new (nothrow) byte_t[p_size];
+    if (!t_bytes)
+    {
+        OXTNoMemoryTellScript();
+        return checkloadstat(IO_ERROR);
+    }
+
     if (IO_read(*t_bytes, p_size, x_stream) == IO_ERROR)
     {
         return checkloadstat(IO_ERROR);
@@ -502,9 +537,16 @@ IO_stat OXTDispatch::trytoreadscriptonlystackofsize(OXTStringRef p_openpath,
             break;
     }
     
-    OXTStack *t_stack = script_only_stack_from_bytes(*t_bytes + t_bom_size,
-                                                    p_size - t_bom_size,
-                                                    t_string_encoding);
+    OXTStack *t_stack;
+    if (!script_only_stack_from_bytes(*t_bytes + t_bom_size,
+                                      p_size - t_bom_size,
+                                      t_string_encoding,
+                                      t_stack))
+    {
+        OXTNoMemoryTellScript();
+        return checkloadstat(IO_ERROR);
+    }
+
     if (t_stack == nullptr)
         return IO_NORMAL;
     
@@ -595,14 +637,11 @@ void OXTDispatch::processstack(OXTStringRef p_openpath, OXTStack* &x_stack)
     // is required and if so do it.
     // MW-2009-01-28: [[ Inherited parentScripts ]]
     // Resolving parentScripts may allocate memory, so 'resolveparentscripts'
-    // will return false if it fails to allocate what it needs. At some point
-    // this needs to be dealt with by deleting the stack and returning an error,
-    // *However* at the time of writing, 'readfile' isn't designed to handle
-    // this - so we just ignore the result for now (note that all the 'load'
-    // methods *fail* to check for no-memory errors!).
+    // will return false if it fails to allocate what it needs. The stack is open
+    // by then, and stays so: the script gets to know that it is not whole.
     if (s_loaded_parent_script_reference)
     {
-        x_stack -> resolveparentscripts();
+        OXTOrTellScript(x_stack -> resolveparentscripts());
         x_stack -> setextendedstate(True, ECS_USES_PARENTSCRIPTS);
     }
 }
@@ -619,7 +658,11 @@ IO_stat OXTDispatch::doreadfile(OXTStringRef p_openpath, OXTStringRef p_name, IO
 	if (trytoreadbinarystack(p_openpath, p_name, stream, nullptr,
                              t_stack, t_result) != IO_NORMAL)
     {
-        /* UNCHECKED */ OXTScriptResultSetValue(OXTSTR(t_result));
+        // (What is damaged in a file is said as the result; that there was no
+        //   memory for what is in it, as an error)
+        if (OXTNoMemoryIsWhy())
+            OXTNoMemoryTellScript();
+        OXTScriptResultSet(t_result);
         return IO_ERROR;
     }
     
@@ -632,7 +675,7 @@ IO_stat OXTDispatch::doreadfile(OXTStringRef p_openpath, OXTStringRef p_name, IO
         if (trytoreadscriptonlystack(p_openpath, stream, nullptr,
                                      t_stack, t_result) != IO_NORMAL)
         {
-            /* UNCHECKED */ OXTScriptResultSetValue(OXTSTR(t_result));
+            OXTScriptResultSet(t_result);
             return IO_ERROR;
         }
     }
@@ -653,18 +696,21 @@ IO_stat OXTDispatch::doreadfile(OXTStringRef p_openpath, OXTStringRef p_name, IO
     {
         OXTStartupSetHasUI(false);
         OXTScreenReplace(new (nothrow) OXTUIDC);
-        /* UNCHECKED */ OXTStackSecurityCreateStack(stacks);
+        OXTMust(OXTStackSecurityCreateStack(stacks));
         OXTDefaultStackSetForGood(stacks);
         stacks->setparent(this);
         stacks->setname_cstring("revScript");
         uint4 size = (uint4)OXTS_fsize(stream);
-        /* UNCHECKED */ OXTAutoPointer<char[]> script = new (nothrow) char[size + 2];
+        OXTAutoPointer<char[]> script = new (nothrow) char[size_t(size) + 2];
+        if (!script)
+            return IO_ERROR;
         script[size] = '\n';
         script[size + 1] = '\0';
         if (IO_read(*script, size, stream) != IO_NORMAL)
             return IO_ERROR;
         OXTAutoStringRef t_script_str;
-        /* UNCHECKED */ OXTStringCreateWithCString(*script, &t_script_str);
+        if (!OXTStringCreateWithCString(*script, &t_script_str))
+            return IO_ERROR;
         if (!stacks -> setscript_from_commandline(*t_script_str))
             return IO_ERROR;
     }
@@ -708,10 +754,16 @@ IO_stat OXTDispatch::loadfile(OXTStringRef p_name, OXTStack *&sptr)
         //  in all the next steps.
         OXTAutoStringRef t_leaf_name;
 		uindex_t t_leaf_index;
-		if (OXTStringLastIndexOfChar(p_name, PATH_SEPARATOR, UINDEX_MAX, kOXTStringOptionCompareExact, t_leaf_index))
-			/* UNCHECKED */ OXTStringCopySubstring(p_name, OXTRangeMakeMinMax(t_leaf_index + 1, OXTStringGetLength(p_name)), &t_leaf_name);
-		else
+		if (!OXTStringLastIndexOfChar(p_name, PATH_SEPARATOR, UINDEX_MAX, kOXTStringOptionCompareExact, t_leaf_index))
 			t_leaf_name = p_name;
+		else if (!OXTStringCopySubstring(p_name, OXTRangeMakeMinMax(t_leaf_index + 1, OXTStringGetLength(p_name)), &t_leaf_name))
+		{
+			// (the stream is open when it is its path that could not be found out)
+			if (stream != NULL)
+				OXTS_close(stream);
+			OXTNoMemoryTellScript();
+			return IO_ERROR;
+		}
 		if ((stream = OXTS_open(*t_leaf_name, kOXTOpenFileModeRead, True, False, 0)) != NULL)
         {
             t_found = OXTS_resolvepath(*t_leaf_name, &t_open_path);
@@ -734,7 +786,7 @@ IO_stat OXTDispatch::loadfile(OXTStringRef p_name, OXTStack *&sptr)
             {
                 OXTAutoStringRef t_trimmed_homename;
                 if (OXTStringGetCharAtIndex(*t_homename, OXTStringGetLength(*t_homename) - 1) == '/')
-                /* UNCHECKED */ OXTStringCopySubstring(*t_homename, OXTRangeMake(0, OXTStringGetLength(*t_homename) - 1), &t_trimmed_homename);
+                    OXTMust(OXTStringCopySubstring(*t_homename, OXTRangeMake(0, OXTStringGetLength(*t_homename) - 1), &t_trimmed_homename));
                 else
                     t_trimmed_homename = *t_homename;
                 
@@ -746,7 +798,7 @@ IO_stat OXTDispatch::loadfile(OXTStringRef p_name, OXTStack *&sptr)
                     t_found = attempt_to_loadfile(stream, &t_open_path, "%@/stacks/%@", *t_trimmed_homename, *t_leaf_name);
                 
                 if (!t_found)
-                    t_found = attempt_to_loadfile(stream, &t_open_path, "%@/components/%@", *t_trimmed_homename, *t_leaf_name);
+                    attempt_to_loadfile(stream, &t_open_path, "%@/components/%@", *t_trimmed_homename, *t_leaf_name);
             }
         }
     }
@@ -881,6 +933,7 @@ IO_stat OXTDispatch::dosavescriptonlystack(OXTStack *sptr, const OXTStringRef p_
     
     // Compute the body of the script file.
 	OXTAutoStringRef t_converted;
+	bool t_has_text;
 
 	// MW-2014-10-24: [[ Bug 13791 ]] We need to post-process the generated string on some
 	//   platforms for line-ending conversion so temporarily need a stringref - hence we
@@ -897,28 +950,37 @@ IO_stat OXTDispatch::dosavescriptonlystack(OXTStack *sptr, const OXTStringRef p_
         if (t_parent_script != nullptr &&
             t_parent_script->GetObjectId() == 0)
         {
-            OXTStringFormat(&t_script_body,
-                           "script \"%@\" with behavior \"%@\"\n%@",
-                           sptr->getname(),
-                           t_parent_script->GetObjectStack(),
-                           sptr->_getscript());
+            t_has_text = OXTStringFormat(&t_script_body,
+                                        "script \"%@\" with behavior \"%@\"\n%@",
+                                        sptr->getname(),
+                                        t_parent_script->GetObjectStack(),
+                                        sptr->_getscript());
         }
         else
         {
-            OXTStringFormat(&t_script_body, "script \"%@\"\n%@", sptr -> getname(), sptr->_getscript());
+            t_has_text = OXTStringFormat(&t_script_body, "script \"%@\"\n%@", sptr -> getname(), sptr->_getscript());
         }
 
-        OXTStringNormalizeLineEndings(*t_script_body, 
-                                     sptr -> getlineencodingstyle(), 
-                                     false,
-                                     &t_converted, 
-                                     nullptr);
+        if (t_has_text)
+            t_has_text = OXTStringNormalizeLineEndings(*t_script_body, 
+                                                      sptr -> getlineencodingstyle(), 
+                                                      false,
+                                                      &t_converted, 
+                                                      nullptr);
 	}
+
+    // The text to write, in UTF-8. It is made before the file is touched: without memory for it
+    // the file stays as it is
+    OXTAutoStringRefAsUTF8String t_utf8_script;
+    if (!t_has_text || !t_utf8_script . Lock(*t_converted))
+    {
+        OXTScriptResultSet("not enough memory to save the stack");
+        return IO_ERROR;
+    }
     
     // OXT-Beyond: the file is written in place, which keeps its links, its
     // permissions and its owner; so a write that stopped part way (a full
-    // disk, a crash, a power cut) left it cut short, the script lost (seth's
-    // decision 6A, 2026-10-31). A copy of the file as it was is made first,
+    // disk, a crash, a power cut) left it cut short, the script lost. A copy of the file as it was is made first,
     // at "<file>~" as a binary stack's save keeps one: it is put back over
     // the file when the write fails, and deleted once the new text is
     // written, so after a crash or a power cut it is still there. A "~" file
@@ -950,10 +1012,6 @@ IO_stat OXTDispatch::dosavescriptonlystack(OXTStack *sptr, const OXTStringRef p_
 		OXTScriptResultSet("can't open stack script file");
         return IO_ERROR;
     }
-
-    // Convert the output string to UTF-8
-    OXTAutoStringRefAsUTF8String t_utf8_script;
-    t_utf8_script .Lock(*t_converted);
 
     // Write out the byte-order mark, followed by the script body.
     // OXT-Beyond: and flush it, so that a write the system had held back
@@ -1012,7 +1070,12 @@ IO_stat OXTDispatch::dosavestack(OXTStack *sptr, const OXTStringRef p_fname, uin
 	OXTFilesFileTypeOverride t_file_type(OXTInterfaceFormatSettings() . stack_file_type);
 	
 	OXTAutoStringRef t_backup;
-	/* UNCHECKED */ OXTStringFormat(&t_backup, "%@~", *t_linkname); 
+	if (!OXTStringFormat(&t_backup, "%@~", *t_linkname))
+	{
+		// (nothing has been done to the file yet)
+		OXTNoMemoryTellScript();
+		return IO_ERROR;
+	}
 
 	// OXT-Beyond: the file itself, when the name is a symbolic link's. It is
 	// worked out before the file is moved aside: from then on the link points
@@ -1109,6 +1172,9 @@ IO_stat OXTDispatch::dosavestack(OXTStack *sptr, const OXTStringRef p_fname, uin
 	{
 		if (OXTScriptResultIsClear())
 			OXTScriptResultSet(errstring);
+		// (The disk has room, if it was memory that there was none of)
+		if (OXTNoMemoryIsWhy())
+			OXTNoMemoryTellScript();
 		cleanup(stream, *t_path, t_restore);
 		return IO_ERROR;
 	}
@@ -1147,6 +1213,13 @@ IO_stat OXTStack::saveas(const OXTStringRef p_fname, uint32_t p_version)
 	if (curcard == nil)
 	{
 		OXTScriptResultSet("stack does not have a card");
+		return IO_ERROR;
+	}
+
+	// OXT-Beyond: nor is a templateStack that a script made a card in
+	if (this == OXTTemplatesGetStack())
+	{
+		OXTScriptResultSet("can't save the templateStack");
 		return IO_ERROR;
 	}
 

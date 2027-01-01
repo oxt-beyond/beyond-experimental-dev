@@ -133,7 +133,9 @@ def read_gyp(path):
 
 def asan_options(machine=None):
     """What AddressSanitizer is told when the tests run on such a processor."""
-    options = ['detect_leaks=0']
+    # (A request for more memory than there can be fails, as it does without it:
+    # the tests look at what comes of that.)
+    options = ['detect_leaks=0', 'allocator_may_return_null=1']
     # A function's variables are on a frame of their own, so that a use after
     # its return is seen. The code that GCC 13 makes for arm64 never gives such
     # a frame back: after some thousand calls there is none left, nothing is

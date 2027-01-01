@@ -454,6 +454,9 @@ of this kind. There are three tools for it:
 * `OXTKeptControl` (`oxtcontrol.h`) is the same for one call:
   `OXTKeptControl(t_control)->mup(which, false)`.
 
+Who owns any other memory, and what to do where there is none, is in
+[Memory: who owns it, and what happens when there is none](memory-and-failures.md).
+
 A deleted object is freed later, after the statement, and only when nothing uses it any more
 (`deletedobjects.cpp`). Never `delete` an object that a script could have seen.
 
@@ -651,6 +654,8 @@ to ask first. CI does most of it, and you can run the same on your machine:
 | Do old externals still load? | `tools/ci/old_externals_check.py` |
 | Is memory used after it was freed? | `tools/ci/memcheck_tests.py` |
 | Do clicks, keys and windows behave? | `tools/ci/input_check.py`, `tools/ci/window_check.py`, and `tools/ci/web_window_check.py` in a web page |
+| Does anything stay behind of windows that were closed? | `tools/ci/window_leak_check.py` |
+| Do the Mac's panels for files and colours give what they gave? | `tools/ci/mac_panels_check.py` |
 | Which functions does no test run? | `tools/ci/engine_coverage.py` |
 | Do the layers hold? | `tools/ci/engine_links.py`, `tools/ci/tests/engine_map.py` |
 

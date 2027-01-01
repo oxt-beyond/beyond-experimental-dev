@@ -228,7 +228,10 @@ Output: False on error
 */
 Bool DBConnection_MYSQL::sqlExecute(char *p_query, DBString *p_arguments, int p_argument_count, unsigned int &p_affected_rows)
 {
-	if (!ExecuteQuery(p_query, p_arguments, p_argument_count) || mysql_errno(getMySQL()))
+	if (!ExecuteQuery(p_query, p_arguments, p_argument_count))
+		return False;
+
+	if (mysql_errno(getMySQL()))
 	{
 		// OK-2007-09-10 : Bug 5360
 		errorMessageSet(mysql_error(getMySQL()));
@@ -298,11 +301,12 @@ DBCursor *DBConnection_MYSQL::sqlQuery(char *p_query, DBString *p_arguments, int
 	DBCursor_MYSQL *t_cursor;
 	t_cursor = NULL;
 
+	if (!ExecuteQuery(p_query, p_arguments, p_argument_count))
+		return NULL;
+
 	bool t_success = true;
-	
-	if (t_success)
-		t_success = ExecuteQuery(p_query, p_arguments, p_argument_count);
-		
+	bool t_out_of_memory = false;
+
 	int t_status = 0;
 	while (t_success && (t_status == 0))
 	{
@@ -310,6 +314,9 @@ DBCursor *DBConnection_MYSQL::sqlQuery(char *p_query, DBString *p_arguments, int
 		{
 			t_cursor = new (nothrow) DBCursor_MYSQL();
 			t_success = (t_cursor != NULL) && t_cursor->open((DBConnection*)this);
+			t_out_of_memory = t_cursor == NULL || t_cursor->isOutOfMemory();
+			if (t_cursor == NULL)
+				break;
 		}
 		else
 		{
@@ -343,6 +350,8 @@ DBCursor *DBConnection_MYSQL::sqlQuery(char *p_query, DBString *p_arguments, int
 	// OK-2007-09-10 : Bug 5360
 	if (t_success)
 		errorMessageSet(NULL);
+	else if (t_out_of_memory)
+		errorMessageSet(DBNoMemory);
 	else
 		errorMessageSet(mysql_error(getMySQL()));
 
@@ -364,31 +373,29 @@ bool queryCallback(void *p_context, int p_placeholder, DBBuffer &p_output)
 	DBString t_parameter_value;
 	t_parameter_value = t_query_metadata -> arguments[p_placeholder - 1];
 
-	char *t_escaped_string;
-	t_escaped_string = (char *)malloc((t_parameter_value . length * 2) + 1);
-	if (t_escaped_string == NULL)
+	ExternalOwned<char> t_escaped_string((char *)malloc(((size_t)t_parameter_value . length * 2) + 1));
+	if (!t_escaped_string)
+	{
+		p_output . setFailed();
 		return false;
+	}
 
 	unsigned long t_escaped_string_length;
-	t_escaped_string_length = mysql_real_escape_string((MYSQL *)t_query_metadata -> connection, t_escaped_string, t_parameter_value . sptr, t_parameter_value . length);
+	t_escaped_string_length = mysql_real_escape_string((MYSQL *)t_query_metadata -> connection, t_escaped_string . get(), t_parameter_value . sptr, t_parameter_value . length);
 
-	p_output . ensure(t_escaped_string_length + 2);
-	memcpy(p_output . getFrontier(), "\"", 1);
-	p_output . advance(1);
-	memcpy(p_output . getFrontier(), t_escaped_string, t_escaped_string_length);
-	p_output . advance(t_escaped_string_length);
-	memcpy(p_output . getFrontier(), "\"", 1);
-	p_output . advance(1);
-
-	free(t_escaped_string);
-
-	return true;
+	return p_output . append("\"", 1) &&
+		p_output . append(t_escaped_string . get(), t_escaped_string_length) &&
+		p_output . append("\"", 1);
 }
 
+// (and sets the error if it fails)
 bool DBConnection_MYSQL::ExecuteQuery(char *p_query, DBString *p_arguments, int p_argument_count)
 {
 	if (!isConnected)
+	{
+		errorMessageSet(mysql_error(getMySQL()));
 		return false;
+	}
 	
 	unsigned int t_query_length;
 	t_query_length = (unsigned int)strlen(p_query);
@@ -396,9 +403,7 @@ bool DBConnection_MYSQL::ExecuteQuery(char *p_query, DBString *p_arguments, int 
 	char *t_parsed_query;
 	t_parsed_query = p_query;
 
-	bool t_success;
-	t_success = true;
-
+	ExternalOwned<char> t_made_query;
 	if (p_argument_count != 0)
 	{
 		QueryMetadata t_query_metadata;
@@ -408,18 +413,23 @@ bool DBConnection_MYSQL::ExecuteQuery(char *p_query, DBString *p_arguments, int 
 
 		DBBuffer t_query_buffer(t_query_length + 1);
 
-		t_success = processQuery(p_query, t_query_buffer, queryCallback, &t_query_metadata);
+		if (!processQuery(p_query, t_query_buffer, queryCallback, &t_query_metadata))
+		{
+			errorMessageSet(DBNoMemory);
+			return false;
+		}
 		t_query_length = t_query_buffer . getSize();
-		t_parsed_query = t_query_buffer . grab();
+		t_made_query . reset(t_query_buffer . grab());
+		t_parsed_query = t_made_query . get();
 	}
 
-	if (t_success)
-		t_success = mysql_real_query(getMySQL(), t_parsed_query, t_query_length) == 0;
+	if (mysql_real_query(getMySQL(), t_parsed_query, t_query_length) != 0)
+	{
+		errorMessageSet(mysql_error(getMySQL()));
+		return false;
+	}
 
-	if (p_argument_count != 0)
-		free(t_parsed_query);
-
-	return t_success;
+	return true;
 }
 
 
@@ -448,71 +458,10 @@ char *DBConnection_MYSQL::getErrorMessage(Bool p_last)
 }
 
 
-bool DBConnection_MYSQL::BindVariables(MYSQL_STMT *p_statement, DBString *p_arguments, int p_argument_count, int *p_placeholders, int p_placeholders_count, MYSQL_BIND **p_bind)
-{
-	if (p_placeholders_count == 0)
-		return true;
-
-	MYSQL_BIND *t_bind;
-	t_bind = *p_bind;
-
-	for (int i = 0; i < p_placeholders_count; i++)
-	{
-		if (p_placeholders[i] < 1 || p_placeholders[i] > p_argument_count)
-			return false;
-
-		DBString *t_parameter_value;
-		t_parameter_value = &(p_arguments[p_placeholders[i] - 1]);
-		
-		t_bind[i] . buffer = (void *)t_parameter_value -> sptr;
-		t_bind[i] . buffer_length = t_parameter_value -> length;
-		t_bind[i] . length = (unsigned long *)&t_parameter_value -> length;
-
-		if (t_parameter_value -> isbinary)
-			t_bind[i] . buffer_type = MYSQL_TYPE_BLOB;
-		else
-			t_bind[i] . buffer_type = MYSQL_TYPE_STRING;
-	}
-
-	bool t_result;
-	t_result = (mysql_stmt_bind_param(p_statement, t_bind) == 0);
-	return t_result;
-}
-
 void DBConnection_MYSQL::getTables(char *buffer, int *bufsize)
 {
-	if (!buffer) {
-        if (!m_internal_buffer)
-        {
-            m_internal_buffer = new large_buffer_t;
-            
-        }
-        long buffersize = 0;
-        char tsql[] = "SHOW tables";
-        DBCursor *newcursor = sqlQuery(tsql, NULL, 0, 0);
-        if (newcursor) {
-            if (!newcursor->getEOF()){
-                while (True){
-                    unsigned int colsize;
-                    char *coldata = newcursor->getFieldDataBinary(1,colsize);
-                    colsize = (unsigned int)strlen(coldata);
-                    m_internal_buffer->append(coldata, colsize);
-                    m_internal_buffer->append('\n');
-                    buffersize += colsize + 1;
-                    newcursor->next();
-                    if (newcursor->getEOF()) break;
-                }
-            }
-            deleteCursor(newcursor->GetID());
-            *bufsize = buffersize+1;
-            m_internal_buffer->append('\0');
-            fprintf(stderr, "\n%d\n", *bufsize);
-        }
-		return;
-	}
-    memcpy((void *) buffer, m_internal_buffer->ptr(), m_internal_buffer->length());
-    delete m_internal_buffer;
-    m_internal_buffer = nullptr;
+	char tsql[] = "SHOW tables";
+	getTablesOfQuery(tsql, buffer, bufsize);
 }
 
 /*MYSQL doesn't support transactions so leave blank for now*/

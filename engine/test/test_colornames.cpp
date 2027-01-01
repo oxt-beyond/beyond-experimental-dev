@@ -39,7 +39,7 @@ protected:
 		if (!OXTColorParse(*t_text, t_color, nullptr))
 			return "none";
 		char t_result[32];
-		sprintf(t_result, "%04x %04x %04x", t_color.red, t_color.green, t_color.blue);
+		snprintf(t_result, sizeof(t_result), "%04x %04x %04x", t_color.red, t_color.green, t_color.blue);
 		return t_result;
 	}
 };

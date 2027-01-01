@@ -429,8 +429,8 @@ X_open_environment_variables(OXTStringRef envp[])
 
 bool X_open(int argc, OXTStringRef argv[], OXTStringRef envp[])
 {
-	/* UNCHECKED */ OXTErrorsInitialize();
-	/* UNCHECKED */ OXTScriptResultInitialize();
+	OXTMust(OXTErrorsInitialize());
+	OXTMust(OXTScriptResultInitialize());
 
 	OXTUrlResultInitialize();
 	
@@ -459,7 +459,7 @@ bool X_open(int argc, OXTStringRef argv[], OXTStringRef envp[])
     
 	OXTPatternsInitialize();
 
-	/* UNCHECKED */ OXTGlobalVariablesOpen();
+	OXTMust(OXTGlobalVariablesOpen());
 
 	/* Environment variables */
 	if (!X_open_environment_variables(envp))

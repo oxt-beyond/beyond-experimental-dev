@@ -50,6 +50,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 #include "scrollmessages.h"
 #include "line.h"
+#include "nomemory.h"
+#include "graphics_util.h"
 
 #include "context.h"
 
@@ -146,7 +148,7 @@ void OXTField::dragtext()
 
 	OXTParagraph *pgptr = curparagraph;
 	int4 y = 0;
-	uint2 pgheight = pgptr->getheight(fixedheight);
+	int4 pgheight = pgptr->getheight(fixedheight);
 	while (pgptr->next() != paragraphs && y + pgheight <= cy)
 	{
 		y += pgheight;
@@ -158,7 +160,7 @@ void OXTField::dragtext()
 	pgptr->getclickindex(cx, cy, fixedheight, ssi, sei, False, False);
 
 	// MW-2012-01-25: [[ ParaStyles ]] Request the cursor rect without spacing.
-	OXTRectangle drect = pgptr->getcursorrect(ssi, fixedheight, false);
+	OXTParagraphCursorRect drect = pgptr->getcursorrect(ssi, fixedheight, false);
 	positioncursor(True, False, drect, paragraphtoy(pgptr), true);
 
 	// Compute the appropriate drag action depending the state of the keyboard
@@ -201,7 +203,7 @@ void OXTField::computedrag()
 	getstack()->cursoroverride = ( c==PI_ARROW) ;
 }
 
-void OXTField::setfocus(int2 x, int2 y)
+void OXTField::setfocus(int4 x, int4 y)
 {
 	OXTParagraph *spg = focusedparagraph;
 	int4 sy = focusedy;
@@ -460,7 +462,7 @@ void OXTField::readylineextend(LineExtend p_how)
 	goalx = focusedparagraph->getcursorrect(-1, fixedheight, true).x;
 }
 
-void OXTField::startselection(int2 x, int2 y, Boolean words)
+void OXTField::startselection(int4 x, int4 y, Boolean words)
 {
 	OXTScrollMessagesWait t_wait;
 
@@ -569,7 +571,7 @@ void OXTField::startselection(int2 x, int2 y, Boolean words)
 		}
 }
 
-void OXTField::extendselection(int2 x, int2 y)
+void OXTField::extendselection(int4 x, int4 y)
 {
 	OXTScrollMessagesWait t_wait;
 
@@ -690,7 +692,7 @@ void OXTField::unselect(Boolean clear, Boolean internal)
 	{
 		// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor-rect including any
 		//   space above/below.
-		OXTRectangle drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
+		OXTParagraphCursorRect drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
 
 		// MW-2012-01-25: [[ FieldMetrics ]] Convert the cursor-rect to card coords.
 		drect.x += getcontentx();
@@ -780,7 +782,7 @@ Boolean OXTField::deleteselection(Boolean force)
 		while (firstparagraph != lastparagraph)
 		{
 			OXTParagraph *pgptr = firstparagraph->remove(firstparagraph);
-			textheight -= pgptr->getheight(fixedheight);
+			uncountparagraph(pgptr);
 			delete pgptr;
 		}
 		lastparagraph->deleteselection();
@@ -830,7 +832,7 @@ void OXTField::centerfound()
 		y -= offset;
 	}
 
-	setfocus(OXTRealToInteger<int2>(x), y);
+	setfocus(OXTRealToInteger<int4>(x), y);
 
 	// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 	layer_redrawall();
@@ -857,8 +859,8 @@ void OXTField::joinparagraphs()
 {
 	OXTScrollMessagesWait t_wait;
 
-	textheight -= focusedparagraph->getheight(fixedheight);
-	textheight -= ((focusedparagraph->next()))->getheight(fixedheight);
+	uncountparagraph(focusedparagraph);
+	uncountparagraph(focusedparagraph->next());
 	focusedparagraph->join();
 	updateparagraph(True, True);
 }
@@ -990,7 +992,6 @@ void OXTField::fdel(Field_translations function, OXTStringRef p_string, KeySym k
 	OXTRedrawLockScreen();
 
 	removecursor();
-	uint2 oldwidth = focusedparagraph->getwidth();
 	if (!deleteselection(False))
 	{
 		// OXT-Beyond: a style that was chosen for what will be typed is an empty
@@ -1059,12 +1060,6 @@ void OXTField::fdel(Field_translations function, OXTStringRef p_string, KeySym k
 		us->ud.text.index = si;
 		OXTUndoForget();
 		OXTUndoSave(this, us);
-	}
-	if (oldwidth == textwidth)
-	{
-		do_recompute(true);
-		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-		layer_redrawall();
 	}
 	replacecursor(True, True);
 	state |= CS_CHANGED;
@@ -1166,7 +1161,7 @@ void OXTField::autotabcursorrects(OXTRectangle &x_primary, OXTRectangle &x_secon
 	for (int t_pass = 0; t_pass < 2; t_pass++)
 	{
 		bool t_primary = t_pass == 0;
-		OXTRectangle drect;
+		OXTParagraphCursorRect drect;
 		if (flags & F_LIST_BEHAVIOR)
 		{
 			// replacecursor: a list field's cursor is the primary rect alone
@@ -1190,23 +1185,24 @@ void OXTField::autotabcursorrects(OXTRectangle &x_primary, OXTRectangle &x_secon
 		}
 		drect.x += getcontentx();
 		drect.y += focusedy + getcontenty();
-		drect = OXTU_intersect_rect(drect, mrect);
-		if (!drect.width || !drect.height)
+		OXTRectangle t_shown;
+		t_shown = OXTRectangle32ToOXTRectangle(OXTRectangle32Intersect(OXTRectangle32Make(drect.x, drect.y, drect.width, drect.height), OXTRectangle32FromOXTRectangle(mrect)));
+		if (!t_shown.width || !t_shown.height)
 			continue;
 		if (flags & F_LIST_BEHAVIOR)
 		{
-			drect.x = mrect.x + 2;
-			drect.width = mrect.width - 4;
+			t_shown.x = mrect.x + 2;
+			t_shown.width = mrect.width - 4;
 			if (OXTThemeGetLook() != LF_WIN95)
 			{
-				drect.x--;
-				drect.width += 2;
+				t_shown.x--;
+				t_shown.width += 2;
 			}
 		}
 		if (t_primary)
-			x_primary = drect;
+			x_primary = t_shown;
 		else
-			x_secondary = drect;
+			x_secondary = t_shown;
 	}
 }
 
@@ -1247,7 +1243,7 @@ void OXTField::freturn(Field_translations function, OXTStringRef p_string, KeySy
 		findex_t t_return_index, t_selection_end;
 		selectedmark(False, t_return_index, t_selection_end, False);
 
-		textheight -= focusedparagraph->getheight(fixedheight);
+		uncountparagraph(focusedparagraph);
 		focusedparagraph->split();
 		focusedparagraph->setselectionindex(PARAGRAPH_MAX_LEN, PARAGRAPH_MAX_LEN, False, False);
 		updateparagraph(True, False);
@@ -1282,7 +1278,7 @@ void OXTField::fcenter(Field_translations function, OXTStringRef p_string, KeySy
 
 	// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect, including any space
 	//   above and below.
-	OXTRectangle drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
+	OXTParagraphCursorRect drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
 	drect.y += focusedy;
 	vscroll(drect.y - (getfheight() >> 1), True);
 	resetscrollbars(True);
@@ -1363,10 +1359,11 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 
 	uint2 fheight;
 	fheight = gettextheight();
+	bool t_is_there = false;
 
 	if (flags & F_LIST_BEHAVIOR)
 	{
-		int2 ty = focusedy;
+		int4 ty = focusedy;
 		switch (function)
 		{
 			case FT_PAGEUP:
@@ -1442,21 +1439,27 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
     {
         findex_t si, ei;
 		selectedmark(False, si, ei, False);
+		// OXT-Beyond: when the keys go through the text as it is seen, this one goes to the end of the selection
+		//   that is seen on its side. In Hebrew that is the other one (inherited from LiveCode)
+		bool t_to_end = function == FT_RIGHTCHAR;
+		if (IsCursorMovementVisual() && firstparagraph != NULL)
+			t_to_end = firstparagraph->GoesToEndOfSelection(t_to_end, firstparagraph == lastparagraph);
 		unselect(False, True);
-		if (function == FT_LEFTCHAR)
+		if (!t_to_end)
 			seltext(si, si, False);
 		else
 			seltext(ei, ei, False);
 		function = FT_UNDEFINED;
+		t_is_there = true;
 	}
 	else
 		unselect(False, True);
 
 	// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect including any space above
 	//   and below.
-	OXTRectangle drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
+	OXTParagraphCursorRect drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
 	// (The paragraph that a key goes to a place in, rather than to a point)
-	OXTParagraph *t_moved_to = NULL;
+	OXTParagraph *t_moved_to = t_is_there ? focusedparagraph : NULL;
 	switch (function)
 	{
 		case FT_UP:
@@ -1481,14 +1484,15 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 			break;
 		case FT_END:
 		case FT_EOL:
-			drect.x = textwidth + leftmargin + indent + rect.width;
+			drect.x = gettextwidth() + leftmargin + indent + rect.width;
 			break;
 		case FT_BOF:
+			// (Above the text, wherever in it the caret is: it can be below the part that is seen)
 			drect.x = -textx - rect.width;
-			drect.y = -texty - rect.height;
+			drect.y = -texty - rect.height - focusedy;
 			break;
 		case FT_EOF:
-			drect.x = textwidth + leftmargin;
+			drect.x = gettextwidth() + leftmargin;
 			drect.y = textheight + topmargin;
 			break;
 		default:
@@ -1498,7 +1502,7 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 			OXTParagraph *tptr = focusedparagraph;
 			bool t_to_right = function == FT_RIGHTCHAR || function == FT_RIGHTWORD;
 			bool t_as_seen = (t_to_right || function == FT_LEFTCHAR || function == FT_LEFTWORD) && IsCursorMovementVisual();
-			OXTRectangle trect;
+			OXTParagraphCursorRect trect;
 			switch (moved)
 			{
 				case FT_BACKCHAR:
@@ -1623,6 +1627,10 @@ void OXTField::typetext(OXTStringRef newtext)
 
 	if (OXTStringIsEmpty(newtext))
 		return;
+	
+	// (It is what somebody has selected in another program, and can be long)
+	if (!OXTOrTellScript(hasroomfortext(newtext, true)))
+		return;
     
 	// (A handler of the messages may delete the field)
 	OXTObjectKeeper t_keeper(this);
@@ -1630,7 +1638,7 @@ void OXTField::typetext(OXTStringRef newtext)
 		unselect(False, True);
 	
 	OXTAutoStringRef t_remaining;
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_remaining);
+	OXTMust(OXTStringCreateMutable(0, &t_remaining));
 	if (OXTStringGetLength(newtext) < MAX_PASTE_MESSAGES)
 	{
 		uindex_t t_index = 0;
@@ -1639,11 +1647,11 @@ void OXTField::typetext(OXTStringRef newtext)
 		{
 			// Send the next character in the buffer as a key down event
 			OXTAutoStringRef t_string;
-			/* UNCHECKED */ OXTStringCopySubstring(newtext, OXTRangeMake(t_index, 1), &t_string);
+			OXTMust(OXTStringCopySubstring(newtext, OXTRangeMake(t_index, 1), &t_string));
 			if (message_with_valueref_args(OXTM_key_down, *t_string) != ES_NORMAL)
 			{
 				// Nothing responded to the key; keep it as text
-				/* UNCHECKED */ OXTStringAppendChar(*t_remaining, OXTStringGetCharAtIndex(newtext, t_index));
+				OXTMust(OXTStringAppendChar(*t_remaining, OXTStringGetCharAtIndex(newtext, t_index)));
 			}
 			
 			// Key up event then move on
@@ -1754,6 +1762,7 @@ Boolean OXTField::getcompositionrect(OXTRectangle &r, findex_t offset)
 	findex_t si,ei;
 	if (!composing)
 		return False;
+	OXTParagraphCursorRect t_rect;
 	OXTParagraph *pgptr = NULL;
 	if (composelength)
 	{
@@ -1765,7 +1774,7 @@ Boolean OXTField::getcompositionrect(OXTRectangle &r, findex_t offset)
 		ei = composeoffset+composelength;
 		pgptr = indextoparagraph(paragraphs,si,ei);
 		// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect ignoring any space.
-		r = pgptr->getcursorrect(si, fixedheight, false);
+		t_rect = pgptr->getcursorrect(si, fixedheight, false);
 	}
 	else
 	{
@@ -1773,11 +1782,12 @@ Boolean OXTField::getcompositionrect(OXTRectangle &r, findex_t offset)
 			return False;
 		pgptr = focusedparagraph;
 		// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect ignoring any space.
-		r = pgptr->getcursorrect(-1, fixedheight, false);
+		t_rect = pgptr->getcursorrect(-1, fixedheight, false);
 	}
 
 	// MW-2012-01-25: [[ FieldMetrics ]] Conver the rect to card coords.
-	r.x += getcontentx();
-	r.y += getcontenty() + paragraphtoy(pgptr);
+	t_rect.x += getcontentx();
+	t_rect.y += getcontenty() + paragraphtoy(pgptr);
+	r = OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(t_rect.x, t_rect.y, t_rect.width, t_rect.height));
 	return True;
 }

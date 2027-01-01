@@ -30,7 +30,15 @@
 #include "globals.h"
 #include "currentstacks.h"
 #include "templateobjects.h"
+#include "nomemory.h"
 
+
+// What is asked for isn't there. If that is for want of memory the script is told. (Always false)
+static bool NothingToCopy(void)
+{
+	OXTOrTellIfNoMemory(false);
+	return false;
+}
 
 OXTClipboard::OXTClipboard(OXTRawClipboard* p_clipboard, bool p_is_dragboard) :
   m_clipboard(p_clipboard),
@@ -976,7 +984,7 @@ bool OXTClipboard::CopyAsLiveCodeStyledText(OXTDataRef& r_pickled_text) const
     
     // There was nothing on the clipboard that could be converted to LiveCode
     // styled text.
-    return false;
+    return NothingToCopy();
 }
 
 bool OXTClipboard::CopyAsLiveCodeStyledTextArray(OXTArrayRef& r_styles) const
@@ -989,7 +997,7 @@ bool OXTClipboard::CopyAsLiveCodeStyledTextArray(OXTArrayRef& r_styles) const
     // Convert the serialised form to array form
     OXTArrayRef t_styles = ConvertStyledTextToStyledTextArray(*t_serialised);
     if (t_styles == NULL)
-        return false;
+        return NothingToCopy();
     
     r_styles = t_styles;
     return true;
@@ -1007,7 +1015,7 @@ bool OXTClipboard::CopyAsRTFText(OXTDataRef& r_rtf) const
     
     OXTDataRef t_rtf = ConvertStyledTextToRTF(*t_pickled_text);
     if (t_rtf == NULL)
-        return false;
+        return NothingToCopy();
     
     r_rtf = t_rtf;
     return true;
@@ -1025,7 +1033,7 @@ bool OXTClipboard::CopyAsHTMLText(OXTStringRef& r_html) const
     
 	OXTStringRef t_html = ConvertStyledTextToHTML(*t_pickled_text);
     if (t_html == nil)
-        return false;
+        return NothingToCopy();
     
     r_html = t_html;
     return true;
@@ -1045,13 +1053,13 @@ bool OXTClipboard::CopyAsHTML(OXTStringRef& r_html) const
 	OXTAutoDataRef t_decoded;
 	t_decoded.Give(m_clipboard->DecodeTransferredHTML(*t_data));
 	if (*t_decoded == nil)
-		return false;
+		return NothingToCopy();
 
 	// Convert the decoded HTML data into a string
 	OXTStringEncoding t_encoding = GuessHTMLEncoding(*t_decoded);
 	OXTAutoStringRef t_html_string;
 	if (!OXTStringDecode(*t_decoded, t_encoding, false, &t_html_string))
-		return false;
+		return NothingToCopy();
 
 	r_html = t_html_string.Take();
 	return true;
@@ -1193,7 +1201,10 @@ OXTParagraph* OXTClipboard::CopyAsParagraphs(OXTField* p_via_field) const
         // Turn the pickled text into a StyledText object
 	    OXTAutoPointer<OXTObject> t_object = OXTObject::unpickle(*t_pickled_text, p_via_field -> getstack());
         if (!t_object)
+        {
+            OXTOrTellIfNoMemory(false);
             return NULL;
+        }
         
         // And from that, get the paragraph structures that the field can deal with
         OXTParagraph *t_paragraphs;
@@ -1206,7 +1217,9 @@ OXTParagraph* OXTClipboard::CopyAsParagraphs(OXTField* p_via_field) const
     OXTAutoStringRef t_text;
     if (CopyAsText(&t_text))
     {
-        return p_via_field->texttoparagraphs(*t_text);
+        OXTParagraph *t_paragraphs = p_via_field->texttoparagraphs(*t_text);
+        OXTOrTellScript(t_paragraphs != nil);
+        return t_paragraphs;
     }
     
     // There was nothing that could convert to paragraphs
@@ -1400,8 +1413,7 @@ OXTDataRef OXTClipboard::ConvertStyledTextArrayToStyledText(OXTArrayRef p_styles
 {
     // Convert the styles array to paragraphs
     OXTParagraph *t_paragraphs;
-    t_paragraphs = OXTTemplatesGetField() -> styledtexttoparagraphs(p_styles);
-    if (t_paragraphs == NULL)
+    if (!OXTTemplatesGetField() -> styledtexttoparagraphs(p_styles, t_paragraphs) || t_paragraphs == NULL)
         return NULL;
     
     // Create a new styled text object and give it these paragraphs
@@ -1421,6 +1433,8 @@ OXTDataRef OXTClipboard::ConvertTextToStyledText(OXTStringRef p_text)
     // Convert the plain text to a series of paragraph structures
     OXTParagraph *t_paragraphs;
     t_paragraphs = OXTTemplatesGetField() -> texttoparagraphs(p_text);
+    if (t_paragraphs == NULL)
+        return NULL;
     
     // Create a StyledText object and give it the paragraphs
     OXTStyledText t_styled_text;
@@ -1448,18 +1462,18 @@ bool OXTClipboard::CopyAsEncodedText(const OXTRawClipboardItem* p_item, OXTRawCl
 
 	// IM-2016-11-21: [[ Bug 18652 ]] Check for null return from CopyData()
 	if (!t_encoded.IsSet())
-		return false;
+		return NothingToCopy();
     
     OXTAutoStringRef t_string;
     if (!OXTStringDecode(*t_encoded, p_encoding, false, &t_string))
-        return false;
+        return NothingToCopy();
     
-    return OXTStringNormalizeLineEndings(*t_string, 
+    return OXTOrTellScript(OXTStringNormalizeLineEndings(*t_string, 
                                         kOXTStringLineEndingStyleLF, 
                                         kOXTStringLineEndingOptionNormalizePSToLineEnding |
                                         kOXTStringLineEndingOptionNormalizeLSToVT, 
                                         r_text, 
-                                        nullptr);
+                                        nullptr));
 }
 
 bool OXTClipboard::CopyAsData(OXTRawClipboardKnownType p_type, OXTDataRef& r_data) const
@@ -1479,7 +1493,7 @@ bool OXTClipboard::CopyAsData(OXTRawClipboardKnownType p_type, OXTDataRef& r_dat
     // Finally, get the data for this representation
     OXTDataRef t_data = t_rep->CopyData();
     if (t_data == NULL)
-        return false;
+        return NothingToCopy();
     
     r_data = t_data;
     return true;

@@ -154,14 +154,19 @@ void OXTTextEvalMeasureText(OXTExecContext& ctxt, OXTObject *p_obj, OXTStringRef
 
 void OXTTextGetFontfilesInUse(OXTExecContext& ctxt, uindex_t& r_count, OXTStringRef*& r_list)
 {
-    OXTFontListLoaded(r_count, r_list);
+    if (!OXTFontListLoaded(r_count, r_list))
+        ctxt . Throw();
 }
 
 void OXTTextExecStartUsingFont(OXTExecContext& ctxt, OXTStringRef p_path, bool p_is_globally)
 {
     // MERG-2013-08-14: [[ DynamicFonts ]] Refactored to use OXTFontLoad
     OXTAutoStringRef t_resolved_path;
-    /* UNCHECKED */ OXTS_resolvepath(p_path, &t_resolved_path);
+    if (!OXTS_resolvepath(p_path, &t_resolved_path))
+    {
+        ctxt . Throw();
+        return;
+    }
     if (!OXTFontLoad(*t_resolved_path , p_is_globally))
         ctxt . SetTheResultToStaticCString("can't load font file");
     else
@@ -171,7 +176,11 @@ void OXTTextExecStopUsingFont(OXTExecContext& ctxt, OXTStringRef p_path)
 {
     // MERG-2013-08-14: [[ DynamicFonts ]] Refactored to use OXTFontUnload
     OXTAutoStringRef t_resolved_path;
-    /* UNCHECKED */ OXTS_resolvepath(p_path, &t_resolved_path);
+    if (!OXTS_resolvepath(p_path, &t_resolved_path))
+    {
+        ctxt . Throw();
+        return;
+    }
     if (!OXTFontUnload(*t_resolved_path))
         ctxt . SetTheResultToStaticCString("can't unload font file");
     else

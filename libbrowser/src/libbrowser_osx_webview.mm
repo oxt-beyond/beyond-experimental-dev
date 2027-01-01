@@ -19,6 +19,11 @@
    Seth Morrow (2026) and Tom Perry (2026); its Git history and CHANGELOG.md
    say what changed. */
 
+// OXT-Beyond: all that there is of WebView is what Apple wants nobody to use any
+// more. What it has in its place, WKWebView, runs the page in another process and
+// answers a script later, so a browser made with it would be another one.
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 #import <WebKit/WebFrameLoadDelegate.h>
@@ -44,7 +49,13 @@ static bool OXTNSObjectConvertWebScriptObject(id p_obj, OXTBrowserValue &r_value
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_value, OXTBrowserValue &r_value);
+// What a page gives a handler of a script can have itself in it, and then it has no end: each
+// element of a page does, as what it is in has it. This is how many objects there can be one in
+// the other.
+enum { kOXTJSMostLevels = 1000 };
+
+// (p_levels is how many there can be in this one)
+bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_value, uint32_t p_levels, OXTBrowserValue &r_value);
 JSContextRef OXTGetCurrentJSContext();
 
 bool OXTWebScriptObjectToBrowserValue(WebScriptObject *p_obj, OXTBrowserValue &r_value)
@@ -55,7 +66,7 @@ bool OXTWebScriptObjectToBrowserValue(WebScriptObject *p_obj, OXTBrowserValue &r
 	JSObjectRef t_js_obj;
 	t_js_obj = [p_obj JSObject];
 	
-	return OXTJSObjectToBrowserValue(t_context, t_js_obj, r_value);
+	return OXTJSObjectToBrowserValue(t_context, t_js_obj, kOXTJSMostLevels - 1, r_value);
 }
 
 bool OXTJSBooleanToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBrowserValue &r_value)
@@ -68,50 +79,37 @@ bool OXTJSNumberToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBr
 	return OXTBrowserValueSetDouble(r_value, JSValueToNumber(p_context, p_value, nil));
 }
 
-bool OXTJSStringToUTF8String(JSStringRef p_string, char *&r_utf8_string)
+bool OXTJSStringToUTF8String(JSStringRef p_string, OXTBrowserAutoString &r_utf8_string)
 {
-	uint32_t t_bytes;
+	size_t t_bytes;
 	t_bytes = JSStringGetMaximumUTF8CStringSize(p_string);
 	
-	char *t_string;
-	t_string = nil;
-	
-	if (!OXTBrowserMemoryAllocate(t_bytes, (void*&)t_string))
+	void *t_string;
+	if (!OXTBrowserMemoryAllocate(t_bytes, t_string))
 		return false;
 	
-	JSStringGetUTF8CString(p_string, t_string, t_bytes);
-	
-	r_utf8_string = t_string;
+	&r_utf8_string = (char *)t_string;
+	JSStringGetUTF8CString(p_string, *r_utf8_string, t_bytes);
 	return true;
 }
 
 bool OXTJSStringToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBrowserValue &r_value)
 {
-	bool t_success;
-	t_success = true;
-	
 	JSStringRef t_string;
 	t_string = JSValueToStringCopy(p_context, p_value, nil);
+	if (t_string == nil)
+		return false;
 	
-	char *t_utf8_string;
-	t_utf8_string = nil;
+	OXTBrowserAutoString t_utf8_string;
+	bool t_success;
+	t_success = OXTJSStringToUTF8String(t_string, t_utf8_string);
 	
-	if (t_success)
-		t_success = OXTJSStringToUTF8String(t_string, t_utf8_string);
+	JSStringRelease(t_string);
 	
-	if (t_success)
-		t_success = OXTBrowserValueSetUTF8String(r_value, t_utf8_string);
-	
-	if (t_string != nil)
-		JSStringRelease(t_string);
-	
-	if (t_utf8_string != nil)
-		OXTBrowserMemoryDeallocate(t_utf8_string);
-	
-	return t_success;
+	return t_success && OXTBrowserValueSetUTF8String(r_value, *t_utf8_string);
 }
 
-bool OXTJSValueToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBrowserValue &r_value)
+bool OXTJSValueToBrowserValue(JSContextRef p_context, JSValueRef p_value, uint32_t p_levels, OXTBrowserValue &r_value)
 {
 	switch (JSValueGetType(p_context, p_value))
 	{
@@ -132,7 +130,8 @@ bool OXTJSValueToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBro
 			return OXTJSStringToBrowserValue(p_context, p_value, r_value);
 			
 		case kJSTypeObject:
-			return OXTJSObjectToBrowserValue(p_context, (JSObjectRef)p_value, r_value);
+			return p_levels > 0 &&
+				OXTJSObjectToBrowserValue(p_context, (JSObjectRef)p_value, p_levels - 1, r_value);
 			
 		case kJSTypeSymbol:
 			// Symbols are not supported, treat as undefined
@@ -147,7 +146,7 @@ bool OXTJSValueToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBro
 	return false;
 }
 
-bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, OXTBrowserValue &r_value)
+bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, uint32_t p_levels, OXTBrowserValue &r_value)
 {
 	bool t_success;
 	t_success = true;
@@ -167,11 +166,10 @@ bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, OXT
 	if (t_success)
 		t_count = JSPropertyNameArrayGetCount(t_prop_names);
 	
-	OXTBrowserDictionaryRef t_dict;
-	t_dict = nil;
+	OXTBrowserAutoDictionary t_dict;
 	
 	if (t_success)
-		t_success = OXTBrowserDictionaryCreate(t_dict);
+		t_success = OXTBrowserDictionaryCreate(&t_dict);
 	
 	for (uint32_t i = 0; t_success && i < t_count; i++)
 	{
@@ -181,28 +179,15 @@ bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, OXT
 		JSValueRef t_js_value;
 		t_js_value = JSObjectGetProperty(p_context, p_object, t_name, nil);
 		
-		char *t_utf8_name;
-		t_utf8_name = nil;
-		
-		if (t_success)
-			t_success = OXTJSStringToUTF8String(t_name, t_utf8_name);
-		
-		OXTBrowserValue t_value;
-		OXTBrowserMemoryClear(&t_value, sizeof(OXTBrowserValue));
-		
-		if (t_success)
-			t_success = OXTJSValueToBrowserValue(p_context, t_js_value, t_value);
-		
-		if (t_success)
-			t_success = OXTBrowserDictionarySetValue(t_dict, t_utf8_name, t_value);
-		
-		OXTBrowserValueClear(t_value);
+		OXTBrowserAutoString t_utf8_name;
+		OXTBrowserAutoValue t_value;
+		t_success = OXTJSStringToUTF8String(t_name, t_utf8_name) &&
+			OXTJSValueToBrowserValue(p_context, t_js_value, p_levels, t_value) &&
+			OXTBrowserDictionarySetValue(*t_dict, *t_utf8_name, t_value);
 	}
 	
 	if (t_success)
-		OXTBrowserValueSetDictionary(r_value, t_dict);
-	
-	OXTBrowserDictionaryRelease(t_dict);
+		t_success = OXTBrowserValueSetDictionary(r_value, *t_dict);
 	
 	if (t_prop_names != nil)
 		JSPropertyNameArrayRelease(t_prop_names);
@@ -238,12 +223,11 @@ bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, OXT
 {
 	OXTWebViewBrowser *m_instance;
 	bool m_pending_request;
-	char *m_request_url;
-	char *m_frame_request_url;
+	OXTBrowserAutoString m_request_url;
+	OXTBrowserAutoString m_frame_request_url;
 }
 
 - (id)initWithInstance:(OXTWebViewBrowser*)instance;
-- (void)dealloc;
 
 - (void)webView:(WebView *)sender didStartProvisionalLoadForFrame:(WebFrame *)frame;
 - (void)webView:(WebView *)sender didCommitLoadForFrame:(WebFrame *)frame;
@@ -286,7 +270,7 @@ bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, OXT
 {
 	OXTWebViewBrowser *m_instance;
 	WebView *m_view;
-	char *m_request_url;
+	OXTBrowserAutoString m_request_url;
 }
 
 - (id) initWithInstance: (OXTWebViewBrowser *) instance view: (WebView *) view;
@@ -315,7 +299,6 @@ OXTWebViewBrowser::OXTWebViewBrowser(void)
 	m_ui_delegate = nil;
 	m_progress_delegate = nil;
 
-	m_js_handlers = nil;
 	m_js_handler_list =nil;
 }
 
@@ -339,9 +322,6 @@ OXTWebViewBrowser::~OXTWebViewBrowser(void)
 		if (m_ui_delegate != nil)
 			[m_ui_delegate release];
 		
-        if (m_js_handlers != nil)
-            OXTCStringFree(m_js_handlers);
-        
 		if (m_js_handler_list != nil)
 			[m_js_handler_list release];
 
@@ -535,7 +515,7 @@ bool OXTWebViewBrowser::SetUserAgent(const char *p_user_agent)
 
 bool OXTWebViewBrowser::GetJavaScriptHandlers(char *&r_handlers)
 {
-	return OXTCStringClone(m_js_handlers ? m_js_handlers : "", r_handlers);
+	return OXTCStringClone(*m_js_handlers ? *m_js_handlers : "", r_handlers);
 }
 
 bool OXTWebViewBrowser::SetJavaScriptHandlers(const char *p_handlers)
@@ -546,22 +526,15 @@ bool OXTWebViewBrowser::SetJavaScriptHandlers(const char *p_handlers)
 	if (!OXTCStringIsEmpty(p_handlers) && !OXTCStringClone(p_handlers, t_handlers))
 		return false;
 	
-	if (m_js_handlers != nil)
-	{
-		OXTCStringFree(m_js_handlers);
-		m_js_handlers = nil;
-	}
+	&m_js_handlers = t_handlers;
 	
-	m_js_handlers = t_handlers;
-	t_handlers = nil;
-	
-	if (m_js_handlers != nil)
+	if (*m_js_handlers != nil)
 	{
 		if (m_js_handler_list != nil)
 			[m_js_handler_list release];
 		m_js_handler_list = nil;
 		
-		m_js_handler_list = [[[NSString stringWithCString: m_js_handlers encoding:NSUTF8StringEncoding] componentsSeparatedByString: @"\n"] retain];
+		m_js_handler_list = [[[NSString stringWithCString: *m_js_handlers encoding:NSUTF8StringEncoding] componentsSeparatedByString: @"\n"] retain];
 	}
 	
 	OXTBrowserRunBlockOnMainFiber(^{
@@ -627,13 +600,13 @@ JSContextRef OXTGetCurrentJSContext()
 {
 	if ([m_js_handlers containsObject: name])
 	{
-		OXTBrowserListRef t_args;
-		t_args = nil;
-		/* UNCHECKED */ OXTNSArrayToBrowserList(arguments, t_args, OXTNSObjectConvertWebScriptObject);
+		// (Without a list, because one of them is nothing that a script can have or has itself in it, or
+		// because there is no memory for it, the browser widget says that it can't read them)
+		OXTBrowserAutoList t_args;
+		if (!OXTNSArrayToBrowserList(arguments, &t_args, OXTNSObjectConvertWebScriptObject))
+			&t_args = nil;
 		
-		m_instance->OnJavaScriptCall([name cStringUsingEncoding: NSUTF8StringEncoding], t_args);
-		
-		OXTBrowserListRelease(t_args);
+		m_instance->OnJavaScriptCall([name cStringUsingEncoding: NSUTF8StringEncoding], *t_args);
 	}
 	
 	return nil;
@@ -646,38 +619,27 @@ JSContextRef OXTGetCurrentJSContext()
 
 @end
 
-bool OXTWebViewBrowser::SyncJavaScriptHandlers(NSArray *p_handlers)
+void OXTWebViewBrowser::SyncJavaScriptHandlers(NSArray *p_handlers)
 {
-	bool t_success;
-	t_success = true;
-	
 	WebView *t_view;
-	t_success = GetView(t_view);
-	
-	OXTWebViewJSInterface *t_js_interface;
-	t_js_interface = nil;
+	if (!GetView(t_view))
+		return;
 	
 	s_js_context = t_view.mainFrame.globalContext;
 	
-	if (t_success)
-	{
-		t_js_interface = [[[OXTWebViewJSInterface alloc] initWithBrowser:this] autorelease];
-		t_success = t_js_interface != nil;
-	}
+	OXTWebViewJSInterface *t_js_interface;
+	t_js_interface = [[[OXTWebViewJSInterface alloc] initWithBrowser:this] autorelease];
+	if (!OXTBrowserOrTellNoMemory(t_js_interface != nil))
+		return;
 	
-	if (t_success)
-	{
-		[t_js_interface setJSHandlers:p_handlers];
-		[t_view.windowScriptObject setValue:t_js_interface forKey:@"liveCode"];
-	}
-	
-	return t_success;
+	[t_js_interface setJSHandlers:p_handlers];
+	[t_view.windowScriptObject setValue:t_js_interface forKey:@"liveCode"];
 }
 
 void OXTWebViewBrowser::SyncJavaScriptHandlers()
 {
 	if (m_js_handler_list != nil)
-		/* UNCHECKED */ SyncJavaScriptHandlers(m_js_handler_list);
+		SyncJavaScriptHandlers(m_js_handler_list);
 }
 
 //////////
@@ -1011,20 +973,14 @@ bool OXTWebViewBrowser::Init(void)
 	
 	m_instance = instance;
 	m_pending_request = false;
-	m_request_url = nil;
-	m_frame_request_url = nil;
 	
 	return self;
 }
 
-- (void)dealloc
+// The address of what the frame loads: the page's own, or that of a frame in it
+- (OXTBrowserAutoString &)requestURL: (bool)p_frame_request
 {
-	if (m_request_url != nil)
-		OXTCStringFree(m_request_url);
-	if (m_frame_request_url != nil)
-		OXTCStringFree(m_frame_request_url);
-	
-	[super dealloc];
+	return p_frame_request ? m_frame_request_url : m_request_url;
 }
 
 - (void)webView:(WebView *)sender didStartProvisionalLoadForFrame:(WebFrame *)frame
@@ -1040,17 +996,13 @@ bool OXTWebViewBrowser::Init(void)
 	NSURLRequest *t_request;
 	t_request = frame.provisionalDataSource.initialRequest;
 
-	char *&t_url = t_frame_request ? m_frame_request_url : m_request_url;
-	if (t_url != nil)
-		OXTCStringFree(t_url);
-	t_url = nil;
-	
-	/* UNCHECKED */ OXTCStringClone([t_request.URL.absoluteString cStringUsingEncoding: NSUTF8StringEncoding], t_url);
+	// (Where there is no memory for it, nobody hears of what this frame does)
+	OXTBrowserAutoString &t_url = [self requestURL: t_frame_request];
+	if (!OXTBrowserOrTellNoMemory(OXTCStringClone([t_request.URL.absoluteString cStringUsingEncoding: NSUTF8StringEncoding], &t_url)))
+		return;
 	
 	if (!t_frame_request)
-		m_instance->OnNavigationBegin(false, t_url);
-	
-	return;
+		m_instance->OnNavigationBegin(false, *t_url);
 }
 
 - (void)webView:(WebView *)sender didCommitLoadForFrame:(WebFrame *)frame
@@ -1060,65 +1012,62 @@ bool OXTWebViewBrowser::Init(void)
 	if (!t_frame_request)
 		m_instance->SyncJavaScriptHandlers();
 	
-	char *t_url = t_frame_request ? m_frame_request_url : m_request_url;
-	if (t_url == nil)
+	OXTBrowserAutoString &t_url = [self requestURL: t_frame_request];
+	if (*t_url == nil)
 		return;
 	
-	m_instance->OnDocumentLoadBegin(t_frame_request, t_url);
+	m_instance->OnDocumentLoadBegin(t_frame_request, *t_url);
 }
 
 - (void)webView:(WebView *)sender didFinishLoadForFrame:(WebFrame *)frame
 {
 	bool t_frame_request = ![sender.mainFrame isEqual: frame];
 	
-	char *&t_url = t_frame_request ? m_frame_request_url : m_request_url;
-	if (t_url == nil)
+	OXTBrowserAutoString &t_url = [self requestURL: t_frame_request];
+	if (*t_url == nil)
 		return;
 	
-	m_instance->OnDocumentLoadComplete(t_frame_request, t_url);
+	m_instance->OnDocumentLoadComplete(t_frame_request, *t_url);
 	if (!t_frame_request)
-		m_instance->OnNavigationComplete(false, t_url);
+		m_instance->OnNavigationComplete(false, *t_url);
 	
-	OXTCStringFree(t_url);
-	t_url = nil;
+	t_url.Clear();
 }
 
 - (void)webView:(WebView *)sender didFailProvisionalLoadWithError:(NSError *)error forFrame:(WebFrame *)frame
 {
 	bool t_frame_request = ![sender.mainFrame isEqual: frame];
 	
-	char *&t_url = t_frame_request ? m_frame_request_url : m_request_url;
-	if (t_url == nil)
+	OXTBrowserAutoString &t_url = [self requestURL: t_frame_request];
+	if (*t_url == nil)
 		return;
 	
 	const char *t_error;
 	t_error = [[error localizedDescription] cStringUsingEncoding:NSUTF8StringEncoding];
 	
-	m_instance->OnDocumentLoadFailed(t_frame_request, t_frame_request ? m_frame_request_url : m_request_url, t_error);
+	m_instance->OnDocumentLoadFailed(t_frame_request, *t_url, t_error);
 	if (!t_frame_request)
-		m_instance->OnNavigationFailed(false, m_request_url, t_error);
+		m_instance->OnNavigationFailed(false, *t_url, t_error);
 	
-	OXTCStringFree(t_url);
-	t_url = nil;
+	t_url.Clear();
 }
 
 - (void)webView:(WebView *)sender didFailLoadWithError:(NSError *)error forFrame:(WebFrame *)frame
 {
 	bool t_frame_request = ![sender.mainFrame isEqual: frame];
 	
-	char *&t_url = t_frame_request ? m_frame_request_url : m_request_url;
-	if (t_url == nil)
+	OXTBrowserAutoString &t_url = [self requestURL: t_frame_request];
+	if (*t_url == nil)
 		return;
 	
 	const char *t_error;
 	t_error = [[error localizedDescription] cStringUsingEncoding:NSUTF8StringEncoding];
 	
-	m_instance->OnDocumentLoadFailed(t_frame_request, t_frame_request ? m_frame_request_url : m_request_url, t_error);
+	m_instance->OnDocumentLoadFailed(t_frame_request, *t_url, t_error);
 	if (!t_frame_request)
-		m_instance->OnNavigationFailed(false, m_request_url, t_error);
+		m_instance->OnNavigationFailed(false, *t_url, t_error);
 	
-	OXTCStringFree(t_url);
-	t_url = nil;
+	t_url.Clear();
 }
 
 - (void)setPendingRequest:(bool)p_new_value
@@ -1246,7 +1195,7 @@ bool OXTWebViewBrowser::Init(void)
     NSInteger t_result = [t_dialog runModal];
     
     // If the user didn't cancel it, get the selection
-    if (t_result == NSFileHandlingPanelOKButton)
+    if (t_result == NSModalResponseOK)
     {
         NSMutableArray *t_paths = [[[NSMutableArray alloc] init] autorelease];
         for(NSURL *t_url in [t_dialog URLs])
@@ -1290,7 +1239,6 @@ bool OXTWebViewBrowser::Init(void)
 	m_instance = p_instance;
 	m_instance->Retain();
 	m_view = [p_view retain];
-	m_request_url = nil;
 
 	return self;
 }
@@ -1311,24 +1259,16 @@ bool OXTWebViewBrowser::Init(void)
 		m_instance->Release();
 	if (m_view != nil)
 		[m_view release];
-	if (m_request_url != nil)
-		OXTCStringFree(m_request_url);
 
 	[super dealloc];
 }
 
 - (void) progressStarted: (NSNotification *) p_notification
 {
-	if (m_request_url != nil)
-		OXTCStringFree(m_request_url);
-
-	__block bool t_success = true;
 	OXTBrowserRunBlockOnMainFiber(^{
-		t_success = OXTCStringClone([[m_view mainFrameURL] cStringUsingEncoding: NSUTF8StringEncoding], m_request_url);
+		if (OXTBrowserOrTellNoMemory(OXTCStringClone([[m_view mainFrameURL] cStringUsingEncoding: NSUTF8StringEncoding], &m_request_url)))
+			[self progressUpdate];
 	});
-
-	if (t_success)
-		[self progressUpdate];
 }
 
 - (void) progressChanged: (NSNotification *) p_notification
@@ -1342,17 +1282,13 @@ bool OXTWebViewBrowser::Init(void)
 	if ([m_view estimatedProgress] != 0)
 		[self progressUpdate];
 
-	if (m_request_url != nil)
-	{
-		OXTCStringFree(m_request_url);
-		m_request_url = nil;
-	}
+	m_request_url.Clear();
 }
 
 - (void) progressUpdate
 {
-	if (m_request_url != nil)
-		m_instance->OnProgressChanged(m_request_url, [m_view estimatedProgress] * 100);
+	if (*m_request_url != nil)
+		m_instance->OnProgressChanged(*m_request_url, [m_view estimatedProgress] * 100);
 }
 
 @end
@@ -1363,18 +1299,12 @@ class OXTWebViewBrowserFactory : public OXTBrowserFactory
 {
 	virtual bool CreateBrowser(void *p_display, void *p_parent_view, OXTBrowser *&r_browser)
 	{
-		OXTWebViewBrowser *t_browser;
-		t_browser = new OXTWebViewBrowser();
-		if (t_browser == nil)
+		OXTBrowserAuto<OXTWebViewBrowser *> t_browser;
+		&t_browser = new (nothrow) OXTWebViewBrowser();
+		if (*t_browser == nil || !t_browser->Init())
 			return false;
 		
-		if (!t_browser->Init())
-		{
-			delete t_browser;
-			return false;
-		}
-		
-		r_browser = t_browser;
+		r_browser = t_browser.Take();
 		return true;
 	}
 };
@@ -1382,7 +1312,7 @@ class OXTWebViewBrowserFactory : public OXTBrowserFactory
 bool OXTWebViewBrowserFactoryCreate(OXTBrowserFactoryRef &r_factory)
 {
 	OXTBrowserFactory *t_factory;
-	t_factory = new OXTWebViewBrowserFactory();
+	t_factory = new (nothrow) OXTWebViewBrowserFactory();
 	
 	if (t_factory == nil)
 		return false;

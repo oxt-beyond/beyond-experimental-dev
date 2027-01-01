@@ -87,7 +87,15 @@ a\par\b\par c = <p>a</p>|<p></p>|<p><b>c</b></p>
 \pard\par x = <p></p>|<p>x</p>
 \b a\par b\b0 c\par d = <p><b>a</b></p>|<p><b>b</b>c</p>|<p>d</p>
 #
-# Other code pages than Windows' Latin 1. (The engine for Android knows none)
+# Lists in a table, a field's instruction without \*, and what the end of the text cuts off
+{\listtable{\list{\listlevel\levelnfc23{\leveltext\'01\'b7;}}\listid1}}{\listoverridetable{\listoverride\listid1\ls1}}\ls1\ilvl0 one\par\pard none = <ul type="disc">|<li>|<p>one</p>|</li>|</ul><p>none</p>
+{\listtable not shown}one{\listoverridetable not shown either} two = <p>one two</p>
+{\field{\fldinst HYPERLINK "http://www.example.com"}{\fldrslt the link}} after = <p><a href="http://www.example.com">the link</a> after</p>
+{\field{\*\fldinst HYPERLINK "http://www.example.com"}{\fldrslt the link}} after = <p><a href="http://www.example.com">the link</a> after</p>
+before{\field{\*\fldinst HYPERLINK "http://www.example.com"{ = <p>before</p>
+before{\fonttbl{\f7 Half a na = <p>before</p>
+#
+# Other code pages than Windows' Latin 1
 \f2\'e1\'e2\'f9 = <p><font face="Verdana">&alpha;&beta;&omega;</font></p>
 \f3\'8e\'8f = <p><font face="Georgia">&eacute;&egrave;</font></p>
 \f4\'c6\'e8 = <p><font face="Times New Roman">&#1046;&#1080;</font></p>
@@ -98,3 +106,4 @@ a\par\b\par c = <p>a</p>|<p></p>|<p><b>c</b></p>
 \pca\'9b = <p>&oslash;</p>
 \ansicpg1251\'c6 = <p>&#1046;</p>
 \ansicpg1253\'e1 = <p>&alpha;</p>
+{\fonttbl{\f7\fcharset1 Arial;}}\f7\'c6\ansicpg1251\f7\'c6 = <p><font face="Arial">&AElig;&#1046;</font></p>

@@ -84,9 +84,9 @@ public:
 	void ExecExecute(OXTExecContext& ctxt, OXTStringRef p_script);
 	void ExecLoad(OXTExecContext& ctxt, OXTStringRef p_url, OXTStringRef p_html);
     
-    void HandleStartEvent(const char *p_url);
-	void HandleFinishEvent(const char *p_url);
-    void HandleLoadFailed(const char *p_url, const char *p_error);
+    void HandleStartEvent(OXTStringRef p_url);
+	void HandleFinishEvent(OXTStringRef p_url);
+    void HandleLoadFailed(OXTStringRef p_url, OXTStringRef p_error);
 
     static OXTStringRef s_js_tag;
     static OXTStringRef s_js_result;
@@ -336,23 +336,24 @@ bool OXTAndroidBrowserControl::ExecuteJavaScript(OXTStringRef p_script, OXTStrin
     real8 t_current_time = OXTS_time();
     real8 t_timeout = t_current_time + 30.0;
     
-    while (!OXTStringIsEmpty(s_js_tag) && t_current_time < t_timeout)
-    {
-        OXTscreen->wait(t_timeout - t_current_time, False, True);
+    while (!OXTStringIsEmpty(s_js_tag) && t_current_time < t_timeout &&
+           OXTAndroidWaitForAnswer(false, t_timeout - t_current_time))
         t_current_time = OXTS_time();
-    }
     
     if (!OXTStringIsEmpty(s_js_tag))
     {
-        // timeout
+        // timeout, or the app goes
         OXTValueRelease(s_js_tag);
         s_js_tag = OXTValueRetain(kOXTEmptyString);
         return false;
     }
     
-    r_result = OXTValueRetain(s_js_result);
-    OXTValueRelease(s_js_result);
-	s_js_result = nil;
+    // There was no memory for the result
+    if (s_js_result == nil)
+        return false;
+
+    r_result = s_js_result;
+    s_js_result = nil;
     
     return true;
 }
@@ -361,21 +362,19 @@ extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_BrowserC
 
 JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_BrowserControl_doJSExecutionResult(JNIEnv *env, jobject object, jstring tag, jstring result)
 {
-    bool t_match = true;
-    char *t_tag = nil;
-    OXTJavaStringToNative(OXTJavaGetThreadEnv(), tag, t_tag);
-	
-    if (t_tag == nil || OXTStringIsEmpty(OXTAndroidBrowserControl::s_js_tag) || !OXTStringIsEqualToCString(OXTAndroidBrowserControl::s_js_tag, t_tag, kOXTCompareExact))
-        t_match = false;
-    
-    if (t_match)
-    {
-        OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), result, OXTAndroidBrowserControl::s_js_result);
-        OXTValueRelease(OXTAndroidBrowserControl::s_js_tag);
-        OXTAndroidBrowserControl::s_js_tag = OXTValueRetain(kOXTEmptyString);
-    }
-    
-    OXTCStringFree(t_tag);
+    OXTAutoStringRef t_tag;
+    if (tag == nil || !OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), tag, &t_tag))
+        return;
+
+    if (OXTStringIsEmpty(OXTAndroidBrowserControl::s_js_tag) || !OXTStringIsEqualTo(OXTAndroidBrowserControl::s_js_tag, *t_tag, kOXTCompareExact))
+        return;
+
+    // Without memory for the result there is none, which ExecuteJavaScript says
+    OXTAutoStringRef t_result;
+    (void)OXTJavaStringToStringRef(OXTJavaGetThreadEnv(), result, &t_result);
+    OXTValueRelease(OXTAndroidBrowserControl::s_js_result);
+    OXTAndroidBrowserControl::s_js_result = t_result . Take();
+    OXTValueAssign(OXTAndroidBrowserControl::s_js_tag, kOXTEmptyString);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -383,9 +382,9 @@ JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_BrowserControl_doJS
 class OXTAndroidBrowserStartFinishEvent: public OXTCustomEvent
 {
 public:
-	OXTAndroidBrowserStartFinishEvent(OXTAndroidBrowserControl *p_target, const char *p_url, bool p_finish)
+	OXTAndroidBrowserStartFinishEvent(OXTAndroidBrowserControl *p_target, OXTStringRef p_url, bool p_finish)
+		: m_url(p_url)
 	{
-        OXTCStringClone(p_url, m_url);
 		m_target = p_target;
 		m_target -> Retain();
 		m_finish = p_finish;
@@ -394,31 +393,29 @@ public:
 	void Destroy(void)
 	{
 		m_target -> Release();
-        OXTCStringFree(m_url);
 		delete this;
 	}
 	
 	void Dispatch(void)
 	{
 		if (!m_finish)
-			m_target -> HandleStartEvent(m_url);
+			m_target -> HandleStartEvent(*m_url);
 		else
-			m_target -> HandleFinishEvent(m_url);
+			m_target -> HandleFinishEvent(*m_url);
 	}
 	
 private:
 	OXTAndroidBrowserControl *m_target;
-    char *m_url;
+	OXTAutoStringRef m_url;
 	bool m_finish;
 };
 
 class OXTAndroidBrowserLoadFailedEvent: public OXTCustomEvent
 {
 public:
-	OXTAndroidBrowserLoadFailedEvent(OXTAndroidBrowserControl *p_target, const char *p_url, const char *p_error)
+	OXTAndroidBrowserLoadFailedEvent(OXTAndroidBrowserControl *p_target, OXTStringRef p_url, OXTStringRef p_error)
+		: m_url(p_url), m_error(p_error)
 	{
-        OXTCStringClone(p_url, m_url);
-        OXTCStringClone(p_error, m_error);
 		m_target = p_target;
 		m_target -> Retain();
 	}
@@ -426,64 +423,55 @@ public:
 	void Destroy(void)
 	{
 		m_target -> Release();
-        OXTCStringFree(m_url);
-        OXTCStringFree(m_error);
 		delete this;
 	}
 	
 	void Dispatch(void)
 	{
-		m_target -> HandleLoadFailed(m_url, m_error);
+		m_target -> HandleLoadFailed(*m_url, *m_error);
 	}
 	
 private:
 	OXTAndroidBrowserControl *m_target;
-    char *m_url;
-    char *m_error;
+	OXTAutoStringRef m_url;
+	OXTAutoStringRef m_error;
 };
 
-void OXTAndroidBrowserControl::HandleStartEvent(const char *p_url)
+void OXTAndroidBrowserControl::HandleStartEvent(OXTStringRef p_url)
 {
     OXTObject *t_target;
     t_target = GetOwner();
     if (t_target != nil)
     {
-        OXTAutoStringRef t_url;
-        /* UNCHECKED */ OXTStringCreateWithCString(p_url, &t_url);
         OXTNativeControl *t_old_target;
         t_old_target = ChangeTarget(this);
-        t_target -> message_with_valueref_args(OXTM_browser_started_loading, *t_url);
+        t_target -> message_with_valueref_args(OXTM_browser_started_loading, p_url);
         ChangeTarget(t_old_target);
     }
 }
 
-void OXTAndroidBrowserControl::HandleFinishEvent(const char *p_url)
+void OXTAndroidBrowserControl::HandleFinishEvent(OXTStringRef p_url)
 {
     OXTObject *t_target;
     t_target = GetOwner();
     if (t_target != nil)
     {
-        OXTAutoStringRef t_url;
-        /* UNCHECKED */ OXTStringCreateWithCString(p_url, &t_url);
         OXTNativeControl *t_old_target;
         t_old_target = ChangeTarget(this);
-        t_target -> message_with_valueref_args(OXTM_browser_finished_loading, *t_url);
+        t_target -> message_with_valueref_args(OXTM_browser_finished_loading, p_url);
         ChangeTarget(t_old_target);
     }
 }
 
-void OXTAndroidBrowserControl::HandleLoadFailed(const char *p_url, const char *p_error)
+void OXTAndroidBrowserControl::HandleLoadFailed(OXTStringRef p_url, OXTStringRef p_error)
 {
 	OXTObject *t_target;
 	t_target = GetOwner();
 	if (t_target != nil)
 	{
-		OXTAutoStringRef t_url, t_error;
-        /* UNCHECKED */ OXTStringCreateWithCString(p_url, &t_url);
-        /* UNCHECKED */ OXTStringCreateWithCString(p_error, &t_error);
         OXTNativeControl *t_old_target;
 		t_old_target = ChangeTarget(this);
-		t_target -> message_with_valueref_args(OXTM_browser_load_failed, *t_url, *t_error);
+		t_target -> message_with_valueref_args(OXTM_browser_load_failed, p_url, p_error);
 		ChangeTarget(t_old_target);
 	}
 }
@@ -493,15 +481,13 @@ JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_BrowserControl_doSt
 {
     OXTCustomEvent *t_event;
     OXTAndroidControl *t_control = nil;
-    char *t_url = nil;
+    OXTAutoStringRef t_url;
     
-    if (OXTAndroidControl::FindByView(object, t_control) && OXTJavaStringToNative(env, url, t_url))
+    if (OXTAndroidControl::FindByView(object, t_control) && OXTJavaStringToStringRef(env, url, &t_url))
     {
-        t_event = new (nothrow) OXTAndroidBrowserStartFinishEvent((OXTAndroidBrowserControl*)t_control, t_url, false);
+        t_event = new (nothrow) OXTAndroidBrowserStartFinishEvent((OXTAndroidBrowserControl*)t_control, *t_url, false);
         OXTEventQueuePostCustom(t_event);
     }
-    
-    OXTCStringFree(t_url);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_BrowserControl_doFinishedLoading(JNIEnv *env, jobject object, jstring url) __attribute__((visibility("default")));
@@ -509,15 +495,13 @@ JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_BrowserControl_doFi
 {
     OXTCustomEvent *t_event;
     OXTAndroidControl *t_control = nil;
-    char *t_url = nil;
+    OXTAutoStringRef t_url;
     
-    if (OXTAndroidControl::FindByView(object, t_control) && OXTJavaStringToNative(env, url, t_url))
+    if (OXTAndroidControl::FindByView(object, t_control) && OXTJavaStringToStringRef(env, url, &t_url))
     {
-        t_event = new (nothrow) OXTAndroidBrowserStartFinishEvent((OXTAndroidBrowserControl*)t_control, t_url, true);
+        t_event = new (nothrow) OXTAndroidBrowserStartFinishEvent((OXTAndroidBrowserControl*)t_control, *t_url, true);
         OXTEventQueuePostCustom(t_event);
     }
-    
-    OXTCStringFree(t_url);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_BrowserControl_doLoadingError(JNIEnv *env, jobject object, jstring url, jstring error) __attribute__((visibility("default")));
@@ -525,26 +509,23 @@ JNIEXPORT void JNICALL Java_com_runrev_android_nativecontrol_BrowserControl_doLo
 {
     OXTCustomEvent *t_event;
     OXTAndroidControl *t_control = nil;
-    char *t_url = nil;
-    char *t_error = nil;
+    OXTAutoStringRef t_url;
+    OXTAutoStringRef t_error;
     
     if (OXTAndroidControl::FindByView(object, t_control) &&
-        OXTJavaStringToNative(env, url, t_url) &&
-        OXTJavaStringToNative(env, error, t_error))
+        OXTJavaStringToStringRef(env, url, &t_url) &&
+        OXTJavaStringToStringRef(env, error, &t_error))
     {
-        t_event = new (nothrow) OXTAndroidBrowserLoadFailedEvent((OXTAndroidBrowserControl*)t_control, t_url, t_error);
+        t_event = new (nothrow) OXTAndroidBrowserLoadFailedEvent((OXTAndroidBrowserControl*)t_control, *t_url, *t_error);
         OXTEventQueuePostCustom(t_event);
     }
-    
-    OXTCStringFree(t_url);
-    OXTCStringFree(t_error);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
 jobject OXTAndroidBrowserControl::CreateView(void)
 {
-    jobject t_view;
+    jobject t_view = nil;
     OXTAndroidEngineRemoteCall("createBrowserControl", "o", &t_view);
     return t_view;
 }
@@ -562,7 +543,7 @@ void OXTAndroidBrowserControl::DeleteView(jobject p_view)
 bool OXTNativeBrowserControlCreate(OXTNativeControl *&r_control)
 {
     r_control = new (nothrow) OXTAndroidBrowserControl();
-    return true;
+    return r_control != nil;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

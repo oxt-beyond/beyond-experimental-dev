@@ -483,6 +483,33 @@ class Compare(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn('PROBLEM: only the new jar has class a/New', out)
 
+    def test_what_differs_from_every_jar(self):
+        # named once for all the jars that compare knows. It says nothing of
+        # what the old jar doesn't have, nor of a jar that has the change
+        key = 'code a/A.m:()Ljava/lang/Object;'
+        changed = [simple(code=(ALOAD_0, ARETURN))]
+        with mock.patch.object(aj, 'EVERY_JAR', {
+                key: 'all lack it', 'code a/A.other:()V': 'not in A', 'member a/Other.x:I': 'no such class'}):
+            status, out = self.run_compare([simple()], changed, {})
+            self.assertEqual(status, 0, out)
+            self.assertIn('because all lack it', out)
+            status, out = self.run_compare([simple()], changed, {key: 'meant'})
+            self.assertEqual(status, 0, out)
+            self.assertIn('because meant. And all lack it', out)
+            # a change that is taken back is a reason that is no longer true
+            status, out = self.run_compare([simple()], [simple()], {})
+            self.assertEqual(status, 1)
+            self.assertIn('EXPECTED names "%s" (all lack it), but it does not differ' % key, out)
+            status, out = self.run_compare([simple()], changed, None)
+            self.assertEqual(status, 1)
+            with tempfile.TemporaryDirectory() as d:
+                sha = aj.sha256(jar(os.path.join(d, 'old.jar'), [simple()]))
+            with mock.patch.object(aj, 'HAVE_EVERY_JAR', (sha,)):
+                status, out = self.run_compare([simple()], [simple()], {})
+                self.assertEqual(status, 0, out)
+                status, out = self.run_compare([simple()], changed, {})
+                self.assertEqual(status, 1)
+
     def run_additions_only(self, old, new):
         with tempfile.TemporaryDirectory() as d:
             a = jar(os.path.join(d, 'old.jar'), old)
@@ -524,21 +551,26 @@ class Compare(unittest.TestCase):
         # (test_the_user_is_asked_for_the_local_network) and the calls that
         # Android has others for now (test_outdated_calls), and
         # 0.2.10-experimental.1's in the last four alone.
-        # 0.2.10-experimental.4's has all but the last
+        # 0.2.10-experimental.4's has all but the last. None has a service
+        # that is started again at once (test_android_service.py)
         self.assertEqual(aj.EXPECTED[RUNTIMES_029_CLASSES], dict(
             aj.FILES_FROM_PAGES, **aj.BREAK_WAIT, **aj.WINDOW_SIZES, **aj.NEWER_CALLS, **aj.WINDOW_SIZES_KEEP_OUT,
             **aj.WINDOW_SIZES_EDGE_TO_EDGE, **aj.KEPT_SHAPE, **aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE,
             **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP,
-            **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY))
+            **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY,
+            **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT))
         self.assertEqual(aj.EXPECTED[RUNTIMES_0210_E1_CLASSES], dict(
             aj.WINDOW_SIZES, **aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES,
             **aj.WINDOW_SIZES_KEEP_OUT, **aj.WINDOW_SIZES_EDGE_TO_EDGE, **aj.KEPT_SHAPE,
             **aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE, **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS,
-            **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP, **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY))
+            **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP, **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE,
+            **aj.SOUND_GOES_ON_ACTIVITY, **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT))
         made = 'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V'
+        ends = 'code com/runrev/android/Engine.handleFinishService:(Landroid/content/Context;)V'
         self.assertEqual(aj.EXPECTED[RUNTIMES_0210_E4_CLASSES], dict(
-            aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES,
-            **{made: 'it has a FrameLayout, as m_view_layout'}))
+            aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES, **aj.SERVICE_STARTS_AGAIN,
+            **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT,
+            **{made: 'it has a FrameLayout, as m_view_layout', ends: aj.SERVICE_STARTS_AGAIN_ON_FINISH}))
         java = os.path.join(REPO, 'engine', 'src', 'java', 'com', 'runrev', 'android')
         with open(os.path.join(java, 'nativecontrol', 'BrowserControl.java')) as f:
             browser = f.read()
@@ -589,7 +621,9 @@ class Compare(unittest.TestCase):
             | set(aj.BREAK_WAIT) | set(aj.WINDOW_SIZES) | set(aj.NEWER_CALLS) | set(aj.WINDOW_SIZES_KEEP_OUT)
             | set(aj.WINDOW_SIZES_EDGE_TO_EDGE) | set(aj.KEPT_SHAPE) | set(aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE)
             | set(aj.LOCAL_NETWORK) | set(aj.LOCAL_NETWORK_SINCE_PERMISSIONS) | set(aj.CAMERA_READS)
-            | set(aj.SERVICE_WITHOUT_APP) | set(aj.SOUND_GOES_ON_SERVICE) | set(aj.SOUND_GOES_ON_ACTIVITY))
+            | set(aj.SERVICE_WITHOUT_APP) | set(aj.SERVICE_STARTS_AGAIN) | set(aj.SOUND_GOES_ON_SERVICE)
+            | set(aj.SOUND_GOES_ON_ACTIVITY) | set(aj.CERTIFICATE_NAMES) | set(aj.PHONE_LANGUAGE)
+            | set(aj.TABS_IN_JAVASCRIPT))
         for key, reason in aj.PERMISSION_EXISTS.items():
             self.assertEqual(aj.EXPECTED[dp1][key], reason)
         # dp.2's (the runtimes asset pinned now) differs from dp.1's only by
@@ -2212,7 +2246,7 @@ class OneSystem(unittest.TestCase):
         self.assertLess(show.index('setOnKeyListener'), show.index('registerBackCallback(t_dialog)'))
         pressed = re.search(r'(?s)protected void backPressed\(\)\n    {\n(.*?)\n    }\n', busy).group(1)
         self.assertEqual(pressed.split(), 'for (ProgressDialog t_dialog : m_dialog) t_dialog.dismiss(); '
-                                          'm_engine.doBackPressed();'.split())
+                                          'm_dialog.clear(); m_engine.doBackPressed();'.split())
         self.assertIn('p_dialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback('
                       'OnBackInvokedDispatcher.PRIORITY_DEFAULT,', busy)
         self.assertRegex(busy, r'public void onBackInvoked\(\)\s*{\s*m_indicator\.backPressed\(\);\s*}')
@@ -2260,7 +2294,8 @@ class OneSystem(unittest.TestCase):
                               **aj.KEYBOARD_BY_INSETS, **aj.FILES_FROM_PAGES, **aj.WINDOW_SIZES, **aj.NEWER_CALLS,
                               **aj.WINDOW_SIZES_KEEP_OUT, **aj.KEPT_SHAPE, **aj.LOCAL_NETWORK,
                               **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP,
-                              **aj.SOUND_GOES_ON_SERVICE, **{
+                              **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE, **aj.CERTIFICATE_NAMES,
+                              **aj.PHONE_LANGUAGE, **aj.TABS_IN_JAVASCRIPT, **{
                              'code com/runrev/android/LiveCodeActivity.keepOutOfSystemBars:()V':
                                  aj.KEYBOARD_BY_INSETS_KEEP_OUT,
                              'code com/runrev/android/LiveCodeActivity.onDestroy:()V':
@@ -2356,7 +2391,9 @@ class OneSystem(unittest.TestCase):
                          dict(aj.FINISH_DRAWING, **aj.EDGE_TO_EDGE, **aj.PERMISSION_EXISTS, **aj.KEYBOARD_BY_INSETS,
                               **aj.FILES_FROM_PAGES, **aj.WINDOW_SIZES, **aj.NEWER_CALLS, **aj.WINDOW_SIZES_KEEP_OUT,
                               **aj.KEPT_SHAPE, **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS,
-                              **aj.SERVICE_WITHOUT_APP, **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY, **{
+                              **aj.SERVICE_WITHOUT_APP, **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE,
+                              **aj.SOUND_GOES_ON_ACTIVITY, **aj.CERTIFICATE_NAMES, **aj.PHONE_LANGUAGE,
+                              **aj.TABS_IN_JAVASCRIPT, **{
                              'code com/runrev/android/LiveCodeActivity.keepOutOfSystemBars:()V':
                                  aj.KEYBOARD_BY_INSETS_KEEP_OUT,
                              'code com/runrev/android/LiveCodeActivity.onDestroy:()V':
@@ -2400,7 +2437,10 @@ class OneSystem(unittest.TestCase):
         self.assertIn('s_break_wait_method = env -> GetMethodID(env -> GetObjectClass(view), "breakWait", "(Z)V");\n'
                       '\tif (s_break_wait_method == 0)\n\t\tenv -> ExceptionClear();\n', native)
         wait = re.search(r'(?s)void OXTAndroidBreakWait\(void\)\n{\n(.*?)\n}\n', native).group(1)
+        # (and nobody is asked once the activity is gone: what was open in it
+        # can still say that it is over)
         self.assertEqual(code(wait), (
+            'if (s_android_view == nullptr) return; '
             's_schedule_wakeup_was_broken = true; JNIEnv *t_env; t_env = OXTJavaGetThreadEnv(); '
             'if (t_env == nil) t_env = s_android_ui_env; '
             'if (s_break_wait_method != 0) '
@@ -2822,7 +2862,8 @@ class OneSystem(unittest.TestCase):
         self.assertEqual(method(player, 'public boolean setUrl(final String url)'),
                          'final Object t_video = new Object(); m_last_video = t_video; '
                          'LocalNetwork.show(m_video_view.getContext(), url, new Runnable() { @Override public void run() '
-                         '{ if (m_last_video == t_video) m_video_view.setVideoPath(url); } }); return true;')
+                         '{ if (m_last_video == t_video) { m_video_view.setVideoPath(url); keepFile(null); } } }); '
+                         'return true;')
         self.assertTrue(method(player, 'public boolean setFile(String path, boolean isAsset)').startswith(
             'm_last_video = null; try { '))
         self.assertEqual(player.count('setVideoPath('), 1)
@@ -2843,6 +2884,85 @@ class OneSystem(unittest.TestCase):
         for sha, entries in classes_before_0210_e4():
             for key, reason in aj.CAMERA_READS.items():
                 self.assertEqual(entries[key], reason, (sha, key))
+
+    def test_another_app_that_is_not_there(self):
+        # Android throws where no app does what is asked of it (a mail on a
+        # tablet that has none) or this one may not start it, and the engine
+        # forgets what was thrown: a script waited for ever for what the user
+        # would do there. It is as if they had canceled
+        java = os.path.join('engine', 'src', 'java', 'com', 'runrev', 'android')
+        engine = read(java, 'Engine.java')
+        start = re.search(r'(?s)\n\tvoid startActivityOrCancel\(.*?\n\t}\n', engine).group(0)
+        self.assertLess(start.index('startActivityForResult(p_intent, p_request);'), start.index('catch (RuntimeException e)'))
+        self.assertLess(start.index('catch (RuntimeException e)'),
+                        start.index('onActivityResult(p_request, Activity.RESULT_CANCELED, null);'))
+        photo = re.search(r'(?s)\n\tprivate void startPhotoActivity\(.*?\n\t}\n', engine).group(0)
+        self.assertLess(photo.index('catch (RuntimeException e)'), photo.index('doPhotoPickerError("source not available");'))
+        # nothing that somebody waits for is asked for in another way. (A page
+        # in a browser is left to itself. What a library runs it hears about)
+        asked = ''.join(read(java, name) for name in ('Engine.java', 'Contact.java', 'CalendarEvents.java'))
+        self.assertEqual(sorted(re.findall(r'startActivityForResult\s*\([^;]*?(\w+)\);', asked)),
+                         ['IMAGE_RESULT', 'LAUNCHURL_RESULT', 'RUN_ACTIVITY_RESULT', 'p_request'])
+
+    def test_nobody_waits_for_what_an_app_that_ends_would_answer(self):
+        # Android can destroy the activity while a script waits for the user,
+        # another app or a server. No wait takes any time from then on,
+        # Android's thread stands still until the engine has finished, and no
+        # answer comes: a loop that went on waiting for it hung the app for
+        # good. So every such loop waits in one place, which says when it is
+        # over. (The other wait is the one that Java asks for)
+        engine = os.path.join('engine', 'src')
+        waits = {}
+        for name in sorted(os.listdir(os.path.join(REPO, engine))):
+            if re.fullmatch(r'(mblandroid\w*|sysspec-url)\.cpp', name):
+                code = re.sub(r'(?s)/\*.*?\*/|//[^\n]*', '', read(engine, name))
+                # (what is for another system alone doesn't count)
+                code = re.sub(r'(?s)(#if defined\(_ANDROID_MOBILE\)\n.*?)#else\n.*?#endif', r'\1', code)
+                count = len(re.findall(r'OXTscreen\s*->\s*wait\s*\(', code))
+                if count:
+                    waits[name] = count
+        self.assertEqual(waits, {'mblandroiddc.cpp': 1, 'mblandroidevents.cpp': 1})
+        wait = re.search(r'(?s)\nbool OXTAndroidWaitForAnswer\(.*?\n}\n', read(engine, 'mblandroiddc.cpp')).group(0)
+        self.assertLess(wait.index('OXTscreen -> wait('), wait.index('if (OXTAndroidEngineIsRunning())'))
+        self.assertLess(wait.index('if (OXTAndroidEngineIsRunning())'), wait.index('OXTExitToTop::SetAsked(true);'))
+        # a library's call of an activity (runActivity) ends then too
+        java = read('engine', 'src', 'java', 'com', 'runrev', 'android', 'Engine.java')
+        destroy = re.search(r'(?s)public void onDestroy\(\)\s*{.*?\n\t}\n', java).group(0)
+        self.assertLess(destroy.index('m_pending_activity_running = false;'), destroy.index('doDestroy();'))
+
+    def test_what_the_phone_says_after_the_engine_has_closed(self):
+        # After "quit" the app is there for a moment still, and Android goes
+        # on telling it of a finger on the screen, of the keyboard that goes,
+        # of a sensor. What the engine had is released by then. So what
+        # Android's thread calls asks first, where it uses any of it
+        uses = re.compile(r'\b(OXTscreen|OXTDefaultStackGet|OXTEventQueue\w+|OXTPurchase\w+|OXTNotificationPost\w+|'
+                          r'co_yield_to_engine\w*)\b')
+        unasked = {
+            # starts the engine
+            'Engine_doCreate',
+            # the surface goes whether the engine is there or not
+            # (doSurfaceDestroyedCallback asks before it uses a stack)
+            'OpenGLView_doSurfaceDestroyed',
+            # for the script that waits for the movie, and none runs any more
+            'Engine_doMovieTouched',
+        }
+        engine = os.path.join('engine', 'src')
+        seen = 0
+        for name in sorted(os.listdir(os.path.join(REPO, engine))):
+            if not re.fullmatch(r'mblandroid\w*\.cpp', name):
+                continue
+            code = re.sub(r'(?s)/\*.*?\*/|//[^\n]*', '', read(engine, name))
+            for native, body in re.findall(
+                    r'(?s)JNIEXPORT\s[^;{]*?\bJava_com_runrev_android_(\w+)\s*\([^)]*\)\s*{\n(.*?)\n}', code):
+                seen += 1
+                if not uses.search(body) or native in unasked:
+                    continue
+                # (no control is left by then whose view the phone could mean)
+                self.assertRegex(body, r'OXTAndroidEngineIsOpen\(\)|OXTAndroidControl::FindByView\(', (name, native))
+        self.assertGreater(seen, 90)
+        start = read(engine, 'mblandroidstart.cpp')
+        self.assertLess(start.index('OXTAndroidEngineSetOpen(true);'), start.index('\tX_close();'))
+        self.assertLess(start.index('\tX_close();'), start.index('OXTAndroidEngineSetOpen(false);'))
 
     def test_the_app_s_service_without_its_app(self):
         # Android starts the service again by itself once the app's process has
@@ -2876,6 +2996,12 @@ class OneSystem(unittest.TestCase):
                 self.assertIn(aj.SOUND_GOES_ON, entries[key], (sha, key))
             self.assertIn(aj.SOUND_GOES_ON, entries['code com/runrev/android/LiveCodeService.onStartCommand:'
                                                     '(Landroid/content/Intent;II)I'], sha)
+
+    def test_tabs_in_javascript(self):
+        # (what the two handlers write: test_android_page_scripts.py)
+        for sha, entries in aj.EXPECTED.items():
+            for key, reason in aj.TABS_IN_JAVASCRIPT.items():
+                self.assertEqual(entries[key], reason, (sha, key))
 
     def test_opengl_view_serves_both_engines(self):
         # the runtime's engine is LiveCode Community 9.6.3's, which draws
@@ -2912,6 +3038,13 @@ class OneSystem(unittest.TestCase):
             for key, reason in entries.items():
                 self.assertRegex(key, r'^(class|member|code) [\w/$]+(\.[\w$<>]+:\S+)?$', key)
                 self.assertTrue(reason.strip())
+        # (one key in two of its tables would lose the first one's reason)
+        tables = aj.OTHER_APPS, aj.ANSWERS, aj.PAGES, aj.CLOSED, aj.FAILS
+        self.assertEqual(len(aj.EVERY_JAR), sum(len(table) for table in tables))
+        for key, reason in aj.EVERY_JAR.items():
+            self.assertRegex(key, r'^(member|code) [\w/$]+\.[\w$<>]+:\S+$', key)
+            self.assertTrue(reason.strip())
+            self.assertFalse(reason.endswith('.'), key)
         for key, reason in aj.UNEXPORTED.items():
             self.assertRegex(key, r'^[\w/$]+\.\w+:\(.*\)\S+$')
             self.assertTrue(reason.strip())

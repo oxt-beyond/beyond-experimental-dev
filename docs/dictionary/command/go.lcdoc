@@ -148,10 +148,9 @@ among the previously-visited cards:
 * The <go> recent card form goes to the most recently visited card.
 * The <go> start and go finish forms go to the first or last card in the
   recent cards list.
-* The <go> home form goes to the first card in the application's main
-  stack. (This form is included mainly for HyperCard compatibility; the
-  statement go home does not do anything useful in the development
-  environment.)
+* The <go> home form is there for HyperCard's scripts, so that they
+  compile. It does nothing. To go to the first card of the application's
+  main stack, name it: go card 1 of stack "My Application".
 * The <go> back number form backs up number cards. The go forward number
   form moves forward in the recent cards list. "forward" and "forth" are
   synonyms.

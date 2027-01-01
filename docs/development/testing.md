@@ -290,7 +290,7 @@ In general, C++ tests should only be used for things that cannot be tested any o
 
 Each test is a `.cpp` file added to the `test` directory for the program or library to be tested.  At the moment, the C++ test sets are available for **libcpptest**, **libfoundation** and **engine**.
 
-When you add a new C++ test source file, you need to add it to the target's corresponding `module_test_sources` gyp variable.  These are currently set in the top-level `.gyp` file for each project, except for the engine, for which you should edit the `engine_test_source_files` variable in `engine/engine-sources.gypi`. A test of the script language alone goes into `engine_language_test_source_files` there: the program `test-kernel-language` builds it without the rest of the engine, and `test-kernel-server` with it ([script-pipeline.md](script-pipeline.md#what-its-files-may-include)).
+When you add a new C++ test source file, you need to add it to the target's corresponding `module_test_sources` gyp variable.  These are currently set in the top-level `.gyp` file for each project, except for the engine, for which you should edit the `engine_test_source_files` variable in `engine/engine-sources.gypi`. A test of the script language alone goes into `engine_language_test_source_files` there: the program `test-kernel-language` builds it without the rest of the engine, and `test-kernel-server` with it ([script-pipeline.md](script-pipeline.md#what-its-files-may-include)). One that calls OpenSSL goes into `module_test_sources` of `engine/kernel-server.gyp`: the server engine has all of OpenSSL in it, the other kinds load only what the engine calls.
 
 A test leaves nothing behind that the next one could trip over, so that they pass in any order: `./test-kernel-standalone --gtest_shuffle` runs them in one, and prints its number (`--gtest_random_seed=`), with which it comes again. What a test starts (the names of messages, `X_initialize_names()`, or the engine's timer), it ends.
 
@@ -389,18 +389,24 @@ There is no list of reports to pass over: each one is repaired. What to do with 
 
 The flags: `-fsanitize=float-cast-overflow` is not in `-fsanitize=undefined`, and finds the first of these. `-fno-sanitize=vptr` leaves out a check that needs RTTI, which the engine is built without.
 
+Clang's sanitizer finds all this and looks for more. In January 2027 all tests ran on an engine built with Clang 18 as well. It found places that were counted from a null pointer, and enums that hold what an external gives them (repaired), and some 450 kinds of calls of a function through a pointer to another type of function (`-fsanitize=function`), nearly all from the table of properties in `exec-property.cpp`. Those are left as they are: the types differ only in what a pointer points to, and no processor passes such pointers in different ways, nor does the web engine.
+
+Neither of the two sees memory that is written as one type and read as another, which C++ does not allow either. The engine does that in many places (a list whose first node is written through a pointer to the base of its class, or an enum that is filled in as a number), as the compiler that it was made with never went by it. So all of the builds tell theirs not to: `-fno-strict-aliasing` for Linux, Android and the web, and the same for the Mac. `tools/ci/tests/test_strict_aliasing.py` holds them to it.
+
 ## Random programs
 
-`tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. A program that ends the engine, or that does not end, is a finding.
+`tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. Those of the kind `files` open, read, write, rename and delete a few files and folders in every order, each in a folder of its own. Those of the kind `pictures` bring a few pictures in the formats that the engine reads, most of them damaged, put them into images, turn, crop and resize these, export them, and show them in fields, buttons and graphics. A program that ends the engine, or that does not end, is a finding.
 
 With `--against` it gives the same programs to a second engine and also names each one that gives something else there. Do this for every change to the script language, with the engine from before your change, and with that of the newest release. It takes seconds:
 
     python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 5000
     python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 2000 --kind behaviors
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 5000 --kind files
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 2000 --kind pictures
 
 What is found is made as short as it can be, and written to the folder `random-programs-findings`, with what each engine gave. That can take a while for a program that does not end, so each finding is also printed at once with its seed and number, and it is made shorter for ten minutes at most (`--shorten-minutes`). Each run prints its seed. The same seed makes the same programs, and `--only SEED:NUMBER` runs one of them again.
 
-A new function or command of the language goes into `tools/ci/random_language.py`, in the list for the kind of value that it gives.
+A new function or command of the language goes into `tools/ci/random_language.py`, in the list for the kind of value that it gives. One that is about files goes into `tools/ci/random_files.py`. Every name there has to stay inside the program's own folder, as a program deletes and overwrites what it has a name for. What can be done with an image goes into `tools/ci/random_pictures.py`. So does a picture of a new format, as small as it can be: a program brings its pictures with it, and a hundred programs take a second.
 
 ## Other tests
 

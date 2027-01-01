@@ -159,35 +159,22 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-//  REFACTORED FROM STACKE.CPP
-//
-
-
-void OXTMacDisableScreenUpdates(void)
-{
-    NSDisableScreenUpdates();
-}
-
-void OXTMacEnableScreenUpdates(void)
-{
-	NSEnableScreenUpdates();
-}
-
-////////////////////////////////////////////////////////////////////////////////
-//
 //  REFACTORED FROM HC.CPP 
 //
+
+// OXT-Beyond: the Resource Manager stays, as for getResource (dskmac.cpp). Nothing
+// that Apple has reads single resources.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 IO_stat OXTHcstak::macreadresources(void)
 {		//on MAC, read resources in MAC stack directly, by opening stack's resource fork
 	ResFileRefNum resFileRefNum;
 	
-    OXTAutoStringRef t_path;
     OXTAutoStringRef t_error;
-    /* UNCHECKED */ OXTStringCreateWithCString(name, &t_path);
 	// This returns true even when it fails, with the reason in t_error: a
 	// stack with no resource fork has no icons, cursors or sounds to read.
-	if (!OXTS_mac_openresourcefile_with_path(*t_path, fsRdPerm, false, resFileRefNum, &t_error)
+	if (!OXTS_mac_openresourcefile_with_path(path, fsRdPerm, false, resFileRefNum, &t_error)
 	    || *t_error != nil)
 		return IO_NORMAL;
 	
@@ -245,3 +232,5 @@ IO_stat OXTHcstak::macreadresources(void)
 	
 	return IO_NORMAL;
 }
+
+#pragma clang diagnostic pop

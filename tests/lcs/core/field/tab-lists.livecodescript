@@ -166,3 +166,94 @@ on TestTabStopsComeBackFromTheFile
       delete stack "TabLists"
    end repeat
 end TestTabStopsComeBackFromTheFile
+
+-- Where the letters of a line begin: its columns
+private function _Columns pField
+   local tPlaces, tChar
+   repeat with tChar = 1 to 5 step 2
+      put item 1 of the formattedRect of char tChar of pField & comma after tPlaces
+   end repeat
+   return char 1 to -2 of tPlaces
+end _Columns
+
+-- Html can give a line a list of tab stops with none in it. Its columns were drawn over
+-- each other then, and grid lines read what was beside the list.
+on TestALinesEmptyListOfTabStopsIsNone
+   local tField, tGrid, tColumns, tText
+   put _Field("Empty") into tField
+   set the width of tField to 300
+   set the tabStops of tField to "50,120"
+   put "a&#9;b&#9;c</p>" into tText
+   repeat for each item tGrid in ", vgrid"
+      set the htmlText of tField to "<p" & tGrid & ">" & tText
+      put _Columns(tField) into tColumns
+      TestAssert "the field's tab stops are used" & tGrid, item 2 of tColumns - item 1 of tColumns is 50 \
+            and item 3 of tColumns - item 1 of tColumns is 120
+
+      set the htmlText of tField to "<p tabstops=" & quote & quote & tGrid & ">" & tText
+      TestAssert "an empty list has the same columns" & tGrid, _Columns(tField) is tColumns
+      TestAssert "the line has no tab stops of its own" & tGrid, the tabStops of line 1 of tField is empty
+      TestAssert "nor tab widths" & tGrid, the tabWidths of line 1 of tField is empty
+      TestAssert "the field's are in effect" & tGrid, the effective tabStops of line 1 of tField is "50,120"
+      TestAssert "the field's widths are" & tGrid, the effective tabWidths of line 1 of tField is "50,70"
+
+      set the htmlText of tField to "<p tabstops" & tGrid & ">" & tText
+      TestAssert "one without a value has them too" & tGrid, _Columns(tField) is tColumns
+   end repeat
+end TestALinesEmptyListOfTabStopsIsNone
+
+-- Which columns of a field's picture have a dark pixel in one of its rows, from the field's left side
+private function _DarkColumns pField, pRow
+   local tData, tPixels, tWidth, tX, tColumns
+   export snapshot from pField to tData as PNG
+   set the text of image "Picture" to tData
+   put the formattedWidth of image "Picture" into tWidth
+   set the width of image "Picture" to tWidth
+   set the height of image "Picture" to the formattedHeight of image "Picture"
+   put the imageData of image "Picture" into tPixels
+   repeat with tX = 0 to tWidth - 1
+      if byteToNum(byte (pRow * tWidth + tX) * 4 + 3 of tPixels) < 128 then put tX & comma after tColumns
+   end repeat
+   return char 1 to -2 of tColumns
+end _DarkColumns
+
+-- The lines of a grid go on behind the last tab stop, as far apart as the last two. With only
+-- one tab stop at 0, which hides the column, that was no distance, and drawing never ended.
+on TestGridLinesEndWhereNoneFollow
+   local tField, tPlace, tCase, tStops, tColumns, tFirst, tColumn, tPlaces
+   put _Field("Grid") into tField
+   open stack "TabLists"
+   create image "Picture"
+   hide image "Picture"
+   set the rect of tField to 10, 10, 210, 90
+   set the showBorder of tField to false
+   set the margins of tField to 11
+   set the opaque of tField to true
+   set the backgroundColor of tField to "white"
+   set the borderColor of tField to "black"
+   -- (no insertion point, which would be one more dark column)
+   set the traversalOn of tField to false
+   set the text of tField to space & return & space
+   -- the field's own tab stops are drawn below its text, and a line's own beside the line
+   repeat for each item tPlace in "field,line"
+      repeat for each line tCase in "60:70,130,190" & return & "50,110:60,120,180" & return & \
+            "50,50:60" & return & "0,90:10,100,190" & return & "0,0:10" & return & "0:10"
+         set the itemDelimiter to ":"
+         put item 1 of tCase into tStops
+         put item 2 of tCase into tPlaces
+         set the itemDelimiter to comma
+         if tPlace is "field" then
+            set the vGrid of tField to true
+            set the tabStops of tField to tStops
+            put _DarkColumns(tField, 70) into tColumns
+         else
+            set the vGrid of tField to false
+            set the tabStops of tField to empty
+            set the vGrid of line 1 of tField to true
+            set the tabStops of line 1 of tField to tStops
+            put _DarkColumns(tField, 16) into tColumns
+         end if
+         TestAssert tPlace && tStops & ": lines at" && tPlaces && "(" & tColumns & ")", tColumns is tPlaces
+      end repeat
+   end repeat
+end TestGridLinesEndWhereNoneFollow

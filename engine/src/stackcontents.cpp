@@ -297,7 +297,9 @@ static void removefromcardsof(OXTCard *p_cards, OXTGroup *p_group, OXTCard *p_ex
 		}
 		else
 			cptr->removeid(p_group->getid());
+		// (The cards are a ring)
 		cptr = cptr->next();
+		OXTAssert(cptr != nil);
 	}
 	while (cptr != p_cards);
 }

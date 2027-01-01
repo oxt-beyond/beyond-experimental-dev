@@ -36,6 +36,7 @@
 #include "ans.h"
 
 #include "variable.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -83,72 +84,33 @@ int OXTA_folder(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_init
 	}
 	
 	if (t_result == kOXTPlatformDialogResultSuccess)
-		r_value = OXTValueRetain(*t_folder);
+		r_value = t_folder . Take();
 	
 	return 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static bool filter_to_type_list(OXTStringRef p_filter, OXTStringRef *&r_types, uint32_t &r_type_count)
+// The old form of the kinds of file: types of four letters each, one after the other. They
+// are one kind, without a name ("||TEXT,ttro"). Without any there is no list
+static bool filter_to_type_list(OXTStringRef p_filter, OXTAutoStringRefArray& r_types)
 {
-	bool t_success;
-	t_success = true;
+	if (p_filter == nil || OXTStringGetLength(p_filter) < 4)
+		return true;
 	
-	if (t_success)
-		t_success = p_filter != nil;
+	OXTAutoStringRef t_types;
+	if (!OXTStringCreateMutable(0, &t_types) ||
+		!OXTStringAppendFormat(*t_types, "||"))
+		return false;
 	
-	uint32_t t_filter_length;
-	if (t_success)
-	{
-        t_filter_length = OXTStringGetLength(p_filter);
-		t_success = t_filter_length >= 4;
-	}
-    
-    if (!t_success)
-    {
-        r_type_count = 0;
-        return true;
-    }
+	uindex_t t_count;
+	t_count = OXTStringGetLength(p_filter) / 4;
+	for (uindex_t i = 0; i < t_count; i++)
+		if ((i > 0 && !OXTStringAppendNativeChar(*t_types, ',')) ||
+			!OXTStringAppendSubstring(*t_types, p_filter, OXTRangeMake(i * 4, 4)))
+			return false;
 	
-    OXTStringRef t_types;
-    if (t_success)
-        t_success = OXTStringCreateMutable(0, t_types);
-    
-	if (t_success)
-        t_success = OXTStringAppendFormat(t_types, "||", strlen("||"));
-	
-	if (t_success)
-    {
-        uint32_t t_current_pos;
-        t_current_pos = 0;
-		for (uint32_t i = 0; t_success && i < t_filter_length / 4; i++)
-		{
-			if (i > 0)
-                t_success = OXTStringAppendNativeChar(t_types, ',');
-			if (t_success)
-			{
-                t_success = OXTStringAppendSubstring(t_types, p_filter, OXTRangeMake(t_current_pos, 4));
-                t_current_pos += 4;
-			}
-		}
-	}
-	
-	if (t_success)
-		t_success = OXTMemoryNewArray(1, r_types);
-	
-	if (t_success)
-	{
-		r_types[0] = t_types;
-		r_type_count = 1;
-	}
-	else
-	{
-		r_type_count = 0;
-        OXTValueRelease(t_types);
-    }
-	
-	return t_success;
+	return r_types . Push(*t_types);
 }
 
 
@@ -156,7 +118,8 @@ int OXTA_file(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_filter
 {
     OXTAutoStringRefArray t_types;
     
-    filter_to_type_list(p_filter, t_types.PtrRef(), t_types.CountRef());
+    // (With no memory for the list all files are shown)
+    OXTOrTellScript(filter_to_type_list(p_filter, t_types));
 	
 	OXTPlatformWindowRef t_owner;
     t_owner = compute_sheet_owner(p_options);
@@ -174,8 +137,6 @@ int OXTA_file(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_filter
     
 	for(;;)
 	{
-        OXTValueRelease(*t_file);
-        OXTValueRelease(*t_type);
 		t_result = OXTPlatformEndFileDialog(t_kind, &t_file, &t_type);
 		if (t_result != kOXTPlatformDialogResultContinue)
 			break;
@@ -184,7 +145,7 @@ int OXTA_file(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_filter
 	}
 	
 	if (t_result == kOXTPlatformDialogResultSuccess)
-		r_value = OXTValueRetain(*t_file);
+		r_value = t_file . Take();
 	
 	return 0;
 }
@@ -207,8 +168,6 @@ int OXTA_file_with_types(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringR
     
 	for(;;)
 	{
-        OXTValueRelease(*t_file);
-        OXTValueRelease(*t_type);
 		t_result = OXTPlatformEndFileDialog(t_kind, &t_file, &t_type);
 		if (t_result != kOXTPlatformDialogResultContinue)
 			break;
@@ -218,9 +177,8 @@ int OXTA_file_with_types(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringR
 	
 	if (t_result == kOXTPlatformDialogResultSuccess)
     {        
-        r_value = OXTValueRetain(*t_file);
-        if (*t_type != nil)
-            r_result = OXTValueRetain(*t_type);
+        r_value = t_file . Take();
+        r_result = t_type . Take();
     }
 	
 	return 0;
@@ -231,7 +189,8 @@ int OXTA_ask_file(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_fi
 {
     OXTAutoStringRefArray t_types;
     
-    filter_to_type_list(p_filter, t_types.PtrRef(), t_types.CountRef());
+    // (With no memory for the list all files are shown)
+    OXTOrTellScript(filter_to_type_list(p_filter, t_types));
 	
 	OXTPlatformWindowRef t_owner;
     t_owner = compute_sheet_owner(p_options);
@@ -243,8 +202,6 @@ int OXTA_ask_file(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_fi
     
 	for(;;)
 	{
-        OXTValueRelease(*t_file);
-        OXTValueRelease(*t_type);
 		t_result = OXTPlatformEndFileDialog(kOXTPlatformFileDialogKindSave, &t_file, &t_type);
 		if (t_result != kOXTPlatformDialogResultContinue)
 			break;
@@ -253,7 +210,7 @@ int OXTA_ask_file(OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_fi
 	}
 	
 	if (t_result == kOXTPlatformDialogResultSuccess)
-		r_value = OXTValueRetain(*t_file);
+		r_value = t_file . Take();
 	
 	return 0;
 }
@@ -270,8 +227,6 @@ int OXTA_ask_file_with_types(OXTStringRef p_title, OXTStringRef p_prompt, OXTStr
     
 	for(;;)
 	{
-        OXTValueRelease(*t_file);
-        OXTValueRelease(*t_type);
 		t_result = OXTPlatformEndFileDialog(kOXTPlatformFileDialogKindSave, &t_file, &t_type);
 		if (t_result != kOXTPlatformDialogResultContinue)
 			break;
@@ -281,12 +236,9 @@ int OXTA_ask_file_with_types(OXTStringRef p_title, OXTStringRef p_prompt, OXTStr
 	
 	if (t_result == kOXTPlatformDialogResultSuccess)
 	{
-        r_value = OXTValueRetain(*t_file);
         // SN-2014-10-31: [[ Bug 13893 ]] OXTPlatformEndFileDialog might return a nil value
-        if (*t_type != nil)
-            r_result = OXTValueRetain(*t_type);
-        else
-            r_result = nil;
+        r_value = t_file . Take();
+        r_result = t_type . Take();
 	}
 	
 	return 0;

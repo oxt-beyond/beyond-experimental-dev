@@ -48,7 +48,7 @@ private:
     
 	friend class OXTHcsnd;
 	uint4 size;
-	int1 *samples;
+	OXTAutoPointer<int1[]> samples;
 	uint2 format;
 	uint2 nchannels;
 	uint2 swidth;
@@ -71,6 +71,7 @@ public:
 	// virtual functions from OXTObject
 	virtual ~OXTAudioClip();
 	virtual Chunk_term gettype() const;
+	virtual size_t getsizeofcopy(size_t& x_largest);
 	virtual const char *gettypestring();
 
 	virtual const OXTObjectPropertyTable *getpropertytable(void) const { return &kPropertyTable; }
@@ -97,12 +98,13 @@ public:
 	Boolean issupported();
 	void setdisposable();
 	void setlooping(Boolean loop);
-	// OXT-Beyond: the clip's first channel as 16-bit samples (r_samples
-	// freed with delete[]), and samples given back the same way, kept as
-	// 16-bit big-endian mono, as the HyperCard importer keeps its sounds
-	// (hcnotes.h's HyperCard instruments and notes)
-	bool getmono16(int16_t *&r_samples, uint32_t &r_count, uint32_t &r_rate);
-	void setmono16(const int16_t *p_samples, uint32_t p_count, uint32_t p_rate);
+	// OXT-Beyond: the clip's first channel as 16-bit samples, and samples
+	// given back the same way, kept as 16-bit big-endian mono, as the
+	// HyperCard importer keeps its sounds (hcnotes.h's HyperCard instruments
+	// and notes). setmono16 is false, and the clip as it was, without memory
+	// for them.
+	bool getmono16(OXTAutoArray<int16_t> &r_samples, uint32_t &r_rate);
+	bool setmono16(const int16_t *p_samples, uint32_t p_count, uint32_t p_rate);
 	// OXT-Beyond: the clip as a sound file of p_container (aclipexport.h's
 	// OXTAudioFileContainer), with its header, in r_file (freed with free()):
 	// `export audioClip "x" to file "x.wav"`. The clip is left as it is.

@@ -623,6 +623,30 @@ SkBlendMode OXTGBlendModeToSkBlendMode(OXTGBlendMode p_mode)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+uint8_t *OXTGMaskAllocImage(size_t p_size)
+{
+	void *t_image = sk_malloc_flags(SkAlign4(p_size) + 4, 0);
+	OXTGMadeWithMemory(t_image != nullptr);
+	return static_cast<uint8_t *>(t_image);
+}
+
+bool OXTGHasMemoryFor(size_t p_size)
+{
+	if (p_size <= kOXTMemorySmallBlock)
+		return true;
+	
+	void *t_block;
+	if (!OXTMemoryAllocate(p_size, t_block))
+		return false;
+	OXTMemoryDeallocate(t_block);
+	return true;
+}
+
+static void OXTGFreeTakenPixels(void *p_pixels, void *)
+{
+	sk_free(p_pixels);
+}
+
 bool OXTGRasterToSkBitmap(const OXTGRaster& p_raster, OXTGPixelOwnershipType p_ownership, SkBitmap& r_bitmap)
 {
 	bool t_success;
@@ -649,37 +673,27 @@ bool OXTGRasterToSkBitmap(const OXTGRaster& p_raster, OXTGPixelOwnershipType p_o
 				break;
 				
 			case kOXTGPixelOwnershipTypeTake:
-            {
-                sk_sp<SkData> t_data;
-                if (t_success)
-                {
-                    t_data = SkData::MakeFromMalloc(p_raster.pixels, p_raster.stride * p_raster.height);
-                    t_success = t_data != nullptr;
-                }
-                
+			{
+				// The pixel ref frees the pixels when it goes. Where none can be
+				// made they stay the caller's, who frees them after a failure.
 				SkMallocPixelRef *t_pixelref = nullptr;
-                if (t_success)
-                {
-                    t_pixelref = SkMallocPixelRef::NewWithData(t_info, p_raster.stride, nullptr, t_data.get());
-                    t_success = t_pixelref != nullptr;
-                }
-                if (t_success)
+				if (t_info.validRowBytes(p_raster.stride))
+					t_pixelref = SkMallocPixelRef::NewWithProc(t_info, p_raster.stride, nullptr, p_raster.pixels, OXTGFreeTakenPixels, nullptr);
+
+				t_success = t_pixelref != nullptr;
+				if (t_success)
 				{
+					// (Nobody else has them to change them now)
+					t_pixelref->setImmutable();
 					r_bitmap.setPixelRef(t_pixelref);
-					t_pixelref -> unref();
+					t_pixelref->unref();
 				}
-                
-                if (!t_success)
-                {
-                    if (t_pixelref != NULL)
-                        t_pixelref -> unref();
-                }
-                
-                break;
-            }
+
+				break;
+			}
 				
 			case kOXTGPixelOwnershipTypeCopy:
-				t_success = r_bitmap.tryAllocPixels(t_info);
+				t_success = OXTGMadeWithMemory(r_bitmap.tryAllocPixels(t_info));
 				break;
 		}
 	}

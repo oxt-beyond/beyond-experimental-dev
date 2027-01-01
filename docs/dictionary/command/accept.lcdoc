@@ -68,7 +68,8 @@ refer to this <socket> with a socket identifier that looks like this:
 where the connectionID is a number assigned by
 the <accept> <command>. (You only need to specify the connection number
 if there is more than one <socket> connected to a particular <port> and
-<host>.) 
+<host>: the second of them ends in |2. One system can connect to two of
+your ports from the same port of its own.)
 
 The <callbackMessage> is sent to the <object(glossary)> whose <script>
 contains the <accept> <command>. Its first <parameter> is the socket

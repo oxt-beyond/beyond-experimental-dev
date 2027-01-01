@@ -434,6 +434,91 @@ on TestPaintDrawsWithThePencil
 end TestPaintDrawsWithThePencil
 
 ----------------------------------------------------------------
+-- The bucket
+
+-- pRows: a picture, a letter for each point: "." for white and "#" for black.
+-- Returns it with an "F" for each point that the bucket fills, from the first
+private function _Filled pRows
+   local tData, tChar, tAt, tFilled
+   repeat for each char tChar in replaceText(pRows, "\n", empty)
+      if tChar is "." then
+         put numToByte(255) & numToByte(255) & numToByte(255) & numToByte(255) after tData
+      else
+         put numToByte(255) & numToByte(0) & numToByte(0) & numToByte(0) after tData
+      end if
+   end repeat
+   create image "Maze"
+   set the rect of image "Maze" to 0,0,the length of line 1 of pRows,the number of lines of pRows
+   set the imageData of image "Maze" to tData
+   choose bucket tool
+   drag from 0,0 to 0,0
+   choose browse tool
+   put the imageData of image "Maze" into tData
+   delete image "Maze"
+
+   put 2 into tAt
+   repeat for each char tChar in pRows
+      if tChar is return then
+         put return after tFilled
+         next repeat
+      end if
+      if byte tAt to tAt + 2 of tData is numToByte(0) & numToByte(0) & numToByte(255) then
+         put "F" after tFilled
+      else
+         put tChar after tFilled
+      end if
+      add 4 to tAt
+   end repeat
+   return tFilled
+end _Filled
+
+on TestPaintFillsWithTheBucket
+   _Prepare
+   -- Round to the right, and back in to the middle. Two places are behind a
+   -- wall, and touch the rest only at a corner
+   TestAssertIs "the bucket fills all that hangs together", \
+         _Filled(".......#." & return & \
+         "######.#." & return & \
+         ".....#.##" & return & \
+         ".###.#..#" & return & \
+         ".#...#.#." & return & \
+         ".#####.##" & return & \
+         "........#"), \
+         "FFFFFFF#." & return & \
+         "######F#." & return & \
+         "FFFFF#F##" & return & \
+         "F###F#FF#" & return & \
+         "F#FFF#F#." & return & \
+         "F#####F##" & return & \
+         "FFFFFFFF#"
+end TestPaintFillsWithTheBucket
+
+-- A comb of 6000 teeth, which all wait to be filled at once when its back has
+-- been. (There was room for 4096, and the engine went on past the last)
+on TestPaintFillsManyPartsWithTheBucket
+   local tWhite, tBlack, tBlue, tBack, tTeeth, tExpected
+   _Prepare
+   put numToByte(255) & numToByte(255) & numToByte(255) into tWhite
+   put numToByte(0) & numToByte(0) & numToByte(0) into tBlack
+   put numToByte(0) & numToByte(0) & numToByte(255) into tBlue
+   repeat 6000
+      put numToByte(255) & tWhite & numToByte(255) & tWhite after tBack
+      put numToByte(255) & tWhite & numToByte(255) & tBlack after tTeeth
+   end repeat
+   create image "Comb"
+   set the rect of image "Comb" to 0,0,12000,4
+   set the imageData of image "Comb" to tBack & tTeeth & tTeeth & tTeeth
+   -- (the first byte of each point is no color)
+   put the imageData of image "Comb" into tExpected
+   replace byte 1 of tExpected & tWhite with byte 1 of tExpected & tBlue in tExpected
+
+   choose bucket tool
+   drag from 20,0 to 20,0
+   choose browse tool
+   TestAssert "the bucket fills each of many parts", the imageData of image "Comb" is tExpected
+end TestPaintFillsManyPartsWithTheBucket
+
+----------------------------------------------------------------
 -- The right button takes away what the left one paints
 
 -- As _Row, for what is there and what is not: "#" and "."

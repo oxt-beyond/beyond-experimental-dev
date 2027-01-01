@@ -116,7 +116,6 @@ MPlayer::MPlayer(void)
 	m_window = DNULL ;
 	s_last_window = DNULL ;
 	m_osd_level = 0 ;
-	m_filename = NULL ;
 	m_playing = true ;
 	m_cpid = -1 ;
 	
@@ -139,12 +138,6 @@ MPlayer::~MPlayer(void)
 		quit() ;
 	
 	shutdown();
-
-	if ( m_filename != NULL)
-	{
-		free(m_filename);
-		m_filename = NULL ;
-	}
 }
 
 bool MPlayer::shutdown(void)
@@ -240,13 +233,13 @@ bool MPlayer::launch_player(void)
 		dup2(m_pfd_read[WRITE], 1);
 		close(m_pfd_read[WRITE]);
 		
-		char t_widbuf[20];
-		sprintf(t_widbuf, "%lu", t_xid);
+		char t_widbuf[24];
+		snprintf(t_widbuf, sizeof(t_widbuf), "%lu", t_xid);
 		
 		// OXT-Beyond: the video goes through plain X11. (With XVideo mplayer
 		// used an output of its own, but no engine since LiveCode 7 looks for
 		// that extension.)
-		execl(C_PLAYER_CMD, C_PLAYER_CMD, "-vo", "x11","-sws","3","-zoom", "-nokeepaspect", "-osdlevel","0","-noconsolecontrols", "-msglevel", "all=4", "-nomouseinput", "-quiet", "-slave", "-wid", t_widbuf, (char*)m_filename, (char*)NULL);
+		execl(C_PLAYER_CMD, C_PLAYER_CMD, "-vo", "x11","-sws","3","-zoom", "-nokeepaspect", "-osdlevel","0","-noconsolecontrols", "-msglevel", "all=4", "-nomouseinput", "-quiet", "-slave", "-wid", t_widbuf, *m_filename, (char*)NULL);
 		_exit(-1);
 	}
 	else 
@@ -274,7 +267,7 @@ bool MPlayer::launch_gstreamer(void)
 
 	x11::Window t_xid = x11::gdk_x11_drawable_get_xid(m_window);
 	// (through plain X11, not XVideo, as for mplayer above)
-	m_gst = OXTGstPlayer::Create(m_filename, (unsigned long)t_xid, false);
+	m_gst = OXTGstPlayer::Create(*m_filename, (unsigned long)t_xid, false);
 	return m_gst != NULL;
 }
 
@@ -296,7 +289,7 @@ bool MPlayer::init(const char * p_filename, OXTStack *p_stack, OXTRectangle p_re
 {
 	
 	// Are we already running a movie? If we are, then stop.
-	if ( m_window != DNULL && m_filename != NULL )
+	if ( m_window != DNULL && m_filename )
 		quit();
 	
 	GdkWindow* w ;
@@ -343,11 +336,10 @@ bool MPlayer::init(const char * p_filename, OXTStack *p_stack, OXTRectangle p_re
 	
 	// The file to play: play() restarts an mplayer that has ended with
 	// m_filename itself, a new file replaces the one it played before.
-	if ( m_filename != p_filename )
-	{
-		free(m_filename);
+	if ( *m_filename != p_filename )
 		m_filename = strdup(p_filename) ;
-	}
+	if ( !m_filename )
+		return false ;
 	m_player_rect = p_rect ;
 	m_stack = p_stack ;
 
@@ -390,9 +382,9 @@ bool MPlayer::restart(void)
 {
 	if ( m_window != DNULL )
 		return true;
-	if ( m_filename == NULL )
+	if ( !m_filename )
 		return false;
-	return init(m_filename, m_stack, m_player_rect);
+	return init(*m_filename, m_stack, m_player_rect);
 }
 
 
@@ -530,9 +522,9 @@ void MPlayer::play ( bool p_play )
 		// if we don't have a window, but do have a filename then repeat play this movie.
 		// Additionally, we will only re-start the player if we want to play (p_play==true). In the case that p_play==false
 		// then we want to stop playing, so don't re-initialize the movie.
-	if (( m_filename != NULL ) && ( p_play ))
+	if ( m_filename && p_play )
 	{
-		init(m_filename, m_stack, m_player_rect);
+		init(*m_filename, m_stack, m_player_rect);
 		play(p_play);
 	}
 			
@@ -583,11 +575,7 @@ void MPlayer::quit(void)
 	if ( m_gst != NULL )
 	{
 		shutdown();
-		if ( m_filename != NULL)
-		{
-			free(m_filename) ;
-			m_filename = NULL ;
-		}
+		m_filename = nullptr ;
 		return;
 	}
 
@@ -600,12 +588,7 @@ void MPlayer::quit(void)
 		shutdown();
 		m_window = DNULL ; 
 		s_last_window = DNULL ;
-		if ( m_filename != NULL)
-		{
-			free(m_filename) ;
-			m_filename = NULL ;
-		}
-
+		m_filename = nullptr ;
 	}
 }  
 

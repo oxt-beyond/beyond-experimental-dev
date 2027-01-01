@@ -92,7 +92,7 @@ OXTArrayRef OXTObjectPropertySet::fetch_nocopy() const
 OXTAutoArrayRef OXTObjectPropertySet::fetch_ensure()
 {
     if (!m_props.IsSet())
-        OXTArrayCreateMutable(&m_props);
+        OXTMust(OXTArrayCreateMutable(&m_props));
     return m_props;
 }
 
@@ -145,21 +145,21 @@ bool OXTObjectPropertySet::restrict(OXTStringRef p_string)
 
     OXTAutoArrayRef t_old_props(fetch_nocopy());
     OXTAutoArrayRef t_new_props;
-    OXTArrayCreateMutable(&t_new_props);
+    OXTMust(OXTArrayCreateMutable(&t_new_props));
     uinteger_t t_size;
     t_size = t_split . Count();
     for (uindex_t i = 0; i < t_size && t_success; i++)
     {
         OXTNewAutoNameRef t_key_name;
-        if (t_success)
-            t_success = OXTNameCreate(t_split[i], &t_key_name);
+        t_success = OXTMemoryHasRoom() && OXTNameCreate(t_split[i], &t_key_name);
         OXTValueRef t_value;
-        if (!OXTArrayFetchValue(*t_old_props, false, *t_key_name, t_value))
+        if (!t_success || !OXTArrayFetchValue(*t_old_props, false, *t_key_name, t_value))
             t_value = kOXTEmptyString;
         if (t_success)
             t_success = OXTArrayStoreValue(*t_new_props, false, *t_key_name, t_value);
     }
-    m_props.Give(t_new_props.Take());
+    if (t_success)
+        m_props.Give(t_new_props.Take());
     return t_success;
 }
 
@@ -243,7 +243,12 @@ bool OXTObject::clonepropsets(OXTObjectPropertySet*& r_new_props) const
 	{
 		OXTObjectPropertySet *t_new_set = nullptr;
 
-		/* UNCHECKED */ t_set -> clone(t_new_set);
+		if (!OXTMemoryHasRoom() || !t_set -> clone(t_new_set))
+		{
+			// (Those before it are in the object)
+			r_new_props = t_new_props;
+			return false;
+		}
 		if (t_new_props_tail != nil)
 			t_new_props_tail -> setnext(t_new_set);
 		else
@@ -259,13 +264,23 @@ bool OXTObject::clonepropsets(OXTObjectPropertySet*& r_new_props) const
 	return true;
 }
 
-void OXTObject::deletepropsets(void)
+size_t OXTObject::getsizeofcopy(size_t& x_largest)
 {
-	while(props != NULL)
+	// (An object is a block of 300 to 700 bytes. With it go a few small ones: its colors, its place
+	// on a card and among the ids of its stack, its scrollbars)
+	size_t t_size = 2048;
+	for (OXTObjectPropertySet *t_set = props; t_set != nil; t_set = t_set -> getnext())
+		t_size += 128;
+	return t_size;
+}
+
+void OXTObject::deletepropsets(OXTObjectPropertySet*& x_props)
+{
+	while(x_props != NULL)
 	{
 		OXTObjectPropertySet *t_next;
-		t_next = props -> getnext();
-		delete props;
-		props = t_next;
+		t_next = x_props -> getnext();
+		delete x_props;
+		x_props = t_next;
 	}
 }

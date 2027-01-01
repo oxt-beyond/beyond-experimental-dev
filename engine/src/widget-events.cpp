@@ -1016,7 +1016,7 @@ uinteger_t OXTWidgetEventManager::allocateTouchSlot()
     if (i == m_touches.Size())
     {
         // No empty slots found. Extend the array.
-        /* UNCHECKED */ m_touches.Extend(i + 1);
+        OXTMust(m_touches.Extend(i + 1));
     }
     
     m_touches[i].m_active = true;

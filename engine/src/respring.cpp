@@ -164,6 +164,8 @@ static Boolean OXTRespringReload(void)
     //   5. send_startup_message(false) on the home stack
     //   6. Open the home stack
 
+    OXTdispatcher->setstartfolders();
+
     OXTStack *sptr = nil;
 
     // Step 1: Decompress and read the embedded startup stack
@@ -171,10 +173,11 @@ static Boolean OXTRespringReload(void)
         OXTAutoDataRef t_decompressed;
         {
             OXTAutoDataRef t_compressed;
-            /* UNCHECKED */ OXTDataCreateWithBytes((const char_t*)OXTstartupstack,
-                                                  OXTstartupstack_length,
-                                                  &t_compressed);
-            /* UNCHECKED */ OXTFiltersDecompress(*t_compressed, &t_decompressed);
+            if (!OXTDataCreateWithBytes((const char_t*)OXTstartupstack,
+                                       OXTstartupstack_length,
+                                       &t_compressed) ||
+                !OXTFiltersDecompress(*t_compressed, &t_decompressed))
+                return False;
         }
 
         IO_handle stream = OXTS_fakeopen(OXTDataGetBytePtr(*t_decompressed),

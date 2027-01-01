@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #include <Carbon/Carbon.h>
 
 #include <string.h>
@@ -24,6 +28,23 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "revspeech.h"
 
 #include "osxspeech.h"
+
+// The speech manager's rates and pitches are numbers with 16 bits before the point and 16
+// after it. This is the one for a whole number, or the last there is for one that is past it,
+// and the whole number that is nearest to one of them (the upper one from halfway)
+static Fixed fixed_from_int(int p_number)
+{
+	if (p_number > INT16_MAX)
+		return INT32_MAX;
+	if (p_number < INT16_MIN)
+		return INT32_MIN;
+	return p_number * 65536;
+}
+
+static int int_from_fixed(Fixed p_number)
+{
+	return (int)floor(p_number / 65536.0 + 0.5);
+}
 
 INarrator *InstantiateNarrator(NarratorProvider p_provider)
 {
@@ -146,7 +167,7 @@ bool OSXSpeechNarrator::ListVoices(NarratorGender p_gender, NarratorListVoicesCa
 bool OSXSpeechNarrator::SetVoice(const char* p_string)
 {
    	
-	strcpy(speechvoice, p_string);
+	snprintf(speechvoice, sizeof(speechvoice), "%s", p_string);
 	if (spchannel != nil)
 	{
 		SpeechStop(false);
@@ -157,7 +178,7 @@ bool OSXSpeechNarrator::SetVoice(const char* p_string)
 
 bool OSXSpeechNarrator::SetSpeed(int p_speed)
 {
-	speechspeed = Long2Fix(p_speed);
+	speechspeed = fixed_from_int(p_speed);
     if (spchannel != nil)
         SetSpeechRate (spchannel, speechspeed);
 		
@@ -166,13 +187,13 @@ bool OSXSpeechNarrator::SetSpeed(int p_speed)
 
 bool OSXSpeechNarrator::GetSpeed(int& p_speed)
 {
-	p_speed = Fix2Long(speechspeed);
+	p_speed = int_from_fixed(speechspeed);
 	return true;
 }
 
 bool OSXSpeechNarrator::SetPitch(int p_pitch)
 {
-    speechpitch = Long2Fix(p_pitch);
+    speechpitch = fixed_from_int(p_pitch);
     if (spchannel != nil)
         SetSpeechPitch(spchannel, speechpitch);
 
@@ -181,7 +202,7 @@ bool OSXSpeechNarrator::SetPitch(int p_pitch)
 
 bool OSXSpeechNarrator::GetPitch(int& p_pitch)
 {
-	p_pitch = Fix2Long(speechpitch);
+	p_pitch = int_from_fixed(speechpitch);
 	return true;
 }
 
@@ -196,9 +217,9 @@ bool OSXSpeechNarrator::GetPitch(int& p_pitch)
 bool OSXSpeechNarrator::SetVolume(int p_volume)
 {
 	
-	// Convert t_volume to the format expected by the speech manager.
-	Fixed t_volume;
-	t_volume = (p_volume * 65536) / 100;
+	// The speech manager has 65536 steps from silent (0) to loud (1).
+	double t_volume;
+	t_volume = (p_volume * 65536) / 100 / 65536.0;
 	
 	// As the volume can only be set with an open channel, we check if a channel is open
 	// and if not, create a speech channel here using FindAndSelect().
@@ -208,29 +229,42 @@ bool OSXSpeechNarrator::SetVolume(int p_volume)
 	if (spchannel == NULL)
 		return false;
 		
-	if (SetSpeechInfo(spchannel, soVolume, &t_volume) != noErr)
-	{
+	CFNumberRef t_number;
+	t_number = CFNumberCreate(kCFAllocatorDefault, kCFNumberDoubleType, &t_volume);
+	if (t_number == NULL)
 		return false;
-	}
-	return true;
+
+	OSErr t_error;
+	t_error = SetSpeechProperty(spchannel, kSpeechVolumeProperty, t_number);
+	CFRelease(t_number);
+	return t_error == noErr;
 }
 
 bool OSXSpeechNarrator::GetVolume(int& p_volume)
 {
 	// If no speech channel has been created then we create one via FindAndSelect() first.
-	Fixed t_volume;
-	t_volume = -1;
 	if (spchannel == NULL)
-	{
 		FindAndSelect();
-	}
+
+	if (spchannel == NULL)
+		return false;
 	
 	// Get the volume of the current channel and check that the operation suceeded.
-	if (GetSpeechInfo(spchannel, soVolume, &t_volume) != noErr)
+	CFTypeRef t_number;
+	t_number = NULL;
+	if (CopySpeechProperty(spchannel, kSpeechVolumeProperty, &t_number) != noErr || t_number == NULL)
+		return false;
+
+	double t_volume;
+	t_volume = 0;
+	bool t_success;
+	t_success = CFGetTypeID(t_number) == CFNumberGetTypeID() && CFNumberGetValue((CFNumberRef)t_number, kCFNumberDoubleType, &t_volume);
+	CFRelease(t_number);
+	if (!t_success)
 		return false;
 	
 	// Convert the volume to a standardised value and return.
-	p_volume = (((t_volume + 654) * 100) / 65536);
+	p_volume = ((int)lround(t_volume * 65536.0) + 654) * 100 / 65536;
 	return true;
 }
 

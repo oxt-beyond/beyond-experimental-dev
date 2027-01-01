@@ -15,6 +15,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module com.livecode.list.tests
 
 use com.livecode.list
@@ -715,6 +719,67 @@ public handler TestOffsetBeforeZero()
 end handler
 
 ----------------------------------------------------------------
+
+public handler TestStore()
+	variable tList as List
+	variable tCopy as List
+
+	put [1, 2, 3, 4, 5] into tList
+	put tList into tCopy
+	put "b" into element 2 of tList
+	test "into an element" when tList is [1, "b", 3, 4, 5]
+	put "d" into element -2 of tList
+	test "into an element (from the end)" when tList is [1, "b", 3, "d", 5]
+	put "c" into tList[3]
+	test "into an element by its index" when tList is [1, "b", "c", "d", 5]
+	put "a" into the first element of tList
+	test "into the first element" when tList is ["a", "b", "c", "d", 5]
+	put "e" into the last element of tList
+	test "into the last element" when tList is ["a", "b", "c", "d", "e"]
+	put "x" into element 2 to 4 of tList
+	test "into a range" when tList is ["a", "x", "e"]
+	put nothing into element 1 to 1 of tList
+	test "nothing into an element" when tList is [nothing, "x", "e"]
+	put [1, 2] into element -1 of tList
+	test "a list into an element" when tList is [nothing, "x", [1, 2]]
+	put tList into element 2 of tList
+	test "itself into an element" when tList is [nothing, [nothing, "x", [1, 2]], [1, 2]]
+	test "the copy is as it was" when tCopy is [1, 2, 3, 4, 5]
+end handler
+
+handler TestStore_Zero()
+	variable tList as List
+	put [1, 2] into tList
+	put "x" into element 0 of tList
+end handler
+handler TestStore_Past()
+	variable tList as List
+	put [1, 2] into tList
+	put "x" into element 3 of tList
+end handler
+handler TestStore_IndexPast()
+	variable tList as List
+	put [1, 2] into tList
+	put "x" into tList[-3]
+end handler
+handler TestStore_FirstOfNone()
+	variable tList as List
+	put [] into tList
+	put "x" into the first element of tList
+end handler
+handler TestStore_LastOfNone()
+	variable tList as List
+	put [] into tList
+	put "x" into the last element of tList
+end handler
+
+public handler TestStoreThrows()
+	MCUnitTestHandlerThrows(TestStore_Zero, "into element 0")
+	MCUnitTestHandlerThrows(TestStore_Past, "into an element past the last")
+	MCUnitTestHandlerThrows(TestStore_IndexPast, "into an element before the first")
+	MCUnitTestHandlerThrows(TestStore_FirstOfNone, "into the first element of none")
+	MCUnitTestHandlerThrows(TestStore_LastOfNone, "into the last element of none")
+end handler
 
 public handler TestConcat()
 	test "concat" when ["x"] & ["y"] is ["x", "y"]

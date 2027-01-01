@@ -765,6 +765,7 @@ using std::nothrow;
 //  NARROWING CONVERSIONS
 //
 
+#include <atomic>
 #include <utility>
 #include <type_traits>
 #include <limits>
@@ -1090,12 +1091,12 @@ enum { OXT_CONCAT(__OXTSA_,__LINE__) = sizeof(__OXTStaticAssert<expr>) }
 //
 // OXT-Beyond: a cast cuts off the fraction. What it gives when the number does not fit in
 // the integer (or is no number) is left open by C++, so a compiler may take it that this
-// never is. But a script can use any number ("char 1 to 3000000000 of tText"), and so can a
-// file, and then the processor's answer is what comes of it: Intel's gives the smallest
-// integer, which here is no text at all, and the others the nearest (or 0 for what is no
-// number), which is all of the text. Scripts were written with either, so this gives what
-// each system always gave, also where the processor has no instruction for it, and it was
-// the compiler that chose (test_core.cpp in libfoundation/test compares it with the cast).
+// never is. But a script can use any number ("repeat 3000000000 times"), and so can a file, and
+// then the processor's answer is what comes of it: Intel's gives the smallest integer, here not
+// once, and the others the nearest (or 0 for what is no number). Scripts were written with either,
+// so each system gives what it always gave, also where the processor has no instruction for it, and
+// it was the compiler that chose (test_core.cpp in libfoundation/test compares it with the cast).
+// (A place in a text has 64 bits, as too far was wrong there: EvalExprAsPlace in exec-context.h.)
 //
 
 // An integer that the processor knows
@@ -1227,6 +1228,78 @@ template <typename T> void inline OXTMemoryReinit(T& p_object)
 // kind (the pools of values, the engine's frames) keeps none when this is
 // true.
 bool OXTMemoryIsWatched(void);
+
+////////////////////////////////////////////////////////////////////////////////
+//
+//  WHEN THERE IS NO MEMORY LEFT
+//
+//  (docs/development/memory-and-failures.md says more)
+//
+//  A function that needs memory returns false, or nil, if there is none for it. Who calls
+//  it looks at that, in one of these ways:
+//
+//  * It does something about it. That is what a block of any size takes that depends on
+//    what a script or a file holds: more can be asked for than there is.
+//
+//        if (!OXTStringMutableCopy(p_text, &t_text))
+//            return false;
+//
+//  * It is something small, and can fail for no other reason. Then there is nothing
+//    that could be done about it, and the program ends with a message there, not
+//    somewhere else with a crash.
+//
+//        OXTMust(OXTStringCreateMutable(0, &t_text));
+//
+//    That hardly ever happens: a small block that there is no memory for gets it from a
+//    reserve, and a script is told of the shortage after its statement (the engine's
+//    nomemory.h).
+//
+//  * It is one of many small things, and a script or a file decides how many: the lines of
+//    a text. All of them together can be more than the reserve. So the loop that makes them
+//    asks before each, and stops when there is no more room:
+//
+//        if (!OXTMemoryHasRoom())
+//            return false;
+//
+//    And what can't stop halfway asks before it begins, with OXTMemoryHasRoomFor.
+
+// A block of up to this many bytes is a small one, and gets memory from the reserve
+static const size_t kOXTMemorySmallBlock = 65536;
+
+// There is no memory left and the program can't go on without it: it ends, with a message
+extern "C" { [[noreturn]] OXT_DLLEXPORT void OXTMemoryNoneLeft(void); }
+
+// For what has to be there, is small, and can only fail for want of memory
+inline void OXTMust(bool p_is_done)
+{
+	if (!p_is_done)
+		OXTMemoryNoneLeft();
+}
+
+// Whether there was no memory for something since the last time that OXTMemoryRecover
+// found all well
+extern std::atomic<bool> __OXTMemoryHasFailed;
+inline bool OXTMemoryHasFailed(void)
+{
+	return __OXTMemoryHasFailed.load(std::memory_order_relaxed);
+}
+
+// Puts a reserve back in the place of one that is used up. False if there is still no
+// memory for that
+bool OXTMemoryRecover(void);
+
+// Whether a loop can go on that makes small things. Once the reserve is in use, there has to be a
+// quarter of it at least: for the next of them, and for all that is to do after the loop. If not,
+// this has failed as any other step that there is no memory for
+OXT_DLLEXPORT bool __OXTMemoryHasRoom(void);
+inline bool OXTMemoryHasRoom(void)
+{
+	return !OXTMemoryHasFailed() || __OXTMemoryHasRoom();
+}
+
+// Whether there is memory now for many small things that take so many bytes together. If one of
+// them is large, p_largest is its size
+OXT_DLLEXPORT bool OXTMemoryHasRoomFor(size_t p_size, size_t p_largest = 0);
 
 extern "C" {
 
@@ -2871,6 +2944,13 @@ OXT_DLLEXPORT bool OXTStringGetNumericValue(OXTStringRef self, double &r_value);
 OXT_DLLEXPORT bool OXTStringSetIsNotNumeric(OXTStringRef self);
 OXT_DLLEXPORT bool OXTStringIsNotNumeric(OXTStringRef self);
 
+// OXT-Beyond: where an integer is made of a text that is a number, such as "2.7", it is rounded (3)
+// if nobody had asked for the number before, and its fraction is cut off (2) if somebody had. Scripts
+// may go by either. A text that was rounded is marked, so that it still is after its number has been
+// asked for. Only an immutable string can be marked, and OXTStringSetNumericValue takes the mark away.
+OXT_DLLEXPORT bool OXTStringSetIsRounded(OXTStringRef self);
+OXT_DLLEXPORT bool OXTStringIsRounded(OXTStringRef self);
+
 enum OXTStringLineEndingStyle
 {
     kOXTStringLineEndingStyleLF,
@@ -3376,6 +3456,9 @@ OXT_DLLEXPORT void OXTErrorReset(void);
 // Returns true if there is an error pending on the current thread.
 OXT_DLLEXPORT bool OXTErrorIsPending(void);
 
+// Returns true if the pending error is that there was no memory (OXTErrorThrowOutOfMemory).
+OXT_DLLEXPORT bool OXTErrorIsOutOfMemoryPending(void);
+
 // Returns any pending error (on the current thread) without clearing it.
 OXT_DLLEXPORT OXTErrorRef OXTErrorPeek(void);
 
@@ -3395,6 +3478,15 @@ OXT_DLLEXPORT bool OXTErrorThrowGeneric(OXTStringRef message);
     
 // Throw a generic runtime error with formatted message.
 OXT_DLLEXPORT bool OXTErrorThrowGenericWithMessage(OXTStringRef message, ...);
+
+// For the last step of a function that LiveCode Builder code calls, and that has no result to say
+// how it went. Who calls it looks for a pending error before anything else, so there has to be one
+// if the step failed. Want of memory has left its own.
+inline void OXTOrThrow(bool p_is_done)
+{
+	if (!p_is_done && !OXTErrorIsPending())
+		OXTErrorThrowGeneric(nil);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 //

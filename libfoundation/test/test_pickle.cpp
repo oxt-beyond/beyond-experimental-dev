@@ -362,6 +362,32 @@ TEST(pickle, types_that_have_no_bytes_are_refused)
 	OXTErrorReset();
 }
 
+// The mode of a handler's parameter is one of those that there are. (The last
+// one may be "any number of them", which the only one may not.)
+TEST(pickle, a_parameter_of_a_mode_that_is_none)
+{
+	OXTHandlerTypeFieldInfo t_parameters[] =
+	{
+		{ kOXTStringTypeInfo, kOXTHandlerTypeFieldModeIn },
+		{ kOXTDataTypeInfo, kOXTHandlerTypeFieldModeInOut },
+	};
+	OXTAutoTypeInfoRef t_handler;
+	ASSERT_TRUE(OXTHandlerTypeInfoCreate(t_parameters, 2, kOXTNullTypeInfo, &t_handler));
+	Bytes t_bytes = WrittenValue(*t_handler);
+	// (Its kind, the number of parameters, then the mode and the type of each)
+	size_t t_second = 3 + WrittenValue(kOXTStringTypeInfo).size();
+	ASSERT_EQ(t_bytes[2], kOXTHandlerTypeFieldModeIn);
+	ASSERT_EQ(t_bytes[t_second], kOXTHandlerTypeFieldModeInOut);
+	for (unsigned t_mode = 0; t_mode < 256; t_mode++)
+	{
+		t_bytes[t_second] = uint8_t(t_mode);
+		OXTAutoValueRef t_read;
+		&t_read = ReadValue(t_bytes);
+		EXPECT_EQ(*t_read != nullptr, t_mode <= kOXTHandlerTypeFieldModeVariadic) << t_mode;
+	}
+	OXTErrorReset();
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // Makes values and records up
@@ -614,6 +640,14 @@ static void ExpectReleased(const PickledRecord& p_record)
 	EXPECT_EQ(p_record.types, nullptr);
 	EXPECT_EQ(p_record.parts, nullptr);
 	EXPECT_EQ(p_record.shapes, nullptr);
+	// (who has the record may go through its arrays once more)
+	EXPECT_EQ(p_record.byte_count, 0u);
+	EXPECT_EQ(p_record.number_count, 0u);
+	EXPECT_EQ(p_record.value_count, 0u);
+	EXPECT_EQ(p_record.name_count, 0u);
+	EXPECT_EQ(p_record.type_count, 0u);
+	EXPECT_EQ(p_record.part_count, 0u);
+	EXPECT_EQ(p_record.shape_count, 0u);
 }
 
 // A record with made-up fields of every kind comes back the same. When it is cut
@@ -685,6 +719,31 @@ TEST(pickle, more_than_there_is)
 	// (that is no question of memory)
 	EXPECT_FALSE(OXTErrorIsPending());
 	OXTErrorReset();
+}
+
+// An array that there is no memory for leaves nothing behind, its number of elements neither:
+// whoever gave the record looks at the array again when it cleans up. (A module's types)
+TEST(pickle, no_memory_for_an_array)
+{
+	OXTPickleRecordInfo t_too_large = { SIZE_MAX / 2, kPickledPartPickleInfo -> fields };
+	OXTPickleRecordFieldInfo t_fields[] =
+	{
+		kPickledPartsPickleInfo -> fields[0],
+		kPickledPartsPickleInfo -> fields[1],
+	};
+	ASSERT_EQ(t_fields[0] . kind, kOXTPickleFieldTypeArrayOfRecord);
+	ASSERT_EQ(t_fields[1] . kind, kOXTPickleFieldTypeNone);
+	t_fields[0] . extra = &t_too_large;
+	OXTPickleRecordInfo t_info = { kPickledPartsPickleInfo -> size, t_fields };
+
+	PickledParts t_parts;
+	OXTMemoryClear(t_parts);
+	EXPECT_FALSE(Read(&t_info, { 3, 0, 0, 0, 0, 0, 0 }, &t_parts));
+	EXPECT_EQ(t_parts.parts, nullptr);
+	EXPECT_EQ(t_parts.part_count, 0u);
+	EXPECT_TRUE(OXTErrorIsPending());
+	OXTErrorReset();
+	EXPECT_TRUE(OXTMemoryRecover());
 }
 
 // A number has five bytes at most

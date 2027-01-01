@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "currentstacks.h"
 #include "exec.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -47,7 +48,6 @@ OXTVideoClip::OXTVideoClip()
 	scale = 1.0;
 	framerate = 0;
 	size = 0;
-	frames = NULL;
 }
 
 OXTVideoClip::OXTVideoClip(const OXTVideoClip &mref) : OXTObject(mref)
@@ -55,19 +55,28 @@ OXTVideoClip::OXTVideoClip(const OXTVideoClip &mref) : OXTObject(mref)
 	framerate = mref.framerate;
 	scale = mref.scale;
 	size = mref.size;
-	if (mref.frames != NULL)
+	if (mref.frames . Get() != NULL)
 	{
 		frames = new (nothrow) uint1[size];
-		memcpy((char *)frames, (char *)mref.frames, size);
+		if (frames)
+			memcpy(*frames, mref.frames . Get(), size);
+		else
+		{
+			// (The copy has no video then)
+			size = 0;
+			OXTNoMemoryTellScript();
+		}
 	}
-	else
-		frames = NULL;
+}
+
+size_t OXTVideoClip::getsizeofcopy(size_t& x_largest)
+{
+	x_largest = OXTMax(x_largest, (size_t)size);
+	return OXTObject::getsizeofcopy(x_largest) + size;
 }
 
 OXTVideoClip::~OXTVideoClip()
 {
-	// OXT-Beyond: frames is made with new[] (the copy, import and load)
-	delete[] frames;
 }
 
 Chunk_term OXTVideoClip::gettype() const
@@ -140,16 +149,16 @@ OXTVideoClip *OXTVideoClip::clone()
 
 bool OXTVideoClip::getfile(OXTStringRef& r_file)
 {
-	if (frames != NULL)
+	if (frames)
 	{
         OXTAutoStringRef t_tmpfile;
-        OXTS_tmpnam(&t_tmpfile);
-		//char *tmpfile = strclone(OXTS_tmpnam());
+        if (!OXTS_tmpnam(&t_tmpfile))
+            return false;
 		
 		IO_handle tstream;
 		if ((tstream = OXTS_open(*t_tmpfile, kOXTOpenFileModeWrite, False, False, 0)) == NULL)
 			return false;
-		IO_stat stat = IO_write(frames, sizeof(int1), size, tstream);
+		IO_stat stat = IO_write(*frames, sizeof(int1), size, tstream);
 		OXTS_close(tstream);
 		if (stat != IO_NORMAL)
 		{
@@ -165,18 +174,24 @@ bool OXTVideoClip::getfile(OXTStringRef& r_file)
 Boolean OXTVideoClip::import(OXTStringRef fname, IO_handle fstream)
 {
     uindex_t t_last_slash;
-    OXTStringRef t_path;
-    if (OXTStringLastIndexOfChar(fname, PATH_SEPARATOR, UINDEX_MAX, kOXTCompareExact, t_last_slash))
-        /* UNCHECKED */ OXTStringCopySubstring(fname, OXTRangeMakeMinMax(t_last_slash + 1, OXTStringGetLength(fname)), t_path);
-    else
-        t_path = OXTValueRetain(fname);
+    OXTAutoStringRef t_path;
+    if (!OXTStringLastIndexOfChar(fname, PATH_SEPARATOR, UINDEX_MAX, kOXTCompareExact, t_last_slash))
+        t_path = fname;
+    else if (!OXTStringCopySubstring(fname, OXTRangeMakeMinMax(t_last_slash + 1, OXTStringGetLength(fname)), &t_path))
+        return False;
     
 	OXTNewAutoNameRef t_path_name;
-    /* UNCHECKED */ OXTNameCreateAndRelease(t_path, &t_path_name);
+    if (!OXTNameCreate(*t_path, &t_path_name))
+        return False;
 	setname(*t_path_name);
 	size = (uint4)OXTS_fsize(fstream);
 	frames = new (nothrow) uint1[size];
-	if (OXTS_readfixed(frames, size, fstream) != IO_NORMAL)
+	if (!frames)
+	{
+		size = 0;
+		return OXTErrorThrowOutOfMemory();
+	}
+	if (OXTS_readfixed(*frames, size, fstream) != IO_NORMAL)
 		return False;
 	return True;
 }

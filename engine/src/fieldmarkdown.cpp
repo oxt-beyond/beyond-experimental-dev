@@ -77,6 +77,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "oxtstring.h"
+#include "textwriter.h"
 #include "uidc.h"
 #include "util.h"
 
@@ -125,6 +126,9 @@ struct import_md_t
     bool     in_fenced_code;
     char     fence_char;
     uint32_t fence_len;
+
+    // Whether there was no memory for a part of it: the whole of it has failed then
+    bool     has_failed;
 };
 
 // Forward declarations (these functions are mutually dependent).
@@ -136,7 +140,10 @@ static bool import_md_ensure_bytes(import_md_t& ctxt, uint32_t p_amount)
     {
         uint32_t t_new = (ctxt.byte_count + p_amount + 4096u) & ~4095u;
         if (!OXTMemoryResizeArray(t_new, ctxt.bytes, ctxt.byte_capacity))
+        {
+            ctxt.has_failed = true;
             return false;
+        }
     }
     return true;
 }
@@ -187,10 +194,19 @@ static void import_md_append_utf8(import_md_t& ctxt, const char *p, uint32_t len
         {
             // Decode the UTF-8 sequence to a temporary OXTStringRef (UTF-16).
             OXTAutoStringRef t_str;
-            /* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)p, (uint32_t)(q - p),
-                                                    kOXTStringEncodingUTF8, false, &t_str);
+            if (!OXTStringCreateWithBytes((const byte_t *)p, (uint32_t)(q - p),
+                                          kOXTStringEncodingUTF8, false, &t_str))
+            {
+                ctxt.has_failed = true;
+                return;
+            }
             uindex_t t_len = OXTStringGetLength(*t_str);
             const unichar_t *t_chars = OXTStringGetCharPtr(*t_str);
+            if (t_chars == nil)
+            {
+                ctxt.has_failed = true;
+                return;
+            }
             for (uindex_t i = 0; i < t_len; i++)
                 import_md_append_unicode_char(ctxt, t_chars[i]);
         }
@@ -209,8 +225,9 @@ static void import_md_flush(import_md_t& ctxt)
         ctxt.need_paragraph = false;
     }
 
-    ctxt.field->importblock(ctxt.paragraphs->prev(), ctxt.char_style,
-                             ctxt.bytes, ctxt.byte_count, ctxt.is_unicode);
+    if (!ctxt.field->importblock(ctxt.paragraphs->prev(), ctxt.char_style,
+                                 ctxt.bytes, ctxt.byte_count, ctxt.is_unicode))
+        ctxt.has_failed = true;
     ctxt.byte_count = 0;
     ctxt.is_unicode = false;
 }
@@ -257,6 +274,11 @@ static void import_md_emit_plain(import_md_t& ctxt,
                                   const OXTFieldCharacterStyle& style)
 {
     if (len == 0)
+        return;
+    // (A line can have any number of these)
+    if (!OXTMemoryHasRoom())
+        ctxt.has_failed = true;
+    if (ctxt.has_failed)
         return;
     if (ctxt.need_paragraph)
     {
@@ -472,9 +494,13 @@ static void import_md_inline(import_md_t& ctxt,
                 {
                     OXTFieldCharacterStyle link_style = base_style;
                     link_style.has_link_text = true;
-                    /* UNCHECKED */ OXTStringCreateWithBytes(
-                        (const byte_t *)url_start, (uint32_t)(url_end - url_start),
-                        kOXTStringEncodingUTF8, false, link_style.link_text);
+                    if (!OXTStringCreateWithBytes(
+                            (const byte_t *)url_start, (uint32_t)(url_end - url_start),
+                            kOXTStringEncodingUTF8, false, link_style.link_text))
+                    {
+                        ctxt.has_failed = true;
+                        return;
+                    }
 
                     import_md_inline(ctxt, p + 1, (uint32_t)(text_end - p - 1), link_style);
                     OXTValueRelease(link_style.link_text);
@@ -556,13 +582,7 @@ OXTParagraph *OXTField::importmarkdowntext(OXTStringRef p_text)
     OXTAutoMallocPointer<char> t_utf8;
     uindex_t t_utf8_len;
     if (!OXTStringConvertToUTF8(p_text, &t_utf8, t_utf8_len))
-    {
-        // OXT-Beyond: one empty paragraph rather than none, which
-        //   setparagraphs does not take
-        OXTParagraph *t_empty = nil;
-        importparagraph(t_empty, nil);
-        return t_empty;
-    }
+        return nil;
 
     import_md_t ctxt;
     memset(&ctxt, 0, sizeof(import_md_t));
@@ -576,7 +596,9 @@ OXTParagraph *OXTField::importmarkdowntext(OXTStringRef p_text)
     // ── Line-by-line block parser ────────────────────────────────────────────
     while (line < end || (line == end && !ctxt.need_paragraph))
     {
-        if (line >= end)
+        if (!OXTMemoryHasRoom())
+            ctxt.has_failed = true;
+        if (line >= end || ctxt.has_failed)
             break;
 
         // Find end of line.
@@ -871,6 +893,13 @@ OXTParagraph *OXTField::importmarkdowntext(OXTStringRef p_text)
     if (!ctxt.need_paragraph)
         import_md_end_paragraph(ctxt);
 
+    OXTMemoryDeleteArray(ctxt.bytes);
+    if (ctxt.has_failed)
+    {
+        OXTFieldFreeParagraphs(ctxt.paragraphs);
+        return nil;
+    }
+
     // Guarantee at least one paragraph.
     if (ctxt.paragraphs == nil)
     {
@@ -879,7 +908,6 @@ OXTParagraph *OXTField::importmarkdowntext(OXTStringRef p_text)
         importparagraph(ctxt.paragraphs, &para);
     }
 
-    OXTMemoryDeleteArray(ctxt.bytes, ctxt.byte_capacity);
     return ctxt.paragraphs;
 }
 
@@ -889,34 +917,34 @@ OXTParagraph *OXTField::importmarkdowntext(OXTStringRef p_text)
 
 struct export_md_t
 {
-    OXTStringRef m_text;         // output buffer
-    uint32_t    ordered_index;  // running counter for ordered list items
-    bool        at_line_start;  // whether we are at the start of a line
-    bool        is_first_para;  // whether this is the first paragraph emitted
+    OXTTextWriter text;              // the output
+    uint32_t    ordered_index = 0;  // running counter for ordered list items
+    bool        at_line_start = false; // whether we are at the start of a line
+    bool        is_first_para = true;  // whether this is the first paragraph emitted
 
     // Inline state — which markers are currently open.
-    bool bold_open;
-    bool italic_open;
-    bool code_open;
+    bool bold_open = false;
+    bool italic_open = false;
+    bool code_open = false;
 
     // OXT-Beyond: where the text of a paragraph with no prefix starts in
-    //   m_text (UINDEX_MAX when the paragraph has a prefix, after which the
+    //   the output (UINDEX_MAX when the paragraph has a prefix, after which the
     //   importer reads inline markup only), and the index in the run's text
     //   of a "." to escape (UINDEX_MAX for none)
-    uindex_t para_start;
-    uindex_t escape_dot_at;
+    uindex_t para_start = 0;
+    uindex_t escape_dot_at = 0;
 
     // OXT-Beyond: what export_md_scan_paragraphs found for each paragraph
-    //   (nil when it could not run), and which of them this pass is at;
+    //   and which of them this pass is at;
     //   whether the paragraph being written is a line of a fenced code
     //   block, and the length of that block's fence; what kind of list
     //   item the last paragraph written was (0 none, 1 bulleted, 2 numbered)
-    struct export_md_para_t *paras;
-    uindex_t para_count;
-    uindex_t para_index;
-    bool in_code_block;
-    uint32_t fence_len;
-    uint8_t prev_list_kind;
+    struct export_md_para_t *paras = nullptr;
+    uindex_t para_count = 0;
+    uindex_t para_index = 0;
+    bool in_code_block = false;
+    uint32_t fence_len = 0;
+    uint8_t prev_list_kind = 0;
 };
 
 // OXT-Beyond: a first pass over the paragraphs finds the lines of code
@@ -952,30 +980,15 @@ struct export_md_para_t
     bool ticks_open;
 };
 
-struct export_md_scan_t
-{
-    export_md_para_t *paras;
-    uindex_t count;
-    uindex_t capacity;
-};
-
 static bool export_md_scan_paragraphs(void *p_context,
                                       OXTFieldExportEventType p_event,
                                       const OXTFieldExportEventData& p_data)
 {
-    export_md_scan_t& scan = *(export_md_scan_t *)p_context;
+    OXTAutoArray<export_md_para_t>& x_paras = *(OXTAutoArray<export_md_para_t> *)p_context;
 
     if (p_event == kOXTFieldExportEventBeginParagraph)
     {
-        if (scan.count == scan.capacity)
-        {
-            uindex_t t_capacity = scan.capacity;
-            if (!OXTMemoryResizeArray(t_capacity == 0 ? 16 : t_capacity * 2, scan.paras, t_capacity))
-                return false;
-            scan.capacity = t_capacity;
-        }
-
-        export_md_para_t& t_para = scan.paras[scan.count++];
+        export_md_para_t t_para;
         t_para.block = kMDBlockNone;
         t_para.ticks = 0;
         t_para.ticks_open = true;
@@ -988,14 +1001,14 @@ static bool export_md_scan_paragraphs(void *p_context,
             t_para.kind = kMDParaOther;
         else
             t_para.kind = kMDParaEmpty;
-        return true;
+        return x_paras.Push(t_para);
     }
 
     if ((p_event != kOXTFieldExportEventNativeRun &&
-         p_event != kOXTFieldExportEventUnicodeRun) || scan.count == 0)
+         p_event != kOXTFieldExportEventUnicodeRun) || x_paras.Size() == 0)
         return true;
 
-    export_md_para_t& t_para = scan.paras[scan.count - 1];
+    export_md_para_t& t_para = x_paras[x_paras.Size() - 1];
     if (t_para.kind == kMDParaOther)
         return true;
 
@@ -1022,34 +1035,34 @@ static bool export_md_scan_paragraphs(void *p_context,
 // follows it with nothing but code and empty paragraphs between. A block's
 // fence is longer than the run of backticks any of its lines starts with,
 // which would otherwise close it, and three at least.
-static void export_md_find_blocks(export_md_scan_t& scan)
+static void export_md_find_blocks(OXTAutoArray<export_md_para_t>& x_paras)
 {
     uindex_t i = 0;
-    while (i < scan.count)
+    while (i < x_paras.Size())
     {
-        if (scan.paras[i].kind != kMDParaCode)
+        if (x_paras[i].kind != kMDParaCode)
         {
             i++;
             continue;
         }
 
         uindex_t t_last = i;
-        uint32_t t_ticks = scan.paras[i].ticks;
-        for (uindex_t j = i + 1; j < scan.count && scan.paras[j].kind != kMDParaOther; j++)
-            if (scan.paras[j].kind == kMDParaCode)
+        uint32_t t_ticks = x_paras[i].ticks;
+        for (uindex_t j = i + 1; j < x_paras.Size() && x_paras[j].kind != kMDParaOther; j++)
+            if (x_paras[j].kind == kMDParaCode)
             {
                 t_last = j;
-                if (scan.paras[j].ticks > t_ticks)
-                    t_ticks = scan.paras[j].ticks;
+                if (x_paras[j].ticks > t_ticks)
+                    t_ticks = x_paras[j].ticks;
             }
 
         if (t_last > i)
         {
-            scan.paras[i].block = kMDBlockFirst;
+            x_paras[i].block = kMDBlockFirst;
             for (uindex_t j = i + 1; j < t_last; j++)
-                scan.paras[j].block = kMDBlockInside;
-            scan.paras[t_last].block = kMDBlockLast;
-            scan.paras[i].ticks = t_ticks + 1 > 3 ? t_ticks + 1 : 3;
+                x_paras[j].block = kMDBlockInside;
+            x_paras[t_last].block = kMDBlockLast;
+            x_paras[i].ticks = t_ticks + 1 > 3 ? t_ticks + 1 : 3;
         }
         i = t_last + 1;
     }
@@ -1058,7 +1071,7 @@ static void export_md_find_blocks(export_md_scan_t& scan)
 // Append a C-string literal to the output.
 static void export_md_append(export_md_t& ctxt, const char *p_cstr)
 {
-    /* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "%s", p_cstr);
+    ctxt.text.Append(p_cstr);
 }
 
 // Emit a substring of the field text, escaping Markdown special characters.
@@ -1077,7 +1090,7 @@ static void export_md_emit_text(export_md_t& ctxt,
             {
                 case '\\': case '*': case '_': case '`':
                 case '[':  case ']': case '(':  case ')':
-                    /* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\\%c", (char)ch);
+                    ctxt.text.AppendFormat("\\%c", (char)ch);
                     continue;
                 default:
                     break;
@@ -1091,7 +1104,7 @@ static void export_md_emit_text(export_md_t& ctxt,
             ctxt.escape_dot_at = UINDEX_MAX;
         }
 
-        /* UNCHECKED */ OXTStringAppendChar(ctxt.m_text, ch);
+        ctxt.text.AppendChar(ch);
     }
 }
 
@@ -1106,7 +1119,7 @@ static void export_md_emit_text(export_md_t& ctxt,
 static void export_md_escape_block_start(export_md_t& ctxt,
                                           OXTStringRef p_text, OXTRange p_range)
 {
-    if (OXTStringGetLength(ctxt.m_text) != ctxt.para_start || p_range.length == 0)
+    if (ctxt.text.GetLength() != ctxt.para_start || p_range.length == 0)
         return;
     ctxt.para_start = UINDEX_MAX;
 
@@ -1170,9 +1183,7 @@ static void export_md_escape_block_start(export_md_t& ctxt,
 static void export_md_emit_code_text(export_md_t& ctxt,
                                       OXTStringRef p_text, OXTRange p_range)
 {
-    OXTAutoStringRef t_sub;
-    if (OXTStringCopySubstring(p_text, p_range, &t_sub))
-        /* UNCHECKED */ OXTStringAppend(ctxt.m_text, *t_sub);
+    ctxt.text.AppendSubstring(p_text, p_range);
 }
 
 // OXT-Beyond: a code span whose run of backticks is longer than any in its
@@ -1206,14 +1217,14 @@ static void export_md_emit_code_span(export_md_t& ctxt,
     }
 
     for (uindex_t i = 0; i <= t_longest; i++)
-        OXTStringAppendChar(ctxt.m_text, '`');
+        ctxt.text.AppendChar('`');
     if (t_pad)
-        OXTStringAppendChar(ctxt.m_text, ' ');
+        ctxt.text.AppendChar(' ');
     export_md_emit_code_text(ctxt, p_text, p_range);
     if (t_pad)
-        OXTStringAppendChar(ctxt.m_text, ' ');
+        ctxt.text.AppendChar(' ');
     for (uindex_t i = 0; i <= t_longest; i++)
-        OXTStringAppendChar(ctxt.m_text, '`');
+        ctxt.text.AppendChar('`');
 }
 
 // Close any open inline markers.
@@ -1286,7 +1297,7 @@ static bool export_md_emit_paragraphs(void *p_context,
         ctxt.italic_open    = false;
         ctxt.code_open      = false;
         ctxt.at_line_start  = true;
-        ctxt.para_start     = OXTStringGetLength(ctxt.m_text);
+        ctxt.para_start     = ctxt.text.GetLength();
         ctxt.escape_dot_at  = UINDEX_MAX;
 
         // OXT-Beyond: a line of a block of code, written as it is
@@ -1297,7 +1308,7 @@ static bool export_md_emit_paragraphs(void *p_context,
             {
                 ctxt.fence_len = t_fence;
                 for (uint32_t i = 0; i < ctxt.fence_len; i++)
-                    OXTStringAppendChar(ctxt.m_text, '`');
+                    ctxt.text.AppendChar('`');
                 export_md_append(ctxt, "\n");
             }
             ctxt.ordered_index = 0;
@@ -1338,7 +1349,7 @@ static bool export_md_emit_paragraphs(void *p_context,
                 else
                     idx = ctxt.ordered_index + 1;
                 ctxt.ordered_index = idx;
-                /* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "%u. ", idx);
+                ctxt.text.AppendFormat("%u. ", idx);
             }
             else // disc, circle, square → unordered
             {
@@ -1371,7 +1382,7 @@ static bool export_md_emit_paragraphs(void *p_context,
             ctxt.paras[ctxt.para_index - 1].block == kMDBlockLast)
         {
             for (uint32_t i = 0; i < ctxt.fence_len; i++)
-                OXTStringAppendChar(ctxt.m_text, '`');
+                ctxt.text.AppendChar('`');
             export_md_append(ctxt, "\n");
             ctxt.in_code_block = false;
         }
@@ -1410,8 +1421,8 @@ static bool export_md_emit_paragraphs(void *p_context,
             if (level > 0)
             {
                 for (uint32_t i = 0; i < level; i++)
-                    OXTStringAppendChar(ctxt.m_text, '#');
-                OXTStringAppendChar(ctxt.m_text, ' ');
+                    ctxt.text.AppendChar('#');
+                ctxt.text.AppendChar(' ');
                 // Headings don't get bold markers — the # prefix conveys it.
                 want_bold = false;
             }
@@ -1425,7 +1436,7 @@ static bool export_md_emit_paragraphs(void *p_context,
             export_md_append(ctxt, "[");
             export_md_emit_text(ctxt, p_data.m_text, p_data.m_range, false);
             export_md_append(ctxt, "](");
-            /* UNCHECKED */ OXTStringAppend(ctxt.m_text, cs.link_text);
+            ctxt.text.Append(cs.link_text);
             export_md_append(ctxt, ")");
             return true;
         }
@@ -1451,7 +1462,7 @@ static bool export_md_emit_paragraphs(void *p_context,
         export_md_emit_text(ctxt, p_data.m_text, p_data.m_range, false);
     }
 
-    return true;
+    return ctxt.text.IsWhole();
 }
 
 bool OXTField::exportasmarkdowntext(uint32_t p_part_id,
@@ -1466,34 +1477,25 @@ bool OXTField::exportasmarkdowntext(OXTParagraph *p_paragraphs,
                                     OXTStringRef& r_text)
 {
     export_md_t ctxt;
-    memset(&ctxt, 0, sizeof(export_md_t));
-    /* UNCHECKED */ OXTStringCreateMutable(0, ctxt.m_text);
-    ctxt.is_first_para = true;
 
     uint32_t t_flags = kOXTFieldExportParagraphs | kOXTFieldExportRuns |
                        kOXTFieldExportParagraphStyles | kOXTFieldExportCharacterStyles |
                        kOXTFieldExportNumbering;
 
     // OXT-Beyond: the first pass, which finds the blocks of code (the
-    //   same paragraphs and runs as the second, over the same range); if
-    //   it could not finish, no paragraph is written as a block
-    export_md_scan_t t_scan;
-    memset(&t_scan, 0, sizeof(export_md_scan_t));
-    if (doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns |
-                 kOXTFieldExportParagraphStyles | kOXTFieldExportCharacterStyles,
-                 p_paragraphs, p_start, p_finish,
-                 export_md_scan_paragraphs, &t_scan))
-    {
-        export_md_find_blocks(t_scan);
-        ctxt.paras = t_scan.paras;
-        ctxt.para_count = t_scan.count;
-    }
+    //   same paragraphs and runs as the second, over the same range)
+    OXTAutoArray<export_md_para_t> t_paras;
+    if (!doexport(kOXTFieldExportParagraphs | kOXTFieldExportRuns |
+                  kOXTFieldExportParagraphStyles | kOXTFieldExportCharacterStyles,
+                  p_paragraphs, p_start, p_finish,
+                  export_md_scan_paragraphs, &t_paras))
+        return false;
 
-    doexport(t_flags, p_paragraphs, p_start, p_finish,
-             export_md_emit_paragraphs, &ctxt);
+    export_md_find_blocks(t_paras);
+    ctxt.paras = t_paras.Ptr();
+    ctxt.para_count = t_paras.Size();
 
-    OXTMemoryDeleteArray(t_scan.paras);
-
-    // OXT-Beyond: an immutable copy, as the other exporters give
-    return OXTStringCopyAndRelease(ctxt.m_text, r_text);
+    return doexport(t_flags, p_paragraphs, p_start, p_finish,
+                    export_md_emit_paragraphs, &ctxt) &&
+            ctxt.text.Finish(r_text);
 }

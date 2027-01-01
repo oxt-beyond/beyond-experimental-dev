@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "context.h"
 #include "exec-interface.h"
+#include "nomemory.h"
 
 
 const char *CHARSET_HTML[] =
@@ -74,7 +75,7 @@ uint2 OXTParagraph::cursorwidth = 1;
 OXTParagraph::OXTParagraph()
 {
 	parent = NULL;
-	/* UNCHECKED */ OXTStringCreateMutable(0, &m_text);
+	OXTMust(OXTStringCreateMutable(0, &m_text));
 	blocks = NULL;
     segments = NULL;
 	lines = NULL;
@@ -100,10 +101,23 @@ OXTParagraph::OXTParagraph()
 OXTParagraph::OXTParagraph(const OXTParagraph &pref) : OXTDLlist(pref)
 {
 	parent = pref.parent;
-	/* UNCHECKED */ OXTStringMutableCopy(*pref.m_text, &m_text);
+	
+	// (A paragraph whose text there is no memory for is one without text, and so
+	// without blocks: see Copy)
+	bool t_has_text = OXTStringMutableCopy(*pref.m_text, &m_text);
+	if (!t_has_text)
+	{
+		OXTNoMemoryTellScript();
+		OXTMust(OXTStringCreateMutable(0, &m_text));
+	}
 	
 	blocks = NULL;
-	if (pref.blocks != NULL)
+	if (pref.blocks != NULL && !t_has_text)
+	{
+		blocks = new (nothrow) OXTBlock;
+		blocks->setparent(this);
+	}
+	else if (pref.blocks != NULL)
 	{
 		OXTBlock *bptr = pref.blocks;
 		do
@@ -112,6 +126,13 @@ OXTParagraph::OXTParagraph(const OXTParagraph &pref) : OXTDLlist(pref)
 			tbptr->appendto(blocks);
 			tbptr->setparent(this);
 			bptr = bptr->next();
+
+			// (If there is no memory for more of them, this one has the rest of the text)
+			if (bptr != pref.blocks && !OXTOrTellScript(OXTMemoryHasRoom()))
+			{
+				tbptr->SetRange(tbptr->GetOffset(), (findex_t)OXTStringGetLength(*m_text) - tbptr->GetOffset());
+				break;
+			}
 		}
 		while (bptr != pref.blocks);
 	}
@@ -139,6 +160,17 @@ OXTParagraph::OXTParagraph(const OXTParagraph &pref) : OXTDLlist(pref)
     base_direction = pref.base_direction;
 }
 
+OXTParagraph *OXTParagraph::Copy(const OXTParagraph& p_paragraph)
+{
+	uint32_t t_left_out = OXTNoMemoryGetCount();
+	OXTParagraph *t_copy = new (nothrow) OXTParagraph(p_paragraph);
+	if (OXTNoMemoryGetCount() == t_left_out)
+		return t_copy;
+	
+	delete t_copy;
+	return nil;
+}
+
 OXTParagraph::~OXTParagraph()
 {
 	while (opened)
@@ -160,6 +192,11 @@ OXTBlock* OXTParagraph::AppendText(OXTStringRef p_string)
     if (blocks == nil)
         inittext();
     
+	// The text comes first: what it is in is made once it is there.
+	findex_t t_cur_len = gettextlength();
+	if (!OXTStringAppend(*m_text, p_string))
+		return nil;
+
 	// Is the last block empty or does a new one need to be created?
 	OXTBlock *t_block = blocks->prev();
 	if (t_block->GetLength() > 0)
@@ -173,13 +210,8 @@ OXTBlock* OXTParagraph::AppendText(OXTStringRef p_string)
 	
 	// Does the requested text fit or is truncation required?
 	uindex_t t_new_length = OXTStringGetLength(p_string);
-	if (gettextlength() + t_new_length >= PARAGRAPH_MAX_LEN - 1)
-		t_new_length = PARAGRAPH_MAX_LEN - gettextlength() - 1;
-	
-	// Append the text as requested
-	// TODO: trunctation
-	findex_t t_cur_len = gettextlength();
-	/* UNCHECKED */ OXTStringAppend(*m_text, p_string);
+	if (t_cur_len + t_new_length >= PARAGRAPH_MAX_LEN - 1)
+		t_new_length = PARAGRAPH_MAX_LEN - t_cur_len - 1;
 	
 	// Set the indices for the block containing this text
 	t_block->SetRange(t_cur_len, t_new_length);
@@ -203,10 +235,11 @@ findex_t OXTParagraph::PrevChar(findex_t p_in)
 findex_t OXTParagraph::NextWord(findex_t p_in)
 {
     OXTBreakIteratorRef t_iter;
-    /* UNCHECKED */ OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, kOXTBreakIteratorTypeWord, t_iter);
-    /* UNCHECKED */ OXTLocaleBreakIteratorSetText(t_iter, *m_text);
-    uindex_t t_index;
-    t_index = OXTLocaleBreakIteratorAfter(t_iter, p_in);
+    if (!OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, kOXTBreakIteratorTypeWord, t_iter))
+        return OXTStringGetLength(*m_text);
+    uindex_t t_index = kOXTLocaleBreakIteratorDone;
+    if (OXTLocaleBreakIteratorSetText(t_iter, *m_text))
+        t_index = OXTLocaleBreakIteratorAfter(t_iter, p_in);
     OXTLocaleBreakIteratorRelease(t_iter);
     return (t_index == kOXTLocaleBreakIteratorDone) ? OXTStringGetLength(*m_text) : t_index;
 }
@@ -214,10 +247,11 @@ findex_t OXTParagraph::NextWord(findex_t p_in)
 findex_t OXTParagraph::PrevWord(findex_t p_in)
 {
     OXTBreakIteratorRef t_iter;
-    /* UNCHECKED */ OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, kOXTBreakIteratorTypeWord, t_iter);
-    /* UNCHECKED */ OXTLocaleBreakIteratorSetText(t_iter, *m_text);
-    uindex_t t_index;
-    t_index = OXTLocaleBreakIteratorBefore(t_iter, p_in);
+    if (!OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, kOXTBreakIteratorTypeWord, t_iter))
+        return 0;
+    uindex_t t_index = kOXTLocaleBreakIteratorDone;
+    if (OXTLocaleBreakIteratorSetText(t_iter, *m_text))
+        t_index = OXTLocaleBreakIteratorBefore(t_iter, p_in);
     OXTLocaleBreakIteratorRelease(t_iter);
     return (t_index == kOXTLocaleBreakIteratorDone) ? 0 : t_index;
 }
@@ -238,6 +272,19 @@ bool OXTParagraph::TextIsSentenceBreak(codepoint_t p_codepoint)
 	//   the keys that go to the ends of a sentence went to those of the paragraph (inherited from LiveCode).
 	int32_t t_break = OXTUnicodeGetIntegerProperty(p_codepoint, kOXTUnicodePropertySentenceBreak);
 	return t_break == kOXTUnicodeSentenceBreakFullStop || t_break == kOXTUnicodeSentenceBreakTerminal;
+}
+
+// Whether a sentence ends with the char at this index: a full stop in a number or a name (3.14, example.com) ends none
+bool OXTParagraph::IsSentenceEnd(findex_t p_index)
+{
+	if (!TextIsSentenceBreak(GetCodepointAtIndex(p_index)))
+		return false;
+
+	findex_t t_next = IncrementIndex(p_index);
+	if (t_next >= gettextlength())
+		return true;
+	codepoint_t t_char = GetCodepointAtIndex(t_next);
+	return !OXTUnicodeIsAlphabetic(t_char) && !OXTUnicodeIsDigit(t_char);
 }
 
 bool OXTParagraph::TextIsParagraphBreak(codepoint_t p_codepoint)
@@ -289,7 +336,9 @@ void OXTParagraph::SetBlockDirectionLevel(findex_t si, findex_t ei, uint8_t leve
         }
         else
         {
-            bptr->close();
+            // (Its image is only closed to take its size again. What is done to the
+            // picture goes on)
+            bptr->close(getopened() != 0);
         }
         
         if (t_block_index + t_block_length > ei)
@@ -309,8 +358,11 @@ void OXTParagraph::SetBlockDirectionLevel(findex_t si, findex_t ei, uint8_t leve
         bptr = bptr->next();
     }
 	// PM-2016-01-19: [[ Bug 16741]] If bptr == bptr->next() then LC never exits this endless loop and hangs
+	//
+	// OXT-Beyond: The same with more than one block, which went round for ever
+	//   when they do not reach ei.
     while (t_block_index + t_block_length < gettextlength()
-           && t_block_index + t_block_length < ei && bptr != bptr->next());
+           && t_block_index + t_block_length < ei && bptr != blocks);
 }
 
 void OXTParagraph::resolvetextdirections()
@@ -327,13 +379,18 @@ void OXTParagraph::resolvetextdirections()
     OXTAutoArray<uint8_t> t_levels;
    
     // SN-2014-04-03 [[ Bug 12078 ]] Text direction resolving relocated in foundation-bidi.h
-    /* UNCHECKED */ OXTBidiResolveTextDirection(*m_text, t_base_level, t_levels . PtrRef(), t_levels . SizeRef());
+    // (Without the memory for it, what runs the other way stays as it was)
+    if (!OXTBidiResolveTextDirection(*m_text, t_base_level, t_levels . PtrRef(), t_levels . SizeRef()))
+    {
+        OXTNoMemoryTellScript();
+        return;
+    }
     
     // Using the calculated levels, do the appropriate block creation
     uindex_t i = 0;
     uindex_t t_length = t_levels . Size();
     
-    while (i < t_length)
+    while (i < t_length && OXTOrTellScript(OXTMemoryHasRoom()))
     {
         // Scan forward for the next change in direction level
         uint8_t t_cur_level;
@@ -696,8 +753,14 @@ void OXTParagraph::join(bool p_preserve_zero_length_styles_if_zero)
 		return;
 	}
 
-	focusedindex = OXTStringGetLength(*m_text);
-	/* UNCHECKED */ OXTStringAppend(*m_text, *pgptr->m_text);
+	// (Without the memory for it the next paragraph stays one of its own)
+	findex_t t_length = OXTStringGetLength(*m_text);
+	if (!OXTStringAppend(*m_text, *pgptr->m_text))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
+	focusedindex = t_length;
 
 	OXTBlock *bptr = blocks->prev();
 	bptr->append(pgptr->blocks);
@@ -719,12 +782,12 @@ void OXTParagraph::join(bool p_preserve_zero_length_styles_if_zero)
 	needs_layout = true;
 }
 
-void OXTParagraph::split() //split paragraphs on return
+bool OXTParagraph::split() //split paragraphs on return
 {
-    split(focusedindex);
+    return split(focusedindex);
 }
 
-void OXTParagraph::split(findex_t p_position)
+bool OXTParagraph::split(findex_t p_position)
 {
 	findex_t skip = 0;
 	
@@ -750,15 +813,39 @@ void OXTParagraph::split(findex_t p_position)
 	//   list index.
 	pgptr -> setlistindex(0);
 
-    pgptr->m_text.Reset();
 	if (!OXTStringIsEmpty(*m_text))
 	{
-        OXTRange t_range = OXTRangeMakeMinMax(p_position, OXTStringGetLength(*m_text));
-		/* UNCHECKED */ OXTStringMutableCopySubstring(*m_text, t_range, &pgptr->m_text);
-        /* UNCHECKED */ OXTStringSubstring(*m_text, OXTRangeMake(0, p_position));
+		// The shorter part is copied, and the longer one keeps the block that the text is in. (It was
+		// the second part always. When many lines were put before a long text, it was copied for each
+		// of them, and each kept a block with room for all of it.)
+		OXTRange t_first = OXTRangeMake(0, p_position);
+		OXTRange t_second = OXTRangeMakeMinMax(p_position, OXTStringGetLength(*m_text));
+		bool t_is_first_shorter = t_first . length < t_second . length;
+		pgptr->m_text.Reset();
+		if (OXTStringMutableCopySubstring(*m_text, t_is_first_shorter ? t_first : t_second, &pgptr->m_text) &&
+			OXTStringSubstring(*m_text, t_is_first_shorter ? t_second : t_first))
+		{
+			if (t_is_first_shorter)
+			{
+				OXTStringRef t_text = m_text.Take();
+				m_text.Give(pgptr->m_text.Take());
+				pgptr->m_text.Give(t_text);
+			}
+		}
+		else
+		{
+			// Without the memory for it the text stays here, and the next paragraph
+			// has none
+			OXTNoMemoryTellScript();
+			pgptr->m_text.Reset();
+			OXTMust(OXTStringCreateMutable(0, &pgptr->m_text));
+			pgptr->inittext();
+			if (opened)
+				pgptr->open(parent -> getfontref());
+			append(pgptr);
+			return false;
+		}
 	}
-	else
-		/* UNCHECKED */ OXTStringCreateMutable(0, &pgptr->m_text);
 
 	// Trim the block containing the split so that it ends at the split point
     OXTBlock *bptr = indextoblock(p_position, False);
@@ -821,6 +908,7 @@ void OXTParagraph::split(findex_t p_position)
 	
 	// MP-2013-09-02: [[ FasterField ]] Splitting a paragraph requires layout.
 	needs_layout = true;
+	return true;
 }
 
 void OXTParagraph::deletestring(findex_t si, findex_t ei, OXTFieldStylingMode p_styling_mode)
@@ -831,6 +919,15 @@ void OXTParagraph::deletestring(findex_t si, findex_t ei, OXTFieldStylingMode p_
 	// Don't try to remove text beyond the end of the paragraph
 	if (ei > gettextlength())
 		return;
+	
+	// Excise the deleted range from the paragraph text, and then from its blocks.
+	// (A text that is somebody else's too is copied for that: without the memory for it
+	// nothing is deleted.)
+	if (!OXTStringRemove(*m_text, OXTRangeMakeMinMax(si, ei)))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
 	
 	findex_t length = ei - si;
 	if (focusedindex >= ei)
@@ -946,9 +1043,6 @@ void OXTParagraph::deletestring(findex_t si, findex_t ei, OXTFieldStylingMode p_
 		sbptr = sbptr->next();
 	}
 	
-	// Excise the deleted range from the paragraph text
-	/* UNCHECKED */ OXTStringRemove(*m_text, OXTRangeMakeMinMax(si, ei));
-
 	// Eliminate any zero length blocks *after* one we might have ensured
 	// is present for styling purposes.
 	clearzeros(t_clear_zeros_from);
@@ -963,27 +1057,35 @@ OXTParagraph *OXTParagraph::copystring(findex_t si, findex_t ei)
 {
 	// The string is copied by duplicating this paragraph and then removing all
 	// text outside of the range [si, ei). This preserves all attributes, etc
-	OXTParagraph *pgptr = new (nothrow) OXTParagraph(*this);
+	OXTParagraph *pgptr = Copy(*this);
+	if (pgptr == nil)
+		return nil;
 	
+	bool t_is_copied = true;
 	if ((uindex_t)ei != OXTStringGetLength(*m_text))
 	{
 		// Discard any text after the desired end index,
 		pgptr->focusedindex = ei;
-		pgptr->split();
+		t_is_copied = pgptr->split();
 		OXTParagraph *tptr = pgptr->next()->remove(pgptr);
 		delete tptr;
 	}
 	
-	if (si != 0)
+	if (t_is_copied && si != 0)
 	{
 		// Discard any text before the desired start index
 		pgptr->focusedindex = si;
-		pgptr->split();
+		t_is_copied = pgptr->split();
 		pgptr = pgptr->next();
 		OXTParagraph *tptr = pgptr->prev()->remove(pgptr);
 		delete tptr;
 	}
 	
+	if (!t_is_copied)
+	{
+		delete pgptr;
+		return nil;
+	}
 	return pgptr;
 }
 
@@ -1035,7 +1137,11 @@ void OXTParagraph::finsertnobreak(OXTStringRef p_string, OXTRange t_range)
 		
 		// Insert the new text into the appropriate spot of the paragraph text
 		// TODO: truncation if the paragraph would be too long
-		/* UNCHECKED */ OXTStringInsertSubstring(*m_text, focusedindex, p_string, t_range);
+		if (!OXTStringInsertSubstring(*m_text, focusedindex, p_string, t_range))
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
 
 		// The block containing the insert and subsequent blocks need to have
 		// their indices updated to account for the new text.
@@ -1068,7 +1174,8 @@ Boolean OXTParagraph::finsertnew(OXTStringRef p_string)
 	uindex_t t_length;
 	t_length = OXTStringGetLength(p_string);
 	findex_t t_index = 0;
-	while((uindex_t)t_index < t_length)
+	// (Whoever has much to insert has asked for the memory before, and this is never why it ends)
+	while((uindex_t)t_index < t_length && OXTOrTellScript(OXTMemoryHasRoom()))
 	{
 		findex_t t_nextpara;
 		if (TextFindNextParagraph(p_string, t_index, t_nextpara))
@@ -1103,18 +1210,19 @@ Boolean OXTParagraph::finsertnew(OXTStringRef p_string)
 	//   are drawn (flow and noflow make them anew), so they need no marking.
 	if (lines != nil && (state & PS_LINES_NOT_SYNCHED) == 0)
 	{
-		// Make sure we mark the lines of the initial paragraph as zero width so they
-		// redraw on reflow.
+		// Make sure we mark the lines of the initial paragraph so they redraw on reflow.
+		// OXT-Beyond: (their width was set to 0 for that, and nobody knew any more
+		//   whether this had been the widest paragraph)
 		OXTLine *t_line;
 		t_line = lines;
 		do
 		{
 			// If the range of the line touches [focusedindex, focusedindex+length)
-			// then set the line's width to 0 to force it to be redrawn
+			// then force it to be redrawn
 			findex_t i, l;
 			t_line -> GetRange(i, l);
 			if ((uindex_t)i < focusedindex + t_length && i + l >= focusedindex)
-				t_line -> setwidth(0);
+				t_line -> setnewtext();
 			
 			t_line = t_line -> next();
 		}
@@ -1164,12 +1272,18 @@ int2 OXTParagraph::fdelete(Field_translations type, OXTParagraph *&undopgptr)
         OXTAutoStringRef t_composed, t_decomposed;
         OXTRange t_range;
         t_range = OXTRangeMakeMinMax(t_charstart, t_charend);
-        /* UNCHECKED */ OXTStringCopySubstring(*m_text, t_range, &t_composed);
-        /* UNCHECKED */ OXTStringNormalizedCopyNFD(*t_composed, &t_decomposed);
+        OXTMust(OXTStringCopySubstring(*m_text, t_range, &t_composed));
+        OXTMust(OXTStringNormalizedCopyNFD(*t_composed, &t_decomposed));
         
         // Replace the character with its decomposed form. This requires adjusting
         // all the blocks to alter their indices.
-        /* UNCHECKED */ OXTStringReplace(*m_text, t_range, *t_decomposed);
+        if (!OXTStringReplace(*m_text, t_range, *t_decomposed))
+        {
+            // (As if it were done, with nothing to undo)
+            OXTNoMemoryTellScript();
+            undopgptr = nil;
+            return 0;
+        }
         
         findex_t t_delta = OXTStringGetLength(*t_decomposed) - OXTStringGetLength(*t_composed);
         OXTBlock *t_bptr = indextoblock(t_charstart, False);
@@ -1197,13 +1311,7 @@ int2 OXTParagraph::fdelete(Field_translations type, OXTParagraph *&undopgptr)
 	case FT_DELBWORD:
 		if (focusedindex == 0)
 			return -1;
-		si = DecrementIndex(focusedindex);
-		
-        // TODO: find out if ICU break iterator makes this redundant
-        while (si && TextIsWordBreak(GetCodepointAtIndex(si)))
-			si = DecrementIndex(si);
-
-        si = PrevWord(si);
+		si = StartOfPrevWord(focusedindex);
 		break;
 	case FT_DELFCHAR:
 		if (focusedindex == gettextlength())
@@ -1213,13 +1321,7 @@ int2 OXTParagraph::fdelete(Field_translations type, OXTParagraph *&undopgptr)
 	case FT_DELFWORD:
 		if (focusedindex == gettextlength())
 			return 1;
-		ei = IncrementIndex(focusedindex);
-            
-        // TODO: find out if ICU break iterator makes this redundant
-		while (ei < gettextlength() && TextIsWordBreak(GetCodepointAtIndex(ei)))
-			ei = IncrementIndex(ei);
-
-        ei = NextWord(ei);
+		ei = EndOfNextWord(focusedindex);
 		break;
 	case FT_DELBOL:
 		{
@@ -1255,8 +1357,30 @@ int2 OXTParagraph::fdelete(Field_translations type, OXTParagraph *&undopgptr)
 	return 0;
 }
 
+// Whether the char at this index belongs to a word, with letters or digits in it
+bool OXTParagraph::IsInWord(findex_t p_index)
+{
+    if (p_index >= gettextlength())
+        return false;
+
+    findex_t t_end = NextWord(p_index);
+    for (findex_t i = PrevWord(NextChar(p_index)); i < t_end; i = IncrementIndex(i))
+    {
+        codepoint_t t_char = GetCodepointAtIndex(i);
+        if (OXTUnicodeIsAlphabetic(t_char) || OXTUnicodeIsDigit(t_char))
+            return true;
+    }
+    return false;
+}
+
+// OXT-Beyond: the word that the index is in, or at, is the next one and the previous one as well. From before its
+// last letter the keys went to the end of the word after it, and deleted that too, and from behind its first letter
+// to the end of the word before it. So a word of one letter was none to them (inherited from LiveCode).
 findex_t OXTParagraph::EndOfNextWord(findex_t p_in)
 {
+    if (IsInWord(p_in))
+        return NextWord(p_in);
+
     findex_t t_length = gettextlength();
     findex_t t_index = NextChar(p_in);
 
@@ -1275,7 +1399,7 @@ findex_t OXTParagraph::StartOfPrevWord(findex_t p_in)
     while (t_index != 0 && TextIsWordBreak(GetCodepointAtIndex(t_index)))
         t_index = PrevChar(t_index);
 
-    return PrevWord(t_index);
+    return PrevWord(IsInWord(t_index) ? NextChar(t_index) : t_index);
 }
 
 // Whether the text is seen from left to right in its own order, all of it
@@ -1351,11 +1475,13 @@ bool OXTParagraph::MoveOver(bool p_to_right, bool p_by_words, OXTBlock*& x_block
 bool OXTParagraph::MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there, OXTBlock *p_block, findex_t p_index)
 {
     uindex_t t_places = 0;
+    bool t_same_place = false;
     for (;;)
     {
         if (!p_block->IsSeenInNextSegment(p_index))
         {
-            t_places++;
+            if (!t_same_place)
+                t_places++;
             focusedindex = p_index;
             moving_forward = p_index == p_block->GetEdge(true);
             if (p_is_there)
@@ -1371,11 +1497,18 @@ bool OXTParagraph::MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there,
             // (From one cell or line to the next is a move by itself, as it is over the tab between them)
             if (!p_by_words && t_beside->GetSegment() != p_block->GetSegment())
                 p_is_there = true;
+            // (Where only the style changes, the two blocks have one place there)
+            findex_t t_index = t_beside->GetEdge(p_to_right == t_beside->is_rtl());
+            t_same_place = t_index == p_index && t_beside->is_rtl() == p_block->is_rtl()
+                    && t_beside->GetSegment() == p_block->GetSegment();
             p_block = t_beside;
-            p_index = p_block->GetEdge(p_to_right == p_block->is_rtl());
+            p_index = t_index;
         }
         else
+        {
             p_is_there = MoveOver(p_to_right, p_by_words, p_block, p_index) || p_is_there;
+            t_same_place = false;
+        }
     }
     return t_places > 1;
 }
@@ -1418,6 +1551,48 @@ void OXTParagraph::EnterAsSeen(bool p_to_right, bool p_from_above)
 
     OXTBlock *t_block = (p_from_above ? segments : segments->prev())->GetBlockAtEdge(!p_to_right);
     MoveAsSeen(p_to_right, false, true, t_block, t_block->GetEdge(p_to_right == t_block->is_rtl()));
+}
+
+// Whether a key to the right or to the left goes from a selection, which starts here, to the end of it in the text
+// and not to its start: it goes to the one that is seen on its side. Where the text turns, an end is seen at two
+// places. It comes to the one at the edge of what is selected.
+bool OXTParagraph::GoesToEndOfSelection(bool p_to_right, bool p_ends_here)
+{
+    // (From one line to another, what counts is the way that they are read)
+    bool t_to_end = p_to_right == IsReadToRight();
+    if (!p_ends_here || IsSeenInOrder())
+        return t_to_end;
+
+    if (lines == NULL)
+        noflow();
+
+    findex_t t_start, t_end;
+    getselectionindex(t_start, t_end);
+    OXTLine *t_line = indextoline(t_start);
+    coord_t t_left, t_right;
+    bool t_right_to_left;
+    if (indextoline(t_end) != t_line || !t_line->GetExtents(t_start, t_end, t_left, t_right, t_right_to_left))
+        return t_to_end;
+
+    // (Two places that are less than this apart are one)
+    const coord_t kNear = 0.5f;
+    bool t_found = false, t_found_end = t_to_end;
+    coord_t t_farthest = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        bool t_is_end = (i < 2) == t_to_end;
+        bool t_forward = (i % 2 == 0) == t_is_end;
+        coord_t t_x = t_line->GetCursorXPrimary(t_is_end ? t_end : t_start, t_forward);
+        if (t_x < t_left - kNear || t_x > t_right + kNear)
+            continue;
+        if (t_found && (p_to_right ? t_x < t_farthest + kNear : t_x > t_farthest - kNear))
+            continue;
+        t_found = true;
+        t_farthest = t_x;
+        t_found_end = t_is_end;
+        moving_forward = t_forward;
+    }
+    return t_found_end;
 }
 
 uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
@@ -1496,7 +1671,7 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
             focusedindex = DecrementIndex(focusedindex);
 
         // Skip all the sequence of sentence delimiters
-        while (focusedindex && TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
+        while (focusedindex && IsSentenceEnd(focusedindex))
             focusedindex = DecrementIndex(focusedindex);
 
         for(;;)
@@ -1507,7 +1682,7 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
             findex_t t_previous_focusedindex;
             t_previous_focusedindex = focusedindex;
             focusedindex = DecrementIndex(focusedindex);
-            if (TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
+            if (IsSentenceEnd(focusedindex))
             {
                 focusedindex = t_previous_focusedindex;
                 break;
@@ -1523,10 +1698,10 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
 		break;
 	case FT_EOS:
         // (At the end of a sentence already, it goes to that of the next)
-        while ((uindex_t)focusedindex < t_length && TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
+        while ((uindex_t)focusedindex < t_length && IsSentenceEnd(focusedindex))
             focusedindex = IncrementIndex(focusedindex);
 
-        while ((uindex_t)focusedindex < t_length && !TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
+        while ((uindex_t)focusedindex < t_length && !IsSentenceEnd(focusedindex))
             focusedindex = IncrementIndex(focusedindex);
 
 		if (focusedindex == oldfocused)
@@ -1557,8 +1732,8 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
 // Whether two indexes are seen at one point, as those before and behind a char that has no width
 bool OXTParagraph::IsSeenAt(findex_t p_index, findex_t p_other, uint2 fixedheight)
 {
-	OXTRectangle t_rect = getcursorrect(p_index, fixedheight, false);
-	OXTRectangle t_other = getcursorrect(p_other, fixedheight, false);
+	OXTParagraphCursorRect t_rect = getcursorrect(p_index, fixedheight, false);
+	OXTParagraphCursorRect t_other = getcursorrect(p_other, fixedheight, false);
 	return t_rect.x == t_other.x && t_rect.y == t_other.y;
 }
 
@@ -1629,7 +1804,7 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 	}
 	else
 	{
-		int2 height = getheight(fixedheight);
+		int4 height = getheight(fixedheight);
 		if (y >= height)
 		{
 			if (extend)
@@ -1691,15 +1866,13 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 
 	// MW-2012-01-08: [[ ParaStyles ]] Adjust the start of processing to
 	//   after any spacing.
-	uint2 ty;
+	int4 ty;
 	ty = computetopmargin();
 
+	ensurelines();
 	OXTLine *lptr = lines;
-	uint16_t theight;
-	if (fixedheight == 0)
-		theight = OXTRealToInteger<uint16_t>(ceilf(lptr->GetHeight()));
-	else
-		theight = fixedheight;
+	int32_t theight;
+	theight = lptr->GetHeightInParagraph(fixedheight);
 	
 	// MW-2012-02-27: [[ Bug ]] We count the pixel 'ty + theight' to be part of
 	//   the next line, so loop until >= rather than >.
@@ -1707,13 +1880,8 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 	{
 		ty += theight;
 		lptr = lptr->next();
-		if (fixedheight == 0)
-            theight = OXTRealToInteger<uint16_t>(ceilf(lptr->GetHeight()));
+		theight = lptr->GetHeightInParagraph(fixedheight);
 	};
-
-	// MW-2012-01-08: [[ ParaStyles ]] Adjust the end of processing to
-	//   after any spacing.
-	ty += computebottommargin();
 
 	// MW-2012-01-08: [[ ParaStyles ]] Adjust the x start taking into account
 	//   indents, list indents and alignment. (Field to Paragraph so -ve)
@@ -1901,17 +2069,21 @@ bool OXTParagraph::copytextasstringref(OXTStringRef& r_string)
 	return OXTStringCopy(*m_text, r_string);
 }
 
-void OXTParagraph::settext(OXTStringRef p_string)
+bool OXTParagraph::settext(OXTStringRef p_string)
 {
+	OXTAutoStringRef t_text;
+	if (!OXTStringMutableCopy(p_string, &t_text))
+		return false;
+	
 	deletelines();
 	deleteblocks();
 	
-	m_text.Reset();
-	/* UNCHECKED */ OXTStringMutableCopy(p_string, &m_text);
+	m_text.Give(t_text.Take());
 	
 	blocks = new (nothrow) OXTBlock;
 	blocks->setparent(this);
 	blocks->SetRange(0, OXTStringGetLength(*m_text));
+	return true;
 }
 
 Boolean OXTParagraph::isselection()
@@ -2057,7 +2229,7 @@ void OXTParagraph::sethilite(Boolean newstate)
 	else
 		state &= ~PS_HILITED;
 	startindex = endindex = PARAGRAPH_MAX_LEN;
-	if (state != oldstate)
+	if (state != oldstate && lines != NULL)
 		lines->makedirty();
 }
 
@@ -2129,7 +2301,7 @@ void OXTParagraph::getflaggedranges(uint32_t p_part_id, findex_t si, findex_t ei
 				parent -> unresolvechars(p_part_id, t_start, t_end);
                 t_range . start = t_start + 1;
                 t_range . end = t_end;
-                t_ranges . Push(t_range);
+                OXTOrTellScript(t_ranges . Push(t_range));
                 
 				t_flagged_start = t_flagged_end = -1;
 			}

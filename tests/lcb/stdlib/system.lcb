@@ -15,6 +15,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module com.livecode.system.tests
 
 use com.livecode.system
@@ -24,6 +28,23 @@ constant kValidArchs is ["x86", "x86_64", "arm", "arm64", "js"]
 public handler TestArchitecture()
 	test "architecture is valid" when \
 		the architecture is in kValidArchs
+end handler
+
+-- (The program that runs this one: the name is what it was started with)
+public handler TestCommand()
+	test "command name" when the command name is not ""
+	test "command arguments" when the command arguments is a list
+end handler
+
+public handler TestSystemError()
+	reset system error
+	test "no error code" when the system error code is 0
+	-- Windows has none when there is no error, the others say "Success" or the like
+	if the operating system is "windows" then
+		test "no message for it" when the system error message is ""
+	else
+		test "a message for it" when the system error message is not ""
+	end if
 end handler
 
 end module

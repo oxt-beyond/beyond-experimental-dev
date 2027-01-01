@@ -1341,10 +1341,11 @@ extern "C" void com_livecode_objc_Finalize(void)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// (Nil if there is no memory for it, and the error says so)
 NSString *OXTStringConvertToAutoreleasedNSString(OXTStringRef p_string_ref)
 {
-	CFStringRef t_string;
-	/* UNCHECKED */ OXTStringConvertToCFStringRef(p_string_ref, t_string);
+	CFStringRef t_string = nil;
+	(void)OXTStringConvertToCFStringRef(p_string_ref, t_string);
 	return [((NSString *)t_string) autorelease];
 }
 

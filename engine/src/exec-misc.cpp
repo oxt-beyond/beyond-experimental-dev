@@ -370,15 +370,15 @@ void OXTMiscExecExportImageToAlbum(OXTExecContext& ctxt, OXTStringRef p_data_or_
 		t_image -> ensurecompressed();
 		if (t_image -> getcompression() == F_PNG)
         {
-            /* UNCHECKED */ OXTStringCreateWithCString(".png\n", &t_file_extension);
+            OXTMust(OXTStringCreateWithCString(".png\n", &t_file_extension));
         }
         else if (t_image -> getcompression() == F_JPEG)
         {
-            /* UNCHECKED */ OXTStringCreateWithCString(".jpg\n", &t_file_extension);
+            OXTMust(OXTStringCreateWithCString(".jpg\n", &t_file_extension));
         }
         else if (t_image -> getcompression() == F_GIF)
 		{
-            /* UNCHECKED */ OXTStringCreateWithCString(".gif\n", &t_file_extension);
+            OXTMust(OXTStringCreateWithCString(".gif\n", &t_file_extension));
         }
         else
         {

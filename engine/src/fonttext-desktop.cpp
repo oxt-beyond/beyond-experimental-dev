@@ -49,15 +49,32 @@ bool OXTFontTextCopyPiece(OXTStringRef p_text, OXTRange p_range, bool p_rtl, boo
     // ATSUI and Pango think they know better than us and won't let us suppress
     // the BiDi algorithm they uses for text layout. So instead, we need to add
     // an LRO or RLO character in front of every single bit of text :-(
-    OXTAutoStringRef t_piece;
-    if (!OXTStringCreateMutable(0, &t_piece) ||
-        !OXTStringAppendChar(*t_piece, p_rtl ? 0x202E : 0x202D) ||
-        !OXTStringAppendSubstring(*t_piece, p_text, p_range) ||
-        !OXTStringAppendChar(*t_piece, 0x202C))
-        return false;
+    //
+    // OXT-Beyond: This is done for each word that is measured or drawn. So the piece is put together
+    //  in one go, and here unless it is a long one: a string that got the three parts one after the
+    //  other took longer to make than most words to measure.
+    uindex_t t_length;
+    t_length = OXTStringGetLength(p_text);
+    t_length = p_range . offset < t_length ? OXTMin(p_range . length, t_length - p_range . offset) : 0;
 
-    r_piece = t_piece . Take();
-    return true;
+    unichar_t t_short[64];
+    OXTAutoArray<unichar_t> t_long;
+    unichar_t *t_chars;
+    t_chars = t_short;
+    if (t_length > sizeof(t_short) / sizeof(t_short[0]) - 2)
+    {
+        // (The longest text that there can be has no room for the two)
+        if (t_length > UINDEX_MAX - 2)
+            return OXTErrorThrowOutOfMemory();
+        if (!t_long . New(t_length + 2))
+            return false;
+        t_chars = t_long . Ptr();
+    }
+
+    t_chars[0] = p_rtl ? 0x202E : 0x202D;
+    t_length = OXTStringGetChars(p_text, OXTRangeMake(p_range . offset, t_length), t_chars + 1);
+    t_chars[t_length + 1] = 0x202C;
+    return OXTStringCreateUnicodeWithChars(t_chars, t_length + 2, r_piece);
 }
 
 bool OXTFontTextGoesItsOwnWay(void)

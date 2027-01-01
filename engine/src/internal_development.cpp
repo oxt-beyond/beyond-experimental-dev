@@ -89,6 +89,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "dump_stack.h"
 #endif
 #include "respring.h"
+#include "nomemory.h"
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -603,8 +604,8 @@ void OXTInternalObjectListenerGetListeners(OXTExecContext& ctxt, OXTStringRef*& 
             {
                 if (t_target -> target == t_current_object)
                 {
-                    ctxt . ConvertToString(*t_long_id, t_string);
-                    t_listeners . Push(t_string);
+                    OXTMust(ctxt . ConvertToString(*t_long_id, t_string));
+                    OXTOrTellScript(t_listeners . Push(t_string));
                 }
             }
         }

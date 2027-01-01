@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "inputstate.h"
 #include "engine-settings.h"
 #include "alarm.h"
+#include "region.h"
 
 #include "lnxdc.h"
 
@@ -49,6 +50,12 @@ void gtk_main_do_event(GdkEvent*);
 void OXTScreenDC::EnqueueGdkEvents(bool p_block)
 {
     OXTLinuxTermHold t_hold;
+
+    // OXT-Beyond: an input method of X11 can start later than the engine, or again, which GTK
+    // hears of in here
+    std::unique_ptr<OXTLinuxUserCharacters> t_characters;
+    if (m_im_is_of_x11)
+        t_characters.reset(new OXTLinuxUserCharacters);
 
     while (true)
     {
@@ -115,6 +122,28 @@ bool OXTScreenDC::TakeFilteredEvent(bool (*p_filterfn)(GdkEvent*, void*), GdkEve
     return false;
 }
 
+static bool is_exposed(GdkEvent *p_event, void *p_window)
+{
+    return p_event->any.window == p_window && (p_event->type == GDK_EXPOSE || p_event->type == GDK_DAMAGE);
+}
+
+void OXTScreenDC::TakeExposed(GdkWindow *p_window, OXTRegionRef& x_region)
+{
+    GdkEvent *t_event;
+    while (GetFilteredEvent(is_exposed, t_event, p_window))
+    {
+        if (x_region == nil)
+            OXTMust(OXTRegionCreate(x_region));
+        
+        // (a large window has places that an OXTRectangle has no room for)
+        const GdkRectangle& t_area = t_event->expose.area;
+        OXTGRegionAddRect((OXTGRegionRef)x_region, OXTGIntegerRectangleMake(t_area.x, t_area.y, t_area.width, t_area.height));
+        
+        // (It has a hold on the window, which never went when nobody let go of it)
+        gdk_event_free(t_event);
+    }
+}
+
 // Whether the event is the key press that stops a script: Control-period or
 // Control-Break, as on Windows (w32dce.cpp) and as the dictionary's
 // allowInterrupts says. (OXT-Beyond: Control applied to Break only, so a period
@@ -130,11 +159,81 @@ static bool is_abort_key(const GdkEvent *p_event)
 
 void OXTScreenDC::EnqueueEvent(GdkEvent* p_event)
 {
-    if (is_abort_key(p_event))
+    bool t_given_back = IME_GivesBack(p_event);
+    if (!t_given_back && is_abort_key(p_event))
         m_has_abort_key = true;
 
+    // OXT-Beyond: one of X11 itself says what it makes of a key with keys, which only it can tell
+    // from others, and only until the next one comes: it has those at once
+    if (t_given_back && m_im_is_of_x11 && IME_FilterKey(p_event->key, true))
+    {
+        gdk_event_free(p_event);
+        return;
+    }
+
     OXTEventnode *t_node = new (nothrow) OXTEventnode(p_event);
-    t_node->appendto(pendingevents);
+    OXTMust(t_node != NULL);
+    t_node->had_by_input_method = t_given_back && m_im_is_of_x11;
+    if (t_given_back)
+        EnqueueAnswer(t_node);
+    else
+        t_node->appendto(pendingevents);
+}
+
+// OXT-Beyond: The last one of the answers of the input method. They are before all else that waits
+OXTEventnode *OXTScreenDC::GetLastAnswer(void)
+{
+    OXTEventnode *t_last = NULL;
+    for (OXTEventnode *t_node = pendingevents; t_node != NULL && t_node->is_answer; t_node = t_node->next())
+    {
+        t_last = t_node;
+        if (t_node->next() == pendingevents)
+            break;
+    }
+    return t_last;
+}
+
+void OXTScreenDC::EnqueueAnswer(OXTEventnode *p_node)
+{
+    OXTEventnode *t_last = GetLastAnswer();
+    p_node->is_answer = true;
+    if (t_last != NULL)
+        t_last->append(p_node);
+    else
+        p_node->insertto(pendingevents);
+}
+
+// OXT-Beyond: What an input method says, which is an answer to a key that has had its turn
+void OXTScreenDC::EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_t p_caret)
+{
+    // IBus gives a key that it does not want to GDK, where that can still be when a text comes
+    // that was typed after it: a Return was one syllable late
+    if (!m_im_is_of_x11)
+    {
+        GdkEvent *t_event;
+        while ((t_event = gdk_event_peek()) != NULL)
+        {
+            gdk_event_free(t_event);
+            t_event = gdk_event_get();
+            if (t_event == NULL)
+                break;
+            gtk_main_do_event(t_event);
+            EnqueueEvent(t_event);
+        }
+    }
+
+    // (of what it composes, two that follow on each other, the second one is enough)
+    OXTEventnode *t_node = GetLastAnswer();
+    if (t_node == NULL || t_node->said == nullptr || !t_node->said->composing || !p_composing)
+    {
+        // (With the key that it is, if it is one: no field may have the keyboard any more when it
+        // has its turn. A text of an input method of X11 itself is a press of no key)
+        bool t_is_key = m_im_key != nullptr && m_im_key->hardware_keycode != 0 && !p_composing;
+        t_node = new OXTEventnode(t_is_key ? gdk_event_copy((GdkEvent *)m_im_key) : gdk_event_new(GDK_NOTHING));
+        t_node->had_by_input_method = true;
+        EnqueueAnswer(t_node);
+    }
+    t_node->said.reset(new OXTLinuxInputText(p_text, p_composing, p_caret));
 }
 
 // Whether the running script is to be stopped, as one of the events that have come
@@ -267,10 +366,14 @@ Boolean OXTScreenDC::getmouseclick(uint2 button, Boolean& r_abort)
 // OXT-Beyond: "all" are the ones that the user made. What a window or another program
 // needs stays: that a window has another size or has to be drawn, and what another
 // program asks for that something was copied here for. (All of that went as well.)
-static bool is_flushed(const GdkEvent *p_event, uint2 p_which)
+static bool is_flushed(const OXTEventnode *p_node, uint2 p_which)
 {
-	switch (p_event->type)
+	const GdkEvent *t_event = p_node->event;
+	switch (t_event->type)
 	{
+		case GDK_NOTHING:
+			// (what an input method made of keys, but not what it composes, which goes on)
+			return p_node->said != nullptr && !p_node->said->composing && (p_which == FE_ALL || p_which == FE_KEYDOWN);
 		case GDK_BUTTON_PRESS:
 			return p_which == FE_ALL || p_which == FE_MOUSEDOWN;
 		case GDK_BUTTON_RELEASE:
@@ -303,7 +406,7 @@ void OXTScreenDC::flushevents(uint2 e)
 	{
 		OXTEventnode *t_next = t_node->next();
 		bool t_is_last = t_next == pendingevents;
-		if (is_flushed(t_node->event, e))
+		if (is_flushed(t_node, e))
 		{
 			t_node->remove(pendingevents);
 			delete t_node;

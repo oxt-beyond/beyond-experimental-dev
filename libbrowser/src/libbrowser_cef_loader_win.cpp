@@ -97,6 +97,7 @@ bool OXTCefBrowserFactoryCreate(OXTBrowserFactoryRef &r_factory)
 	t_host.remove_runloop_action = OXTBrowserRemoveRunloopAction;
 	t_host.runloop_wait = OXTBrowserRunloopWait;
 	t_host.runloop_break_wait = OXTBrowserRunloopBreakWait;
+	t_host.tell_no_memory = OXTBrowserTellNoMemory;
 
 	t_host.list_create = OXTBrowserCefListCreate;
 	t_host.list_retain = OXTBrowserListRetain;

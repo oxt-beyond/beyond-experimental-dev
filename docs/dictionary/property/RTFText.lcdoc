@@ -47,6 +47,10 @@ of the field (or chunk of a field), with any font, size, style, and
 color properties embedded in the text in the form of RTF control words.
 Unicode text is supported.
 
+The <metadata> of a line is written as `{\*\oxtlinemetadata ...}`, which
+other programs pass over. The <metadata> of characters and the <linkText>
+are fields of the document, as links are in word processors.
+
 Paragraphs with a non-empty listStyle are appropriately marked in
 <rtfText> using both the (legacy) pn family of paragraph numbering tags
 and also with the new listtable tags.
@@ -71,7 +75,7 @@ For technical information about the RTF format, see the article at
 
 References: charToNum (function), format (glossary), RTF (glossary),
 field (keyword), HTMLText (property), foregroundColor (property),
-dragData (property)
+dragData (property), linkText (property), metadata (property)
 
 Tags: text processing
 

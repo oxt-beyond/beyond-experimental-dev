@@ -77,7 +77,7 @@ lcs: core/chunks/byte-put-unicode: TestDeleteByteOfUnicodeText  # 9.6.3 puts int
 lcs: core/chunks/byte-put-unicode: TestPutBinaryDataIntoByteOfUnicodeText  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put-unicode: TestPutIntoByteAfterAnAccent  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put-unicode: TestPutIntoByteAfterAnEmoji  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
-lcs: core/chunks/byte-put-unicode: TestPutIntoByteEvaluatesTheIndexAsBefore  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/chunks/byte-put-unicode: TestPutIntoByteAsksForTheKeyOnce  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N, and asks for the key twice; fixed in OXT-Beyond's engine (December 2026 and January 2027)
 lcs: core/chunks/byte-put-unicode: TestPutIntoByteKeepsTheRest  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put: TestDeleteByteOfAWord  # 9.6.3 finds the last word in the variable's bytes as if they were a string, and counts bytes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put: TestPutIntoByteOfAnOrdinalWord  # 9.6.3 finds the last word in the variable's bytes as if they were a string, and counts bytes; fixed in OXT-Beyond's engine (December 2026)
@@ -95,6 +95,14 @@ lcs: core/chunks/container-errors: TestThrowInTheKey  # 9.6.3 stops when the key
 lcs: core/chunks/cut: TestCutVar
 lcs: core/chunks/far-away: TestLineThatIsFarAway  # 9.6.3 takes ten seconds for it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/name-as-a-name: TestTheNameOfAnObject  # 9.6.3 compares the text of the name; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/chunks/same-place: TestAFunctionThatTakesThePlaceAway  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestAPartChosenByChance  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestAStatementThatRunsAgainInItsOwnPlace  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestAnObjectChosenByChance  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestEachFunctionRunsOnce  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestFunctionsRunInTheirOrder  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestTheListIsReadOnceMore  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestTheResultIsThatOfTheStatement  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/constants/expressions: TestArrays  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
 lcs: core/constants/expressions: TestBadValue  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
 lcs: core/constants/expressions: TestDefaultLocalProperties  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
@@ -245,6 +253,11 @@ lcs: core/engine/oxt-words: TestOxtLibraryMapping  # 9.6.3 knows only the names 
 lcs: core/engine/oxt-words: TestOxtLicense  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
 lcs: core/engine/oxt-words: TestOxtScriptDescription  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
 lcs: core/engine/oxt-words: TestOxtWordsBesideTheOldOnes  # 9.6.3 knows only the names with rev: the ones with oxt are new in OXT-Beyond's engine
+lcs: core/engine/phone-commands: TestANotificationComesBackAsItWasMade  # 9.6.3 makes no notification on Android 13, and has a ? for each letter that is not native; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/phone-commands: TestATabInThePagesScript  # 9.6.3 gives a page's script with a return in the place of each tab; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/engine/phone-commands: TestATimeoutThatIsNoNumber  # 9.6.3 goes on with what it did not have when a command of the phone gets a text for a number, and ends; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/phone-commands: TestAVideoWithANameInEveryAlphabet  # 9.6.3 has a ? for each letter of a video's name that is not native; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/engine/phone-commands: TestAllowedOrientationsWithoutAParameter  # 9.6.3 ends when a command of the phone is called without the parameter it needs; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/properties-prop: TestEffectivePropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfCreatedEPS  # 9.6.3 quits on these properties (issue 518)
 lcs: core/engine/properties-prop: TestPropertiesOfTemplateEPS  # 9.6.3 quits on these properties (issue 518)
@@ -385,7 +398,11 @@ lcs: core/field/formattedBaseline: TestBaselinesStepAsTheLinesDo  # the formatte
 lcs: core/field/formattedRect: TestTextOfACardThatIsNotShown  # 9.6.3 stops when it is asked for the place of text in the window on a card that is not open; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/found-in-unopened-stack: TestFoundLineInAFieldThatIsNotOpen  # 9.6.3 crashes: the foundLine of a field whose stack was never opened; fixed in OXT-Beyond's engine (#771)
 lcs: core/field/found-in-unopened-stack: TestFoundLineOfTheFirstAndLastLines  # 9.6.3 crashes: the foundLine of a field whose stack was never opened; fixed in OXT-Beyond's engine (#771)
+lcs: core/field/html-list-types: TestHtmlAttributesWithoutAValue  # 9.6.3 stops at an attribute without a value in a list or meta tag; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/html-list-types: TestHtmlLinesWithoutABullet  # 9.6.3 writes a list line without a bullet into no item, and loses it when it reads that; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/html-list-types: TestHtmlNumbersOfCharacters  # 9.6.3 reads "&#;" as a character of number 0; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/html-list-types: TestHtmlNumbersOfItems  # 9.6.3 gives each line of an item its number; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/html-list-types: TestHtmlSizesThatCountFromTheUsualOne  # 9.6.3 makes the size "-5" one of 65535; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/html-list-types: TestHtmlTypesOfLists  # 9.6.3 reads the list types "A" and "I" as "a" and "i"; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/htmlText: TestAttributesWithoutAValue  # 9.6.3 crashes: an attribute without a value in a field's htmlText; fixed in OXT-Beyond's engine (#873)
 lcs: core/field/htmlText: TestEmojiInAStyledRun  # 9.6.3 writes an emoji as two halves in the htmlText when its style does not begin at the paragraph's start; fixed in OXT-Beyond's engine (December 2026)
@@ -396,6 +413,7 @@ lcs: core/field/joined-letters: TestWidthsInTheSystemsFont  # in text from right
 lcs: core/field/layout-after-edits: TestBaselineOfAllLines  # 9.6.3 moves only some of the lines when the deepest one of them changes; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/field/layout-after-edits: TestBothScrollbars  # not drawn as from anew once, at the scale of this screen (2.75), when all tests ran before it; the same with OXT-Beyond's engine. Alone it passes
 lcs: core/field/layout-after-edits: TestBoxStaysInTheField  # 9.6.3 draws the box of text that is partly out of view across the card; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/layout-after-edits: TestBoxStaysInTheFieldAtAScale  # 9.6.3 draws the lines of a box on into the frame of the field, at a scale such as that of this screen (2.75); fixed in OXT-Beyond's engine (January 2027)
 ? lcs: core/field/layout-after-edits: TestEditsDrawn  # a line with a box beside an edit is not drawn right at the scale of this screen (2.75); the same with OXT-Beyond's engine
 - lcs: core/field/layout-after-edits: TestEditsLaidOut  # an edit of this test can end 9.6.3's engine: it lays out too little of a field again; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestFieldWithoutABorder  # 9.6.3 leaves text at the edge of a field without a border on the screen; fixed in OXT-Beyond's engine (December 2026)
@@ -405,6 +423,7 @@ lcs: core/field/layout-after-edits: TestHalfACaret  # 9.6.3 draws a line above a
 - lcs: core/field/layout-after-edits: TestHandlersWhenAPartIsSet  # 9.6.3 sends the messages about the focus when the lines of the field are gone, and crashes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestHiliteThatGoesAway  # 9.6.3 leaves the hilite of a list field on the screen; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestIndentAndMarginsOfTheField  # 9.6.3 does not wrap the text again after setting the firstIndent or wideMargins of a field; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/layout-after-edits: TestLargeLabelsOfAList  # 9.6.3 cuts off the label of a list that is larger than its line, when the line beside it is drawn again; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/layout-after-edits: TestLineWithAValueItCannotHave  # 9.6.3 keeps the lines of runs that are gone, after a value that a line cannot have, and can crash later; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestLinesBesideAnEdit  # a line with a box beside an edit is not drawn right at the scale of this screen (2.75); the same with OXT-Beyond's engine
 ? lcs: core/field/layout-after-edits: TestMoreEditsDrawn  # a line with a box beside an edit is not drawn right at the scale of this screen (2.75); the same with OXT-Beyond's engine
@@ -412,6 +431,7 @@ lcs: core/field/layout-after-edits: TestLinesBesideAnEdit  # a line with a box b
 lcs: core/field/layout-after-edits: TestPartOfTheTextOfAnotherCard  # 9.6.3 answers the text of another card, after a part of that was set; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/layout-after-edits: TestRectOfALineOfSpaces  # 9.6.3 crashes: the formattedRect of a line that has only white space; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestRightToLeftTextAfterAColor  # 9.6.3 loses the width of a run of text when only its color is set, and letters from right to left are off by it; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/layout-after-edits: TestSelectionBelowAColour  # 9.6.3 leaves a selection on the screen that a style above it has moved, where the font puts A and V closer together; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/layout-after-edits: TestSelectionInAFieldWithAutoTab  # 9.6.3 leaves the selection of other paragraphs on the screen; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestSelectionWhenAPartIsSet  # 9.6.3 leaves the selection of other paragraphs on the screen; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestSizeAfterATypedReturn  # 9.6.3 sets a size only up to the next run of text into which a return was typed; fixed in OXT-Beyond's engine (December 2026)
@@ -419,8 +439,12 @@ lcs: core/field/layout-after-edits: TestSizeOfTheTextAfterAStyle  # 9.6.3 keeps 
 ? lcs: core/field/layout-after-edits: TestStillMoreEditsDrawn  # a line with a box beside an edit is not drawn right at the scale of this screen (2.75); the same with OXT-Beyond's engine
 - lcs: core/field/layout-after-edits: TestStyleWithNothingToDelete  # 9.6.3 crashes: a style chosen at the start of a field, then Backspace; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestTextAfterTheSelection  # 9.6.3 draws the text after the selection in the color of selected text; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/layout-after-edits: TestTextLoweredBelowItsLine  # 9.6.3 has no formattedBaseline, and draws no line of a field whose lines have a fixed height when the textShift of one goes further down than that; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/field/layout-after-edits: TestTextThatIsHighNoMore  # 9.6.3 leaves what raised text had shown above its line on the screen; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/layout-after-edits: TestThumbAfterAnEdit  # 9.6.3 draws the thumb of a scrollbar as it was before an edit; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestWiderShadow  # 9.6.3 does not make room for a wider shadow at once; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/layout-after-edits: TestWidthOfAVeryWideLine  # 9.6.3 keeps the width of a line that was wider than 32,767 pixels; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/layout-after-edits: TestWidthWhenTheWidestLineChanges  # 9.6.3 keeps the width of the text when its widest line gets narrower; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/listStyle: TestLettersOfAListInItsText  # 9.6.3 takes the label of a list with letters from memory that nothing has set; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/listStyle: TestLettersOfALongList  # 9.6.3 takes the label of a list with letters from memory that nothing has set, and has "az." after "y."; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/listStyle: TestNumbersOfAListAreTheOnesShown  # 9.6.3 gives other numbers of a list than the field shows; fixed in OXT-Beyond's engine (December 2026)
@@ -454,8 +478,12 @@ lcs: core/field/measured-widths: TestWidthOfTextThatHasNone  # 9.6.3 gives a tex
 lcs: core/field/metadata-is-not-changed: TestLinkTextIsNotChangedByAVariable  # 9.6.3 changes the metadata and the linkText of a field's text with the variable that they were put into; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/metadata-is-not-changed: TestMetadataIsNotChangedByAVariable  # 9.6.3 changes the metadata and the linkText of a field's text with the variable that they were put into; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/parts-of-fields-in-a-variable: TestAPartOfTheStatement  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/field/parts-of-fields-in-a-variable: TestAPlaceInsideItself  # 9.6.3 uses the parts of a field after they are gone; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/parts-of-fields-in-a-variable: TestAStatementInsideItself  # 9.6.3 uses the parts of a field after they are gone; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/parts-of-fields-in-a-variable: TestAnItemOfAMenu  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/parts-of-fields-in-a-variable: TestAnItemThatIsNotThere  # 9.6.3 puts the missing commas to the end of the field, as its last letters; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/parts-of-fields-in-a-variable: TestCopyWithAPartOfAField  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/parts-of-fields-in-a-variable: TestDisableAPartOfAField  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/parts-of-fields-in-a-variable: TestEachTimeAnotherPart  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/parts-of-fields-in-a-variable: TestThePropertyOfEachPart  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/parts-of-fields-in-a-variable: TestTheStylesOfTheLineAreKept  # 9.6.3 puts the missing commas to the end of the field, as its last letters; fixed in OXT-Beyond's engine (January 2027)
@@ -478,23 +506,35 @@ lcs: core/field/right-to-left-places: TestRectOfAPicture  # in text from right t
 lcs: core/field/right-to-left-places: TestRectOfEachLetter  # in text from right to left, the formattedRect of 9.6.3 has no width; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/rtf-documents: TestRtfDamaged  # 9.6.3 never ends at an RTF document that breaks off; fixed in OXT-Beyond's engine
 lcs: core/field/rtf-documents: TestRtfEncodings  # an RTF document's letters of another code page (a Mac's, a PC's, Cyrillic, Greek) come out as those of Latin 1 on Android; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/rtf-metadata: TestRtfLinksOfOtherPrograms  # 9.6.3 reads the links of RTF as the system's own bytes; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/rtf-metadata: TestRtfMetadataByHand  # 9.6.3 does not know the word for the metadata of a line in RTF; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/rtf-metadata: TestRtfMetadataOfALastLineWithoutText  # 9.6.3 leaves the metadata of lines out of the rtfText; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/rtf-metadata: TestRtfMetadataOfAnyLetters  # 9.6.3 writes metadata and links into RTF without escaping them; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/rtf-metadata: TestRtfMetadataOfLines  # 9.6.3 leaves the metadata of lines out of the rtfText; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/rtf-round-trips: TestRtfALinkBesideAName  # 9.6.3 writes a link and a name with the same text as one; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/field/rtf-round-trips: TestRtfLabelOfALineWithoutANumber  # 9.6.3 writes what is in memory as the style of such a label; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfLineAndParagraphSeparators  # 9.6.3 leaves the "?" behind a line separator in RTF; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfListsFromBeforeWord97  # 9.6.3 reads such lists a level too deep; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfListsOfAnyKind  # 9.6.3 loses a list beside another in the rtfText; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfListsOfSeveralKinds  # 9.6.3 loses a list beside another in the rtfText; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfNumbersOfLists  # 9.6.3 writes the numbers of lists without their backslashes; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfRaisedAndLoweredText  # 9.6.3 writes raised text as lowered in the rtfText, and lowered text as neither; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/rtf-round-trips: TestRtfSizesOfText  # 9.6.3 writes odd sizes of text as smaller ones; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfSpaceInsideOfABorder  # 9.6.3 does not know RTF's word for the space inside a border; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/rtf-texts: TestRtfTexts  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfBytesThatAreNoCharacter  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfInCodePages  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/field/rtfText: TestRtfOfASkippedListLine  # 9.6.3 takes what happens to be in memory for the style of a skipped line's label; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScriptsWithStyles  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/rtfText: TestRtfOfLongTexts  # 9.6.3 reads RTF in any code page as Windows 1252 on Android, and the app can stop; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/field/scrollbar-drag: TestScrollbarDragChangesAnImageOfTheText  # 9.6.3 can use a picture that a scrollbarDrag handler has taken from its image; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragChangesTheText  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragClosesTheStack  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesAnImageOfTheText  # 9.6.3 uses an image that a scrollbarDrag handler has deleted; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheCard  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheCardOfAnImageOfTheText  # 9.6.3 uses an image that a scrollbarDrag handler has deleted; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheField  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragGoesToAnotherCard  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragIsSentAsBefore  # 9.6.3 sends the first scrollbarDrag of a change of the text before the last scroll is known; fixed in OXT-Beyond's engine (December 2026)
@@ -539,6 +579,7 @@ lcs: core/field/undo-typed-return: TestUndoTextThenReturn
 lcs: core/field/words-too-wide: TestCentred  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/words-too-wide: TestDrawnWhereItIsMeasured  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/words-too-wide: TestIndents  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/words-too-wide: TestLastMarkThatFits  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026). It skips where no font joins the letter
 lcs: core/field/words-too-wide: TestMarkWithAStyleOfItsOwn  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
 lcs: core/field/words-too-wide: TestMarksInStyledText  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
 lcs: core/field/words-too-wide: TestMarksWhereALineCanEnd  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
@@ -660,6 +701,7 @@ lcs: core/graphics/damaged-images: TestBMPWithAVeryLongRowIsNotTaken  # 9.6.3 cr
 ? lcs: core/graphics/damaged-images: TestBMPWithNoWidthIsAnImageWithNoWidth  # 9.6.3 goes through 2 thousand million rows of this picture, for 20 s or more, and the app stops sometimes; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/graphics/damaged-images: TestBMPWithTooManyColoursIsNotTaken  # 9.6.3 did not end on this picture within 60 s; fixed in #699
 lcs: core/graphics/damaged-images: TestBitFieldBMPWithAVeryLongRowIsNotTaken  # 9.6.3 crashes on this picture (its row is read into a buffer of 4 bytes); fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/graphics/damaged-images: TestDataIsSetInAPictureWithNoRows  # 9.6.3 never ends it, or stops the app: the image data of a picture without a size; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/damaged-images: TestFlippedPictureThatJPEGCannotHoldIsSaved  # 9.6.3 cannot open the stack saved with it; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/graphics/damaged-images: TestGIFEndingAfterItsPixelsIsRefusedAsBefore  # 9.6.3 did not end on this picture within 60 s (OXT-Beyond's engine refused it before #699 too)
 - lcs: core/graphics/damaged-images: TestGIFEndingInAnExtensionIsRefused  # 9.6.3 did not end on this picture within 60 s; fixed in #699
@@ -695,6 +737,8 @@ lcs: core/graphics/drawing: TestDrawingPolygonCounts
 lcs: core/graphics/effects-gradients: TestEffectArrayWithAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestEffectKeyToAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestGradientKeyToAWrongValue  # 9.6.3 gives a gradient what was in memory when its mirror, wrap or repeat is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/graphics/export-palettes: TestMoreColoursThanPoints  # 9.6.3 has other colours in the rest of a palette that is larger than the picture; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/graphics/export-palettes: TestPaletteOfASmallPicture  # 9.6.3 has other colours in the rest of a palette that is larger than the picture; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/flipped-pictures: TestPictureInAnotherSizeIsFlipped  # 9.6.3 gives no pixels for a flipped picture that is a file, and with "best" does not flip it; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/flipped-pictures: TestPictureIsFlipped  # 9.6.3 gives no pixels for a flipped picture that is a file; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/flipped-pictures: TestTwoDotsInBestQuality  # 9.6.3 gives a picture two dots wide other colours with "best"; fixed in OXT-Beyond's engine (January 2027)
@@ -706,6 +750,8 @@ lcs: core/graphics/new-gradients: TestNewGradientWithABadPoint  # 9.6.3's engine
 lcs: core/graphics/owner-patterns: TestColoursFromFurtherUp  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/owner-patterns: TestComboBoxUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/owner-patterns: TestFieldUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
+- lcs: core/graphics/points-of-each-style: TestAPolygonWithAllThePointsItCanHave  # 9.6.3 never ends it; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/graphics/points-of-each-style: TestStylesWithoutPointsAreDrawn  # 9.6.3 stops when a graphic without points is drawn; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/text-behind-emoji: TestAnEmojiIsDrawn  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsDrawn  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsMeasured  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
@@ -737,6 +783,7 @@ lcs: core/interface/cards-of-a-background: TestCountingInAFunction  # 9.6.3 goes
 lcs: core/interface/cards-of-a-background: TestGoToACardOfABackground  # 9.6.3 goes on counting only the cards of a background after card x of background y; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/choose-tool: TestChosenToolEndsTheInsertionPoint  # a field keeps its insertion point when a tool is chosen; the same with OXT-Beyond's engine
 lcs: core/interface/clone-stack: TestCloneStackLinkColors  # 9.6.3's engine stops the app: a clone of a stack with a linkHiliteColor and no linkVisitedColor; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/interface/control-looks: TestLooksOfScrollbars  # 9.6.3 fills a progress bar that stands wrongly; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/cursor: TestCursorOfImageWithNoPicture  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/delete: TestDeletePastedCard  # 9.6.3 cannot delete a card that was pasted into a stack that is not open when its last object is a group; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/drag-settings: TestThePlaceInTheImage  # 9.6.3's dragImageOffset is what is in memory; fixed in OXT-Beyond's engine (December 2026)
@@ -757,6 +804,9 @@ lcs: core/interface/font-faces: TestFontStylesFacesForm  # 9.6.3 cannot compile 
 lcs: core/interface/font-faces: TestLongFaceNamesDraw  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
 lcs: core/interface/font-faces: TestTextFontOfAFaceDrawsTheFace  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
 lcs: core/interface/font-faces: TestWindowsGdiFamilyNames  # 9.6.3 cannot compile the script: fontStyles with a third parameter, new in #665
+lcs: core/interface/font-names: TestAFontWithANameInAnotherAlphabet  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/font-names: TestAFontWithNamesForWindowsOnly  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/font-names: TestPlainTextHasThePlainFontOfAFamily  # 9.6.3 does not use a font that has no name as a Mac had it before OS X; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/go: TestGoBackground
 lcs: core/interface/go: TestGoCardOfBackgroundNotFound
 lcs: core/interface/go: TestGoNextBackgroundFromCardWithNone
@@ -802,6 +852,7 @@ lcs: core/interface/hypercard-import: TestHyperCardImportSoundHeaders
 lcs: core/interface/hypercard-import: TestHyperCardImportStack
 lcs: core/interface/hypercard-import: TestHyperCardImportStyledText
 lcs: core/interface/hypercard-import: TestHyperCardImportVersion1
+lcs: core/interface/hypercard-import: TestHyperCardImportVeryLongScript  # 9.6.3 cannot compile this file's script, as for the tests above
 lcs: core/interface/hypercard-import: TestHyperCardImportedButtonsAreSaved  # 9.6.3 cannot compile this file's script, as for the tests above
 lcs: core/interface/hypercard-pictures: TestHyperCardPictureBitmaps
 lcs: core/interface/hypercard-pictures: TestHyperCardPictureColours
@@ -833,6 +884,8 @@ lcs: core/interface/image-editing: TestImageEditingOnAnotherCard  # 9.6.3 loses 
 lcs: core/interface/image-editing: TestImageEditingPasteLarger  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingPolygonsInTwoImages  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingSelectedPart  # an image cannot be rotated in an Android standalone (as TestRotateImageWorks); the same with OXT-Beyond's engine
+- lcs: core/interface/image-editing: TestImageEditingShownInAField  # 9.6.3 stops when an image is painted or flipped that a field shows; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/image-editing: TestImageEditingShownInAFieldOfAnotherCard  # 9.6.3 stops when an image is painted or flipped that a field shows; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/image-editing: TestImageEditingStrokes  # 9.6.3 leaves out the last dot of a pencil's line; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/image-editing: TestImageEditingToolChosenByUndoChanged  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingToolChosenByUndoChangedOfALine  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
@@ -841,6 +894,7 @@ lcs: core/interface/image-editing: TestImageEditingToolChosenByUndoChangedOfAnEr
 lcs: core/interface/image-editing: TestImageEditingUndoAfterItsSize  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingUndoAfterwards  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingWholeImage  # an image cannot be rotated in an Android standalone (as TestRotateImageWorks); the same with OXT-Beyond's engine
+- lcs: core/interface/image-editing: TestImageEditingWithoutASize  # 9.6.3 never ends it, or stops the app: the image data of an image without a size; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/image-paintcompression-none: TestNoneCompressesWithThePaintCompressionThen  # 9.6.3 has no paintCompression "none"
 lcs: core/interface/image-paintcompression-none: TestNoneGivesTheDataRleGives  # 9.6.3 has no paintCompression "none"
 lcs: core/interface/image-paintcompression-none: TestNoneImageClonesAndCrops  # 9.6.3 has no paintCompression "none"
@@ -876,6 +930,7 @@ lcs: core/interface/looking-through-cards: TestMakeACard  # 9.6.3 stops, or goes
 lcs: core/interface/looking-through-cards: TestMessagesOfTheCards  # 9.6.3 stops, or goes on for ever, when a function changes the cards that a statement goes through; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/looking-through-cards: TestOneInTheOther  # 9.6.3 stops, or goes on for ever, when a function changes the cards that a statement goes through; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/looking-through-cards: TestTheStackGoes  # 9.6.3 stops, or goes on for ever, when a function changes the cards that a statement goes through; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/interface/magnify: TestMagnifyLargerThanWhatItShows  # 9.6.3 fills the rest of the Magnify palette with dots; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/magnify: TestMagnifyPaints  # 9.6.3 begins the first stroke in the Magnify palette at the top left; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/magnify: TestMagnifyPaintsWithEachTool  # 9.6.3 paints with the pencil and the brush only in the Magnify palette; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/magnify: TestMagnifyWithoutItsStack  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
@@ -917,6 +972,7 @@ lcs: core/interface/number-properties: TestTextPropertiesThatAreNoNumber  # 9.6.
 lcs: core/interface/paint-tools: TestPaintDrawsWithThePencil  # 9.6.3 paints no dot for a click with the pencil, and leaves out the last of its line; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/paint-tools: TestPaintErasesWithAPattern  # 9.6.3 erases with the right button only with the brush; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/paint-tools: TestPaintErasesWithTheRightButton  # 9.6.3 erases with the right button only with the brush; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/paint-tools: TestPaintFillsManyPartsWithTheBucket  # 9.6.3 writes past its memory when the bucket fills a picture with very many parts; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/popup-stacks: TestAClickElsewhere  # 9.6.3 keeps a menu whose object is a stack open for good, and nothing else opens as a menu then; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/popup-stacks: TestAClickInIt  # 9.6.3 keeps a menu whose object is a stack open for good, and nothing else opens as a menu then; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/popup-stacks: TestAScriptHasClosedIt  # 9.6.3 keeps a menu whose object is a stack open for good, and nothing else opens as a menu then; fixed in OXT-Beyond's engine (January 2027)
@@ -1004,6 +1060,7 @@ lcs: core/interface/template-stack: TestTemplateStackIsNotRevertedOrSorted  # 9.
 lcs: core/interface/template-stack: TestTemplateStackIsNotSaved  # 9.6.3 crashes saving the templateStack, which has no card; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsBesideGroupsDeleted  # 9.6.3 brings deleted controls back in another order or another group; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsDeleted  # 9.6.3 brings deleted controls back in another order or another group; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/interface/undo-controls: TestUndoControlsDeletedByTheirOwnMessage  # 9.6.3 uses a control that it has freed; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/undo-controls: TestUndoControlsDeletedFromWhatIsGone  # 9.6.3 stops when controls are undone whose card or group is gone; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsDeletedMessages  # 9.6.3 does not tell every control when their deletion is done again; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsDeletedWhileOneIsUndone  # 9.6.3 stops when a handler deletes something while controls are undone; fixed in OXT-Beyond's engine (December 2026)
@@ -1015,6 +1072,10 @@ lcs: core/interface/usedesktopappearance: TestUseDesktopAppearanceSet
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorDefault
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorNotABoolean
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorSet
+lcs: core/interface/visual-effect-to-another-stack: TestToAStackThatOpensAtAnotherCard  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/visual-effect-to-another-stack: TestToAnOpenStack  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/visual-effect-to-another-stack: TestToTheStackInFront  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/visual-effect-to-another-stack: TestWhileTheScreenIsLocked  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/interface/visual-effects: TestVisualEffectForAnotherStackInTheWindow  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/interface/visual-effects: TestVisualEffectWaitsForTheNextCard  # the emulator can take as long over three effects as others over four
 - lcs: core/interface/window-of-another-stack: TestStacksThatTookAWindowAreDeleted  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
@@ -1042,6 +1103,7 @@ lcs: core/multimedia/clip-layer: TestSetLayerOfAClip  # 9.6.3 stops when the lay
 lcs: core/multimedia/clip-text: TestAudioClipHasNoText  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/clip-text: TestClipsHoldNoControls  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/multimedia/export-to-album: TestErrorsAfterNoImage  # 9.6.3 keeps the errors locked, so that no error has a text after it, in later tests too; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/multimedia/multimedia: TestTheMciSendString  # 9.6.3 stops at "the mciSendString" without a command; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/multimedia/quicktime: TestQuickTimeConstraints  # 9.6.3 gives what was in memory for the constraints of a player; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/recordconfig: TestRecordCodes  # 9.6.3 adds what is in memory behind a code of fewer than four characters; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/sound-file-kinds: TestAClipThatNothingCanPlay  # 9.6.3 cannot compile the script
@@ -1069,6 +1131,7 @@ lcs: core/multimedia/sound-files: TestSamplesOfAFile  # 9.6.3 cannot compile the
 - lcs: core/multimedia/sound-files: TestSoundThatIsSaidToBeLonger  # 9.6.3 believes the lengths in the file and moves the sound from and to memory outside it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/sound-files: TestWholeFiles  # 9.6.3 cannot compile the script
 lcs: core/multimedia/sound-files: TestWordsBeforeTheSound  # 9.6.3 cannot compile the script
+lcs: core/network/connections-from-one-port: TestThreeListeners  # 9.6.3 gives the second of two connections that come from one port the name of the first; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/network/datagram: TestDatagramOfCharactersOfSeveralUnits  # 9.6.3 sends bytes of its memory behind a text with emoji, or with accents that stand alone; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/datagram: TestDatagramReopenedListenerAnswersTheSenderAgain # 9.6.3's engine stops reading its sockets once a datagram listener that heard a sender closes (fixed in OXT-Beyond's, #628)
 ? lcs: core/network/datagram: TestDatagramSenderIsListedAndAnswered # 9.6.3's engine: a sender's name an earlier datagram test left can stop it reading its sockets (fixed in OXT-Beyond's, #628)
@@ -1094,7 +1157,6 @@ lcs: core/network/socket: TestOpenAnUnknownHostBlocking  # 9.6.3 has no result w
 lcs: core/network/socket: TestReadWhileAReadWaits  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/socket: TestReadWhileAReadWaitsForTheEnd  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/socket: TestReadWhileAWriteWaits  # 9.6.3 does not answer a read with a message while a script waits for another read or a write; fixed in OXT-Beyond's engine (December 2026)
-lcs: core/network/socket: TestTwoConnectionsFromOnePort  # 9.6.3 gives the second of two connections that come from one port the name of the first; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/network/socket: TestWriteOftenWithoutAWait  # 9.6.3 stands still for good after some 65,000 writes to a socket without a wait; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/url-own-server: TestGetUrlFromOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/url-own-server: TestPostToOwnServer # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)

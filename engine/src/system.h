@@ -148,6 +148,10 @@ public:
 	{
 		r_buffer = (char *)realloc(m_buffer, m_length);
 		r_length = (size_t)m_length;
+		
+		// (The block as it was does as well when it can't be made smaller)
+		if (r_buffer == NULL && m_length != 0)
+			r_buffer = m_buffer;
         
 		m_buffer = NULL;
 		m_length = 0;
@@ -209,7 +213,10 @@ public:
 			void *t_new_buffer;
 			t_new_buffer = realloc(m_buffer, t_new_capacity);
 			if (t_new_buffer == NULL)
+			{
+				OXTErrorThrowOutOfMemory();
 				return false;
+			}
 			
 			m_buffer = static_cast<char *>(t_new_buffer);
 			m_capacity = t_new_capacity;
@@ -744,6 +751,11 @@ bool OXTSystemProcessUrl(OXTStringRef p_url, OXTSystemUrlOperation p_operations,
 bool OXTSystemLoadUrl(OXTStringRef p_url, OXTSystemUrlCallback p_callback, void *p_context);
 bool OXTSystemPostUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, OXTSystemUrlCallback p_callback, void *p_context);
 bool OXTSystemPutUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, OXTSystemUrlCallback p_callback, void *p_context);
+
+// The callback with this context is not called again, whatever still comes of the URL that it was
+// given for: for whoever stops waiting before the URL is there, or can't be
+void OXTSystemForgetUrl(void *p_context);
+
 void OXTSystemSetUrlSSLVerification(bool enabled);
 
 //////////

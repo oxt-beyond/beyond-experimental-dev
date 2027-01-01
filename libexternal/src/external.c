@@ -107,6 +107,8 @@ enum
     /* V4 */ OPERATION_CONVERT_TO_NATIVE_FROM_UTF8,
 
     /* V5 */ OPERATION_COPY_NATIVE_PATH_OF_MODULE,
+    
+    /* V6 */ OPERATION_RUNLOOP_BREAK_WAIT,
 };
 
 enum
@@ -225,7 +227,7 @@ char *GetFieldByNum(const char *p_group, int p_index, int *r_success)
 	char t_index_str[16];
 	char *t_result;
 	
-	sprintf(t_index_str, "%d", p_index);
+	snprintf(t_index_str, sizeof(t_index_str), "%d", p_index);
 	t_result = (s_operations[OPERATION_GET_FIELD_BY_NUM])(t_index_str, p_group, NULL, r_success);
 
 	return retstr(t_result);
@@ -236,7 +238,7 @@ char *GetFieldById(const char *p_group, unsigned long p_id, int *r_success)
 	char t_index_str[16];
 	char *t_result;
 
-	sprintf(t_index_str, "%ld", p_id);
+	snprintf(t_index_str, sizeof(t_index_str), "%ld", p_id);
 	t_result = (s_operations[OPERATION_GET_FIELD_BY_ID])(t_index_str, p_group, NULL, r_success);
 
 	return retstr(t_result);
@@ -256,7 +258,7 @@ void SetFieldByNum(const char *p_group, int p_index, const char *p_value, int *r
 	char t_index_str[16];
 	char *t_result;
 
-	sprintf(t_index_str, "%d", p_index);
+	snprintf(t_index_str, sizeof(t_index_str), "%d", p_index);
 	t_result = (s_operations[OPERATION_SET_FIELD_BY_NUM])(t_index_str, p_group, p_value, r_success);
 	if (t_result != NULL)
 		s_delete(t_result);
@@ -266,7 +268,7 @@ void SetFieldById(const char *p_group, unsigned long p_id, const char *p_value, 
 {
 	char t_index_str[16];
 	char *t_result;
-	sprintf(t_index_str, "%ld", p_id);
+	snprintf(t_index_str, sizeof(t_index_str), "%ld", p_id);
 
 	t_result = (s_operations[OPERATION_SET_FIELD_BY_ID])(t_index_str, p_group, p_value, r_success);
 	if (t_result != NULL)
@@ -287,7 +289,7 @@ void ShowImageByNum(const char *p_group, int p_index, int *r_success)
 	char t_index_str[16];
 	char *t_result;
 
-	sprintf(t_index_str, "%d", p_index);
+	snprintf(t_index_str, sizeof(t_index_str), "%d", p_index);
 	t_result = (s_operations[OPERATION_SHOW_IMAGE_BY_NUM])(t_index_str, p_group, NULL, r_success);
 	if (t_result != NULL)
 		s_delete(t_result);
@@ -298,7 +300,7 @@ void ShowImageById(const char *p_group, unsigned long p_id, int *r_success)
 	char t_index_str[16];
 	char *t_result;
 
-	sprintf(t_index_str, "%ld", p_id);
+	snprintf(t_index_str, sizeof(t_index_str), "%ld", p_id);
 	t_result = (s_operations[OPERATION_SHOW_IMAGE_BY_ID])(t_index_str, p_group, NULL, r_success);
 	if (t_result != NULL)
 		s_delete(t_result);
@@ -440,6 +442,22 @@ void RunloopWait(int *r_success)
 		s_delete(t_result);
 }
 
+// OXT-Beyond: (an engine from before this function says that it has none)
+void RunloopBreakWait(int *r_success)
+{
+	char *t_result;
+
+	if (s_external_interface_version < 6)
+	{
+		*r_success = EXTERNAL_FAILURE;
+		return;
+	}
+
+	t_result = (s_operations[OPERATION_RUNLOOP_BREAK_WAIT])(NULL, NULL, NULL, r_success);
+	if (t_result != NULL)
+		s_delete(t_result);
+}
+
 // IM-2014-07-09: [[ Bug 12225 ]] Add coordinate conversion functions
 void StackToWindowRect(uintptr_t p_win_id, OXTRectangle32 *x_rect, int *r_success)
 {
@@ -574,7 +592,7 @@ char *GetFieldByNumUTF8(const char *p_group, int p_index, int *r_success)
 		return NULL;
 	}
 	
-	sprintf(t_index_str, "%d", p_index);
+	snprintf(t_index_str, sizeof(t_index_str), "%d", p_index);
 	t_result = (s_operations[OPERATION_GET_FIELD_BY_NUM_UTF8])(t_index_str, p_group, NULL, r_success);
     
 	return retstr(t_result);
@@ -593,7 +611,7 @@ char *GetFieldByIdUTF8(const char *p_group, unsigned long p_id, int *r_success)
 		return NULL;
 	}
     
-	sprintf(t_index_str, "%ld", p_id);
+	snprintf(t_index_str, sizeof(t_index_str), "%ld", p_id);
     t_result = (s_operations[OPERATION_GET_FIELD_BY_ID_UTF8])(t_index_str, p_group, NULL, r_success);
     
 	return retstr(t_result);
@@ -630,7 +648,7 @@ void SetFieldByNumUTF8(const char *p_group, int p_index, const char *p_value, in
 		return;
 	}
     
-	sprintf(t_index_str, "%d", p_index);
+	snprintf(t_index_str, sizeof(t_index_str), "%d", p_index);
 	t_result = (s_operations[OPERATION_SET_FIELD_BY_NUM_UTF8])(t_index_str, p_group, p_value, r_success);
 	if (t_result != NULL)
 		s_delete(t_result);
@@ -649,7 +667,7 @@ void SetFieldByIdUTF8(const char *p_group, unsigned long p_id, const char *p_val
 		return;
 	}
     
-	sprintf(t_index_str, "%ld", p_id);    
+	snprintf(t_index_str, sizeof(t_index_str), "%ld", p_id);    
     t_result = (s_operations[OPERATION_SET_FIELD_BY_ID_UTF8])(t_index_str, p_group, p_value, r_success);
 	if (t_result != NULL)
 		s_delete(t_result);
@@ -686,7 +704,7 @@ void ShowImageByNumUTF8(const char *p_group, int p_index, int *r_success)
 		return;
 	}
     
-	sprintf(t_index_str, "%d", p_index);
+	snprintf(t_index_str, sizeof(t_index_str), "%d", p_index);
 	t_result = (s_operations[OPERATION_SHOW_IMAGE_BY_NUM_UTF8])(t_index_str, p_group, NULL, r_success);
 	if (t_result != NULL)
 		s_delete(t_result);
@@ -705,7 +723,7 @@ void ShowImageByIdUTF8(const char *p_group, unsigned long p_id, int *r_success)
 		return;
 	}
     
-	sprintf(t_index_str, "%ld", p_id);
+	snprintf(t_index_str, sizeof(t_index_str), "%ld", p_id);
     t_result = (s_operations[OPERATION_SHOW_IMAGE_BY_ID_UTF8])(t_index_str, p_group, NULL, r_success);
 	if (t_result != NULL)
 		s_delete(t_result);

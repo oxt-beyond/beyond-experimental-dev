@@ -39,6 +39,9 @@ constant kPssPublic = "MIGLMDwGCSqGSIb3DQEBCjAvoA8wDQYJYIZIAWUDBAIBBQChHDAaBgkqh
 constant kCurvePrivate = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9FQBvaoQ8m268bTtv04oOe+pjr6OQb9OLk+CHmj8XzmhRANCAASI47PbtSgDGxXdlyG9xKxJDm2er5NWMA8KaLdtxPgDm40ApfkiumZ+fsYrij4W8JfUncXubXaXYrCva8lmdW4q"
 constant kCurvePublic = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiOOz27UoAxsV3ZchvcSsSQ5tnq+TVjAPCmi3bcT4A5uNAKX5Irpmfn7GK4o+FvCX1J3F7m12l2Kwr2vJZnVuKg=="
 
+-- One of 64 bit: fewer bytes than the padding of a message has
+constant kTinyPrivate = "MEACAQACCQCxJlB9xf16ZQIDAQABAghTm6Sy3m9wxQIFAOFWCScCBQDJQZ+TAgUAm00goQIFAI9zOAMCBQC3Hmgh"
+
 private function _Key pFile
    return url ("binfile:" & TestGetInputFile("/" & pFile))
 end _Key
@@ -149,6 +152,41 @@ on TestWhatWasNotEncryptedWithTheKey
    TestAssertIs "a larger number than the private key's", _Error(the result), "error: SSL operation failed"
    TestAssertIs "nothing is given", it, "as it was"
 end TestWhatWasNotEncryptedWithTheKey
+
+-- What was encrypted for somebody else. LiveCode 9.6.3 has an error for it. With
+-- OpenSSL 3 there is none, and "it" has random bytes, so that an error tells
+-- nobody anything about the message. They are the same each time for a message,
+-- and never the message
+on TestWhatWasEncryptedForAnotherKey
+   local tGiven, tIndex, tSecret
+   repeat with tIndex = 1 to 20
+      put "message" && tIndex into tSecret
+      encrypt tSecret using rsa with public key _Key("public_key_pass.pkcs8")
+      TestAssertIs "encrypted for the other key", the result, empty
+      put it into tGiven
+      put "as it was" into it
+      decrypt tGiven using rsa with private key _Key("private_key.pkcs8")
+      TestAssert "it is not the message", it is not tSecret
+   end repeat
+   decrypt tGiven using rsa with private key _Key("private_key_pass.pkcs1") and passphrase "foobar"
+   TestAssertIs "the right key still reads it", it, tSecret
+end TestWhatWasEncryptedForAnotherKey
+
+-- There is no message that such a key can read. OpenSSL 3 had no error for most of
+-- them, and what it gave was something else each time
+on TestAKeyThatIsTooSmallForAnyMessage
+   local tKey, tByte
+   put _Pem("RSA PRIVATE KEY", kTinyPrivate) into tKey
+   put "as it was" into it
+   repeat with tByte = 0 to 100
+      decrypt numToByte(tByte) & "1234567" using rsa with private key tKey
+      if _Error(the result) is not "error: SSL operation failed" then
+         exit repeat
+      end if
+   end repeat
+   TestAssertIs "each is an error", _Error(the result), "error: SSL operation failed"
+   TestAssertIs "nothing is given", it, "as it was"
+end TestAKeyThatIsTooSmallForAnyMessage
 
 on TestWhatIsNoKeyForRsa
    local tKey, tName, tRole, tCommand

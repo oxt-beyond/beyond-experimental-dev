@@ -47,7 +47,7 @@ void OXTStartupFinalize(void)
 	OXTValueRelease(s_startup . stacks);
 	s_startup . stacks = nil;
 
-	// OXT-Beyond: the crash handler (dsklnx.cpp, print_crash_message) reads the path of
+	// OXT-Beyond: the crash handler (OXTUnixPrintCrashMessage) reads the path of
 	// the engine to name it, and a crash can come after this point (a library's
 	// destructor, as exit() runs). Left pointing at the freed string, it made the
 	// handler crash in its turn about one time in three: no "exiting on signal" line,
@@ -139,9 +139,9 @@ void OXTStartupAddStack(OXTStringRef p_path)
 {
 	if (s_startup . stacks == nil)
 	{
-		/* UNCHECKED */ OXTProperListCreateMutable(s_startup . stacks);
+		OXTMust(OXTProperListCreateMutable(s_startup . stacks));
 	}
-	/* UNCHECKED */ OXTProperListPushElementOntoBack(s_startup . stacks, p_path);
+	OXTMust(OXTProperListPushElementOntoBack(s_startup . stacks, p_path));
 }
 
 uindex_t OXTStartupCountStacks(void)
@@ -156,7 +156,7 @@ OXTStringRef OXTStartupGetStack(uindex_t p_index)
 
 void OXTStartupRemoveStack(void)
 {
-	/* UNCHECKED */ OXTProperListRemoveElement(s_startup . stacks, 0);
+	OXTMust(OXTProperListRemoveElement(s_startup . stacks, 0));
 }
 
 bool OXTStartupHadStacks(void)

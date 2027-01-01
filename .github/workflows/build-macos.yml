@@ -936,6 +936,15 @@ jobs:
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
           --out print-check
 
+      # What a script gets from the panels for files, folders and colours, over
+      # everything and as sheets, when somebody chooses a file in them, types a
+      # name or presses Escape (tools/ci/mac_panels_check.py)
+      - name: Open and save panels
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/mac_panels_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+
       # The same text and shapes, made by the newest release and by this
       # build (tools/ci/drawing_diff.py; see the Linux package check's step
       # of that name, and there why the release is OXT-Beyond's own):
@@ -952,6 +961,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           base="$RUNNER_TEMP/drawing-base"
           mkdir -p "$base"
           tag=
@@ -995,6 +1005,17 @@ jobs:
         if: ${{ !cancelled() && matrix.arch == 'arm64' }}
         timeout-minutes: 15
         run: python3 tools/ci/window_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+
+      # What the windows of stacks leave behind when they close: a script opens
+      # them, changes them and closes them again, many times over, and neither
+      # the engine's memory nor its objects may grow. Apple's "heap" counts them,
+      # which takes some seconds each time, so fewer are opened than elsewhere
+      # (tools/ci/window_leak_check.py)
+      - name: Windows left behind check
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 4 --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
       # What a user and a script get of the screens: where a script is told they

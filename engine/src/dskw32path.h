@@ -33,8 +33,8 @@ bool OXTWindowsPathResolve(OXTStringRef p_path, OXTStringRef& r_resolved_path);
 
 // The long form, for a path of at least p_limit characters, and the path of
 // a long form
-void OXTWindowsPathToLongForm(OXTStringRef p_path, OXTStringRef& r_long_form, uindex_t p_limit = MAX_PATH - 1);
-void OXTWindowsPathFromLongForm(OXTStringRef p_long_form, OXTStringRef& r_path);
+bool OXTWindowsPathToLongForm(OXTStringRef p_path, OXTStringRef& r_long_form, uindex_t p_limit = MAX_PATH - 1);
+bool OXTWindowsPathFromLongForm(OXTStringRef p_long_form, OXTStringRef& r_path);
 
 // The path to open for "COM1:". Any other path is as it was.
 bool OXTWindowsPathToDevice(OXTStringRef p_path, OXTStringRef& r_device_path);

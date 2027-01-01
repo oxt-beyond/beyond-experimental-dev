@@ -142,9 +142,9 @@ on TestEmojiInTwoHalves
    delete stack "Test"
 end TestEmojiInTwoHalves
 
--- OXT-Beyond: an attribute that is there without a value is as if it were not
--- there, also where it is the start, type or value of a list, or the charset of
--- a page.
+-- OXT-Beyond: an attribute that is there without a value ended the engine where
+-- a list's start and type, or a page's charset, were looked at. It is as if it
+-- were not there.
 on TestAttributesWithoutAValue
    local tLine, tWith
    create stack "Test"

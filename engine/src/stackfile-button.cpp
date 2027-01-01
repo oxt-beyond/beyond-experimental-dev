@@ -141,7 +141,7 @@ bool OXTButton::savesasunicode(uint32_t p_version)
 	if (entry != NULL)
 		getentrytext();
 
-	const OXTStringRef t_texts[] = { label, menustring, acceltext };
+	const OXTStringRef t_texts[] = { *label, *menustring, *acceltext };
 	return IO_needs_unicode_legacy(t_texts, sizeof(t_texts) / sizeof(t_texts[0]));
 }
 
@@ -191,12 +191,12 @@ IO_stat OXTButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 	{
 		if (p_version < kOXTStackFileFormatVersion_7_0)
 		{
-			if ((stat = IO_write_stringref_legacy(label, stream, t_unicode)) != IO_NORMAL)
+			if ((stat = IO_write_stringref_legacy(*label, stream, t_unicode)) != IO_NORMAL)
 				return stat;
 		}
 		else
 		{
-			if ((stat = IO_write_stringref_new(label, stream, true)) != IO_NORMAL)
+			if ((stat = IO_write_stringref_new(*label, stream, true)) != IO_NORMAL)
 				return stat;
 		}
     }
@@ -215,7 +215,7 @@ IO_stat OXTButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			return stat;
 	}
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_write_nameref_new(menuname, stream, p_version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
+	if ((stat = IO_write_nameref_new(*menuname, stream, p_version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 		return stat;
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode; otherwise use
 	//   legacy unicode output.
@@ -223,12 +223,12 @@ IO_stat OXTButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 	{
 		if (p_version < kOXTStackFileFormatVersion_7_0)
 		{
-			if ((stat = IO_write_stringref_legacy(menustring, stream, t_unicode)) != IO_NORMAL)
+			if ((stat = IO_write_stringref_legacy(*menustring, stream, t_unicode)) != IO_NORMAL)
 				return stat;
 		}
 		else
 		{
-			if ((stat = IO_write_stringref_new(menustring, stream, true)) != IO_NORMAL)
+			if ((stat = IO_write_stringref_new(*menustring, stream, true)) != IO_NORMAL)
 				return stat;
 		}
     }
@@ -241,7 +241,7 @@ IO_stat OXTButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 	// since it wasn't added to the end, we must adjust.
 	if ((stat = IO_write_uint1(menumode > WM_MODAL ? menumode - 1 : menumode, stream)) != IO_NORMAL)
 		return stat;
-	if ((menumode == WM_OPTION || menumode == WM_TOP_LEVEL) && (!OXTNameIsEmpty(menuname) || flags & F_MENU_STRING))
+	if ((menumode == WM_OPTION || menumode == WM_TOP_LEVEL) && (!OXTNameIsEmpty(*menuname) || flags & F_MENU_STRING))
 		if ((stat = IO_write_uint2(menuhistory, stream)) != IO_NORMAL)
 			return stat;
 	if (flags & F_MENU_LINES)
@@ -252,12 +252,12 @@ IO_stat OXTButton::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 	//   legacy unicode output.
 	if (p_version < kOXTStackFileFormatVersion_7_0)
 	{
-		if ((stat = IO_write_stringref_legacy(acceltext, stream, t_unicode)) != IO_NORMAL)
+		if ((stat = IO_write_stringref_legacy(*acceltext, stream, t_unicode)) != IO_NORMAL)
 			return stat;
 	}
 	else
 	{
-		if ((stat = IO_write_stringref_new(acceltext, stream, true)) != IO_NORMAL)
+		if ((stat = IO_write_stringref_new(*acceltext, stream, true)) != IO_NORMAL)
 			return stat;
 	}
 
@@ -341,13 +341,17 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 	{
 		if (version < kOXTStackFileFormatVersion_7_0)
 		{
-			if ((stat = IO_read_stringref_legacy(label, stream, hasunicode())) != IO_NORMAL)
+			OXTAutoStringRef t_label;
+			if ((stat = IO_read_stringref_legacy(&t_label, stream, hasunicode())) != IO_NORMAL)
 				return checkloadstat(stat);
+			label . Reset(*t_label);
 		}
 		else
 		{
-			if ((stat = IO_read_stringref_new(label, stream, true)) != IO_NORMAL)
+			OXTAutoStringRef t_label;
+			if ((stat = IO_read_stringref_new(&t_label, stream, true)) != IO_NORMAL)
 				return checkloadstat(stat);
+			label . Reset(*t_label);
 		}
 	}
 
@@ -373,8 +377,10 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 	}
 	
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_read_nameref_new(menuname, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
+	OXTNewAutoNameRef t_menuname;
+	if ((stat = IO_read_nameref_new(&t_menuname, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 		return checkloadstat(stat);
+	menuname . Reset(*t_menuname);
 	
 	// MW-2013-11-19: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode; otherwise use
 	//   legacy unicode output.
@@ -382,13 +388,17 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 	{
 		if (version < kOXTStackFileFormatVersion_7_0)
 		{
-			if ((stat = IO_read_stringref_legacy(menustring, stream, hasunicode())) != IO_NORMAL)
+			OXTAutoStringRef t_menustring;
+			if ((stat = IO_read_stringref_legacy(&t_menustring, stream, hasunicode())) != IO_NORMAL)
 				return checkloadstat(stat);
+			menustring . Reset(*t_menustring);
 		}
 		else
 		{
-			if ((stat = IO_read_stringref_new(menustring, stream, true)) != IO_NORMAL)
+			OXTAutoStringRef t_menustring;
+			if ((stat = IO_read_stringref_new(&t_menustring, stream, true)) != IO_NORMAL)
 				return checkloadstat(stat);
+			menustring . Reset(*t_menustring);
 		}
 	}
 
@@ -403,7 +413,7 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 	if (menumode > WM_MODAL)
 		menumode++;
 	if ((menumode == WM_OPTION || menumode == WM_TOP_LEVEL)
-	        && (!OXTNameIsEmpty(menuname) || flags & F_MENU_STRING))
+	        && (!OXTNameIsEmpty(*menuname) || flags & F_MENU_STRING))
 		if ((stat = IO_read_uint2(&menuhistory, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 
@@ -415,13 +425,17 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 	//   legacy unicode output.
 	if (version < kOXTStackFileFormatVersion_7_0)
 	{
-		if ((stat = IO_read_stringref_legacy(acceltext, stream, hasunicode())) != IO_NORMAL)
+		OXTAutoStringRef t_acceltext;
+		if ((stat = IO_read_stringref_legacy(&t_acceltext, stream, hasunicode())) != IO_NORMAL)
 			return checkloadstat(stat);
+		acceltext . Reset(*t_acceltext);
 	}
 	else
 	{
-		if ((stat = IO_read_stringref_new(acceltext, stream, true)) != IO_NORMAL)
+		OXTAutoStringRef t_acceltext;
+		if ((stat = IO_read_stringref_new(&t_acceltext, stream, true)) != IO_NORMAL)
 			return checkloadstat(stat);
+		acceltext . Reset(*t_acceltext);
 	}
 
 	if ((stat = IO_read_uint2(&accelkey, stream)) != IO_NORMAL)
@@ -444,7 +458,7 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 		else
 			if (flags & F_TRAVERSAL_ON && !(flags & F_AUTO_ARM))
 				rect = OXTU_reduce_rect(rect, OXTfocuswidth);
-		if (!OXTNameIsEmpty(menuname))
+		if (!OXTNameIsEmpty(*menuname))
 		{
 			if (menumode != WM_CASCADE)
 				flags &= ~F_AUTO_ARM;
@@ -464,13 +478,13 @@ IO_stat OXTButton::load(IO_handle stream, uint32_t version)
 			return checkloadstat(stat);
 		if (type == OT_BDATA)
 		{
-			OXTCdata *newbdata = new (nothrow) OXTCdata;
+			// (There can be one for each card)
+			if (!OXTMemoryHasRoom())
+				return checkloadstat(IO_ERROR);
+			OXTAutoPointer<OXTCdata> newbdata = new (nothrow) OXTCdata;
 			if ((stat = newbdata->load(stream, this, version)) != IO_NORMAL)
-			{
-				delete newbdata;
 				return checkloadstat(stat);
-			}
-			newbdata->appendto(bdata);
+			newbdata.Release()->appendto(bdata);
 		}
 		else
 		{

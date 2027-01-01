@@ -316,31 +316,39 @@ void OXTPickExecPickOptionByIndex(OXTExecContext &ctxt, int p_chunk_type, OXTStr
         OXTAutoArray<OXTStringRef> t_options;
         t_old_offset = 0;
         
-        while (t_success && OXTStringFirstIndexOfChar(p_option_lists[i], t_delimiter, t_old_offset, kOXTCompareCaseless, t_new_offset))
+        // (A list can have any number of them)
+        bool t_is_last;
+        t_is_last = false;
+        while (t_success && !t_is_last)
         {
-            t_success = OXTStringCopySubstring(p_option_lists[i], OXTRangeMakeMinMax(t_old_offset, t_new_offset), t_option);
-            if (t_success)
-                t_options . Push(t_option);
+            t_is_last = !OXTStringFirstIndexOfChar(p_option_lists[i], t_delimiter, t_old_offset, kOXTCompareCaseless, t_new_offset);
+            if (t_is_last)
+                t_new_offset = OXTStringGetLength(p_option_lists[i]);
+
+            t_success = OXTMemoryHasRoom() && OXTStringCopySubstring(p_option_lists[i], OXTRangeMakeMinMax(t_old_offset, t_new_offset), t_option);
+            if (t_success && !t_options . Push(t_option))
+            {
+                OXTValueRelease(t_option);
+                t_success = false;
+            }
             
             t_old_offset = t_new_offset + 1;
         }
-        // Append the remaining part of the options
-        t_success = OXTStringCopySubstring(p_option_lists[i], OXTRangeMakeMinMax(t_old_offset, OXTStringGetLength(p_option_lists[i])), t_option);
-        if (t_success)
-            t_options . Push(t_option);
         
         t_options . Take(t_pick_list . options, t_pick_list . option_count);
         t_pick_list . initial = p_initial_indices[i];
-        t_pick_lists . Push(t_pick_list);
+        OXTMust(t_pick_lists . Push(t_pick_list));
     }
     
     bool t_cancelled;
     
-    uindex_t *t_result;
+    uindex_t *t_result = nil;
     uindex_t t_result_count = 0;
     
     // Open the picker and allow the user to select the options
-    if (t_success)
+    if (!t_success)
+        ctxt . Throw();
+    else
         t_success = OXTSystemPickOption(t_pick_lists . Ptr(), t_pick_lists . Size(), t_result, t_result_count, p_use_hilite_type, p_use_picker, p_use_cancel, p_use_done, t_cancelled, p_button_rect);
     
     ctxt.SetTheResultToEmpty();
@@ -364,15 +372,21 @@ void OXTPickExecPickOptionByIndex(OXTExecContext &ctxt, int p_chunk_type, OXTStr
                     t_success = OXTListAppend(*t_indices, *t_index);
             }
             OXTAutoStringRef t_string;
-			/* UNCHECKED */ OXTListCopyAsString(*t_indices, &t_string);
-            ctxt . SetTheResultToValue(*t_string);
+            if (t_success && OXTListCopyAsString(*t_indices, &t_string))
+                ctxt . SetTheResultToValue(*t_string);
+            else
+                ctxt . Throw();
         }
     }
     
     // Free memory
+    OXTMemoryDeleteArray(t_result);
     for (uindex_t i = 0; i < t_pick_lists . Size(); i++)
+    {
         for (uindex_t j = 0; j < t_pick_lists[i] . option_count; j++)
             OXTValueRelease(t_pick_lists[i] . options[j]);
+        OXTMemoryDeleteArray(t_pick_lists[i] . options);
+    }
 }
 
 // pick [ "multiple" ] (podcast(s), song(s), audiobook(s), movie(s), musicvideo(s)) from library
@@ -427,7 +441,11 @@ void OXTPickExecPickPhotoAndResize(OXTExecContext& ctxt, intenum_t p_source, uin
     iptr -> attach(OP_CENTER, false);
     
     OXTAutoDataRef t_text;
-    OXTDataCreateWithBytes((const byte_t *)t_image_data, (uindex_t)t_image_data_size, &t_text);
+    if (!OXTDataCreateWithBytes((const byte_t *)t_image_data, (uindex_t)t_image_data_size, &t_text))
+    {
+        ctxt . Throw();
+        return;
+    }
     iptr -> SetText(ctxt, *t_text);
 }
 

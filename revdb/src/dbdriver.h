@@ -57,7 +57,6 @@ inline void *operator new(size_t, void *p, const char *, long)
 #define RAWSIZE 64000
 #define LONG_CHUNK_SIZE 64000
 
-#define align(x) (((x) / sizeof(char*) + 1) * sizeof(char*))
 
 char *longtostring(long inValue);
 
@@ -82,6 +81,10 @@ char *parse_value(char *cmd, DBString* data, DBString *bindargs, unsigned int nu
 #define F_NAMESIZE 255 
 
 extern const char DBNullValue[];
+
+// The error for want of memory. A driver gives it as the error of its connection, and revDB then
+// gives the script an error, not a result
+extern const char DBNoMemory[];
 
 //list of database column types
 enum DBFieldType {
@@ -158,6 +161,10 @@ class DBList
 //  DBConnection abstract interface
 //
 
+// For getErrorMessage, when the last error is only looked at: the next one who asks
+// gets it too (for a driver that doesn't know it, it is True)
+enum { kDBErrorStaysUnread = 2 };
+
 class DBConnection: public DBObject
 {
 public:
@@ -183,6 +190,8 @@ public:
 	virtual DBCursor *findCursor(int fid) = 0;
 	virtual DBCursor *findCursorIndex(int fid) = 0;
 	virtual int countCursors() = 0;
+	// First without a buffer, for the size that it has to have, which is negative if there is no
+	// memory for the names, and then with one
 	virtual	void getTables(char *buffer, int *bufsize) = 0;
 
 protected:
@@ -194,6 +203,15 @@ class DBConnection2: public DBConnection
 {
 public:
 	virtual int getVersion(void) = 0;
+};
+
+// Version 3: what connect is given is in the native encoding, which has the letters of one alphabet
+// only. This one has the arguments in UTF-8 as well, for a file or a data source with other letters
+// in its name
+class DBConnection3: public DBConnection2
+{
+public:
+	virtual Bool connectUTF8(char **utf8_args, char **args, int numargs) = 0;
 };
 
 
