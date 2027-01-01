@@ -25,6 +25,15 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "callstack.h"
 
+#if defined(__EMSCRIPTEN__)
+// (what the linker calls the two ends of it)
+extern "C"
+{
+	extern const char __stack_low;
+	extern const char __stack_high;
+}
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 
 static const uint32_t kRecursionLimit = 400000;
@@ -104,7 +113,10 @@ static const char *find_end(const char *p_here, size_t& r_size)
 		t_size = static_cast<const char *>(t_info . BaseAddress) + t_info . RegionSize - t_end;
 	}
 #elif defined(__EMSCRIPTEN__)
-	// OXTEmscriptenIsCallStackFull knows more
+	// (This one is in the page's memory. The browser's own is the one that is full first
+	// in most browsers: OXTEmscriptenIsCallStackFull knows of that)
+	t_end = &__stack_low;
+	t_size = reinterpret_cast<uintptr_t>(&__stack_high) - reinterpret_cast<uintptr_t>(t_end);
 #elif defined(__APPLE__)
 	t_size = pthread_get_stacksize_np(pthread_self());
 	t_end = static_cast<const char *>(pthread_get_stackaddr_np(pthread_self())) - t_size;
@@ -167,12 +179,12 @@ bool OXTHandlersAreTooDeep(void *p_here)
 	if (s_limited && OXTCallStackGetTaken(p_here) > s_recursion_limit)
 		return true;
 #if defined(__EMSCRIPTEN__)
-	return s_limited && OXTEmscriptenIsCallStackFull(p_here, false);
-#else
+	if (s_limited && OXTEmscriptenIsCallStackFull(p_here, false))
+		return true;
+#endif
 	// (An eighth sooner than what is in a handler, so that one which calls itself in a
 	// value() stops as others do, and not because its value() cannot be read.)
 	return has_less_than(left_for_the_rest() + left_for_the_rest() / 8, p_here);
-#endif
 }
 
 bool OXTCallStackIsNearlyFull(void *p_here)

@@ -42,7 +42,8 @@ settings = {
     'BINARYEN_EXTRA_PASSES': '--one-caller-inline-max-function-size=200',
 
     # The C stack. The engine stops a script's recursion well before this
-    # (the recursionLimit, 400000 bytes by default).
+    # (the recursionLimit, 400000 bytes by default; with a larger one, at
+    # the last 144 KB of it, as engine/src/callstack.cpp knows where it ends).
     'STACK_SIZE': 4 * 1024 * 1024,
 
     'ALLOW_MEMORY_GROWTH': 1,
