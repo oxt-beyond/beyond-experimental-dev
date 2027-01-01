@@ -765,9 +765,11 @@ ProcessThread(void *p_argument)
 	t_output.total = 0;
 	t_output.failed = false;
 
+	/* (Both are ended below, whether they could begin or not) */
 	PipeReader t_out, t_err;
-	if (!PipeReaderInit(t_out, &t_process->out_pipe, 1) ||
-	    !PipeReaderInit(t_err, &t_process->err_pipe, 2))
+	bool t_has_out = PipeReaderInit(t_out, &t_process->out_pipe, 1);
+	bool t_has_err = PipeReaderInit(t_err, &t_process->err_pipe, 2);
+	if (!t_has_out || !t_has_err)
 		t_output.failed = true;
 
 	char *t_write_buffer = static_cast<char *>(malloc(kOXTAsyncPipeChunk));
