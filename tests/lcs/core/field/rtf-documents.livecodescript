@@ -113,6 +113,9 @@ on TestRtfEncodings
       TestAssertIs "a letter of a font with the character set" && item 1 of tCase, TextWithNumbers(), "<" & item 2 of tCase & ">"
       set the itemDelimiter to comma
    end repeat
+   -- Thai: its first letter and its last, and the signs that Windows has with them
+   ShowDocument "\f1\'a1\'fb\'80\'85\'93\'97", "\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 First;}{\f1\fnil\fcharset222 Second;}}"
+   TestAssertIs "letters of Thai", TextWithNumbers(), "<3585><3675><8364><8230><8220><8212>"
    -- Two bytes that are one letter
    repeat for each item tCase in "128=82A0=12354,129=B0A1=44032,134=B0A1=21834,136=A440=19968"
       set the itemDelimiter to "="
