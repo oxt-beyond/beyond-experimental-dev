@@ -64,9 +64,11 @@ static uint8_t __OXTTextFindInfo(codepoint_t p_codepoint)
     uint8_t t_info;
     t_info = kOXTTextCharIsKnown;
     
-    // (White space is a base character that the property doesn't always include.)
+    // (White space is a base character that the property doesn't always include. Nor
+    // does it include control characters, such as NUL, which join with nothing.)
     if (OXTUnicodeGetBinaryProperty(p_codepoint, kOXTUnicodePropertyGraphemeBase) ||
-        OXTUnicodeGetBinaryProperty(p_codepoint, kOXTUnicodePropertyWhiteSpace))
+        OXTUnicodeGetBinaryProperty(p_codepoint, kOXTUnicodePropertyWhiteSpace) ||
+        p_codepoint < 0x20 || (p_codepoint >= 0x7F && p_codepoint < 0xA0))
         t_info |= kOXTTextCharIsBase;
     
     if (OXTUnicodeCodepointIsNormalisedNFC(p_codepoint))
