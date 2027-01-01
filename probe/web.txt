@@ -1,2 +1,3 @@
 11:01 the stack check in a page
 11:22 with externalv0, and the newest parts
+11:33 the newest joint state; an expression asks without calling anything; script tests and speed
