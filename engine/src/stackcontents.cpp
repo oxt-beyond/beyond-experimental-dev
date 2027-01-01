@@ -250,8 +250,17 @@ OXTGroup *OXTStack::getgroupwith(OXTControl *p_control)
 bool OXTStack::isingroup(OXTObject *p_object, OXTObject *p_group)
 {
 	OXTObject *t_object = p_object;
-	while (t_object != nullptr && t_object->gettype() >= CT_GROUP)
+	bool t_was_edited = false;
+	while (t_object != nullptr)
 	{
+		// (While a group is edited, what is in it is on a card of its own)
+		if (!t_was_edited && iscardofediting(t_object))
+		{
+			t_was_edited = true;
+			t_object = editing;
+		}
+		if (t_object->gettype() < CT_GROUP)
+			return false;
 		if (t_object == p_group)
 			return true;
 		OXTGroup *t_owner = nullptr;

@@ -124,3 +124,43 @@ on TestTheCurrentCard
    TestAssertIs "one that is", the currentCard of stack "EditGroups", "Three"
    TestAssertIs "all are there", _Cards(), "One,Two,Three"
 end TestTheCurrentCard
+
+-- (The group was put into itself, and the engine ended as soon as the editing did)
+on _RelayerTheGroup
+   set the defaultStack to "EditGroups"
+   relayer this background after button "Inside"
+end _RelayerTheGroup
+
+on _RelayerTheGroupThatItIsIn
+   set the defaultStack to "EditGroups"
+   relayer background "Around" to front of this card
+end _RelayerTheGroupThatItIsIn
+
+on TestTheGroupIsNotMovedIntoItself
+   set the defaultStack to "EditGroups"
+   -- (the stack is at another card: on its own the two would not be on the same card)
+   go card "Three"
+   start editing group "Group" of card "One"
+   TestAssertThrow "the group after what is in it", "_RelayerTheGroup", the long id of me, "EE_RELAYER_ILLEGALMOVE"
+   set the defaultStack to "EditGroups"
+   stop editing
+   TestAssertIs "what was edited has what it had", _Controls("One"), "Group,Inside,Outside"
+
+   go card "One"
+   create group "Around"
+   relayer group "Group" to front of group "Around"
+   TestAssertIs "a group in a group", _Controls("One"), "Outside,Around,Group,Inside"
+   go card "Three"
+   start editing group "Group" of card "One"
+   TestAssertThrow "the group around it", "_RelayerTheGroupThatItIsIn", the long id of me, "EE_RELAYER_ILLEGALMOVE"
+   set the defaultStack to "EditGroups"
+   stop editing
+   TestAssertIs "both have what they had", _Controls("One"), "Outside,Around,Group,Inside"
+
+   -- what is in it still moves
+   start editing group "Group" of card "One"
+   create button "Second"
+   relayer button "Second" before button "Inside"
+   stop editing
+   TestAssertIs "what is in it has another place", _Controls("One"), "Outside,Around,Group,Second,Inside"
+end TestTheGroupIsNotMovedIntoItself
