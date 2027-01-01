@@ -32,7 +32,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "util.h"
 #include "date.h"
-#include "calendardays.h"
 #include "osspec.h"
 
 #include "globals.h"
@@ -130,38 +129,11 @@ real8 OXTS_microseconds(void)
 // LocalTime), or before 1601, which SYSTEMTIME cannot hold, the zone's
 // standard time.
 
-// The seconds from 1970-01-01 00:00:00 to the date and time, with fields out
-// of range carried over as timegm does (month 13 is January of the next year).
-static int64_t datetime_to_epoch_seconds(const OXTDateTime& p_datetime)
-{
-	int64_t t_months = (int64_t)p_datetime . year * 12 + (p_datetime . month - 1);
-	int64_t t_year = OXTCalendar::FloorDiv(t_months, 12);
-	int64_t t_month = t_months - t_year * 12 + 1;
-	int64_t t_days = OXTCalendar::DaysFromCivil(t_year, t_month, p_datetime . day);
-	return t_days * 86400 + (int64_t)p_datetime . hour * 3600 + (int64_t)p_datetime . minute * 60 + p_datetime . second;
-}
-
-static void epoch_seconds_to_datetime(int64_t p_seconds, OXTDateTime& r_datetime)
-{
-	int64_t t_days = OXTCalendar::FloorDiv(p_seconds, 86400);
-	int64_t t_second_of_day = p_seconds - t_days * 86400;
-	int64_t t_year;
-	int t_month, t_day;
-	OXTCalendar::CivilFromDays(t_days, t_year, t_month, t_day);
-	r_datetime . year = (int4)t_year;
-	r_datetime . month = t_month;
-	r_datetime . day = t_day;
-	r_datetime . hour = (int4)(t_second_of_day / 3600);
-	r_datetime . minute = (int4)((t_second_of_day / 60) % 60);
-	r_datetime . second = (int4)(t_second_of_day % 60);
-	r_datetime . bias = 0;
-}
-
 // A SYSTEMTIME holds the years 1601 to 30827.
 static bool epoch_seconds_to_systemtime(int64_t p_seconds, SYSTEMTIME& r_time)
 {
 	OXTDateTime t_datetime;
-	epoch_seconds_to_datetime(p_seconds, t_datetime);
+	OXTDateTimeFromSeconds(p_seconds, t_datetime);
 	if (t_datetime . year < 1601 || t_datetime . year > 30827)
 		return false;
 	r_time . wYear = (WORD)t_datetime . year;
@@ -185,7 +157,7 @@ static int64_t systemtime_to_epoch_seconds(const SYSTEMTIME& p_time)
 	t_datetime . minute = p_time . wMinute;
 	t_datetime . second = p_time . wSecond;
 	t_datetime . bias = 0;
-	return datetime_to_epoch_seconds(t_datetime);
+	return OXTDateTimeToSeconds(t_datetime);
 }
 
 // The offset of the time zone's standard time from universal time, in
@@ -201,7 +173,7 @@ static int64_t standard_time_offset(void)
 static void universal_to_local_any_year(OXTDateTime& x_datetime)
 {
 	int64_t t_universal, t_local;
-	t_universal = datetime_to_epoch_seconds(x_datetime);
+	t_universal = OXTDateTimeToSeconds(x_datetime);
 
 	SYSTEMTIME t_universal_time, t_local_time;
 	if (epoch_seconds_to_systemtime(t_universal, t_universal_time) &&
@@ -210,14 +182,14 @@ static void universal_to_local_any_year(OXTDateTime& x_datetime)
 	else
 		t_local = t_universal + standard_time_offset();
 
-	epoch_seconds_to_datetime(t_local, x_datetime);
+	OXTDateTimeFromSeconds(t_local, x_datetime);
 	x_datetime . bias = (int4)((t_local - t_universal) / 60);
 }
 
 static void local_to_universal_any_year(OXTDateTime& x_datetime)
 {
 	int64_t t_local, t_universal;
-	t_local = datetime_to_epoch_seconds(x_datetime);
+	t_local = OXTDateTimeToSeconds(x_datetime);
 
 	SYSTEMTIME t_local_time, t_universal_time;
 	if (epoch_seconds_to_systemtime(t_local, t_local_time) &&
@@ -226,7 +198,7 @@ static void local_to_universal_any_year(OXTDateTime& x_datetime)
 	else
 		t_universal = t_local - standard_time_offset();
 
-	epoch_seconds_to_datetime(t_universal, x_datetime);
+	OXTDateTimeFromSeconds(t_universal, x_datetime);
 }
 
 bool OXTS_datetimetolocal(OXTDateTime& x_datetime)
@@ -277,7 +249,7 @@ bool OXTS_datetimetoseconds(const OXTDateTime& p_datetime, double& r_seconds)
 	__time64_t t_universal_time;
 	t_universal_time = _mkgmtime64(&t_universal_tm);
 	if (t_universal_time == -1)
-		t_universal_time = datetime_to_epoch_seconds(p_datetime);
+		t_universal_time = OXTDateTimeToSeconds(p_datetime);
 
 	r_seconds = (double)t_universal_time;
 
@@ -297,7 +269,7 @@ bool OXTS_secondstodatetime(double p_seconds, OXTDateTime& r_datetime)
 	struct tm t_universal_tm;
 	if (_gmtime64_s(&t_universal_tm, &t_universal_time) != 0)
 	{
-		epoch_seconds_to_datetime(t_universal_time, r_datetime);
+		OXTDateTimeFromSeconds(t_universal_time, r_datetime);
 		return true;
 	}
 

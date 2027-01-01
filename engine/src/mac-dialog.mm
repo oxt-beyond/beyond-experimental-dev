@@ -28,6 +28,7 @@
 #include "platform-internal.h"
 
 #include "mac-internal.h"
+#include "dskmacfiles.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -36,42 +37,33 @@ extern bool OXTS_resolvepath(OXTStringRef p_path, OXTStringRef &r_folderpath);
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static void resolve_alias(NSString *p_path, NSString *&r_path_resolved)
-{	
-	CFURLRef t_url;
-	t_url = (CFURLRef) [NSURL fileURLWithPath: p_path];
+// The path of what an alias is for, or the path itself when it is none. (For a
+// volume that is not there nobody is asked to connect it: [[ Bug 10427 ]])
+static NSString *resolve_alias(NSString *p_path)
+{
+	const char *t_path;
+	t_path = [p_path fileSystemRepresentation];
 	
-	Boolean t_is_folder;
-	t_is_folder = False;	
-	Boolean t_is_alias;
-	t_is_alias = False;
-	FSRef t_fs_ref;
+	char t_resolved[PATH_MAX];
+	if (t_path == nil || !OXTMacResolveAlias(t_path, t_resolved, true))
+		return p_path;
 	
-	// MM-2012-10-05: [[ Bug 10427 ]] Check to see if path is an alias before resolving. Should solve hangs related to unmounted network drives.
-	if (t_url != nil)
-		if (CFURLGetFSRef(t_url, &t_fs_ref))
-			if (FSIsAliasFile(&t_fs_ref, &t_is_alias, &t_is_folder) != noErr)
-				t_is_alias = False;
+	return [[NSFileManager defaultManager] stringWithFileSystemRepresentation: t_resolved length: strlen(t_resolved)];
+}
+
+// The attributes of a file, and for a link those of what it leads to. (That can be another
+// link, which then has its own, as it always had here. There are none when it is nothing)
+static NSDictionary *attributes_of_file(NSString *p_path)
+{
+	NSFileManager *t_files;
+	t_files = [NSFileManager defaultManager];
 	
-	CFStringRef t_path_resolved;
-	t_path_resolved = nil;
+	NSString *t_target;
+	t_target = [t_files destinationOfSymbolicLinkAtPath: p_path error: nil];
+	if (t_target != nil)
+		p_path = [t_target hasPrefix: @"/"] ? t_target : [[p_path stringByDeletingLastPathComponent] stringByAppendingPathComponent: t_target];
 	
-	if (t_is_alias)
-		if (FSResolveAliasFileWithMountFlags(&t_fs_ref, true, &t_is_folder, &t_is_alias, kResolveAliasFileNoUI) == noErr)
-		{
-			CFURLRef t_url_resolved;
-			t_url_resolved = CFURLCreateFromFSRef(nil, &t_fs_ref);
-			if (t_url_resolved != nil)
-			{
-				t_path_resolved = CFURLCopyFileSystemPath(t_url_resolved, kCFURLPOSIXPathStyle);
-				CFRelease(t_url_resolved);
-			}
-		}		
-	
-	if (t_path_resolved != nil)	
-		r_path_resolved = (NSString *) t_path_resolved;
-	else
-		r_path_resolved = [[NSString alloc] initWithString: p_path];
+	return [t_files attributesOfItemAtPath: p_path error: nil];
 }
 
 static bool folder_path_from_initial_path(OXTStringRef p_path, OXTStringRef &r_folderpath)
@@ -129,7 +121,7 @@ struct OXTMacPlatformDialogNest
 	OXTMacPlatformDialogNest *t_nest;
 	t_nest = (OXTMacPlatformDialogNest *)contextInfo;
 	
-	if (returnCode == NSOKButton)
+	if (returnCode == NSModalResponseOK)
 		t_nest -> result = kOXTPlatformDialogResultSuccess;
 	else
 		t_nest -> result = kOXTPlatformDialogResultCancel;
@@ -142,11 +134,33 @@ struct OXTMacPlatformDialogNest
 static OXTMacPlatformDialogNest *s_dialog_nesting = nil;
 static OXTOpenSaveDialogDelegate *s_dialog_delegate = nil;
 
-static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSavePanel *p_panel, OXTStringRef p_folder, OXTStringRef p_file)
+// OXT-Beyond: a save panel has its folder and its name from these older calls.
+// They show the name as the Finder does, without its suffix where the user has
+// those hidden and with a "/" for a ":", and -setNameFieldStringValue:, which
+// Apple has in their place, shows every name as it is.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static NSModalResponse run_save_panel(NSSavePanel *p_panel, NSString *p_folder, NSString *p_name)
+{
+	return [p_panel runModalForDirectory: p_folder file: p_name];
+}
+
+static void begin_save_sheet(NSSavePanel *p_panel, NSString *p_folder, NSString *p_name, NSWindow *p_window, OXTMacPlatformDialogNest *p_nest)
 {
 	if (s_dialog_delegate == nil)
 		s_dialog_delegate = [[OXTOpenSaveDialogDelegate alloc] init];
 	
+	[p_panel beginSheetForDirectory: p_folder
+							   file: p_name
+					 modalForWindow: p_window
+					  modalDelegate: s_dialog_delegate
+					 didEndSelector: @selector(panelDidEnd:returnCode:contextInfo:)
+						contextInfo: p_nest];
+}
+#pragma clang diagnostic pop
+
+static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSavePanel *p_panel, OXTStringRef p_folder, OXTStringRef p_file)
+{
 	OXTMacPlatformDialogNest *t_nest;
 	/* UNCHECKED */ OXTMemoryNew(t_nest);
 	t_nest -> next = s_dialog_nesting;
@@ -166,13 +180,17 @@ static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSa
 	if (p_file != nil)
 		t_initial_file = OXTStringConvertToAutoreleasedNSString(p_file);
 	
+	// (Without a folder a panel opens at the one it had last)
+	bool t_is_save_panel;
+	t_is_save_panel = ![p_panel isKindOfClass: [NSOpenPanel class]];
+	if (!t_is_save_panel && t_initial_folder != nil)
+		[p_panel setDirectoryURL: [NSURL fileURLWithPath: t_initial_folder isDirectory: YES]];
 	
 	if (p_owner == nil)
 	{
 		t_nest -> owner = nil;
 		
-		// MM-2012-03-16: [[ Bug ]] Use runModalForDirectory:file: rather than setting directory and file - methods only introduced in 10.6
-		if ([p_panel runModalForDirectory: t_initial_folder file: t_initial_file] == NSOKButton)
+		if ((t_is_save_panel ? run_save_panel(p_panel, t_initial_folder, t_initial_file) : [p_panel runModal]) == NSModalResponseOK)
 			t_nest -> result = kOXTPlatformDialogResultSuccess;
 		else
 			t_nest -> result = kOXTPlatformDialogResultCancel;
@@ -181,14 +199,16 @@ static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSa
 		//   its close animation, so the window under the pointer is ours again.
 		[p_panel orderOut: nil];
 	}
+	else if (t_is_save_panel)
+		begin_save_sheet(p_panel, t_initial_folder, t_initial_file, ((OXTMacPlatformWindow *)p_owner) -> GetHandle(), t_nest);
 	else
 	{
-		[p_panel beginSheetForDirectory: t_initial_folder
-								   file: t_initial_file
-						 modalForWindow: ((OXTMacPlatformWindow *)p_owner) -> GetHandle()
-						  modalDelegate: s_dialog_delegate
-						 didEndSelector: @selector(panelDidEnd:returnCode:contextInfo:)
-							contextInfo: t_nest];
+		[p_panel beginSheetModalForWindow: ((OXTMacPlatformWindow *)p_owner) -> GetHandle() completionHandler: ^(NSModalResponse p_response) {
+			if (p_response == NSModalResponseOK)
+				t_nest -> result = kOXTPlatformDialogResultSuccess;
+			else
+				t_nest -> result = kOXTPlatformDialogResultCancel;
+		}];
 	}
 }
 
@@ -226,10 +246,7 @@ OXTPlatformDialogResult OXTPlatformEndFolderDialog(OXTStringRef& r_selected_fold
 	
 	if (s_dialog_nesting -> result == kOXTPlatformDialogResultSuccess)
 	{
-		NSString *t_alias;
-		resolve_alias([s_dialog_nesting -> panel filename], t_alias);
-        /* UNCHECKED */ OXTStringCreateWithCFStringRef((CFStringRef)t_alias, r_selected_folder);
-		[t_alias release];
+        /* UNCHECKED */ OXTStringCreateWithCFStringRef((CFStringRef)resolve_alias([[s_dialog_nesting -> panel URL] path]), r_selected_folder);
 	}
 	else
 		r_selected_folder = nil;
@@ -363,7 +380,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 
 - (OXTStringRef)currentType;
 
-- (BOOL)panel:(id)sender shouldShowFilename:(NSString *)filename;
+- (BOOL)panel:(id)sender shouldEnableURL:(NSURL *)url;
 
 @end
 
@@ -380,7 +397,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	[ m_label setEditable: NO ];
 	[ m_label setSelectable: NO ];
 	[ m_label setBordered: NO ];
-	[ m_label setAlignment: NSRightTextAlignment ];
+	[ m_label setAlignment: NSTextAlignmentRight ];
 	[ m_label setDrawsBackground: NO ];
 	
 	m_options = [ [ NSPopUpButton alloc ] initWithFrame: NSMakeRect(63, 2, 250, 26) ];
@@ -485,8 +502,11 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 }
 
 // MM-2012-02-28: [[BUG 10003]] Make sure we filter out files appropriately
-- (BOOL)panel:(id)sender shouldShowFilename:(NSString *)filename
+- (BOOL)panel:(id)sender shouldEnableURL:(NSURL *)url
 {
+	NSString *filename;
+	filename = [url path];
+	
 	// No filters to filter against
 	if (m_filters == nil || (m_filter->extension_count == 0 && m_filter->filetypes_count == 0))
 		return YES;
@@ -501,15 +521,12 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	
 	// MM-2012-09-25: [[ Bug 10407 ]] Filter on the attirbutes of the target of the alias, rather than the alias.
 	NSString *t_filename_resolved;
-	resolve_alias(filename, t_filename_resolved);
+	t_filename_resolved = resolve_alias(filename);
 	
 	NSDictionary *t_attr;
-	t_attr = [[NSFileManager defaultManager] fileAttributesAtPath: t_filename_resolved traverseLink: YES];
+	t_attr = attributes_of_file(t_filename_resolved);
 	if (t_attr == nil)
-	{
-		[t_filename_resolved release];
 		return NO;
-	}
 	
 	BOOL t_should_show;
 	t_should_show = NO;
@@ -538,7 +555,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	}
 	
 	// Check the various HFS codes to see if they match any of the typesin the filter
-	if (!t_should_show && m_filters->filetypes_count > 0)
+	if (!t_should_show && m_filter->filetypes_count > 0)
 	{
 		// For regular files, extract any type and creator codes - these are four character codes e.g. REVO
 		char t_type[5];
@@ -568,7 +585,6 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 				t_should_show = YES;
 	}
 	
-	[t_filename_resolved release];
 	return t_should_show;
 }
 
@@ -662,7 +678,7 @@ OXTPlatformDialogResult OXTPlatformEndFileDialog(OXTPlatformFileDialogKind p_kin
 		
 		if (p_kind == kOXTPlatformFileDialogKindSave)
 		{
-            /* UNCHECKED */ OXTStringCreateWithCFStringRef((CFStringRef)[s_dialog_nesting -> panel filename], r_paths);
+            /* UNCHECKED */ OXTStringCreateWithCFStringRef((CFStringRef)[[s_dialog_nesting -> panel URL] path], r_paths);
 			if (t_accessory != nil && [t_accessory currentType] != nil)
 				r_type = OXTValueRetain([t_accessory currentType]);
 			else
@@ -672,17 +688,14 @@ OXTPlatformDialogResult OXTPlatformEndFileDialog(OXTPlatformFileDialogKind p_kin
 		{
 			OXTStringCreateMutable(0, r_paths);
             
-			for(uint32_t i = 0; i < [[(NSOpenPanel *)s_dialog_nesting -> panel filenames] count ]; i++)
+			NSArray<NSURL *> *t_urls;
+			t_urls = [(NSOpenPanel *)s_dialog_nesting -> panel URLs];
+			for(NSUInteger i = 0; i < [t_urls count]; i++)
 			{
 				// MM-2012-09-25: [[ Bug 10407 ]] Resolve alias (if any) of the returned files.
-				NSString *t_alias;
-				resolve_alias([[(NSOpenPanel *)s_dialog_nesting -> panel filenames] objectAtIndex: i], t_alias);
-                
 				OXTAutoStringRef t_conv_filename;			
-				if (OXTStringCreateWithCFStringRef((CFStringRef)t_alias, &t_conv_filename))
+				if (OXTStringCreateWithCFStringRef((CFStringRef)resolve_alias([[t_urls objectAtIndex: i] path]), &t_conv_filename))
 					/* UNCHECKED */ OXTStringAppendFormat(r_paths, "%s%@", i > 0 ? "\n" : "", *t_conv_filename);
-
-				[t_alias release];
 			}
 			if (t_accessory != nil && [t_accessory currentType] != nil)
 				r_type = OXTValueRetain([t_accessory currentType]);
@@ -731,13 +744,13 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
     mOkButton = [[NSButton alloc] init];
     mCancelButton = [[NSButton alloc] init];
     
-    mOkButton.bezelStyle = NSRoundedBezelStyle;
+    mOkButton.bezelStyle = NSBezelStyleRounded;
     mOkButton.imagePosition = NSNoImage;
     [mOkButton setTitle: @"OK"];
     [mOkButton setAction:@selector(pickerOkClicked)];
     [mOkButton setTarget:self];
     
-    mCancelButton.bezelStyle = NSRoundedBezelStyle;
+    mCancelButton.bezelStyle = NSBezelStyleRounded;
     mCancelButton.imagePosition = NSNoImage;
     [mCancelButton setTitle: @"Cancel"];
     [mCancelButton setAction:@selector(pickerCancelClicked)];
@@ -810,7 +823,7 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
     NSRect cancelRect = { { ButtonSideMargin,
         ButtonBottomMargin },
         { ButtonWidth, ButtonHeight } };
-    [mCancelButton setButtonType: NSMomentaryLightButton];
+    [mCancelButton setButtonType: NSButtonTypeMomentaryLight];
     [mCancelButton setFrame:cancelRect];
     [mCancelButton setNeedsDisplay:YES];
     
@@ -818,7 +831,7 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
     NSRect okRect = { { cancelRect.origin.x + ButtonWidth + ButtonSpacing,
         ButtonBottomMargin },
         { ButtonWidth, ButtonHeight } };
-    [mOkButton setButtonType: NSMomentaryLightButton];
+    [mOkButton setButtonType: NSButtonTypeMomentaryLight];
     [mOkButton setFrame:okRect];
     [mOkButton setNeedsDisplay:YES];
     
@@ -856,8 +869,8 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
         
         // If we have no colorspace, or the colorspace is not already RGB convert.
         if (t_colorspace == nil ||
-            [t_colorspace colorSpaceModel] != NSRGBColorSpaceModel)
-            t_color = [t_color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+            [t_colorspace colorSpaceModel] != NSColorSpaceModelRGB)
+            t_color = [t_color colorUsingColorSpace: [NSColorSpace genericRGBColorSpace]];
     
         // Convert the value from to a colour component value.
         s_color_dialog_color . red   = (uint2) ([t_color redComponent] * UINT16_MAX);
@@ -885,7 +898,7 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
 		return result;
 	};
 	
-	eventMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSKeyDownMask handler:handler];
+	eventMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:handler];
 }
 
 - (void)windowDidResize:(NSNotification *)notification
@@ -957,7 +970,7 @@ void OXTPlatformBeginColorDialog(OXTStringRef p_title, const OXTColor& p_color)
                                                                                        contentView:t_pickerView];
     
     // Set the color picker attributes
-    [t_colorPicker setStyleMask:[t_colorPicker styleMask] & ~NSClosableWindowMask];
+    [t_colorPicker setStyleMask:[t_colorPicker styleMask] & ~NSWindowStyleMaskClosable];
     [t_colorPicker setDelegate: s_color_dialog_delegate];
     
     // Make the colour picker the first window.

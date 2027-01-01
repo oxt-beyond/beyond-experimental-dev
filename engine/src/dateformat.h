@@ -97,6 +97,21 @@ void OXTDateTimeNormalize(OXTDateTime& x_datetime);
 // Whether each part is one that a date and a time can have
 bool OXTDateTimeIsValid(const OXTDateTime& p_datetime);
 
+// The seconds from the start of 1970 to a date and time, whose parts may be past the end of
+// their month, day or hour, and the date and time that is so many seconds after it. The bias
+// is not looked at, and is 0.
+int64_t OXTDateTimeToSeconds(const OXTDateTime& p_datetime);
+void OXTDateTimeFromSeconds(int64_t p_seconds, OXTDateTime& r_datetime);
+
+#ifdef _MACOSX
+typedef const struct __CFTimeZone *CFTimeZoneRef;
+
+// The same from the start of 2001, as macOS counts, for a date and time in one of its time
+// zones, or in universal time for NULL (syscfdate.cpp)
+double OXTMacDateTimeToSeconds(CFTimeZoneRef p_zone, const OXTDateTime& p_datetime);
+void OXTMacDateTimeFromSeconds(CFTimeZoneRef p_zone, double p_seconds, OXTDateTime& r_datetime);
+#endif
+
 // The systems say how a language writes dates and times with a letter for each part, as
 // many as it has digits: "dd.MM.yyyy". These give the form that says the same.
 enum class OXTDateTimePattern

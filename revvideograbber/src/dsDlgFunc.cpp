@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #undef UNICODE
 #undef _UNICODE
 
@@ -119,7 +123,7 @@ BOOL CALLBACK _DisplayModeSelectProc( HWND hDlg, UINT uiMsg, WPARAM wParam, LPAR
 
         for (lItem = 0; lItem < gs_nLB; lItem++)
         {
-            sprintf( szText, "%s", gs_a_strLBContent[lItem]);
+            snprintf( szText, sizeof(szText), "%s", gs_a_strLBContent[lItem]);
 
             lLBItem = SendDlgItemMessage( hDlg, 1000, LB_ADDSTRING, 0, (LPARAM) szText );
             if (lItem != LB_ERR)

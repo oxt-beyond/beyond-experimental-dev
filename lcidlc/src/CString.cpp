@@ -89,7 +89,7 @@ bool OXTCStringFormat(char*& r_string, const char *p_format, ...)
 		return false;
 
 	va_start(t_args, p_format);
-	vsprintf(t_new_string, p_format, t_args);
+	vsnprintf(t_new_string, t_count + 1, p_format, t_args);
 	va_end(t_args);
 
 	r_string = t_new_string;
@@ -103,7 +103,11 @@ bool OXTCStringFormatV(char*& r_string, const char *p_format, va_list p_args)
 #if defined(_WINDOWS) || defined(_WINDOWS_SERVER)
 	t_count = _vscprintf(p_format, p_args);
 #elif defined(_MACOSX) || defined(_LINUX) || defined(TARGET_SUBPLATFORM_IPHONE) || defined(TARGET_SUBPLATFORM_ANDROID) || defined(_MAC_SERVER)
-	t_count = vsnprintf(nil, 0, p_format, p_args);
+	// (p_args can be read once only)
+	va_list t_args;
+	va_copy(t_args, p_args);
+	t_count = vsnprintf(nil, 0, p_format, t_args);
+	va_end(t_args);
 #else
 #error "Implement OXTCStringFormat"
 #endif
@@ -112,7 +116,7 @@ bool OXTCStringFormatV(char*& r_string, const char *p_format, va_list p_args)
 	if (!OXTMemoryAllocate(t_count + 1, t_new_string))
 		return false;
 
-	vsprintf(t_new_string, p_format, p_args);
+	vsnprintf(t_new_string, t_count + 1, p_format, p_args);
 
 	r_string = t_new_string;
 
@@ -142,7 +146,7 @@ bool OXTCStringAppendFormat(char*& x_string, const char *p_format, ...)
 		return false;
 	
 	va_start(t_args, p_format);
-	vsprintf(x_string + t_old_length, p_format, t_args);
+	vsnprintf(x_string + t_old_length, t_count + 1, p_format, t_args);
 	va_end(t_args);
 	
 	return true;

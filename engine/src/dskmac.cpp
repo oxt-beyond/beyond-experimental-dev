@@ -90,11 +90,6 @@
 
 #define USE_FSCATALOGINFO
 
-// OXT-Beyond: the build does not tell of calls that Apple wants nobody to make any
-// more, but for this file it does. Where such a call stays, because no newer one
-// gives the same, the reason is beside it.
-#pragma clang diagnostic warning "-Wdeprecated-declarations"
-
 ///////////////////////////////////////////////////////////////////////////////
 
 // Set when the system starts
