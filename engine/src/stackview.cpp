@@ -95,6 +95,9 @@ void OXTStack::view_destroy(void)
 	// MW-2011-08-26: [[ TileCache ]] Destroy the stack's tilecache - if any.
 	OXTTileCacheDestroy(m_view_tilecache);
 	m_view_tilecache = nil;
+
+	// MW-2011-08-19: [[ Redraw ]] And the region that is to be drawn next.
+	m_view_update_region = nil;
 }
 
 void OXTStack::view_setfullscreen(bool p_fullscreen)
