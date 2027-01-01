@@ -65,7 +65,7 @@ void
 OXTEmscriptenFonts::make(OXTNameRef p_name, uint2 p_size, uint2 p_style, bool p_printer, OXTFontStruct& r_font)
 {
 	OXTAutoStringRef t_name;
-	/* UNCHECKED */ OXTFontNameWithoutEncoding(p_name, &t_name);
+	OXTMust(OXTFontNameWithoutEncoding(p_name, &t_name));
 
 	OXTSkiaFont *t_font = static_cast<OXTSkiaFont *>(OXTEmscriptenFontCreate(*t_name, p_size, (p_style & FA_WEIGHT) > 0x05, (p_style & FA_ITALIC) != 0));
 	r_font.fid = (OXTSysFontHandle)t_font;
