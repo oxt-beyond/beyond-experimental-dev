@@ -53,28 +53,23 @@ grep -rnE '^\s*delete\b|OXTValueRelease\(' engine/src | wc -l
 
 Since 1 January 2027 many parts are worked on at the same time. They change many of the same
 lists and pages, so each merge would have given all the others a conflict and another round
-of every check. Fifteen parts therefore go in together, in pull request [108](https://github.com/oxt-beyond/beyond-experimental-dev/pull/108): what it
-becomes is built and tested once. It is merged with a merge commit, and GitHub then marks the
-pull requests that are in it as merged.
+of every check. They go in together instead, in two joint pull requests: what they become is
+built and tested once. Each is merged with a merge commit.
 
 | Pull request | What it is | Waits for |
 | --- | --- | --- |
-| [108](https://github.com/oxt-beyond/beyond-experimental-dev/pull/108) | **Stage 2, and the fourteen pull requests below** | Its checks |
-| [90](https://github.com/oxt-beyond/beyond-experimental-dev/pull/90) | The commands and functions of the libraries get OXT names | In 108 |
-| [93](https://github.com/oxt-beyond/beyond-experimental-dev/pull/93), [96](https://github.com/oxt-beyond/beyond-experimental-dev/pull/96), [102](https://github.com/oxt-beyond/beyond-experimental-dev/pull/102) | More of the engine's lines are tested: the longest functions, old file formats, wrong and failing statements, visual effects, numbers in files, ports and secure sockets | In 108 |
-| [94](https://github.com/oxt-beyond/beyond-experimental-dev/pull/94) | Stage 4: encryption and signing use the calls of OpenSSL 3 | In 108 |
-| [97](https://github.com/oxt-beyond/beyond-experimental-dev/pull/97) | What a script gets when Windows has no VBScript: tests and words, no code | In 108 |
-| [98](https://github.com/oxt-beyond/beyond-experimental-dev/pull/98), [99](https://github.com/oxt-beyond/beyond-experimental-dev/pull/99), [101](https://github.com/oxt-beyond/beyond-experimental-dev/pull/101), [104](https://github.com/oxt-beyond/beyond-experimental-dev/pull/104) | Faults that the tests found: RTF, HTML and server pages (98); the canvas, the paint tools, images and HyperCard pictures (99); externals, widgets, apps for the Mac and Windows (101); menus, scrollbars and the arrow keys (104) | In 108 |
-| [100](https://github.com/oxt-beyond/beyond-experimental-dev/pull/100) | GTK 3: a window that a user made smaller follows at once | In 108 |
-| [103](https://github.com/oxt-beyond/beyond-experimental-dev/pull/103) | The fault finder's results outside `engine/`: 99 of the 101 are gone | In 108 |
-| [105](https://github.com/oxt-beyond/beyond-experimental-dev/pull/105) | The engine is as fast as Experimental 4: two places that had become slower are not any more | In 108 |
-| [106](https://github.com/oxt-beyond/beyond-experimental-dev/pull/106) | A run of everything under the sanitizer for undefined behavior, and what it found | In 108 |
-| [107](https://github.com/oxt-beyond/beyond-experimental-dev/pull/107), with what follows it, in a second joint pull request | **All that is left of the stages below.** Stage 3: memory and failures in libfoundation (107), the values and scripts, fields, the files that talk to the system, printing, players, externals and the builders, and stacks, windows and buttons. Stage 4: the Mac's names of today for about 100 constants, and about 60 more old calls. Stage 5: the longest functions. Beside them the fault finder's results in `engine/`, a second set of tests and more faults that the tests found | 108. The parts are put together and tested on top of it while it has its checks, and go in right after it |
+| [108](https://github.com/oxt-beyond/beyond-experimental-dev/pull/108) | The first joint one: stage 2, and 90, 93, 94 and 96 to 106 | **Merged** |
+| [109](https://github.com/oxt-beyond/beyond-experimental-dev/pull/109) | **The second joint one, with all that was left of the stages below**, and with 107. Its text lists the parts | Its checks |
+| No number yet | The fault finder reads the files of every system, and not only what Linux compiles; what it found there is repaired | 109 |
+| No number yet | Clicks and keys that come while a script waits | 109 |
+| No number yet | The browser widget on Android: its messages come on a thread of Java's, and are to wait for the engine's | 109 |
+| No number yet | The IDE's colors, with that of the menu that is open in a menu bar; and the IDE's own stacks | 109 |
 | After the next release | GTK 3 as Linux's default. It is decided: one release after the next. The next one's update check has to know both file names first, and does | That release |
 
-The pull requests that went in before these are 79 (the engine's files have OXT names), 82
-(the script language is a library), 85 (the layers are the same on every system and checked
-on each), 91 (stage 1) and 95 (old calls of the Mac and of Java).
+Those that wait for 109 do not wait for each other. The pull requests that went in before
+these are 79 (the engine's files have OXT names), 82 (the script language is a library), 85
+(the layers are the same on every system and checked on each), 91 (stage 1) and 95 (old calls
+of the Mac and of Java).
 
 Merge with "Create a merge commit": `.git-blame-ignore-revs` names commits that only
 rename, and squashing would lose them.
@@ -83,12 +78,8 @@ rename, and squashing would lose them.
 
 They were agreed on 31 December 2026, all five and in this order. On 1 January 2027 it was
 agreed to go straight from one to the next without waiting for a release, and to do at the
-same time what does not touch the same files. Five parts run beside the main line: OpenSSL
-(stage 4), the Mac's and Java's old calls (stage 4), tests of what is not tested yet, memory
-and failures (stage 3, not in the files of stacks, buttons and windows), and the longest
-functions (stage 5, the same).
-The numbers of pull requests are guesses. The last eight steps took 4.5 hours each on
-average, from opened to merged.
+same time what does not touch the same files. All five are done with pull request 109, but
+for GTK 3 as Linux's default (stage 4).
 
 ### 1. No warnings, and a fault finder (done with pull request 91)
 
@@ -112,7 +103,7 @@ average, from opened to merged.
   `OXTRealToInteger` gives the same answer, and is what to use for a number that comes from
   a script or a file ([Testing](testing.md#undefinedbehaviorsanitizer) says more).
 
-### 2. The stack window, and code that is there twice (done with stage 2's pull request)
+### 2. The stack window, and code that is there twice (done with pull request 108)
 
 * **The window** has a class of its own, `OXTStackWindow` (`stack-window.h`), with a class made
   from it for Windows, macOS, Linux, the web page and phones. The server has the plain one,
@@ -127,7 +118,7 @@ average, from opened to merged.
   and `async.cpp`; those of `sysdefs.h` stay, as it is the place for them.
 * **What nothing uses** is gone: 210 functions and the files that had nothing else in them.
 
-### 3. Memory and failures (about 3, one part of the engine at a time)
+### 3. Memory and failures (done)
 
 * The answer is there, and so is the page that says who owns what: [Memory: who owns it, and
   what happens when there is none](memory-and-failures.md). A large block that can't be had
@@ -147,7 +138,7 @@ average, from opened to merged.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
-### 4. Old system calls (about 3)
+### 4. Old system calls (done, but for GTK 3 as the default)
 
 * **OpenSSL's old calls are gone.** `encrypt`, `decrypt` and the signing of an app for
   Windows use the calls of OpenSSL 3. The results of some 50,000 cases are those of the
