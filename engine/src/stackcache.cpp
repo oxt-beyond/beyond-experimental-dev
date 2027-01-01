@@ -492,6 +492,13 @@ OXTControl *OXTStack::getcontrolid(Chunk_term type, uint4 inid, bool p_recurse)
 	return NULL;
 }
 
+// (It is here, and not where the editing begins and ends, because the files of the cards need this
+// one, and this one none of them)
+bool OXTStack::iscardofediting(OXTObject *p_card)
+{
+	return editing != NULL && p_card == curcard;
+}
+
 // (What is in a group can have the same id as what is on a card: the controls of a background
 // that was pasted keep their ids)
 OXTControl *OXTStack::getcontrolofcard(OXTObject *p_card, uint4 p_id)
