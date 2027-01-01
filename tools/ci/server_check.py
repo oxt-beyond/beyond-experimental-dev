@@ -58,8 +58,9 @@ over two requests, a session's cookie name, lifetime and end, characters of
 a query and a cookie that nobody escaped, what "put
 content", "put markup", "put unicode" and "put binary" write, the
 outputTextEncoding and outputLineEndings, the errorMode (a script error
-shown in the page, then hidden), and revDB with SQLite, revXML and revZip
-loaded from externals/ and drivers/. On Linux and macOS a page that names
+shown in the page, then hidden), revDB with SQLite, revXML and revZip
+loaded from externals/ and drivers/, and the colors in a picture that a
+page makes of a card. On Linux and macOS a page that names
 the engine on its first line ("#!") is also run as a program of its own,
 as fcgiwrap and Apache's ExecCGI do. On the command line it checks the
 version, the $# and $0... variables, errors on standard error and quit's
@@ -450,6 +451,59 @@ PAGES = collections.OrderedDict([
                  'put "postgresql=" & line 1 of revOpenDatabase("postgresql", "127.0.0.1:1", "db", "u", "p") & ";" & return\n'
                  'put "end=true;" & return\n'
                  '?>'),
+    # A picture that a page makes of a card whose parts have no color of
+    # their own: a field with words, a combo box, a button and a line. A
+    # place of each is put as its red, green and blue, and of the field the
+    # darkest and the lightest place. On a Mac all of it was black up to
+    # 0.2.10, the words too: there the system says its colors only to a
+    # program with windows, or to one that says for which appearance it
+    # asks (mac-theme.mm)
+    ('picture.lc', '<?lc\n'
+                   'local tPicture, tPixels, tDark, tLight\n'
+                   'create stack "Pictured"\n'
+                   'set the defaultStack to "Pictured"\n'
+                   'set the rect of stack "Pictured" to 0,0,200,200\n'
+                   'create field "Words"\n'
+                   'set the rect of field "Words" to 10,10,110,60\n'
+                   'set the textSize of field "Words" to 30\n'
+                   'set the text of field "Words" to "MMMM"\n'
+                   'create button "Combo"\n'
+                   'set the style of button "Combo" to "menu"\n'
+                   'set the menuMode of button "Combo" to "comboBox"\n'
+                   'set the rect of button "Combo" to 10,80,110,110\n'
+                   'create button "Plain"\n'
+                   'set the rect of button "Plain" to 10,120,110,150\n'
+                   'create graphic "Line"\n'
+                   'set the style of graphic "Line" to "line"\n'
+                   'set the lineSize of graphic "Line" to 6\n'
+                   'set the points of graphic "Line" to "20,180" & return & "100,180"\n'
+                   'export snapshot from rect "0,0,200,200" of this card to tPicture as PNG\n'
+                   'create image "Seen"\n'
+                   'set the text of image "Seen" to tPicture\n'
+                   'put the imageData of image "Seen" into tPixels\n'
+                   'put "size=" & the width of image "Seen" & "x" & the height of image "Seen" & ";" & return\n'
+                   'function ColorAt pX, pY\n'
+                   '  local tNone, tRed, tGreen, tBlue\n'
+                   '  get binaryDecode("CCCC", byte (pY * 200 + pX) * 4 + 1 to (pY * 200 + pX) * 4 + 4 of tPixels, '
+                   'tNone, tRed, tGreen, tBlue)\n'
+                   '  return tRed & "," & tGreen & "," & tBlue\n'
+                   'end ColorAt\n'
+                   'put "card=" & ColorAt(160, 20) & ";" & return\n'
+                   'put "combo=" & ColorAt(30, 105) & ";" & return\n'
+                   'put "button=" & ColorAt(60, 145) & ";" & return\n'
+                   'put "line=" & ColorAt(60, 180) & ";" & return\n'
+                   'put 255 into tDark\n'
+                   'put 0 into tLight\n'
+                   'repeat with tY = 14 to 50\n'
+                   '  repeat with tX = 14 to 100\n'
+                   '    get item 2 of ColorAt(tX, tY)\n'
+                   '    put min(it, tDark) into tDark\n'
+                   '    put max(it, tLight) into tLight\n'
+                   '  end repeat\n'
+                   'end repeat\n'
+                   'put "words=" & tDark & ";" & return\n'
+                   'put "field=" & tLight & ";" & return\n'
+                   '?>'),
 ])
 
 Request = collections.namedtuple('Request', 'page method query body content_type cookie')
@@ -484,6 +538,9 @@ PUT_CONTENT = 'caf\u00e9\u263a &lt;b&gt; &amp;'.encode('utf-8')
 SIGNS = '\u20ac\u2018\u2019\u201c\u201d\u2013\u2014\u2022\u2026\u2122'
 for _ in range(3):
     SIGNS += SIGNS + '.'
+# A color of picture.lc, as its red, green and blue or as one of them
+LIGHT = re.compile(r'^(1[6-9]\d|2\d\d)(,(1[6-9]\d|2\d\d))*$')
+DARK = re.compile(r'^\d\d?(,\d\d?)*$')
 ENCODING_NAMES = ('windows-1252', 'windows', 'macintosh', 'macroman', 'mac', 'iso-8859-1', 'linux', 'utf-8', 'utf8')
 
 # (name, request, checks): a check is (what, function(response) -> value,
@@ -662,6 +719,14 @@ CASES = [
         ('MySQL with TLS says why it cannot', lambda r: r.field('mysqltls'),
          re.compile(r"(?is).*(can't connect|unable to load ssl library|ssl connection error|tls)")),
         ('PostgreSQL says it cannot connect', lambda r: r.field('postgresql'), re.compile(r'(?is).*(could not connect|connection refused)'))]),
+    ('a picture of a card', request('picture.lc'), [
+        ('its size', lambda r: r.field('size'), '200x200'),
+        ('the card is light', lambda r: r.field('card'), LIGHT),
+        ('a combo box is light', lambda r: r.field('combo'), LIGHT),
+        ('a button is light', lambda r: r.field('button'), LIGHT),
+        ('a field is light', lambda r: r.field('field'), LIGHT),
+        ('and its words are dark', lambda r: r.field('words'), DARK),
+        ('a line is dark', lambda r: r.field('line'), DARK)]),
 ]
 
 
