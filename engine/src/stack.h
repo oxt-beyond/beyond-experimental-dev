@@ -202,6 +202,8 @@ protected:
 	OXTCard *m_own_card;
 	OXTControl *controls;
 	OXTGroup *editing;
+	// The group that ungroup() takes apart at the moment
+	OXTGroup *ungrouping = nullptr;
 	OXTCard *savecard;
 	OXTCard *savecards;
 	OXTControl *savecontrols;
