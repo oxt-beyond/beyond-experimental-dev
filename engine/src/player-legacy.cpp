@@ -47,6 +47,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "oxttheme.h"
 #include "interface-settings.h"
+#include "nomemory.h"
 #include "context.h"
 #include "osspec.h"
 #include "redraw.h"
@@ -65,14 +66,14 @@ OXTPlayer::OXTPlayer()
 	flags |= F_TRAVERSAL_ON;
 	nextplayer = nil;
 	rect.width = rect.height = 128;
-	filename = OXTValueRetain(kOXTEmptyString);
+	filename = kOXTEmptyString;
 	istmpfile = False;
 	scale = 1.0;
 	rate = 1.0;
 	lasttime = 0;
 	starttime = endtime = MAXUINT4;
 	disposable = istmpfile = False;
-	userCallbackStr = OXTValueRetain(kOXTEmptyString);
+	userCallbackStr = kOXTEmptyString;
 	formattedwidth = formattedheight = 0;
 	loudness = 100;
 	dontuseqt = False;
@@ -86,7 +87,7 @@ OXTPlayer::OXTPlayer()
 OXTPlayer::OXTPlayer(const OXTPlayer &sref) : OXTControl(sref)
 {
 	nextplayer = nil;
-	filename = OXTValueRetain(sref.filename);
+	filename = *sref.filename;
 	istmpfile = False;
 	scale = 1.0;
 	rate = sref.rate;
@@ -94,7 +95,7 @@ OXTPlayer::OXTPlayer(const OXTPlayer &sref) : OXTControl(sref)
 	starttime = sref.starttime;
 	endtime = sref.endtime;
 	disposable = istmpfile = False;
-	userCallbackStr = OXTValueRetain(sref.userCallbackStr);
+	userCallbackStr = *sref.userCallbackStr;
 	formattedwidth = formattedheight = 0;
 	loudness = sref.loudness;
 	dontuseqt = False;
@@ -110,9 +111,6 @@ OXTPlayer::~OXTPlayer()
     removefromplayers();
     
 	system_close();
-    
-	OXTValueRelease(filename);
-	OXTValueRelease(userCallbackStr);
 }
 
 Chunk_term OXTPlayer::gettype() const
@@ -358,8 +356,8 @@ void OXTPlayer::freetmp()
 {
 	if (istmpfile)
 	{
-		OXTS_unlink(filename);
-		OXTValueAssign(filename, kOXTEmptyString);
+		OXTS_unlink(*filename);
+		filename.Reset(kOXTEmptyString);
 	}
 }
 
@@ -379,7 +377,7 @@ void OXTPlayer::playselection(Boolean play)
 
 Boolean OXTPlayer::prepare(OXTStringRef options)
 {
-	if (state & CS_PREPARED || OXTStringIsEmpty(filename))
+	if (state & CS_PREPARED || OXTStringIsEmpty(*filename))
 		return True;
 	
 	if (!opened)
@@ -437,6 +435,9 @@ Boolean OXTPlayer::playstop()
 	state &= ~(CS_PREPARED | CS_PAUSED);
 	lasttime = 0;
 		
+	// (Asked before anything else is done, as close() does: both go by one answer)
+	bool t_goes_away = disposable;
+
 	Boolean needmessage;
 	needmessage = system_playstop();
     
@@ -444,7 +445,7 @@ Boolean OXTPlayer::playstop()
     
 	removefromplayers();
     
-	if (disposable)
+	if (t_goes_away)
 	{
 		if (needmessage)
 			getcard()->message_with_valueref_args(OXTM_play_stopped, getname());
@@ -463,13 +464,11 @@ void OXTPlayer::setfilename(OXTStringRef vcname,
 {
 	// AL-2014-05-27: [[ Bug 12517 ]] Incoming strings can be nil
     OXTNewAutoNameRef t_vcname;
-    if (vcname != nil)
-        OXTNameCreate(vcname, &t_vcname);
-    else
-        t_vcname = kOXTEmptyName;
-    
-	setname(*t_vcname);
-	filename = OXTValueRetain(fname != nil ? fname : kOXTEmptyString);
+    if (vcname == nil)
+        setname(kOXTEmptyName);
+    else if (OXTOrTellScript(OXTNameCreate(vcname, &t_vcname)))
+        setname(*t_vcname);
+	filename.Reset(fname != nil ? fname : kOXTEmptyString);
 	istmpfile = istmp;
 	disposable = True;
 }

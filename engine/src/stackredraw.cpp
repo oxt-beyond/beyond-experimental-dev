@@ -168,10 +168,10 @@ void OXTStack::view_dirty_rect(const OXTRectangle &p_rect)
 		return;
 	
 	// If there is no region yet, make one.
-	if (m_view_update_region == nil)
-		/* UNCHECKED */ OXTRegionCreate(m_view_update_region);
+	if (*m_view_update_region == nil)
+		OXTMust(OXTRegionCreate(&m_view_update_region));
 	
-	OXTRegionIncludeRect(m_view_update_region, t_dirty_rect);
+	OXTRegionIncludeRect(*m_view_update_region, t_dirty_rect);
 	
 	// Mark the stack as needing a redraw and schedule an update.
 	m_view_need_redraw = true;
@@ -283,7 +283,7 @@ OXTRectangle OXTStack::getcardrect() const
 void OXTStack::dirtywindowname(void)
 {
 	state |= CS_TITLE_CHANGED;
-	OXTValueAssign(titlestring, kOXTEmptyString);
+	titlestring . Reset(kOXTEmptyString);
 
 	OXTRedrawScheduleUpdateForStack(this);
 }

@@ -41,6 +41,8 @@ public:
 	~OXTCRef();
 };
 
+class OXTChunkPlace;
+
 class OXTChunk : public OXTExpression
 {
 	OXTCRef *url;
@@ -88,6 +90,15 @@ class OXTChunk : public OXTExpression
     // MW-2014-05-28: [[ Bug 11928 ]] This stops stale chunk information being used in OXTChunk::del.
     OXTCRef **m_own_parts;
 
+    // OXT-Beyond: what it has found so far, while it is to name the same place each time
+    friend class OXTSamePlace;
+    OXTChunkPlace *m_place;
+
+    OXTChunkPlace *getplace(OXTExecContext& ctxt);
+    OXTExpression *getvariable(OXTExecContext& ctxt);
+    bool getelement(OXTExecContext& ctxt, OXTContainer*& r_element);
+    bool evalurl(OXTExecContext& ctxt, Exec_errors p_error, OXTStringRef& r_url);
+
     void evalfirstnumber(OXTExecContext& ctxt);
 public:
 	OXTChunk *next;
@@ -115,7 +126,7 @@ public:
     
 	bool take_components(OXTChunk *tchunk);
 	void give_back_components(void);
-	void marktakencomponents(OXTExecContext& ctxt, bool p_force, bool p_whole_chunk, OXTMarkedText& x_mark);
+	void marktakencomponents(OXTExecContext& ctxt, bool p_for_eval, bool p_force, bool p_whole_chunk, OXTMarkedText& x_mark);
 
     // getobj calls getoptionalobj and throws in case nothing is returned.
     bool getobj(OXTExecContext &ctxt, OXTObject *& objptr, uint4 &parid, Boolean recurse);
@@ -209,6 +220,51 @@ public:
         return stack == nil && background == nil && card == nil
                 && group == nil && object == nil;
     }
+
+private:
+	// OXT-Beyond: the parts of parse
+	Parse_stat parse_source(OXTScriptPoint& sp, Boolean p_from_the, Boolean p_items);
+	Parse_stat parse_only_source(OXTScriptPoint& sp, Boolean p_from_the, Boolean p_items);
+	Parse_stat parse_destvar(OXTScriptPoint& sp, Boolean doingthe);
+	void add_part(OXTCRef *p_part);
+	Parse_stat parse_part(OXTScriptPoint& sp, Chunk_term p_term, Chunk_term& x_ordinal, Chunk_term& x_last, OXTCRef*& r_part);
+	Parse_stat parse_function(OXTScriptPoint& sp, Functions p_function, Boolean doingthe, Boolean need_target);
+
+	// The parts of getoptionalobj
+	void findoptionalobj(OXTExecContext& ctxt, OXTObjectPtr& r_object, Boolean p_recurse);
+	bool getobj_in_text(OXTExecContext& ctxt, OXTObjectPtr& r_object, Boolean p_recurse);
+	void getobj_of_function(OXTExecContext& ctxt, OXTObjectPtr& r_object);
+	bool getobj_at_start(OXTExecContext& ctxt, OXTObjectPtr& x_object, Boolean p_recurse);
+	bool getobj_stack(OXTExecContext& ctxt, OXTObjectPtr& x_object);
+	bool getobj_clip(OXTExecContext& ctxt, OXTObjectPtr& x_object);
+	bool getobj_background(OXTExecContext& ctxt, OXTObjectPtr& x_object);
+	bool getobj_card(OXTExecContext& ctxt, OXTObjectPtr& x_object);
+	bool getobj_group(OXTExecContext& ctxt, OXTCRef *p_group, OXTObjectPtr& x_object);
+	bool getobj_control(OXTExecContext& ctxt, OXTCRef *p_control, OXTObjectPtr& x_object);
+};
+
+// OXT-Beyond: for a statement that uses a chunk more than once, as "add 1 to item random(6) of
+// tList" reads the item and then writes it. From Begin until this is gone, the chunk names the
+// same place each time: its functions run once, and "any" chooses once. What they give is the
+// object, the URL, the element of an array and the numbers of the parts; the text is read anew.
+// (A function can run the same statement. That run has an execution context of its own, and goes
+// by what it finds itself.)
+class OXTSamePlace
+{
+public:
+	OXTSamePlace(void) = default;
+	OXTSamePlace(const OXTSamePlace&) = delete;
+	OXTSamePlace& operator=(const OXTSamePlace&) = delete;
+	~OXTSamePlace(void);
+
+	// For a chunk and those after it in a list ("delete button 1, button 2"). False, with the
+	// error, where there is no memory for it
+	bool Begin(OXTExecContext& ctxt, OXTChunk *p_chunks);
+
+private:
+	void End(OXTChunk *p_end);
+
+	OXTChunk *m_chunks = nullptr;
 };
 
 inline bool OXTChunkTermIsControl(Chunk_term p_chunk_term)

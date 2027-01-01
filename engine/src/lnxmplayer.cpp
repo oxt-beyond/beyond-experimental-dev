@@ -240,8 +240,8 @@ bool MPlayer::launch_player(void)
 		dup2(m_pfd_read[WRITE], 1);
 		close(m_pfd_read[WRITE]);
 		
-		char t_widbuf[20];
-		sprintf(t_widbuf, "%lu", t_xid);
+		char t_widbuf[24];
+		snprintf(t_widbuf, sizeof(t_widbuf), "%lu", t_xid);
 		
 		// OXT-Beyond: the video goes through plain X11. (With XVideo mplayer
 		// used an output of its own, but no engine since LiveCode 7 looks for

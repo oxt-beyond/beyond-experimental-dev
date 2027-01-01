@@ -89,7 +89,7 @@ protected:
 private:
 	bool GetView(WebView *&r_view);
 	
-	bool SyncJavaScriptHandlers(NSArray *p_handlers);
+	void SyncJavaScriptHandlers(NSArray *p_handlers);
 
 	bool FrameIsSecure(WebFrame *p_frame);
 	
@@ -99,7 +99,7 @@ private:
 	OXTWebUIDelegate *m_ui_delegate;
 	OXTWebViewProgressDelegate *m_progress_delegate;
 
-	char *m_js_handlers;
+	OXTBrowserAutoString m_js_handlers;
 	NSArray *m_js_handler_list;
 };
 

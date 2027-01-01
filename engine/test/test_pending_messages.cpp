@@ -122,7 +122,7 @@ public:
 	void timer(OXTNameRef p_message, OXTParameter *) override
 	{
 		char t_line[128];
-		sprintf(t_line, "%s at %g", OXTStringGetCString(OXTNameGetString(p_message)), m_clock.now - kStart);
+		snprintf(t_line, sizeof(t_line), "%s at %g", OXTStringGetCString(OXTNameGetString(p_message)), m_clock.now - kStart);
 		m_log.push_back(t_line);
 		m_clock.now += m_takes;
 		if (m_then != nullptr)

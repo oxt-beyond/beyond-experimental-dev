@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef _dbSQLITE
 #define _dbSQLITE
 
@@ -59,6 +63,7 @@ class DBCursor_SQLITE : public CDBCursor
 
 	protected:
 		Bool getRowData();
+		void getFieldData(int p_field);
 		Bool getFieldsInformation();
 		SqliteDatabase &mDB;
 		Dataset *mDataset;
@@ -99,11 +104,12 @@ class DBConnection_SQLITE : public CDBConnection
 		int getVersion(void) { return 2; }
 
 	protected:
+		// Gives NULL, and sets the error, without memory
 		char *BindVariables(char *query, int oldsize, DBString *args, int numargs, int &newsize);
 		void setErrorStr(const char *msg);
+		void setNoMemory();
 
 		SqliteDatabase mDB;
-		char *mErrorStr;
 		bool mIsError;
 	
 	bool m_enable_extensions : 1;

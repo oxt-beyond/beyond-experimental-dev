@@ -67,6 +67,16 @@ ones (the importers in `fieldhtml.cpp` and its like) owns them until it hands th
 | An open file (`IO_handle`) | Who opened it, until `OXTS_close`, which also sets the variable to null. A file that a script has open belongs to the list of open files | |
 | A socket, with what is still to be read and written | The list of sockets (`OXTsockets`), from the moment `Add` returns true. `Remove` deletes it | Nobody keeps the pointer while a script can run. The number of the socket finds it again, if it is still there |
 | A process | The list of processes (`processtable.h`) | |
+| The texts and lists of a stack (title, file name, `stackFiles`, the colours of its links) and of a button (label, menu, tabs) | The object, in members that let go of them by themselves | |
+| The picture of a stack's window while a visual effect runs, and the region that is to be drawn next | The stack | The effect has a share of the picture until it is over |
+| An object that is being read from a stack file | `OXTStackFileLoadObject` (`stackfile-objects.h`), until it is read. Then the stack or the group that it is added to | |
+| The settings of a printer, and the title and pages of a job | The printer (`OXTPrinter`). Each is replaced in one go, so without memory for a new one the old one stays | Who asks for one gets a look at it, until it is set again |
+| What is on a page that is being printed (`OXTMark`, its texts, points and fills) | The memory of its `OXTMetaContext`, which goes back in one piece. A mark is made once all of its parts are there | The printer's device, until `render` returns |
+| The samples of an audioClip, the frames of a videoClip | The clip | What plays them has them until `stop` |
+| The callbacks of a player | The player. All of them are there, or none | |
+| A text that an external gets from the engine, or gives to it | The external, which gives it back with `free` (or the function that it was given). The engine takes the result of a call, and frees it in the same way | |
+| A value that a database gives | The cursor, until it goes to another row. `revdb/src/dbdriver.h` says it for each call, and `large_buffer.h` is the owner of what can be large | |
+| A browser's list or dictionary (`OXTBrowserListRef`) | Who made it: `OXTBrowserAutoList` (`libbrowser_internal.h`). They are counted: one that is put into another has a share of it there. A text is copied | `OXTBrowserListGetList` and its like lend what is in it |
 
 ## When there is no memory left
 
@@ -165,6 +175,25 @@ the next one begins.
 Statements that say in `the result` how it went (`read`, `write`, `open`, `put ... into url`, the
 ones for sockets) say want of memory there too, in the place of the system's own words for it.
 
+### What is not the engine itself
+
+* **Another thread** (a browser's page, a player) can't call `OXTNoMemoryTellScript`, as
+  libfoundation's errors are the engine's thread's alone. It calls
+  `OXTNoMemoryTellScriptFromThread`, and the statement that runs at that time gets the error.
+* **Printing** is over when a job can't begin: `the result` is then "printing failed", as for
+  every other reason. Something on a page that there is no memory for is left out, and the
+  script is told.
+* **An external** gets "failed" from the engine, as it does for a variable that isn't there.
+  Few externals look, so the script is told too. An external's own memory is its own affair.
+  `ExternalOwned<T>` (`libexternal/include/revolution/owned.h`) is the owner for what it makes
+  with `malloc` and what libexternal gives it.
+* **A database's driver** has one text for it, `DBNoMemory`, which is its connection's error.
+  `revdb.cpp` makes an error of it that the script can catch. (What a database itself says,
+  such as SQLite's "out of memory", stays what it was: a result that begins with "revdberr".)
+* **The browser** leaves out what a page wanted to tell a script, and calls
+  `OXTBrowserTellNoMemory`. CEF and `std::string` ask for memory in their own way. Where they
+  get none the program ends, as they are built without exceptions.
+
 ### What draws
 
 libgraphics knows nothing of scripts. What can't be made there leaves the error of libfoundation
@@ -189,3 +218,9 @@ copies of a picture that it scales down. So libgraphics asks for that memory fir
 `libfoundation/test/test_memory.cpp` and `engine/test/test_nomemory.cpp` run a process with a
 limit on its memory (`setrlimit`), use up what there is, and look at what comes next. They show
 how to do the same for other code.
+
+In `tests/lcs`, the files whose names end in `-without-memory` and `old-external` start an engine
+with little memory (`ulimit -v`). Its stack takes what there is, tries one statement, and says
+whether the script was told, whether everything is as it was, and whether the same statement works
+once there is memory again. What they ask for is 8 MB large. 4 MB could still come from the
+reserve, once that is given up.

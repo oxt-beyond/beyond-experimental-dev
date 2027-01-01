@@ -556,7 +556,7 @@ static LCError LCValueArrayFromObjcArray(OXTVariableRef var, NSArray *src)
         t_key_ptr = t_key;
         
 		if (t_error == kLCErrorNone)
-			sprintf(t_key, "%u", t_index + 1);
+			snprintf(t_key, sizeof(t_key), "%u", t_index + 1);
 		
 		OXTVariableRef t_value;
 		if (t_error == kLCErrorNone)
@@ -2753,7 +2753,7 @@ void LCExceptionRaise(const char *p_format, ...)
 		return;
 	
 	va_start(args, p_format);
-	vsprintf(s_error, p_format, args);
+	vsnprintf(s_error, length + 1, p_format, args);
 	va_end(args);
 	
 	return;
@@ -2788,12 +2788,12 @@ static bool error__format(const char *format, ...)
 	va_end(args);
 	
 	free(s_error);
-	s_error = (char *)malloc(length);
+	s_error = (char *)malloc(length + 1);
 	if (s_error == nil)
 		return false;
 	
 	va_start(args, format);
-	vsprintf(s_error, format, args);
+	vsnprintf(s_error, length + 1, format, args);
 	va_end(args);
 	
 	return false;

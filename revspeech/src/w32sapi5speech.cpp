@@ -197,7 +197,7 @@ bool WindowsSAPI5Narrator::Start(const char* p_string, bool p_wants_utf8)
 		char *pstrTotal = new (nothrow) char[ strlen(p_string) + PITCH_XML_STRING + 10 ];
 		char strXMLtag[PITCH_XML_STRING];
 
-		sprintf( strXMLtag, "<pitch absmiddle = \'%d\'/> ", m_Npitch);
+		snprintf( strXMLtag, sizeof(strXMLtag), "<pitch absmiddle = \'%d\'/> ", m_Npitch);
 		strcpy( pstrTotal, strXMLtag);
 		strcat( pstrTotal, p_string);
 
@@ -251,7 +251,7 @@ bool WindowsSAPI5Narrator::SpeakToFile(const char* p_string, const char* p_file)
 		char *pstrTotal = new (nothrow) char[ strlen(p_string) + PITCH_XML_STRING + 10 ];
 		char strXMLtag[PITCH_XML_STRING];
 
-		sprintf( strXMLtag, "<pitch absmiddle = \'%d\'/> ", m_Npitch);
+		snprintf( strXMLtag, sizeof(strXMLtag), "<pitch absmiddle = \'%d\'/> ", m_Npitch);
 		strcpy( pstrTotal, strXMLtag);
 		strcat( pstrTotal, p_string);
 		szWTextString = new (nothrow) WCHAR[ strlen(pstrTotal) + 20 ];	

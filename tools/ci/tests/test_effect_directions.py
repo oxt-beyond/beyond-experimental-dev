@@ -434,12 +434,14 @@ class TheSource(unittest.TestCase):
     def test_every_effect_frees_the_picture_it_starts_from(self):
         # On a Mac the test for a Core Image effect ended in an else with
         # nothing of its own, which took the release: each such effect kept a
-        # picture of the window in memory. With the platform's lines in or
-        # out, the release stands alone.
+        # picture of the window in memory. The picture has an owner now, which
+        # lets go of it when it gets the next one. With the platform's lines
+        # in or out, that line stands alone.
         text = re.sub(r'//[^\n]*', '', read(STACKE))
-        release = 'OXTGImageRelease(t_initial_image);\n\t\t\n\t\t'
-        self.assertEqual(text.count(release), 1)
-        before = [line.strip() for line in text[:text.index(release)].splitlines()
+        self.assertIn('OXTAutoCustomPointer<__OXTGImage, OXTGImageRelease> t_initial_image', text)
+        next_one = 't_initial_image = t_final_image . Release();'
+        self.assertEqual(text.count(next_one), 1)
+        before = [line.strip() for line in text[:text.index(next_one)].splitlines()
                   if line.strip() and not line.strip().startswith('#')]
         self.assertTrue(before[-1].endswith((';', '}')), before[-3:])
 

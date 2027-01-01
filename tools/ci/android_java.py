@@ -313,6 +313,17 @@ CAMERA_READS = {
         'by itself so far: Android 17 announces that a later one stops to, and asks for both to be named',
 }
 
+# compare: a service that a script starts again right after it has stopped it, each with
+# the reason: a difference from every Classes built here before it alike
+SERVICE_STARTS_AGAIN = {
+    'code com/runrev/android/Engine.startService:(Lcom/runrev/android/Engine$ServiceListener;)V':
+        'who waits for a service that has not started yet goes on waiting when another one is asked for, where it was '
+        'forgotten; and nobody waits for a service that Android refuses',
+}
+SERVICE_STARTS_AGAIN_ON_FINISH = (
+    'who waits for the next service is not forgotten when the last one ends, which Android does after the script '
+    'that stopped it has gone on: a service started again right after it was stopped did nothing')
+
 # compare: the app's service (LiveCodeService), which Android starts and ends by
 # itself too, each with the reason: a difference from every Classes built here
 # before it alike
@@ -328,7 +339,8 @@ SERVICE_WITHOUT_APP = {
     'code com/runrev/android/Engine.stopService:(Lcom/runrev/android/Engine$ServiceListener;)V':
         'a service is stopped that Android has ended already, or that has not started yet, where it threw',
     'code com/runrev/android/Engine.handleFinishService:(Landroid/content/Context;)V':
-        'a service that is stopped before anything has started in it ends, where it threw',
+        'a service that is stopped before anything has started in it ends, where it threw. And ' +
+        SERVICE_STARTS_AGAIN_ON_FINISH,
 }
 
 # compare: what the activity and the engine view do to draw a stack edge to
@@ -594,6 +606,7 @@ EXPECTED = {
         **LOCAL_NETWORK,
         **CAMERA_READS,
         **SERVICE_WITHOUT_APP,
+        **SERVICE_STARTS_AGAIN,
         **SOUND_GOES_ON_SERVICE,
         **FILES_FROM_PAGES,
         # LiveCode's later edits of the same code, which this tree has
@@ -700,6 +713,7 @@ EXPECTED = {
         **LOCAL_NETWORK,
         **CAMERA_READS,
         **SERVICE_WITHOUT_APP,
+        **SERVICE_STARTS_AGAIN,
         **SOUND_GOES_ON_SERVICE,
         **WINDOW_SIZES_KEEP_OUT,
         **LOCAL_NETWORK_SINCE_PERMISSIONS,
@@ -727,6 +741,7 @@ EXPECTED = {
         **LOCAL_NETWORK,
         **CAMERA_READS,
         **SERVICE_WITHOUT_APP,
+        **SERVICE_STARTS_AGAIN,
         **SOUND_GOES_ON_SERVICE,
         **WINDOW_SIZES_KEEP_OUT,
         **LOCAL_NETWORK_SINCE_PERMISSIONS,
@@ -757,6 +772,7 @@ EXPECTED = {
         **LOCAL_NETWORK,
         **CAMERA_READS,
         **SERVICE_WITHOUT_APP,
+        **SERVICE_STARTS_AGAIN,
         **SOUND_GOES_ON_SERVICE,
         **WINDOW_SIZES_KEEP_OUT,
         **LOCAL_NETWORK_SINCE_PERMISSIONS,
@@ -780,6 +796,7 @@ EXPECTED = {
         **LOCAL_NETWORK,
         **CAMERA_READS,
         **SERVICE_WITHOUT_APP,
+        **SERVICE_STARTS_AGAIN,
         **SOUND_GOES_ON_SERVICE,
         **WINDOW_SIZES_KEEP_OUT,
         **LOCAL_NETWORK_SINCE_PERMISSIONS,
@@ -804,6 +821,7 @@ EXPECTED = {
         **LOCAL_NETWORK,
         **CAMERA_READS,
         **SERVICE_WITHOUT_APP,
+        **SERVICE_STARTS_AGAIN,
         **SOUND_GOES_ON_SERVICE,
         **WINDOW_SIZES_KEEP_OUT,
         **LOCAL_NETWORK_SINCE_PERMISSIONS,
@@ -823,6 +841,7 @@ EXPECTED = {
         **LOCAL_NETWORK,
         **CAMERA_READS,
         **SERVICE_WITHOUT_APP,
+        **SERVICE_STARTS_AGAIN,
         **SOUND_GOES_ON_SERVICE,
         **WINDOW_SIZES_KEEP_OUT,
         **LOCAL_NETWORK_SINCE_PERMISSIONS,
@@ -831,11 +850,14 @@ EXPECTED = {
         **KEPT_SHAPE_SINCE_EDGE_TO_EDGE,
     },
     # oxt-runtimes-0.2.10-experimental.4's Runtime/Android/Classes: this
-    # tree's Java layer before the newer calls, so only those differ
+    # tree's Java layer before the newer calls and the service that is started
+    # again, so only those differ
     '6a176d843e1014a023ccb2f44dde7d11b574be4589c713b0a2711c6b97678144': {
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
         'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V': 'it has a FrameLayout, as m_view_layout',
+        **SERVICE_STARTS_AGAIN,
+        'code com/runrev/android/Engine.handleFinishService:(Landroid/content/Context;)V': SERVICE_STARTS_AGAIN_ON_FINISH,
     },
 }
 

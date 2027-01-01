@@ -72,3 +72,15 @@ on TestAppWithWhatIsNoModule
    TestAssert "another file", sSaid contains "Startup error - not a module"
    TestAssertIs "it does not start with that", sFound["runs"], empty
 end TestAppWithWhatIsNoModule
+
+-- What is in an app is read before the stack opens. When there is no stack in
+-- it, or a part is not what it says, the app cannot start, and says so
+on TestAppWithoutItsStack
+   local tWhat
+   repeat for each item tWhat in "no stack,script first,less than it says,a second that is none,a second script that is none"
+      MakeAndRun tWhat, "standalone-community"
+      TestAssert tWhat & ": it is changed", "changed" is among the keys of sFound and sFound["changed"] is empty
+      TestAssert "   it says that it cannot start", sSaid contains "Startup error"
+      TestAssert "   and does not crash", not (sSaid contains "signal")
+   end repeat
+end TestAppWithoutItsStack

@@ -934,6 +934,8 @@ public class Engine extends View implements EngineApi
 
 	// string utility functions
 
+	// Only the engine of LiveCode 9.6.3 asks this, which an app can be built with
+	// too. OXT-Beyond's takes the length of what convertCharset gives.
 	public int conversionByteCount(byte[] p_input, String p_in_charset, String p_out_charset)
 	{
 		Charset t_in_charset = Charset.forName(p_in_charset);
@@ -4356,8 +4358,8 @@ public class Engine extends View implements EngineApi
     ArrayList<ServiceListener> m_running_services = null;
     ArrayList<ServiceListener> m_pending_services = null;
     
-    // OXT-Beyond: there is no list until a service was started, and none again once
-    // it has finished
+    // OXT-Beyond: there is no list until a service was started, and none of the running
+    // ones again once it has finished
     private boolean serviceListIsEmpty(ArrayList<ServiceListener> p_list)
     {
         return p_list == null || p_list.isEmpty();
@@ -4379,15 +4381,24 @@ public class Engine extends View implements EngineApi
     
     public void startService(ServiceListener p_listener)
     {
-        if (m_running_services == null)
-        {
+        // OXT-Beyond: one that waits already, for a service that has not started yet,
+        // goes on waiting. (Nobody waits when Android refuses the service, as it does
+        // on Android 8 and newer while the app is not on the screen)
+        if (m_pending_services == null)
             m_pending_services = new ArrayList<ServiceListener>();
-        }
         
         m_pending_services.add(p_listener);
         
         Intent t_service = new Intent(getContext(), getServiceClass());
-        getContext().startService(t_service);
+        try
+        {
+            getContext().startService(t_service);
+        }
+        catch (RuntimeException e)
+        {
+            m_pending_services.remove(m_pending_services.size() - 1);
+            throw e;
+        }
     }
     
     public void stopService(ServiceListener p_listener)
@@ -4445,8 +4456,9 @@ public class Engine extends View implements EngineApi
     
     public void handleFinishService(Context p_service_context)
     {
-        m_pending_services = null;
-        
+        // OXT-Beyond: Android ends a service only after the script that stopped it has
+        // gone on, which may have started it again since. Then another one starts after
+        // this has ended, and who waits for it stays in the list
         while(!serviceListIsEmpty(m_running_services))
         {
             m_running_services.get(0).onFinish(p_service_context);

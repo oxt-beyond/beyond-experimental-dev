@@ -197,7 +197,7 @@ public:
 		t_whole = (uint32_t)(t_thousandths / 1000.0);
 
 		char t_number[32];
-		sprintf(t_number, "%s%u.%03u", p_number < 0.0 ? "-" : "", t_whole, (uint32_t)(t_thousandths - t_whole * 1000.0));
+		snprintf(t_number, sizeof(t_number), "%s%u.%03u", p_number < 0.0 ? "-" : "", t_whole, (uint32_t)(t_thousandths - t_whole * 1000.0));
 		Append(t_number);
 	}
 
@@ -225,7 +225,7 @@ public:
 			if (t_byte < 0x20 || t_byte > 0x7E)
 			{
 				char t_escape[4];
-				sprintf(t_escape, "%%%02X", t_byte);
+				snprintf(t_escape, sizeof(t_escape), "%%%02X", t_byte);
 				Append(t_escape);
 				continue;
 			}
@@ -889,7 +889,7 @@ bool OXTPDFPrintingDevice::MakeBookmark(const OXTCustomPrinterPoint &position, c
 		return false;
 
 	char t_page[32];
-	sprintf(t_page, "page=%u pos=[", m_page_number);
+	snprintf(t_page, sizeof(t_page), "page=%u pos=[", m_page_number);
 
 	OXTPDFTagAttributes t_attributes;
 	t_attributes . Append(t_page);

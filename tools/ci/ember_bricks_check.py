@@ -898,10 +898,18 @@ def check_lobby(playwright, browser_name, url, timeout, shots, relay, relay_url)
                and len(relay.relay.clients) == 1, a, {'clients': len(relay.relay.clients)})
         expect('with nobody there yet', a.get('who') == '', a)
         for player, name in ((bo, 'Bo'), (cy, 'Cy')):
-            player.tap('Duel Open')
-            player.wait_for(lambda s: s.get('lobby') == 'start', 3)
             # (a phone's field takes its name from a keyboard the check
-            # has not got: the name is the one the game made up)
+            # has not got: the name is the one the game made up. It has 144
+            # of them, so now and then both phones have the same, and a tap
+            # on the name can challenge the other one: a page opened again
+            # makes up another)
+            for _ in range(5):
+                player.tap('Duel Open')
+                s = player.wait_for(lambda s: s.get('lobby') == 'start', 3)
+                if player is bo or s.get('name') != bo.state().get('name'):
+                    break
+                player.open(url)
+                player.set('relays', relay_url)
             player.tap('Net Go')
             s = player.wait_for(lambda s: s.get('lobby') == 'online', 20)
             expect('%s\'s GO ONLINE is the lobby' % name, s.get('lobby') == 'online' and s.get('relays') == '1'

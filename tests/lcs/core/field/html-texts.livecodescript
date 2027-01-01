@@ -82,3 +82,20 @@ on TestHtmlTextsThatNameTheirCharset
    TestAssert "bytes after none", _Html(tBytes) is not tMeta
    TestAssert "nothing", _Html(empty) is "<p></p>"
 end TestHtmlTextsThatNameTheirCharset
+
+-- A line can end in LF, as above, in CR LF or in CR
+on TestHtmlTextsWithTheLineEndsOfOtherSystems
+   local tName, tEnd
+   set the defaultStack to "HtmlTexts"
+   repeat for each item tName in "LF,CR LF,CR"
+      put numToCodepoint(13) & numToCodepoint(10) into tEnd
+      if tName is "LF" then put numToCodepoint(10) into tEnd
+      if tName is "CR" then put numToCodepoint(13) into tEnd
+      TestAssertIs tName & ", between words", _Html("one" & tEnd & "two" & tEnd & tEnd & "three"), "<p>one two three</p>"
+      TestAssertIs tName & ", between tags", \
+            _Html("<p>one</p>" & tEnd & "<p>" & tEnd & "two" & tEnd & "</p>" & tEnd), "<p>one</p>" & return & "<p>two</p>"
+      TestAssertIs tName & ", in preformatted text", \
+            _Html("<pre>one" & tEnd & tEnd & "two" & tEnd & "</pre>"), "<p>one</p>" & return & "<p></p>" & return & "<p>two</p>"
+      TestAssertIs tName & ", at the start and the end", _Html(tEnd & "one" & tEnd), "<p>one</p>"
+   end repeat
+end TestHtmlTextsWithTheLineEndsOfOtherSystems

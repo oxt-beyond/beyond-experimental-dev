@@ -1904,15 +1904,15 @@ void OXTPlatformSetMenuItemProperty(OXTPlatformMenuRef p_menu, uindex_t p_index,
 				NSUInteger t_modifiers;
 				t_modifiers = 0;
 				if ((t_accelerator & kOXTPlatformAcceleratorWithShift) != 0)
-					t_modifiers |= NSShiftKeyMask;
+					t_modifiers |= NSEventModifierFlagShift;
 				if ((t_accelerator & kOXTPlatformAcceleratorWithAlt) != 0)
-					t_modifiers |= NSAlternateKeyMask;
+					t_modifiers |= NSEventModifierFlagOption;
 				
 				// COCOA-TODO: Abstract Command/Control switching.
 				if ((t_accelerator & kOXTPlatformAcceleratorWithCommand) != 0)
-					t_modifiers |= NSControlKeyMask;
+					t_modifiers |= NSEventModifierFlagControl;
 				if ((t_accelerator & kOXTPlatformAcceleratorWithControl) != 0)
-					t_modifiers |= NSCommandKeyMask;
+					t_modifiers |= NSEventModifierFlagCommand;
 				
 				NSString *t_char;
 				if (OXTMacMapCodepointToNSString(t_accelerator & kOXTPlatformAcceleratorKeyMask, t_char))
@@ -1969,17 +1969,17 @@ void OXTPlatformSetMenuItemProperty(OXTPlatformMenuRef p_menu, uindex_t p_index,
 			switch(t_highlight)
 			{
 			case kOXTPlatformMenuItemHighlightNone:
-				[t_item setState: NSOffState];
+				[t_item setState: NSControlStateValueOff];
 				break;
 			case kOXTPlatformMenuItemHighlightTick:
-				[t_item setState: NSOnState];
+				[t_item setState: NSControlStateValueOn];
 				break;
 			case kOXTPlatformMenuItemHighlightDiamond:
                 [t_item setOnStateImage: s_diamond_image];
-				[t_item setState: NSOnState];
+				[t_item setState: NSControlStateValueOn];
 				break;
 			case kOXTPlatformMenuItemHighlightBar:
-				[t_item setState: NSMixedState];
+				[t_item setState: NSControlStateValueMixed];
 				break;
 			}
 		}
@@ -2134,7 +2134,7 @@ static void OXTPlatformStartUsingMenuAsMenubar(OXTPlatformMenuRef p_menu)
     [t_app_menu addItemWithTitle: NSLocalizedStringFromTable(@"appMenu.hideOthers", @"Localisation", @"Hide Others")
 						  action: @selector(hideOtherApplications:)
 				   keyEquivalent: @"h"];
-	[[t_app_menu itemAtIndex: 7] setKeyEquivalentModifierMask: (NSAlternateKeyMask | NSCommandKeyMask)];
+	[[t_app_menu itemAtIndex: 7] setKeyEquivalentModifierMask: (NSEventModifierFlagOption | NSEventModifierFlagCommand)];
 	[t_app_menu addItemWithTitle: NSLocalizedStringFromTable(@"appMenu.showAll", @"Localisation", @"Show All")
 						  action: @selector(unhideAllApplications:)
 				   keyEquivalent: @""];

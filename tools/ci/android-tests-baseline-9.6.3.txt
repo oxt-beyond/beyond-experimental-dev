@@ -77,7 +77,7 @@ lcs: core/chunks/byte-put-unicode: TestDeleteByteOfUnicodeText  # 9.6.3 puts int
 lcs: core/chunks/byte-put-unicode: TestPutBinaryDataIntoByteOfUnicodeText  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put-unicode: TestPutIntoByteAfterAnAccent  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put-unicode: TestPutIntoByteAfterAnEmoji  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
-lcs: core/chunks/byte-put-unicode: TestPutIntoByteEvaluatesTheIndexAsBefore  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/chunks/byte-put-unicode: TestPutIntoByteAsksForTheKeyOnce  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N, and asks for the key twice; fixed in OXT-Beyond's engine (December 2026 and January 2027)
 lcs: core/chunks/byte-put-unicode: TestPutIntoByteKeepsTheRest  # 9.6.3 puts into byte N of Unicode text at code unit N, not char N; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put: TestDeleteByteOfAWord  # 9.6.3 finds the last word in the variable's bytes as if they were a string, and counts bytes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/byte-put: TestPutIntoByteOfAnOrdinalWord  # 9.6.3 finds the last word in the variable's bytes as if they were a string, and counts bytes; fixed in OXT-Beyond's engine (December 2026)
@@ -95,6 +95,14 @@ lcs: core/chunks/container-errors: TestThrowInTheKey  # 9.6.3 stops when the key
 lcs: core/chunks/cut: TestCutVar
 lcs: core/chunks/far-away: TestLineThatIsFarAway  # 9.6.3 takes ten seconds for it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/chunks/name-as-a-name: TestTheNameOfAnObject  # 9.6.3 compares the text of the name; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/chunks/same-place: TestAFunctionThatTakesThePlaceAway  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestAPartChosenByChance  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestAStatementThatRunsAgainInItsOwnPlace  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestAnObjectChosenByChance  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestEachFunctionRunsOnce  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestFunctionsRunInTheirOrder  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestTheListIsReadOnceMore  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/chunks/same-place: TestTheResultIsThatOfTheStatement  # 9.6.3 works out the place of a part twice, so it reads one and writes another where chance or a function names it; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/constants/expressions: TestArrays  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
 lcs: core/constants/expressions: TestBadValue  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
 lcs: core/constants/expressions: TestDefaultLocalProperties  # 9.6.3 cannot compile the script: constant expressions, new in beyond-experimental (#10)
@@ -179,6 +187,7 @@ lcs: core/engine-lcb/async-native: TestWakeFromAnotherThread  # 9.6.3 has no MCA
 lcs: core/engine-lcb/async-native: TestWakeOfADeletedObject  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/callbacks: TestHandlerReturnsAComparison  # 9.6.3 gives C code false for a comparison that a handler returns; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/engine/android-ads: TestAdThatIsNotThere  # 9.6.3 ends when an ad that is not there is shown or hidden, and reads its place as two parameters; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/android-ads: TestAdsWithoutAKey  # 9.6.3 reads the place of an ad as two parameters; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/default-stack: TestAHandlerDeletesAStackThatCannotBeMade  # 9.6.3 stops when a closeCard or closeStack handler deletes the stack that create stack cannot make
 lcs: core/engine/default-stack: TestAStackThatCannotBeMade  # 9.6.3 leaves another defaultStack behind when create stack cannot make a stack
 - lcs: core/engine/default-stack: TestGoing  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
@@ -445,8 +454,12 @@ lcs: core/field/measured-widths: TestWidthOfTextThatHasNone  # 9.6.3 gives a tex
 lcs: core/field/metadata-is-not-changed: TestLinkTextIsNotChangedByAVariable  # 9.6.3 changes the metadata and the linkText of a field's text with the variable that they were put into; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/metadata-is-not-changed: TestMetadataIsNotChangedByAVariable  # 9.6.3 changes the metadata and the linkText of a field's text with the variable that they were put into; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/parts-of-fields-in-a-variable: TestAPartOfTheStatement  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/field/parts-of-fields-in-a-variable: TestAPlaceInsideItself  # 9.6.3 uses the parts of a field after they are gone; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/parts-of-fields-in-a-variable: TestAStatementInsideItself  # 9.6.3 uses the parts of a field after they are gone; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/parts-of-fields-in-a-variable: TestAnItemOfAMenu  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/parts-of-fields-in-a-variable: TestAnItemThatIsNotThere  # 9.6.3 puts the missing commas to the end of the field, as its last letters; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/parts-of-fields-in-a-variable: TestCopyWithAPartOfAField  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/parts-of-fields-in-a-variable: TestDisableAPartOfAField  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/parts-of-fields-in-a-variable: TestEachTimeAnotherPart  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/parts-of-fields-in-a-variable: TestThePropertyOfEachPart  # 9.6.3 mixes the parts that a variable named before with those that it names now; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/parts-of-fields-in-a-variable: TestTheStylesOfTheLineAreKept  # 9.6.3 puts the missing commas to the end of the field, as its last letters; fixed in OXT-Beyond's engine (January 2027)
@@ -483,6 +496,7 @@ lcs: core/field/rtfText: TestRtfInCodePages  # 9.6.3 reads RTF in any code page 
 ? lcs: core/field/rtfText: TestRtfOfASkippedListLine  # 9.6.3 takes what happens to be in memory for the style of a skipped line's label; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScriptsWithStyles  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/rtfText: TestRtfOfLongTexts  # 9.6.3 reads RTF in any code page as Windows 1252 on Android, and the app can stop; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragChangesTheText  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragClosesTheStack  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheCard  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
@@ -702,6 +716,13 @@ lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsDrawn  # 9.6.3 draw
 lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsMeasured  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/xpm-header: TestXPMNegativeColoursAreNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative number of colours taken as a huge one; fixed in #766
 lcs: core/graphics/xpm-header: TestXPMNegativeHeightIsNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative height taken as a huge one; fixed in #766
+- lcs: core/interface/accelerated-below: TestAStackThatIsNotOpen  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestBothAreAccelerated  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestGoIntoTheWindowOfAnother  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestGoToTheStackBelow  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackAboveCloses  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackAboveIsDeleted  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackBelowLosesIt  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/animated-gif: TestBadFrameDurations
 lcs: core/interface/animated-gif: TestBadPlayRate
 lcs: core/interface/animated-gif: TestCopyKeepsThePace
@@ -991,6 +1012,10 @@ lcs: core/interface/usedesktopappearance: TestUseDesktopAppearanceSet
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorDefault
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorNotABoolean
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorSet
+lcs: core/interface/visual-effect-to-another-stack: TestToAStackThatOpensAtAnotherCard  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/visual-effect-to-another-stack: TestToAnOpenStack  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/visual-effect-to-another-stack: TestToTheStackInFront  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/interface/visual-effect-to-another-stack: TestWhileTheScreenIsLocked  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/interface/visual-effects: TestVisualEffectForAnotherStackInTheWindow  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/interface/visual-effects: TestVisualEffectWaitsForTheNextCard  # the emulator can take as long over three effects as others over four
 - lcs: core/interface/window-of-another-stack: TestStacksThatTookAWindowAreDeleted  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
@@ -1060,7 +1085,7 @@ lcs: core/network/network: TestPeerAddressIsEmptyOnMobile # 9.6.3's engine stops
 ? lcs: core/network/socket-of-deleted-object: TestSeveral  # 9.6.3's engine can stop the app when one delete names an object twice; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/socket-reopen: TestListenInPlaceOfOneThatHasEnded # 9.6.3's engine can lose its socket thread's wake-up, and a connection to a listener in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/socket-reopen: TestOpenInPlaceOfOneThatHasEnded # 9.6.3's engine tells a new socket what was yet to be said of the one that had its descriptor before (fixed in OXT-Beyond's, #837)
-? lcs: core/network/socket: TestAcceptOnAnyPort  # 9.6.3's engine can lose its socket thread's wake-up (as TestMessagesComeDuringAWait), and the message of a new connection then comes only when the script's wait ends (fixed in OXT-Beyond's: Engine.breakWait)
+? lcs: core/network/socket: TestAcceptOnAnyPort  # 9.6.3's engine can lose its socket thread's wake-up, and a connection to a listener in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/socket: TestMessagesComeDuringAWait  # 9.6.3's engine can lose its socket thread's wake-up, and a socket's message then comes only when the script's wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 lcs: core/network/socket: TestOpenABadName  # 9.6.3's engine stops the app: open socket to a name with no host (fixed in OXT-Beyond's, #583)
 ? lcs: core/network/socket: TestOpenAnUnknownHost  # 9.6.3 gives whatever was in memory as the hostAddress of a socket that is not connected yet; fixed in OXT-Beyond's engine (January 2027)
@@ -1153,6 +1178,7 @@ lcs: core/strings/nativize: TestNativeTextOfComposedCharacters  # 9.6.3 corrupts
 lcs: core/strings/nativize: TestNativeTextWithUnmappableCharacter  # 9.6.3 corrupts text that composes to native characters, fixed in #694
 lcs: core/strings/natural-text: TestOffsetsAfterParagraphsLeftOut  # 9.6.3 counts from the wrong place in a text that is not native; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/old-encodings: TestAccentsInANSI  # 9.6.3 gives nothing for uniDecode with "ANSI" on Android; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/strings/old-encodings: TestUniDecodeOfLettersThatAreNotThere  # 9.6.3 can stop the app in this test on Android; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/strings/old-encodings: TestUniDecodeWithAnEncoding  # 9.6.3 gives nothing for uniDecode with "ANSI" on Android; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/strings/regex-patterns: TestRegexMistakes  # 9.6.3 takes a mistake far into a pattern for "no match"; an error again in OXT-Beyond's engine (December 2026)
 lcs: core/strings/regex-patterns: TestRegexNoLongerMistakes  # 9.6.3's older PCRE cannot read these patterns; OXT-Beyond's engine has PCRE2 (December 2026)

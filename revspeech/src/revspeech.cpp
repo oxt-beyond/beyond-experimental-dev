@@ -406,7 +406,7 @@ void revSpeechGetVolume(char *args[], int nargs, char **retstring,
 	if (t_success)
 	{
 		char t_buffer[16];
-		sprintf(t_buffer, "%d", t_volume);
+		snprintf(t_buffer, sizeof(t_buffer), "%d", t_volume);
 		*retstring = strdup(t_buffer);
 	}
 	

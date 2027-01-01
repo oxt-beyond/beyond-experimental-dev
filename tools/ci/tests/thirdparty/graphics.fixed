@@ -14,5 +14,10 @@
  "a smoothed gradient, to its last stop": "valid 2a9f0ec5",
  "a turned arc of 1e20 degrees": "valid af37fe11",
  "a turned arc without end": "valid 76efddc5",
- "a turned sector of minus 1e20 degrees": "valid e598770d"
+ "a turned sector of minus 1e20 degrees": "valid e598770d",
+ "calls 005": "valid c9daff19",
+ "calls 027": "valid 25825344",
+ "calls 052": "valid 44627590",
+ "calls 080": "valid b850b887",
+ "calls 204": "valid 11ff1b20"
 }

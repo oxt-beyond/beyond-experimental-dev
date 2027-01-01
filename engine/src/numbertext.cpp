@@ -187,13 +187,13 @@ uint4 OXTU_r8tos(char *&d, uint4 &s, real8 n,
     {
         if (!OXTU_r8tos_whole(d, n, fw, trailing, force))
         {
-            sprintf(d, "%0*.*f", fw, trailing, n);
+            snprintf(d, s, "%0*.*f", fw, trailing, n);
             OXTU_strip(d, trailing, force);
         }
     }
     else
     {
-        sprintf(d, "%f", n);
+        snprintf(d, s, "%f", n);
     }
 	
 	// 2007-09-11: [[ Bug 5321 ]] If the first character is '-', we must check

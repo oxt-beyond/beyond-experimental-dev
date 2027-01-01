@@ -14,8 +14,8 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	# <openssl/provider.h>
 	OSSL_PROVIDER_load: (pointer, pointer) -> (pointer)
 
-	CRYPTO_malloc: (integer) -> (pointer)
-	CRYPTO_free: (pointer) -> ()
+	CRYPTO_malloc: (intsize, pointer, integer) -> (pointer)
+	CRYPTO_free: (pointer, pointer, integer) -> ()
 
 	# <openssl/evp.h>
 	EVP_CipherInit: (pointer, pointer, pointer, pointer, integer) -> (integer)
@@ -32,14 +32,14 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	EVP_sha1: () -> (pointer)
 	EVP_add_digest: (pointer) -> (integer)
 	EVP_DigestInit: (pointer, pointer) -> (integer)
-	EVP_DigestUpdate: (pointer, pointer, integer) -> (integer)
+	EVP_DigestUpdate: (pointer, pointer, intsize) -> (integer)
 	EVP_DigestFinal: (pointer, pointer, pointer) -> (integer)
 	EVP_DecryptInit: (pointer, pointer, pointer, pointer) -> (integer)
 	EVP_DecryptUpdate: (pointer, pointer, pointer, pointer, integer) -> (integer)
 	EVP_DecryptFinal: (pointer, pointer, pointer) -> (integer)
 
 	EVP_PKEY_new: () -> (pointer)
-	EVP_PKEY_assign: (pointer, integer, pointer) -> (pointer)
+	EVP_PKEY_assign: (pointer, integer, pointer) -> (integer)
 
 	# "encrypt" and "decrypt ... using rsa", and the key that an app for
 	# Windows is signed with. (EVP_PKEY_get1_RSA and EVP_PKEY_assign above,
@@ -61,11 +61,12 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	d2i_PublicKey: (integer, pointer, pointer, intsize) -> (pointer)
 	
 	EVP_CIPHER_get_key_length: (pointer) -> (integer)
+	EVP_CIPHER_get_mode: (pointer) -> (integer)
 	EVP_CIPHER_CTX_new: () -> (pointer)
 	EVP_CIPHER_CTX_free: (pointer) -> ()
 	EVP_CIPHER_CTX_get_key_length: (pointer) -> (integer)
 	EVP_CIPHER_CTX_get_block_size: (pointer) -> (integer)
-	EVP_CIPHER_CTX_reset: (pointer) -> ()
+	EVP_CIPHER_CTX_reset: (pointer) -> (integer)
 
 	EVP_MD_CTX_new: () -> (pointer)
 	EVP_MD_CTX_free: (pointer) -> ()
@@ -74,13 +75,13 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	BIO_f_base64: () -> (pointer)
 
 	# <openssl/error.h>
-	ERR_error_string: (integer, pointer) -> (pointer)
-	ERR_error_string_n: (integer, pointer, integer) -> ()
-	ERR_get_error: () -> (integer)
-	ERR_get_error_line_data: (pointer, pointer) -> (integer)
+	ERR_error_string: (intsize, pointer) -> (pointer)
+	ERR_error_string_n: (intsize, pointer, intsize) -> ()
+	ERR_get_error: () -> (intsize)
+	ERR_get_error_line_data: (pointer, pointer, pointer, pointer) -> (intsize)
 	ERR_print_errors_fp: (pointer) -> ()
-	ERR_reason_error_string: (integer) -> (pointer)
-	ERR_remove_state: (integer) -> ()
+	ERR_reason_error_string: (intsize) -> (pointer)
+	ERR_remove_state: (intsize) -> ()
 
 	# <openssl/rand.h>
 	RAND_seed: (pointer, integer) -> ()
@@ -90,7 +91,7 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	X509_EXTENSION_get_object: (pointer) -> (pointer)
 	X509_NAME_oneline: (pointer, pointer, integer) -> (pointer)
 	X509_NAME_get_text_by_NID: (pointer, integer, pointer, integer) -> (integer)
-	X509_verify_cert_error_string: (integer) -> (pointer)
+	X509_verify_cert_error_string: (intsize) -> (pointer)
 	X509_get_issuer_name: (pointer) -> (pointer)
 	X509_get_subject_name: (pointer) -> (pointer)
 	X509_get_ext_count: (pointer) -> (integer)
@@ -101,10 +102,10 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 
 	X509_free: (pointer) -> ()
 	X509_CRL_free: (pointer) -> ()
-	d2i_X509: (pointer, pointer, integer) -> (pointer)
+	d2i_X509: (pointer, pointer, intsize) -> (pointer)
 	i2d_X509: (pointer, pointer) -> (integer)
 	d2i_X509_bio: (pointer, pointer) -> (pointer)
-	d2i_X509_CRL: (pointer, pointer, integer) -> (pointer)
+	d2i_X509_CRL: (pointer, pointer, intsize) -> (pointer)
 	d2i_PUBKEY_bio: (pointer, pointer) -> (pointer)
 	d2i_PrivateKey_bio: (pointer, pointer) -> (pointer)
 
@@ -115,7 +116,7 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	X509_STORE_CTX_get_error_depth: (pointer) -> (integer)
 	X509_STORE_CTX_get_current_cert: (pointer) -> (pointer)
 	X509_STORE_load_locations: (pointer, pointer, pointer) -> (integer)
-	X509_STORE_set_flags: (pointer, integer) -> (integer)
+	X509_STORE_set_flags: (pointer, intsize) -> (integer)
 
 	# <openssl/x509v3.h>
 	X509V3_EXT_get: (pointer) -> (pointer)
@@ -131,7 +132,7 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 
 	# <openssl/objects.h>
 	OBJ_obj2nid: (pointer) -> (integer)
-	OBJ_nid2sn: (pointer) -> (integer)
+	OBJ_nid2sn: (integer) -> (pointer)
 	OBJ_nid2obj: (integer) -> (pointer)
 	OBJ_txt2obj: (pointer, integer) -> (pointer)
 	OBJ_txt2nid: (pointer) -> (integer)
@@ -159,12 +160,13 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	PKCS7_add_attribute: (pointer, integer, integer, pointer) -> (integer)
 	PKCS7_add_signed_attribute: (pointer, integer, integer, pointer) -> (integer)
 	PKCS7_add_signature: (pointer, pointer, pointer, pointer) -> (pointer)
-	PKCS7_set_type: (pointer, integer) -> (pointer)
+	PKCS7_set_type: (pointer, integer) -> (integer)
+	PKCS7_signatureVerify: (pointer, pointer, pointer, pointer) -> (integer)
 
 	PKCS7_new: () -> (pointer)
 	PKCS7_free: (pointer) -> ()
 	i2d_PKCS7: (pointer, pointer) -> (integer)
-	d2i_PKCS7: (pointer, pointer, integer) -> (pointer)
+	d2i_PKCS7: (pointer, pointer, intsize) -> (pointer)
 	d2i_PKCS7_bio: (pointer, pointer) -> (pointer)
 	i2d_PKCS7_SIGNER_INFO: (pointer, pointer) -> (integer)
 
@@ -185,16 +187,16 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	BIO_gets: (pointer, pointer, integer) -> (integer)
 	BIO_free: (pointer) -> (integer)
 	BIO_new_mem_buf: (pointer, integer) -> (pointer)
-	BIO_ctrl: (pointer, integer, integer, pointer) -> (integer)
-	BIO_free_all: (pointer) -> (integer)
+	BIO_ctrl: (pointer, integer, intsize, pointer) -> (intsize)
+	BIO_free_all: (pointer) -> ()
 
 	# <openssl/ans1.h>
-	ASN1_item_d2i: (pointer, pointer, integer, pointer) -> (pointer)
+	ASN1_item_d2i: (pointer, pointer, intsize, pointer) -> (pointer)
 	ASN1_item_i2d: (pointer, pointer, pointer) -> (integer)
 	ASN1_item_new: (pointer) -> (pointer)
 	ASN1_item_free: (pointer, pointer) -> ()
 	
-	ASN1_mbstring_copy: (pointer, pointer, integer, integer, integer) -> (integer)
+	ASN1_mbstring_copy: (pointer, pointer, integer, integer, intsize) -> (integer)
 	
 	ASN1_STRING_new: () -> (pointer)
 	ASN1_STRING_data: (pointer) -> (pointer)
@@ -224,7 +226,7 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	# <openssl/bn.h>
 	BN_new: () -> (pointer)
 	BN_free: (pointer) -> ()
-	BN_set_word: (pointer, integer) -> (integer)
+	BN_set_word: (pointer, intsize) -> (integer)
 	BN_bin2bn: (pointer, integer, pointer) -> (pointer)
 	
 	# <openssl/dh.h>
@@ -256,7 +258,7 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	BIO_set_data: (pointer, pointer) -> ()
 	BIO_set_init: (pointer, integer) -> ()
 	ERR_clear_error: () -> ()
-	ERR_peek_error: () -> (integer)
+	ERR_peek_error: () -> (intsize)
 	EVP_PKEY_CTX_free: (pointer) -> ()
 	EVP_PKEY_CTX_new: (pointer, pointer) -> (pointer)
 	EVP_PKEY_CTX_set_rsa_padding: (pointer, integer) -> (integer)
@@ -275,7 +277,7 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	X509_digest: (pointer, pointer, pointer, pointer) -> (integer)
 	X509_get0_notAfter: (pointer) -> (pointer)
 	X509_get0_notBefore: (pointer) -> (pointer)
-	X509_get_version: (pointer) -> (integer)
+	X509_get_version: (pointer) -> (intsize)
 
 	# libpq (thirdparty/libpq, the PostgreSQL driver): its TLS
 	# (src/interfaces/libpq/fe-secure-openssl.c). A C long is passed as
@@ -322,7 +324,7 @@ ssl ./revsecurity ./revsecurity ./revsecurity
 	SSL_set_connect_state: (pointer) -> ()
 	SSL_set_accept_state: (pointer) -> ()
 	SSL_get1_peer_certificate: (pointer) -> (pointer)
-	SSL_get_verify_result: (pointer) -> (integer)
+	SSL_get_verify_result: (pointer) -> (intsize)
 	SSL_get_peer_cert_chain: (pointer) -> (pointer)
 	SSL_get_current_cipher: (pointer) -> (pointer)
 	SSL_get_fd: (pointer) -> (integer)
@@ -332,7 +334,7 @@ ssl ./revsecurity ./revsecurity ./revsecurity
 	SSL_set_quiet_shutdown: (pointer, integer) -> ()
 	SSL_set_options: (pointer, integer64) -> (integer64)
 	SSL_check_private_key: (pointer) -> (integer)
-	SSL_ctrl: (pointer, integer, integer, pointer) -> (integer)
+	SSL_ctrl: (pointer, integer, intsize, pointer) -> (intsize)
 	SSL_set_ex_data: (pointer, integer, pointer) -> (integer)
 	SSL_set_verify: (pointer, integer, pointer) -> ()
 	SSL_use_PrivateKey: (pointer, pointer) -> (integer)
@@ -347,7 +349,7 @@ ssl ./revsecurity ./revsecurity ./revsecurity
 	SSL_CTX_set_verify_depth: (pointer, integer) -> ()
 	SSL_CTX_get_cert_store: (pointer) -> (pointer)
 	SSL_CTX_check_private_key: (pointer) -> (integer)
-	SSL_CTX_ctrl: (pointer, integer, integer, pointer) -> (integer)
+	SSL_CTX_ctrl: (pointer, integer, intsize, pointer) -> (intsize)
 	SSL_CTX_set_cipher_list: (pointer, pointer) -> (integer)
 	SSL_CTX_set_session_id_context: (pointer, pointer, integer) -> (integer)
 	SSL_CTX_set_options: (pointer, integer64) -> (integer64)
@@ -356,7 +358,7 @@ ssl ./revsecurity ./revsecurity ./revsecurity
 	SSL_CTX_use_certificate_chain_file: (pointer, pointer) -> (integer)
 	
 	SSL_CIPHER_get_name: (pointer) -> (pointer)
-	SSL_SESSION_set_timeout: (pointer, integer) -> (integer)
+	SSL_SESSION_set_timeout: (pointer, intsize) -> (intsize)
 
 	TLS_method: () -> (pointer)
 

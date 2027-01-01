@@ -101,11 +101,11 @@ class TheInk(unittest.TestCase):
         self.assertTrue(self.source[:decl].rstrip().endswith('#if defined(TARGET_PLATFORM_LINUX)'))
 
     def test_the_label_uses_it(self):
-        draw = c_function(self.source, 'OXTButton::draw')
+        draw = c_function(self.source, 'OXTButton::setlabelcolor')
         call = ('OXTColor t_ink;\n'
-                '\t\t\t\tif (OXTButtonMenuItemTextInkOnOwnColour(this, dc, t_ink))\n'
-                '\t\t\t\t{\n'
-                '\t\t\t\t\tdc->setforeground(t_ink);')
+                '\t\t\tif (OXTButtonMenuItemTextInkOnOwnColour(this, dc, t_ink))\n'
+                '\t\t\t{\n'
+                '\t\t\t\tdc->setforeground(t_ink);')
         self.assertIn(call, draw)
         # after the words' usual colour, in its branch: not for an armed
         # item, whose words stay the theme's on the theme's hilite
@@ -113,7 +113,7 @@ class TheInk(unittest.TestCase):
         usual = draw.rindex('setforeground(dc, DI_FORE, ((state & CS_HILITED && flags & F_HILITE_FILL)', 0, at)
         armed = draw.rindex('setforeground(dc, DI_PSEUDO_BUTTON_TEXT_SEL, False, True);', 0, at)
         self.assertLess(armed, usual)
-        self.assertNotIn('\n\t\t\t}\n', draw[usual:at])
+        self.assertNotIn('\n\t\t}\n', draw[usual:at])
         self.assertTrue(draw[:at].rstrip().endswith('(OXTButtonMenuItemTextInkOnOwnColour)'))
         self.assertIn('#if defined(TARGET_PLATFORM_LINUX)', draw[usual:at])
 
@@ -183,12 +183,12 @@ class TheArmedInk(unittest.TestCase):
         self.assertIn('r_ink = t_theme;\n\treturn true;', self.ink)
 
     def test_draw_uses_it_for_the_hilited_words(self):
-        draw = c_function(self.source, 'OXTButton::draw')
+        draw = c_function(self.source, 'OXTButton::setlabelcolor')
         call = ('setforeground(dc, DI_PSEUDO_BUTTON_TEXT_SEL, False, True);\n'
-                '\t\t\t\t// OXT-Beyond: a menu item hilited on the theme\'s hilite in\n')
+                '\t\t\t// OXT-Beyond: a menu item hilited on the theme\'s hilite in\n')
         self.assertIn(call, draw)
-        after = draw.split(call, 1)[1].split('\t\t\telse\n', 1)[0]
-        self.assertIn('if (getmenuitemarmedink(dc, t_armed_ink))\n\t\t\t\t{\n\t\t\t\t\tdc->setforeground(t_armed_ink);', after)
+        after = draw.split(call, 1)[1].split('\t\telse\n', 1)[0]
+        self.assertIn('if (getmenuitemarmedink(dc, t_armed_ink))\n\t\t\t{\n\t\t\t\tdc->setforeground(t_armed_ink);', after)
 
     def test_rc616s_colours(self):
         white = (255, 255, 255)

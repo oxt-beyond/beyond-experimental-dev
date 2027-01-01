@@ -300,17 +300,18 @@ Bool DBCursor_ODBC::getFieldsInformation()
 	SQLULEN dbsize;
 	SQLSMALLINT decDigits;
 	SQLSMALLINT nullablePtr;
-	fields = new (nothrow) DBField *[fieldCount];
+	if (!makeFields())
+		return False;
 	for (unsigned int i=0; i < (unsigned int)fieldCount; i++)
 	{
-		DBField_ODBC *ofield = new (nothrow) DBField_ODBC();
-		fields[i] = (DBField *)ofield;
+		DBField_ODBC *ofield = (DBField_ODBC *)fields[i];
 		retcode = SQLDescribeColA(ODBC_res, i+1, (SQLCHAR *)ofield->fieldName, F_NAMESIZE, &buflen, &dbtype, &dbsize, &decDigits, &nullablePtr);
 		if ((retcode != SQL_SUCCESS) && (retcode != SQL_SUCCESS_WITH_INFO))
 		{
 			return False;
 		}
-		ofield->fieldName[buflen] = '\0';
+		// (buflen is how long the whole name is, also where not all of it is here)
+		ofield->fieldName[buflen < F_NAMESIZE ? buflen : F_NAMESIZE - 1] = '\0';
 		ofield->fieldNum = i+1;
 		ofield->maxlength = dbsize+1;
 		
@@ -430,6 +431,11 @@ Bool DBCursor_ODBC::getFieldsInformation()
 		// OXT-Beyond: malloc, not new[]: getRowData grows the buffer with
 		//   realloc, and DBField's destructor frees it with free.
 		ofield -> data = (char *)malloc((size_t)ofield -> bufferSize + 2);
+		if (ofield -> data == NULL)
+		{
+			m_out_of_memory = true;
+			return False;
+		}
 		ofield->freeBuffer = True;
 	}
 	
@@ -478,8 +484,8 @@ static size_t GetSizeOfFullPiece(const char *p_data, size_t p_size, size_t p_uni
 // OXT-Beyond: puts together a value that came in pieces. The first piece is in
 //   the field's data, p_left is how long all of the value was before it, in
 //   bytes, and p_retcode is what SQLGetData gave for it; each call gives the
-//   next piece.
-static void GetDataInPieces(SQLHSTMT p_statement, SQLUSMALLINT p_column, SQLSMALLINT p_type, DBField_ODBC *p_field, SQLRETURN p_retcode, SQLLEN p_left)
+//   next piece. Gives false if there is no memory for the value.
+static bool GetDataInPieces(SQLHSTMT p_statement, SQLUSMALLINT p_column, SQLSMALLINT p_type, DBField_ODBC *p_field, SQLRETURN p_retcode, SQLLEN p_left)
 {
 	size_t t_unit, t_end;
 	t_unit = p_type == SQL_C_WCHAR ? sizeof(SQLWCHAR) : 1;
@@ -489,7 +495,12 @@ static void GetDataInPieces(SQLHSTMT p_statement, SQLUSMALLINT p_column, SQLSMAL
 	t_size = p_field -> bufferSize;
 	t_length = 0;
 
-	p_field -> data = (char *)realloc(p_field -> data, RAWSIZE + 2);
+	char *t_buffer;
+	t_buffer = (char *)realloc(p_field -> data, RAWSIZE + 2);
+	if (t_buffer == NULL)
+		return false;
+	p_field -> data = t_buffer;
+
 	while (p_retcode == SQL_SUCCESS || p_retcode == SQL_SUCCESS_WITH_INFO)
 	{
 		// (p_left is less than 0, SQL_NO_TOTAL, when the driver does not know)
@@ -506,8 +517,13 @@ static void GetDataInPieces(SQLHSTMT p_statement, SQLUSMALLINT p_column, SQLSMAL
 		if (t_piece == 0 && t_length > 0)
 			break;
 
-		p_field -> extraData = (char *)realloc(p_field -> extraData, t_length + t_room + 2);
-		memcpy(p_field -> extraData + t_length, p_field -> data, t_is_full ? t_room : t_piece);
+		char *t_whole;
+		t_whole = (char *)realloc(p_field -> extraData . get(), t_length + t_room + 2);
+		if (t_whole == NULL)
+			return false;
+		(void)p_field -> extraData . release();
+		p_field -> extraData . reset(t_whole);
+		memcpy(t_whole + t_length, p_field -> data, t_is_full ? t_room : t_piece);
 
 		SQLLEN t_left;
 		t_left = p_left;
@@ -528,6 +544,7 @@ static void GetDataInPieces(SQLHSTMT p_statement, SQLUSMALLINT p_column, SQLSMAL
 		t_length += t_piece;
 	}
 	p_field -> dataSize = (long)t_length;
+	return true;
 }
 
 /*getRowData - Retrieve the data from the current row.
@@ -539,11 +556,8 @@ Bool DBCursor_ODBC::getRowData()
 	{
 		SQLLEN buf_ind;
 		DBField_ODBC *ofield = (DBField_ODBC *)fields[i];
-		if (ofield->extraData)
-		{
-			free(ofield->extraData);
-			ofield->extraData = NULL;
-		}
+		ofield -> extraData . reset();
+		ofield -> isMissing = False;
 
 		SQLSMALLINT t_type;
 		t_type = ofield -> fieldType == FT_BLOB ? SQL_C_BINARY : (ofield -> fieldType == FT_WSTRING ? SQL_C_WCHAR : SQL_C_CHAR);
@@ -593,21 +607,28 @@ Bool DBCursor_ODBC::getRowData()
 				SQLRETURN t_error_result;
 				t_error_result = SQLErrorA(odbcconn -> getHENV(), odbcconn -> getHDBC(), ODBC_res, t_state, &t_error, t_error_message, SQL_MAX_MESSAGE_LENGTH - 1, &t_errormsgsize);
 
-				if (t_error_result == SQL_SUCCESS && strcmp((const char *)t_state, "01004") == 0)
-					GetDataInPieces(ODBC_res, i + 1, t_type, ofield, retcode, buf_ind);
+				if (t_error_result == SQL_SUCCESS && strcmp((const char *)t_state, "01004") == 0 &&
+					!GetDataInPieces(ODBC_res, i + 1, t_type, ofield, retcode, buf_ind))
+				{
+					ofield -> extraData . reset();
+					ofield -> isMissing = True;
+					continue;
+				}
 			}
             
             if (ofield -> fieldType == FT_WSTRING && sizeof(SQLWCHAR) != sizeof(uint16_t))
             {
                 // OXT-Beyond: (all of the pieces, when it came in pieces)
-                char *t_data = ofield -> extraData != NULL ? ofield -> extraData : ofield -> data;
-                uint16_t * t_buffer = static_cast<uint16_t *>(malloc(ofield -> dataSize));
+                char *t_data = ofield -> extraData ? ofield -> extraData . get() : ofield -> data;
+                // (in the same place: no character is longer as UTF-16)
+                uint16_t * t_buffer = reinterpret_cast<uint16_t *>(t_data);
             
                 size_t t_in_offset;
                 size_t t_out_offset = 0;
                 for (t_in_offset = 0; t_in_offset < size_t(ofield -> dataSize); t_in_offset += sizeof(uint32_t))
                 {
-                    uint32_t t_codepoint = *(uint32_t*)&t_data[t_in_offset];
+                    uint32_t t_codepoint;
+                    memcpy(&t_codepoint, t_data + t_in_offset, sizeof(t_codepoint));
                     if (t_codepoint < 0x10000)
                     {
                         t_buffer[t_out_offset] = uint16_t(t_codepoint);
@@ -623,9 +644,6 @@ Bool DBCursor_ODBC::getRowData()
                         t_out_offset += 2;
                     }
                 }
-                
-                memcpy(t_data, t_buffer, t_out_offset * sizeof(uint16_t));
-                free(t_buffer);
                 
                 ofield -> dataSize = (long)(t_out_offset * sizeof(uint16_t));
             }
@@ -658,6 +676,9 @@ char *DBCursor_ODBC::getFieldDataBinary(unsigned int fieldnum,unsigned int &fdle
 	DBField_ODBC *t_field;
 	t_field = (DBField_ODBC *)fields[fieldnum];
 
+	if (t_field -> isMissing)
+		return NULL;
+
 	fdlength = t_field -> dataSize;
 	if (t_field -> isNull == True)
 	{
@@ -665,8 +686,8 @@ char *DBCursor_ODBC::getFieldDataBinary(unsigned int fieldnum,unsigned int &fdle
 		return (char *)DBNullValue;
 	}
 
-	if (t_field -> extraData != NULL)
-		return t_field -> extraData;
+	if (t_field -> extraData)
+		return t_field -> extraData . get();
 	else
 		return t_field -> data;
 		

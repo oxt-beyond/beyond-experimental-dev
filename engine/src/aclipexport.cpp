@@ -133,6 +133,7 @@ bool OXTAudioEncodeFile(OXTAudioFileContainer p_container,
                        uint32_t p_rate,
                        uint8_t *&r_file, size_t &r_file_size)
 {
+	r_file_size = 0;
 	if (p_channels == 0 || p_channels > 0xFFFF || p_rate == 0)
 		return false;
 	if (p_format != kOXTAudioSampleSignedLinear &&
@@ -178,7 +179,10 @@ bool OXTAudioEncodeFile(OXTAudioFileContainer p_container,
 	size_t t_file_size = t_header_size + (size_t)t_data_size + t_pad;
 	uint8_t *t_file = (uint8_t *)malloc(t_file_size);
 	if (t_file == NULL)
+	{
+		r_file_size = t_file_size;
 		return false;
+	}
 	memset(t_file, 0, t_file_size);
 
 	uint32_t t_bits = t_out_width * 8;

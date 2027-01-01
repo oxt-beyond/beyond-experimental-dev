@@ -109,7 +109,7 @@ void OXTVideoClip::GetSize(OXTExecContext& ctxt, integer_t& r_size)
 
 void OXTVideoClip::GetText(OXTExecContext& ctxt, OXTStringRef& r_text)
 {
-	if (OXTStringCreateWithNativeChars((const char_t *)frames, size, r_text))
+	if (OXTStringCreateWithNativeChars((const char_t *)*frames, size, r_text))
 		return;
 
 	ctxt . Throw();
@@ -126,16 +126,15 @@ void OXTVideoClip::SetText(OXTExecContext& ctxt, OXTStringRef p_text)
 		return;
 	}
 
-	// OXT-Beyond: (the clip gives frames back with delete[])
-	uint1 *t_frames = new (nothrow) uint1[t_size];
-	if (t_frames == nullptr)
+	OXTAutoPointer<uint1[]> t_frames;
+	t_frames = new (nothrow) uint1[t_size];
+	if (!t_frames)
 	{
 		ctxt . Throw();
 		return;
 	}
-	memcpy(t_frames, t_chars, t_size);
+	memcpy(*t_frames, t_chars, t_size);
 
-	delete[] frames;
-	frames = t_frames;
+	frames = t_frames . Release();
 	size = t_size;
 }

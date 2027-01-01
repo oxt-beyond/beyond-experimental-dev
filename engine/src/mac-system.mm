@@ -66,7 +66,7 @@ void OXTPlatformGetSystemProperty(OXTPlatformSystemProperty p_property, OXTPlatf
 		case kOXTPlatformSystemPropertyHiliteColor:
 		{
             NSColor *t_color;
-            t_color = [[NSColor selectedTextBackgroundColor] colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+            t_color = [[NSColor selectedTextBackgroundColor] colorUsingColorSpace: [NSColorSpace genericRGBColorSpace]];
 			((OXTColor *)r_value) -> red = [t_color redComponent] * 65535;
 			((OXTColor *)r_value) -> green = [t_color greenComponent] * 65535;
 			((OXTColor *)r_value) -> blue = [t_color blueComponent] * 65535;
@@ -249,7 +249,7 @@ void OXTMacPlatformShowMessageDialog(OXTStringRef p_title,
     [t_alert addButtonWithTitle:@"OK"];
     [t_alert setMessageText: OXTStringConvertToAutoreleasedNSString(p_title)];
     [t_alert setInformativeText: OXTStringConvertToAutoreleasedNSString(p_message)];
-    [t_alert setAlertStyle:NSInformationalAlertStyle];
+    [t_alert setAlertStyle:NSAlertStyleInformational];
     [t_alert runModal];
     [t_alert release];
 

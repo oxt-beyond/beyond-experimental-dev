@@ -59,6 +59,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "templateobjects.h"
 #include "license.h"
 #include "mode.h"
+#include "nomemory.h"
 #include "oxtbuild.h"
 #include "deploy.h"
 #include "capsule.h"
@@ -90,20 +91,10 @@ static OXTMiniZipRef s_payload_minizip = nil;
 class OXTInternalPayloadOpen: public OXTStatement
 {
 public:
-	OXTInternalPayloadOpen(void)
-	{
-		m_filename = nil;
-	}
-
-	~OXTInternalPayloadOpen(void)
-	{
-		delete m_filename;
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
-		sp . parseexp(False, True, &m_filename);
+		sp . parseexp(False, True, &(&m_filename));
 		return PS_NORMAL;
 	}
 
@@ -120,14 +111,18 @@ public:
 		uint32_t t_payload_size;
 
 		// MM-2011-03-23: If a file is specified, fetch the payload from the file.
-		if (m_filename != nullptr)
+		if (m_filename)
 		{
             OXTAutoStringRef t_string;
-            if (!ctxt.EvalExprAsStringRef(m_filename, EE_UNDEFINED, &t_string))
+            if (!ctxt.EvalExprAsStringRef(*m_filename, EE_UNDEFINED, &t_string))
                 return;
 
             OXTAutoStringRefAsCString t_filename;
-            /* UNCHECKED */ t_filename.Lock(*t_string);
+            if (!t_filename.Lock(*t_string))
+            {
+                ctxt . Throw();
+                return;
+            }
 
 			OXTInstallerMapPayload(*t_filename, t_payload_data, t_payload_size);
 			if (t_payload_data == nil)
@@ -155,15 +150,12 @@ public:
 	}
 
 private:
-	OXTExpression *m_filename;
+	OXTAutoPointer<OXTExpression> m_filename;
 };
 
 class OXTInternalPayloadClose: public OXTStatement
 {
 public:
-	OXTInternalPayloadClose(void) {}
-	~OXTInternalPayloadClose(void) {}
-
 	void exec_ctxt(OXTExecContext& ctxt)
 	{
 		// Don't do anything if the payload isn't open
@@ -183,14 +175,6 @@ public:
 class OXTInternalPayloadList: public OXTStatement
 {
 public:
-	OXTInternalPayloadList(void)
-	{
-	}
-	
-	~OXTInternalPayloadList(void)
-	{
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
@@ -207,41 +191,35 @@ public:
 			return;
 		}
 
-        OXTListRef t_list;
-        /* UNCHECKED */ OXTListCreateMutable('\n', t_list);
-		OXTMiniZipListItems(s_payload_minizip, list_items, t_list);
+        OXTAutoListRef t_list;
         OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTListCopyAsStringAndRelease(t_list, &t_string);
+        if (!OXTListCreateMutable('\n', &t_list) ||
+            !OXTMiniZipListItems(s_payload_minizip, list_items, *t_list) ||
+            !OXTListCopyAsString(*t_list, &t_string))
+        {
+            ctxt . Throw();
+            return;
+        }
         ctxt . SetItToValue(*t_string);
 
 		return;
 	}
 
 private:
-	static bool list_items(void *r_list, OXTStringRef p_item)
+	static bool list_items(void *p_list, OXTStringRef p_item)
 	{
-        return OXTListAppend((OXTListRef&)r_list, p_item);
+        return OXTListAppend((OXTListRef)p_list, p_item);
 	}
 };
 
 class OXTInternalPayloadDescribe: public OXTStatement
 {
 public:
-	OXTInternalPayloadDescribe(void)
-	{
-		m_item_expr = nil;
-	}
-
-	~OXTInternalPayloadDescribe(void)
-	{
-		delete m_item_expr;
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
 
-		if (sp . parseexp(False, True, &m_item_expr) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_item_expr)) != PS_NORMAL)
 		{
 			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
@@ -254,7 +232,7 @@ public:
 	{
         OXTAutoStringRef t_name;
 
-        if (!ctxt . EvalExprAsStringRef(m_item_expr, EE_PUT_BADEXP, &t_name))
+        if (!ctxt . EvalExprAsStringRef(*m_item_expr, EE_PUT_BADEXP, &t_name))
         {
             return;
         }
@@ -265,7 +243,11 @@ public:
 			if (OXTMiniZipDescribeItem(s_payload_minizip, *t_name, t_info))
 			{
                 OXTAutoStringRef t_string;
-				OXTStringFormat(&t_string, ",%u,%u,,%u,", t_info . checksum, t_info . uncompressed_size, t_info . compressed_size);
+                if (!OXTStringFormat(&t_string, ",%u,%u,,%u,", t_info . checksum, t_info . uncompressed_size, t_info . compressed_size))
+                {
+                    ctxt . Throw();
+                    return;
+                }
                 
                 ctxt.SetTheResultToEmpty();
                 ctxt . SetItToValue(*t_string);
@@ -284,36 +266,24 @@ public:
 	}
 
 private:
-	OXTExpression *m_item_expr;
+	OXTAutoPointer<OXTExpression> m_item_expr;
 };
 
 class OXTInternalPayloadExtract: public OXTStatement
 {
 public:
-	OXTInternalPayloadExtract(void)
-	{
-		m_item_expr = nil;
-		m_file_expr = nil;
-	}
-
-	~OXTInternalPayloadExtract(void)
-	{
-		delete m_item_expr;
-		delete m_file_expr;
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
 
-		if (sp . parseexp(False, True, &m_item_expr) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_item_expr)) != PS_NORMAL)
 		{
 			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
 		}
 
 		if (sp . skip_token(SP_FACTOR, TT_TO, PT_TO) == PS_NORMAL &&
-			sp . parseexp(False, True, &m_file_expr) != PS_NORMAL)
+			sp . parseexp(False, True, &(&m_file_expr)) != PS_NORMAL)
 		{
 			sp.adderror(PE_PUT_BADEXP);
 			return PS_ERROR;
@@ -325,11 +295,11 @@ public:
 	void exec_ctxt(OXTExecContext& ctxt)
 	{
 		OXTAutoStringRef t_item;
-        if (!ctxt . EvalExprAsStringRef(m_item_expr, EE_PUT_BADEXP, &t_item))
+        if (!ctxt . EvalExprAsStringRef(*m_item_expr, EE_PUT_BADEXP, &t_item))
             return;
 				
 		OXTAutoStringRef t_file;
-        if (!ctxt . EvalOptionalExprAsStringRef(m_file_expr, kOXTEmptyString, EE_PUT_BADEXP, &t_file))
+        if (!ctxt . EvalOptionalExprAsStringRef(*m_file_expr, kOXTEmptyString, EE_PUT_BADEXP, &t_file))
             return;
 		
 		if (s_payload_minizip != nil)
@@ -350,7 +320,10 @@ public:
 				if (OXTMiniZipExtractItem(s_payload_minizip, t_context . name, extract_item, &t_context))
 					ctxt . SetTheResultToEmpty();
 				else
+				{
+					OXTOrTellIfNoMemory(false);
 					ctxt . SetTheResultToCString("extract failed");
+				}
 			}
 			else
 				ctxt . SetTheResultToCString("could not open file");
@@ -385,7 +358,8 @@ private:
 		{
 			OXTExecContext ctxt;
 			OXTAutoStringRef t_data;
-			/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)p_data, p_data_length, kOXTStringEncodingNative, false, &t_data);
+			if (!OXTStringCreateWithBytes((const byte_t *)p_data, p_data_length, kOXTStringEncodingNative, false, &t_data))
+				return false;
             context->var.set(ctxt, *t_data, kOXTVariableSetAfter);
 		}
         
@@ -404,40 +378,26 @@ private:
 		return true;
 	}
 
-	OXTExpression *m_item_expr;
-	OXTExpression *m_file_expr;
+	OXTAutoPointer<OXTExpression> m_item_expr;
+	OXTAutoPointer<OXTExpression> m_file_expr;
 };
 
 class OXTInternalPayloadPatch: public OXTStatement
 {
 public:
-	OXTInternalPayloadPatch(void)
-	{
-		m_patch_item_expr = nil;
-		m_base_item_expr = nil;
-		m_output_file_expr = nil;
-	}
-
-	~OXTInternalPayloadPatch(void)
-	{
-		delete m_patch_item_expr;
-		delete m_base_item_expr;
-		delete m_output_file_expr;
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
 
-		if (sp . parseexp(False, True, &m_patch_item_expr) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_patch_item_expr)) != PS_NORMAL)
 			return PS_ERROR;
 		if (sp . skip_token(SP_FACTOR, TT_TO, PT_TO) != PS_NORMAL)
 			return PS_ERROR;
-		if (sp . parseexp(False, True, &m_base_item_expr) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_base_item_expr)) != PS_NORMAL)
 			return PS_ERROR;
 		if (sp . skip_token(SP_FACTOR, TT_PREP, PT_INTO) != PS_NORMAL)
 			return PS_ERROR;
-		if (sp . parseexp(False, True, &m_output_file_expr) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_output_file_expr)) != PS_NORMAL)
 			return PS_ERROR;
 
 		return PS_NORMAL;
@@ -449,37 +409,35 @@ public:
 		t_success = true;
 
 		OXTAutoStringRef t_patch_item;
-        if (t_success && ctxt . EvalExprAsStringRef(m_patch_item_expr, EE_INTERNAL_PATCH_BADITEM, &t_patch_item))
+        if (t_success && ctxt . EvalExprAsStringRef(*m_patch_item_expr, EE_INTERNAL_PATCH_BADITEM, &t_patch_item))
 			t_success = true;
 		else
 			t_success = false;
 
 		OXTAutoStringRef t_base_item;
 
-		if (t_success && ctxt . EvalExprAsStringRef(m_base_item_expr, EE_INTERNAL_BASE_BADITEM, &t_base_item))
+		if (t_success && ctxt . EvalExprAsStringRef(*m_base_item_expr, EE_INTERNAL_BASE_BADITEM, &t_base_item))
 			t_success = true;
 		else
 			t_success = false;
 
 		OXTAutoStringRef t_output_filename;
-		if (t_success && ctxt . EvalExprAsStringRef(m_output_file_expr, EE_OUTPUT_BADFILENAME, &t_output_filename))
+		if (t_success && ctxt . EvalExprAsStringRef(*m_output_file_expr, EE_OUTPUT_BADFILENAME, &t_output_filename))
 			t_success = true;
 		else
 			t_success = false;
 
 		if (s_payload_minizip != nil)
 		{
-			void *t_patch_data;
+			OXTAutoMallocPointer<void> t_patch_data;
 			uint32_t t_patch_data_size;
-			t_patch_data = nil;
 			if (t_success)
-				t_success = OXTMiniZipExtractItemToMemory(s_payload_minizip, *t_patch_item, t_patch_data, t_patch_data_size);
+				t_success = OXTMiniZipExtractItemToMemory(s_payload_minizip, *t_patch_item, &t_patch_data, t_patch_data_size);
 
-			void *t_base_data;
+			OXTAutoMallocPointer<void> t_base_data;
 			uint32_t t_base_data_size;
-			t_base_data = nil;
 			if (t_success)
-				t_success = OXTMiniZipExtractItemToMemory(s_payload_minizip, *t_base_item, t_base_data, t_base_data_size);
+				t_success = OXTMiniZipExtractItemToMemory(s_payload_minizip, *t_base_item, &t_base_data, t_base_data_size);
 
 			IO_handle t_output_handle;
 			t_output_handle = nil;
@@ -494,10 +452,10 @@ public:
 			{
 				InputStream t_patch_stream, t_base_stream;
 				OutputStream t_output_stream;
-				t_patch_stream . data = t_patch_data;
+				t_patch_stream . data = *t_patch_data;
 				t_patch_stream . data_size = t_patch_data_size;
 				t_patch_stream . data_ptr = 0;
-				t_base_stream . data = t_base_data;
+				t_base_stream . data = *t_base_data;
 				t_base_stream . data_size = t_base_data_size;
 				t_base_stream . data_ptr = 0;
 				t_output_stream . handle = t_output_handle;
@@ -505,13 +463,13 @@ public:
 			}
 
 			if (!t_success)
+			{
+				OXTOrTellIfNoMemory(false);
 				ctxt . SetTheResultToCString("patch failed");
+			}
 
 			if (t_output_handle != nil)
 				OXTS_close(t_output_handle);
-
-			OXTMemoryDeallocate(t_base_data);
-			OXTMemoryDeallocate(t_patch_data);
 		}
 		else
 			ctxt . SetTheResultToCString("payload not open");
@@ -577,9 +535,9 @@ private:
 		}
 	};
 
-	OXTExpression *m_patch_item_expr;
-	OXTExpression *m_base_item_expr;
-	OXTExpression *m_output_file_expr;
+	OXTAutoPointer<OXTExpression> m_patch_item_expr;
+	OXTAutoPointer<OXTExpression> m_base_item_expr;
+	OXTAutoPointer<OXTExpression> m_output_file_expr;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -593,21 +551,11 @@ bool OXTSystemListProcessModules(uint32_t p_process_id, OXTSystemListProcessModu
 class OXTInternalListTasksWithModule: public OXTStatement
 {
 public:
-	OXTInternalListTasksWithModule(void)
-	{
-		m_module = nil;
-	}
-
-	~OXTInternalListTasksWithModule(void)
-	{
-		delete m_module;
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
 
-		if (sp . parseexp(False, True, &m_module) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_module)) != PS_NORMAL)
 			return PS_ERROR;
 
 		return PS_NORMAL;
@@ -617,20 +565,34 @@ public:
     void exec_ctxt(OXTExecContext& ctxt)
 	{
         OXTAutoStringRef t_module_str;
-        if (!ctxt . EvalExprAsStringRef(m_module, EE_INTERNAL_TASKS_BADMODULE, &t_module_str))
+        if (!ctxt . EvalExprAsStringRef(*m_module, EE_INTERNAL_TASKS_BADMODULE, &t_module_str))
             return;
         
+		OXTAutoListRef t_list;
+		if (!OXTListCreateMutable('\n', &t_list))
+		{
+			ctxt . Throw();
+			return;
+		}
+
 		State t_state;
 		t_state . module = *t_module_str;
-		/* UNCHECKED */ OXTListCreateMutable('\n', t_state.list);
+		t_state . list = *t_list;
     
-		OXTSystemListProcesses(ListProcessCallback, &t_state);
+		// (The list goes as far as the system tells of its processes)
+		OXTOrTellIfNoMemory(OXTSystemListProcesses(ListProcessCallback, &t_state));
         
-		ctxt . SetTheResultToValue(t_state.list);
+		OXTAutoStringRef t_tasks;
+		if (!OXTListCopyAsString(*t_list, &t_tasks))
+		{
+			ctxt . Throw();
+			return;
+		}
+		ctxt . SetTheResultToValue(*t_tasks);
 	}
     
 private:
-	OXTExpression *m_module;
+	OXTAutoPointer<OXTExpression> m_module;
 
 	struct State
 	{
@@ -652,13 +614,10 @@ private:
 		State *state;
 		state = (State *)p_state;
 		state -> found = false;
-		OXTSystemListProcessModules(p_id, ListProcessModulesCallback, state);
-		if (state -> found)
-		{
-            OXTListAppendFormat(state ->list, "%@,%@", p_path, p_desc);
-        }
+		if (!OXTSystemListProcessModules(p_id, ListProcessModulesCallback, state) && !state -> found)
+			OXTOrTellIfNoMemory(false);
 
-		return true;
+		return !state -> found || OXTListAppendFormat(state -> list, "%@,%@", p_path, p_desc);
 	}
 };
 
@@ -670,21 +629,11 @@ bool OXTSystemCanDeleteFile(OXTStringRef file);
 class OXTInternalCanDeleteKey: public OXTStatement
 {
 public:
-	OXTInternalCanDeleteKey(void)
-	{
-		m_key = nil;
-	}
-
-	~OXTInternalCanDeleteKey(void)
-	{
-		delete m_key;
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
 
-		if (sp . parseexp(False, True, &m_key) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_key)) != PS_NORMAL)
 			return PS_ERROR;
 
 		return PS_NORMAL;
@@ -693,36 +642,28 @@ public:
 	void exec_ctxt(OXTExecContext& ctxt)
 	{
         OXTAutoStringRef t_string;
-        if (!ctxt . EvalExprAsStringRef(m_key, EE_INTERNAL_DELETE_BADKEY, &t_string))
+        if (!ctxt . EvalExprAsStringRef(*m_key, EE_INTERNAL_DELETE_BADKEY, &t_string))
             return;
         
-        OXTScriptResultSetValue(OXTSystemCanDeleteKey(*t_string) == true ? kOXTTrue : kOXTFalse);
+        bool t_can_delete = OXTSystemCanDeleteKey(*t_string);
+        OXTOrTellIfNoMemory(t_can_delete);
+        OXTScriptResultSetValue(t_can_delete ? kOXTTrue : kOXTFalse);
 
 		return;
 	}
 
 private:
-	OXTExpression *m_key;
+	OXTAutoPointer<OXTExpression> m_key;
 };
 
 class OXTInternalCanDeleteFile: public OXTStatement
 {
 public:
-	OXTInternalCanDeleteFile(void)
-	{
-		m_file = nil;
-	}
-
-	~OXTInternalCanDeleteFile(void)
-	{
-		delete m_file;
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
 
-		if (sp . parseexp(False, True, &m_file) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_file)) != PS_NORMAL)
 			return PS_ERROR;
 
 		return PS_NORMAL;
@@ -732,16 +673,18 @@ public:
     void exec_ctxt(OXTExecContext& ctxt)
 	{
         OXTAutoStringRef t_string;
-        if (!ctxt . EvalExprAsStringRef(m_file, EE_INTERNAL_DELETE_BADFILENAME, &t_string))
+        if (!ctxt . EvalExprAsStringRef(*m_file, EE_INTERNAL_DELETE_BADFILENAME, &t_string))
             return;
 
-        OXTScriptResultSetValue(OXTSystemCanDeleteFile(*t_string) == true ? kOXTTrue : kOXTFalse);
+        bool t_can_delete = OXTSystemCanDeleteFile(*t_string);
+        OXTOrTellIfNoMemory(t_can_delete);
+        OXTScriptResultSetValue(t_can_delete ? kOXTTrue : kOXTFalse);
         
 		return;
 	}
 
 private:
-	OXTExpression *m_file;
+	OXTAutoPointer<OXTExpression> m_file;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -787,24 +730,12 @@ void OXTSystemBalloonNotification(OXTStringRef , OXTStringRef);
 class OXTInternalBalloonNotification: public OXTStatement
 {
 public:
-	OXTInternalBalloonNotification(void)
-	{
-		m_title = nil;
-		m_message = nil;
-	}
-
-	~OXTInternalBalloonNotification(void)
-	{
-		delete m_title;
-		delete m_message;
-	}
-
 	Parse_stat parse(OXTScriptPoint& sp)
 	{
 		initpoint(sp);
-		if (sp . parseexp(False, True, &m_title) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_title)) != PS_NORMAL)
 			return PS_ERROR;
-		if (sp . parseexp(False, True, &m_message) != PS_NORMAL)
+		if (sp . parseexp(False, True, &(&m_message)) != PS_NORMAL)
 			return PS_ERROR;
 		return PS_NORMAL;
 	}
@@ -812,11 +743,11 @@ public:
 	void exec_ctxt(OXTExecContext& ctxt)
 	{
         OXTAutoStringRef t_title;
-        if (!ctxt . EvalOptionalExprAsNullableStringRef(m_title, EE_UNDEFINED, &t_title))
+        if (!ctxt . EvalOptionalExprAsNullableStringRef(*m_title, EE_UNDEFINED, &t_title))
             return;
     
         OXTAutoStringRef t_message;
-        if (!ctxt . EvalOptionalExprAsNullableStringRef(m_message, EE_UNDEFINED, &t_message))
+        if (!ctxt . EvalOptionalExprAsNullableStringRef(*m_message, EE_UNDEFINED, &t_message))
             return;
 		
 		OXTSystemBalloonNotification(*t_title, *t_message);
@@ -824,8 +755,8 @@ public:
 	}
 
 private:
-	OXTExpression *m_title;
-	OXTExpression *m_message;
+	OXTAutoPointer<OXTExpression> m_title;
+	OXTAutoPointer<OXTExpression> m_message;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -937,9 +868,9 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
             
     case kOXTCapsuleSectionTypeStartupScript:
     {
-        char *t_script;
-        t_script = new (nothrow) char[p_length];
-        if (IO_read(t_script, p_length, p_stream) != IO_NORMAL)
+        // (The stack that it is for comes before it)
+        OXTAutoStringRef t_script_str;
+        if (self -> stack == nullptr || !OXTCapsuleReadString(p_stream, p_length, &t_script_str))
         {
             OXTScriptResultSet("failed to read startup script");
             return false;
@@ -947,22 +878,20 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
             
         // Execute the startup script at this point since we have loaded
         // all stacks.
-        OXTAutoStringRef t_script_str;
-        /* UNCHECKED */ OXTStringCreateWithCString(t_script, &t_script_str);
         self -> stack -> domess(*t_script_str);
-
-        delete[] t_script;
-        }
+    }
         break;
 			
     case kOXTCapsuleSectionTypeAuxiliaryStack:
     {
-        OXTStack *t_aux_stack;
-        const char *t_result;
+        // (What is no stack at all is no error there, and gives none)
+        OXTStack *t_aux_stack = nullptr;
+        const char *t_result = nullptr;
         if (OXTdispatcher -> trytoreadbinarystack(kOXTEmptyString,
                                                  kOXTEmptyString,
                                                  p_stream, nullptr,
-                                                 t_aux_stack, t_result) != IO_NORMAL)
+                                                 t_aux_stack, t_result) != IO_NORMAL
+            || t_aux_stack == nullptr)
         {
             OXTScriptResultSet("failed to read auxillary stack");
             return false;
@@ -973,15 +902,15 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
             
     case kOXTCapsuleSectionTypeScriptOnlyAuxiliaryStack:
     {
-        OXTStack *t_aux_stack;
-        const char *t_result;
+        OXTStack *t_aux_stack = nullptr;
+        const char *t_result = nullptr;
         if (OXTdispatcher -> trytoreadscriptonlystackofsize(kOXTEmptyString,
                                                            p_stream,
                                                            p_length,
                                                            nullptr,
                                                            t_aux_stack,
                                                            t_result)
-            != IO_NORMAL)
+            != IO_NORMAL || t_aux_stack == nullptr)
         {
             OXTScriptResultSet("failed to read auxillary stack");
             return false;
@@ -1014,10 +943,8 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
 
 IO_stat OXTDispatch::startup(void)
 {
-    char *t_mccmd;
-    /* UNCHECKED */ OXTStringConvertToCString(OXTStartupGetEnginePath(), t_mccmd);
+	OXTMust(OXTStringConvertToCString(OXTStartupGetEnginePath(), enginedir));
 	startdir = OXTS_getcurdir();
-	enginedir = t_mccmd;
 	char *eptr = strrchr(enginedir, PATH_SEPARATOR);
 	if (eptr != NULL)
 		*eptr = '\0';
@@ -1034,7 +961,7 @@ IO_stat OXTDispatch::startup(void)
 	if (t_project_info == nil || t_project_info -> size <= sizeof(OXTCapsuleInfo))
 	{
 #if DEBUG_INSTALLER_STARTUP
-        char *openpath = t_mccmd; //point to the path of the engine
+        char *openpath = enginedir; //point to the path of the engine
         OXTStack *t_stack;
 		IO_handle t_stream;
 		t_stream = OXTS_open(getenv("TEST_STACK"), IO_READ_MODE, False, False, 0);
@@ -1046,7 +973,7 @@ IO_stat OXTDispatch::startup(void)
 		OXTS_close(t_stream);
 		
 		OXTAutoStringRef t_path;
-		/* UNCHECKED */ OXTStringCreateWithCString(openpath, &t_path);
+		OXTMust(OXTStringCreateWithCString(openpath, &t_path));
 		OXTStartupSetEnginePath(*t_path);
 		OXTDefaultStackSetForGood(t_stack);
 		
@@ -1095,16 +1022,16 @@ IO_stat OXTDispatch::startup(void)
         //   spill file
         //   rest from project section
         OXTAutoStringRef t_spill;
-        /* UNCHECKED */ OXTStringFormat(&t_spill, "%@.dat", OXTStartupGetEnginePath());
-        if (!OXTCapsuleFillFromFile(t_capsule, *t_spill, 0, true))
+        if (!OXTStringFormat(&t_spill, "%@.dat", OXTStartupGetEnginePath()) ||
+            !OXTCapsuleFillFromFile(t_capsule, *t_spill, 0, true))
         {
             OXTCapsuleClose(t_capsule);
             return IO_ERROR;
         }
     }
 
-	// Process the capsule
-	if (!OXTCapsuleProcess(t_capsule))
+	// Process the capsule. (One without a stack has nothing to open)
+	if (!OXTCapsuleProcess(t_capsule) || t_info . stack == nullptr)
 	{
 		OXTCapsuleClose(t_capsule);
 		return IO_ERROR;

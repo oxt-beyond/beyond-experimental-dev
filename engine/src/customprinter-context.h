@@ -47,6 +47,8 @@ protected:
 	void dopathmark(OXTMark *mark, OXTPath *path);
 	void dorawpathmark(OXTMark *mark, uint1 *commands, uint32_t command_count, int4 *ordinates, uint32_t point_count, bool p_evenodd);
 	void dotextmark(OXTMark *mark);
+	// Fills a rectangle behind what the mark is, as a shape with that fill
+	void dofillbehind(OXTMark *p_mark, const OXTRectangle& p_rect, OXTMarkFill *p_fill);
 	void doimagemark(OXTMark *mark);
 	void dolinkmark(OXTMark *mark);
 

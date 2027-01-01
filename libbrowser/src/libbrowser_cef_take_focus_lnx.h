@@ -50,8 +50,9 @@ public:
 		{
 			CefRefPtr<CefProcessMessage> t_message;
 			t_message = CefProcessMessage::Create(OXT_CEFMSG_TAKE_FOCUS);
+			// (it can't be sent where the browser is closed)
 			if (t_message != nullptr)
-				/* UNCHECKED */ OXTCefSendProcessMessageFromScript(t_context, PID_BROWSER, t_message);
+				OXTCefSendProcessMessageFromScript(t_context, PID_BROWSER, t_message);
 		}
 		
 		r_retval = CefV8Value::CreateUndefined();
@@ -89,7 +90,8 @@ static inline void OXTCefAddTakeFocusListener(CefRefPtr<CefV8Context> p_context)
 	t_args.push_back(t_listener);
 	t_args.push_back(CefV8Value::CreateBool(true));
 	
-	/* UNCHECKED */ t_add_listener->ExecuteFunction(t_window, t_args);
+	// (the page's own addEventListener, if it has one, may do anything)
+	t_add_listener->ExecuteFunction(t_window, t_args);
 }
 
 #endif

@@ -264,6 +264,36 @@ on TestTwiceAsLarge
    TestAssertIs "and as sharp as at that size", line 2 of tFound, 1600
 end TestTwiceAsLarge
 
+-- Of a picture that is far larger than the window only what shows is made. All of this one
+-- has 256 megabytes
+on TestThePartOfALargePicture
+   local tPicture, tPlace, tX, tY, tBefore, tAfter
+   put _MostMemory() into tBefore
+   _MakeField numToCodepoint(kSquare), 8000
+   set the dontWrap of field "Text" to true
+   put _PlaceOf(1, 8000) into tPlace
+   set the hScroll of field "Text" to item 1 of tPlace + 4000 - 300
+   set the vScroll of field "Text" to item 2 of tPlace + 4000 - 150
+   put _PlaceOf(1, 8000) into tPlace
+   put item 1 of tPlace + 4000 into tX
+   put item 2 of tPlace + 4000 into tY
+   TestAssert "its middle shows:" && tX && tY, tX > 150 and tX < 450 and tY > 140 and tY < 160
+
+   -- (Its font has it 40 pixels large, so its colors are 200 pixels apart)
+   put _Picture() into tPicture
+   put _MostMemory() into tAfter
+   TestAssertIs "blue above to the left", _Pixel(tPicture, tX - 120, tY - 120), "0,0,255"
+   TestAssertIs "red above to the right", _Pixel(tPicture, tX + 120, tY - 120), "255,0,0"
+   TestAssertIs "red below to the left", _Pixel(tPicture, tX - 120, tY + 120), "255,0,0"
+   TestAssertIs "red below to the right", _Pixel(tPicture, tX + 120, tY + 120), "255,0,0"
+   TestAssert "no memory for what does not show:" && tBefore && tAfter, tAfter - tBefore < 100000
+end TestThePartOfALargePicture
+
+-- The most memory that the engine has had, in KB
+private function _MostMemory
+   return word 2 of shell("grep VmHWM /proc/" & the processId & "/status")
+end _MostMemory
+
 on TestTheLinesOfAFontOfPictures
    repeat for each item tSize in "10,20,40,80"
       _MakeField numToCodepoint(kSquare) & return & numToCodepoint(kSquare), tSize

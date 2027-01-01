@@ -35,6 +35,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <stdlib.h>
 
+#include <memory>
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // The engine's (engine/src/em-javascript.cpp and libfoundation): the frame
@@ -125,7 +127,7 @@ static uint32_t OXTEmscriptenBrowserPropertyFor(OXTBrowserProperty p_property)
 class OXTEmscriptenBrowser : public OXTBrowserBase
 {
 public:
-	OXTEmscriptenBrowser() : m_id(++s_last_id), m_element(nil)
+	OXTEmscriptenBrowser() : m_id(++s_last_id)
 	{
 		OXTBrowserBase::BrowserListAdd(this);
 	}
@@ -135,8 +137,6 @@ public:
 		OXTBrowserBase::BrowserListRemove(this);
 
 		OXTEmscriptenBrowserDestroy(m_id);
-		if (m_element != nil)
-			OXTValueRelease(m_element);
 	}
 
 	bool Init()
@@ -146,7 +146,7 @@ public:
 		if (t_element_id == 0)
 			return false;
 
-		m_element = OXTEmscriptenJSObjectFromID(t_element_id);
+		m_element.reset(OXTEmscriptenJSObjectFromID(t_element_id));
 		return m_element != nil;
 	}
 
@@ -157,7 +157,7 @@ public:
 
 	virtual void *GetNativeLayer()
 	{
-		return m_element;
+		return m_element.get();
 	}
 
 	// The native layer places the frame
@@ -284,7 +284,12 @@ private:
 	static uint32_t s_last_id;
 
 	uint32_t m_id;
-	void *m_element;
+	// libfoundation's value for the page's element
+	struct ReleaseElement
+	{
+		void operator () (void *p_element) const { OXTValueRelease(p_element); }
+	};
+	std::unique_ptr<void, ReleaseElement> m_element;
 };
 
 uint32_t OXTEmscriptenBrowser::s_last_id = 0;
@@ -394,7 +399,7 @@ extern "C" OXT_BROWSER_DLLEXPORT_DEF
 OXTBrowserListRef OXTEmscriptenBrowserListCreate(void)
 {
 	OXTBrowserListRef t_list;
-	if (!OXTBrowserListCreate(t_list))
+	if (!OXTBrowserOrTellNoMemory(OXTBrowserListCreate(t_list)))
 		return nil;
 	return t_list;
 }
@@ -403,7 +408,7 @@ extern "C" OXT_BROWSER_DLLEXPORT_DEF
 OXTBrowserDictionaryRef OXTEmscriptenBrowserDictionaryCreate(void)
 {
 	OXTBrowserDictionaryRef t_dict;
-	if (!OXTBrowserDictionaryCreate(t_dict))
+	if (!OXTBrowserOrTellNoMemory(OXTBrowserDictionaryCreate(t_dict)))
 		return nil;
 	return t_dict;
 }
@@ -425,17 +430,17 @@ bool OXTEmscriptenBrowserListAppend(OXTBrowserListRef p_list, uint32_t p_type, d
 	switch (p_type)
 	{
 		case kOXTBrowserValueTypeBoolean:
-			return OXTBrowserListAppendBoolean(p_list, p_number != 0);
+			return OXTBrowserOrTellNoMemory(OXTBrowserListAppendBoolean(p_list, p_number != 0));
 		case kOXTBrowserValueTypeInteger:
-			return OXTBrowserListAppendInteger(p_list, int32_t(p_number));
+			return OXTBrowserOrTellNoMemory(OXTBrowserListAppendInteger(p_list, int32_t(p_number)));
 		case kOXTBrowserValueTypeDouble:
-			return OXTBrowserListAppendDouble(p_list, p_number);
+			return OXTBrowserOrTellNoMemory(OXTBrowserListAppendDouble(p_list, p_number));
 		case kOXTBrowserValueTypeUTF8String:
-			return OXTBrowserListAppendUTF8String(p_list, p_string != nil ? p_string : "");
+			return OXTBrowserOrTellNoMemory(OXTBrowserListAppendUTF8String(p_list, p_string != nil ? p_string : ""));
 		case kOXTBrowserValueTypeList:
-			return OXTBrowserListAppendList(p_list, static_cast<OXTBrowserListRef>(p_value));
+			return OXTBrowserOrTellNoMemory(OXTBrowserListAppendList(p_list, static_cast<OXTBrowserListRef>(p_value)));
 		case kOXTBrowserValueTypeDictionary:
-			return OXTBrowserListAppendDictionary(p_list, static_cast<OXTBrowserDictionaryRef>(p_value));
+			return OXTBrowserOrTellNoMemory(OXTBrowserListAppendDictionary(p_list, static_cast<OXTBrowserDictionaryRef>(p_value)));
 		default:
 			return false;
 	}
@@ -450,17 +455,17 @@ bool OXTEmscriptenBrowserDictionarySet(OXTBrowserDictionaryRef p_dict, const cha
 	switch (p_type)
 	{
 		case kOXTBrowserValueTypeBoolean:
-			return OXTBrowserDictionarySetBoolean(p_dict, p_key, p_number != 0);
+			return OXTBrowserOrTellNoMemory(OXTBrowserDictionarySetBoolean(p_dict, p_key, p_number != 0));
 		case kOXTBrowserValueTypeInteger:
-			return OXTBrowserDictionarySetInteger(p_dict, p_key, int32_t(p_number));
+			return OXTBrowserOrTellNoMemory(OXTBrowserDictionarySetInteger(p_dict, p_key, int32_t(p_number)));
 		case kOXTBrowserValueTypeDouble:
-			return OXTBrowserDictionarySetDouble(p_dict, p_key, p_number);
+			return OXTBrowserOrTellNoMemory(OXTBrowserDictionarySetDouble(p_dict, p_key, p_number));
 		case kOXTBrowserValueTypeUTF8String:
-			return OXTBrowserDictionarySetUTF8String(p_dict, p_key, p_string != nil ? p_string : "");
+			return OXTBrowserOrTellNoMemory(OXTBrowserDictionarySetUTF8String(p_dict, p_key, p_string != nil ? p_string : ""));
 		case kOXTBrowserValueTypeList:
-			return OXTBrowserDictionarySetList(p_dict, p_key, static_cast<OXTBrowserListRef>(p_value));
+			return OXTBrowserOrTellNoMemory(OXTBrowserDictionarySetList(p_dict, p_key, static_cast<OXTBrowserListRef>(p_value)));
 		case kOXTBrowserValueTypeDictionary:
-			return OXTBrowserDictionarySetDictionary(p_dict, p_key, static_cast<OXTBrowserDictionaryRef>(p_value));
+			return OXTBrowserOrTellNoMemory(OXTBrowserDictionarySetDictionary(p_dict, p_key, static_cast<OXTBrowserDictionaryRef>(p_value)));
 		default:
 			return false;
 	}
@@ -472,19 +477,13 @@ class OXTEmscriptenBrowserFactory : public OXTBrowserFactory
 {
 	virtual bool CreateBrowser(void *p_display, void *p_parent_view, OXTBrowser *&r_browser)
 	{
-		OXTEmscriptenBrowser *t_browser;
-		t_browser = new (nothrow) OXTEmscriptenBrowser();
+		OXTBrowserAuto<OXTEmscriptenBrowser *> t_browser;
+		&t_browser = new (nothrow) OXTEmscriptenBrowser();
 
-		if (t_browser == nil)
+		if (*t_browser == nil || !t_browser->Init())
 			return false;
 
-		if (!t_browser->Init())
-		{
-			delete t_browser;
-			return false;
-		}
-
-		r_browser = t_browser;
+		r_browser = t_browser.Take();
 
 		return true;
 	}

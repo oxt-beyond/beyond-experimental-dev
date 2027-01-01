@@ -1298,7 +1298,7 @@ OXTControl *OXTHcbutton::build(OXTHcstak *hcsptr, OXTStack *sptr)
 				t_menustring = OXTValueRetain(kOXTEmptyString);
 			}
 			delete[] t_menu;
-			OXTValueAssign(bptr->menustring, t_menustring);
+			bptr->menustring . Reset(t_menustring);
 			// OXT-Beyond: with the flag, as OXTButton::SetText has it: save
 			// writes the text, and the choice of a pop-up menu, only then
 			if (!OXTStringIsEmpty(t_menustring))
@@ -3979,41 +3979,13 @@ void OXTHcstak::storeinventory(OXTStack *p_stack)
 	p_stack->SetCustomPropertiesElement(ctxt, OXTNAME("uHyperCard"), *t_set);
 }
 
-OXTStack *OXTHcstak::build()
+// OXT-Beyond: build() is below, after its parts.
+
+// The card order: the PAGE blocks in the order the LIST block gives them,
+// each with as many card ids as the LIST says it holds. Without a usable
+// LIST, the PAGE blocks in the order of the file, each up to a zero id.
+void OXTHcstak::readpages()
 {
-	OXTStack *sptr = OXTTemplatesGetStack()->clone();
-	// clone() sends newStack, and a handler that refers to a card of the new
-	// stack (the IDE's do) makes the template card on a stack that has none
-	// (OXTStack::getchildbyid and the others). Take any such card off
-	// now, so that HyperCard's first card is the stack's first card; it is
-	// deleted once the stack has its own cards.
-	OXTCard *t_made_cards = sptr->cards;
-	sptr->cards = NULL;
-	sptr->curcard = NULL;
-	sptr->flags |= F_HC_STACK | F_HC_ADDRESSING | F_DYNAMIC_PATHS;
-	const char *tname = strrchr(name, PATH_SEPARATOR);
-	if (tname != NULL)
-		tname += 1;
-	else
-		tname = name;
-	sptr->setname_cstring(tname);
-	delete[] name;
-	if (script != NULL)
-	{
-		OXTAutoStringRef t_script;
-		if (hc_string(script, &t_script))
-			sptr->setscript(*t_script);
-		delete[] script;
-		sptr->m_script.DeleteHandlers();
-	}
-	name = script = NULL;
-	sptr->rect = rect;
-	// MW-2012-02-17: [[ LogFonts ]] Set the font attributes of the object.
-	sptr -> setfontattrs(OXTSTR(HC_DEFAULT_TEXT_FONT), HC_DEFAULT_TEXT_SIZE, FA_DEFAULT_STYLE);
-	sptr->fontheight = heightfromsize(HC_DEFAULT_TEXT_SIZE);
-	// The card order: the PAGE blocks in the order the LIST block gives them,
-	// each with as many card ids as the LIST says it holds. Without a usable
-	// LIST, the PAGE blocks in the order of the file, each up to a zero id.
 	uint4 i;
 	bool t_listed = nlistpages != 0 && pagesize >= 8;
 	for (i = 0 ; t_listed && i < nlistpages ; i++)
@@ -4077,6 +4049,10 @@ OXTStack *OXTHcstak::build()
 		delete[] pbufferids;
 		pbufferids = NULL;
 	}
+}
+
+void OXTHcstak::buildcards(OXTStack *sptr)
+{
 	if (npages == 0)
 		while (hccards != NULL)
 		{
@@ -4089,7 +4065,7 @@ OXTStack *OXTHcstak::build()
 		}
 	else
 	{
-		for (i = 0 ; i < npages && hccards != NULL ; i++)
+		for (uint4 i = 0 ; i < npages && hccards != NULL ; i++)
 		{
 			OXTHccard *cptr = hccards;
 			do
@@ -4113,10 +4089,14 @@ OXTStack *OXTHcstak::build()
 		if (hccards != NULL)
 			hcstat_append("Warning: cards that are in no page were left out");
 	}
-	// The cards newStack made: deleted when HyperCard's cards replace them,
-	// kept (as before) on a stack that brought none, and kept in front of
-	// HyperCard's (as before) when newStack put a control on one, since
-	// deleting the card would leave its controls behind in the stack
+}
+
+// The cards newStack made: deleted when HyperCard's cards replace them,
+// kept (as before) on a stack that brought none, and kept in front of
+// HyperCard's (as before) when newStack put a control on one, since
+// deleting the card would leave its controls behind in the stack
+void OXTHcstak::putbackcards(OXTStack *sptr, OXTCard *t_made_cards)
+{
 	bool t_made_has_controls = false;
 	if (t_made_cards != NULL)
 	{
@@ -4149,11 +4129,14 @@ OXTStack *OXTHcstak::build()
 			t_card->removereferences();
 			t_card->scheduledelete(false);
 		}
-	sptr->curcard = sptr->cards;
-	// The background order: HyperCard's own, the chain from the STAK
-	// block's first background through each one's next, so "bg 1" names the
-	// background it named in HyperCard. Backgrounds the chain misses (a
-	// broken stack) follow in the order of the file.
+}
+
+// The background order: HyperCard's own, the chain from the STAK
+// block's first background through each one's next, so "bg 1" names the
+// background it named in HyperCard. Backgrounds the chain misses (a
+// broken stack) follow in the order of the file.
+void OXTHcstak::buildbkgds(OXTStack *sptr)
+{
 	uint4 t_next = firstbkgd;
 	while (hcbkgds != NULL)
 	{
@@ -4177,169 +4160,102 @@ OXTStack *OXTHcstak::build()
 		newobj->appendto(sptr->controls);
 		delete bgptr;
 	}
-	while (hcbmaps != NULL)
+}
+
+// Images for the bitmaps of a list, which are in p_owner
+void OXTHcstak::buildbitmaps(OXTHcbmap *&x_bitmaps, OXTObject *p_owner, OXTControl *&x_controls)
+{
+	while (x_bitmaps != NULL)
 	{
-		OXTHcbmap *bmptr = hcbmaps->remove
-		                  (hcbmaps);
+		OXTHcbmap *bmptr = x_bitmaps->remove
+		                  (x_bitmaps);
 		OXTControl *newobj = bmptr->build();
 		if (newobj != NULL)
 		{
-			newobj->setparent(sptr);
-			newobj->appendto(sptr->controls);
+			newobj->setparent(p_owner);
+			newobj->appendto(x_controls);
 		}
 		delete bmptr;
 	}
-	OXTGroup *t_icon_group = NULL;
-	OXTGroup *t_cursor_group = NULL;
-	// the highest icon or cursor id, which the stack's id must not be below
-	uint4 t_max_bitmap_id = 0;
-	OXTHcbmap *t_lists[2] = { icons, cursors };
-	for (uint4 l = 0 ; l < 2 ; l++)
-	{
-		OXTHcbmap *t_bitmap = t_lists[l];
-		if (t_bitmap != NULL)
-			do
-			{
-				t_max_bitmap_id = OXTU_max(t_bitmap->id, t_max_bitmap_id);
-				t_bitmap = t_bitmap->next();
-			}
-			while (t_bitmap != t_lists[l]);
-	}
-	if (icons != NULL)
-	{
-		OXTGroup *gptr = (OXTGroup *)OXTTemplatesGetGroup()->clone(False, OP_NONE, false);
-		t_icon_group = gptr;
-		// MW-2011-08-09: [[ Groups ]] HC backgrounds are shared.
-		gptr->flags = (gptr -> flags & ~F_GROUP_ONLY) | F_GROUP_SHARED;
-		gptr->obj_id = ++maxid;
-		gptr->setname_cstring("HC Icons");
-		gptr->setparent(sptr);
-		OXTControl *cptr = (OXTControl *)gptr;
-		cptr->appendto(sptr->controls);
-		while (icons != NULL)
-		{
-			OXTHcbmap *bmptr = icons->remove
-			                  (icons);
-			OXTControl *newobj = bmptr->build();
-			if (newobj != NULL)
-			{
-				newobj->setparent(gptr);
-				newobj->appendto(gptr->controls);
-			}
-			delete bmptr;
-		}
-	}
-	if (cursors != NULL)
-	{
-		OXTGroup *gptr = (OXTGroup *)OXTTemplatesGetGroup()->clone(False, OP_NONE, false);
-		t_cursor_group = gptr;
-		gptr->obj_id = ++maxid;
-		// MW-2011-08-09: [[ Groups ]] HC backgrounds are shared.
-		gptr->flags = (gptr -> flags & ~F_GROUP_ONLY) | F_GROUP_SHARED;
-		gptr->setname_cstring("HC cursors");
-		gptr->setparent(sptr);
-		OXTControl *cptr = (OXTControl *)gptr;
-		cptr->appendto(sptr->controls);
-		while (cursors != NULL)
-		{
-			OXTHcbmap *bmptr = cursors->remove
-			                  (cursors);
-			OXTControl *newobj = bmptr->build();
-			if (newobj != NULL)
-			{
-				newobj->setparent(gptr);
-				newobj->appendto(gptr->controls);
-			}
-			delete bmptr;
-		}
-	}
-	while (palettes != NULL)
-	{
-		OXTHcplte *pptr = palettes->remove(palettes);
-		pptr->build(this, sptr);
-		delete pptr;
-	}
-	if (pictures != NULL)
-	{
-		// New: the stack's PICT resources. The group and its images take
-		// ids above every other object's and icon's, and come after the
-		// groups imports have always made, so nothing before them moves.
-		maxid = OXTU_max(maxid, t_max_bitmap_id);
-		OXTGroup *gptr = (OXTGroup *)OXTTemplatesGetGroup()->clone(False, OP_NONE, false);
-		gptr->obj_id = ++maxid;
-		gptr->flags = (gptr -> flags & ~F_GROUP_ONLY) | F_GROUP_SHARED;
-		gptr->setname_cstring("HC Pictures");
-		gptr->setparent(sptr);
-		OXTControl *cptr = (OXTControl *)gptr;
-		cptr->appendto(sptr->controls);
-		while (pictures != NULL)
-		{
-			OXTHcpict *pptr = pictures->remove(pictures);
-			OXTControl *newobj = pptr->build(++maxid);
-			if (newobj != NULL)
-			{
-				newobj->setparent(gptr);
-				newobj->appendto(gptr->controls);
-			}
-			delete pptr;
-		}
-	}
-	// New: AddColor's colours (HCcd and HCbg resources), drawn when the
-	// cards and backgrounds were built. Each card or background with any
-	// gets one image, "HC AddColor", on top of its objects, with the
-	// blendMultiply ink: black stays black and white takes the colour, as
-	// in HyperCard 2.2's colour stacks. The images are disabled, so that
-	// clicks go through them to the objects below; they come last in the
-	// order of the card's or background's parts and take ids above every
-	// other object's, so that no number or id scripts know changes.
-	if (addcolors != NULL)
-	{
-		maxid = OXTU_max(maxid, t_max_bitmap_id);
-		OXTHcaddcolor *t_color = addcolors;
+}
+
+uint4 OXTHcstak::getmaxid(OXTHcbmap *p_bitmaps)
+{
+	uint4 t_max_id = 0;
+	OXTHcbmap *t_bitmap = p_bitmaps;
+	if (t_bitmap != NULL)
 		do
 		{
-			if (t_color->layer != NULL && (t_color->cptr != NULL || t_color->gptr != NULL))
+			t_max_id = OXTU_max(t_bitmap->id, t_max_id);
+			t_bitmap = t_bitmap->next();
+		}
+		while (t_bitmap != p_bitmaps);
+	return t_max_id;
+}
+
+// A group of its own for the icons, the cursors or the pictures
+OXTGroup *OXTHcstak::buildgroup(const char *p_name, OXTStack *sptr)
+{
+	OXTGroup *gptr = (OXTGroup *)OXTTemplatesGetGroup()->clone(False, OP_NONE, false);
+	gptr->obj_id = ++maxid;
+	// MW-2011-08-09: [[ Groups ]] HC backgrounds are shared.
+	gptr->flags = (gptr -> flags & ~F_GROUP_ONLY) | F_GROUP_SHARED;
+	gptr->setname_cstring(p_name);
+	gptr->setparent(sptr);
+	OXTControl *cptr = (OXTControl *)gptr;
+	cptr->appendto(sptr->controls);
+	return gptr;
+}
+
+// New: AddColor's colours (HCcd and HCbg resources), drawn when the
+// cards and backgrounds were built. Each card or background with any
+// gets one image, "HC AddColor", on top of its objects, with the
+// blendMultiply ink: black stays black and white takes the colour, as
+// in HyperCard 2.2's colour stacks. The images are disabled, so that
+// clicks go through them to the objects below; they come last in the
+// order of the card's or background's parts and take ids above every
+// other object's, so that no number or id scripts know changes.
+void OXTHcstak::buildcolorlayers(OXTStack *sptr)
+{
+	OXTHcaddcolor *t_color = addcolors;
+	do
+	{
+		if (t_color->layer != NULL && (t_color->cptr != NULL || t_color->gptr != NULL))
+		{
+			OXTControl *t_image = t_color->layer->build(++maxid, false, GXblendMultiply);
+			if (t_image != NULL)
 			{
-				OXTControl *t_image = t_color->layer->build(++maxid, false, GXblendMultiply);
-				if (t_image != NULL)
+				t_image->setflag(True, F_DISABLED);
+				if (t_color->cptr != NULL)
 				{
-					t_image->setflag(True, F_DISABLED);
-					if (t_color->cptr != NULL)
-					{
-						t_image->setparent(sptr);
-						t_image->appendto(sptr->controls);
-						OXTObjptr *t_optr = new (nothrow) OXTObjptr;
-						t_optr->setparent(t_color->cptr);
-						t_optr->setid(t_image->getid());
-						t_color->cafter->append(t_optr);
-					}
+					t_image->setparent(sptr);
+					t_image->appendto(sptr->controls);
+					OXTObjptr *t_optr = new (nothrow) OXTObjptr;
+					t_optr->setparent(t_color->cptr);
+					t_optr->setid(t_image->getid());
+					t_color->cafter->append(t_optr);
+				}
+				else
+				{
+					t_image->setparent(t_color->gptr);
+					if (t_color->gafter != NULL)
+						t_color->gafter->append(t_image);
 					else
-					{
-						t_image->setparent(t_color->gptr);
-						if (t_color->gafter != NULL)
-							t_color->gafter->append(t_image);
-						else
-							t_image->insertto(t_color->gptr->controls);
-					}
+						t_image->insertto(t_color->gptr->controls);
 				}
 			}
-			t_color = t_color->next();
 		}
-		while (t_color != addcolors);
+		t_color = t_color->next();
 	}
-	while (snds != NULL)
-	{
-		OXTHcsnd *sndptr = snds->remove
-		                  (snds);
-		OXTAudioClip *aptr = sndptr->build();
-		aptr->setparent(sptr);
-		aptr->appendto(sptr->aclips);
-		delete sndptr;
-	}
-	// HyperCard played boing, harpsichord and flute from its own resource
-	// fork, so stacks name them without carrying them. A stack whose
-	// scripts name one, and that has no sound of that name, gets a
-	// synthesised one after its own sounds.
+	while (t_color != addcolors);
+}
+
+// HyperCard played boing, harpsichord and flute from its own resource
+// fork, so stacks name them without carrying them. A stack whose
+// scripts name one, and that has no sound of that name, gets a
+// synthesised one after its own sounds.
+void OXTHcstak::buildinstruments(OXTStack *sptr)
+{
 	for (int t_instrument = 0; t_instrument < kHCInstrumentCount; t_instrument++)
 	{
 		if ((s_hc_instruments & (1u << t_instrument)) == 0)
@@ -4351,11 +4267,15 @@ OXTStack *OXTHcstak::build()
 		int16_t *t_clip_samples;
 		uint32_t t_clip_count, t_clip_rate;
 		if (!OXTHcSynthInstrument(t_instrument, t_clip_samples, t_clip_count, t_clip_rate))
+		{
+			OXTNoMemoryTellScript();
 			continue;
+		}
 		OXTAudioClip *t_clip = new (nothrow) OXTAudioClip;
 		if (t_clip != NULL)
 		{
-			t_clip->setmono16(t_clip_samples, t_clip_count, t_clip_rate);
+			// (The clip has no sound without memory for it)
+			OXTOrTellScript(t_clip->setmono16(t_clip_samples, t_clip_count, t_clip_rate));
 			t_clip->setname(*t_clip_name);
 			t_clip->setparent(sptr);
 			t_clip->appendto(sptr->aclips);
@@ -4371,6 +4291,100 @@ OXTStack *OXTHcstak::build()
 		}
 		delete[] t_clip_samples;
 	}
+}
+
+OXTStack *OXTHcstak::build()
+{
+	OXTStack *sptr = OXTTemplatesGetStack()->clone();
+	// clone() sends newStack, and a handler that refers to a card of the new
+	// stack (the IDE's do) makes the template card on a stack that has none
+	// (OXTStack::getchildbyid and the others). Take any such card off
+	// now, so that HyperCard's first card is the stack's first card; it is
+	// deleted once the stack has its own cards.
+	OXTCard *t_made_cards = sptr->cards;
+	sptr->cards = NULL;
+	sptr->curcard = NULL;
+	sptr->flags |= F_HC_STACK | F_HC_ADDRESSING | F_DYNAMIC_PATHS;
+	const char *tname = strrchr(name, PATH_SEPARATOR);
+	if (tname != NULL)
+		tname += 1;
+	else
+		tname = name;
+	sptr->setname_cstring(tname);
+	delete[] name;
+	if (script != NULL)
+	{
+		OXTAutoStringRef t_script;
+		if (hc_string(script, &t_script))
+			sptr->setscript(*t_script);
+		delete[] script;
+		sptr->m_script.DeleteHandlers();
+	}
+	name = script = NULL;
+	sptr->rect = rect;
+	// MW-2012-02-17: [[ LogFonts ]] Set the font attributes of the object.
+	sptr -> setfontattrs(OXTSTR(HC_DEFAULT_TEXT_FONT), HC_DEFAULT_TEXT_SIZE, FA_DEFAULT_STYLE);
+	sptr->fontheight = heightfromsize(HC_DEFAULT_TEXT_SIZE);
+	readpages();
+	buildcards(sptr);
+	putbackcards(sptr, t_made_cards);
+	sptr->curcard = sptr->cards;
+	buildbkgds(sptr);
+	buildbitmaps(hcbmaps, sptr, sptr->controls);
+	// the highest icon or cursor id, which the stack's id must not be below
+	uint4 t_max_bitmap_id = OXTU_max(getmaxid(icons), getmaxid(cursors));
+	OXTGroup *t_icon_group = NULL;
+	OXTGroup *t_cursor_group = NULL;
+	if (icons != NULL)
+	{
+		t_icon_group = buildgroup("HC Icons", sptr);
+		buildbitmaps(icons, t_icon_group, t_icon_group->controls);
+	}
+	if (cursors != NULL)
+	{
+		t_cursor_group = buildgroup("HC cursors", sptr);
+		buildbitmaps(cursors, t_cursor_group, t_cursor_group->controls);
+	}
+	while (palettes != NULL)
+	{
+		OXTHcplte *pptr = palettes->remove(palettes);
+		pptr->build(this, sptr);
+		delete pptr;
+	}
+	if (pictures != NULL)
+	{
+		// New: the stack's PICT resources. The group and its images take
+		// ids above every other object's and icon's, and come after the
+		// groups imports have always made, so nothing before them moves.
+		maxid = OXTU_max(maxid, t_max_bitmap_id);
+		OXTGroup *gptr = buildgroup("HC Pictures", sptr);
+		while (pictures != NULL)
+		{
+			OXTHcpict *pptr = pictures->remove(pictures);
+			OXTControl *newobj = pptr->build(++maxid);
+			if (newobj != NULL)
+			{
+				newobj->setparent(gptr);
+				newobj->appendto(gptr->controls);
+			}
+			delete pptr;
+		}
+	}
+	if (addcolors != NULL)
+	{
+		maxid = OXTU_max(maxid, t_max_bitmap_id);
+		buildcolorlayers(sptr);
+	}
+	while (snds != NULL)
+	{
+		OXTHcsnd *sndptr = snds->remove
+		                  (snds);
+		OXTAudioClip *aptr = sndptr->build();
+		aptr->setparent(sptr);
+		aptr->appendto(sptr->aclips);
+		delete sndptr;
+	}
+	buildinstruments(sptr);
 	if (t_icon_group != NULL || t_cursor_group != NULL)
 		hc_report_id_clashes(sptr, t_icon_group, t_cursor_group);
 	// Icon and cursor ids never raised maxid, so a stack whose icons have

@@ -47,7 +47,6 @@
 		'GCC_ENABLE_CPP_RTTI': 'NO',
 		'GCC_THREADSAFE_STATICS': 'NO',
 		'SHARED_PRECOMPS_DIR': '$(OBJROOT)/Precompiled/$(CURRENT_ARCH)',
-		'GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS': 'NO',
 		'ALWAYS_SEARCH_USER_PATHS': 'NO',
 		'MACOSX_DEPLOYMENT_TARGET': '<(mac_deployment_target)',
 		'GCC_SYMBOLS_PRIVATE_EXTERN': 'YES',
@@ -139,6 +138,10 @@
 						'CLANG_WARN_BOOL_CONVERSION': 'YES',
 						'CLANG_WARN_CONSTANT_CONVERSION': 'YES',
 						'GCC_WARN_64_TO_32_BIT_CONVERSION': 'YES',
+						# Calls that Apple wants nobody to make any more. One that
+						# stays, because no newer one gives the same, says so in the
+						# code: a pragma, with the reason beside it
+						'GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS': 'YES',
 						'CLANG_WARN_ENUM_CONVERSION': 'YES',
 						#'CLANG_WARN_INT_CONVERSION': 'YES',
 						#'CLANG_WARN_IMPLICIT_SIGN_CONVERSION': 'YES',

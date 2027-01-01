@@ -240,7 +240,9 @@ class Sources(unittest.TestCase):
                                 ('void OXTCefWin32Browser::PlatformResetAuthRequests(', 'RESET_AUTH_REQUESTS')):
             body = self.body(self.windows, method)
             self.assertIn('PostMessage(m_message_window, OXTCEFWIN32_MESSAGE_%s, ' % message, body)
-            self.assertEqual(set(re.findall(r'\b(\w+)\(', body)) - {'if', 'nothrow', 'OXTCefAuthRequest'},
+            # (what is not one of those is the memory of the message, and who has it)
+            self.assertEqual(set(re.findall(r'\b(\w+)\(', body))
+                             - {'if', 'nothrow', 'OXTCefAuthRequest', 't_request', 'get', 'release'},
                              {'PostMessage', method[:-1].split(':')[-1]})
 
     def test_the_box_is_not_modal(self):

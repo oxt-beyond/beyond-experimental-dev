@@ -246,7 +246,7 @@ static void url_execute(OXTStringRef p_url, OXTUrlExecuteCallback p_callback, vo
 					if (t_code != 200)
 					{
 						static char t_error_str[64];
-						sprintf(t_error_str, "error %ld", t_code);
+						snprintf(t_error_str, sizeof(t_error_str), "error %ld", t_code);
 						OXTScriptResultSet(t_error_str);
 					}
 				}
@@ -257,7 +257,7 @@ static void url_execute(OXTStringRef p_url, OXTUrlExecuteCallback p_callback, vo
 		else
 		{
 			static char t_error_str[CURL_ERROR_SIZE + 64];
-			sprintf(t_error_str, "error %s", t_error_buffer);
+			snprintf(t_error_str, sizeof(t_error_str), "error %s", t_error_buffer);
 			OXTScriptResultSet(t_error_str);
 		}
 	}
@@ -426,11 +426,12 @@ static const char *url_execute_ftp_delete(void *p_state, CURL *p_curl)
 		const char *t_file;
 		t_file = strrchr(t_url, '/') + 1;
 
+		size_t t_size = strlen(t_file) + 5 + 1;
 		char *t_cmd_string;
-		t_cmd_string = new (nothrow) char[strlen(t_file) + 5 + 1];
+		t_cmd_string = new (nothrow) char[t_size];
 		if (t_cmd_string != NULL)
 		{
-			sprintf(t_cmd_string, "%s %s", (t_is_folder ? "RMD" : "DELE"), t_file); 
+			snprintf(t_cmd_string, t_size, "%s %s", (t_is_folder ? "RMD" : "DELE"), t_file);
 			t_command = curl_slist_append(t_command, t_cmd_string);
 			delete[] t_cmd_string;
 		}

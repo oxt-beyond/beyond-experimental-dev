@@ -52,19 +52,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-interface.h"
 #include "nomemory.h"
 
-// The names of the tabs of a tab menu: the lines of its text
-static void menutabs(OXTArrayRef& x_tabs, OXTStringRef p_text)
-{
-	OXTArrayRef t_tabs = nil;
-	if (OXTStringSplit(p_text, kOXTLineEndString, nil, kOXTStringOptionCompareExact, t_tabs))
-		OXTValueAssignAndRelease(x_tabs, t_tabs);
-	else
-	{
-		OXTValueAssign(x_tabs, kOXTEmptyArray);
-		OXTNoMemoryTellScript();
-	}
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 OXTPropertyInfo OXTButton::kProperties[] =
@@ -392,7 +379,7 @@ void OXTButton::SetStyle(OXTExecContext& ctxt, intenum_t p_style)
 			createentry();
 		if (menumode == WM_TOP_LEVEL)
 		{
-			menutabs(tabs, menustring);
+			splittabs();
 		}
 		break;
 	case kOXTButtonStyleCheck:
@@ -706,7 +693,7 @@ void OXTButton::GetLabel(OXTExecContext& ctxt, OXTStringRef& r_label)
 	if (entry != NULL)
 		r_label = OXTValueRetain(getlabeltext());
 	else
-		r_label = OXTValueRetain(label);
+		r_label = OXTValueRetain(*label);
 }
 
 void OXTButton::SetLabel(OXTExecContext& ctxt, OXTStringRef p_label)
@@ -716,20 +703,20 @@ void OXTButton::SetLabel(OXTExecContext& ctxt, OXTStringRef p_label)
 		getentrytext();
 	
 	// Don't make any changes if it isn't necessary
-	if (OXTStringIsEqualTo(p_label, label, kOXTStringOptionCompareExact))
+	if (OXTStringIsEqualTo(p_label, *label, kOXTStringOptionCompareExact))
 		return;
 	
-	OXTValueAssign(label, p_label);
+	label . Reset(p_label);
     // SN-2014-08-05: [[ Bug 13100 ]] An empty label is not an issue,
     //  we need to rely on the F_LABEL flag
     // AL-2014-09-10: [[ Bug 13401 ]] If label is empty, the flag should reflect the lack of label
-    if (OXTStringIsEmpty(label))
+    if (OXTStringIsEmpty(*label))
         flags &= ~F_LABEL;
     else
         flags |= F_LABEL;
 
 	if (entry != NULL)
-		entry->settext(0, label, False);
+		entry->settext(0, *label, False);
 	
 	clearmnemonic();
 	setupmnemonic();
@@ -876,7 +863,7 @@ void OXTButton::SetMenuMode(OXTExecContext& ctxt, intenum_t p_mode)
 	{
 		if (getstyleint(flags) == F_MENU)
 		{
-			menutabs(tabs, menustring);
+			splittabs();
 		}
 	}
 	
@@ -885,13 +872,13 @@ void OXTButton::SetMenuMode(OXTExecContext& ctxt, intenum_t p_mode)
 
 void OXTButton::GetMenuName(OXTExecContext& ctxt, OXTNameRef& r_name)
 {
-	r_name = OXTValueRetain(menuname);
+	r_name = OXTValueRetain(*menuname);
 }
 
 void OXTButton::SetMenuName(OXTExecContext& ctxt, OXTNameRef p_name)
 {
 	freemenu(False);
-	OXTValueAssign(menuname, p_name);
+	menuname . Reset(p_name);
 
 	if (opened)
 	{
@@ -913,21 +900,21 @@ void OXTButton::SetShowBorder(OXTExecContext& ctxt, bool setting)
 
 void OXTButton::GetAcceleratorText(OXTExecContext& ctxt, OXTStringRef& r_text)
 {
-	r_text = OXTValueRetain(acceltext);
+	r_text = OXTValueRetain(*acceltext);
 }
 
 void OXTButton::SetAcceleratorText(OXTExecContext& ctxt, OXTStringRef p_text)
 {
-	if (OXTStringIsEqualTo(acceltext, p_text, kOXTStringOptionCompareExact))
+	if (OXTStringIsEqualTo(*acceltext, p_text, kOXTStringOptionCompareExact))
 		return;
-	OXTValueAssign(acceltext, p_text);
+	acceltext . Reset(p_text);
 	Redraw();
 }
 
 void OXTButton::GetUnicodeAcceleratorText(OXTExecContext& ctxt, OXTDataRef& r_text)
 {
 	OXTDataRef t_text = nil;
-	if (OXTStringEncode(acceltext, kOXTStringEncodingUTF16, false, t_text))
+	if (OXTStringEncode(*acceltext, kOXTStringEncodingUTF16, false, t_text))
 	{
 		r_text = t_text;
 		return;
@@ -1214,12 +1201,12 @@ void OXTButton::SetDisabled(OXTExecContext& ctxt, uint32_t part, bool flag)
 
 void OXTButton::GetText(OXTExecContext& ctxt, OXTStringRef& r_text)
 {
-	r_text = OXTValueRetain(menustring);
+	r_text = OXTValueRetain(*menustring);
 }
 
 void OXTButton::SetText(OXTExecContext& ctxt, OXTStringRef p_text)
 {
-	if (OXTStringIsEqualTo(menustring, p_text, kOXTStringOptionCompareExact))
+	if (OXTStringIsEqualTo(*menustring, p_text, kOXTStringOptionCompareExact))
 	{
 		if (resetlabel())
             Redraw();
@@ -1227,7 +1214,7 @@ void OXTButton::SetText(OXTExecContext& ctxt, OXTStringRef p_text)
 	}
 	
 	freemenu(False);
-	OXTValueAssign(menustring, p_text);
+	menustring . Reset(p_text);
 	if (!OXTStringIsEmpty(p_text))
     {
         flags |= F_MENU_STRING;
@@ -1401,7 +1388,11 @@ static void OXTInterfaceExecChangeChunkOfButton(OXTExecContext& ctxt, OXTObjectC
 	{
 		if (t_is(start, '('))
 			start++;
-		if (p_value)
+		// OXT-Beyond: only behind "!" is it a mark, and not the second letter of
+		//   the item's own words ("one" became "oce", and "screen" "snreen")
+		if (!t_is(start, '!'))
+			;
+		else if (p_value)
 		{
 			if (t_is(start + 1, 'n'))
 		        t_success = OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("c")), t_changed = true;

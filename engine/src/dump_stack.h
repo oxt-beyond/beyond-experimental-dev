@@ -23,14 +23,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 class OXTInternalDumpStack : public OXTStatement
 {
 public:
-	OXTInternalDumpStack(void);
-	~OXTInternalDumpStack(void);
-
 	Parse_stat parse(OXTScriptPoint& sp);
 	void exec_ctxt(OXTExecContext &ctxt);
 
 private:
-	OXTExpression *m_path_expr;
+	OXTAutoPointer<OXTExpression> m_path_expr;
 };
 
 #endif

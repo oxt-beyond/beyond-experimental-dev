@@ -160,11 +160,11 @@ bool OXTPlatformGetMouseClick(uindex_t p_button, OXTPoint& r_location)
 	NSUInteger t_down_mask;
 	t_down_mask = 0;
 	if (p_button == 0 || p_button == 1) 
-		t_down_mask |= NSLeftMouseDownMask;
+		t_down_mask |= NSEventMaskLeftMouseDown;
 	if (p_button == 0 || p_button == 3) 
-		t_down_mask |= NSRightMouseDownMask;
+		t_down_mask |= NSEventMaskRightMouseDown;
 	if (p_button == 0 || p_button == 2) 
-		t_down_mask |= NSOtherMouseDownMask;
+		t_down_mask |= NSEventMaskOtherMouseDown;
 	
 	NSEvent *t_down_event;
 	t_down_event = [NSApp nextEventMatchingMask: t_down_mask untilDate: nil inMode: NSEventTrackingRunLoopMode dequeue: NO];
@@ -180,18 +180,18 @@ bool OXTPlatformGetMouseClick(uindex_t p_button, OXTPoint& r_location)
 	NSUInteger t_up_mask;
 	if ([t_down_event buttonNumber] == 0)
 	{
-		t_down_mask = NSLeftMouseDownMask;
-		t_up_mask = NSLeftMouseUpMask;
+		t_down_mask = NSEventMaskLeftMouseDown;
+		t_up_mask = NSEventMaskLeftMouseUp;
 	}
 	else if ([t_down_event buttonNumber] == 1)
 	{
-		t_down_mask = NSRightMouseDownMask;
-		t_up_mask = NSRightMouseUpMask;
+		t_down_mask = NSEventMaskRightMouseDown;
+		t_up_mask = NSEventMaskRightMouseUp;
 	}
 	else
 	{
-		t_down_mask = NSOtherMouseDownMask;
-		t_up_mask = NSOtherMouseUpMask;
+		t_down_mask = NSEventMaskOtherMouseDown;
+		t_up_mask = NSEventMaskOtherMouseUp;
 	}
 	
 	NSEvent *t_up_event;
@@ -212,12 +212,12 @@ bool OXTPlatformGetMouseClick(uindex_t p_button, OXTPoint& r_location)
 	}
 	
 	// Otherwise, clear out all dragged / move etc. messages up to the mouse up event.
-	[NSApp discardEventsMatchingMask: NSLeftMouseDraggedMask |
-										NSRightMouseDraggedMask |
-											NSOtherMouseDraggedMask |
-												NSMouseMovedMask |
-													NSMouseEnteredMask |
-														NSMouseExitedMask
+	[NSApp discardEventsMatchingMask: NSEventMaskLeftMouseDragged |
+										NSEventMaskRightMouseDragged |
+											NSEventMaskOtherMouseDragged |
+												NSEventMaskMouseMoved |
+													NSEventMaskMouseEntered |
+														NSEventMaskMouseExited
 						 beforeEvent: t_up_event];
 	
 	// And finally deque the up event and down event.
@@ -227,7 +227,7 @@ bool OXTPlatformGetMouseClick(uindex_t p_button, OXTPoint& r_location)
 	// Fetch its location.
 	NSPoint t_screen_loc;
 	if ([t_up_event window] != nil)
-		t_screen_loc = [[t_up_event window] convertBaseToScreen: [t_up_event locationInWindow]];
+		t_screen_loc = [[t_up_event window] convertPointToScreen: [t_up_event locationInWindow]];
 	else
 		t_screen_loc = [t_up_event locationInWindow];
 	
@@ -639,7 +639,7 @@ void OXTMacPlatformSyncMouseBeforeDragging(void)
 void OXTMacPlatformSyncMouseAfterTracking(void)
 {
 	NSEvent *t_event;
-	t_event = [NSEvent otherEventWithType:NSApplicationDefined
+	t_event = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
 								 location:NSMakePoint(0, 0)
 							modifierFlags:0
 								timestamp:0
@@ -677,7 +677,7 @@ static void OXTMacPlatformStopMouseResync(void)
 static void OXTMacPlatformPostMouseResyncEvent(void)
 {
 	NSEvent *t_event;
-	t_event = [NSEvent otherEventWithType:NSApplicationDefined
+	t_event = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
 								 location:NSMakePoint(0, 0)
 							modifierFlags:0
 								timestamp:0
@@ -913,7 +913,7 @@ void OXTMacPlatformSyncMouseAfterModal(void)
 	NSPoint t_location;
 	t_location = [event locationInWindow];
 	if ([event window] != nil)
-		t_location = [[event window] convertBaseToScreen: t_location];
+		t_location = [[event window] convertPointToScreen: t_location];
 	
 	t_window -> ProcessMouseMove(t_location);
 }

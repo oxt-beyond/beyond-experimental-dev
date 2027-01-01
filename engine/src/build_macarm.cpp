@@ -336,39 +336,34 @@ void OXTInternalBuildMacARM::exec_ctxt(OXTExecContext &ctxt)
     // to correctly build the capsule and embed it into the Mach-O binary.
     OXTDeployParameters t_params;
 
-    // Set the engine (blank standalone binary)
-    OXTAutoStringRef t_engine_str;
-    OXTStringCreateWithCString(engine_binary.c_str(), &t_engine_str);
-    OXTValueRelease(t_params.engine);
-    t_params.engine = OXTValueRetain(*t_engine_str);
-
-    // Set the stackfile
-    OXTAutoStringRef t_stack_str;
-    OXTStringCreateWithCString(stack_path.c_str(), &t_stack_str);
-    OXTValueRelease(t_params.stackfile);
-    t_params.stackfile = OXTValueRetain(*t_stack_str);
-
-    // Set the output (the binary inside the copied app bundle)
-    OXTAutoStringRef t_output_str;
-    OXTStringCreateWithCString(output_binary.c_str(), &t_output_str);
-    OXTValueRelease(t_params.output);
-    t_params.output = OXTValueRetain(*t_output_str);
-
-    // Build auxiliary_stackfiles array if any were found
-    if (!t_aux_paths.empty())
+    // The engine is the blank standalone binary, and the output the binary inside the copied
+    // app bundle
+    OXTAutoStringRef t_engine, t_stack, t_output;
+    OXTAutoArrayRef t_aux_stacks;
+    if (!OXTStringCreateWithCString(engine_binary.c_str(), &t_engine) ||
+        !OXTStringCreateWithCString(stack_path.c_str(), &t_stack) ||
+        !OXTStringCreateWithCString(output_binary.c_str(), &t_output) ||
+        !OXTArrayCreateMutable(&t_aux_stacks))
     {
-        OXTArrayRef t_aux_array = nil;
-        /* UNCHECKED */ OXTArrayCreateMutable(t_aux_array);
-        for (uindex_t i = 0; i < t_aux_paths.size(); i++)
-        {
-            OXTAutoStringRef t_aux_str;
-            OXTStringCreateWithCString(t_aux_paths[i].c_str(), &t_aux_str);
-            /* UNCHECKED */ OXTArrayStoreValueAtIndex(t_aux_array, i + 1, *t_aux_str);
-        }
-        OXTValueRelease(t_params.auxiliary_stackfiles);
-        t_params.auxiliary_stackfiles = OXTValueRetain(t_aux_array);
-        OXTValueRelease(t_aux_array);
+        ctxt.Throw();
+        return;
     }
+
+    for (uindex_t i = 0; i < t_aux_paths.size(); i++)
+    {
+        OXTAutoStringRef t_aux_stack;
+        if (!OXTStringCreateWithCString(t_aux_paths[i].c_str(), &t_aux_stack) ||
+            !OXTArrayStoreValueAtIndex(*t_aux_stacks, i + 1, *t_aux_stack))
+        {
+            ctxt.Throw();
+            return;
+        }
+    }
+
+    t_params.engine.Reset(*t_engine);
+    t_params.stackfile.Reset(*t_stack);
+    t_params.output.Reset(*t_output);
+    t_params.auxiliary_stackfiles.Reset(*t_aux_stacks);
 
     // Run the security pre-deploy step (no-op for community)
     OXTStackSecurityPreDeploy(kOXTLicenseDeployToMacOSX, t_params);
@@ -404,7 +399,11 @@ void OXTInternalBuildMacARM::exec_ctxt(OXTExecContext &ctxt)
 
     // Success - set the result to the output path
     OXTAutoStringRef t_result;
-    OXTStringCreateWithCString(output_app.c_str(), &t_result);
+    if (!OXTStringCreateWithCString(output_app.c_str(), &t_result))
+    {
+        ctxt.Throw();
+        return;
+    }
     ctxt.SetTheResultToValue(*t_result);
 #endif
 }
