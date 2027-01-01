@@ -213,6 +213,19 @@ constant kNetworkText = "OXT-Beyond probe network file"
 -- them too, as a release's library may be one from before it had them
 constant kSoundFile = "oxt-probe.wav"
 constant kSoundSeconds = 180
+-- kSoundStarts: it starts the tone, stops it and starts it again before it is
+-- green, and waits at most kSoundWait seconds each time until it plays. Android
+-- says from a thread of its own that the library's service runs, and the
+-- library's handler for that (bgaudioOnStart) makes the player on the engine's
+-- thread. The second time the engine knows that constructor already, and only
+-- looks for its class: if it does so with the JNIEnv of Android's thread,
+-- Android ends an app whose calls of Java it checks (android_check.py device
+-- --check-jni). Between the stop and the next start it waits kSoundPause
+-- seconds, in which Android ends the service: one that starts again before that
+-- never says so (Engine.java, handleFinishService, forgets who waits for it)
+constant kSoundStarts = 2
+constant kSoundWait = 20
+constant kSoundPause = 2
 constant kSoundLibrary = "com.livecode.library.androidbgaudio"
 constant kIdentifier = "org.openxtalk.check.androidprobe"
 -- kTestsScript: the script tests (OXT_ANDROID_PROBE "tests") are the
@@ -1490,7 +1503,7 @@ end probeScript
 -- second, a byte each, whose eight samples of a thousandth of a second are
 -- repeated
 private function soundCalls
-   return "   local tTone, tSamples, tFile" & return & \
+   return "   local tTone, tSamples, tFile, tStart, tEnd, tPlays" & return & \
          "   put binaryEncode(" & quote & "C8" & quote & ", 128, 132, 134, 132, 128, 124, 122, 124) into tTone" & return & \
          "   repeat 1000" & return & \
          "      put tTone after tSamples" & return & \
@@ -1505,7 +1518,21 @@ private function soundCalls
          ", 16, 1, 1, 8000, 8000, 1, 8," && quote & "data" & quote & ", the length of tSamples) & tSamples into url (" & \
          quote & "binfile:" & quote && "& tFile)" & return & \
          "   put" && quote & "OXT-Beyond probe: sound" & quote && "&& the length of tSamples && the result" & return & \
-         "   androidStartAudioPlayingInBackground tFile" & return
+         "   repeat with tStart = 1 to" && kSoundStarts & return & \
+         "      if tStart > 1 then" & return & \
+         "         androidStopAudioPlayingInBackground" & return & \
+         "         wait" && kSoundPause && "seconds with messages" & return & \
+         "      end if" & return & \
+         "      androidStartAudioPlayingInBackground tFile" & return & \
+         "      put the milliseconds +" && kSoundWait * 1000 && "into tEnd" & return & \
+         "      wait until androidIsAudioPlayingInBackground() or the milliseconds > tEnd with messages" & return & \
+         "      put androidIsAudioPlayingInBackground() into tPlays" & return & \
+         "      put" && quote & "OXT-Beyond probe: sound started" & quote && "&& tStart && tPlays" & return & \
+         "      if tPlays is not true then" & return & \
+         "         set the backgroundColor of me to" && quote & kFailColor & quote & return & \
+         "         exit openStack" & return & \
+         "      end if" & return & \
+         "   end repeat" & return
 end soundCalls
 
 -- The size probe's handlers (see kTurns): the size it is given, said, and

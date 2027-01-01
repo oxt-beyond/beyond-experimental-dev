@@ -1945,6 +1945,12 @@ Network" box and "Allow HTTP connections".
 `ide --probe sound` builds the sound probe (`AndroidSoundProbe`): the app
 probe that plays a quiet tone of three minutes (`kSoundSeconds`) with the
 Android Background Audio library, from a file that its `openStack` makes.
+It is green once the tone has started, been stopped and started again:
+Android says from a thread of its own that the library's service runs, and
+the engine makes the player in the handler for that. With `device
+--check-jni` Android checks each call that the engine makes into Java
+(CheckJNI, by the property `debug.checkjni`), and ends the app at one with
+the JNIEnv of another thread.
 Every probe targets what the builder picks for the runtime, or with `ide
 --target <API>` another API from 33 to 37, as the Android card's Target
 menu sets it.
