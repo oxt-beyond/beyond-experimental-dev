@@ -66,13 +66,18 @@ class TheCheck(unittest.TestCase):
 
     def test_each_is_known_and_has_words_of_its_own(self):
         # (what is no name of a key of X11's is done by the check)
-        done = {part for _, _, keys, _ in imc.CASES for is_named, part in imc.parts(keys) if is_named and not part.isalpha()}
-        self.assertEqual(done, {'field two'} | set(imc.DOES))
-        names = [what for how in ('a', 'b') for what, _ in imc.checks(how)]
+        cases = imc.CASES + sum(imc.CASES_OF.values(), ())
+        done = {part for _, _, keys, _ in cases for is_named, part in imc.parts(keys) if is_named and not part.isalpha()}
+        self.assertEqual(done, {'field two', 'start of field one'} | set(imc.DOES))
+        self.assertLessEqual(done, set(imc.CLICKS) | set(imc.DOES))
+        self.assertLessEqual(set(imc.CASES_OF), {way for way, _ in imc.WAYS})
+        names = [what for way, how in imc.WAYS for what, _ in imc.checks(way, how)]
+        # (each way has all that are for both, and its own)
+        self.assertEqual(len(names), len(cases) + len(imc.CASES) + len(imc.WAYS))
         self.assertEqual(len(set(names)), len(names))
         # (every input method is used, and the text of both fields is looked at)
         self.assertEqual({name for _, name, _, _ in imc.CASES}, {imc.PLAIN, imc.KOREAN, imc.HINDI, imc.ETHIOPIC})
-        for what, _, _, wanted in imc.CASES:
+        for what, _, _, wanted in cases:
             self.assertEqual(wanted.count('|'), 1, what)
 
     def test_the_handler_of_a_key_takes_longer_than_the_next_key(self):
