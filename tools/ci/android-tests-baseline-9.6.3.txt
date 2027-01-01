@@ -484,9 +484,12 @@ lcs: core/field/rtfText: TestRtfInCodePages  # 9.6.3 reads RTF in any code page 
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScriptsWithStyles  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/rtfText: TestRtfOfLongTexts  # 9.6.3 reads RTF in any code page as Windows 1252 on Android, and the app can stop; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/field/scrollbar-drag: TestScrollbarDragChangesAnImageOfTheText  # 9.6.3 can use a picture that a scrollbarDrag handler has taken from its image; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragChangesTheText  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragClosesTheStack  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesAnImageOfTheText  # 9.6.3 uses an image that a scrollbarDrag handler has deleted; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheCard  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheCardOfAnImageOfTheText  # 9.6.3 uses an image that a scrollbarDrag handler has deleted; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/scrollbar-drag: TestScrollbarDragDeletesTheField  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragGoesToAnotherCard  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragIsSentAsBefore  # 9.6.3 sends the first scrollbarDrag of a change of the text before the last scroll is known; fixed in OXT-Beyond's engine (December 2026)
@@ -652,6 +655,7 @@ lcs: core/graphics/damaged-images: TestBMPWithAVeryLongRowIsNotTaken  # 9.6.3 cr
 ? lcs: core/graphics/damaged-images: TestBMPWithNoWidthIsAnImageWithNoWidth  # 9.6.3 goes through 2 thousand million rows of this picture, for 20 s or more, and the app stops sometimes; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/graphics/damaged-images: TestBMPWithTooManyColoursIsNotTaken  # 9.6.3 did not end on this picture within 60 s; fixed in #699
 lcs: core/graphics/damaged-images: TestBitFieldBMPWithAVeryLongRowIsNotTaken  # 9.6.3 crashes on this picture (its row is read into a buffer of 4 bytes); fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/graphics/damaged-images: TestDataIsSetInAPictureWithNoRows  # 9.6.3 never ends it, or stops the app: the image data of a picture without a size; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/damaged-images: TestFlippedPictureThatJPEGCannotHoldIsSaved  # 9.6.3 cannot open the stack saved with it; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/graphics/damaged-images: TestGIFEndingAfterItsPixelsIsRefusedAsBefore  # 9.6.3 did not end on this picture within 60 s (OXT-Beyond's engine refused it before #699 too)
 - lcs: core/graphics/damaged-images: TestGIFEndingInAnExtensionIsRefused  # 9.6.3 did not end on this picture within 60 s; fixed in #699
@@ -687,6 +691,8 @@ lcs: core/graphics/drawing: TestDrawingPolygonCounts
 lcs: core/graphics/effects-gradients: TestEffectArrayWithAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestEffectKeyToAWrongValue  # 9.6.3 gives an effect what was in memory when a key of it is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/effects-gradients: TestGradientKeyToAWrongValue  # 9.6.3 gives a gradient what was in memory when its mirror, wrap or repeat is set to a value of the wrong kind; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/graphics/export-palettes: TestMoreColoursThanPoints  # 9.6.3 has other colours in the rest of a palette that is larger than the picture; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/graphics/export-palettes: TestPaletteOfASmallPicture  # 9.6.3 has other colours in the rest of a palette that is larger than the picture; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/flipped-pictures: TestPictureInAnotherSizeIsFlipped  # 9.6.3 gives no pixels for a flipped picture that is a file, and with "best" does not flip it; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/flipped-pictures: TestPictureIsFlipped  # 9.6.3 gives no pixels for a flipped picture that is a file; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/flipped-pictures: TestTwoDotsInBestQuality  # 9.6.3 gives a picture two dots wide other colours with "best"; fixed in OXT-Beyond's engine (January 2027)
@@ -698,6 +704,8 @@ lcs: core/graphics/new-gradients: TestNewGradientWithABadPoint  # 9.6.3's engine
 lcs: core/graphics/owner-patterns: TestColoursFromFurtherUp  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/owner-patterns: TestComboBoxUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
 lcs: core/graphics/owner-patterns: TestFieldUnderAPattern  # 9.6.3's engine stops the app: the lookAndFeel set to "Appearance Manager" where there is no native theme (fixed in OXT-Beyond's)
+- lcs: core/graphics/points-of-each-style: TestAPolygonWithAllThePointsItCanHave  # 9.6.3 never ends it; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/graphics/points-of-each-style: TestStylesWithoutPointsAreDrawn  # 9.6.3 stops when a graphic without points is drawn; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/graphics/text-behind-emoji: TestAnEmojiIsDrawn  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsDrawn  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsMeasured  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
@@ -825,6 +833,8 @@ lcs: core/interface/image-editing: TestImageEditingOnAnotherCard  # 9.6.3 loses 
 lcs: core/interface/image-editing: TestImageEditingPasteLarger  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingPolygonsInTwoImages  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingSelectedPart  # an image cannot be rotated in an Android standalone (as TestRotateImageWorks); the same with OXT-Beyond's engine
+- lcs: core/interface/image-editing: TestImageEditingShownInAField  # 9.6.3 stops when an image is painted or flipped that a field shows; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/image-editing: TestImageEditingShownInAFieldOfAnotherCard  # 9.6.3 stops when an image is painted or flipped that a field shows; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/image-editing: TestImageEditingStrokes  # 9.6.3 leaves out the last dot of a pencil's line; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/image-editing: TestImageEditingToolChosenByUndoChanged  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingToolChosenByUndoChangedOfALine  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
@@ -833,6 +843,7 @@ lcs: core/interface/image-editing: TestImageEditingToolChosenByUndoChangedOfAnEr
 lcs: core/interface/image-editing: TestImageEditingUndoAfterItsSize  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingUndoAfterwards  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/image-editing: TestImageEditingWholeImage  # an image cannot be rotated in an Android standalone (as TestRotateImageWorks); the same with OXT-Beyond's engine
+- lcs: core/interface/image-editing: TestImageEditingWithoutASize  # 9.6.3 never ends it, or stops the app: the image data of an image without a size; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/image-paintcompression-none: TestNoneCompressesWithThePaintCompressionThen  # 9.6.3 has no paintCompression "none"
 lcs: core/interface/image-paintcompression-none: TestNoneGivesTheDataRleGives  # 9.6.3 has no paintCompression "none"
 lcs: core/interface/image-paintcompression-none: TestNoneImageClonesAndCrops  # 9.6.3 has no paintCompression "none"
@@ -868,6 +879,7 @@ lcs: core/interface/looking-through-cards: TestMakeACard  # 9.6.3 stops, or goes
 lcs: core/interface/looking-through-cards: TestMessagesOfTheCards  # 9.6.3 stops, or goes on for ever, when a function changes the cards that a statement goes through; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/looking-through-cards: TestOneInTheOther  # 9.6.3 stops, or goes on for ever, when a function changes the cards that a statement goes through; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/looking-through-cards: TestTheStackGoes  # 9.6.3 stops, or goes on for ever, when a function changes the cards that a statement goes through; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/interface/magnify: TestMagnifyLargerThanWhatItShows  # 9.6.3 fills the rest of the Magnify palette with dots; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/magnify: TestMagnifyPaints  # 9.6.3 begins the first stroke in the Magnify palette at the top left; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/magnify: TestMagnifyPaintsWithEachTool  # 9.6.3 paints with the pencil and the brush only in the Magnify palette; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/magnify: TestMagnifyWithoutItsStack  # 9.6.3's engine stops the app; fixed in OXT-Beyond's engine (December 2026)
@@ -908,6 +920,7 @@ lcs: core/interface/number-properties: TestTextPropertiesThatAreNoNumber  # 9.6.
 lcs: core/interface/paint-tools: TestPaintDrawsWithThePencil  # 9.6.3 paints no dot for a click with the pencil, and leaves out the last of its line; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/paint-tools: TestPaintErasesWithAPattern  # 9.6.3 erases with the right button only with the brush; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/paint-tools: TestPaintErasesWithTheRightButton  # 9.6.3 erases with the right button only with the brush; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/paint-tools: TestPaintFillsManyPartsWithTheBucket  # 9.6.3 writes past its memory when the bucket fills a picture with very many parts; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/progress-bar: TestFromHighToLow  # 9.6.3 fills a progress bar that stands, does not start at 0 or goes from high to low wrongly; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/progress-bar: TestNotFromZero  # 9.6.3 fills a progress bar that stands, does not start at 0 or goes from high to low wrongly; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/progress-bar: TestStanding  # 9.6.3 fills a progress bar that stands, does not start at 0 or goes from high to low wrongly; fixed in OXT-Beyond's engine (December 2026)
@@ -986,6 +999,7 @@ lcs: core/interface/template-stack: TestTemplateStackIsNotRevertedOrSorted  # 9.
 lcs: core/interface/template-stack: TestTemplateStackIsNotSaved  # 9.6.3 crashes saving the templateStack, which has no card; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsBesideGroupsDeleted  # 9.6.3 brings deleted controls back in another order or another group; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsDeleted  # 9.6.3 brings deleted controls back in another order or another group; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/interface/undo-controls: TestUndoControlsDeletedByTheirOwnMessage  # 9.6.3 uses a control that it has freed; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/undo-controls: TestUndoControlsDeletedFromWhatIsGone  # 9.6.3 stops when controls are undone whose card or group is gone; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsDeletedMessages  # 9.6.3 does not tell every control when their deletion is done again; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/undo-controls: TestUndoControlsDeletedWhileOneIsUndone  # 9.6.3 stops when a handler deletes something while controls are undone; fixed in OXT-Beyond's engine (December 2026)
