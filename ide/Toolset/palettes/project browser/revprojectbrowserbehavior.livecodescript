@@ -307,6 +307,13 @@ on ideResumeStack pTarget
 end ideResumeStack
 
 on ideNameChanged pOldName, pNewName, pTarget
+   -- OXT-Beyond: a closed Project Browser keeps listening, and builds itself
+   -- from what is in memory when it opens. It built the whole of its list
+   -- anew here for each name all the same: for five hundred names the IDE was
+   -- busy for more than a minute
+   if the mode of me is 0 then
+      exit ideNameChanged
+   end if
    # if the target is a stack, we need to deal with the name change
    # separately, as the long id is changed.
    if word 1 of pTarget is "stack" then

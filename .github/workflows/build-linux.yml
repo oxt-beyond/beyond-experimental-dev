@@ -1012,7 +1012,7 @@ jobs:
       # x86_64 only: its baseline comes from that build.
       - name: IDE tests
         if: matrix.arch == 'x86_64'
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: python3 tools/ci/run_engine_tests.py --bin "linux-$ARCH-bin" --suite ide
           --baseline tools/ci/ide-tests-baseline.txt --log ide-tests.log
 

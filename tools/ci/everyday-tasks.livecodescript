@@ -2261,7 +2261,7 @@ on ed_preferences_change
    edMenu "Edit", "Preferences"
    put revIDEPaletteToStackName("preferences") into tPrefs
    if not edWaitFor("edOpen(pAx)", 5000, tPrefs) then throw "Edit > Preferences opened nothing"
-   put edPrefsCheckbox(tPrefs) into tBox
+   put edPrefsSwitch(tPrefs) into tBox
    if tBox is empty then throw "no setting found to change in Preferences"
    put the hilite of tBox into tWas
    edRecord "INFO Preferences: the setting" && the short name of tBox && "is" && tWas && "(" & sReport["pref"] & ")"
@@ -5097,56 +5097,24 @@ command edGuideGone
 end edGuideGone
 
 ----------------------------------------------------------------
--- Preferences: a checkbox in its window that a person might turn on and
+-- Preferences: a switch in its window that a person might turn on and
 -- off, and the preference it keeps
 
-function edPrefsCheckbox pPrefs
-   local tCard, tControl, i, tName
-   -- the General pane's checkbox Navigation arrows (or its first that
-   -- names a preference)
-   put the long id of this card of stack pPrefs into tCard
-   if there is a button "navigation arrows" of tCard then
-      put the long id of button "navigation arrows" of tCard into tControl
-      put edPrefOf(tControl) into tName
-      if tName is not empty and the enabled of tControl and the visible of tControl then
-         put tName into sReport["pref"]
-         put edPrefValue() into sReport["prefWas"]
-         return tControl
-      end if
-   end if
-   repeat with i = 1 to the number of buttons of tCard
-      put the long id of button i of tCard into tControl
-      if the style of tControl is not "checkbox" then next repeat
-      if not the visible of tControl or not the enabled of tControl then next repeat
-      put edPrefOf(tControl) into tName
-      if tName is empty then next repeat
-      put tName into sReport["pref"]
-      put edPrefValue() into sReport["prefWas"]
-      return tControl
-   end repeat
-   return empty
-end edPrefsCheckbox
+constant kPrefsSwitch = "navigationArrows"
+constant kPrefsSwitchKeeps = "cNavigationArrows"
 
--- the preference a checkbox of Preferences sets: a property of the stack
--- revPreferences named in its script (set the cX of stack "revPreferences"
--- or oxtIDESetPreference "cX")
-function edPrefOf pControl
-   local tScript, tWord, tOffset
-   put the script of pControl into tScript
-   if tScript is empty and the behavior of pControl is not empty then put the script of the behavior of pControl into tScript
-   put offset("of stack" && quote & "revPreferences" & quote, tScript) into tOffset
-   if tOffset > 0 then
-      get char 1 to tOffset - 1 of tScript
-      put word -1 of line -1 of it into tWord
-      if tWord begins with "c" then return tWord
-   end if
-   put offset("oxtIDESetPreference" && quote, tScript) into tOffset
-   if tOffset > 0 then
-      get char tOffset + 21 to tOffset + 80 of tScript
-      return char 1 to offset(quote, it) - 1 of it
-   end if
-   return empty
-end edPrefOf
+-- (the window goes to the section that the switch is in)
+function edPrefsSwitch pPrefs
+   local tControl
+   dispatch "skReveal" to stack pPrefs with kPrefsSwitch
+   edPause 150
+   if there is not a button kPrefsSwitch of this card of stack pPrefs then return empty
+   put the long id of button kPrefsSwitch of this card of stack pPrefs into tControl
+   if not the visible of tControl or not the enabled of tControl then return empty
+   put kPrefsSwitchKeeps into sReport["pref"]
+   put edPrefValue() into sReport["prefWas"]
+   return tControl
+end edPrefsSwitch
 
 function edPrefValue
    if sReport["pref"] is empty then return empty

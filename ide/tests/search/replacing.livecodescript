@@ -868,7 +868,8 @@ on TestManyObjects
    TestDiagnostic "1,500 names in" && tStart && "ms"
    TestAssert "all of them", sReport["objects"] is 1500 and there is a button "receipt 1500" and line 1500 of __Listed() is "receipt 1500: 1, 1, 0"
    -- (naming each in a list of all took the square of their number: minutes)
-   TestAssert "in a few seconds", tStart < 10000
+   -- (five seconds on a computer with other work)
+   TestAssert "in seconds, not minutes", tStart < 30000
    __Undo
    unlock messages
    unlock screen

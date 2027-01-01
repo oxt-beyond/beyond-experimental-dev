@@ -132,8 +132,8 @@ public:
 		return True;
 	}
 
-	bool drawmenuheaderbackground(OXTContext *p_dc, const OXTRectangle& p_dirty, OXTButton *) override { return menu_items && said(p_dc, "menu header " + RecordedDrawing::rect(p_dirty)); }
-	bool drawmenuitembackground(OXTContext *p_dc, const OXTRectangle& p_dirty, OXTButton *) override { return menu_items && said(p_dc, "menu item " + RecordedDrawing::rect(p_dirty)); }
+	bool drawmenuheaderbackground(OXTContext *p_dc, const OXTRectangle& p_dirty, OXTButton *, const OXTThemeMenuHilite *) override { return menu_items && said(p_dc, "menu header " + RecordedDrawing::rect(p_dirty)); }
+	bool drawmenuitembackground(OXTContext *p_dc, const OXTRectangle& p_dirty, OXTButton *, const OXTThemeMenuHilite *) override { return menu_items && said(p_dc, "menu item " + RecordedDrawing::rect(p_dirty)); }
 	bool drawfocusborder(OXTContext *p_dc, const OXTRectangle&, const OXTRectangle& p_rect) override { return focus && said(p_dc, "focus " + RecordedDrawing::rect(p_rect)); }
 	bool drawmetalbackground(OXTContext *p_dc, const OXTRectangle&, const OXTRectangle& p_rect, OXTObject *) override { return metal && said(p_dc, "metal " + RecordedDrawing::rect(p_rect)); }
 

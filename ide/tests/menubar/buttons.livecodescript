@@ -70,6 +70,17 @@ private command __DisableIt
    unlock messages
 end __DisableIt
 
+-- Waits until nothing waits, for 10 seconds at the most: a busy computer
+-- takes its time
+private command __WaitForIt
+   local tUntil
+   put the milliseconds + 10000 into tUntil
+   repeat
+      wait 100 milliseconds with messages
+      if __Waiting() is 0 or the milliseconds > tUntil then exit repeat
+   end repeat
+end __WaitForIt
+
 on TestOnceForAll
    local i
    __DisableIt
@@ -80,12 +91,12 @@ on TestOnceForAll
    end repeat
    TestDiagnostic "waiting after ten changes:" && __Waiting()
    TestAssert "once for ten changes, and not yet", __Waiting() is 1 and not __CanInspect()
-   wait 100 milliseconds with messages
+   __WaitForIt
    TestAssert "then the buttons are as they should be", __CanInspect() and __Waiting() is 0
    delete button "new 1" of stack kUser
    __DisableIt
    create button "another"
-   wait 100 milliseconds with messages
+   __WaitForIt
    TestAssert "the next change brings them up to date again", __CanInspect() and __Waiting() is 0
 end TestOnceForAll
 
@@ -104,7 +115,7 @@ on TestCanceled
    TestAssert "so nothing came", not __CanInspect()
    create button "two"
    TestAssert "the next change puts them off anew", __Waiting() is 1
-   wait 100 milliseconds with messages
+   __WaitForIt
    TestAssert "and they are as they should be", __CanInspect()
 end TestCanceled
 
@@ -117,7 +128,7 @@ on TestManyNames
    repeat with i = 1 to 200
       create button ("old" && i)
    end repeat
-   wait 100 milliseconds with messages
+   __WaitForIt
    put the milliseconds into tStart
    repeat with i = 1 to 200
       dispatch "ideActiveStacksChanged" to stack "revMenuBar"

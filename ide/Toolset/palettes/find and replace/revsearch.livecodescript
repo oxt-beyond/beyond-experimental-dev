@@ -230,7 +230,7 @@ on tkBuild
    tkInput "Search Term", "What to look for", "search", empty, sTerm, true
    tkButton "Search", "Find", "search", "primary", empty, "Look for it (Return)"
    tkLabel "replaceLabel", "Replace", 13, "soft"
-   tkInput "Replace", "What to put in its place, or nothing to take it out", "replace", empty, sWith, true
+   tkInput "Replace", "What to put there, or nothing to remove it", "replace", empty, sWith, true
    tkCheck "Keep Capitals", "Keep Capitals", sOptions["capitals"]
    set the toolTip of button "Keep Capitals" of me to "Put Receipt in the place of Invoice, and receipt in that of invoice"
    tkButton "Replace All", "Replace All", empty, "ghost", empty, "Replace it in everything that is listed"

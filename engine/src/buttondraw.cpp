@@ -200,9 +200,16 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 		                                  || (indicator && flags & F_SHOW_ICON)))
 			loff = 1;
 
+		// (the theme draws with the menu's own colour, where it has one)
+		OXTThemeMenuHilite t_own_hilite;
+		const OXTThemeMenuHilite *t_menu_hilite = nil;
+		if ((style == F_MENU || menucontrol != MENUCONTROL_NONE) &&
+			getmenuhilite(t_own_hilite . back, t_own_hilite . words))
+			t_menu_hilite = &t_own_hilite;
+
 		if (style == F_MENU && menumode == WM_PULLDOWN && OXTThemeGetCurrent() != NULL &&
 			getstack() -> hasmenubar() && getparent() -> hasname(getstack() -> getmenubar()) &&
-			OXTThemeGetCurrent() -> drawmenuheaderbackground(dc, dirty, this))
+			OXTThemeGetCurrent() -> drawmenuheaderbackground(dc, dirty, this, t_menu_hilite))
 		{
 			t_themed_menu = true;
             //dc -> setforeground(getflag(F_DISABLED) ? dc -> getgray() : dc -> getblack());
@@ -210,7 +217,7 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 			setmenuhiliteink(dc);
 		}
 		else if (menucontrol != MENUCONTROL_NONE && OXTThemeGetCurrent() != NULL &&
-				OXTThemeGetCurrent() -> drawmenuitembackground(dc, dirty, this))
+				OXTThemeGetCurrent() -> drawmenuitembackground(dc, dirty, this, t_menu_hilite))
 		{
 			t_themed_menu = true;
 			indicator = False;
