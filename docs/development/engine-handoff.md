@@ -137,8 +137,12 @@ average, from opened to merged.
   the canvas, and all the rest that is not one system's or a window's. Some 2,050 calls were
   noted as `UNCHECKED`, about 940 are left. `python3 tools/ci/unchecked_calls.py count` says
   how many, and CI fails if a pull request adds one.
-* What is left is one pull request each for the files that talk to the system, for printing,
-  players, externals and the builders, and for stacks, windows and buttons.
+* Printing, clips, sensors, dates, the players, externals, databases (`revdb`), the browser
+  (`libbrowser`), the installer's mode and the builders (`deploy*.cpp`, but for the signing in
+  `deploy_sign.cpp`) are done. A build that fails has one reason, and no memory stays the
+  reason (`OXTDeployThrow` in `deploy_file.cpp`).
+* What is left is one pull request each for the files that talk to the system, and for stacks,
+  windows and buttons.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
