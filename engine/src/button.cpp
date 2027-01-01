@@ -3349,7 +3349,7 @@ public:
 		m_target_index = index;
 		m_current_index = 0;
 		m_done = false;
-		m_has_tags = false;
+		m_is_whole = true;
 	}
 	
 	bool Start(void)
@@ -3387,8 +3387,8 @@ public:
 			m_tags[i] = nil;
 		}
 		
-		m_has_tags = m_tags . Resize(t_depth + 1);
-		if (m_has_tags)
+		m_is_whole = m_is_whole && m_tags . Resize(t_depth + 1);
+		if (m_is_whole)
 			m_tags[t_depth] = OXTValueRetain(t_tag);
 		
 		m_current_index += 1;
@@ -3410,7 +3410,7 @@ public:
 	// The names of the menus and of the item, with "|" between them. False if there is no memory for it
 	bool GetPickString(OXTStringRef &r_string)
 	{
-		if (!m_has_tags)
+		if (!m_is_whole || m_tags . Count() == 0)
 			return false;
 
 		OXTAutoStringRef t_string;
@@ -3439,8 +3439,8 @@ private:
 	uint32_t m_current_index;
 	uint32_t m_target_index;
 	OXTAutoStringRefArray m_tags;
-	// Whether those of the item are there
-	bool m_has_tags;
+	// Whether there was memory for all of them
+	bool m_is_whole;
 };
 
 void OXTButton::setmenuhistoryprop(int2 newline)
@@ -3463,13 +3463,16 @@ void OXTButton::setmenuhistory(int2 newline)
 		OXTMenuPickBuilder t_builder(newline);
 		OXTParseMenuString(menustring, &t_builder, menumode);
 		
-		setmenuhistoryprop(t_builder . GetPickIndex());
-		
+		// (Without memory for the names of the menus, what was chosen before stays)
 		OXTAutoStringRef t_which;
-		if (t_builder.GetPickString(&t_which))
-			handlemenupick(*t_which, nil);
-		else
+		if (!t_builder.GetPickString(&t_which))
+		{
 			OXTNoMemoryTellScript();
+			return;
+		}
+		
+		setmenuhistoryprop(t_builder . GetPickIndex());
+		handlemenupick(*t_which, nil);
 		
 		resetlabel();
 	}

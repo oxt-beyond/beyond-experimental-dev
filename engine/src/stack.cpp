@@ -1707,7 +1707,9 @@ void OXTStack::loadexternals(void)
 		return;
 	}
 
-	OXTAutoPointer<OXTExternalHandlerList> t_externals = new (nothrow) OXTExternalHandlerList;
+	// (The stack has the list from the start: what is loaded may run a script that uses what was
+	// loaded before it)
+	m_externals = new (nothrow) OXTExternalHandlerList;
 	uindex_t t_count;
 	t_count = OXTArrayGetCount(*t_array);
 	for (uindex_t i = 0; i < t_count; i++)
@@ -1716,13 +1718,13 @@ void OXTStack::loadexternals(void)
 		// functions unknown, and that is all.)
 		OXTValueRef t_val;
 		if (OXTArrayFetchValueAtIndex(*t_array, i + 1, t_val) &&
-		    !t_externals->Load((OXTStringRef)t_val) && OXTNoMemoryIsWhy())
+		    !m_externals->Load((OXTStringRef)t_val) && OXTNoMemoryIsWhy())
 			OXTNoMemoryTellScript();
 	}
 
 	// OXTStack::handle has nothing to ask a list that is empty
-	if (!t_externals -> IsEmpty())
-		m_externals . Reset(t_externals . Release());
+	if (m_externals -> IsEmpty())
+		m_externals . Reset();
 }
 
 void OXTStack::unloadexternals(void)
