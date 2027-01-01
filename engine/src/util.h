@@ -69,6 +69,21 @@ extern int4 OXTU_any(int4 max);
 extern bool OXTU_getnumberformat(uint2 fw, uint2 trail, uint2 force, OXTStringRef& r_string);
 extern void OXTU_setnumberformat(OXTStringRef p_input, uint2 &fw, uint2 &trailing, uint2 &force);
 extern real8 OXTU_i4tor8(int4 in);
+
+// The sum and the difference of two numbers. One that has no room in 32 bits goes round, as it
+// does in the processor, and is not left to the compiler. Scripts can give places that are
+// billions of pixels apart: the way between them that comes of it still leads from one to the
+// other.
+inline int4 OXTU_wrapped_sum(int4 p_left, int4 p_right)
+{
+	return int4(uint4(p_left) + uint4(p_right));
+}
+
+inline int4 OXTU_wrapped_difference(int4 p_left, int4 p_right)
+{
+	return int4(uint4(p_left) - uint4(p_right));
+}
+
 extern real8 OXTU_fwrap(real8 p_x, real8 p_y);
 extern int4 OXTU_r8toi4(real8 in);
 extern Boolean OXTU_comparechar(const char *sptr, char target,

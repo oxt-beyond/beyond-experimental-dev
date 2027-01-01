@@ -250,6 +250,46 @@ on TestSelectionEndsInALineThatBeginsLeftOfTheField
    TestAssertIs "and it is when the selection goes on up to its end", _ColorAbove(tLast - 10), "255,0,0"
 end TestSelectionEndsInALineThatBeginsLeftOfTheField
 
+-- Which columns of a row of the field's picture look another way with threeDHilite: the
+-- first, the last and how many
+private function _ColumnsWith3DEdges pRow
+   local tWith, tPicture, tData, tColumn, tFirst, tLast, tCount
+   if there is no image "Picture" then create invisible image "Picture"
+   repeat for each item tWith in "true,false"
+      set the threeDHilite of field "Text" to tWith
+      export snapshot from field "Text" to tPicture as png
+      set the text of image "Picture" to tPicture
+      put the imageData of image "Picture" into tData[tWith]
+   end repeat
+   put 0 into tCount
+   repeat with tColumn = 0 to (the width of image "Picture") - 1
+      get (pRow * the width of image "Picture" + tColumn) * 4
+      if byte it + 1 to it + 4 of tData[true] is byte it + 1 to it + 4 of tData[false] then next repeat
+      if tCount is 0 then put tColumn into tFirst
+      put tColumn into tLast
+      add 1 to tCount
+   end repeat
+   return tFirst, tLast, tCount
+end _ColumnsWith3DEdges
+
+-- What is selected beside the text of a line has edges with threeDHilite. A line has none
+-- when it begins left of the field and the selection ends there.
+on TestTheEdgesOfASelectionInAWideLine
+   local tRow, tFirst
+   set the defaultStack to "LongTexts"
+   set the dontWrap of field "Text" to true
+   set the borderWidth of field "Text" to 5
+   set the text of field "Text" to "the first line" & return & _Lines(20, "; ") & return & "the last line"
+   put item 2 of the formattedRect of char 16 of field "Text" - the top of field "Text" + kLineHeight div 2 into tRow
+   focus on field "Text"
+   select char 5 to 18 of field "Text"
+   put item 1 of _ColumnsWith3DEdges(tRow) into tFirst
+   TestAssert "a line that begins in the field: an edge at its left", tFirst is not empty and tFirst < 20
+   set the textAlign of field "Text" to "right"
+   select char 5 to 18 of field "Text"
+   TestAssertIs "one that begins left of the field: no edges", _ColumnsWith3DEdges(tRow), ",,0"
+end TestTheEdgesOfASelectionInAWideLine
+
 -- An empty line whose indent is below 0 is no line of about 65,500 pixels
 on TestAnEmptyLineWithAnIndentBelowZero
    set the defaultStack to "LongTexts"
