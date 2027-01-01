@@ -445,11 +445,14 @@ public:
 	}
 
     void EnterAsSeen(bool p_to_right, bool p_from_above);
+    bool GoesToEndOfSelection(bool p_to_right, bool p_ends_here);
 
     uint1 fmovefocus_visual(Field_translations type);
     bool MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there, OXTBlock *p_block, findex_t p_index);
     findex_t EndOfNextWord(findex_t p_in);
     findex_t StartOfPrevWord(findex_t p_in);
+    bool IsInWord(findex_t p_index);
+    bool IsSentenceEnd(findex_t p_index);
     bool IsSeenAt(findex_t p_index, findex_t p_other, uint2 fixedheight);
     bool IsSeenInOrder() const;
     bool IsReadToRight() const;

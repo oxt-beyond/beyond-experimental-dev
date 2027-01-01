@@ -728,7 +728,8 @@ coord_t OXTLine::GetCursorXSecondary(findex_t fi, bool moving_forward)
     return GetCursorXHelper(fi, moving_forward);
 }
 
-bool OXTLine::GetRightToLeftExtents(findex_t si, findex_t ei, coord_t& r_left, coord_t& r_right)
+// The outer edges of what the line has of these chars. Returns false where it has none of them
+bool OXTLine::GetExtents(findex_t si, findex_t ei, coord_t& r_left, coord_t& r_right, bool& r_right_to_left)
 {
     bool t_right_to_left = false;
     bool t_found = false;
@@ -767,9 +768,19 @@ bool OXTLine::GetRightToLeftExtents(findex_t si, findex_t ei, coord_t& r_left, c
             sgptr = sgptr->next();
     }
     
-    if (!t_right_to_left || !t_found)
+    r_right_to_left = t_right_to_left;
+    r_left = t_left;
+    r_right = t_right;
+    return t_found;
+}
+
+bool OXTLine::GetRightToLeftExtents(findex_t si, findex_t ei, coord_t& r_left, coord_t& r_right)
+{
+    coord_t t_left, t_right;
+    bool t_right_to_left;
+    if (!GetExtents(si, ei, t_left, t_right, t_right_to_left) || !t_right_to_left)
         return false;
-    
+
     r_left = t_left;
     r_right = t_right;
     return true;
