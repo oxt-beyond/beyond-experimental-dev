@@ -633,7 +633,9 @@ class LibBrowserWebView extends WebView
 	
     public static String escapeJSString(String p_string)
     {
-        String t_result = "";
+        // OXT-Beyond: (not added to a String, where each letter copies all
+        // those before it: a page's data can be long)
+        StringBuilder t_result = new StringBuilder(p_string.length() + 64);
         for (char t_char : p_string.toCharArray())
         {
             switch (t_char)
@@ -641,36 +643,38 @@ class LibBrowserWebView extends WebView
                 case '\'':
                 case '\"':
                 case '\\':
-                    t_result += "\\" + t_char;
+                    t_result.append('\\').append(t_char);
                     break;
                     
                 case '\n':
-                    t_result += "\\n";
+                    t_result.append("\\n");
                     break;
                     
                 case '\r':
-                    t_result += "\\r";
+                    t_result.append("\\r");
                     break;
                     
+                // OXT-Beyond: these three came to the page as the end of a
+                // line, which no text in JavaScript may have in it
                 case '\t':
-                    t_result += "\\r";
+                    t_result.append("\\t");
                     break;
                     
                 case '\b':
-                    t_result += "\\r";
+                    t_result.append("\\b");
                     break;
                     
                 case '\f':
-                    t_result += "\\r";
+                    t_result.append("\\f");
                     break;
                     
                 default:
-                    t_result += t_char;
+                    t_result.append(t_char);
                     break;
             }
         }
         
-        return t_result;
+        return t_result.toString();
     }
     
 	/* NATIVE METHODS */

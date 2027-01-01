@@ -621,6 +621,17 @@ PHONE_LANGUAGE = {
     '(Ljava/util/ArrayList;)V': 'the date that Samsung\'s server is given has the digits that it reads',
 }
 
+# The JavaScript that a script gives a page. A difference from every released
+# jar (test_android_page_scripts.py)
+PAGE_SCRIPT = ('a tab, a backspace and a form feed in it stay what they are, where each came to the page as the end of a '
+               'line; and a long script is written in one go, where each letter copied all those before it')
+PAGE_SCRIPTS = {
+    'code com/runrev/android/libraries/LibBrowserWebView.escapeJSString:(Ljava/lang/String;)Ljava/lang/String;':
+        PAGE_SCRIPT,
+    'code com/runrev/android/nativecontrol/BrowserControl.escapeJSString:(Ljava/lang/String;)Ljava/lang/String;':
+        PAGE_SCRIPT,
+}
+
 # compare: what a build from this repository's sources does differently
 # from a released runtime's Classes, by the released jar's SHA-256, each
 # with the reason. A key is "class X", "member X.name:descriptor" (gone or
@@ -631,6 +642,7 @@ EXPECTED = {
     'c10841215d429fdc084025805c1abfcaef2e2f8086da4af9cf5935f36159dbc0': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **PAGE_SCRIPTS,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -740,6 +752,7 @@ EXPECTED = {
     'e28f35a674222e798ed824ab2a22b0c6370dc37e86573a34565af0dbd6050360': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **PAGE_SCRIPTS,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -770,6 +783,7 @@ EXPECTED = {
     '328a531ae3d1f5845fbaa4174760187f2e7435855a5481541f9f8927880e414d': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **PAGE_SCRIPTS,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -803,6 +817,7 @@ EXPECTED = {
     '21d7e424af1d19470144f84382ba0ec0a2792e49ee513997dfd3f1c1cb306abe': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **PAGE_SCRIPTS,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -829,6 +844,7 @@ EXPECTED = {
     '763a89804b090c24e4916f3fb753e36c2b49e2fa1971d47f01a9e233f0f81e54': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **PAGE_SCRIPTS,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -856,6 +872,7 @@ EXPECTED = {
     '056eb6c6847ff6116fed65eaeff974fa4fc4f19ad33d717a8b400d6f2e7a6406': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **PAGE_SCRIPTS,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -877,6 +894,7 @@ EXPECTED = {
     'c421ea2e7a5db5c730b5132d78a799841820c20c9fab669736689da6369ed908': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **PAGE_SCRIPTS,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
@@ -898,6 +916,7 @@ EXPECTED = {
     '6a176d843e1014a023ccb2f44dde7d11b574be4589c713b0a2711c6b97678144': {
         **CERTIFICATE_NAMES,
         **PHONE_LANGUAGE,
+        **PAGE_SCRIPTS,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
         'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V': 'it has a FrameLayout, as m_view_layout',

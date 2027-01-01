@@ -25,7 +25,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- takes it up in its own (libbrowser_android.cpp, mblandroidbrowser.cpp).
 -- Before, both were at work at the same time, which could end the app, and an
 -- answer that was there before its question was noted kept the script waiting
--- for 30 seconds. A page's whole numbers from 2147483648 on came as empty.
+-- for 30 seconds. A page's whole numbers from 2147483648 on came as empty, and
+-- a tab in a script's JavaScript was the end of a line in the page.
 -- (tools/ci/tests/test_browser_android.py has what only a Java that is made
 -- up can show.)
 
@@ -142,12 +143,14 @@ on TestJavaScriptInAWidget
    repeat with tCount = 1 to 100
       do "liveCode.pageSays('did'," && tCount & ", '', '', '')" in widget "page"
    end repeat
+   do "liveCode.pageSays('tab', 'a" & tab & "b'.length, 'a" & tab & "b'.charCodeAt(1), '', '')" in widget "page"
    -- (Letters of other languages, and a script of two lines)
    do "liveCode.pageSays('letters'," & return & "String.fromCharCode(228, 8364) + '" & numToCodepoint(228) & numToCodepoint(8364) & "', '', '', '')" in widget "page"
    waitUntilPageSays "letters"
    TestDiagnostic "it took" && the milliseconds - tStart && "ms"
    TestAssert "a hundred times, one after the other", countedLines("did", 1) is 100
-   TestAssert "letters of other languages", word 2 of line 101 of gPageSaid is numToCodepoint(228) & numToCodepoint(8364) & numToCodepoint(228) & numToCodepoint(8364)
+   TestAssert "a tab in a text", word 1 to -1 of line 101 of gPageSaid is "tab 3 9"
+   TestAssert "letters of other languages", word 2 of line 102 of gPageSaid is numToCodepoint(228) & numToCodepoint(8364) & numToCodepoint(228) & numToCodepoint(8364)
    TestAssert "none was waited for in vain", the milliseconds - tStart < 30000
 end TestJavaScriptInAWidget
 
@@ -177,6 +180,10 @@ on TestJavaScriptInABrowserControl
    TestAssert "a number", the result is 42
    mobileControlDo "the page", "execute", "document.body.textContent + String.fromCharCode(228, 8364)"
    TestAssert "letters of other languages", the result is "Hello" & numToCodepoint(228) & numToCodepoint(8364)
+   mobileControlDo "the page", "execute", "'a" & tab & "b'.length + ' ' + 'a" & tab & "b'.charCodeAt(1)"
+   TestAssert "a tab in a text", the result is "3 9"
+   mobileControlDo "the page", "execute", "'%41'.length"
+   TestDiagnostic "a percent sign and two digits of a script have this length in the page:" && the result
    put 0 into tRight
    repeat with tCount = 1 to 100
       mobileControlDo "the page", "execute", "'n' +" && tCount
