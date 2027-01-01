@@ -454,6 +454,8 @@ on TestKeysInTextToTheLeft
    set the defaultStack to "FieldKeys"
    put "ab " & numToCodepoint(1488) & numToCodepoint(1489) & numToCodepoint(1490) & " cd ef" into field kField
    set the textStyle of char 10 to 12 of field kField to "bold"
+   -- (On Windows they go by the order of the text, unless a field asks for the other)
+   set the cursorMovement of field kField to "visual"
    CheckPlaces "f", 0, "1 2 3 5 4 3 7 8 9 10 11 12 12"
    CheckPlaces "b", 12, "11 10 9 8 7 6 4 5 6 2 1 0 0"
 end TestKeysInTextToTheLeft

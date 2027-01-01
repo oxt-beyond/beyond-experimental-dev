@@ -98,6 +98,12 @@ end _WaitUntilNewest
 on TestBackToAnOpenStack
    local tStart
    go card 2 of stack kTo
+   -- (The card that a stack shows when the keyboard goes to its window is one to go back to as well.
+   -- On Windows that is before "go" comes to the card.)
+   set the lockRecent to true
+   go stack kFrom
+   wait 50 milliseconds with messages
+   set the lockRecent to false
    go card 2 of stack kFrom
    _WaitUntilNewest the long id of card 2 of stack kFrom
    put the long milliseconds into tStart
