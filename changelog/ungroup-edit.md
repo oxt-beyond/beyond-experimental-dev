@@ -1,0 +1,1 @@
+- `ungroup`: a handler of `selectedObjectChanged` that sets `the editBackground` to true while the group is taken apart no longer ends the engine. The group is not edited then, and the `editBackground` stays false (oxt-beyond/beyond-experimental-dev#109)
