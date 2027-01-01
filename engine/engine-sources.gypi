@@ -1503,6 +1503,7 @@
 			'test/test_effects.cpp',
 			'test/test_extension_functions.cpp',
 			'test/test_extension_modules.cpp',
+			'test/test_externals.cpp',
 			'test/test_script_language.cpp',
 			'test/test_field_in_use.cpp',
 			'test/test_image_host.cpp',

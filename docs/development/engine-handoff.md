@@ -38,7 +38,7 @@ numbers are those of 1 January 2027.
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
 | Functions longer than 400 lines | 17, the longest 876 | 0 |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
-| Lines that the tests run | 73% (28 December) | 85% |
+| Lines that the tests run | 78.7% (1 January 2027; 73% on 28 December) | 85% |
 
 To count some of them again:
 
@@ -161,6 +161,13 @@ The 17 functions of more than 400 lines are taken apart after tests cover them:
 `exec-property.cpp`, `property.cpp`, `buttondraw.cpp`, `stack2.cpp`, `chunk.cpp`,
 `scriptpt.cpp` and `osxprinter-drawing.cpp` have the longest. This gains
 the least, so it is the stage to drop if something more useful comes up.
+
+### Beside the stages: tests for 85% of the lines
+
+Tests only, in new files of `tests/lcs` and `engine/test`, so that they get in the way of no
+other part. The number is that of the script tests and the IDE's tests together, counted as
+["What the tests run"](../../BUILDING.md#what-the-tests-run) says. With the C++ tests counted too it is
+81.7%. The databases and the windows of a web page get their tests with the stages.
 
 ## What stays as it is, on purpose
 

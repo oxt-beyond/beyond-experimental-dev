@@ -1,0 +1,314 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+library com.livecode.lcs_tests.core.canvas_drawing
+
+use com.livecode.canvas
+
+-- CanvasDrawing draws what a list of steps says, each a list of its name and its values, and
+-- answers the pixels. canvas-drawing.livecodescript writes the steps and looks at the pixels.
+
+-- A list in a list comes from a script as an array with the keys 1 to its number of elements.
+-- An array with other keys stays one.
+private handler AsList(in pValue as any) returns any
+	variable tList as List
+	put the empty list into tList
+	if pValue is a list then
+		variable tElement as any
+		repeat for each element tElement in pValue
+			push AsList(tElement) onto tList
+		end repeat
+		return tList
+	end if
+	if not (pValue is an array) then
+		return pValue
+	end if
+	variable tArray as Array
+	put pValue into tArray
+	if the number of elements in tArray > 0 and not ("1" is among the keys of tArray) then
+		return tArray
+	end if
+	variable tIndex as Number
+	repeat with tIndex from 1 up to the number of elements in tArray
+		push AsList(tArray[tIndex formatted as string]) onto tList
+	end repeat
+	return tList
+end handler
+
+private handler ValuesOfRectangle(in pRect as Rectangle) returns List
+	return [the left of pRect, the top of pRect, the right of pRect, the bottom of pRect]
+end handler
+
+private handler MakeImage(in pWidth as Number, in pHeight as Number, in pPixels as Data) returns Image
+	return image of size [pWidth, pHeight] with pixels pPixels
+end handler
+
+private handler MakeEffect(in pType as String, in pProperties as Array) returns Effect
+	variable tProperties as Array
+	put pProperties into tProperties
+	if "color" is among the keys of tProperties then
+		put color AsList(tProperties["color"]) into tProperties["color"]
+	end if
+	if pType is "color overlay" then
+		return color overlay effect with properties tProperties
+	else if pType is "inner shadow" then
+		return inner shadow effect with properties tProperties
+	else if pType is "outer shadow" then
+		return outer shadow effect with properties tProperties
+	else if pType is "inner glow" then
+		return inner glow effect with properties tProperties
+	end if
+	return outer glow effect with properties tProperties
+end handler
+
+private handler MakeGradient(in pType as String, in pFrom as List, in pTo as List, in pVia as List, in pColors as List) returns Gradient
+	variable tRamp as List
+	put the empty list into tRamp
+	variable tIndex as Number
+	repeat with tIndex from 1 up to the number of elements in pColors
+		push gradient stop at ((tIndex - 1) / (the number of elements in pColors - 1)) with color element tIndex of pColors onto tRamp
+	end repeat
+	variable tGradient as Gradient
+	if pType is "linear" then
+		put linear gradient with ramp tRamp into tGradient
+	else if pType is "radial" then
+		put radial gradient with ramp tRamp into tGradient
+	else if pType is "conical" then
+		put conical gradient with ramp tRamp into tGradient
+	else if pType is "diamond" then
+		put diamond gradient with ramp tRamp into tGradient
+	else if pType is "spiral" then
+		put spiral gradient with ramp tRamp into tGradient
+	else if pType is "xy" then
+		put xy gradient with ramp tRamp into tGradient
+	else
+		put sqrtxy gradient with ramp tRamp into tGradient
+	end if
+	set the from of tGradient to point pFrom
+	set the to of tGradient to point pTo
+	set the via of tGradient to point pVia
+	return tGradient
+end handler
+
+private handler DoStep(in pStep as List, in pCanvas as Canvas) returns nothing
+	variable tKind as String
+	variable tPaint as Gradient
+	put element 1 of pStep into tKind
+	if tKind is "color" then
+		set the paint of pCanvas to solid paint with color element 2 of pStep
+	else if tKind is "pattern" then
+		-- the size, the pixels and the transform
+		set the paint of pCanvas to pattern with (image of size element 2 of pStep with pixels element 3 of pStep) transformed by transform with matrix element 4 of pStep
+	else if tKind is "gradient" then
+		-- the type, the three points and the colors
+		put MakeGradient(element 2 of pStep, element 3 of pStep, element 4 of pStep, element 5 of pStep, element 6 of pStep) into tPaint
+		if the number of elements in pStep > 6 then
+			set the repeat of tPaint to element 7 of pStep
+			set the wrap of tPaint to element 8 of pStep
+			set the mirror of tPaint to element 9 of pStep
+		end if
+		set the paint of pCanvas to tPaint
+	else if tKind is "fill" then
+		fill rectangle path of rectangle element 2 of pStep on pCanvas
+	else if tKind is "fill path" then
+		fill path element 2 of pStep on pCanvas
+	else if tKind is "stroke path" then
+		stroke path element 2 of pStep on pCanvas
+	else if tKind is "add path" then
+		add path element 2 of pStep to pCanvas
+	else if tKind is "fill added" then
+		fill pCanvas
+	else if tKind is "stroke added" then
+		stroke pCanvas
+	else if tKind is "move" then
+		move to point element 2 of pStep on pCanvas
+	else if tKind is "line" then
+		line to point element 2 of pStep on pCanvas
+	else if tKind is "curve" then
+		curve through point element 2 of pStep to point element 3 of pStep on pCanvas
+	else if tKind is "cubic" then
+		curve through point element 2 of pStep then point element 3 of pStep to point element 4 of pStep on pCanvas
+	else if tKind is "close" then
+		close path on pCanvas
+	else if tKind is "clip" then
+		clip to rectangle element 2 of pStep on pCanvas
+	else if tKind is "clip path" then
+		clip to path (element 2 of pStep) on pCanvas
+	else if tKind is "save" then
+		save state of pCanvas
+	else if tKind is "restore" then
+		restore state of pCanvas
+	else if tKind is "scale" then
+		scale pCanvas by element 2 of pStep
+	else if tKind is "rotate" then
+		rotate pCanvas by element 2 of pStep
+	else if tKind is "translate" then
+		translate pCanvas by element 2 of pStep
+	else if tKind is "transform" then
+		transform pCanvas by transform with matrix element 2 of pStep
+	else if tKind is "draw" then
+		-- the size, the pixels and the rectangle to draw into
+		draw (image of size element 2 of pStep with pixels element 3 of pStep) into rectangle element 4 of pStep of pCanvas
+	else if tKind is "draw part" then
+		draw from rectangle element 5 of pStep of (image of size element 2 of pStep with pixels element 3 of pStep) into rectangle element 4 of pStep of pCanvas
+	else
+		DoStateStep(pStep, pCanvas)
+	end if
+end handler
+
+private handler DoStateStep(in pStep as List, in pCanvas as Canvas) returns nothing
+	variable tKind as String
+	put element 1 of pStep into tKind
+	if tKind is "begin layer" then
+		begin layer on pCanvas
+	else if tKind is "begin effect" then
+		begin layer with MakeEffect(element 2 of pStep, element 3 of pStep) on pCanvas
+	else if tKind is "begin effect only" then
+		begin effect only layer with MakeEffect(element 2 of pStep, element 3 of pStep) on pCanvas
+	else if tKind is "end layer" then
+		end layer on pCanvas
+	else if tKind is "opacity" then
+		set the opacity of pCanvas to element 2 of pStep
+	else if tKind is "blend mode" then
+		set the blend mode of pCanvas to element 2 of pStep
+	else if tKind is "antialias" then
+		set the antialias of pCanvas to element 2 of pStep
+	else if tKind is "fill rule" then
+		set the fill rule of pCanvas to element 2 of pStep
+	else if tKind is "stippled" then
+		set the stippled of pCanvas to element 2 of pStep
+	else if tKind is "quality" then
+		set the image resize quality of pCanvas to element 2 of pStep
+	else if tKind is "stroke width" then
+		set the stroke width of pCanvas to element 2 of pStep
+	else if tKind is "join style" then
+		set the join style of pCanvas to element 2 of pStep
+	else if tKind is "cap style" then
+		set the cap style of pCanvas to element 2 of pStep
+	else if tKind is "miter limit" then
+		set the miter limit of pCanvas to element 2 of pStep
+	else if tKind is "dashes" then
+		set the dashes of pCanvas to element 2 of pStep
+	else if tKind is "dash phase" then
+		set the dash phase of pCanvas to element 2 of pStep
+	else if tKind is "font" then
+		set the font of pCanvas to font (element 2 of pStep) at size (element 3 of pStep)
+	else if tKind is "text" then
+		fill text element 2 of pStep at point element 3 of pStep on pCanvas
+	else if tKind is "text at" then
+		TextAt(element 2 of pStep, element 3 of pStep, rectangle element 4 of pStep, pCanvas)
+	else
+		throw "no such step:" && tKind
+	end if
+end handler
+
+private handler TextAt(in pText as String, in pPlace as String, in pRect as Rectangle, in pCanvas as Canvas) returns nothing
+	if pPlace is "top left" then
+		fill text pText at top left of pRect on pCanvas
+	else if pPlace is "top" then
+		fill text pText at top of pRect on pCanvas
+	else if pPlace is "top right" then
+		fill text pText at top right of pRect on pCanvas
+	else if pPlace is "left" then
+		fill text pText at left of pRect on pCanvas
+	else if pPlace is "center" then
+		fill text pText at center of pRect on pCanvas
+	else if pPlace is "right" then
+		fill text pText at right of pRect on pCanvas
+	else if pPlace is "bottom left" then
+		fill text pText at bottom left of pRect on pCanvas
+	else if pPlace is "bottom" then
+		fill text pText at bottom of pRect on pCanvas
+	else if pPlace is "bottom right" then
+		fill text pText at bottom right of pRect on pCanvas
+	end if
+end handler
+
+public handler CanvasDrawing(in pSize as List, in pSteps as List) returns Data
+	variable tCanvas as Canvas
+	put a new canvas with size pSize into tCanvas
+	variable tSteps as List
+	put AsList(pSteps) into tSteps
+	variable tStep as List
+	repeat for each element tStep in tSteps
+		DoStep(tStep, tCanvas)
+	end repeat
+	return the pixel data of tCanvas
+end handler
+
+-- What a canvas says of itself after the steps
+public handler CanvasState(in pSteps as List, in pProperty as String) returns any
+	variable tCanvas as Canvas
+	put a new canvas with size [30, 20] into tCanvas
+	variable tSteps as List
+	put AsList(pSteps) into tSteps
+	variable tStep as List
+	repeat for each element tStep in tSteps
+		DoStep(tStep, tCanvas)
+	end repeat
+	if pProperty is "opacity" then
+		return the opacity of tCanvas
+	else if pProperty is "blend mode" then
+		return the blend mode of tCanvas
+	else if pProperty is "antialias" then
+		return the antialias of tCanvas
+	else if pProperty is "stippled" then
+		return the stippled of tCanvas
+	else if pProperty is "quality" then
+		return the image resize quality of tCanvas
+	else if pProperty is "stroke width" then
+		return the stroke width of tCanvas
+	else if pProperty is "miter limit" then
+		return the miter limit of tCanvas
+	else if pProperty is "dashes" then
+		return the dashes of tCanvas
+	else if pProperty is "dash phase" then
+		return the dash phase of tCanvas
+	else if pProperty is "font" then
+		return [the name of the font of tCanvas, the size of the font of tCanvas]
+	else if pProperty is "color" then
+		return [the red of the color of the paint of tCanvas, the green of the color of the paint of tCanvas, the blue of the color of the paint of tCanvas]
+	else if pProperty is "clipping bounds" then
+		return ValuesOfRectangle(the clipping bounds of tCanvas)
+	else if pProperty is "size" then
+		return [the pixel width of tCanvas, the pixel height of tCanvas]
+	end if
+	throw "no such property:" && pProperty
+end handler
+
+-- The bounds of a text: with a font, and on a canvas that has the font
+public handler CanvasTextBounds(in pText as String, in pFont as String, in pSize as Number) returns List
+	variable tCanvas as Canvas
+	put a new canvas with size [10, 10] into tCanvas
+	set the font of tCanvas to font pFont at size pSize
+	variable tResult as List
+	put the empty list into tResult
+	push ValuesOfRectangle(the layout bounds of text pText with font pFont at size pSize) onto tResult
+	push ValuesOfRectangle(the layout bounds of text pText on tCanvas) onto tResult
+	push ValuesOfRectangle(the image bounds of text pText with font pFont at size pSize) onto tResult
+	push ValuesOfRectangle(the image bounds of text pText on tCanvas) onto tResult
+	measure pText on tCanvas
+	push ValuesOfRectangle(the result) onto tResult
+	return tResult
+end handler
+
+-- There is a canvas to draw on only while a widget is drawn
+public handler CanvasWithoutWidget() returns nothing
+	save state of this canvas
+end handler
+
+end library
