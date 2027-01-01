@@ -1155,29 +1155,31 @@ bool OXTWindowsFiles::GetTemporaryFileName(OXTStringRef& r_tmp_name)
     OXTAutoStringRef t_path;
     OXTAutoStringRef t_stdpath;
     OXTAutoStringRef t_long_path;
-    OXTAutoMallocPointer<char> t_fname;
+    OXTAutoMallocPointer<unichar_t> t_fname;
 
-    // _tempnam numbers its names from the same start in every process,
+    // _wtempnam numbers its names from the same start in every process,
     // and only checks that the file isn't there yet, so two processes
     // asking at the same time got the same name. The process id in the
     // prefix keeps the names of processes running together apart.
-    char t_prefix[32];
-    snprintf(t_prefix, sizeof(t_prefix), "tmp%lx_", (unsigned long)GetCurrentProcessId());
-    t_fname = _tempnam("\\tmp", t_prefix);
+    //
+    // (_tempnam has only the letters of the system's code page. The folder
+    // of a user whose name has others, a Polish or Japanese one on an English
+    // Windows, was not found by it, and the name was one in the root of the
+    // disk, where a user may make no file.)
+    unichar_t t_prefix[32];
+    StringCchPrintfW(t_prefix, sizeof(t_prefix) / sizeof(t_prefix[0]), L"tmp%lx_",
+                     (unsigned long)GetCurrentProcessId());
+    t_fname = _wtempnam(L"\\tmp", t_prefix);
     if (*t_fname == nil)
     {
         r_tmp_name = OXTValueRetain(kOXTEmptyString);
         return true;
     }
-    uindex_t t_length;
 
-    const char *t_ptr = strrchr(*t_fname, '\\');
-    if (t_ptr == nil)
-        t_length = OXTCStringLength(*t_fname);
-    else
-        t_length = t_ptr - *t_fname;
+    const unichar_t *t_ptr = wcsrchr(*t_fname, '\\');
+    size_t t_length = t_ptr == nil ? wcslen(*t_fname) : t_ptr - *t_fname;
 
-    if (!OXTStringCreateWithNativeChars((const char_t*)*t_fname, t_length, &t_path) ||
+    if (!OXTStringCreateWithChars(*t_fname, (uindex_t)t_length, &t_path) ||
         !OXTS_pathfromnative(*t_path, &t_stdpath) ||
         !LongFilePath(*t_stdpath, &t_long_path))
 	{
@@ -1191,12 +1193,9 @@ bool OXTWindowsFiles::GetTemporaryFileName(OXTStringRef& r_tmp_name)
 		return true;
 	}
 
-    OXTAutoStringRef t_tmp_name;
-    if (!OXTStringMutableCopy(*t_long_path, &t_tmp_name) ||
-		!OXTStringAppendFormat(*t_tmp_name, "/%s", t_ptr + 1))
-		return false;
-
-	return OXTStringCopy(*t_tmp_name, r_tmp_name);
+    OXTAutoStringRef t_file;
+    return OXTStringCreateWithWString(t_ptr + 1, &t_file) &&
+        OXTStringFormat(r_tmp_name, "%@/%@", *t_long_path, *t_file);
 }
 
 // Utility function: converts FILETIME to a Unix time
