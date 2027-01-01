@@ -1,3 +1,4 @@
 5a8b95bc90: joined with the state of 9:29, and the repairs
 10:53 joined a1382b800c: system-files, older-faults-2, ssl-4, printing, tall, gtk3-3
 11:51 joined 7290f50f56: e2f5ea8ab, the Mac's calls, and printing-2, process-errno, flaky-field-test, rtf-html-server-2, pictures, random-programs, undefined
+13:02 joined ae5623731c: 4c39af32ec, system-files-3, stacks-and-buttons-2, and the players' repair and check
