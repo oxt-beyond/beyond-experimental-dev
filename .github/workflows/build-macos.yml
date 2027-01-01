@@ -1005,6 +1005,17 @@ jobs:
         run: python3 tools/ci/window_check.py --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
+      # What the windows of stacks leave behind when they close: a script opens
+      # them, changes them and closes them again, many times over, and neither
+      # the engine's memory nor its objects may grow. Apple's "heap" counts them,
+      # which takes some seconds each time, so fewer are opened than elsewhere
+      # (tools/ci/window_leak_check.py)
+      - name: Windows left behind check
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 4 --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+
       # What a user and a script get of the screens: where a script is told they
       # are, and what opens on each, at its edges and between two, also when one
       # is added or taken away (tools/ci/screen_check.py)
