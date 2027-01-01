@@ -970,9 +970,12 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
             *(OXTValueRef *)p_field_ptr = nil;
             break;
             
+        // (An array that there was no memory for has its number of elements all the same. It
+        // has to be 0 afterwards, as whoever has the record can look at it.)
         case kOXTPickleFieldTypeArrayOfByte:
         case kOXTPickleFieldTypeArrayOfUIndex:
             free(*(void **)p_field_ptr);
+            *(uindex_t *)p_aux_ptr = 0;
             *(OXTValueRef *)p_field_ptr = nil;
             break;
             
@@ -984,9 +987,9 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
                 for(uindex_t i = 0; i < *(uindex_t *)p_aux_ptr; i++)
                     OXTValueRelease((*(OXTValueRef **)p_field_ptr)[i]);
                 free(*(OXTValueRef **)p_field_ptr);
-                *(uindex_t *)p_aux_ptr = 0;
                 *(OXTValueRef *)p_field_ptr = nil;
             }
+            *(uindex_t *)p_aux_ptr = 0;
             break;
         
         case kOXTPickleFieldTypeArrayOfRecord:
@@ -995,9 +998,9 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
                 for(uindex_t i = 0; i < *(uindex_t *)p_aux_ptr; i++)
                     OXTPickleRelease((OXTPickleRecordInfo *)p_extra, *((uint8_t **)p_field_ptr) + i * ((OXTPickleRecordInfo *)p_extra) -> size);
                 free(*(void **)p_field_ptr);
-                *(uindex_t *)p_aux_ptr = 0;
                 *(OXTValueRef *)p_field_ptr = nil;
             }
+            *(uindex_t *)p_aux_ptr = 0;
             break;
             
         case kOXTPickleFieldTypeArrayOfVariant:
@@ -1027,9 +1030,9 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
                     }
                 }
                 free(*(void **)p_field_ptr);
-                *(uindex_t *)p_aux_ptr = 0;
                 *(OXTValueRef *)p_field_ptr = nil;
             }
+            *(uindex_t *)p_aux_ptr = 0;
             break;
             
         default:

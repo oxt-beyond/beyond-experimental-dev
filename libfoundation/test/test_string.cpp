@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <algorithm>
 #include <map>
 #include <set>
+#include <string>
 #include <vector>
 
 #if defined(__linux__)
@@ -1282,4 +1283,103 @@ TEST(string, a_value_that_cannot_be_described_has_a_text)
 	EXPECT_FALSE(OXTStringFormat(&t_no_text, "[%@]", *t_failing_value));
 	EXPECT_TRUE(OXTErrorIsPending());
 	OXTErrorReset();
+}
+
+// A text with more characters than an uindex_t can say, or as many, can't be made: with the NUL
+// behind them they came out as few, or none, and the characters were copied behind that block.
+// (There is no such number of them here. They are not looked at.)
+TEST(string, no_more_chars_than_can_be_counted)
+{
+	static const char_t kNative[] = "abcd";
+	static const unichar_t kChars[] = {'a', 'b', 'c', 'd'};
+
+	OXTStringRef t_text = nil;
+	EXPECT_FALSE(OXTStringCreateWithNativeChars(kNative, UINDEX_MAX, t_text));
+	EXPECT_TRUE(OXTErrorIsPending());
+	OXTErrorReset();
+	EXPECT_FALSE(OXTStringCreateWithChars(kChars, UINDEX_MAX, t_text));
+	OXTErrorReset();
+	EXPECT_FALSE(OXTStringCreateUnicodeWithChars(kChars, UINDEX_MAX, t_text));
+	OXTErrorReset();
+	EXPECT_EQ(nullptr, t_text);
+
+	char_t *t_block = nil;
+	ASSERT_TRUE(OXTMemoryNewArray(4, t_block));
+	EXPECT_FALSE(OXTStringCreateWithNativeCharsAndRelease(t_block, UINDEX_MAX, t_text));
+	OXTErrorReset();
+	EXPECT_FALSE(OXTStringCreateWithBytesAndRelease(t_block, UINDEX_MAX, kOXTStringEncodingNative, false, t_text));
+	OXTErrorReset();
+	OXTMemoryDeleteArray(t_block);
+
+	OXTAutoStringRef t_mutable;
+	ASSERT_TRUE(OXTStringMutableCopy(OXTSTR("0123456789"), &t_mutable));
+	for (uindex_t t_count : {UINDEX_MAX, UINDEX_MAX - 1, UINDEX_MAX - 5, UINDEX_MAX - 10})
+	{
+		EXPECT_FALSE(OXTStringAppendNativeChars(*t_mutable, kNative, t_count)) << t_count;
+		EXPECT_FALSE(OXTStringPrependNativeChars(*t_mutable, kNative, t_count)) << t_count;
+		EXPECT_FALSE(OXTStringInsertNativeChars(*t_mutable, 5, kNative, t_count)) << t_count;
+		OXTErrorReset();
+	}
+	EXPECT_TRUE(OXTStringIsEqualTo(*t_mutable, OXTSTR("0123456789"), kOXTStringOptionCompareExact));
+}
+
+// How many characters there are, and how much room, was looked at as a number of bytes in 32 bits
+// with a sign. Of a text with 1,073,741,824 characters or more UTF-8 was nothing at all, and what
+// was made from so much UTF-8 was NULs. (Here only the first few are there, and the room is for these.)
+TEST(string, utf8_of_more_than_a_gigabyte)
+{
+	static const size_t kMany = 0x40000001;
+
+	static const unichar_t kChars[] = {'a', 'b', 'c', 'd'};
+	byte_t t_bytes[3] = {0, 0, 0};
+	EXPECT_EQ(3u, OXTUnicodeCharsMapToUTF8(kChars, kMany, t_bytes, 3));
+	EXPECT_EQ(0, memcmp(t_bytes, "abc", 3));
+
+	unichar_t t_chars[4] = {0, 0, 0, 0};
+	EXPECT_EQ(4u, OXTUnicodeCharsMapFromUTF8((const byte_t *)"abcd", 4, t_chars, kMany));
+	EXPECT_EQ(0, memcmp(t_chars, kChars, sizeof(kChars)));
+}
+
+// Every character of UTF-16 as UTF-8 and back, and what fits where there is less room
+TEST(string, utf8_there_and_back)
+{
+	static const struct { std::vector<unichar_t> chars; std::string bytes; } kTexts[] = {
+		{{}, ""},
+		{{'a'}, "a"},
+		{{0x7f, 0x80}, "\x7f\xc2\x80"},
+		{{0x7ff, 0x800}, "\xdf\xbf\xe0\xa0\x80"},
+		{{0xffff, 'x'}, "\xef\xbf\xbfx"},
+		{{0xd800, 0xdc00}, "\xf0\x90\x80\x80"},
+		{{0xdbff, 0xdfff, '.'}, "\xf4\x8f\xbf\xbf."},
+		// the half of a pair alone
+		{{0xd800}, "\xed\xa0\x80"},
+		{{'a', 0xd800, 'b'}, "a\xed\xa0\x80""b"},
+		{{0xdc00, 0xd800}, "\xed\xb0\x80\xed\xa0\x80"},
+	};
+	for (const auto& t_text : kTexts)
+	{
+		const size_t t_char_count = t_text.chars.size(), t_byte_count = t_text.bytes.size();
+		std::vector<unichar_t> t_chars(t_char_count + 1, 0xabcd);
+		std::string t_bytes(t_byte_count + 1, '?');
+		EXPECT_EQ(t_byte_count, OXTUnicodeCharsMapToUTF8(t_text.chars.data(), t_char_count, nil, 0));
+		EXPECT_EQ(t_char_count, OXTUnicodeCharsMapFromUTF8((const byte_t *)t_text.bytes.data(), t_byte_count, nil, 0));
+		if (t_char_count == 0)
+			continue;
+		EXPECT_EQ(t_byte_count, OXTUnicodeCharsMapToUTF8(t_text.chars.data(), t_char_count, (byte_t *)&t_bytes[0], t_byte_count));
+		EXPECT_EQ(t_text.bytes + "?", t_bytes);
+		EXPECT_EQ(t_char_count, OXTUnicodeCharsMapFromUTF8((const byte_t *)t_text.bytes.data(), t_byte_count, t_chars.data(), t_char_count));
+		EXPECT_EQ(0xabcd, t_chars.back());
+		t_chars.pop_back();
+		EXPECT_EQ(t_text.chars, t_chars);
+
+		// (A character that there is no room for is left out, and all after it)
+		for (size_t t_room = 1; t_room < t_byte_count; t_room++)
+		{
+			std::string t_short(t_room + 1, '?');
+			size_t t_count = OXTUnicodeCharsMapToUTF8(t_text.chars.data(), t_char_count, (byte_t *)&t_short[0], t_room);
+			EXPECT_LE(t_count, t_room);
+			EXPECT_EQ(t_text.bytes.substr(0, t_count), t_short.substr(0, t_count));
+			EXPECT_EQ(std::string(t_room + 1 - t_count, '?'), t_short.substr(t_count));
+		}
+	}
 }

@@ -26,6 +26,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <string.h>
 
+#include <string>
+
 // Binary data that something is added to: how its block gets larger
 // (__OXTMemoryGrow), and that the bytes are right. The strings' tests of the
 // same are in test_string.cpp. Then searching in data that shares its bytes with
@@ -332,4 +334,29 @@ TEST(data, random_bytes_are_as_many_as_asked_for)
             EXPECT_FALSE(OXTDataIsEqualTo(*t_data, *t_other));
         }
     }
+}
+
+// Data that would have more bytes than an uindex_t can say with the new ones in it. Their number came
+// out as a small one, the data was made shorter, and the new bytes were copied behind it.
+TEST(data, no_more_bytes_than_can_be_counted)
+{
+	OXTAutoDataRef t_data;
+	ASSERT_TRUE(OXTDataCreateMutable(0, &t_data));
+	ASSERT_TRUE(OXTDataAppendBytes(*t_data, (const byte_t *)"0123456789", 10));
+	static const byte_t kBytes[] = "abcd";
+	for (uindex_t t_count : {UINDEX_MAX, UINDEX_MAX - 1, UINDEX_MAX - 8})
+	{
+		EXPECT_FALSE(OXTDataReplaceBytes(*t_data, OXTRangeMake(1, 1), kBytes, t_count)) << t_count;
+		EXPECT_TRUE(OXTErrorIsPending());
+		OXTErrorReset();
+	}
+	EXPECT_EQ(10u, OXTDataGetLength(*t_data));
+	EXPECT_EQ(0, memcmp(OXTDataGetBytePtr(*t_data), "0123456789", 10));
+
+	// longer, shorter, as long, and nothing
+	ASSERT_TRUE(OXTDataReplaceBytes(*t_data, OXTRangeMake(1, 1), kBytes, 3));
+	ASSERT_TRUE(OXTDataReplaceBytes(*t_data, OXTRangeMake(6, 4), kBytes, 2));
+	ASSERT_TRUE(OXTDataReplaceBytes(*t_data, OXTRangeMake(9, 1), kBytes, 1));
+	ASSERT_TRUE(OXTDataReplaceBytes(*t_data, OXTRangeMake(0, 1), kBytes, 0));
+	EXPECT_EQ(std::string("abc23ab8a"), std::string((const char *)OXTDataGetBytePtr(*t_data), OXTDataGetLength(*t_data)));
 }

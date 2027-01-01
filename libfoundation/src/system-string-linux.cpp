@@ -116,8 +116,7 @@ static bool do_iconv(iconv_t fd, const char *in, size_t in_len, char * &out, siz
     /* Reset the iconv file descriptor */
     iconv(fd, nullptr, nullptr, nullptr, nullptr);
 
-    t_out = (char*)malloc(in_len);
-    if (t_out == nil)
+    if (!OXTMemoryAllocate(in_len, t_out))
         return false;
 
     t_alloc_remain = in_len;
@@ -138,14 +137,11 @@ static bool do_iconv(iconv_t fd, const char *in, size_t in_len, char * &out, siz
 				uindex_t t_offset;
                 t_offset = t_out_cursor - t_out;
 
-                char *t_new_out = (char*)realloc(t_out, t_offset + t_alloc_remain + ALLOC_PAD);
-                if (t_new_out == nil)
+                if (!OXTMemoryReallocate(t_out, t_offset + t_alloc_remain + ALLOC_PAD, t_out))
                 {
                     free(t_out);
                     return false;
                 }
-
-                t_out = t_new_out;
 				
 				// Adjust the pointers because the output buffer may have moved
                 t_out_cursor = t_out + t_offset;
@@ -303,13 +299,11 @@ bool OXTStringConvertToSysString(OXTStringRef p_string, char *& r_system_string,
 		return false;
 	
     // iconv doesn't append a null character
-    char *t_term = (char*)realloc(t_sys_string, t_sys_len + 1);
-    if (t_term == nil)
+    if (!OXTMemoryReallocate(t_sys_string, t_sys_len + 1, t_sys_string))
     {
         free(t_sys_string);
         return false;
     }
-    t_sys_string = t_term;
     t_sys_string[t_sys_len] = '\0';
 
 	r_system_string = t_sys_string;
