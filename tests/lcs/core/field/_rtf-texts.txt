@@ -88,11 +88,11 @@ a\par\b\par c = <p>a</p>|<p></p>|<p><b>c</b></p>
 \b a\par b\b0 c\par d = <p><b>a</b></p>|<p><b>b</b>c</p>|<p>d</p>
 #
 # Other code pages than Windows' Latin 1. (The engine for Android knows none)
-\f2\'e1\'e2\'f9 = <p><font face="Greek">&alpha;&beta;&omega;</font></p>
-\f3\'8e\'8f = <p><font face="Mac">&eacute;&egrave;</font></p>
-\f4\'c6\'e8 = <p><font face="Russian">&#1046;&#1080;</font></p>
-\f6\'82\'84 = <p><font face="Dos">&eacute;&auml;</font></p>
-\f2\'e1\f0\'e1 = <p><font face="Greek">&alpha;</font><font face="Arial">&aacute;</font></p>
+\f2\'e1\'e2\'f9 = <p><font face="Verdana">&alpha;&beta;&omega;</font></p>
+\f3\'8e\'8f = <p><font face="Georgia">&eacute;&egrave;</font></p>
+\f4\'c6\'e8 = <p><font face="Times New Roman">&#1046;&#1080;</font></p>
+\f6\'82\'84 = <p><font face="Courier New">&eacute;&auml;</font></p>
+\f2\'e1\f0\'e1 = <p><font face="Verdana">&alpha;</font><font face="Arial">&aacute;</font></p>
 \mac\'8e = <p>&eacute;</p>
 \pc\'82 = <p>&eacute;</p>
 \pca\'9b = <p>&oslash;</p>

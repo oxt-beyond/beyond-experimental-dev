@@ -35,6 +35,8 @@ private function _Cases pKind
       if tLine is empty or tLine begins with "#" or tKind is not pKind then next repeat
       -- (the engine knows this encoding where it is the system's own: on Linux, Android and the web)
       if tLine contains "{ISO-8859-1}" and the platform is among the items of "MacOS/Win32" then next repeat
+      -- (a Mac writes what is not a number without its sign)
+      if the platform is "MacOS" then replace "= 1|-nan|" with "= 1|nan|" in tLine
       put tLine & return after tCases
    end repeat
    return tCases

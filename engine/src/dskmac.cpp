@@ -3907,7 +3907,7 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
             struct { uint4 codepage; int4 encoding; } s_codepage_map[] =
             {
                 {437, kTextEncodingDOSLatinUS },
-                {850, kTextEncodingDOSLatinUS },
+                {850, kTextEncodingDOSLatin1 },
                 {932, kTextEncodingDOSJapanese },
                 {949, kTextEncodingDOSKorean },
                 {1361, kTextEncodingWindowsKoreanJohab },

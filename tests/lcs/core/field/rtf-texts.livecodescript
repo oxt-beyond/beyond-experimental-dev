@@ -38,14 +38,19 @@ on TestRtfTexts
    set the itemDelimiter to "/"
    put the filename of me into tFile
    put "_rtf-texts.txt" into item -1 of tFile
-   put "{\rtf1\ansi{\fonttbl{\f0\fcharset0 Arial;}{\f1\fcharset0 Courier;}{\f2\fcharset161 Greek;}{\f3\fcharset77 Mac;}" & \
-         "{\f4\fcharset204 Russian;}{\f6\fcharset254 Dos;}}{\colortbl;\red255\green0\blue0;\red0\green128\blue255;}" into tHead
+   put "{\rtf1\ansi{\fonttbl{\f0\fcharset0 Arial;}{\f1\fcharset0 Courier;}{\f2\fcharset161 Verdana;}{\f3\fcharset77 Georgia;}" & \
+         "{\f4\fcharset204 Times New Roman;}{\f6\fcharset254 Courier New;}}{\colortbl;\red255\green0\blue0;\red0\green128\blue255;}" into tHead
    repeat for each line tLine in url ("file:" & tFile)
       if tLine begins with "# Other code pages" and the platform is "android" then exit repeat
       if tLine is empty or tLine begins with "#" then next repeat
       put offset(" = ", tLine) into tAt
       put char 1 to tAt - 1 of tLine into tText
       put char tAt + 3 to -1 of tLine into tExpected
+      -- on a Mac a point is a pixel; elsewhere 3 points are 4 pixels
+      if the platform is "MacOS" then
+         replace "size=" & quote & "16" with "size=" & quote & "12" in tExpected
+         replace "size=" & quote & "24" with "size=" & quote & "18" in tExpected
+      end if
       -- a return after a \ is a new line
       if tText is "one\~two" then put "one\" & return & "two" into tText
       set the text of field "Text" to empty
