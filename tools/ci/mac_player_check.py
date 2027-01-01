@@ -300,6 +300,20 @@ def paused(test):
     same(words(tuple(word.split(':')) for word in told), ['playStarted', 'playPaused', 'playStarted'], 'what it told')
 
 
+@check('a film stops when the pointer tool is chosen, and one that is started then plays')
+def tools(test):
+    times = ''.join('put the currentTime of player "Film" & space after tAll\nwait 400 milliseconds with messages\n' * 2 + more
+                    for more in ('start player "Film"\nwait 400 milliseconds with messages\n', ''))
+    got = test.asked(test.player('film.mov', 'start player "Film"\nwait 500 milliseconds with messages\n'
+                                 'choose pointer tool\nwait 200 milliseconds with messages\n' + times +
+                                 'choose browse tool\nsay tAll'))
+    one, two, three, four = (int(time) for time in got.split())
+    between(one, 1, END, 'its time when it stops')
+    same(two, one, 'its time after that')
+    between(three, one + 1, END, 'its time after it was started')
+    between(four, three + 1, END, 'its time after that')
+
+
 # ------------------------------------------------------------------- what it shows and plays
 
 SHOT = '''export snapshot from player "Film" to tPicture as PNG
