@@ -2105,8 +2105,15 @@ bool OXTServerStartSession(OXTExecContext &ctxt)
 	
 	if (t_success)
     {
-        if (s_current_session->data_length > 0)
-            t_success = t_session_var->decode(s_current_session->data, s_current_session->data_length);
+        // OXT-Beyond: what was in a file that is damaged is lost, and the session
+        // begins with nothing in it, as it does when the file is cut off
+        // (OXTSessionReadSession)
+        if (s_current_session->data_length > 0 &&
+            !t_session_var->decode(s_current_session->data, s_current_session->data_length))
+        {
+            t_success = !OXTNoMemoryIsWhy();
+            t_session_var->clear();
+        }
 	}
 	
 	if (t_success)
