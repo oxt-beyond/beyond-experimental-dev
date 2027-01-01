@@ -233,7 +233,7 @@ static NSColor *OXTMacThemeResolveColor(NSColor *p_color, bool p_light)
     {
         NSAppearance *t_appearance = p_light ? [NSAppearance appearanceNamed: NSAppearanceNameAqua] : [NSApp effectiveAppearance];
         [t_appearance performAsCurrentDrawingAppearance:^{
-            t_resolved = [[p_color colorUsingColorSpaceName: NSCalibratedRGBColorSpace] retain];
+            t_resolved = [[p_color colorUsingColorSpace: [NSColorSpace genericRGBColorSpace]] retain];
         }];
         [t_resolved autorelease];
     }
@@ -241,13 +241,25 @@ static NSColor *OXTMacThemeResolveColor(NSColor *p_color, bool p_light)
     {
         NSAppearance *t_old = [NSAppearance currentAppearance];
         [NSAppearance setCurrentAppearance:p_light ? [NSAppearance appearanceNamed: NSAppearanceNameAqua] : [NSApp effectiveAppearance]];
-        t_resolved = [p_color colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+        t_resolved = [p_color colorUsingColorSpace: [NSColorSpace genericRGBColorSpace]];
         [NSAppearance setCurrentAppearance:t_old];
     }
     else
-        t_resolved = [p_color colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+        t_resolved = [p_color colorUsingColorSpace: [NSColorSpace genericRGBColorSpace]];
     return t_resolved;
 }
+
+// OXT-Beyond: four colours stay that Apple wants nobody to use any more
+// (selectedMenuItemColor, controlShadowColor, controlHighlightColor and
+// controlLightHighlightColor). Those it names in their place are other ones, and
+// scripts read these as the effective colours of their objects.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static NSColor *selected_menu_item_color(void) { return [NSColor selectedMenuItemColor]; }
+static NSColor *control_shadow_color(void) { return [NSColor controlShadowColor]; }
+static NSColor *control_highlight_color(void) { return [NSColor controlHighlightColor]; }
+static NSColor *control_light_highlight_color(void) { return [NSColor controlLightHighlightColor]; }
+#pragma clang diagnostic pop
 
 bool OXTPlatformGetControlThemePropColor(OXTPlatformControlType p_type, OXTPlatformControlPart p_part, OXTPlatformControlState p_state, OXTPlatformThemeProperty p_which, OXTColor& r_color)
 {
@@ -350,14 +362,14 @@ bool OXTPlatformGetControlThemePropColor(OXTPlatformControlType p_type, OXTPlatf
                     case kOXTPlatformControlTypeOptionMenu:
                     case kOXTPlatformControlTypePopupMenu:
                     case kOXTPlatformControlTypePulldownMenu:
-                        t_color = [NSColor selectedMenuItemColor];
+                        t_color = selected_menu_item_color();
                         break;
                         
                     case kOXTPlatformControlTypeList:
                         if (p_state & kOXTPlatformControlStateWindowActive)
-                            t_color = [NSColor alternateSelectedControlColor];
+                            t_color = [NSColor selectedContentBackgroundColor];
                         else
-                            t_color = [NSColor secondarySelectedControlColor];
+                            t_color = [NSColor unemphasizedSelectedContentBackgroundColor];
                         break;
                         
                     default:
@@ -443,7 +455,7 @@ bool OXTPlatformGetControlThemePropColor(OXTPlatformControlType p_type, OXTPlatf
             if (p_type == kOXTPlatformControlTypeWindow || p_type == kOXTPlatformControlTypeMessageBox)
                 t_color = [NSColor shadowColor];
             else
-                t_color = [NSColor controlShadowColor];
+                t_color = control_shadow_color();
             break;
         }
             
@@ -458,7 +470,7 @@ bool OXTPlatformGetControlThemePropColor(OXTPlatformControlType p_type, OXTPlatf
         case kOXTPlatformThemePropertyLeftEdgeColor:
         {
             t_found = true;
-            t_color = [NSColor controlLightHighlightColor];
+            t_color = control_light_highlight_color();
             break;
         }
             
@@ -466,7 +478,7 @@ bool OXTPlatformGetControlThemePropColor(OXTPlatformControlType p_type, OXTPlatf
         case kOXTPlatformThemePropertyRightEdgeColor:
         {
             t_found = true;
-            t_color = [NSColor controlShadowColor];
+            t_color = control_shadow_color();
             break;
         }
             
@@ -483,7 +495,7 @@ bool OXTPlatformGetControlThemePropColor(OXTPlatformControlType p_type, OXTPlatf
         if (t_is_pattern)
         {
             // Patterns not supported at the moment
-            t_color = OXTMacThemeResolveColor([NSColor controlHighlightColor], t_light);
+            t_color = OXTMacThemeResolveColor(control_highlight_color(), t_light);
         }
         else
         {

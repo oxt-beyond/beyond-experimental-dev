@@ -28,7 +28,7 @@
 
 #include "mac-internal.h"
 
-#include <mach-o/dyld.h>
+#include <dlfcn.h>
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -145,7 +145,7 @@ typedef JSValueRef (*JSObjectCallAsFunctionPtr)(JSContextRef ctx, JSObjectRef ob
 
 static const char kJavaScriptCoreLibraryPath[] = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/JavaScriptCore";
 
-static const void *JavaScriptCoreLibrary = NULL;
+static void *JavaScriptCoreLibrary = NULL;
 
 static JSGlobalContextCreatePtr JSGlobalContextCreate;
 static JSGlobalContextReleasePtr JSGlobalContextRelease;
@@ -203,7 +203,7 @@ private:
 ///////////////////////////////////////////////////////////////////////////////
 
 #define GET_JSC_SYMBOL(sym) \
-sym = (sym##Ptr)NSAddressOfSymbol(NSLookupSymbolInImage((const mach_header *)JavaScriptCoreLibrary, "_"#sym, NSLOOKUPSYMBOLINIMAGE_OPTION_BIND));
+sym = (sym##Ptr)dlsym(JavaScriptCoreLibrary, #sym);
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -578,7 +578,7 @@ void OXTPlatformScriptEnvironmentCreate(OXTStringRef language, OXTPlatformScript
 {
 	if (JavaScriptCoreLibrary == NULL)
 	{
-		JavaScriptCoreLibrary = (void *)NSAddImage(kJavaScriptCoreLibraryPath, NSADDIMAGE_OPTION_WITH_SEARCHING | NSADDIMAGE_OPTION_MATCH_FILENAME_BY_INSTALLNAME);
+		JavaScriptCoreLibrary = dlopen(kJavaScriptCoreLibraryPath, RTLD_LAZY);
 		GET_JSC_SYMBOL(JSGlobalContextCreate);
 		GET_JSC_SYMBOL(JSGlobalContextRelease);
 		GET_JSC_SYMBOL(JSContextGetGlobalObject);

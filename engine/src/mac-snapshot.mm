@@ -133,7 +133,6 @@ static OXTRectangle mcrect_from_cocoa(NSRect p_rect)
 	// Setup the region used to display the selected area.
 	m_region = [[NSBox alloc] initWithFrame: NSZeroRect];
 	[m_region setTitlePosition: NSNoTitle];
-	[m_region setBorderType: NSLineBorder];
 	[m_region setBoxType: NSBoxCustom];
 	[m_region setBorderWidth: 1];
 	[m_region setBorderColor: [NSColor whiteColor]];

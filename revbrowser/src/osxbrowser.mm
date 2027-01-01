@@ -18,6 +18,11 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
    (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
    Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
 
+// OXT-Beyond: all that there is of WebView is what Apple wants nobody to use any
+// more. What it has in its place, WKWebView, runs the page in another process and
+// answers a script later, so a browser made with it would be another one.
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 #include "osxbrowser.h"
 
 #import <AppKit/AppKit.h>

@@ -84,7 +84,7 @@ void OXTPlatformCreateColorTransform(const OXTColorSpaceInfo& p_info, OXTPlatfor
 		t_success = nil != (t_data = CFDataCreate(kCFAllocatorDefault, (UInt8*)p_info.embedded.data, p_info.embedded.data_size));
 		
 		if (t_success)
-			t_success = nil != (t_colorspace = CGColorSpaceCreateWithICCProfile(t_data));
+			t_success = nil != (t_colorspace = CGColorSpaceCreateWithICCData(t_data));
 		
 		if (t_data != nil)
 			CFRelease(t_data);

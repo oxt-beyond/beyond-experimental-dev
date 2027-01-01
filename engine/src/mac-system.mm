@@ -66,7 +66,7 @@ void OXTPlatformGetSystemProperty(OXTPlatformSystemProperty p_property, OXTPlatf
 		case kOXTPlatformSystemPropertyHiliteColor:
 		{
             NSColor *t_color;
-            t_color = [[NSColor selectedTextBackgroundColor] colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+            t_color = [[NSColor selectedTextBackgroundColor] colorUsingColorSpace: [NSColorSpace genericRGBColorSpace]];
 			((OXTColor *)r_value) -> red = [t_color redComponent] * 65535;
 			((OXTColor *)r_value) -> green = [t_color greenComponent] * 65535;
 			((OXTColor *)r_value) -> blue = [t_color blueComponent] * 65535;

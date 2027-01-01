@@ -233,7 +233,7 @@ rei_boolean_t coreimage_visualeffect_lookup(const char *p_name, rei_visualeffect
 	
 	NS_DURING
 		
-		t_name = [NSString stringWithCString: p_name];
+		t_name = [NSString stringWithCString: p_name encoding: [NSString defaultCStringEncoding]];
 		if (t_name == NULL)
 			return false;
 
@@ -437,7 +437,7 @@ rei_boolean_t coreimage_visualeffect_step(OXTStackSurface *p_target, float p_tim
 		t_context = [CIContext contextWithCGContext: t_cg_context options: nil];
 		CGContextClearRect(t_cg_context, CGRectMake(sg_current_area . x, sg_current_area . y, sg_current_area . width, sg_current_area . height));
 		[sg_current_filter setValue: [NSNumber numberWithFloat: p_time] forKey: @"inputTime"];
-		[t_context drawImage: [sg_current_filter valueForKey: @"outputImage"] atPoint: CGPointMake(sg_current_area . x, sg_current_height - (sg_current_area . y + sg_current_area . height)) fromRect: CGRectMake(0, 0, sg_current_area . width, sg_current_area . height)];
+		[t_context drawImage: [sg_current_filter valueForKey: @"outputImage"] inRect: CGRectMake(sg_current_area . x, sg_current_height - (sg_current_area . y + sg_current_area . height), sg_current_area . width, sg_current_area . height) fromRect: CGRectMake(0, 0, sg_current_area . width, sg_current_area . height)];
 		CGContextFlush(t_cg_context);
 		NS_HANDLER
 		t_result = false;

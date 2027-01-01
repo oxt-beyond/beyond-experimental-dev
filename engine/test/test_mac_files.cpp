@@ -795,6 +795,25 @@ std::string ResolveAlias(const std::string& p_path)
 	return OXTMacResolveAlias(p_path.c_str(), t_path) ? t_path : "(none)";
 }
 
+// The same for the open panel, where macOS is not to ask the user anything
+// (mac-dialog.mm)
+std::string CarbonResolveAliasSilently(const std::string& p_path)
+{
+	FSRef t_ref;
+	Boolean t_is_folder, t_is_alias;
+	if (FSPathMakeRef((const UInt8 *)p_path.c_str(), &t_ref, NULL) != noErr ||
+		FSIsAliasFile(&t_ref, &t_is_alias, &t_is_folder) != noErr || !t_is_alias ||
+		FSResolveAliasFileWithMountFlags(&t_ref, TRUE, &t_is_folder, &t_is_alias, kResolveAliasFileNoUI) != noErr)
+		return "(none)";
+	return PathOfRef(t_ref);
+}
+
+std::string ResolveAliasSilently(const std::string& p_path)
+{
+	char t_path[PATH_MAX];
+	return OXTMacResolveAlias(p_path.c_str(), t_path, true) ? t_path : "(none)";
+}
+
 TEST_F(MacFiles, AliasesAreLikeCarbons)
 {
 	std::vector<std::string> t_volumes = { m_folder, MakeVolume("HFS+", "hfs"), MakeVolume("MS-DOS FAT16", "FAT") };
@@ -851,7 +870,10 @@ TEST_F(MacFiles, AliasesAreLikeCarbons)
 			rename((f + "/folder2").c_str(), (f + "/folder3").c_str());
 
 			for(size_t i = 0; i < t_aliases.size(); i++)
+			{
 				EXPECT_EQ(CarbonResolveAlias(t_aliases[i]), ResolveAlias(t_aliases[i])) << t_where << t_names[i];
+				EXPECT_EQ(CarbonResolveAliasSilently(t_aliases[i]), ResolveAliasSilently(t_aliases[i])) << t_where << t_names[i];
+			}
 
 			// What is new. (On FAT a file has no number to find it by.)
 			if (t_volume != 2 && (t_new || t_volume == 1))
@@ -876,6 +898,8 @@ TEST_F(MacFiles, WhatIsNoAlias)
 	{
 		EXPECT_EQ("(none)", CarbonResolveAlias(m_folder + t_name)) << t_name;
 		EXPECT_EQ("(none)", ResolveAlias(m_folder + t_name)) << t_name;
+		EXPECT_EQ("(none)", CarbonResolveAliasSilently(m_folder + t_name)) << t_name;
+		EXPECT_EQ("(none)", ResolveAliasSilently(m_folder + t_name)) << t_name;
 	}
 
 	// A file that says it is one, and is none

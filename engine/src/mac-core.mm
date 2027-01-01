@@ -663,7 +663,12 @@ static OXTAutoArray<NSModalSession> s_running_modal_sessions;
 void OXTPlatformBringProgramToFront(void)
 {
 	ProcessSerialNumber t_psn = { 0, kCurrentProcess };
+	// OXT-Beyond: (this stays: macOS 14 and later ignore what AppKit has for it
+	// while another program is in front)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	SetFrontProcess(&t_psn);
+#pragma clang diagnostic pop
 }
 
 void OXTMacPlatformWaitEventObserverCallback(CFRunLoopObserverRef observer, CFRunLoopActivity activity, void *info)
