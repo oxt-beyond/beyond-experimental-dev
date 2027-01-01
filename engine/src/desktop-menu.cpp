@@ -424,7 +424,7 @@ void OXTButton::macopenmenu(void)
 				OXTAutoStringRef t_label;
 				OXTPlatformGetMenuItemProperty(m_system_menu, s_popup_menuitem, kOXTPlatformMenuItemPropertyTitle, kOXTPlatformPropertyTypeOXTString, &(&t_label));
                 
-                OXTValueAssign(label, *t_label);
+                label . Reset(*t_label);
 				flags |= F_LABEL;
 				
                 // SN-2014-08-25: [[ Bug 13240 ]] We need to keep the actual popup_menustring,
