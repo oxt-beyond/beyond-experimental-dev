@@ -19,14 +19,15 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- Where there is no memory for a field's text in one of its forms the script is
 -- told (error 1), and has nothing. Where there is none to set it from one, or to
 -- sort its lines, the script is told too, and the field is as it was. They gave
--- what fitted, or ended the engine. (docs/development/memory-and-failures.md)
+-- what fitted, or ended the engine. This goes for a text with long lines and for
+-- one with many, wherever the memory ends. (docs/development/memory-and-failures.md)
 on TestAFieldsTextWithoutMemory
    TestSkipIfNot "platform", "Linux"
    TestSkipIfNot "shell"
    if the environment is "server" then
       throw "SKIP test runs a stack with -ui, which the server engine does not"
    end if
-   local tEngine, tStack, tLog, tText, tForm, tLine, tExpected
+   local tEngine, tStack, tLog, tText, tFrom, tForm, tLine, tExpected
    set the itemDelimiter to ":"
    -- The address is <host>:<engine path>
    put item 2 to -1 of the address into tEngine
@@ -43,12 +44,18 @@ on TestAFieldsTextWithoutMemory
       exit TestAFieldsTextWithoutMemory
    end if
    delete file tLog
-   repeat for each item tForm in "text/plainText/formattedText/unicodeText/htmlText/rtfText/styledText/markdownText"
-      filter lines of tText with (tForm & ":*") into tLine
-      put tForm & ": 1 true 1 true true true" into tExpected
-      -- (that one can't be set)
-      if tForm is "plainText" then put "plainText: 1 true" into tExpected
-      TestAssertIs "the" && tForm, tLine, tExpected
+   repeat for each word tFrom in "Long Many"
+      repeat for each item tForm in "text/plainText/formattedText/unicodeText/htmlText/rtfText/styledText/markdownText"
+         put tFrom && tForm & ":" into tExpected
+         filter lines of tText with (tExpected & "*") into tLine
+         -- (there can be enough for some of them at once)
+         if tFrom is "Many" and word 3 of tLine is "true" then put space after tExpected
+         else put " 1" after tExpected
+         put " true" after tExpected
+         -- (that one can't be set)
+         if tForm is not "plainText" then put " 1 true true" after tExpected
+         TestAssertIs "the" && tForm && "of the text that is" && toLower(tFrom), tLine, tExpected
+      end repeat
    end repeat
    filter lines of tText with "sort:*" into tLine
    TestAssertIs "sort the lines", tLine, "sort: 1 true true true"

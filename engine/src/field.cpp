@@ -1505,13 +1505,19 @@ void OXTField::undotext(Ustruct *us)
 	t_text.index = si;
 	findex_t t_length = 0;
 	OXTParagraph *t_taken = NULL;
+	// (Without the memory for what comes in, nothing goes out)
 	switch (us->type)
 	{
 	case UT_TYPE_TEXT:
 		// MW-UNDO-FIX: Use the start and end indices that were used when the
 		//   record was created.
 		seltext(si, ei, False);
-		t_taken = cloneselection();
+		if (!OXTOrTellScript(cloneselection(t_taken)) ||
+			(t_text.data != NULL && !hasroomforcopyof(t_text.data)))
+		{
+			OXTFieldFreeParagraphs(t_taken);
+			break;
+		}
 		settextindex(0, si, ei, kOXTEmptyString, True);
 
 		// (There is some when it was typed over a selection)
@@ -1533,7 +1539,12 @@ void OXTField::undotext(Ustruct *us)
 		// old_index is valid after [index..index + newchars) has been deleted
 		findex_t t_old_index = OXTMin((findex_t)t_text.old_index, t_size - (ei - si));
 		seltext(si, ei, False);
-		t_taken = cloneselection();
+		if (!OXTOrTellScript(cloneselection(t_taken)) ||
+			(t_text.data != NULL && !hasroomforcopyof(t_text.data)))
+		{
+			OXTFieldFreeParagraphs(t_taken);
+			break;
+		}
 		settextindex(0, si, ei, kOXTEmptyString, True);
 
 		if (t_text.data != NULL)
@@ -1552,6 +1563,8 @@ void OXTField::undotext(Ustruct *us)
 	}
 
 	case UT_DELETE_TEXT:
+		if (t_text.data != NULL && !hasroomforcopyof(t_text.data))
+			break;
 		us->type = UT_REPLACE_TEXT;
 		setcaret(si);
 		if (t_text.data != NULL)

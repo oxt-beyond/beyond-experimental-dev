@@ -118,8 +118,7 @@ static char *CStringAppend(char *p_string, uint1 p_char)
 	t_new_length = p_string == NULL ? 1 : OXTCStringLength(p_string) + 1;
 	
 	char *t_new_string;
-	t_new_string = (char *)realloc(p_string, t_new_length + 1);
-	if (t_new_string == NULL)
+	if (!OXTMemoryReallocate(p_string, t_new_length + 1, t_new_string))
 	{
 		// (Nobody else has the one before any more)
 		free(p_string);

@@ -316,6 +316,7 @@ OXTRectangle OXTField::firstRectForCharacterRange(int32_t& si, int32_t& ei)
 
 OXTLine *OXTParagraph::indextoline(findex_t tindex)
 {
+	ensurelines();
 	OXTLine *lptr = lines;
 	findex_t i, l;
 	do
@@ -419,6 +420,7 @@ void OXTParagraph::indextoloc(findex_t tindex, uint2 fixedheight, coord_t &x, co
 	// MW-2012-01-08: [[ ParaStyles ]] Text starts after spacing above.
 	y = computetopmargin();
 	
+	ensurelines();
 	OXTLine *lptr = lines;
 	while (True)
 	{
@@ -473,6 +475,7 @@ coord_t OXTParagraph::indextobaseline(findex_t tindex, uint2 fixedheight, uint2 
 
 uint2 OXTParagraph::getyextent(findex_t tindex, uint2 fixedheight)
 {
+	ensurelines();
 	uint2 y;
 	OXTLine *lptr = lines;
 	findex_t i, l;
@@ -606,6 +609,7 @@ void OXTParagraph::getclickindex(int2 x, int2 y,
                                    uint2 fixedheight, findex_t &si, findex_t &ei,
                                    Boolean wholeword, Boolean chunk)
 {
+	ensurelines();
 	uint2 theight;
 	if (fixedheight == 0)
         theight = OXTRealToInteger<uint2>(ceilf(lines->GetHeight()));

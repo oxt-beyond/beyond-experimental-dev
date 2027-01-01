@@ -1330,8 +1330,15 @@ void OXTField::SetFlaggedRanges(OXTExecContext& ctxt, uint32_t p_part, const OXT
     // First ensure the flagged property is false along the whole range.   
     SetFlaggedOfCharChunk(ctxt, p_part, si, ei, false);
     // All remaining ranges will have flagged set to true.    
-    for (uindex_t i = 0; i < p_ranges . count; i++)
+    for (uindex_t i = 0; i < p_ranges . count && !ctxt . HasError(); i++)
     {
+        // (Each range can need two runs of text of its own)
+        if (!OXTMemoryHasRoom())
+        {
+            ctxt . Throw();
+            return;
+        }
+
         // MW-2012-02-24: [[ FieldChars ]] Convert char indices to field indices.
         findex_t t_range_start, t_range_end;
         t_range_start = si;

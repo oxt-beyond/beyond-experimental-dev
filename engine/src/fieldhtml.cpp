@@ -1768,10 +1768,10 @@ static void import_html_change_style(import_html_t& ctxt, const import_html_tag_
 					case kImportHtmlAttrFace:
 						if (p_tag . attrs[i] . value != nil)
 						{
-							t_style . has_text_font = true;
 							if (t_style . text_font != nil)
 								OXTValueRelease(t_style . text_font);
-							OXTMust(OXTNameCreate(p_tag . attrs[i] . value, t_style . text_font));
+							t_style . text_font = nil;
+							t_style . has_text_font = OXTOrTellScript(OXTNameCreate(p_tag . attrs[i] . value, t_style . text_font));
 						}
 						break;
 					case kImportHtmlAttrSize:
@@ -2456,6 +2456,13 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 	t_saw_start_tag = true;
 	while(!ctxt . has_failed)
 	{
+		// (Each round adds a paragraph or a run of text at most)
+		if (!OXTMemoryHasRoom())
+		{
+			ctxt . has_failed = true;
+			break;
+		}
+
 		const char *t_start_ptr;
 		t_start_ptr = t_ptr;
 		while(t_ptr < t_limit)

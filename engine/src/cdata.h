@@ -48,6 +48,11 @@ public:
 	{
 		id = newid | (id & COMPACT_PARAGRAPHS);
 	}
+	// Whether the text of a field is still as it was in the file
+	bool iscompact(void) const
+	{
+		return (id & COMPACT_PARAGRAPHS) != 0;
+	}
 	OXTParagraph *getparagraphs();
 	void setparagraphs(OXTParagraph *&newpar);
 	Boolean getset();

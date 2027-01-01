@@ -369,6 +369,21 @@ public:
 	{
 		return lines;
 	}
+
+	// OXT-Beyond: where there is no memory for the lines of all the text of a field, some
+	//   of its paragraphs have none. This one gets its lines here if it is one of them: for what
+	//   looks for a place in them.
+	void ensurelines(void)
+	{
+		if (lines == NULL)
+			layout(false);
+	}
+
+	// Leaves it without lines, until it is asked for them or the field is laid out again
+	void leavewithoutlines(void)
+	{
+		deletelines();
+	}
     
     // Return the list of segments in the paragraph, if any.
 	OXTSegment *getsegments(void) const

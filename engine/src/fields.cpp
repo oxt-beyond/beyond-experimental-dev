@@ -35,6 +35,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "field.h"
 #include "OXTBlock.h"
 #include "paragraf.h"
+#include "line.h"
+#include "segment.h"
 #include "scrolbar.h"
 #include "control-host.h"
 #include "oxterror.h"
@@ -380,14 +382,189 @@ findex_t OXTField::getpgsize(OXTParagraph *pgptr)
 	return length;
 }
 
-// SN-2014-06-23: [[ Bug 12303 ]] Refactoring of the bugfix: new param added
-void OXTField::setparagraphs(OXTParagraph *newpgptr, uint4 parid, bool p_preserve_zero_length_styles)
+////////////////////////////////////////////////////////////////////////////////
+
+// A text is many small things in a field: its paragraphs, what they say of how it looks, and the
+// lines that it is shown in. All of them together can be more than the reserve has (foundation.h),
+// and a field can't do with half of them. So a text is measured before the field takes it.
+struct OXTFieldTextSize
 {
-    setparagraphs(newpgptr, parid, INTEGER_MIN, INTEGER_MIN, p_preserve_zero_length_styles);
+	size_t paragraphs = 0;
+	size_t runs = 0;
+	size_t tabs = 0;
+	size_t chars = 0;
+	size_t native_chars = 0;
+	size_t longest = 0;
+	size_t bytes = 0;
+	bool has_isolates = false;
+
+	// A text in which each line is a paragraph
+	void AddText(OXTStringRef p_text)
+	{
+		uindex_t t_length = OXTStringGetLength(p_text);
+		chars += t_length;
+		paragraphs += 1;
+		if (OXTStringIsNative(p_text))
+		{
+			bytes += t_length;
+			native_chars += t_length;
+			AddBreaks(OXTStringGetNativeCharPtr(p_text), t_length);
+		}
+		else
+		{
+			bytes += t_length * sizeof(unichar_t);
+			AddBreaks(OXTStringGetCharPtr(p_text), t_length);
+		}
+	}
+
+	void AddParagraphs(OXTParagraph *p_paragraphs)
+	{
+		OXTParagraph *t_paragraph = p_paragraphs;
+		do
+		{
+			AddText(t_paragraph->GetInternalStringRef());
+			OXTBlock *t_run = t_paragraph->getblocks();
+			if (t_run != nil)
+				do
+				{
+					runs += 1;
+					t_run = t_run->next();
+				}
+				while (t_run != t_paragraph->getblocks());
+			t_paragraph = t_paragraph->next();
+		}
+		while (t_paragraph != p_paragraphs);
+	}
+
+	// What the paragraphs take. (A text that has been added to can have room for as much again)
+	size_t SizeOfParagraphs(void) const
+	{
+		return paragraphs * (sizeof(OXTParagraph) + sizeof(OXTParagraphAttrs) + 2 * kOverhead + kSizeOfEmptyText) +
+			OXTMax(runs, paragraphs) * kSizeOfRun + 2 * bytes;
+	}
+
+	// What the lines take in which the field shows the text
+	size_t SizeOfLines(OXTField *p_field) const
+	{
+		size_t t_lines = paragraphs;
+		if ((p_field->getflags() & F_DONT_WRAP) == 0)
+		{
+			// (Most chars are half as wide as their line is high, or less)
+			size_t t_chars_of_a_line = 2 * p_field->getlayoutwidth() / OXTMax((int32_t)p_field->gettextheight(), 1);
+			t_lines += chars / OXTMax(t_chars_of_a_line, (size_t)1);
+		}
+		// (What is after a tab is a part of the line for itself. And the run of text ends where a part does)
+		return t_lines * (sizeof(OXTLine) + kOverhead) + (t_lines + tabs) * (sizeof(OXTSegment) + kOverhead + kSizeOfRun) +
+			native_chars * sizeof(unichar_t) + SizeOfLongest();
+	}
+
+	// The way that each char of a paragraph goes is worked out for all of it at once
+	// (OXTBidiResolveTextDirection): with three bytes for each, and three numbers if it has isolates
+	size_t SizeOfLongest(void) const
+	{
+		return longest * (3 + (has_isolates ? 3 * sizeof(uindex_t) : 0));
+	}
+
+	// The text of a paragraph is one block, and so is each of those
+	size_t LargestBlockOfLines(void) const
+	{
+		return longest * (has_isolates ? sizeof(uindex_t) : sizeof(unichar_t));
+	}
+
+private:
+	// What a block of memory takes beside what was asked for
+	static const size_t kOverhead = 16;
+	static const size_t kSizeOfEmptyText = 64;
+	static const size_t kSizeOfRun = sizeof(OXTBlock) + sizeof(Blockatts) + 2 * kOverhead;
+
+	template<typename T>
+	void AddBreaks(const T *p_chars, uindex_t p_count)
+	{
+		uindex_t t_breaks = 0;
+		uindex_t t_tabs = 0;
+		uindex_t t_start = 0;
+		uindex_t t_longest = 0;
+		bool t_has_isolates = false;
+		for (uindex_t i = 0; i < p_count; i++)
+		{
+			unichar_t t_char = p_chars[i];
+			t_tabs += t_char == '\t';
+			t_has_isolates |= t_char >= 0x2066 && t_char <= 0x2068;
+			if (t_char == '\n' || t_char == 0x2029)
+			{
+				t_breaks += 1;
+				t_longest = OXTMax(t_longest, i - t_start);
+				t_start = i + 1;
+			}
+		}
+		paragraphs += t_breaks;
+		tabs += t_tabs;
+		has_isolates |= t_has_isolates;
+		longest = OXTMax(longest, (size_t)OXTMax(t_longest, p_count - t_start));
+	}
+};
+
+bool OXTField::isshown(uint4 parid)
+{
+	return opened && getcarddata(fdata, parid, False) == fdata;
+}
+
+bool OXTField::hasroomforcopyof(OXTParagraph *p_paragraphs)
+{
+	OXTFieldTextSize t_text;
+	t_text . AddParagraphs(p_paragraphs);
+	return OXTOrTellScript(OXTMemoryHasRoomFor(t_text . SizeOfParagraphs() + t_text . SizeOfLines(this), t_text . LargestBlockOfLines()));
+}
+
+// The same for a copy of one of its texts, with the lines that it is shown in if p_is_shown
+static size_t getsizeoftext(OXTField *p_field, OXTCdata *p_data, bool p_is_shown, size_t& x_largest)
+{
+	if (p_data->getdata() <= 1)
+		return 64;
+	if (p_data->iscompact())
+	{
+		size_t t_length = strlen(reinterpret_cast<const char *>(p_data->getdata()));
+		x_largest = OXTMax(x_largest, t_length + 1);
+		return 64 + t_length;
+	}
+	OXTFieldTextSize t_text;
+	t_text . AddParagraphs(reinterpret_cast<OXTParagraph *>(p_data->getdata()));
+	x_largest = OXTMax(x_largest, t_text . LargestBlockOfLines());
+	return 64 + t_text . SizeOfParagraphs() + (p_is_shown ? t_text . SizeOfLines(p_field) : 0);
+}
+
+size_t OXTField::getsizeofcopy(size_t& x_largest)
+{
+	size_t t_size = OXTControl::getsizeofcopy(x_largest);
+	if (fdata != NULL)
+	{
+		OXTCdata *t_data = fdata;
+		do
+		{
+			t_size += getsizeoftext(this, t_data, t_data == fdata, x_largest);
+			t_data = t_data->next();
+		}
+		while (t_data != fdata);
+	}
+	return t_size;
+}
+
+size_t OXTField::getsizeofcarddata(uint4 p_card_id, size_t& x_largest)
+{
+	OXTCdata *t_data = getflag(F_SHARED_TEXT) ? NULL : getcarddata(p_card_id);
+	return t_data != NULL ? getsizeoftext(this, t_data, true, x_largest) : OXTControl::getsizeofcarddata(p_card_id, x_largest);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// SN-2014-06-23: [[ Bug 12303 ]] Refactoring of the bugfix: new param added
+bool OXTField::setparagraphs(OXTParagraph *newpgptr, uint4 parid, bool p_preserve_zero_length_styles)
+{
+    return setparagraphs(newpgptr, parid, INTEGER_MIN, INTEGER_MIN, p_preserve_zero_length_styles);
 }
 
 // SN-2014-06-23: [[ Bug 12303 ]] Refactoring of the bugfix: new param added
-void OXTField::setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_start, findex_t p_end, bool p_preserve_zero_length_styles)
+bool OXTField::setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_start, findex_t p_end, bool p_preserve_zero_length_styles)
 {
 	OXTScrollMessagesWait t_wait;
 
@@ -396,6 +573,17 @@ void OXTField::setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_sta
 	else if (parid == 0)
         parid = getcard()->getid();
     
+	if (isshown(parid))
+	{
+		OXTFieldTextSize t_text;
+		t_text . AddParagraphs(newpgptr);
+		if (!OXTMemoryHasRoomFor(t_text . SizeOfLines(this), t_text . LargestBlockOfLines()))
+		{
+			OXTFieldFreeParagraphs(newpgptr);
+			return false;
+		}
+	}
+
 	// Must simply delete the whole lot of paragraphs (old execution)
 	bool t_whole;
 	t_whole = p_start == p_end && p_end == INTEGER_MIN;
@@ -416,7 +604,7 @@ void OXTField::setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_sta
 		{
 			while (newpgptr != NULL)
 				delete newpgptr->remove(newpgptr);
-			return;
+			return true;
 		}
 	}
 	
@@ -544,6 +732,7 @@ void OXTField::setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_sta
     {
         paragraphs = t_old_pgptr;
     }
+	return true;
 }
 
 // OXT-Beyond: puts the field at the start of its text after it was closed and
@@ -603,6 +792,12 @@ Exec_stat OXTField::settext(uint4 parid, OXTStringRef p_text, Boolean formatted)
 
 		while (True)
 		{
+            if (!OXTMemoryHasRoom())
+            {
+                OXTFieldFreeParagraphs(pgptr);
+                return ES_ERROR;
+            }
+
             uindex_t t_pos;
             t_pos = t_start;
 
@@ -666,7 +861,8 @@ Exec_stat OXTField::settext(uint4 parid, OXTStringRef p_text, Boolean formatted)
 		pgptr = new (nothrow) OXTParagraph;
 		pgptr->setparent(this);
 	}
-	setparagraphs(pgptr, parid);
+	if (!setparagraphs(pgptr, parid))
+		return ES_ERROR;
     signallisteners(P_TEXT);
 	return ES_NORMAL;
 }
@@ -689,14 +885,29 @@ Exec_stat OXTField::settextindex(uint4 parid, findex_t si, findex_t ei, OXTStrin
 {
 	OXTScrollMessagesWait t_wait;
 
-	state &= ~CS_CHANGED;
-	if (!undoing)
-		OXTUndoForget();
-    
 	if (flags & F_SHARED_TEXT)
 		parid = 0;
 	else if (parid == 0)
         parid = getcard()->getid();
+    
+	if (!OXTStringIsEmpty(p_text))
+	{
+		OXTFieldTextSize t_text;
+		t_text . AddText(p_text);
+		size_t t_size = t_text . SizeOfParagraphs();
+		size_t t_largest = 0;
+		if (isshown(parid))
+		{
+			t_size += t_text . SizeOfLines(this);
+			t_largest = t_text . LargestBlockOfLines();
+		}
+		if (!OXTMemoryHasRoomFor(t_size, t_largest))
+			return ES_ERROR;
+	}
+
+	state &= ~CS_CHANGED;
+	if (!undoing)
+		OXTUndoForget();
     
 	OXTCdata *fptr = getcarddata(fdata, parid, True);
 	if (opened && fptr == fdata && focusedparagraph != NULL)
@@ -1792,7 +2003,7 @@ bool OXTField::cloneselection(OXTParagraph *&r_paragraphs)
 		{
 			if (pgptr->gethilite())
 			{
-				OXTParagraph *tpgptr = OXTParagraph::Copy(*pgptr);
+				OXTParagraph *tpgptr = OXTMemoryHasRoom() ? OXTParagraph::Copy(*pgptr) : NULL;
 				if (tpgptr == NULL)
 				{
 					OXTFieldFreeParagraphs(cutptr);
@@ -1814,7 +2025,7 @@ bool OXTField::cloneselection(OXTParagraph *&r_paragraphs)
 			return true;
 		for (;;)
 		{
-			OXTParagraph *t_copy = pgptr->copyselection();
+			OXTParagraph *t_copy = OXTMemoryHasRoom() ? pgptr->copyselection() : NULL;
 			if (t_copy == NULL)
 			{
 				OXTFieldFreeParagraphs(cutptr);
@@ -1947,8 +2158,9 @@ void OXTField::pastetext(OXTParagraph *newtext, Boolean dodel)
 	OXTScrollMessagesWait t_wait;
 
 	// A handler of undoChanged may delete the field, or close it
+	// (Without the memory for the text nothing is deleted for it)
 	OXTObjectKeeper t_keeper(this);
-	if ((flags & F_LOCK_TEXT) == 0 && !getstack()->islocked() && newtext != NULL && opened)
+	if ((flags & F_LOCK_TEXT) == 0 && !getstack()->islocked() && newtext != NULL && opened && hasroomforcopyof(newtext))
 	{
 		OXTUndoForget();
 		deleteselection(False);
@@ -1996,8 +2208,9 @@ void OXTField::movetext(OXTParagraph *newtext, findex_t p_to_index)
 	OXTScrollMessagesWait t_wait;
 
 	// A handler of undoChanged may delete the field, or close it
+	// (Without the memory for the text it stays where it is)
 	OXTObjectKeeper t_keeper(this);
-	if ((flags & F_LOCK_TEXT) == 0 && !getstack()->islocked() && opened)
+	if ((flags & F_LOCK_TEXT) == 0 && !getstack()->islocked() && opened && hasroomforcopyof(newtext))
 	{
 		findex_t si, ei;
 		selectedmark(False, si, ei, False);
@@ -2061,8 +2274,9 @@ OXTParagraph *OXTField::clonetext(findex_t si, findex_t ei)
 	{
 		l = t_paragraph -> gettextlengthcr();
 		
-		OXTParagraph *t_new_paragraph;
-		t_new_paragraph = t_paragraph -> copystring(si, OXTU_min(l - 1, ei));
+		OXTParagraph *t_new_paragraph = NULL;
+		if (OXTMemoryHasRoom())
+			t_new_paragraph = t_paragraph -> copystring(si, OXTU_min(l - 1, ei));
 		if (t_new_paragraph == NULL)
 		{
 			OXTFieldFreeParagraphs(t_new_paragraphs);
@@ -2120,7 +2334,7 @@ findex_t OXTField::insertparagraph(OXTParagraph *newtext)
 		pgptr = pgptr->next();
 		tfptr = tfptr->next();
 	}
-	while (pgptr != newtext);
+	while (pgptr != newtext && OXTOrTellScript(OXTMemoryHasRoom()));
 	focusedparagraph->join();
 	updateparagraph(True, False, False);
 	uint2 newheight;
