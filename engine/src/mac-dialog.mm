@@ -725,6 +725,26 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: What the colour panel shows, which is the picker and the two buttons. Up to
+//   macOS 26 the panel has the keys itself as it opens, and Return is the default button,
+//   "OK". Since macOS 27 it gives them to the first of its views that takes them, which was
+//   one of the picker's, where Return did nothing. So this one takes them there.
+@interface OXTColorPanelView: NSView
+@end
+
+@implementation OXTColorPanelView
+
+- (BOOL)acceptsFirstResponder
+{
+    if (@available(macOS 27.0, *))
+        return YES;
+    return NO;
+}
+
+@end
+
+////////////////////////////////////////////////////////////////////////////////
+
 @implementation OXTColorPanelDelegate
 
 -(id) initWithColorPanel: (NSColorPanel*) p_panel
@@ -760,13 +780,15 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
     
     // Add all the views (colour picker panel + buttons)
     NSRect frameRect = { { 0.0, 0.0 }, { 0.0, 0.0 } };
-    mUpdatedView = [[NSView alloc] initWithFrame:frameRect];
+    mUpdatedView = [[OXTColorPanelView alloc] initWithFrame:frameRect];
     [mUpdatedView addSubview:mColorPickerView];
     [mUpdatedView addSubview: mOkButton];
     [mUpdatedView addSubview: mCancelButton];
     
     [mColorPanel setContentView: mUpdatedView];
     [mColorPanel setDefaultButtonCell:[mOkButton cell]];
+    if ([mUpdatedView acceptsFirstResponder])
+        [mColorPanel setInitialFirstResponder: mUpdatedView];
     
     [self relayout];
     
@@ -791,6 +813,7 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
 {
     [mColorPanel close];
     [mColorPanel setDelegate: nil];
+    [mColorPanel setInitialFirstResponder: nil];
     
     // Reset the color's picker view
     [mColorPickerView removeFromSuperview];
@@ -885,6 +908,12 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
 // PM-2015-07-10: [[ Bug 15096 ]] Escape key should dismiss the 'answer color' dialog
 - (void) windowDidBecomeKey:(NSNotification *)notification
 {
+	// OXT-Beyond: It does so again when somebody comes back to it from another program. One
+	//   monitor is enough for that. (Each of them had its own, and only the last one was
+	//   removed: then no window got an Escape key any more, until the program was started anew)
+	if (eventMonitor != nil)
+		return;
+	
 	NSEvent* (^handler)(NSEvent*) = ^(NSEvent *theEvent) {
 		
 		NSEvent *result = theEvent;
@@ -912,7 +941,9 @@ static OXTColorPanelDelegate* s_color_dialog_delegate;
         mResult = kOXTPlatformDialogResultCancel;
 		
 	// Detach the event monitor when window closes.
-	[NSEvent removeMonitor:eventMonitor];
+	if (eventMonitor != nil)
+		[NSEvent removeMonitor:eventMonitor];
+	eventMonitor = nil;
 }
 
 //////////

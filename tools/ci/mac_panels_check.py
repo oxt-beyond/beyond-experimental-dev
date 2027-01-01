@@ -48,17 +48,19 @@ CHECKS = []
 check = checks_of(CHECKS)
 
 # What is done in a panel: a number is a key, a text is typed, and these. MORE has the
-# next file as well, and NEXT waits for one more panel of the same script
-MORE, NEXT = ('one more file',), ('the next panel',)
+# next file as well, AWAY goes to another program and comes back, and NEXT waits for one
+# more panel of the same script
+MORE, AWAY, NEXT = ('one more file',), ('away and back',), ('the next panel',)
 
 # What the panel is, once it is there: a dialog of the engine's own, or the sheet of a
-# window. (What is in it belongs to another program, so its controls can't be asked for)
+# window. (What is in it belongs to another program, so its controls can't be asked for.
+# The panel for colours hides as long as another program is in front)
 OPENED = '''
 on run argv
   tell application "System Events"
     set theProgram to first application process whose unix id is (item 1 of argv as integer)
-    set thePanel to %s
     set frontmost of theProgram to true
+    set thePanel to %s
     return name of thePanel
   end tell
 end run
@@ -71,6 +73,18 @@ PANELS = {
 # (the arrow down. Command-A has all files only in a program whose menus have it, and a
 # standalone has no menus)
 ONE_MORE = 'tell application "System Events" to key code 125 using shift down'
+AWAY_AND_BACK = '''
+on run argv
+  tell application "System Events"
+    set theProgram to first application process whose unix id is (item 1 of argv as integer)
+    set frontmost of (first application process whose name is "Finder") to true
+    delay 2
+    if frontmost of theProgram then error "it is still in front"
+    set frontmost of theProgram to true
+    delay 2
+  end tell
+end run
+'''
 
 
 class Panels(Mac):
@@ -87,7 +101,9 @@ class Panels(Mac):
         there, said = self.script(OPENED % PANELS[kind], process)
         return said.rstrip('\n') if there else None
 
-    def press(self, action):
+    def press(self, process, action):
+        if action == AWAY:
+            return self.script(AWAY_AND_BACK, process)[0]
         return self.script(ONE_MORE)[0] if action == MORE else self.use(None, action)
 
 
@@ -178,7 +194,7 @@ class PanelTest(Test):
             time.sleep(0.3)
 
     def press(self, action):
-        if not self.desk.press(action):
+        if not self.desk.press(self.engine.proc.pid, action):
             raise Wrong('%s could not be pressed' % (action,))
 
 
@@ -382,6 +398,22 @@ def two_sheets(test):
 def colour(test):
     same(test.panel('answer color with "10,120,230"', RETURN, kind='colours'), '10,120,230|')
     same(test.panel('answer color with "10,120,230"', ESCAPE, kind='colours'), '|Cancel')
+
+
+@check('a colour: somebody goes to another program and comes back, and afterwards Escape is the window\'s again')
+def colour_and_escape(test):
+    same(test.panel('answer color with "10,120,230"', AWAY, ESCAPE, kind='colours'), '|Cancel')
+    test.do('set the script of this card of stack "Exchange" to "on escapeKey" & return & '
+            '"set the uEscape of this stack to true" & return & "end escapeKey"\n'
+            'set the uEscape of stack "Exchange" to false\nfocus on nothing')
+    test.press(ESCAPE)
+    got = test.do('repeat 100 times\n'
+                  'if the uEscape of stack "Exchange" then exit repeat\n'
+                  'wait 20 milliseconds with messages\n'
+                  'end repeat\n'
+                  'say the uEscape of stack "Exchange"\n'
+                  'set the script of this card of stack "Exchange" to empty')
+    same(got, b'true', 'whether the window got the key')
 
 
 def main(argv=None):
