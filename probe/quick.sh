@@ -1,12 +1,26 @@
 #!/bin/bash
-# What has to be known soon: how a program comes to the front with the older call and with today's; whether an alias without its file loses
-# memory; and that the check of the panels sees the released engine's faults
-cd "$(dirname "$0")/.."; sw_vers -productVersion; W=/tmp/w; mkdir -p $W/shots
-C="clang++ -g -std=c++17 -mmacosx-version-min=11.0 -fno-objc-arc -w -D_MACOSX"; lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-echo "=== to the front"; A=$W/Front.app/Contents; mkdir -p $A/MacOS; $C probe/front.mm -framework Cocoa -framework Carbon -o $A/MacOS/Front || exit 1
-printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>Front</string><key>CFBundleIdentifier</key><string>org.openxtalk.front</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleName</key><string>Front</string></dict></plist>' > $A/Info.plist
-echo x > $W/text.txt; open -a TextEdit $W/text.txt; sleep 4
-for how in exec open open-g; do for late in 0 1; do for way in 1 3 1 3; do osascript -e 'tell application "TextEdit" to activate'; sleep 1; rm -f $W/front.txt
-case $how in exec) $A/MacOS/Front $way $late $W/front.txt > /dev/null 2>&1 & ;; open) open -n $W/Front.app --args $way $late $W/front.txt ;; open-g) open -g -n $W/Front.app --args $way $late $W/front.txt ;; esac
-for i in $(seq 1 40); do [ -s $W/front.txt ] && break; sleep 0.25; done; sleep 0.3; echo "$how, $([ $late = 1 ] && echo "with windows, behind TextEdit" || echo "at its start"), $(echo "nothing,SetFrontProcess,activateIgnoringOtherApps,activateWithOptions" | cut -d, -f$((way + 1))): $(cat $W/front.txt)"; done; done; done; killall TextEdit
+# What players do with a film on a Mac: the newest release and the engine with the changes
+cd "$(dirname "$0")/.."; sw_vers -productVersion; W=/tmp/w; mkdir -p $W/films $W/release; df -h / | tail -1
+clang++ -std=c++17 -fobjc-arc -Wall -Wno-deprecated-declarations tools/ci/mac-film.mm -o $W/film -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework Foundation || exit 1
+time $W/film $W/films/film.mov 3 sound pictures; $W/film $W/films/sound.mov 3 sound; $W/film $W/films/silent.mov 3 pictures; ls -la $W/films
+echo "no film" > $W/films/text.mov
+python3 - <<'PY'
+import math, struct, wave
+w = wave.open('/tmp/w/films/noise.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+w.writeframes(b''.join(struct.pack('<hh', *(2 * [int(3000 * math.sin(i * 2 * math.pi * 440 / 44100))])) for i in range(3 * 44100))); w.close()
+PY
+for f in film sound silent; do mdls -name kMDItemDurationSeconds -name kMDItemCodecs $W/films/$f.mov | tr '\n' ' '; afinfo $W/films/$f.mov 2>/dev/null | grep -i "data format\|duration"; done; system_profiler SPAudioDataType | head -30
+for t in $(gh release list --repo SethMorrowSoftware/beyond-experimental --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]'); do gh release download "$t" --repo SethMorrowSoftware/beyond-experimental --pattern '*-mac-universal-binaries.tar.xz' --dir $W/release && { echo "release $t"; break; }; done
+tar -xJf $W/release/*-mac-universal-binaries.tar.xz -C $W/release; R=$W/release/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+N=_build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community; ls -la $R $N
+lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+for e in "$R" "$N"; do [ -x "$e" ] || continue; echo "=== $e"; lim 400 python3 probe/players.py "$e" $W/films; done
+ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5; for f in $(ls -t ~/Library/Logs/DiagnosticReports/Standalone* 2>/dev/null | head -3); do python3 - "$f" <<'PY'
+import json, sys
+head, _, body = open(sys.argv[1]).read().partition('\n'); d = json.loads(body); print('---', sys.argv[1], d.get('exception'), d.get('termination', {}).get('indicator'), d.get('asi'))
+im = d['usedImages']
+for n, th in enumerate(d['threads']):
+    if th.get('triggered') or n == 0: print('thread', n, th.get('name') or th.get('queue') or ''); [print('   ', im[x['imageIndex']].get('name'), x.get('symbol', hex(x['imageOffset'])), x.get('sourceLine', '')) for x in th['frames'][:22]]
+PY
+done
 echo "=== end"
