@@ -1224,8 +1224,41 @@ uint32_t OXTObject::getminimumstackfileversion(void)
 	return kOXTStackFileFormatMinimumExportVersion;
 }
 
+// OXT-Beyond: The blocks that are written are not always the ones that are
+//   here. While the field is shown each of its lines is broken between two
+//   blocks, and save() first joins the ones that look the same. So a line of
+//   32,775 characters was in blocks that the two bytes of the 7.0 format can
+//   say, was saved in that format as one block that they can't, and was cut to
+//   its first 7 characters. The blocks are looked at here as save() joins them.
 uint32_t OXTParagraph::getminimumstackfileversion(void)
 {
+	if (blocks == nil)
+		return kOXTStackFileFormatMinimumExportVersion;
+
+	OXTBlock *t_block;
+	t_block = blocks;
+	do
+	{
+		findex_t t_size;
+		t_size = t_block -> GetLength();
+
+		OXTBlock *t_next;
+		t_next = t_block -> next();
+		while (t_next != blocks && t_block -> sameatts(t_next, false))
+		{
+			t_size += t_next -> GetLength();
+			t_next = t_next -> next();
+		}
+
+		// The text is always unicode when saved as version 7.0 or later, and
+		// where a block starts is asked of each of them (see below).
+		if (uint32_t(t_size) * sizeof(unichar_t) > UINT16_MAX)
+			return kOXTStackFileFormatVersion_8_1;
+
+		t_block = t_next;
+	}
+	while (t_block != blocks);
+
 	return kOXTStackFileFormatMinimumExportVersion;
 }
 
