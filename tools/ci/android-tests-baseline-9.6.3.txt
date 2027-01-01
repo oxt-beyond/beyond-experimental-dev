@@ -533,6 +533,8 @@ lcs: core/field/scrollbar-drag: TestScrollbarDragGoesToAnotherCard  # 9.6.3 stop
 lcs: core/field/scrollbar-drag: TestScrollbarDragIsSentAsBefore  # 9.6.3 sends the first scrollbarDrag of a change of the text before the last scroll is known; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragOfUndoDeletesTheField  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragTakesTheScrollbarsAway  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/selection-scrolled: TestColorBehindAShortLine  # 9.6.3 ends the color of a selection in the midst of a field that is scrolled to the right; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/selection-scrolled: TestColorOfAHilitedLine  # 9.6.3 ends the color of a hilited line in the midst of a field that is scrolled to the right; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/styledText-blocks: TestStyledTextListsInLists  # 9.6.3 ends when there is no room on the stack for arrays that are in each other; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/styledText-blocks: TestStyledTextParagraphsWithoutText  # 9.6.3's engine stops the app: a styledText with a paragraph or a run that has no text; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/styledText-blocks: TestStyledTextRunsWithoutText  # 9.6.3's engine stops the app: a styledText with a paragraph or a run that has no text; fixed in OXT-Beyond's engine (December 2026)
