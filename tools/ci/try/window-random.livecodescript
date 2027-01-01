@@ -297,7 +297,10 @@ on runThem
             metric "STEP" && urlEncode(tError)
             put sLines into URL ("binfile:" & outFolder() & "/now.txt")
             doIt tError
-            wait 60 milliseconds with messages
+            -- (on Android a wait sees to one or two of the events that are due)
+            repeat 15 times
+               wait 6 milliseconds with messages
+            end repeat
             rwLook
          end repeat
          put sLines & "the end of it" into URL ("binfile:" & outFolder() & "/now.txt")

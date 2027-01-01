@@ -83,7 +83,8 @@ def run(device, apk, out, places):
 def programs(path):
     found, now = {}, None
     with open(path, encoding='utf-8', errors='replace') as f:
-        for line in f.read().splitlines():
+        # (the folder of an installed app has a name made at random)
+        for line in re.sub(r'/data/app/\S*?/base\.apk', 'APP', f.read()).splitlines():
             if line.startswith('SEED '):
                 now = found.setdefault(line, [])
             elif now is not None:
