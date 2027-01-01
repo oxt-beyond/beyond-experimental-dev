@@ -402,13 +402,16 @@ bool OXTMultiPartParseHeaderParams(const char *p_params, char **&r_names, char *
 				t_next_param = NULL;
 			}
 			
-			t_success = OXTMemoryResizeArray(r_param_count + 1, r_names, r_param_count) &&
-			OXTMemoryResizeArray(r_param_count, r_values, r_param_count);
+			// (There is one more once both have room for it: the caller frees as many of each)
+			uint32_t t_names = r_param_count, t_values = r_param_count;
+			t_success = OXTMemoryResizeArray(r_param_count + 1, r_names, t_names) &&
+				OXTMemoryResizeArray(r_param_count + 1, r_values, t_values);
 		}
 		if (t_success)
 		{
-			r_names[r_param_count - 1] = t_name;
-			r_values[r_param_count - 1] = t_value;
+			r_names[r_param_count] = t_name;
+			r_values[r_param_count] = t_value;
+			r_param_count++;
 		}
 		else
 		{

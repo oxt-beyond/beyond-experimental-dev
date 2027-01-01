@@ -1044,6 +1044,8 @@ static bool cgi_compute_get_var(void *p_context, OXTVariable *p_var)
         return cgi_copy_bytes(*t_query_string, &t_query_data)
             && cgi_store_form_urlencoded(s_cgi_get, *t_query_data, true);
 	}
+	else if (OXTNoMemoryIsWhy())
+		return false;
 	else
 	{
 		// Set the $_GET variable to the empty array
@@ -1061,9 +1063,9 @@ static bool cgi_compute_get_raw_var(void *p_context, OXTVariable *p_var)
 	
 	if (OXTS_getenv(OXTSTR("QUERY_STRING"), &t_query_string))
 	{
-        s_cgi_get_raw -> setvalueref(*t_query_string);
+        return s_cgi_get_raw -> setvalueref(*t_query_string);
     }
-    return true;
+    return !OXTNoMemoryIsWhy();
 }
 
 // MM-2011-07-13: Added new deferred variable $_GET_BINARY.
@@ -1078,6 +1080,8 @@ static bool cgi_compute_get_binary_var(void *p_context, OXTVariable *p_var)
         return cgi_copy_bytes(*t_query_string, &t_query_data)
             && cgi_store_form_urlencoded(s_cgi_get_binary, *t_query_data, true);
 	}
+	else if (OXTNoMemoryIsWhy())
+		return false;
 	else
 	{
 		// Set the $_GET_BINARY variable to the empty array
@@ -1141,6 +1145,8 @@ static bool cgi_compute_post_raw_var(void *p_context, OXTVariable *p_var)
 		
 		delete[] t_data;
 	}
+	else if (OXTNoMemoryIsWhy())
+		t_success = false;
 	
 	delete t_stdin;
 
@@ -1162,7 +1168,9 @@ static bool cgi_compute_post_variables()
 	OXTAutoStringRef t_content_type;
 
 	bool gotenv = OXTS_getenv(OXTSTR("CONTENT_TYPE"), &t_content_type);
-    if (gotenv
+    if (!gotenv && OXTNoMemoryIsWhy())
+        t_success = false;
+    else if (gotenv
             && (OXTStringIsEqualToCString(*t_content_type, "application/x-www-form-urlencoded", kOXTCompareCaseless)
                 || OXTStringBeginsWithCString(*t_content_type, (const char_t*)"application/x-www-form-urlencoded;", kOXTCompareCaseless)))
 	{
@@ -1244,7 +1252,8 @@ static bool cgi_multipart_get_boundary(char *&r_boundary)
 
 	OXTAutoStringRef t_content_type;
 	
-	OXTS_getenv(OXTSTR("CONTENT_TYPE"), &t_content_type);
+	if (!OXTS_getenv(OXTSTR("CONTENT_TYPE"), &t_content_type))
+		return false;
 	
 	uint32_t t_index = 0;
 	
@@ -1611,6 +1620,8 @@ static bool cgi_compute_cookie_var(void *p_context, OXTVariable *p_var)
         t_success = cgi_copy_bytes(*t_cookie, &t_query_data)
             && cgi_store_cookie_urlencoded(s_cgi_cookie, *t_query_data, true);
     }
+    else if (OXTNoMemoryIsWhy())
+        t_success = false;
     else
 	{
         // There is no cookie data so set the variable to the empty array (it
@@ -2063,7 +2074,8 @@ bool OXTServerStartSession(OXTExecContext &ctxt)
 	if (s_next_session_id == nil)
 	{
         t_success = OXTServerGetSessionIdFromCookie(ctxt, &t_cookie_id);
-		t_session_id = *t_cookie_id;
+		if (t_success)
+			t_session_id = *t_cookie_id;
 		t_known_only = OXTServerGetSessionSettings() . strict_mode;
 	}
 	else

@@ -1775,6 +1775,38 @@ def run_unescaped(engine, www, results):
                     'exit %s, %s, stderr %r' % (r.returncode, r.describe(), r.stderr[:200]))
 
 
+def run_odd_names(engine, work, results):
+    """Linux takes any bytes in the name of a file. A page that included
+    one through a link ended its engine with a crash where the name was no
+    text in the system's encoding, and so did every page that was run in a
+    folder with such a name (up to 0.2.10, and LiveCode Community's)."""
+    where = 'odd names'
+    folder = os.path.join(work, 'names')
+    odd = os.path.join(folder.encode(), b'caf\xe9')
+    os.makedirs(odd, exist_ok=True)
+    with open(os.path.join(odd, b'd\xe9but.lc'), 'wb') as f:
+        f.write(b'part=<?lc put 1 + 1 ?>;\n')
+    link = os.path.join(folder, 'link.lc')
+    if not os.path.lexists(link):
+        os.symlink(b'caf\xe9/d\xe9but.lc', link.encode())
+    page = os.path.join(folder, 'page.lc')
+    with open(page, 'w', newline='\n') as f:
+        f.write('<?lc\nput "begin=yes;" & return\ninclude "link.lc"\nput "end=yes;" & return\n?>')
+    env = dict(base_env(), LANG='C.UTF-8')
+    request_env = dict(env, GATEWAY_INTERFACE='CGI/1.1', REQUEST_METHOD='GET', PATH_TRANSLATED=page)
+    for what, argv, its_env, cwd in (
+            ('a page that includes a link to a file whose name is no text', [engine], request_env, folder),
+            ('a page that is run in a folder whose name is no text', [engine, page], env, odd)):
+        try:
+            r = run_cgi(argv, its_env, b'', cwd)
+        except (OSError, subprocess.SubprocessError) as e:
+            results.add(where, what, False, repr(e))
+            continue
+        results.add(where, what,
+                    r.returncode == 0 and r.body_text().split() == ['begin=yes;', 'part=2;', 'end=yes;'],
+                    'exit %s, %s, stderr %r' % (r.returncode, r.describe(), r.stderr[:200]))
+
+
 # A command whose background children end while it is still writing, so
 # SIGCHLD comes in the middle of shell()'s wait for more output.
 SHELL_COMMAND = ('for i in 1 2 3 4 5; do (sleep 0.0$i; exit 0) & done; '
@@ -2020,6 +2052,8 @@ def main(argv=None):
             run_shebang(engine, www, results)
             run_shell(engine, work, results)
             run_env_bytes(engine, www, results)
+        if p.family == 'linux':
+            run_odd_names(engine, work, results)
         run_without_md5(engine, work, results)
         run_no_document_root(engine, www, results, p.family == 'windows')
         run_body_in_pieces(engine, www, results)
