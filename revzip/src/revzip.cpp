@@ -975,15 +975,9 @@ void revZipOpenArchives(char *p_arguments[], int p_argument_count, char **r_resu
 		std::string t_strlist;
 		for(zipmap_const_iterator_t it = s_zip_container.begin(); it != s_zip_container.end(); ++it)
 		{
-			char* t_line;
             // SN-2014-11-17: [[ Bug 14032 ]] We now keep the UTF-8 encoded string
-			t_line = revzip_result(it->first.c_str());
-			if( t_line )
-			{
-				t_strlist += std::string(t_line);
-				t_strlist += "\n";
-				free(t_line);
-			}
+			t_strlist += it->first;
+			t_strlist += "\n";
 		}
 		if( !t_strlist.empty() )
 			t_result = revzip_result(t_strlist.c_str());
@@ -2218,7 +2212,12 @@ void revZipSetProgressCallback(char *p_arguments[], int p_argument_count, char *
 			free(s_progress_callback);
 			s_progress_callback = NULL;
 		}
-		s_progress_callback = p_argument_count == 0 || *p_arguments[0] == '\0' ? NULL : strdup(p_arguments[0]);
+		if (p_argument_count != 0 && *p_arguments[0] != '\0')
+		{
+			s_progress_callback = strdup(p_arguments[0]);
+			if (s_progress_callback == NULL)
+				t_result = revzip_result("ziperr,out of memory");
+		}
 	}
 
 	if (t_result == NULL)

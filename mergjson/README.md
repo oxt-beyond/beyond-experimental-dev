@@ -12,21 +12,28 @@ from this source instead. That gives stacks written for LiveCode
 
 ## Where the files come from
 
-- `src/mergJSON.c`, `src/mergJSONLibrary.livecodescript`, `mergJSON.lcdoc`
-  and `LICENSE.txt` are as upstream: https://github.com/montegoulding/mergJSON
-  at commit `db85296` (18 June 2019), but for the OS and Platforms lines
-  of `mergJSON.lcdoc`, which name where OXT-Beyond builds the external
-  (the desktop: macOS, Windows and Linux) instead of upstream's iOS,
-  Android and server as well. mergJSON is offered under the GPL 3
-  (`LICENSE.txt`) or under a commercial licence from mergExt, and this
-  copy is used under the GPL 3.
+- `src/mergJSON.c`, `src/mergJSONLibrary.livecodescript`,
+  `mergJSON.lcdoc` and `LICENSE.txt` are from
+  https://github.com/montegoulding/mergJSON at commit `db85296` (18
+  June 2019). The library and the licence are as upstream. In
+  `mergJSON.lcdoc` the OS and Platforms lines name where OXT-Beyond
+  builds the external (the desktop: macOS, Windows and Linux) instead
+  of upstream's iOS, Android and server as well. `mergJSON.c` has
+  changed in OXT-Beyond since: its two functions are divided into
+  smaller ones, they give their memory back and say so when there is
+  none, and keys that are the same number (`1` and `01`) make an
+  object. mergJSON is offered under the GPL 3 (`LICENSE.txt`) or under
+  a commercial licence from mergExt, and this copy is used under the
+  GPL 3.
 - `jansson/` is Monte Goulding's fork of Jansson, which the mergJSON
-  repository holds as a submodule: https://github.com/montegoulding/jansson
-  at commit `17ac0ee` (`v2.11-31-g17ac0ee`), which adds
-  `JSON_DECODE_NUMBER_AS_STRING` to Jansson 2.11. Only `src/` is kept,
-  without its build files (`Makefile.am`, `jansson.def`,
-  `jansson_config.h.in`), with `LICENSE` (MIT, Petri Lehtinen), `CHANGES`
-  and `README.rst`.
+  repository holds as a submodule:
+  https://github.com/montegoulding/jansson at commit `17ac0ee`
+  (`v2.11-31-g17ac0ee`), which adds `JSON_DECODE_NUMBER_AS_STRING` to
+  Jansson 2.11. One thing differs: in `src/dump.c` a name that could
+  not be written is an error, as everything else there is. Only `src/`
+  is kept, without its build files (`Makefile.am`, `jansson.def`,
+  `jansson_config.h.in`), with `LICENSE` (MIT, Petri Lehtinen),
+  `CHANGES` and `README.rst`.
 - `include/` and `win-include/` hold the configuration headers that
   Jansson's own build would write (`jansson_config.h`,
   `jansson_private_config.h`), as the mergJSON repository keeps them:
@@ -39,8 +46,8 @@ from this source instead. That gives stacks written for LiveCode
 - `src/external.h` is OXT-Beyond's. `mergJSON.c` includes "external.h",
   the copy of LiveCode's externals SDK that the mergJSON repository keeps
   beside it; this one includes the SDK in `libexternal/` instead, which
-  the other externals are built against, so `mergJSON.c` stays as it is
-  upstream.
+  the other externals are built against, so `mergJSON.c` includes what it
+  does upstream.
 - `mergjson.gyp` is OXT-Beyond's: it builds the external as
   `revxml.gyp` builds revXML, against `libExternal`, as a bundle on macOS.
 

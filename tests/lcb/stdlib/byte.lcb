@@ -332,6 +332,112 @@ public handler TestReverse()
 end handler
 
 ----------------------------------------------------------------
+
+public handler TestFetchByte()
+	variable tData as Data
+	put EncodeUTF8("abcde") into tData
+	test "byte" when byte 2 of tData is EncodeUTF8("b")
+	test "byte (from the end)" when byte -2 of tData is EncodeUTF8("d")
+	test "bytes" when byte 2 to 4 of tData is EncodeUTF8("bcd")
+	test "bytes (from the end)" when byte -3 to -2 of tData is EncodeUTF8("cd")
+	test "the first byte" when the first byte of tData is EncodeUTF8("a")
+	test "the last byte" when the last byte of tData is EncodeUTF8("e")
+end handler
+
+public handler TestStoreByte()
+	variable tData as Data
+	put EncodeUTF8("abcde") into tData
+	put EncodeUTF8("xy") into byte 2 of tData
+	test "into a byte" when tData is EncodeUTF8("axycde")
+	put EncodeUTF8("z") into byte 1 to 3 of tData
+	test "into bytes" when tData is EncodeUTF8("zcde")
+	put EncodeUTF8("F") into the first byte of tData
+	test "into the first byte" when tData is EncodeUTF8("Fcde")
+	put EncodeUTF8("L") into the last byte of tData
+	test "into the last byte" when tData is EncodeUTF8("FcdL")
+	put the empty data into byte 2 to 3 of tData
+	test "nothing into bytes" when tData is EncodeUTF8("FL")
+end handler
+
+public handler TestDeleteByte()
+	variable tData as Data
+	put EncodeUTF8("abcdefg") into tData
+	delete byte 2 of tData
+	test "delete byte" when tData is EncodeUTF8("acdefg")
+	delete byte 2 to 3 of tData
+	test "delete bytes" when tData is EncodeUTF8("aefg")
+	delete the first byte of tData
+	test "delete the first byte" when tData is EncodeUTF8("efg")
+	delete the last byte of tData
+	test "delete the last byte" when tData is EncodeUTF8("ef")
+	delete byte -1 of tData
+	test "delete byte (from the end)" when tData is EncodeUTF8("e")
+end handler
+
+handler TestByte_FetchPast()
+	get byte 4 of EncodeUTF8("abc")
+end handler
+handler TestByte_FetchRangePast()
+	get byte 2 to 4 of EncodeUTF8("abc")
+end handler
+handler TestByte_StorePast()
+	variable tData as Data
+	put EncodeUTF8("abc") into tData
+	put EncodeUTF8("x") into byte 4 of tData
+end handler
+handler TestByte_DeletePast()
+	variable tData as Data
+	put EncodeUTF8("abc") into tData
+	delete byte -4 of tData
+end handler
+handler TestByte_FirstOfNone()
+	get the first byte of the empty data
+end handler
+
+public handler TestByteThrows()
+	MCUnitTestHandlerThrows(TestByte_FetchPast, "a byte past the last")
+	MCUnitTestHandlerThrows(TestByte_FetchRangePast, "bytes past the last")
+	MCUnitTestHandlerThrows(TestByte_StorePast, "into a byte past the last")
+	MCUnitTestHandlerThrows(TestByte_DeletePast, "delete a byte before the first")
+	MCUnitTestHandlerThrows(TestByte_FirstOfNone, "the first byte of none")
+end handler
+
+public handler TestBeginsEndsContains()
+	variable tData as Data
+	put EncodeUTF8("abcd") into tData
+	test "begins with" when tData begins with EncodeUTF8("ab")
+	test "begins with (missing)" when not (tData begins with EncodeUTF8("bc"))
+	test "ends with" when tData ends with EncodeUTF8("cd")
+	test "ends with (missing)" when not (tData ends with EncodeUTF8("bc"))
+	test "contains" when tData contains EncodeUTF8("bc")
+	test "contains (missing)" when not (tData contains EncodeUTF8("cb"))
+end handler
+
+public handler TestRepeatByte()
+	variable tByte as Data
+	variable tCount as Number
+	variable tData as Data
+	put EncodeUTF8("xyz") into tData
+	put 0 into tCount
+	repeat for each byte tByte in tData
+		add 1 to tCount
+		test "repeatbyte (iter)" when tByte is byte tCount of tData
+	end repeat
+	test "repeatbyte (count)" when tCount is 3
+	put 0 into tCount
+	repeat for each byte tByte in the empty data
+		add 1 to tCount
+	end repeat
+	test "repeatbyte (none)" when tCount is 0
+end handler
+
+public handler TestRandomBytes()
+	test "random bytes" when the number of bytes in (16 random bytes) is 16
+	test "other ones each time" when (16 random bytes) is not (16 random bytes)
+	test "no random bytes" when (0 random bytes) is the empty data
+end handler
+
+----------------------------------------------------------------
 -- Helper functions
 ----------------------------------------------------------------
 

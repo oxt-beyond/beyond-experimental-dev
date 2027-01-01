@@ -362,8 +362,8 @@ static int do_dump(const json_t *json, size_t flags, int depth,
                     value = json_object_get(json, key);
                     assert(value);
 
-                    dump_string(key, strlen(key), dump, data, flags);
-                    if(dump(separator, separator_length, data) ||
+                    if(dump_string(key, strlen(key), dump, data, flags) ||
+                       dump(separator, separator_length, data) ||
                        do_dump(value, flags, depth + 1, parents, dump, data))
                     {
                         jsonp_free(keys);
@@ -400,8 +400,8 @@ static int do_dump(const json_t *json, size_t flags, int depth,
                     void *next = json_object_iter_next((json_t *)json, iter);
                     const char *key = json_object_iter_key(iter);
 
-                    dump_string(key, strlen(key), dump, data, flags);
-                    if(dump(separator, separator_length, data) ||
+                    if(dump_string(key, strlen(key), dump, data, flags) ||
+                       dump(separator, separator_length, data) ||
                        do_dump(json_object_iter_value(iter), flags, depth + 1,
                                parents, dump, data))
                         return -1;

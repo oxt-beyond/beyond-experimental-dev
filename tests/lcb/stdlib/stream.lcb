@@ -1,0 +1,38 @@
+/*
+Copyright (C) 2026 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond, a fork of LiveCode Community.
+
+LiveCode is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+LiveCode is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
+
+module com.livecode.stream.tests
+
+use com.livecode.stream
+use com.livecode.byte
+
+-- (What is written there is seen by whoever runs the tests, so it is nothing, and a
+-- comment in their report)
+public handler TestWrite()
+	variable tComment as Data
+	variable tCode
+	put the empty data into tComment
+	repeat for each element tCode in [35, 32, 111, 107, 10]
+		put the byte with code tCode after tComment
+	end repeat
+	write the empty data to the output stream
+	write the empty data to the error stream
+	write tComment to the output stream
+	test "data is written to both streams" when true
+end handler
+
+end module

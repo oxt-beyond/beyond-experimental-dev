@@ -332,8 +332,16 @@ static xmlParserErrors revxml_find_encoding(void *p_context, const char *p_name,
 	return xmlCreateCharEncodingHandler(p_name, p_flags, NULL, NULL, r_handler);
 }
 
+// There is no memory for a part of the document: the parse stops, and gives
+//   no document but the error that libxml2 gives when it finds none itself.
+static void revxml_no_memory(const RevXMLParse *p_parse)
+{
+	xmlCtxtErrMemory(p_parse != NULL ? p_parse->ctxt : NULL);
+}
+
 // p_text (p_length bytes) with its markers turned back into bytes, in a new
-//   buffer (r_length bytes and a NUL), or NULL when it has no markers.
+//   buffer (r_length bytes and a NUL), or NULL when it has no markers, or
+//   when there is no memory for it (revxml_no_memory).
 static xmlChar *revxml_unmark(const xmlChar *p_text, size_t p_length, size_t *r_length)
 {
 	const xmlChar *t_marker;
@@ -350,7 +358,10 @@ static xmlChar *revxml_unmark(const xmlChar *p_text, size_t p_length, size_t *r_
 		return NULL;
 	t_copy = (xmlChar *)xmlMalloc(p_length + 1);
 	if (t_copy == NULL)
+	{
+		revxml_no_memory(s_revxml_parse);
 		return NULL;
+	}
 	o = 0;
 	for (i = 0; i < p_length;)
 		if (revxml_marker_at(p_text + i, p_length - i))
@@ -385,6 +396,8 @@ static const xmlChar *revxml_unmark_string(xmlDictPtr p_dict, const xmlChar *p_s
 			return t_copy;
 		t_name = t_length <= INT_MAX ? xmlDictLookup(p_dict, t_copy, (int)t_length) : NULL;
 		xmlFree(t_copy);
+		if (t_name == NULL)
+			revxml_no_memory(s_revxml_parse);
 		return t_name != NULL ? t_name : p_string;
 	}
 	memcpy((xmlChar *)p_string, t_copy, t_length + 1);
@@ -407,7 +420,8 @@ static void revxml_unmark_id(xmlDocPtr p_doc, xmlAttrPtr p_attr)
 	if (t_value != NULL && xmlGetID(p_doc, t_value) != p_attr)
 	{
 		xmlRemoveID(p_doc, p_attr);
-		xmlAddIDSafe(p_attr, t_value);
+		if (xmlAddIDSafe(p_attr, t_value) < 0)
+			revxml_no_memory(s_revxml_parse);
 	}
 	xmlFree(t_value);
 }
@@ -721,9 +735,11 @@ static bool revxml_file_head(const char *p_filename, RevXMLHead *r_head)
 // The text p_text (p_length bytes) of a document in memory with a marker
 //   for each byte that is not UTF-8, in a new NUL-terminated buffer
 //   (r_length bytes); or NULL when it is all UTF-8, or when it holds
-//   characters that read as markers (they could not be told apart).
-static unsigned char *revxml_native_text(RevXMLParse *p_parse, const unsigned char *p_text, size_t p_length, size_t *r_length)
+//   characters that read as markers (they could not be told apart), or
+//   when there is no memory for it (r_no_memory).
+static unsigned char *revxml_native_text(RevXMLParse *p_parse, const unsigned char *p_text, size_t p_length, size_t *r_length, bool *r_no_memory)
 {
+	*r_no_memory = false;
 	size_t t_invalid, t_size, t_in, t_out;
 	unsigned char *t_decoded;
 	t_invalid = 0;
@@ -746,7 +762,10 @@ static unsigned char *revxml_native_text(RevXMLParse *p_parse, const unsigned ch
 	t_size = p_length + (REVXML_MARKER_LENGTH - 1) * t_invalid;
 	t_decoded = (unsigned char *)malloc(t_size + 1);
 	if (t_decoded == NULL)
+	{
+		*r_no_memory = true;
 		return NULL;
+	}
 	t_in = p_length;
 	t_out = t_size;
 	revxml_native_decode(p_parse, p_text, &t_in, t_decoded, &t_out, true);
@@ -761,16 +780,19 @@ static void revxml_text_send(RevXMLParse *p_parse, const xmlChar *p_text, size_t
 {
 	xmlChar *t_copy;
 	size_t t_length;
+	bool t_sent;
 	t_copy = NULL;
 	if (p_parse != NULL && p_parse->native)
 		t_copy = revxml_unmark(p_text, p_length, &t_length);
 	if (t_copy != NULL)
 	{
-		CB_elementData((const char *)t_copy, (int)t_length);
+		t_sent = CB_elementData((const char *)t_copy, (int)t_length);
 		xmlFree(t_copy);
 	}
 	else
-		CB_elementData((const char *)p_text, (int)p_length);
+		t_sent = CB_elementData((const char *)p_text, (int)p_length);
+	if (!t_sent)
+		revxml_no_memory(p_parse);
 }
 
 // Keeps p_text (p_length bytes) back with the text kept before it. Returns
@@ -963,7 +985,8 @@ void revxml_sax_start_element(void *p_context, const xmlChar *p_name, const xmlC
 		return;
 	if (t_parse == NULL || !t_parse->native)
 	{
-		CB_startElement((const char *)p_name, (const char **)p_attributes);
+		if (!CB_startElement((const char *)p_name, (const char **)p_attributes))
+			revxml_no_memory(t_parse);
 		return;
 	}
 	// The name, then the attributes' names and values.
@@ -977,7 +1000,7 @@ void revxml_sax_start_element(void *p_context, const xmlChar *p_name, const xmlC
 	{
 		free(t_copies);
 		free(t_strings);
-		CB_startElement((const char *)p_name, (const char **)p_attributes);
+		revxml_no_memory(t_parse);
 		return;
 	}
 	for (size_t i = 0; i < t_count; i++)
@@ -988,7 +1011,8 @@ void revxml_sax_start_element(void *p_context, const xmlChar *p_name, const xmlC
 		t_copies[i] = revxml_unmark(t_string, strlen((const char *)t_string), &t_length);
 		t_strings[i] = (const char *)(t_copies[i] != NULL ? t_copies[i] : t_string);
 	}
-	CB_startElement(t_strings[0], p_attributes != NULL ? t_strings + 1 : NULL);
+	if (!CB_startElement(t_strings[0], p_attributes != NULL ? t_strings + 1 : NULL))
+		revxml_no_memory(t_parse);
 	for (size_t i = 0; i < t_count; i++)
 		xmlFree(t_copies[i]);
 	free(t_copies);
@@ -1156,12 +1180,19 @@ static xmlDocPtr revxml_parse_finish(RevXMLParse *p_parse, const RevXMLHead *p_h
 		//   declaration; 2.9 went on, and its last error was this.
 		snprintf(x_error, p_error_size, "Start tag expected, '<' not found\n");
 	}
+	if (p_doc != NULL && p_parse->native)
+	{
+		revxml_unmark_nodes(p_doc, p_doc->children, (xmlNodePtr)p_doc);
+		if (p_parse->ctxt->errNo == XML_ERR_NO_MEMORY)
+		{
+			xmlFreeDoc(p_doc);
+			p_doc = NULL;
+		}
+	}
 	if (p_doc != NULL)
 	{
 		const char *t_encoding;
 		bool t_rename;
-		if (p_parse->native)
-			revxml_unmark_nodes(p_doc, p_doc->children, (xmlNodePtr)p_doc);
 		// The encoding the document declared, which 2.9 named it by
 		//   (revXMLText writes the document in it), not the decoder libxml2
 		//   2.15 read it with: 8-bit text labelled UTF-16, and UTF-16 that
@@ -1313,7 +1344,14 @@ xmlDocPtr revxml_parse(xmlParserCtxtPtr p_ctxt, const char *p_data, unsigned lon
 		t_encoding = NULL;
 		if (t_head.kind == kRevXMLHeadUTF8)
 		{
-			t_decoded = revxml_native_text(&t_parse, (const unsigned char *)p_data, p_length, &t_length);
+			bool t_no_memory;
+			t_decoded = revxml_native_text(&t_parse, (const unsigned char *)p_data, p_length, &t_length, &t_no_memory);
+			if (t_no_memory)
+			{
+				revxml_no_memory(&t_parse);
+				s_revxml_parse = t_parse.previous;
+				return NULL;
+			}
 			if (t_decoded != NULL)
 				t_text = (const char *)t_decoded;
 			else

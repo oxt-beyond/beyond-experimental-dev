@@ -31,6 +31,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "foundation-locale.h"
 #include "foundation-unicode.h"
 
+#include <vector>
+
 #if defined(OXT_TEST_WITHOUT_MEMORY)
 
 extern "C"
@@ -176,6 +178,113 @@ static compare_t compare_elements(const OXTValueRef *p_left, const OXTValueRef *
 static compare_t compare_elements_of(void *, const OXTValueRef p_left, const OXTValueRef p_right)
 {
 	return compare_elements(&p_left, &p_right);
+}
+
+extern "C" bool OXTAggregateTypeInfo(OXTStringRef p_binding, OXTTypeInfoRef& r_typeinfo);
+
+// The type of a C structure with very many parts (each is a letter)
+static bool make_structure(OXTTypeInfoRef& r_type)
+{
+	static OXTStringRef s_parts = nil;
+	if (s_parts == nil)
+	{
+		std::vector<char_t> t_letters(20000, 'j');
+		EXPECT_TRUE(OXTStringCreateWithNativeChars(t_letters.data(), t_letters.size(), s_parts));
+	}
+	return OXTAggregateTypeInfo(s_parts, r_type);
+}
+
+// A record with an array of each kind that a compiled extension has
+struct ArraysPart
+{
+	OXTNameRef name;
+	uindex_t index;
+};
+
+// (every variant begins with its kind)
+struct ArraysKind
+{
+	uint32_t kind;
+};
+
+struct ArraysVariant
+{
+	uint32_t kind;
+	OXTNameRef name;
+};
+
+struct Arrays
+{
+	uint8_t *bytes;
+	uindex_t byte_count;
+	uindex_t *numbers;
+	uindex_t number_count;
+	OXTNameRef *names;
+	uindex_t name_count;
+	ArraysPart *parts;
+	uindex_t part_count;
+	ArraysKind **variants;
+	uindex_t variant_count;
+};
+
+OXT_PICKLE_BEGIN_RECORD(ArraysPart)
+	OXT_PICKLE_NAMEREF(name)
+	OXT_PICKLE_UINDEX(index)
+OXT_PICKLE_END_RECORD()
+
+OXT_PICKLE_BEGIN_RECORD(ArraysVariant)
+	OXT_PICKLE_NAMEREF(name)
+OXT_PICKLE_END_RECORD()
+
+OXT_PICKLE_BEGIN_VARIANT(ArraysKind, kind)
+	OXT_PICKLE_VARIANT_CASE(0, ArraysVariant)
+OXT_PICKLE_END_VARIANT()
+
+OXT_PICKLE_BEGIN_RECORD(Arrays)
+	OXT_PICKLE_ARRAY_OF_BYTE(bytes, byte_count)
+	OXT_PICKLE_ARRAY_OF_UINDEX(numbers, number_count)
+	OXT_PICKLE_ARRAY_OF_NAMEREF(names, name_count)
+	OXT_PICKLE_ARRAY_OF_RECORD(ArraysPart, parts, part_count)
+	OXT_PICKLE_ARRAY_OF_VARIANT(ArraysKind, variants, variant_count)
+OXT_PICKLE_END_RECORD()
+
+// Reads such a record, whose arrays are large blocks. If it can't, there is nothing in the record,
+// and no array has a number of elements
+static bool read_record(void)
+{
+	static const uindex_t kCount = 70000;
+	static std::vector<uint8_t> s_bytes;
+	if (s_bytes.empty())
+		for (int t_array = 0; t_array < 5; t_array++)
+		{
+			s_bytes.insert(s_bytes.end(), { (kCount & 0x7f) | 0x80, ((kCount >> 7) & 0x7f) | 0x80, kCount >> 14 });
+			for (uindex_t i = 0; i < kCount; i++)
+			{
+				if (t_array == 4)
+					s_bytes.push_back(0);
+				if (t_array >= 2)
+					s_bytes.insert(s_bytes.end(), { 1, 'n' });
+				if (t_array != 2 && t_array != 4)
+					s_bytes.push_back(5);
+			}
+		}
+
+	OXTAutoValueRefBase<OXTStreamRef> t_stream;
+	if (!OXTMemoryInputStreamCreate(s_bytes.data(), s_bytes.size(), &t_stream))
+		return false;
+
+	Arrays t_arrays;
+	OXTMemoryClear(t_arrays);
+	bool t_is_read = OXTPickleRead(*t_stream, kArraysPickleInfo, &t_arrays);
+	if (t_is_read)
+	{
+		EXPECT_EQ(t_arrays.variant_count, kCount);
+		OXTPickleRelease(kArraysPickleInfo, &t_arrays);
+	}
+	Arrays t_none;
+	OXTMemoryClear(t_none);
+	EXPECT_EQ(memcmp(&t_arrays, &t_none, sizeof(t_none)), 0) << "something is left of the record";
+	return t_is_read;
 }
 
 static const Step kSteps[] =
@@ -336,8 +445,10 @@ static const Step kSteps[] =
 
 	// Errors
 	OTHER("OXTErrorCreateWithMessage", OXTAutoErrorRef r; return OXTErrorCreateWithMessage(kOXTGenericErrorTypeInfo, s_given.text, nil, &r);),
+	OTHER("OXTAggregateTypeInfo", OXTAutoTypeInfoRef r; return make_structure(&r);),
 
 	// Streams
+	OTHER("OXTPickleRead", return read_record();),
 	OTHER("OXTMemoryOutputStreamFinish",
 		OXTStreamRef t_stream;
 		if (!OXTMemoryOutputStreamCreate(t_stream))

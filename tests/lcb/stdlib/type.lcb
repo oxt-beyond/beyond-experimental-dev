@@ -15,6 +15,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module com.livecode.type.tests
 
 public handler TestDefaultNothing()
@@ -41,6 +45,41 @@ public handler TestNothingComparisons()
     test "not (nothing is something)" when not (tLeftNothing is tRightNotNothing)
     test "something is not nothing" when tLeftNotNothing is not tRightNothing
     test "not (something is nothing)" when not (tLeftNotNothing is tRightNothing)
+end handler
+
+-- Which of the kinds a value is, as a row of letters
+private handler KindsOf(in pValue as optional any) returns String
+	variable tKinds as String
+	put "" into tKinds
+	if pValue is a boolean then
+		put "b" after tKinds
+	end if
+	if pValue is a number then
+		put "n" after tKinds
+	end if
+	if pValue is a string then
+		put "s" after tKinds
+	end if
+	if pValue is a data then
+		put "d" after tKinds
+	end if
+	if pValue is an array then
+		put "a" after tKinds
+	end if
+	if pValue is a list then
+		put "l" after tKinds
+	end if
+	return tKinds
+end handler
+
+public handler TestKinds()
+	test "a boolean" when KindsOf(true) is "b"
+	test "a number" when KindsOf(1.5) is "n"
+	test "a string" when KindsOf("1.5") is "s"
+	test "data" when KindsOf(the empty data) is "d"
+	test "an array" when KindsOf({"a": 1}) is "a"
+	test "a list" when KindsOf([1]) is "l"
+	test "nothing" when KindsOf(nothing) is ""
 end handler
 
 end module
