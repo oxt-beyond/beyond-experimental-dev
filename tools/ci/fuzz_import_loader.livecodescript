@@ -95,6 +95,10 @@ private function _OxtStack pPath
    put item (1 + the number of bytes of url ("binfile:" & pPath) mod 4) of "8.1,7.0,5.5,2.7" into tFormat
    put pPath & ".saved" into tFile
    try
+      -- a dialog's copy would wait until someone closes it
+      if the style of stack tStack is not "topLevel" then
+         set the style of stack tStack to "topLevel"
+      end if
       clone stack tStack
       put it into tCopy
       put return & _Read(the short name of tCopy) after tOut
