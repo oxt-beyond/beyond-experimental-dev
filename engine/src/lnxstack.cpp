@@ -77,8 +77,7 @@ void OXTX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region,
     cairo_set_operator(t_cr, CAIRO_OPERATOR_SOURCE);
     gdk_cairo_region(t_cr, p_clip_region);
     cairo_clip(t_cr);
-    gdk_cairo_set_source_pixbuf(t_cr, source, dx-sx, dy-sy);
-    cairo_paint(t_cr);
+    OXTLinuxDrawPicture(t_cr, source, dx-sx, dy-sy);
     cairo_destroy(t_cr);
 }
 

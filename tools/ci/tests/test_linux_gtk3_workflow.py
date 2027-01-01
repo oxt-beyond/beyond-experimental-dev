@@ -62,6 +62,7 @@ NOT_HERE = {
         "Save the build tools' packages to the cache": CACHE,
         'Save prebuilt libraries to the cache': WRITES,
         'Diagnose a crash during the build': 'the tools of the build that could crash are the same in both',
+        'Tests of what the GTK 2 build is made of': 'the GTK 3 build runs the same tests in a step of its own (OWN)',
         'IDE stack patch check': 'it is about the stacks in the repository, not about the engine that reads them',
         'IDE stack patch tool check': 'it is about the tool that patches the stacks, not about the engine that runs it',
         'Binary stack scripts': 'it is about the stacks in the repository, not about the engine that reads them',
