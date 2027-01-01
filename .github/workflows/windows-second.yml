@@ -1,6 +1,6 @@
 # For this branch only, not for main: the state of the second joint pull
 # request compiled for Windows with 64 and 32 bits, and its checks beside each
-# other, before it opens: with the system files' part (2).
+# other, before it opens: 32 bits once more, with the repair of externalv0.cpp (3).
 name: Windows, the second joint state, early
 
 on:
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, x86]
+        arch: [x86]
     runs-on: windows-2022
     timeout-minutes: 180
     defaults:
@@ -184,7 +184,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, x86]
+        arch: [x86]
         what: [Engine tests, Windows and keys, The rest]
         exclude:
           - {arch: x86, what: The rest}
