@@ -1,3 +1,0 @@
-- Fields: what is typed over selected text sends `undoChanged` once. It came twice, as the text that went and the one that came were two steps of Undo (oxt-beyond/beyond-experimental-dev#109)
-- Fields: when a line refuses a value, such as a `tabStops` of 65536 or a `listDepth` of 17, the field keeps its selection, and the line has no empty `style` in the `styledText` (oxt-beyond/beyond-experimental-dev#109)
-- Linux, an engine started without a screen (`-ui`): the first object that is copied or cut is on the clipboard. `copy` and `cut` gave "unable to write to clipboard", and worked from the second time on (oxt-beyond/beyond-experimental-dev#109)
