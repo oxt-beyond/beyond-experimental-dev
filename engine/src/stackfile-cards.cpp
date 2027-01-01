@@ -401,6 +401,16 @@ IO_stat OXTGroup::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	return IO_NORMAL;
 }
 
+// OXT-Beyond: In a damaged file a scroll bar can be missing that the flags say
+//   the group has. Opening the group went to it, and the engine ended.
+void OXTGroup::leaveoutmissingscrollbars(void)
+{
+	if (vscrollbar == NULL)
+		flags &= ~F_VSCROLLBAR;
+	if (hscrollbar == NULL)
+		flags &= ~F_HSCROLLBAR;
+}
+
 IO_stat OXTGroup::load(IO_handle stream, uint32_t version)
 {
 	IO_stat stat;
@@ -585,6 +595,7 @@ IO_stat OXTGroup::load(IO_handle stream, uint32_t version)
 			}
 			break;
 		case OT_GROUPEND:
+			leaveoutmissingscrollbars();
 			if (version == kOXTStackFileFormatVersion_1_0)
 			{
 				computecrect();
@@ -595,6 +606,7 @@ IO_stat OXTGroup::load(IO_handle stream, uint32_t version)
 			return IO_NORMAL;
 		default:
 			OXTS_seek_cur(stream, -1);
+			leaveoutmissingscrollbars();
 			return IO_NORMAL;
 		}
 	}

@@ -324,3 +324,209 @@ on TestNoCardOpens
    end if
    delete file tCopy
 end TestNoCardOpens
+
+-- The stacks of the tests below are made and saved here, and then one thing
+-- of the file is changed. Showing them, or saving them again, ended OXT-Beyond
+-- 0.2.10, or went on for ever: reading them did not.
+
+-- Saves the stack "Damaged" at pFile and deletes it; its bytes
+private function _Saved pFile, pFormat
+   save stack "Damaged" as pFile with format pFormat
+   delete stack "Damaged"
+   return URL ("binfile:" & pFile)
+end _Saved
+
+-- Opens the stack file with pBytes, and shows its stack; its name
+private function _Shown pFile, pBytes, pWhat
+   local tName
+   put pBytes into URL ("binfile:" & pFile)
+   put _OpenFile(pFile) into tName
+   TestAssertIs pWhat & ": the stack opens", tName, "Damaged"
+   if tName is "Damaged" then
+      lock messages
+      go invisible stack tName
+      unlock messages
+   end if
+   return tName
+end _Shown
+
+on TestScrollbarsThatAreNotThere
+   -- the flags of a field, or of a group, say that it has both scroll bars,
+   -- and none follows: opening its card went to the one that was not there
+   TestSkipIfNot "write"
+   local tFile, tFormat, tWhich, tName, tBytes, tAt, tWhat, tControl
+   put the tempName into tFile
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      repeat for each item tWhich in "TheField,TheGroup"
+         create invisible stack "Damaged"
+         create field "TheField" in card 1 of stack "Damaged"
+         set the text of field "TheField" of stack "Damaged" to "Some text"
+         group field "TheField" of card 1 of stack "Damaged"
+         set the name of group 1 of stack "Damaged" to "TheGroup"
+         put _Saved(tFile, tFormat) into tBytes
+
+         -- the flags are the four bytes after the name (which ends with a nul
+         -- before 7.0); the bars are the top two bits of the second of them
+         put byteOffset(tWhich, tBytes) + the length of tWhich + 1 into tAt
+         if tFormat < 7 then
+            add 1 to tAt
+         end if
+         put tWhich && "with scroll bars that are not in the file of the format" && tFormat into tWhat
+         TestAssert tWhat & ": it had none", byteToNum(byte tAt of tBytes) < 64
+         put numToByte(byteToNum(byte tAt of tBytes) + 192) into byte tAt of tBytes
+         put _Shown(tFile, tBytes, tWhat) into tName
+         if tName is "Damaged" then
+            if tWhich is "TheField" then
+               put the long id of field "TheField" of stack tName into tControl
+            else
+               put the long id of group "TheGroup" of stack tName into tControl
+            end if
+            TestAssert tWhat & ": it has none", not the vScrollbar of tControl and not the hScrollbar of tControl
+            set the width of tControl to 77
+            TestAssertIs tWhat & ": its width can be set", the width of tControl, 77
+            set the vScrollbar of tControl to true
+            set the hScrollbar of tControl to true
+            TestAssert tWhat & ": it can be given both", the vScrollbar of tControl and the hScrollbar of tControl
+            TestAssertIs tWhat & ": the field's text", the text of field "TheField" of stack tName, "Some text"
+            delete stack tName
+         end if
+      end repeat
+   end repeat
+   delete file tFile
+end TestScrollbarsThatAreNotThere
+
+on TestTextThatNoStyleRunHas
+   -- a paragraph of two style runs, "abcd" and "efgh", whose second run does
+   -- not go as far as the text, or begins later. A paragraph that its runs
+   -- did not cover was laid out for ever (or the engine ended). It has the
+   -- text that they have: what a paragraph with one run had already
+   TestSkipIfNot "write"
+   local tFile, tFormat, tBytes, tAt, tRun, tCase, tDamaged, tWhat, tName, tHtml
+   put the tempName into tFile
+   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+      create invisible stack "Damaged"
+      create field "TheField" in card 1 of stack "Damaged"
+      set the text of field "TheField" of stack "Damaged" to "abcdefgh"
+      set the textStyle of char 1 to 4 of field "TheField" of stack "Damaged" to "bold"
+      put _Saved(tFile, tFormat) into tBytes
+
+      -- where a run begins and how long it is are two numbers, two bytes each,
+      -- in bytes of UTF-16: 8 and 8 for the second one
+      -- (the field's margins are the same bytes, before its text)
+      if tFormat < 7 then
+         put byteOffset("g" & numToByte(0) & "h" & numToByte(0), tBytes) into tAt
+      else
+         put byteOffset("gh", tBytes) into tAt
+      end if
+      put byteOffset(binaryEncode("nn", 8, 8), tBytes, tAt) into tRun
+      TestAssert "the second run is in the file of the format" && tFormat, tAt > 0 and tRun > 0
+      if tAt is 0 or tRun is 0 then
+         next repeat
+      end if
+      add tAt to tRun
+      repeat for each line tCase in "8,4,<p><b>abcd</b>ef</p>" & return & "8,0,<p><b>abcd</b></p>" & return & \
+            "12,4,<p><b>abcd</b>gh</p>"
+         put tBytes into tDamaged
+         put binaryEncode("nn", item 1 of tCase, item 2 of tCase) into byte tRun to tRun + 3 of tDamaged
+         put "a second run at byte" && item 1 of tCase && "of" && item 2 of tCase && "bytes, in the format" && tFormat into tWhat
+         put _Shown(tFile, tDamaged, tWhat) into tName
+         if tName is "Damaged" then
+            put item 3 of tCase into tHtml
+            TestAssertIs tWhat & ": its htmlText", the htmlText of field "TheField" of stack tName, tHtml
+            TestAssertIs tWhat & ": its text", the text of field "TheField" of stack tName, \
+                  replaceText(tHtml, "<[^>]*>", empty)
+            put "xyz" after field "TheField" of stack tName
+            TestAssertIs tWhat & ": text put after it", the text of field "TheField" of stack tName, \
+                  replaceText(tHtml, "<[^>]*>", empty) & "xyz"
+            delete stack tName
+         end if
+      end repeat
+   end repeat
+   delete file tFile
+end TestTextThatNoStyleRunHas
+
+on TestNamedSetAloneIsSaved
+   -- a button's custom property set with no name was given one: saving the
+   -- stack in a format before 7.0, which always has the set with no name,
+   -- went past the button's last set to look for it
+   TestSkipIfNot "write"
+   local tFile, tFormat, tBytes, tAt, tName, tSet
+   put the tempName into tFile
+   create invisible stack "Damaged"
+   create button "TheButton" in card 1 of stack "Damaged"
+   set the theKey of button 1 of stack "Damaged" to "theValue"
+   put _Saved(tFile, "7.0") into tBytes
+
+   -- the type of a set, 24, the length of its name, and its type, an array
+   put byteOffset(numToByte(24) & numToByte(0) & numToByte(0) & numToByte(13), tBytes) into tAt
+   TestAssert "the button's set with no name is in the file", tAt > 0
+   if tAt > 0 then
+      put numToByte(0) & numToByte(6) & "theSet" into byte tAt + 1 to tAt + 2 of tBytes
+      repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+         put tBytes into URL ("binfile:" & tFile)
+         put _OpenFile(tFile) into tName
+         TestAssertIs "a button with a named set alone: the stack opens", tName, "Damaged"
+         if tName is not "Damaged" then
+            next repeat
+         end if
+         save stack tName as tFile with format tFormat
+         TestAssertIs "and is saved in the format" && tFormat, the result, empty
+         delete stack tName
+         put _OpenFile(tFile) into tName
+         TestAssertIs "the saved stack opens", tName, "Damaged"
+         if tName is "Damaged" then
+            put the customProperties["theSet"] of button 1 of stack tName into tSet
+            TestAssertIs "with the named set", tSet["theKey"], "theValue"
+            set the customPropertySet of button 1 of stack tName to empty
+            TestAssertIs "and the set with no name is empty", the customKeys of button 1 of stack tName, empty
+            delete stack tName
+         end if
+      end repeat
+   end if
+   delete file tFile
+end TestNamedSetAloneIsSaved
+
+on TestListInACustomPropertyIsSaved
+   -- a list, which only an extension's own values have, as the value of a
+   -- custom property: no engine writes one there, but a damaged file can
+   -- have it. Saving its stack in a format before 7.0, which has nothing for
+   -- a list, ended the engine, and so did arrayEncode with such a version
+   TestSkipIfNot "write"
+   local tFile, tFormat, tBytes, tAt, tName, tSet, tBack
+   put the tempName into tFile
+   create invisible stack "Damaged"
+   create button "TheButton" in card 1 of stack "Damaged"
+   set the theKey of button 1 of stack "Damaged" to "abc"
+   set the theOther of button 1 of stack "Damaged" to "theValue"
+   put _Saved(tFile, "7.0") into tBytes
+
+   -- after the key, the type of its value, a text, 2 bytes for its length,
+   -- and the text: a list of two values, neither of them anything, instead
+   put byteOffset("theKey", tBytes) into tAt
+   TestAssert "the custom property is in the file", tAt > 0 and byte tAt + 9 to tAt + 11 of tBytes is "abc"
+   if tAt > 0 then
+      put numToByte(15) & binaryEncode("N", 2) & numToByte(0) & numToByte(0) into byte tAt + 6 to tAt + 11 of tBytes
+      repeat for each item tFormat in "2.7,5.5,7.0,8.1"
+         put tBytes into URL ("binfile:" & tFile)
+         put _OpenFile(tFile) into tName
+         TestAssertIs "a custom property that is a list: the stack opens", tName, "Damaged"
+         if tName is not "Damaged" then
+            next repeat
+         end if
+         put the customProperties of button 1 of stack tName into tSet
+         put arrayDecode(arrayEncode(tSet, tFormat)) into tBack
+         TestAssertIs "arrayEncode with the version" && tFormat & ": the other property", tBack["theOther"], "theValue"
+         save stack tName as tFile with format tFormat
+         TestAssertIs "and is saved in the format" && tFormat, the result, empty
+         delete stack tName
+         put _OpenFile(tFile) into tName
+         TestAssertIs "the saved stack opens", tName, "Damaged"
+         if tName is "Damaged" then
+            TestAssertIs "with the button's other property", the theOther of button 1 of stack tName, "theValue"
+            TestAssert "and the key of the list", "theKey" is among the lines of the customKeys of button 1 of stack tName
+            delete stack tName
+         end if
+      end repeat
+   end if
+   delete file tFile
+end TestListInACustomPropertyIsSaved

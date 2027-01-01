@@ -387,6 +387,13 @@ IO_stat OXTField::load(IO_handle stream, uint32_t version)
 				break;
 			}
 	}
+
+	// OXT-Beyond: In a damaged file a scroll bar can be missing that the flags
+	//   say the field has. Opening the field went to it, and the engine ended.
+	if (vscrollbar == NULL)
+		flags &= ~F_VSCROLLBAR;
+	if (hscrollbar == NULL)
+		flags &= ~F_HSCROLLBAR;
 	return IO_NORMAL;
 }
 
@@ -589,10 +596,6 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
             if (loadattrs(stream, version) != IO_NORMAL)
                 return checkloadstat(IO_ERROR);
 		
-		// If the whole text isn't covered by the saved blocks, the index of the
-		// portion not covered needs to be retained so that it can be added to
-		// the paragraph text at the end of loading.
-		uindex_t t_last_added = 0;
 		while (True)
 		{
 			if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
@@ -621,7 +624,6 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 					// using the correct encoding and get fixed up below.
 					findex_t index, len;
 					newblock->GetRange(index, len);
-                    t_last_added = index+len;
 
                     // SN-2014-10-31: [[ Bug 13881 ]] Ensure that the block hasn't been corrupted.
                     //  (leads to a potential crash, in case the corrupted stack ends up to be valid).
@@ -716,7 +718,12 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 					
 					// If we have no blocks, add all the text to the paragraph. Because
 					// there were no blocks to say it was unicode, it must be native.
-					if (t_last_added == 0)
+					//
+					// OXT-Beyond: with blocks it is theirs alone. When the last one
+					//   had no text, all of the text was added here, with no block
+					//   for it, which no field showed: a paragraph of more than one
+					//   block was then laid out for ever.
+					if (blocks == NULL)
 					{
                         if (!OXTStringAppendNativeChars(*m_text, (const char_t*)*t_text_data, t_length))
 							return checkloadstat(IO_ERROR);
@@ -746,6 +753,9 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
             if ((stat = loadattrs(stream, version)) != IO_NORMAL)
                 return checkloadstat(stat);
 		
+		// OXT-Beyond: How much of the text in the file, before the next block,
+		//   no block has (see below)
+		findex_t t_left_out = 0;
 		while (True)
 		{
 			if ((stat = IO_read_uint1(&type, stream)) != IO_NORMAL)
@@ -769,32 +779,49 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
                     // the 7.0 blocks are always Unicode).
                     newblock->SetRange(newblock->GetOffset()/2, newblock->GetLength()/2);
 
-                    // OXT-Beyond: Keep each block inside the paragraph's text and
-                    //   after the block before it, as the engine writes them (the
+                    // OXT-Beyond: Each block starts where the one before it ends,
+                    //   inside the paragraph's text, as the engine writes them (the
                     //   loader of the format before 7.0 above makes sure of it its
                     //   own way, Bug 13552). A damaged file's block could run past
                     //   the text (from 8.1 its offset or length could even be
                     //   negative), and what read the text through it, such as the
-                    //   htmlText, read past the end of the string. A block the
-                    //   engine wrote is left as it is.
+                    //   htmlText, read past the end of the string. Or it began later
+                    //   on, and the text that no block had ended the engine when the
+                    //   field was shown: that text is left out, as it is from a file
+                    //   of the format before 7.0. A block the engine wrote is left
+                    //   as it is.
                     findex_t t_text_length, t_start, t_offset, t_length;
                     t_text_length = findex_t(OXTMin(OXTStringGetLength(*m_text), uindex_t(INT32_MAX)));
                     t_start = 0;
                     if (blocks != nil)
                         t_start = blocks->prev()->GetOffset() + blocks->prev()->GetLength();
                     newblock->GetRange(t_offset, t_length);
-                    if (t_offset < t_start || t_length < 0 || t_offset > t_text_length ||
-                        t_length > t_text_length - t_offset)
+                    t_offset = OXTMin(OXTMax(t_offset, t_start + t_left_out) - t_left_out, t_text_length);
+                    t_length = OXTMin(OXTMax(t_length, findex_t(0)), t_text_length - t_offset);
+                    if (t_offset > t_start)
                     {
-                        t_offset = OXTMin(OXTMax(t_offset, t_start), t_text_length);
-                        t_length = OXTMin(OXTMax(t_length, findex_t(0)), t_text_length - t_offset);
-                        newblock->SetRange(t_offset, t_length);
+                        if (!OXTStringRemove(*m_text, OXTRangeMake(uindex_t(t_start), uindex_t(t_offset - t_start))))
+                            return checkloadstat(IO_ERROR);
+                        t_left_out += t_offset - t_start;
+                        t_offset = t_start;
                     }
+                    newblock->SetRange(t_offset, t_length);
                     
 					newblock.Release()->appendto(blocks);
 				}
 				break;
 				default:
+					// OXT-Beyond: and the text after the last block. No field showed
+					//   it, and a paragraph of more than one block was laid out for
+					//   ever.
+					if (blocks != nil)
+					{
+						uindex_t t_end = uindex_t(blocks->prev()->GetOffset() + blocks->prev()->GetLength());
+						uindex_t t_text_length = OXTStringGetLength(*m_text);
+						if (t_end < t_text_length &&
+						    !OXTStringRemove(*m_text, OXTRangeMake(t_end, t_text_length - t_end)))
+							return checkloadstat(IO_ERROR);
+					}
 					OXTS_seek_cur(stream, -1);
 					return IO_NORMAL;
 			}

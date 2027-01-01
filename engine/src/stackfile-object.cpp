@@ -1556,8 +1556,19 @@ IO_stat OXTObject::loadarraypropsets_legacy(OXTObjectInputStream& p_stream)
 IO_stat OXTObject::saveunnamedpropset_legacy(IO_handle stream)
 {
 	OXTObjectPropertySet *p = props;
-	while (!p->hasname(kOXTEmptyName))
+	while (p != NULL && !p->hasname(kOXTEmptyName))
 		p = p->getnext();
+
+	// OXT-Beyond: The object of a damaged file can have named sets and not the
+	//   one with no name, which is always written: an empty one is then, as
+	//   the loader makes one. This went past the last set, and the engine ended.
+	OXTAutoPointer<OXTObjectPropertySet> t_none;
+	if (p == NULL)
+	{
+		if (!OXTObjectPropertySet::createwithname(kOXTEmptyName, &t_none))
+			return IO_ERROR;
+		p = *t_none;
+	}
 	return p->saveprops_legacy(stream);
 }
 

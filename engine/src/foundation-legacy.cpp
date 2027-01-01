@@ -559,7 +559,9 @@ bool OXTValueConvertToStringForSave(OXTValueRef self, OXTStringRef& r_string)
 		r_string = OXTValueRetain(kOXTEmptyString);
 		break;
 	default:
-		OXTAssert(false);
+		// OXT-Beyond: The formats this is for have nothing for the other kinds
+		//   of value (a list). It said that there was a string, and gave none.
+		r_string = OXTValueRetain(kOXTEmptyString);
 		break;
 	}
 

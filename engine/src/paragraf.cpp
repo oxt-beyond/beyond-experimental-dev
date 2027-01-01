@@ -302,8 +302,11 @@ void OXTParagraph::SetBlockDirectionLevel(findex_t si, findex_t ei, uint8_t leve
         bptr = bptr->next();
     }
 	// PM-2016-01-19: [[ Bug 16741]] If bptr == bptr->next() then LC never exits this endless loop and hangs
+	//
+	// OXT-Beyond: The same with more than one block, which went round for ever
+	//   when they do not reach ei.
     while (t_block_index + t_block_length < gettextlength()
-           && t_block_index + t_block_length < ei && bptr != bptr->next());
+           && t_block_index + t_block_length < ei && bptr != blocks);
 }
 
 void OXTParagraph::resolvetextdirections()
