@@ -91,9 +91,12 @@ private function Focused pControl, pWidth
 end Focused
 
 -- In the look of Windows 95 dots go around the button, three pixels from its edge; around its words alone
--- where a checkbox has one line of them. On a Mac of that time nothing said it
+-- where a checkbox has one line of them. On a Mac of that time nothing said it.
+-- Only Linux and Windows have dots for it. On the other systems (a Mac of today, a phone, a page) it is a line in the
+-- background color of the button, so nothing is seen of it on a button that is filled with that color
 on TestFocusOfButtons
-   local tStyle, tLines, tWhat, tRect
+   local tStyle, tLines, tWhat, tRect, tHasDots
+   put the platform is among the items of "Linux,Win32" into tHasDots
    set the defaultStack to "FocusLooks"
    create button "b"
    set the traversalOn of button "b" to true
@@ -106,8 +109,14 @@ on TestFocusOfButtons
          set the label of button "b" to tLines
          put "a button of style" && tStyle && "with" && the number of lines of tLines && "of text" into tWhat
          set the lookAndFeel to "Windows 95"
-         put word 3 of Focused(the long id of button "b", 120) into tRect
+         put Focused(the long id of button "b", 120) into tRect
+         if tRect is not "nothing" then
+            put word 3 of tRect into tRect
+         end if
          switch
+            case not tHasDots and tStyle is among the items of "rectangle,shadow,roundrect"
+               TestAssertIs tWhat, tRect, "nothing"
+               break
             case tStyle is "checkbox" and the number of lines of tLines is 1
                TestAssert "around its words alone," && tWhat & ":" && tRect, item 1 of tRect > 10 and item 2 of tRect > 5 and \
                      item 3 of tRect < 90 and item 4 of tRect < 35
