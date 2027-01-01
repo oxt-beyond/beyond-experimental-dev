@@ -3250,6 +3250,9 @@ void OXTInterfaceExecClone(OXTExecContext& ctxt, OXTObject *p_target, OXTStringR
 		{
 			OXTCard *t_card = (OXTCard *)p_target;
 			t_card->getstack()->leaveedit();
+			// OXT-Beyond: (the clone goes to the default stack. Among the card that is there
+			// while a group is edited it was lost, and its stack with it)
+			OXTDefaultStackGet()->leaveedit();
 			t_object = t_card->clone(True, True);
 		}
 		break;

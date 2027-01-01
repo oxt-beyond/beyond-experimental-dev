@@ -1,0 +1,126 @@
+script "CoreInterfaceEditingGroups"
+/*
+Copyright (C) 2027 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+
+/*
+While a group is edited ("start editing group 1"), its stack shows a card that is there only for
+that, and the stack's own cards wait until it ends. These tests do something to the own cards in
+the meantime.
+*/
+
+on TestSetup
+   lock messages
+   create invisible stack "EditGroups"
+   set the defaultStack to "EditGroups"
+   set the name of this card to "One"
+   create group "Group"
+   create button "Inside" in group "Group"
+   create button "Outside"
+   create card "Two"
+   create card "Three"
+   create invisible stack "EditOther"
+   set the name of card 1 of stack "EditOther" to "Other"
+   create button "Guest" in card 1 of stack "EditOther"
+   create group "Guests" in card 1 of stack "EditOther"
+   set the defaultStack to "EditGroups"
+   go card "One"
+   unlock messages
+end TestSetup
+
+on TestTeardown
+   lock messages
+   set the defaultStack to the short name of me
+   if there is a stack "EditOther" then delete stack "EditOther"
+   if there is a stack "EditGroups" then delete stack "EditGroups"
+   unlock messages
+end TestTeardown
+
+private function _Cards
+   local tNames, tCard
+   repeat with tCard = 1 to the number of cards of stack "EditGroups"
+      put the short name of card tCard of stack "EditGroups" & comma after tNames
+   end repeat
+   delete the last char of tNames
+   return tNames
+end _Cards
+
+private function _Controls pCard
+   local tNames, tControl
+   repeat with tControl = 1 to the number of controls of card pCard of stack "EditGroups"
+      put the short name of control tControl of card pCard of stack "EditGroups" & comma after tNames
+   end repeat
+   delete the last char of tNames
+   return tNames
+end _Controls
+
+-- (The clone came among the card that is there for the editing, and both were gone when that ended:
+-- the next that asked for a card of the stack ended the engine)
+on TestACardOfAnotherStackIsCloned
+   set the defaultStack to "EditGroups"
+   start editing group "Group" of card "One"
+   clone card 1 of stack "EditOther"
+   TestAssertIs "it comes after the card that the stack was at", _Cards(), "One,Other,Two,Three"
+   TestAssertIs "the stack is at it", the short name of this card, "Other"
+   TestAssertIs "its controls are on it", _Controls("Other"), "Guest,Guests"
+   TestAssertIs "what was edited has what it had", _Controls("One"), "Group,Inside,Outside"
+   TestAssertIs "and the other stack too", the number of controls of card 1 of stack "EditOther", 2
+end TestACardOfAnotherStackIsCloned
+
+on TestACardOfTheStackIsCloned
+   set the defaultStack to "EditGroups"
+   start editing group "Group" of card "One"
+   clone card "Three"
+   TestAssertIs "it comes after the card that the stack was at", _Cards(), "One,Three,Two,Three"
+   TestAssertIs "what was edited has what it had", _Controls("One"), "Group,Inside,Outside"
+end TestACardOfTheStackIsCloned
+
+-- (The card was gone when the editing ended)
+on TestACardGetsAnotherNumber
+   set the defaultStack to "EditGroups"
+   start editing group "Group" of card "One"
+   set the layer of card "Three" to 1
+   stop editing
+   TestAssertIs "the last is the first", _Cards(), "Three,One,Two"
+
+   start editing group "Group" of card "One"
+   set the number of card "Three" to 99
+   stop editing
+   TestAssertIs "the first is the last", _Cards(), "One,Two,Three"
+
+   start editing group "Group" of card "One"
+   set the layer of card "One" to 2
+   set the layer of this card to 3
+   stop editing
+   TestAssertIs "the one that the group is on has another place, and the one for the editing has none", _Cards(), "Two,One,Three"
+   TestAssertIs "what was edited has what it had", _Controls("One"), "Group,Inside,Outside"
+end TestACardGetsAnotherNumber
+
+-- (The engine looked for ever for a card that was not there)
+on TestTheCurrentCard
+   set the defaultStack to "EditGroups"
+   start editing group "Group" of card "One"
+   set the currentCard of stack "EditGroups" to "Nowhere"
+   set the currentCard of stack "EditGroups" to 99
+   stop editing
+   TestAssertIs "a card that is not there", the currentCard of stack "EditGroups", "One"
+
+   start editing group "Group" of card "One"
+   set the currentCard of stack "EditGroups" to "Three"
+   TestAssertIs "one that is", the currentCard of stack "EditGroups", "Three"
+   TestAssertIs "all are there", _Cards(), "One,Two,Three"
+end TestTheCurrentCard

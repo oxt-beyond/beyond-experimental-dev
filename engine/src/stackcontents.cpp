@@ -43,17 +43,21 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 void OXTStack::renumber(OXTCard *card, uint4 newnumber)
 {
-	card->remove
-	(cards);
-	if (cards == NULL || newnumber-- <= 1)
-		card->insertto(cards);
+	// OXT-Beyond: while a group is edited the cards are the saved ones. The card came among
+	// what is there for the editing, and was gone when that ended.
+	if (iscardofediting(card))
+		return;
+	OXTCard*& t_cards = editing != NULL ? savecards : cards;
+	card->remove(t_cards);
+	if (t_cards == NULL || newnumber-- <= 1)
+		card->insertto(t_cards);
 	else
 	{
-		OXTCard *cptr = cards;
+		OXTCard *cptr = t_cards;
 		while (--newnumber)
 		{
 			cptr = cptr->next();
-			if (cptr->next() == cards)
+			if (cptr->next() == t_cards)
 				break;
 		}
 		cptr->append(card);

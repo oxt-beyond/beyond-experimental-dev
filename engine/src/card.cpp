@@ -1601,6 +1601,14 @@ OXTCard *OXTCard::clone(Boolean attach, Boolean controls, OXTStack *p_parent)
     {
         p_parent = OXTDefaultStackGet();
     }
+	// OXT-Beyond: a new card comes among the cards of the stack, and not beside the one that is
+	// there while a group is edited. (Who wants the new card ends the editing with its messages;
+	// a handler of these may have begun another one)
+	if (attach && p_parent->isediting())
+	{
+		OXTMessagesLocked t_locked;
+		p_parent->leaveedit();
+	}
 	newcptr->parent = p_parent;
 	Boolean diffstack = getstack() != OXTDefaultStackGet();
 	if (controls)
