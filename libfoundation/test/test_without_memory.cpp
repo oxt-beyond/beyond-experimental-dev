@@ -180,6 +180,20 @@ static compare_t compare_elements_of(void *, const OXTValueRef p_left, const OXT
 	return compare_elements(&p_left, &p_right);
 }
 
+extern "C" bool OXTAggregateTypeInfo(OXTStringRef p_binding, OXTTypeInfoRef& r_typeinfo);
+
+// The type of a C structure with very many parts (each is a letter)
+static bool make_structure(OXTTypeInfoRef& r_type)
+{
+	static OXTStringRef s_parts = nil;
+	if (s_parts == nil)
+	{
+		std::vector<char_t> t_letters(20000, 'j');
+		EXPECT_TRUE(OXTStringCreateWithNativeChars(t_letters.data(), t_letters.size(), s_parts));
+	}
+	return OXTAggregateTypeInfo(s_parts, r_type);
+}
+
 // A record with an array of each kind that a compiled extension has
 struct ArraysPart
 {
@@ -431,6 +445,7 @@ static const Step kSteps[] =
 
 	// Errors
 	OTHER("OXTErrorCreateWithMessage", OXTAutoErrorRef r; return OXTErrorCreateWithMessage(kOXTGenericErrorTypeInfo, s_given.text, nil, &r);),
+	OTHER("OXTAggregateTypeInfo", OXTAutoTypeInfoRef r; return make_structure(&r);),
 
 	// Streams
 	OTHER("OXTPickleRead", return read_record();),
