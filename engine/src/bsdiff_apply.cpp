@@ -73,7 +73,8 @@ static bool bspatchmain(OXTBsDiffInputStream *p_patch_stream, OXTBsDiffInputStre
 			p_patch_stream -> ReadInt32(t_control_byte_size) &&
 			p_patch_stream -> ReadInt32(t_diff_size) &&
 			p_patch_stream -> ReadInt32(t_extra_size) &&
-			p_patch_stream -> ReadInt32(t_new_size);
+			p_patch_stream -> ReadInt32(t_new_size) &&
+			t_control_byte_size >= 0 && t_diff_size >= 0 && t_extra_size >= 0 && t_new_size >= 0;
 
 	uindex_t t_old_size;
 	if (t_success)
@@ -81,39 +82,35 @@ static bool bspatchmain(OXTBsDiffInputStream *p_patch_stream, OXTBsDiffInputStre
 
 	// Allocate the data arrays
 
-	// OXT-Beyond: all of them are freed at the end, also when a size could not
-	// be read and none was allocated
-	uint8_t *t_old_data, *t_new_data, *t_diff_data, *t_extra_data;
-	int32_t *t_control_data;
-	t_old_data = nil;
-	t_new_data = nil;
-	t_diff_data = nil;
-	t_extra_data = nil;
-	t_control_data = nil;
+	OXTAutoArray<uint8_t> t_old_data, t_new_data, t_diff_data, t_extra_data;
+	OXTAutoArray<int32_t> t_control_data;
 	if (t_success)
 		t_success =
-			OXTMemoryNewArray(t_old_size, t_old_data) &&
-			OXTMemoryNewArray(t_new_size, t_new_data) &&
-			OXTMemoryNewArray(t_control_byte_size / 4, t_control_data) &&
-			OXTMemoryNewArray(t_diff_size, t_diff_data) &&
-			OXTMemoryNewArray(t_extra_size, t_extra_data);
+			t_old_data . New(t_old_size) &&
+			t_new_data . New(t_new_size) &&
+			t_control_data . New(t_control_byte_size / 4) &&
+			t_diff_data . New(t_diff_size) &&
+			t_extra_data . New(t_extra_size);
 
 	// Read in the data
 
 	if (t_success)
-		t_success = p_input_stream -> ReadBytes(t_old_data, t_old_size);
+		t_success = p_input_stream -> ReadBytes(t_old_data . Ptr(), t_old_size);
 
 	if (t_success)
-		for(int32_t i = 0; i < t_control_byte_size / 4; i++)
+		for(int32_t i = 0; i < t_control_byte_size / 4 && t_success; i++)
 			t_success = p_patch_stream -> ReadInt32(t_control_data[i]);
 
 	if (t_success)
 		t_success =
-			p_patch_stream -> ReadBytes(t_diff_data, t_diff_size) &&
-			p_patch_stream -> ReadBytes(t_extra_data, t_extra_size);
+			p_patch_stream -> ReadBytes(t_diff_data . Ptr(), t_diff_size) &&
+			p_patch_stream -> ReadBytes(t_extra_data . Ptr(), t_extra_size);
 
 	// Now do the processing
-	int32_t t_new_pos, t_old_pos, t_ctrl_pos, t_diff_pos, t_extra_pos;
+	// (Where it is in the old data is added up from what the patch says, and
+	// can be outside it)
+	int32_t t_new_pos, t_ctrl_pos, t_diff_pos, t_extra_pos;
+	int64_t t_old_pos;
 	t_new_pos = 0;
 	t_old_pos = 0;
 	t_ctrl_pos = 0;
@@ -135,12 +132,13 @@ static bool bspatchmain(OXTBsDiffInputStream *p_patch_stream, OXTBsDiffInputStre
 
 		// Copy over the diff'd data and add in the old data
 		if (t_success &&
-			t_new_pos + t_ctrl_diff <= t_new_size &&
-			t_diff_pos + t_ctrl_diff <= t_diff_size)
+			t_ctrl_diff >= 0 &&
+			t_ctrl_diff <= t_new_size - t_new_pos &&
+			t_ctrl_diff <= t_diff_size - t_diff_pos)
 		{
-			OXTMemoryCopy(t_new_data + t_new_pos, t_diff_data + t_diff_pos, t_ctrl_diff);
+			OXTMemoryCopy(t_new_data . Ptr() + t_new_pos, t_diff_data . Ptr() + t_diff_pos, t_ctrl_diff);
 			for(int32_t i = 0; i < t_ctrl_diff; i++)
-				if (t_old_pos + i >= 0 && t_old_pos + i < (signed)t_old_size)
+				if (t_old_pos + i >= 0 && t_old_pos + i < (int64_t)t_old_size)
 					t_new_data[t_new_pos + i] += t_old_data[t_old_pos + i];
 
 			t_new_pos += t_ctrl_diff;
@@ -152,26 +150,23 @@ static bool bspatchmain(OXTBsDiffInputStream *p_patch_stream, OXTBsDiffInputStre
 
 		// Copy across the extra data
 		if (t_success &&
-			t_new_pos + t_ctrl_extra <= t_new_size &&
-			t_extra_pos + t_ctrl_extra <= t_extra_size)
+			t_ctrl_extra >= 0 &&
+			t_ctrl_extra <= t_new_size - t_new_pos &&
+			t_ctrl_extra <= t_extra_size - t_extra_pos)
 		{
-			OXTMemoryCopy(t_new_data + t_new_pos, t_extra_data + t_extra_pos, t_ctrl_extra);
+			OXTMemoryCopy(t_new_data . Ptr() + t_new_pos, t_extra_data . Ptr() + t_extra_pos, t_ctrl_extra);
 
 			t_new_pos += t_ctrl_extra;
 			t_extra_pos += t_ctrl_extra;
 			t_old_pos += t_ctrl_old;
 		}
+		else
+			t_success = false;
 	}
 
 	// Write the diff'd file
 	if (t_success)
-		t_success = p_output_stream -> WriteBytes(t_new_data, t_new_size);
-
-	OXTMemoryDeleteArray(t_extra_data);
-	OXTMemoryDeleteArray(t_diff_data);
-	OXTMemoryDeleteArray(t_control_data);
-	OXTMemoryDeleteArray(t_new_data);
-	OXTMemoryDeleteArray(t_old_data);
+		t_success = p_output_stream -> WriteBytes(t_new_data . Ptr(), t_new_size);
 
 	return t_success;
 }

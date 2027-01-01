@@ -20,6 +20,15 @@
 						# optimized build too, such as gtk_widget_get_type,
 						# and linux-gtk3.stubs has none of those
 						'G_DISABLE_CAST_CHECKS',
+
+						# One source is built for GTK 2 and for GTK 3, so it
+						# calls what both have, also where GTK 3 has a newer
+						# name for it beside the old one. Without these every
+						# such call is a warning, and one that says something
+						# is not seen among them
+						'GDK_DISABLE_DEPRECATION_WARNINGS',
+						'GTK_DISABLE_DEPRECATION_WARNINGS',
+						'PANGO_DISABLE_DEPRECATION_WARNINGS',
 					],
 
 					'include_dirs':

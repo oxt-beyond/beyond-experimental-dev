@@ -16,106 +16,135 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 /* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
    (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+   Seth Morrow (2026-2027); its Git history and CHANGELOG.md say what
+   changed. */
 
 #ifndef __LARGE_BUFFER__
 #define __LARGE_BUFFER__
 
-#include "stddef.h"
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 
+// A text that grows, of which nobody knows the length before. Without memory nothing more is added,
+// and there is none in the end: only that has to be looked at.
 class large_buffer_t
 {
 public:
 	large_buffer_t(void)
 		: m_data(NULL),
-		  m_frontier(NULL),
-		  m_capacity(0)
+		  m_length(0),
+		  m_capacity(0),
+		  m_failed(false)
 	{
 	}
 
 	~large_buffer_t(void)
 	{
-		if (m_data != NULL)
-			free(m_data);
+		free(m_data);
 	}
+
+	large_buffer_t(const large_buffer_t&) = delete;
+	large_buffer_t& operator = (const large_buffer_t&) = delete;
 
 	void append(char p_char)
 	{
 		append(&p_char, 1);
 	}
 
-	void append(const void *p_data, unsigned int p_length)
+	void append(const void *p_data, size_t p_length)
 	{
 		// (with no data there may be no buffer, and no pointer to the data)
 		if (p_length == 0)
 			return;
 
-		if (m_frontier - m_data + p_length > m_capacity)
-			if (!extend(p_length))
-				return;
+		if (m_failed || (p_length > m_capacity - m_length && !extend(p_length)))
+			return;
 
-		memcpy(m_frontier, p_data, p_length);
-		m_frontier = m_frontier + p_length;
+		memcpy(m_data + m_length, p_data, p_length);
+		m_length += p_length;
 	}
 
-    void *ptr(void)
-    {
-        return m_data;
-    }
-    
-    ptrdiff_t length(void)
-    {
-        return m_frontier - m_data;
-    }
-    
-	// Gives the buffer to the caller, who frees it. If nothing was appended,
-	// there is none: r_data is NULL and r_length 0.
-	void grab(void*& r_data, unsigned int& r_length)
+	// What was to be added could not be made, for want of memory
+	void fail(void)
 	{
-		r_length = m_frontier - m_data;
-		r_data = m_data;
-		if (r_length != 0)
+		m_failed = true;
+	}
+
+	bool failed(void) const
+	{
+		return m_failed;
+	}
+
+	const char *ptr(void) const
+	{
+		return m_data;
+	}
+
+	size_t length(void) const
+	{
+		return m_length;
+	}
+
+	void clear(void)
+	{
+		free(m_data);
+		m_data = NULL;
+		m_length = 0;
+		m_capacity = 0;
+		m_failed = false;
+	}
+
+	// Gives the text to the caller, who frees it. If there was no memory for
+	// all of it, or nothing was appended, there is none.
+	char *grab(void)
+	{
+		char *t_data = NULL;
+		if (!m_failed && m_data != NULL)
 		{
 			// The buffer stays where it is if it can't be made smaller
-			void *t_data = realloc(m_data, r_length);
-			if (t_data != NULL)
-				r_data = t_data;
+			t_data = (char *)realloc(m_data, m_length);
+			if (t_data == NULL)
+				t_data = m_data;
+			m_data = NULL;
 		}
 
-		m_data = NULL;
-		m_frontier = NULL;
-		m_capacity = 0;
+		clear();
+		return t_data;
 	}
 
 private:
 	char *m_data;
-	char *m_frontier;
-	unsigned int m_capacity;
+	size_t m_length;
+	size_t m_capacity;
+	bool m_failed;
 
-	bool extend(unsigned int p_amount)
+	bool extend(size_t p_amount)
 	{
-		unsigned int t_new_capacity;
-		t_new_capacity = (m_frontier - m_data) + p_amount;
-		if (t_new_capacity < 4096)
-			t_new_capacity = (t_new_capacity + 4095) & ~4095;
-		else if (t_new_capacity < 65536)
-			t_new_capacity = (t_new_capacity + 65535) & ~65535;
+		size_t t_needed, t_capacity;
+		t_needed = m_length + p_amount;
+		if (t_needed < 4096)
+			t_capacity = (t_needed + 4095) & ~(size_t)4095;
+		else if (t_needed < 65536)
+			t_capacity = (t_needed + 65535) & ~(size_t)65535;
 		else
-			t_new_capacity = (t_new_capacity + 1024 * 1024 - 1) & ~(1024 * 1024 - 1);
+			t_capacity = (t_needed + 1024 * 1024 - 1) & ~(size_t)(1024 * 1024 - 1);
 
 		char *t_new_data;
-		t_new_data = (char *)realloc(m_data, t_new_capacity);
+		t_new_data = (char *)realloc(m_data, t_capacity);
 		if (t_new_data == NULL)
 		{
-			t_new_data = (char *)realloc(m_data, (m_frontier - m_data) + p_amount);
+			t_capacity = t_needed;
+			t_new_data = (char *)realloc(m_data, t_capacity);
 			if (t_new_data == NULL)
+			{
+				m_failed = true;
 				return false;
+			}
 		}
 
-		m_frontier = t_new_data + (m_frontier - m_data);
 		m_data = t_new_data;
-		m_capacity = t_new_capacity;
-
+		m_capacity = t_capacity;
 		return true;
 	}
 };

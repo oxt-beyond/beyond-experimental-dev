@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import socket
 import sys
 import tempfile
 import unittest
@@ -86,6 +87,65 @@ class MainTest(unittest.TestCase):
     def test_no_release_with_it_prints_nothing(self):
         status, printed, files, seen = self.run_main([rel('v0.2.9', ['x.zip'])])
         self.assertEqual((status, printed, files), (0, '', {}))
+
+
+class AgainTest(unittest.TestCase):
+    """What the network loses is asked for again."""
+
+    def run_main(self, answers, size=None):
+        """main()'s status, or what it raised, with these answers of
+        urlopen one after the other, then the files and the waits."""
+        listing = [rel('v0.2.9', ['OXT' + SUFFIX])]
+        if size is not None:
+            listing[0]['assets'][0]['size'] = size
+        answers = [Response(json.dumps(listing).encode()) if a == 'list' else a for a in answers]
+        waits = []
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(f.urllib.request, 'urlopen', mock.Mock(side_effect=answers)) as asked, \
+                mock.patch.object(f.time, 'sleep', waits.append), \
+                mock.patch('sys.stdout', new_callable=io.StringIO) as out, \
+                mock.patch('sys.stderr', new_callable=io.StringIO) as err:
+            try:
+                status = f.main(['--repo', 'o/r', '--suffix=' + SUFFIX, '--dir', d])
+            except OSError as e:
+                status = e
+            files = {n: open(os.path.join(d, n), 'rb').read() for n in os.listdir(d)}
+        self.assertEqual(asked.call_count, len(answers))
+        self.assertEqual(err.getvalue().count('(try '), len(waits) + (status != 0 and bool(waits)))
+        return status, out.getvalue(), files, waits
+
+    def test_a_name_that_is_not_found_for_a_moment(self):
+        lost = f.urllib.error.URLError(socket.gaierror(8, 'nodename nor servname provided, or not known'))
+        status, printed, files, waits = self.run_main([lost, lost, 'list', Response(b'archive')])
+        self.assertEqual((status, files, waits), (0, {'OXT' + SUFFIX: b'archive'}, [5, 10]))
+        self.assertEqual(len(printed.splitlines()), 1)
+        self.assertTrue(printed.startswith('v0.2.9 '))
+
+    def test_a_download_that_breaks_off(self):
+        class Broken(Response):
+            def read(self, size=-1):
+                raise ConnectionResetError('reset')
+        status, printed, files, waits = self.run_main(
+            ['list', Broken(), Response(b'arch'), Response(b'archive')], size=7)
+        self.assertEqual((status, files, waits), (0, {'OXT' + SUFFIX: b'archive'}, [5, 10]))
+
+    def test_the_server_is_busy(self):
+        def told(code):
+            return f.urllib.error.HTTPError('https://api', code, 'told', {}, io.BytesIO())
+        status, printed, files, waits = self.run_main([told(502), told(429), 'list', Response(b'archive')])
+        self.assertEqual((status, waits), (0, [5, 10]))
+
+    def test_an_answer_is_not_asked_for_again(self):
+        told = f.urllib.error.HTTPError('https://api', 404, 'Not Found', {}, io.BytesIO())
+        status, printed, files, waits = self.run_main([told])
+        self.assertIs(status, told)
+        self.assertEqual((printed, waits), ('', []))
+
+    def test_no_network_at_all_is_a_failure(self):
+        lost = f.urllib.error.URLError('no network')
+        status, printed, files, waits = self.run_main([lost] * f.TRIES)
+        self.assertIs(status, lost)
+        self.assertEqual((printed, sum(waits)), ('', 75))
 
 
 class WorkflowTest(unittest.TestCase):

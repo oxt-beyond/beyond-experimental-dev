@@ -53,7 +53,8 @@ bool OXTHcSynthInstrument(int p_index, int16_t *&r_samples, uint32_t &r_count, u
 // hcnotes.cpp) with the sound p_source (p_count mono samples at p_rate,
 // taken to sound middle C) at p_tempo quarter notes a minute (HyperCard's
 // 100 when p_tempo is not above 0). r_samples (freed with delete[]) holds
-// r_count samples at p_rate. False if p_notes holds no note.
+// r_count samples at p_rate. False if p_notes holds no note: r_count is 0
+// then. False too if there is no memory for them, and r_count is not 0.
 bool OXTHcRenderNotes(const int16_t *p_source, uint32_t p_count, uint32_t p_rate,
                      const char *p_notes, double p_tempo,
                      int16_t *&r_samples, uint32_t &r_count);

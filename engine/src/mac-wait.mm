@@ -63,7 +63,7 @@ void OXTPlatformBreakWait(void)
 	t_pool = [[NSAutoreleasePool alloc] init];
 	
 	NSEvent *t_event;
-	t_event = [NSEvent otherEventWithType:NSApplicationDefined
+	t_event = [NSEvent otherEventWithType:NSEventTypeApplicationDefined
 								 location:NSMakePoint(0, 0)
 							modifierFlags:0
 								timestamp:0

@@ -42,6 +42,10 @@ struct dotextmark_callback_state
 	OXTCustomPrinterTransform transform;
 	OXTCustomPrinterRectangle clip;
 	double font_size;
+
+	// Whether there was no memory for a part of the text. (Not every layout looks at what the
+	// callback returns.)
+	bool is_out_of_memory;
 };
 
 // OXT-Beyond: cairo prints nothing at all of a document in which a text has
@@ -109,7 +113,10 @@ static bool dotextmark_callback(void *p_context, const OXTTextLayoutSpan *p_span
 	OXTAutoArray<unichar_t> t_chars;
 	OXTAutoArray<uint16_t> t_char_clusters;
 	if (!t_chars . New(p_span -> char_count) || !t_char_clusters . New(p_span -> char_count))
+	{
+		context -> is_out_of_memory = true;
 		return false;
+	}
 	OXTMemoryCopy(t_chars . Ptr(), p_span -> chars, p_span -> char_count * sizeof(unichar_t));
 	OXTMemoryCopy(t_char_clusters . Ptr(), p_span -> clusters, p_span -> char_count * sizeof(uint16_t));
 	dotextmark_replace_invalid(t_chars . Ptr(), p_span -> char_count);
@@ -117,20 +124,24 @@ static bool dotextmark_callback(void *p_context, const OXTTextLayoutSpan *p_span
 
 	OXTAutoStringRef t_string;
     // SN-2014-06-17 [[ Bug 12595 ]] Not properly causing the bug, but it never hurts to get to use the right encoding
-    OXTStringCreateWithBytes((byte_t*)t_chars . Ptr(), p_span->char_count * 2, kOXTStringEncodingUTF16, false, &t_string);
-    
-	byte_t *t_bytes;
+	OXTAutoMallocPointer<byte_t> t_utf8;
 	uindex_t t_byte_count;
-	/* UNCHECKED */ OXTStringConvertToBytes(*t_string, kOXTStringEncodingUTF8, false, t_bytes, t_byte_count);
+	if (!OXTStringCreateWithBytes((byte_t*)t_chars . Ptr(), p_span->char_count * 2, kOXTStringEncodingUTF16, false, &t_string) ||
+		!OXTStringConvertToBytes(*t_string, kOXTStringEncodingUTF8, false, &t_utf8, t_byte_count))
+	{
+		context -> is_out_of_memory = true;
+		return false;
+	}
+	const byte_t *t_bytes;
+	t_bytes = *t_utf8;
 	
 	// Allocate a cluster index for every UTF-8 byte
-	uint32_t *t_clusters;
-	t_clusters = nil;
-	if (!OXTMemoryNewArray(t_byte_count, t_clusters))
-    {
-        OXTMemoryDeleteArray(t_bytes);
+	OXTAutoArray<uint32_t> t_clusters;
+	if (!t_clusters . New(t_byte_count))
+	{
+		context -> is_out_of_memory = true;
 		return false;
-    }
+	}
 	
 	// Now loop through and build up the cluster array. Notice we keep track of
 	// UTF-16 codepoint index by taking note of leading UTF-8 bytes.
@@ -190,13 +201,7 @@ static bool dotextmark_callback(void *p_context, const OXTTextLayoutSpan *p_span
 	t_font . size = t_font_size;
 	t_font . handle = t_font_handle;
 
-	bool t_success;
-	t_success = context -> device -> DrawText((const OXTCustomPrinterGlyph *)p_span -> glyphs, p_span -> glyph_count, (const char *)t_bytes, t_byte_count, t_clusters, t_font, context -> paint, context -> transform, context -> clip);
-
-	OXTMemoryDeleteArray(t_clusters);
-    OXTMemoryDeleteArray(t_bytes);
-	
-	return t_success;
+	return context -> device -> DrawText((const OXTCustomPrinterGlyph *)p_span -> glyphs, p_span -> glyph_count, (const char *)t_bytes, t_byte_count, t_clusters . Ptr(), t_font, context -> paint, context -> transform, context -> clip);
 }
 
 void OXTCustomMetaContext::dotextmark(OXTMark *p_mark)
@@ -204,17 +209,41 @@ void OXTCustomMetaContext::dotextmark(OXTMark *p_mark)
     OXTFontStruct *f = OXTFontGetFontStruct(p_mark -> text . font);
     
 	OXTAutoStringRef t_text_str;
-    if (p_mark -> text . unicode_override)
-        /* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)p_mark -> text . data, p_mark -> text . length, &t_text_str);
-    else
-        /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_text_str);
+	bool t_success;
+	if (p_mark -> text . unicode_override)
+		t_success = OXTStringCreateWithChars((const unichar_t*)p_mark -> text . data, p_mark -> text . length, &t_text_str);
+	else
+		t_success = OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_text_str);
 
-	unichar_t *t_chars = nil;
+	if (!t_success)
+	{
+		m_execute_error = true;
+		return;
+	}
+
+	// OXT-Beyond: the colour behind the text, if it has one, as the screen draws it
+	// (OXTGraphicsContext::drawtext_substring)
+	if (p_mark -> text . background != nil)
+	{
+		int32_t t_width, t_ascent;
+		t_width = (int32_t)ceilf(OXTFontMeasureText(p_mark -> text . font, *t_text_str, OXTGAffineTransformMakeIdentity()));
+		t_ascent = OXTFontGetAscent(p_mark -> text . font);
+
+		dofillbehind(p_mark, OXTU_make_rect(p_mark -> text . position . x, p_mark -> text . position . y - t_ascent,
+				t_width, t_ascent + OXTFontGetDescent(p_mark -> text . font)), p_mark -> text . background);
+	}
+
+	OXTAutoMallocPointer<unichar_t> t_chars;
 	uindex_t t_char_count = 0;
-	/* UNCHECKED */ OXTStringConvertToUnicode(*t_text_str, t_chars, t_char_count);
+	if (!OXTStringConvertToUnicode(*t_text_str, &t_chars, t_char_count))
+	{
+		m_execute_error = true;
+		return;
+	}
 	
 	dotextmark_callback_state t_state;
 	t_state . device = m_device;
+	t_state . is_out_of_memory = false;
 
 	t_state . paint . type = kOXTCustomPrinterPaintSolid;
 	t_state . paint . solid . red = p_mark -> fill -> colour . red / 65535.0;
@@ -232,8 +261,7 @@ void OXTCustomMetaContext::dotextmark(OXTMark *p_mark)
 
 	compute_clip(p_mark -> clip, t_state . clip);
 
-	if (!OXTTextLayout(t_chars, t_char_count, f, p_mark -> text . right_to_left, dotextmark_callback, &t_state))
+	if (!OXTTextLayout(*t_chars, t_char_count, f, p_mark -> text . right_to_left, dotextmark_callback, &t_state) ||
+		t_state . is_out_of_memory)
 		m_execute_error = true;
-
-	OXTMemoryDeleteArray(t_chars);
 }

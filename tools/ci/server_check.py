@@ -51,7 +51,8 @@ of PAGES are written to a site folder and each case of CASES requested:
 A case is a request (method, query, form or multipart body, cookies) and
 the checks on the answer: the status, headers and body. They cover the
 page syntax (<?lc ?> blocks and literal text), $_GET, $_GET_RAW, $_POST,
-$_POST_RAW, $_FILES with the uploaded file's contents, $_COOKIE,
+$_POST_RAW, $_FILES with the uploaded file's contents, forms that say
+less of a file than a browser does, $_COOKIE,
 $_SERVER, put header, put new header, a "Status:" header, put cookie
 with its attributes, include and require, start session and $_SESSION
 over two requests, a session's cookie name, lifetime and end, characters of
@@ -64,10 +65,11 @@ page makes of a card. On Linux and macOS a page that names
 the engine on its first line ("#!") is also run as a program of its own,
 as fcgiwrap and Apache's ExecCGI do. On the command line it checks the
 version, the $# and $0... variables, errors on standard error and quit's
-exit status, and that a script run by the engine's old name answers as by
-its new one. And a form of which the web server hands on only the first
-bytes gives the page an error that it can catch, whatever it does with
-$_POST first.
+exit status, that a script run by the engine's old name answers as by
+its new one, and that "encrypt" works without settings for OpenSSL and
+goes by those of the file that OPENSSL_CONF names. And a form of which the
+web server hands on only the first bytes gives the page an error that it
+can catch, whatever it does with $_POST first.
 
 The results these pin are the engine's as it was when the checks were
 written, which is LiveCode Community's: a change that alters one is a
@@ -526,6 +528,20 @@ def multipart(fields, files):
     return out, 'multipart/form-data; boundary=%s' % boundary
 
 
+def form(*parts):
+    """A multipart form as no browser sends it: each part is what its header
+    says, as it is, and its data."""
+    out = b''.join(('--oxtcheck\r\n%s\r\n\r\n' % header).encode() + data + b'\r\n'
+                   for header, data in parts)
+    return out + b'--oxtcheck--\r\n', 'multipart/form-data; boundary=oxtcheck'
+
+
+def form_request(page, *parts):
+    body, content_type = form(*parts)
+    return request(page, method='POST', body=body, content_type=content_type)
+
+
+NOTE = ('Content-Disposition: form-data; name="note"', b'a note')
 UPLOAD_BODY, UPLOAD_TYPE = multipart([('note', 'a note')],
                                      [('doc', 'report.txt', 'text/plain', b'uploaded\x00bytes')])
 
@@ -573,6 +589,31 @@ CASES = [
         ('error', lambda r: r.field('error'), ''),
         ('temporary file', lambda r: r.field('exists'), 'true'),
         ('contents', lambda r: r.field_bytes('data'), b'uploaded\x00bytes')]),
+    # Forms that say less of a part than a browser does, as a program can send
+    # them (srvcgi.cpp, srvmultipart.cpp). The type of a file is optional
+    # (RFC 7578, 4.4) and is then empty; a file that says no name is as
+    # wrong as a field that says none, and the page runs without the form
+    ('$_FILES without a type', form_request('upload.lc', NOTE, (
+        'Content-Disposition: form-data; name="doc"; filename="report.txt"', b'bytes')), [
+            ('the page ran', lambda r: r.status, 200),
+            ('field', lambda r: r.field('field'), 'a note'),
+            ('name', lambda r: r.field('name'), 'report.txt'),
+            ('type', lambda r: r.field('type'), ''),
+            ('size', lambda r: r.field('size'), '5'),
+            ('contents', lambda r: r.field_bytes('data'), b'bytes')]),
+    ('$_FILES: a file without a name of its field', form_request('upload.lc', (
+        'Content-Disposition: form-data; filename="report.txt"\r\nContent-Type: text/plain', b'bytes')), [
+            ('the page ran', lambda r: r.status, 200),
+            ('no file', lambda r: r.field('name'), ''),
+            ('to its end', lambda r: r.field('data'), '')]),
+    ('a form whose quotation mark does not end', form_request(
+        'upload.lc', ('Content-Disposition: form-data; name="note', b'a note')), [
+            ('the page ran', lambda r: r.status, 200),
+            ('field', lambda r: r.field('field'), 'a note')]),
+    ('a form whose last parameter is a name alone', form_request(
+        'upload.lc', ('Content-Disposition: form-data; name="note"; flag', b'a note')), [
+            ('the page ran', lambda r: r.status, 200),
+            ('field', lambda r: r.field('field'), 'a note')]),
     ('headers and cookies', request('headers.lc', cookie='incoming=from%20browser; other=1'), [
         ('content type', lambda r: r.header('Content-Type'), 'text/plain; charset=utf-8'),
         ('new header', lambda r: r.header('X-OXT-Check'), 'one'),
@@ -1498,6 +1539,35 @@ def run_env_bytes(engine, www, results):
                 r.field('ran') == 'yes' and r.field('agent') == '5' and r.field('b') == '1', say(r))
 
 
+def run_without_md5(engine, work, results):
+    """OpenSSL makes the key for a password with MD5. Where its settings (here
+    those of a file that leaves it with the older ciphers alone) have no MD5,
+    "encrypt ... with password" is an error and encrypts nothing."""
+    where = 'without MD5'
+    script = os.path.join(work, 'password.lc')
+    with open(script, 'w', newline='\n') as f:
+        f.write('<?lc\nput "nothing" into it\n'
+                'encrypt "text" using "bf" with password "secret" and salt "12345678"\n'
+                'put "it=" & base64Encode(it) & ";" & return\nput "error=" & the result & ";" & return\n?>')
+    settings = os.path.join(work, 'nomd5.cnf')
+    with open(settings, 'w', newline='\n') as f:
+        f.write('openssl_conf = all\n[all]\nalg_section = algorithms\n'
+                '[algorithms]\ndefault_properties = provider=legacy\n')
+    # (what comes back in base64: the text encrypted, then the word "nothing")
+    for what, named, it, error in (
+            ('with MD5 a password encrypts', None, 'U2FsdGVkX18xMjM0NTY3OCqlL8Ofhy85', ''),
+            ('without it that is an error', settings, 'bm90aGluZw==', 'SSL error')):
+        env = base_env()
+        if named:
+            env['OPENSSL_CONF'] = named
+        p = subprocess.run([engine, script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                           cwd=work, timeout=TIMEOUT)
+        r = Response(None, [], p.stdout)
+        given = r.field('error') or ''
+        results.add(where, what, r.field('it') == it and (error in given if error else given == ''),
+                    r.describe())
+
+
 # What run_no_document_root's page prints
 NO_ROOT_PAGE = '<?lc\nput "ran=yes;" & return\nput "root=" & $_SERVER["DOCUMENT_ROOT"] & ";" & return\n?>'
 
@@ -1819,6 +1889,46 @@ def run_old_name(engine, work, results):
                 repr(answers)[:600])
 
 
+# Where OpenSSL looks for its settings and certificates on Windows
+# (prebuilt/build-libraries-windows.ps1)
+OPENSSL_FOLDER = rb'C:\Program Files\Common Files\OXT-Beyond\SSL'
+# OpenSSL's settings that want approved algorithms alone, of which the engine's
+# OpenSSL has none
+APPROVED_ONLY = ('openssl_conf = all\n[all]\nalg_section = algorithms\n'
+                 '[algorithms]\ndefault_properties = fips=yes\n')
+
+
+def run_openssl_settings(engine, work, results, windows):
+    """"encrypt" goes by the settings of the file that OPENSSL_CONF names, and
+    needs none. On Windows OpenSSL's own folder is one of this computer."""
+    where = 'OpenSSL settings'
+    script = os.path.join(work, 'settings.lc')
+    with open(script, 'w', newline='\n') as f:
+        f.write('<?lc\nput "nothing" into it\n'
+                'encrypt "text" using "aes-128-cbc" with key "0123456789abcdef" and IV "fedcba9876543210"\n'
+                'put "it=" & base64Encode(it) & ";" & return\nput "error=" & the result & ";" & return\n?>')
+    settings = os.path.join(work, 'openssl.cnf')
+    with open(settings, 'w', newline='\n') as f:
+        f.write(APPROVED_ONLY)
+    # (what comes back in base64: the text encrypted, then the word "nothing")
+    for what, named, it, error in (
+            ('without a file "encrypt" works', None, 'Zx3TgczGx+PCwfGjhqnLow==', ''),
+            ('a file that OPENSSL_CONF names counts', settings, 'bm90aGluZw==', 'SSL error')):
+        env = base_env()
+        if named:
+            env['OPENSSL_CONF'] = named
+        p = subprocess.run([engine, script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                           cwd=work, timeout=TIMEOUT)
+        r = Response(None, [], p.stdout)
+        given = r.field('error') or ''
+        results.add(where, what, r.field('it') == it and (error in given if error else given == ''),
+                    r.describe())
+    if windows:
+        with open(engine, 'rb') as f:
+            results.add(where, "the engine's OpenSSL has the folder that it was built with", OPENSSL_FOLDER in f.read(),
+                        'no %r in %s' % (OPENSSL_FOLDER, engine))
+
+
 def default_platform():
     if sys.platform.startswith('win'):
         return 'win-x86_64'
@@ -1898,12 +2008,14 @@ def main(argv=None):
             os.chmod(sessions, 0o777)
         run_command_line(engine, work, args.repo, results)
         run_old_name(engine, work, results)
+        run_openssl_settings(engine, work, results, p.family == 'windows')
         run_cases(CgiTransport(engine, www), results, work, sessions)
         transports.append('as a CGI program')
         if p.family != 'windows':
             run_shebang(engine, www, results)
             run_shell(engine, work, results)
             run_env_bytes(engine, www, results)
+        run_without_md5(engine, work, results)
         run_no_document_root(engine, www, results, p.family == 'windows')
         run_body_in_pieces(engine, www, results)
         run_broken_off_form(engine, www, results)

@@ -290,7 +290,7 @@ static bool s_lock_responder_change = false;
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(popupWindowClosed:) name:NSWindowWillCloseNotification object:self];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(popupWindowShouldClose:) name:NSApplicationDidResignActiveNotification object:nil];
     
-    m_monitor = [NSEvent addLocalMonitorForEventsMatchingMask: NSLeftMouseDownMask | NSRightMouseDownMask | NSOtherMouseDownMask
+    m_monitor = [NSEvent addLocalMonitorForEventsMatchingMask: NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown | NSEventMaskOtherMouseDown
                                                       handler:^(NSEvent *incomingEvent)
                  {
                      NSEvent *result = incomingEvent;
@@ -509,10 +509,6 @@ void OXTMacPlatformWindowWindowMoved(NSWindow *self, OXTPlatformWindowRef p_wind
 - (void)windowDidChangeBackingProperties:(NSNotification *)notification
 {
     //OXTLog("didChangeBacking %lf", objc_msgSend_fpret(m_window -> GetHandle(), @selector(backingScaleFactor)));
-}
-
-- (void)didEndSheet: (NSWindow *)sheet returnCode: (NSInteger)returnCode contextInfo: (void *)info
-{
 }
 
 //////////
@@ -795,7 +791,10 @@ void OXTMacPlatformWindowWindowMoved(NSWindow *self, OXTPlatformWindowRef p_wind
 	m_allowed_drag_operations = operations;
 	m_drag_operation = NSDragOperationNone;
 	
-	// (This comes back when the drag is over)
+	// (This comes back when the drag is over. It stays, as the newer call comes back
+	// at once, and the engine has to say here what became of the drag)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 	[self dragImage: image
 				at: t_image_loc 
 				offset: NSZeroSize 
@@ -803,6 +802,7 @@ void OXTMacPlatformWindowWindowMoved(NSWindow *self, OXTPlatformWindowRef p_wind
 				pasteboard: pboard
 				source: self
 				slideBack: YES];
+#pragma clang diagnostic pop
 				
 	// OXT-Beyond: the dragAction in dragEnd was "none" after every drag to
 	// another program
@@ -865,7 +865,7 @@ void OXTMacPlatformWindowWindowMoved(NSWindow *self, OXTPlatformWindowRef p_wind
 - (NSDragOperation)draggingUpdated: (id<NSDraggingInfo>)sender
 {
 	OXTPoint t_location;
-	OXTMacPlatformMapScreenNSPointToOXTPoint([[self window] convertBaseToScreen: [sender draggingLocation]], t_location);
+	OXTMacPlatformMapScreenNSPointToOXTPoint([[self window] convertPointToScreen: [sender draggingLocation]], t_location);
 	
 	OXTMacPlatformWindow *t_window;
 	t_window = [self platformWindow];
@@ -940,7 +940,7 @@ void OXTMacPlatformWindowWindowMoved(NSWindow *self, OXTPlatformWindowRef p_wind
 		return;
 
 	CGContextRef t_graphics;
-	t_graphics = (CGContextRef)[[NSGraphicsContext currentContext] graphicsPort];
+	t_graphics = [[NSGraphicsContext currentContext] CGContext];
 	
 	const NSRect *t_update_rects;
 	NSInteger t_update_rect_count;
@@ -1559,7 +1559,7 @@ void OXTMacPlatformWindow::DoShowAsSheet(OXTPlatformWindowRef p_parent)
 	((OXTMacPlatformWindow *)m_parent) -> m_has_sheet = true;
 	
 	s_showing_sheet = true;
-	[NSApp beginSheet: m_window_handle modalForWindow: t_parent -> m_window_handle modalDelegate: m_delegate didEndSelector: @selector(didEndSheet:returnCode:contextInfo:) contextInfo: nil];
+	[t_parent -> m_window_handle beginSheet: m_window_handle completionHandler: nil];
 }
 
 void OXTMacPlatformWindow::DoHide(void)
@@ -1698,7 +1698,7 @@ void OXTMacPlatformWindow::FlushPendingDraws(void)
 			}
 			
 			NSEvent *t_event;
-			t_event = [NSApp nextEventMatchingMask: NSApplicationDefinedMask
+			t_event = [NSApp nextEventMatchingMask: NSEventMaskApplicationDefined
 										 untilDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]
 											inMode: NSEventTrackingRunLoopMode
 										   dequeue: YES];
@@ -1726,7 +1726,7 @@ void OXTMacPlatformWindow::DoUpdate(void)
 	t_shadow_changed = (m_shadow_changed || !m_is_opaque) && m_has_shadow;
 	
 	if (t_shadow_changed)
-		NSDisableScreenUpdates();
+		OXTMacDisableScreenUpdates();
 	
 	// Mark the bounding box of the dirty region for needing display.
 	// COCOA-TODO: Make display update more specific.
@@ -1767,7 +1767,7 @@ void OXTMacPlatformWindow::DoUpdate(void)
         // MW-2014-06-11: [[ Bug 12495 ]] Turn the shadow off and on to force recaching.
         [m_window_handle setHasShadow: NO];
         [m_window_handle setHasShadow: YES];
-		NSEnableScreenUpdates();
+		OXTMacEnableScreenUpdates();
     }
 }
 
@@ -1835,17 +1835,17 @@ void OXTMacPlatformWindow::DoMapFrameRectToContentRect(OXTRectangle p_frame, OXT
 void OXTMacPlatformWindow::ComputeCocoaStyle(NSUInteger& r_cocoa_style)
 {
 	NSUInteger t_window_style;
-	t_window_style = NSBorderlessWindowMask;
+	t_window_style = NSWindowStyleMaskBorderless;
 	if (m_has_title_widget)
-		t_window_style |= NSTitledWindowMask;
+		t_window_style |= NSWindowStyleMaskTitled;
 	if (m_has_close_widget)
-		t_window_style |= NSClosableWindowMask;
+		t_window_style |= NSWindowStyleMaskClosable;
 	if (m_has_collapse_widget)
-		t_window_style |= NSMiniaturizableWindowMask;
+		t_window_style |= NSWindowStyleMaskMiniaturizable;
 	if (m_has_size_widget)
-		t_window_style |= NSResizableWindowMask;
+		t_window_style |= NSWindowStyleMaskResizable;
 	if (m_style == kOXTPlatformWindowStylePalette)
-		t_window_style |= NSUtilityWindowMask;
+		t_window_style |= NSWindowStyleMaskUtilityWindow;
 	r_cocoa_style = t_window_style;
 }
 

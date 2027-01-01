@@ -261,6 +261,9 @@ def scenarios(platform):
         out += [('a character by its number', FIELD, by_number + ['key 9', 'key space', TEXT]),
                 ('a character by its number, and the focus goes', FIELD, by_number + ['do focus on nothing', 'key 9',
                                                                                       TEXT]),
+                ('typed in a second window, and text is selected in the first', FIELD, [
+                    'key a', 'key control+a', 'do inputCheckSecond', 'wait 200', 'move ' + SECOND, 'click 1', 'key b',
+                    'move ' + NOWHERE, 'do inputCheckNoSecond', TEXT]),
                 ('the keysDown, with a key that means nothing', CARD, ['down meaningless', 'down a', 'do inputCheckKeys',
                                                                        'up a', 'up meaningless'])]
     if is_windows:

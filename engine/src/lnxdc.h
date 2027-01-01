@@ -27,6 +27,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "lnx-selection.h"
 #include "clickcounter.h"
 
+#include <memory>
+#include <string>
+#include <vector>
+
 #define XLOOKUPSTRING_SIZE 32
 #define CONFIGURE_WAIT 0.5
 #define FOCUS_WAIT 0.5
@@ -41,11 +45,41 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <gtk/gtk.h>
 
+class OXTField;
+
+// OXT-Beyond: What an input method says: a text for the field, or what it composes so far
+// and where the caret is in that. (Nothing, when it does not compose any more)
+struct OXTLinuxInputText
+{
+    OXTLinuxInputText(OXTStringRef p_text, bool p_composing, int32_t p_caret)
+        : composing(p_composing), caret(p_caret)
+    {
+        text = OXTValueRetain(p_text);
+    }
+
+    OXTAutoStringRef text;
+    bool composing;
+    int32_t caret;
+};
+
+// A key that an input method of X11 itself has. It comes again when that leaves it to the engine.
+struct OXTLinuxGivenKey
+{
+    GdkEventType type;
+    guint32 time;
+    guint16 keycode;
+};
 
 class OXTEventnode : public OXTDLlist
 {
 public:
 	GdkEvent* event;
+    // OXT-Beyond: What an input method said, where the event is nothing (GDK_NOTHING), or what
+    // it said to this key
+    std::unique_ptr<OXTLinuxInputText> said;
+    // Whether the event is a key that it has had already
+    bool had_by_input_method = false;
+
 	OXTEventnode(GdkEvent* e)
 	{
 		event = e;
@@ -143,6 +177,20 @@ private:
 	bool m_was_held;
 };
 
+// OXT-Beyond: While one of these is in scope, the C library has the characters of the user's
+// locale. Otherwise it has those of "C" once GTK runs (gtk_init_check in lnxans.cpp), for all that
+// the engine does itself. An input method of X11 (XIM) gives only the characters of the locale
+// that is set when GTK opens it: none but those of ASCII.
+class OXTLinuxUserCharacters
+{
+public:
+	OXTLinuxUserCharacters(void);
+	~OXTLinuxUserCharacters(void);
+
+private:
+	std::string m_own;
+};
+
 OXTGFloat OXTLinuxGetLogicalToScreenScale(void);
 
 // The <id> field holds the PI_* index of the required cursor. The handle is
@@ -203,6 +251,28 @@ class OXTScreenDC : public OXTUIDC
     
     // Input context for IME integration
     GtkIMContext *m_im_context = nullptr;
+
+    // OXT-Beyond: The window that it works for
+    Window m_im_window = nullptr;
+    // Whether the input method is given a key whose turn it is. What it says to that
+    // is dealt with at once. But it can be another program, and then what it says comes later,
+    // when the engine or a dialog of GTK looks for events, which is in the middle of a script
+    // too: that waits for its turn among the events.
+    bool m_im_is_asked = false;
+    // Whether it is one of X11 itself, and whether it has had the key that is dealt with
+    bool m_im_is_of_x11 = false;
+    bool m_im_had_key = false;
+    // The key that it is given at the moment, those that one of X11 has, and whether what it
+    // says is for no field
+    GdkEventKey *m_im_key = nullptr;
+    std::vector<OXTLinuxGivenKey> m_im_has_keys;
+    bool m_im_is_left = false;
+    // The field that a text of its goes into at the moment (only to compare it), and what it
+    // composes since then
+    OXTField *m_im_field = nullptr;
+    std::unique_ptr<OXTLinuxInputText> m_im_composes_next;
+    // What the field shows of what is composed. It keeps that when the user clicks elsewhere
+    OXTAutoStringRef m_im_shown;
 
 public:
 	
@@ -355,6 +425,7 @@ public:
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);
+    void EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_t p_caret);
     
     // What a window manager has said of a window can turn out to be true
     // after all when it says nothing more (lnx-window.cpp)
@@ -379,6 +450,16 @@ public:
     void IME_OnPreeditEnd(GtkIMContext*);
     void IME_OnPreeditStart(GtkIMContext*);
     void IME_OnRetrieveSurrounding(GtkIMContext*);
+    void IME_Say(OXTStringRef p_text, bool p_composing, int32_t p_caret);
+    void IME_Insert(OXTStringRef p_text);
+    void IME_Compose(OXTStringRef p_text, int32_t p_caret);
+    static OXTField *IME_GetField(void);
+    bool IME_FilterKey(GdkEventKey& p_event, bool p_given_back);
+    bool IME_HasKeyWhenItComes(const GdkEvent *p_event);
+    bool IME_GivesBack(const GdkEvent *p_event);
+    void IME_TakeBack(GdkEventKey& p_event);
+    void IME_SetWindow(Window p_window);
+    void IME_LeaveWindow(Window p_window);
     
     virtual void clearIME(Window w);
     virtual void configureIME(int32_t x, int32_t y);

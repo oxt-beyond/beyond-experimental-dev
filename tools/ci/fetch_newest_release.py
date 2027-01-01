@@ -31,17 +31,28 @@ Python's standard library only: the Linux build job runs in an Ubuntu
 no command, the loop over its tags ran no times, and the comparisons with
 the release were skipped on every build without a word. The token, when
 there is one, is read from GH_TOKEN or GITHUB_TOKEN.
+
+What the network loses is asked for again (TRIES times in all): on 1
+January 2027 a Mac runner did not find api.github.com for a moment, after
+two hours of tests that had passed, and the job failed for it.
 """
 
 import argparse
+import http.client
 import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 
 API = 'https://api.github.com'
 TAG = re.compile(r'^v[0-9]')
+# How often something is asked for, and the seconds before the second time
+# (twice as many before each one after it: 75 s in all)
+TRIES = 5
+WAIT = 5
 
 
 def _get(url, token, accept='application/vnd.github+json'):
@@ -52,12 +63,31 @@ def _get(url, token, accept='application/vnd.github+json'):
     return urllib.request.urlopen(request, timeout=300)
 
 
+def _again(ask, what):
+    """What ask() gives; asked again when the network or GitHub's server
+    failed. An answer such as "not found" stays one."""
+    for attempt in range(1, TRIES + 1):
+        try:
+            return ask()
+        except (OSError, http.client.HTTPException) as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429:
+                raise
+            # (stdout is what the workflows read)
+            print('%s (try %d of %d): %s' % (what, attempt, TRIES, e), file=sys.stderr)
+            if attempt == TRIES:
+                raise
+        time.sleep(WAIT * 2 ** (attempt - 1))
+
+
 def releases(repo, token, pages=3):
     """The releases, newest first, as the API lists them."""
+    def ask(page):
+        with _get('%s/repos/%s/releases?per_page=30&page=%d' % (API, repo, page), token) as r:
+            return json.load(r)
+
     out = []
     for page in range(1, pages + 1):
-        with _get('%s/repos/%s/releases?per_page=30&page=%d' % (API, repo, page), token) as r:
-            batch = json.load(r)
+        batch = _again(lambda: ask(page), 'the releases of %s' % repo)
         out.extend(batch)
         if len(batch) < 30:
             break
@@ -79,12 +109,19 @@ def choose(release_list, suffix):
 def download(asset, token, folder):
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, os.path.basename(asset['name']))
-    with _get(asset['url'], token, 'application/octet-stream') as r, open(path, 'wb') as f:
-        while True:
-            chunk = r.read(1 << 20)
-            if not chunk:
-                break
-            f.write(chunk)
+
+    def ask():
+        with _get(asset['url'], token, 'application/octet-stream') as r, open(path, 'wb') as f:
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+        # (read() with a size says nothing of an end that comes too early)
+        if asset.get('size') is not None and os.path.getsize(path) != asset['size']:
+            raise OSError('%d of %d bytes came' % (os.path.getsize(path), asset['size']))
+
+    _again(ask, asset['name'])
     return path
 
 

@@ -748,7 +748,7 @@ end TestDisable
 -- What an item is like is in the chars that it begins with, and behind the end
 -- of the text there are none: the engine looked at what came next in memory
 on TestDisableAnItemThatIsNotThere
-   local tItems, tText
+   local tItems, tText, tItem
    create stack "Test"
    set the defaultStack to "Test"
    create button "Menu"
@@ -776,6 +776,23 @@ on TestDisableAnItemThatIsNotThere
    unhilite menuItem 1 of button "Menu"
    unhilite menuItem 2 of button "Menu"
    TestAssert "unhilite them", the text of button "Menu" is "!none" & return & "!utwo"
+   
+   -- Only "!" makes a letter a mark (the second letter of these was taken for one)
+   put "one,undo,screen,arrow,(snow,(icon,c,n" into tItems
+   replace comma with return in tItems
+   set the text of button "Menu" to tItems
+   repeat with tItem = 1 to 8
+      hilite menuItem tItem of button "Menu"
+   end repeat
+   TestAssertIs "items without a mark stay as they are", the text of button "Menu", tItems
+   repeat with tItem = 1 to 8
+      unhilite menuItem tItem of button "Menu"
+   end repeat
+   TestAssertIs "also without a check mark", the text of button "Menu", tItems
+   set the text of button "Menu" to "(!none" & return & "(!rtwo"
+   hilite menuItem 1 of button "Menu"
+   unhilite menuItem 2 of button "Menu"
+   TestAssertIs "one that is disabled", the text of button "Menu", "(!cone" & return & "(!utwo"
    delete stack "Test"
 end TestDisableAnItemThatIsNotThere
 

@@ -58,7 +58,7 @@
 // Bumped whenever OXTBrowserCefHost or the factory's interface changes: the
 // DLL refuses a host of another version, so an engine and a DLL from
 // different builds fail to make a browser instead of crashing
-#define kOXTBrowserCefHostVersion 1
+#define kOXTBrowserCefHostVersion 2
 
 #define kOXTBrowserCefLibraryName "libbrowser-cef"
 #define kOXTBrowserCefCreateFactoryName "MCBrowserCefCreateFactory"
@@ -78,6 +78,7 @@ struct OXTBrowserCefHost
 	void (*remove_runloop_action)(OXTBrowserRunloopCallback p_callback, void *p_context);
 	bool (*runloop_wait)(void);
 	void (*runloop_break_wait)(void);
+	void (*tell_no_memory)(void);
 
 	// libbrowser_value.cpp
 	bool (*list_create)(OXTBrowserListRef &r_list, uint32_t p_size);

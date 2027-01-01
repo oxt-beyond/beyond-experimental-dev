@@ -296,7 +296,7 @@ bool relaunch_begin_instance(const char *p_instance_folder, const instance_t& p_
 	char t_pid_file[128];
 	if (!t_error)
 	{
-		sprintf(t_pid_file, "._%08x%08x%08x%08x%08x%08x%08x%08x_%08x.pid",
+		snprintf(t_pid_file, sizeof(t_pid_file), "._%08x%08x%08x%08x%08x%08x%08x%08x_%08x.pid",
 		  									p_current_instance . id[0], p_current_instance . id[1], p_current_instance . id[2], p_current_instance . id[3],
 			  								p_current_instance . id[4], p_current_instance . id[5], p_current_instance . id[6], p_current_instance . id[7],
 				  							p_current_instance . process_id);
@@ -341,7 +341,7 @@ bool relaunch_list_instances(const char *p_instance_folder, const instance_t& p_
 		return false;
 
 	char t_find_pattern[128];
-	sprintf(t_find_pattern, "._%08x%08x%08x%08x%08x%08x%08x%08x_????????.pid",
+	snprintf(t_find_pattern, sizeof(t_find_pattern), "._%08x%08x%08x%08x%08x%08x%08x%08x_????????.pid",
 													p_current_instance . id[0], p_current_instance . id[1], p_current_instance . id[2], p_current_instance . id[3],
 													p_current_instance . id[4], p_current_instance . id[5], p_current_instance . id[6], p_current_instance . id[7]);
 

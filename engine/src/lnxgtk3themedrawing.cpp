@@ -70,7 +70,7 @@ struct OXTGtk3Node
 	// The node's name, and its classes separated by spaces
 	const char *name;
 	const char *classes;
-	OXTGtk3Place place;
+	OXTGtk3Place place = kPlaceUnknown;
 };
 
 #define MAX_NODES 5
@@ -1171,6 +1171,8 @@ static void work_out_color(OXTGtk3ColorKind p_kind, GtkStateType p_state, OXTGtk
 		}
 		else
 			lay_on(t_color, get_window_color());
+		break;
+	case MOZ_GTK3_COLOR_COUNT:
 		break;
 	}
 	r_color.red = to_component(t_color.red);

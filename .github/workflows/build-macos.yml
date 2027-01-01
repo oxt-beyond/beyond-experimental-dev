@@ -934,6 +934,15 @@ jobs:
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
           --out print-check
 
+      # What a script gets from the panels for files, folders and colours, over
+      # everything and as sheets, when somebody chooses a file in them, types a
+      # name or presses Escape (tools/ci/mac_panels_check.py)
+      - name: Open and save panels
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/mac_panels_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+
       # The same text and shapes, made by the newest release and by this
       # build (tools/ci/drawing_diff.py; see the Linux package check's step
       # of that name, and there why the release is OXT-Beyond's own):

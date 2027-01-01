@@ -1264,7 +1264,7 @@ void OXTStringsEvalFormat(OXTExecContext& ctxt, OXTStringRef p_format, OXTValueR
 			}
 			if (width != 0)
 			{
-				sprintf(dptr, "%d", width);
+				snprintf(dptr, newFormat + sizeof(newFormat) - dptr, "%d", width);
 				while (*++dptr)
 					;
 			}
@@ -1287,7 +1287,7 @@ void OXTStringsEvalFormat(OXTExecContext& ctxt, OXTStringRef p_format, OXTValueR
 			}
 			if (precision != 0)
 			{
-				sprintf(dptr, "%d", precision);
+				snprintf(dptr, newFormat + sizeof(newFormat) - dptr, "%d", precision);
 				while (*++dptr)
 					;
 			}

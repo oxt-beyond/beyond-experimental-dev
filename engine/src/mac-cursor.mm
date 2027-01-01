@@ -116,7 +116,7 @@ static NSImage *CreateNSImageFromCGImage(CGImageRef p_image)
     [t_new_image lockFocus];
 	
     // Get the Quartz context and draw.
-    t_image_context = (CGContextRef)[[NSGraphicsContext currentContext] graphicsPort];
+    t_image_context = [[NSGraphicsContext currentContext] CGContext];
     CGContextDrawImage(t_image_context, *(CGRect*)&t_image_rect, p_image);
     [t_new_image unlockFocus];
 	

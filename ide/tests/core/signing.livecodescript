@@ -40,7 +40,7 @@ constant kOddPublicKey = "MF0wDQYJKoZIhvcNAQEBBQADTAAwSQJCAOmmlrGb/XU+eKwcnas57t
 constant kUpToTheTime = "7177174f1876ae0bbf2e35502c7a5cf1"
 constant kTimeAt = 1194
 
-local sFolder
+local sFolder, sTimeStamp
 
 on TestSetup
    put the tempname into sFolder
@@ -82,9 +82,13 @@ private function _App
          & _Zeros(400) & "What the app does"
 end _App
 
--- What signing the app gives: the error, or nothing
-private function _Sign pKeyFile, pPassword, pApp, pCertificate
-   local tParameters
+-- What signing the app gives: the error, or nothing. pMore are more of the
+-- parameters
+private function _Sign pKeyFile, pPassword, pApp, pCertificate, pMore
+   local tParameters, tWhich
+   repeat for each key tWhich in pMore
+      put pMore[tWhich] into tParameters[tWhich]
+   end repeat
    if there is a file (sFolder & "/signed.exe") then
       delete file sFolder & "/signed.exe"
    end if
@@ -165,3 +169,84 @@ on TestWhatCannotBeSignedIsAnError
    TestAssertIs "a certificate that is not there", _Sign("plain.pvk", empty, "app.exe", "none.spc"), "could not load certificate"
    TestAssertIs "a file that is no certificate", _Sign("plain.pvk", empty, "app.exe", "plain.pvk"), "could not decode certificate"
 end TestWhatCannotBeSignedIsAnError
+
+-- The file of a certificate and the time stamp server's reply are "signed data"
+-- of PKCS #7. It has other objects, too: these are data, and signed data of
+-- which nothing is there
+constant kData = "MBMGCSqGSIb3DQEHAaAGBAR0ZXh0"
+constant kNothingSigned = "MAsGCSqGSIb3DQEHAg=="
+constant kNothingEncrypted = "MAsGCSqGSIb3DQEHBg=="
+
+on TestACertificateFileThatHasNoCertificateIsAnError
+   local tObject
+   repeat for each item tObject in kData & "," & kNothingSigned & "," & kNothingEncrypted
+      _Write "other.spc", base64Decode(tObject)
+      TestAssertIs tObject, _Sign("plain.pvk", empty, "app.exe", "other.spc"), "certificate chain empty"
+   end repeat
+end TestACertificateFileThatHasNoCertificateIsAnError
+
+-- A signature of some other text, with its certificate, as the time stamp server
+-- sends it (made for this test, too)
+constant kTimeStamp = "MIICVwYJKoZIhvcNAQcCoIICSDCCAkQCAQExDzANBglghkgBZQMEAgEFADAaBgkqhkiG9w0BBwGgDQQLYSBzaWduYXR1cmWgggF9MIIBeTCCASOgAwIBAgIUHXiP0hpfOfjBrhopy11wM9qqWBowDQYJKoZIhvcNAQELBQAwEDEOMAwGA1UEAwwFc3RhbXAwIBcNMjcwMTAxMDc0MTI0WhgPMjEyNjEyMDgwNzQxMjRaMBAxDjAMBgNVBAMMBXN0YW1wMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAKVVP+gT1slHQ5RbZ0NnPitC9odIBnQt2WGgakEDt71q5isSMmIsABIqaekLeib6nP2laJHY9mOwxLfqngwfo7cCAwEAAaNTMFEwHQYDVR0OBBYEFL9gnL7nJRhPjdGot2teE2aU/klpMB8GA1UdIwQYMBaAFL9gnL7nJRhPjdGot2teE2aU/klpMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADQQAODrUoWzkCNqcJhaqd0uhxJMkwFVvuvxrwhbdJczBVSaNHlxlR1D9Phjk5dvluGlhLiRS2E/Enc2ZRBhTjL1QxMYGQMIGNAgEBMCgwEDEOMAwGA1UEAwwFc3RhbXACFB14j9IaXzn4wa4aKctdcDPaqlgaMA0GCWCGSAFlAwQCAQUAMA0GCSqGSIb3DQEBAQUABECIBS7tQEROHeqyiEPqv+Cfc3VnbhtInp4C5X3xS+EOMYpau7AKpqduBwPInYDl5Yosgk7Jyh1qajqOz2OXrNzX"
+
+-- What the time stamp server replies. (The engine sends the message for a url
+-- to the object whose script is running)
+on postURL pData, pUrl
+   return empty with urlResult sTimeStamp
+end postURL
+
+on TestAnAppIsSignedWithATimeStamp
+   local tMore, tReply
+   put "http://timestamp.example/" into tMore["timestamper"]
+   put kTimeStamp into sTimeStamp
+   TestAssertIs "with a time stamp", _Sign("plain.pvk", empty, empty, empty, tMore), empty
+   TestAssert "   which is in the file", \
+         url ("binfile:" & sFolder & "/signed.exe") contains byte -64 to -1 of base64Decode(kTimeStamp)
+   repeat for each item tReply in kData & "," & kNothingSigned & "," & kNothingEncrypted & ",bm90IGEgdGltZQ==,,?"
+      put tReply into sTimeStamp
+      TestAssertIs "the reply" && quote & tReply & quote, \
+            _Sign("plain.pvk", empty, empty, empty, tMore), "invalid timestamp returned"
+   end repeat
+end TestAnAppIsSignedWithATimeStamp
+
+-- An app's web address is in its signature when it has ASCII characters alone.
+-- With others it is left out
+on TestTheUrlOfAnApp
+   local tMore, tUrl, tWithout
+   put "http://openxtalk.example/" into tMore["url"]
+   TestAssertIs "a url", _Sign("plain.pvk", empty, empty, empty, tMore), empty
+   TestAssert "   which is in the file", url ("binfile:" & sFolder & "/signed.exe") contains tMore["url"]
+   repeat for each item tUrl in "228,20013,128512"
+      put "http://" & numToCodepoint(tUrl) & ".example/" into tMore["url"]
+      TestAssertIs "one with character" && tUrl, _Sign("plain.pvk", empty, empty, empty, tMore), empty
+      TestAssert "   which is not", not (url ("binfile:" & sFolder & "/signed.exe") contains ".example/")
+   end repeat
+end TestTheUrlOfAnApp
+
+-- Its description can have the characters of most scripts, but none beyond the
+-- first 65536: one with such a character is left out
+on TestTheDescriptionOfAnApp
+   local tMore
+   put "Ein Programm f" & numToCodepoint(252) & "r " & numToCodepoint(20013) into tMore["description"]
+   TestAssertIs "a description", _Sign("plain.pvk", empty, empty, empty, tMore), empty
+   TestAssert "   which is in the file", \
+         url ("binfile:" & sFolder & "/signed.exe") contains textEncode(tMore["description"], "UTF-16BE")
+   put "A program" && numToCodepoint(128512) into tMore["description"]
+   TestAssertIs "one with an emoji", _Sign("plain.pvk", empty, empty, empty, tMore), empty
+   TestAssert "   which is not", \
+         not (url ("binfile:" & sFolder & "/signed.exe") contains textEncode("A program", "UTF-16BE"))
+end TestTheDescriptionOfAnApp
+
+-- The numbers of a key belong together. With one of them damaged it still
+-- matched the certificate, and the signature was one that nobody could check
+on TestAKeyWithADamagedNumberIsAnError
+   local tKey
+   put base64Decode(kKey) into tKey
+   -- (byte 120 is one of the first prime, and the twentieth from the end one of
+   -- the private number. With only one of them damaged, OpenSSL makes the right
+   -- signature from the other)
+   put numToByte(byteToNum(byte 120 of tKey) bitXor 1) into byte 120 of tKey
+   put numToByte(byteToNum(byte -20 of tKey) bitXor 1) into byte -20 of tKey
+   _Write "damaged.pvk", tKey
+   TestAssertIs "a damaged key", _Sign("damaged.pvk"), "signature build error"
+end TestAKeyWithADamagedNumberIsAnError

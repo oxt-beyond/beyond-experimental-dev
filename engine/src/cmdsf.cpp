@@ -58,6 +58,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "socket.h"
 #include "oxtssl.h"
+#include "nomemory.h"
 
 #include "iquantization.h"
 #include "variable.h"
@@ -364,9 +365,16 @@ void OXTEncryptionOp::exec_ctxt(OXTExecContext &ctxt)
             return;
 		
         uinteger_t keybits;
-        if (!ctxt . EvalOptionalExprAsUInt(keylen, 0, EE_OPEN_BADNAME, keybits)
-                || keybits > 65535) // Ensure that keybits is an uint2
+        if (!ctxt . EvalOptionalExprAsUInt(keylen, 0, EE_OPEN_BADNAME, keybits))
             return;
+        // Ensure that keybits is an uint2
+        // OXT-Beyond: with the error that any other number over 2048 has. Nothing was
+        // encrypted, and "it" stayed as it was, without a word.
+        if (keybits > 65535)
+        {
+            ctxt . LegacyThrow(EE_OPEN_BADNAME);
+            return;
+        }
 
 		OXTAutoStringRef t_iv;
 		OXTAutoStringRef t_salt;
@@ -997,6 +1005,11 @@ void OXTExport::exec_clip(OXTExecContext &ctxt, OXTObject *p_object, OXTStringRe
 		size_t t_file_size;
 		if (!static_cast<OXTAudioClip *>(p_object) -> exportfile(t_container, t_file, t_file_size))
 		{
+			if (OXTNoMemoryIsWhy())
+			{
+				ctxt . Throw();
+				return;
+			}
 			ctxt . SetTheResultToStaticCString("export: the audioClip's samples can't be written as a sound file");
 			return;
 		}
@@ -1166,9 +1179,11 @@ void OXTFilter::exec_ctxt(OXTExecContext &ctxt)
     OXTAutoValueRef t_source;
     OXTAutoStringRef t_pattern;
     
+    OXTSamePlace t_same;
     if (container != NULL)
     {
-        if (!ctxt . EvalExprAsValueRef(container, EE_FILTER_CANTGET, &t_source))
+        if (!t_same . Begin(ctxt, container) ||
+            !ctxt . EvalExprAsValueRef(container, EE_FILTER_CANTGET, &t_source))
             return;
     }
     else

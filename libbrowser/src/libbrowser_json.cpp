@@ -59,13 +59,7 @@ public:
 		if (!ReadList(r_list))
 			return false;
 		SkipSpace();
-		if (*m_text != '\0')
-		{
-			OXTBrowserListRelease(r_list);
-			r_list = nil;
-			return false;
-		}
-		return true;
+		return *m_text == '\0';
 	}
 
 private:
@@ -85,17 +79,10 @@ private:
 		int32_t integer;
 		double number;
 		std::string string;
-		OXTBrowserListRef list;
-		OXTBrowserDictionaryRef dictionary;
+		OXTBrowserAutoList list;
+		OXTBrowserAutoDictionary dictionary;
 
-		Value() : kind(kNone), boolean(false), integer(0), number(0), list(nil), dictionary(nil) {}
-		~Value()
-		{
-			if (list != nil)
-				OXTBrowserListRelease(list);
-			if (dictionary != nil)
-				OXTBrowserDictionaryRelease(dictionary);
-		}
+		Value() : kind(kNone), boolean(false), integer(0), number(0) {}
 	};
 
 	void SkipSpace()
@@ -292,10 +279,10 @@ private:
 		{
 			case '[':
 				r_value.kind = kList;
-				return ReadList(r_value.list);
+				return ReadList(&r_value.list);
 			case '{':
 				r_value.kind = kDictionary;
-				return ReadDictionary(r_value.dictionary);
+				return ReadDictionary(&r_value.dictionary);
 			case '"':
 				r_value.kind = kString;
 				return ReadString(r_value.string);
@@ -325,8 +312,8 @@ private:
 			case kInteger: return OXTBrowserListAppendInteger(p_list, p_value.integer);
 			case kDouble: return OXTBrowserListAppendDouble(p_list, p_value.number);
 			case kString: return OXTBrowserListAppendUTF8String(p_list, p_value.string.c_str());
-			case kList: return OXTBrowserListAppendList(p_list, p_value.list);
-			case kDictionary: return OXTBrowserListAppendDictionary(p_list, p_value.dictionary);
+			case kList: return OXTBrowserListAppendList(p_list, *p_value.list);
+			case kDictionary: return OXTBrowserListAppendDictionary(p_list, *p_value.dictionary);
 			default: return false;
 		}
 	}
@@ -339,8 +326,8 @@ private:
 			case kInteger: return OXTBrowserDictionarySetInteger(p_dict, p_key, p_value.integer);
 			case kDouble: return OXTBrowserDictionarySetDouble(p_dict, p_key, p_value.number);
 			case kString: return OXTBrowserDictionarySetUTF8String(p_dict, p_key, p_value.string.c_str());
-			case kList: return OXTBrowserDictionarySetList(p_dict, p_key, p_value.list);
-			case kDictionary: return OXTBrowserDictionarySetDictionary(p_dict, p_key, p_value.dictionary);
+			case kList: return OXTBrowserDictionarySetList(p_dict, p_key, *p_value.list);
+			case kDictionary: return OXTBrowserDictionarySetDictionary(p_dict, p_key, *p_value.dictionary);
 			default: return false;
 		}
 	}
@@ -351,8 +338,8 @@ private:
 			return false;
 		m_text++;
 
-		OXTBrowserListRef t_list = nil;
-		if (!OXTBrowserListCreate(t_list))
+		OXTBrowserAutoList t_list;
+		if (!OXTBrowserOrTellNoMemory(OXTBrowserListCreate(&t_list)))
 			return false;
 
 		bool t_success = true;
@@ -364,7 +351,7 @@ private:
 			for (;;)
 			{
 				Value t_value;
-				t_success = ReadValue(t_value) && Append(t_list, t_value);
+				t_success = ReadValue(t_value) && OXTBrowserOrTellNoMemory(Append(*t_list, t_value));
 				if (!t_success)
 					break;
 				SkipSpace();
@@ -381,13 +368,9 @@ private:
 		}
 
 		m_depth--;
-		if (!t_success)
-		{
-			OXTBrowserListRelease(t_list);
-			return false;
-		}
-		r_list = t_list;
-		return true;
+		if (t_success)
+			r_list = t_list.Take();
+		return t_success;
 	}
 
 	bool ReadDictionary(OXTBrowserDictionaryRef &r_dict)
@@ -396,8 +379,8 @@ private:
 			return false;
 		m_text++;
 
-		OXTBrowserDictionaryRef t_dict = nil;
-		if (!OXTBrowserDictionaryCreate(t_dict))
+		OXTBrowserAutoDictionary t_dict;
+		if (!OXTBrowserOrTellNoMemory(OXTBrowserDictionaryCreate(&t_dict)))
 			return false;
 
 		bool t_success = true;
@@ -420,7 +403,7 @@ private:
 				}
 				Value t_value;
 				if (t_success)
-					t_success = ReadValue(t_value) && Set(t_dict, t_key.c_str(), t_value);
+					t_success = ReadValue(t_value) && OXTBrowserOrTellNoMemory(Set(*t_dict, t_key.c_str(), t_value));
 				if (!t_success)
 					break;
 				SkipSpace();
@@ -437,13 +420,9 @@ private:
 		}
 
 		m_depth--;
-		if (!t_success)
-		{
-			OXTBrowserDictionaryRelease(t_dict);
-			return false;
-		}
-		r_dict = t_dict;
-		return true;
+		if (t_success)
+			r_dict = t_dict.Take();
+		return t_success;
 	}
 };
 
@@ -457,5 +436,10 @@ bool OXTBrowserListCreateFromJSON(const char *p_json, OXTBrowserListRef &r_list)
 		return false;
 
 	OXTBrowserJSONReader t_reader(p_json);
-	return t_reader.ReadTopList(r_list);
+	OXTBrowserAutoList t_list;
+	if (!t_reader.ReadTopList(&t_list))
+		return false;
+
+	r_list = t_list.Take();
+	return true;
 }

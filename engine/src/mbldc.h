@@ -211,6 +211,12 @@ public:
 	
     void refresh_current_window(void);
 	
+	// The stack that fills the screen, or nil
+	OXTStack *getshownstack(void)
+	{
+		return (OXTStack *)m_current_window;
+	}
+	
 	void getsystemappearance(OXTSystemAppearance &r_appearance);
 private:
 	// The top-left of the mobile 'window' in screen co-ordinates.
@@ -238,6 +244,30 @@ private:
 	OXTActiveTouch *m_active_touches;
 	// The last id to be assigned to a touch
 	uint32_t m_last_touch_id;
+};
+
+// The visual effects on the way to a card of another stack. A phone shows one stack at
+// a time, so they begin with what fills the screen, whatever stack that is, and they can
+// only be shown once the other stack fills it.
+class OXTEffectsToAnotherStack
+{
+public:
+	OXTEffectsToAnotherStack(void)
+		: m_stack(nil), m_effects(nil)
+	{
+	}
+	
+	// Before p_stack goes to its card and opens: when effects are waiting and something
+	// else is on the screen, keeps its picture and the effects, and locks the screen.
+	// (The caller sees to it that p_stack stays in memory)
+	void begin(OXTStack *p_stack);
+	
+	// After that: unlocks the screen and shows them. p_failed says that an error ended it.
+	void finish(bool p_failed);
+	
+private:
+	OXTStack *m_stack;
+	OXTEffectList *m_effects;
 };
 
 #endif

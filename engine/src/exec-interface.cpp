@@ -83,6 +83,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "iquantization.h"
 #include "stacksecurity.h"
 
+#ifdef _MOBILE
+#include "mbldc.h"
+#endif
+
 #include "exec-interface.h"
 #include "graphics_util.h"
 #include "oxterror.h"
@@ -4479,12 +4483,10 @@ void OXTInterfaceExecGo(OXTExecContext& ctxt, OXTCard *p_card, OXTStringRef p_wi
 #ifdef _MOBILE
 	// MW-2011-01-30: [[ Effects ]] On Mobile, we must twiddle with snapshots to
 	//   ensure go stack with visual effect works.
-	if (oldstack == nil && OXTEffectsAreWaiting() && OXTDefaultStackGet() != t_stack)
-	{
-		OXTDefaultStackGet() -> snapshotwindow(OXTDefaultStackGet() -> getcurcard() -> getrect());
-		t_stack -> takewindowsnapshot(OXTDefaultStackGet());
-		OXTRedrawLockScreen();
-	}
+	// (While a script has the screen locked, a stack that is open forgets them: setcard)
+	OXTEffectsToAnotherStack t_effects;
+	if (oldstack == nil && (!OXTRedrawIsScreenLocked() || !t_stack->getopened()))
+		t_effects.begin(t_stack);
 #endif	
 	
 	if (t_stack->setcard(p_card, True, True) == ES_ERROR
@@ -4522,21 +4524,7 @@ void OXTInterfaceExecGo(OXTExecContext& ctxt, OXTCard *p_card, OXTStringRef p_wi
 	
 #ifdef _MOBILE
 	// MW-2011-01-30: [[ Effects ]] Apply any stack level visual efect.
-	if (oldstack == nil && OXTEffectsAreWaiting() && OXTDefaultStackGet() != t_stack)
-	{
-		OXTRedrawUnlockScreen();
-		
-		if (!t_stack -> isdeleted())
-		{
-			// MW-2011-10-17: [[ Bug 9811 ]] Make sure we configure the new card now.
-			OXTRedrawDisableScreenUpdates();
-			t_stack -> view_configure(True);
-			OXTRedrawEnableScreenUpdates();
-			
-			Boolean t_abort;
-			t_stack -> effectrect(t_stack -> getcurcard() -> getrect(), t_abort);
-		}
-	}
+	t_effects.finish(stat == ES_ERROR);
 #endif	
 	
 	t_pause.End();

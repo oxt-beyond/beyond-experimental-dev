@@ -1650,6 +1650,7 @@ class DeviceCheckJNI(unittest.TestCase):
         self.assertRegex(out, r'PROBLEM: .*using JNIEnv\* from thread')
 
 
+@unittest.skipIf(os.name == 'nt', 'the stand-in adb is a shell script')
 class DeviceSound(unittest.TestCase):
     """device --sound with a stand-in adb: once the app has left the screen its
     sound goes on, from a service in the foreground on Android 17 and newer,

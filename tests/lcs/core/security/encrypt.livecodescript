@@ -88,11 +88,12 @@ private command __TestRoundTripRSA pString, pPublicKey, pPublicKeyFormat, pPriva
 end __TestRoundTripRSA
 
 -- A key of more than 2048 bit is an error. Its number was whatever was in
--- memory (0, 32765...), and so could be the text of any other error here
+-- memory (0, 32765...), and so could be the text of any other error here. One
+-- of more than 65535 bit was no error: nothing happened
 on TestEncryptWithTooManyBits
    local tKey, tError, tText
    put "0123456789abcdef" into tKey
-   repeat for each item tBits in "2049,4096,65535"
+   repeat for each item tBits in "2049,4096,65535,65536,65664"
       repeat for each item tCipher in "aes-128-cbc,nosuchcipher"
          repeat for each item tCommand in "encrypt,decrypt"
             put empty into tError
@@ -167,3 +168,73 @@ on TestEncryptErrorsInTurn
       TestAssert "nothing wrong", the result is empty
    end repeat
 end TestEncryptErrorsInTurn
+
+private function _RepeatedText pLength
+   local tText
+   repeat pLength times
+      put "x" after tText
+   end repeat
+   return tText
+end _RepeatedText
+
+-- TLS has ciphers that make a digest as well. "encrypt" gives what the cipher
+-- alone gives, with its padding. With OpenSSL 3 data that was not of whole
+-- blocks was an error, and the padding of what LiveCode had encrypted came back
+-- with the text. The encrypted texts are those of LiveCode's calls of OpenSSL
+-- 1.1.1.
+private command _TestTheCipherAlone pCipher, pBits, pText, pExpected
+   local tLength, tText, tWrong
+   if the cipherNames contains pCipher then
+      encrypt pText using pCipher with password "secret" and salt "12345678" at pBits bit
+      TestAssertIs pCipher && "with" && the length of pText && "bytes: no error", the result, empty
+      TestAssertIs "   what it gives", base64Encode(it), pExpected
+      put "unread" into it
+      decrypt base64Decode(pExpected) using pCipher with password "secret" at pBits bit
+      TestAssertIs "   no error as it is read", the result, empty
+      TestAssertIs "   and it is the text", it, pText
+      repeat for each item tLength in "0,1,15,16,17,64,1000"
+         put _RepeatedText(tLength) into tText
+         encrypt tText using pCipher with password "secret" at pBits bit
+         decrypt it using pCipher with password "secret" at pBits bit
+         if the result is not empty or it is not tText or the length of it is not tLength then
+            put tLength && "bytes:" && the result & return after tWrong
+         end if
+      end repeat
+      TestAssertIs "   what it encrypts comes back", tWrong, empty
+   else
+      TestSkip pCipher, "OpenSSL has it only for some processors"
+   end if
+end _TestTheCipherAlone
+
+on TestACipherWithADigestIsTheCipherAlone
+   local tDigest
+   repeat for each item tDigest in "sha1,sha256"
+      _TestTheCipherAlone "aes-128-cbc-hmac-" & tDigest, 0, "abcdefgh12345", \
+            "U2FsdGVkX18xMjM0NTY3OP/7GxUp+XrQ5gf1KeRzknE="
+      _TestTheCipherAlone "aes-128-cbc-hmac-" & tDigest, 128, "abcdefgh12345678", \
+            "U2FsdGVkX18xMjM0NTY3OF7kUbxPyhXeYqMx8VW009p2BpezVD8RjhNdcDzoy8to"
+      _TestTheCipherAlone "aes-256-cbc-hmac-" & tDigest, 0, "abcdefgh12345", \
+            "U2FsdGVkX18xMjM0NTY3OHV+lZf6CU0S6B6doQSkduA="
+      _TestTheCipherAlone "aes-256-cbc-hmac-" & tDigest, 256, "abcdefgh12345678", \
+            "U2FsdGVkX18xMjM0NTY3OF4fm/zYBqW8ZNy/Am3W61hXTN+19/Sn7YGGz2WhL/sA"
+   end repeat
+   _TestTheCipherAlone "rc4-hmac-md5", 0, "abcdefgh12345", "U2FsdGVkX18xMjM0NTY3OHOKptX2E7ExmVf57B4="
+   _TestTheCipherAlone "rc4-hmac-md5", 40, "abcdefgh12345", "U2FsdGVkX18xMjM0NTY3OHOKptX2E7ExmVf57B4="
+end TestACipherWithADigestIsTheCipherAlone
+
+-- What "encrypt" gives for a password starts with "Salted__" and the 8 bytes
+-- of the salt. Of data that ends before the salt does, nothing is encrypted
+on TestDataThatEndsWithinItsSalt
+   local tSalt, tText
+   repeat for each item tSalt in "12,123,1234567,12345678"
+      put "with" && the length of tSalt && "bytes of a salt" into tText
+      put "as it was" into it
+      decrypt "Salted__" & tSalt using "aes-128-ctr" with password "secret"
+      TestAssertIs tText & ": no error", the result, empty
+      TestAssertIs "   and nothing", it, empty
+      put "as it was" into it
+      decrypt "Salted__" & tSalt using "aes-128-cbc" with password "secret"
+      TestAssert "   whole blocks are missing", the result contains "wrong final block length"
+      TestAssertIs "   and nothing is given", it, "as it was"
+   end repeat
+end TestDataThatEndsWithinItsSalt

@@ -327,9 +327,11 @@ function Build-OpenSSL {
     if ($Arch -eq 'x86') { $target = 'VC-WIN32' }
     # As build-openssl.sh, but with threads (Windows has them built in) and
     # without no-async. no-shared builds the static libraries with /MT /Zl,
-    # so they take the C runtime of whatever links them.
+    # so they take the C runtime of whatever links them. openssldir is where
+    # the libraries look for OpenSSL's settings on the computer that they run
+    # on, so it is a folder there, and not one of the computer that builds them.
     $config = @('Configure', $target, 'no-shared', 'no-module', 'no-apps', 'no-tests', 'no-docs', 'no-rc5',
-                "--prefix=$install", "--openssldir=$install\ssl")
+                "--prefix=$install", '--openssldir=C:\Program Files\Common Files\OXT-Beyond\SSL')
     if ($NoAsm) { $config += 'no-asm' }
     if ($Mode -eq 'debug') { $config += '--debug' }
     Push-Location -LiteralPath $src
