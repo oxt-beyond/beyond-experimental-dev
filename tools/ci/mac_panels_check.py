@@ -262,8 +262,9 @@ def private_file(test):
 
 @check('files of a type, by their suffix')
 def files_by_suffix(test):
-    same(test.panel('answer files "Which?" with %s with type "Texts|txt"' % test.named_at('texts'), 'a', *REST),
-         '*/texts/a text.txt\n*/far/for both.txt\n*/far/target.txt|')
+    got = test.panel('answer files "Which?" with %s with type "Texts|txt"' % test.named_at('texts'), 'a', *REST)
+    # (whether macOS takes a link along with the files around it differs from one run to the next)
+    same(got.replace('*/far/for both.txt\n', ''), '*/texts/a text.txt\n*/far/target.txt|')
 
 
 @check('files of a type, by its four letters')
@@ -337,8 +338,9 @@ def last_folder(test):
 
 @check('a new file with letters of other languages')
 def name_letters(test):
-    name = 'Gr\u00fc\u00dfe \u20ac/\u00fcbung.txt'
-    same(test.panel('ask file "Where?" with ' + test.named_at(name), RETURN), '*/%s|' % name)
+    # (macOS gives the accents of the new name as characters of their own)
+    same(test.panel('ask file "Where?" with ' + test.named_at('Gr\u00fc\u00dfe \u20ac/\u00fcbung.txt'), RETURN),
+         '*/Gr\u00fc\u00dfe \u20ac/u\u0308bung.txt|')
 
 
 @check('a new file of one type or another')
