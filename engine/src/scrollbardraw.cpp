@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxterror.h"
 #include "param.h"
 #include "globals.h"
+#include "nomemory.h"
 #include "interface-settings.h"
 #include "oxttheme.h"
 #include "theme-geometry.h"
@@ -945,7 +946,8 @@ void OXTScrollbar::drawvalue(OXTDC *dc, OXTRectangle &thumb)
 	if (rect.height - thumb.height > fascent)
 	{
 		OXTAutoStringRef t_data;
-		/* UNCHECKED */ OXTU_r8tos(thumbpos, nffw, nftrailing, nfforce, &t_data);
+		if (!OXTOrTellScript(OXTU_r8tos(thumbpos, nffw, nftrailing, nfforce, &t_data)))
+			return;
         // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
         uint2 tw = OXTFontMeasureText(m_font, *t_data, getstack() -> getdevicetransform());
 		if (getstyleint(flags) == F_VERTICAL)
