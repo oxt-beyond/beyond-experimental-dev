@@ -425,7 +425,9 @@ end TestGuideAndNotesAreSent
 on TestNotesOfTheStackBehindAnIDEWindow
    local tPort, tPath, tDoc
    put sPrefsFolder & "/xtaTestWork.livecode" into tPath
-   put "[stack" && tPath & "]" & return & "- The log is in field Log." & return into url ("file:" & sPrefsFolder & "/xTalk Assistant Memory.txt")
+   -- (in UTF-8, as the Assistant writes it: the path can have any letter in
+   -- it, as the user's name can)
+   put textEncode("[stack" && tPath & "]" & return & "- The log is in field Log." & return, "UTF-8") into url ("binfile:" & sPrefsFolder & "/xTalk Assistant Memory.txt")
    put TestStartServer("200 OK", TestAnswer("Hello.")) into tPort
    TestOpenTheWindow "http://127.0.0.1:" & tPort
    create stack "xtaTestWork"

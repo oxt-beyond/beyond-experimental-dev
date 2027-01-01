@@ -241,7 +241,7 @@ static bool create_custom_font_from_path(OXTStringRef p_path, FT_Library p_libra
 		t_success = OXTMemoryNew(t_font);
 	
 	if (t_success)
-		t_success = OXTFreeTypeGetFontInfoFromData(p_library, *t_buffer, t_font->name, t_font->family, t_font->style);
+		t_success = OXTFreeTypeGetFontInfoFromData(p_library, *t_buffer, t_font->name, t_font->family, t_font->style, t_font->distance_from_plain);
 
 	if (t_success)
 	{

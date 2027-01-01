@@ -152,6 +152,25 @@ on TestOpenedWithTheMouseElsewhere
    end repeat
 end TestOpenedWithTheMouseElsewhere
 
+-- The press of a "drag" opens one only while the mouse is in a window: nothing would close it again
+on TestADragOfAScriptWithTheMouseElsewhere
+   local tWhere
+   set the defaultStack to "RealMenus"
+   MakeMenu "o", "option", "20,120,140,145", "one" & return & "two" & return & "three"
+   repeat for each item tWhere in "outside,in the window"
+      if tWhere is "outside" then UseMouse "move 700 700; wait 50"
+      else UseMouse Over("350,280") & "; wait 50"
+      drag from the loc of button "o" to 130,135
+      if tWhere is "outside" then
+         TestAssertIs tWhere, the menuObject, empty
+      else
+         TestAssertIs tWhere, the menuObject, the name of button "o"
+         type numToChar(27)
+      end if
+   end repeat
+   delete button "o"
+end TestADragOfAScriptWithTheMouseElsewhere
+
 on TestClickAfterAnotherMenu
    set the defaultStack to "RealMenus"
    MakeMenu "File", "pulldown", "20,20,80,45", "New" & return & "Open"

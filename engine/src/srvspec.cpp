@@ -49,6 +49,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <signal.h>
 
+#include <openssl/err.h>
+#include <openssl/pem.h>
+#include <openssl/ssl.h>
+
 #define CURL_STATICLIB
 #include <curl/curl.h>
 
@@ -124,7 +128,9 @@ static size_t url_write_callback(void *p_buffer, size_t p_size, size_t p_count, 
 	return p_count;
 }
 
-#if defined(_LINUX) || defined(_WIN32)
+// An encrypted connection trusts what one of "open secure socket" does: what the
+// sslCertificates name, or else what the system trusts.
+#if defined(_WIN32)
 // IM-2014-07-28: [[ Bug 12822 ]] Setup CURL ssl certificates using shared loading function.
 static CURLcode _set_ssl_certificates_callback(CURL *p_curl, void *p_ssl_ctx, void *p_context)
 {
@@ -133,6 +139,84 @@ static CURLcode _set_ssl_certificates_callback(CURL *p_curl, void *p_ssl_ctx, vo
 	
 	return CURLE_OK;
 }
+
+static bool url_set_certificates(CURL *p_curl)
+{
+	return curl_easy_setopt(p_curl, CURLOPT_CAINFO, nil) == CURLE_OK &&
+		curl_easy_setopt(p_curl, CURLOPT_SSL_CTX_FUNCTION, _set_ssl_certificates_callback) == CURLE_OK;
+}
+#elif defined(_LINUX)
+// OXT-Beyond: here curl has a file and a folder that it takes when it is told of none,
+// those of the system that it was built on. It was told of none, and then given the right
+// ones in addition, as on Windows. But where that file isn't, as on Red Hat's systems and
+// on openSUSE, curl ends the transfer before: "get url" of an https address always failed
+// there. So now it is told.
+
+// The certificates as text, one after the other (PEM). Empty when there are none.
+static bool url_copy_certificates(OXTDataRef& r_certificates)
+{
+	SSL_CTX *t_context = SSL_CTX_new(TLS_client_method());
+	if (t_context == NULL)
+		return false;
+	// (what can't be read is not among them)
+	OXTSSLContextLoadCertificates(t_context, nil);
+
+	STACK_OF(X509) *t_certificates = X509_STORE_get1_all_certs(SSL_CTX_get_cert_store(t_context));
+	BIO *t_text = BIO_new(BIO_s_mem());
+	bool t_success = t_certificates != NULL && t_text != NULL;
+	for (int i = 0; t_success && i < sk_X509_num(t_certificates); i++)
+		t_success = PEM_write_bio_X509_AUX(t_text, sk_X509_value(t_certificates, i)) != 0;
+
+	if (t_success)
+	{
+		const char *t_bytes;
+		long t_length = BIO_get_mem_data(t_text, &t_bytes);
+		t_success = OXTDataCreateWithBytes((const byte_t *)t_bytes, (uindex_t)t_length, r_certificates);
+	}
+
+	BIO_free(t_text);
+	sk_X509_pop_free(t_certificates, X509_free);
+	SSL_CTX_free(t_context);
+	ERR_clear_error();
+	return t_success;
+}
+
+static bool url_set_certificates(CURL *p_curl)
+{
+	const char *t_named = OXTSecuritySslCertificates();
+	bool t_are_named = t_named != nil && *t_named != '\0';
+	if (!t_are_named)
+	{
+		// (curl reads it when it comes to an encrypted connection)
+		const char *t_file = OXTSSLGetSystemCertificateFile();
+		if (t_file != NULL)
+			return curl_easy_setopt(p_curl, CURLOPT_CAINFO, t_file) == CURLE_OK;
+	}
+	// No certificate has its name in this folder
+	else if (curl_easy_setopt(p_curl, CURLOPT_CAPATH, "/dev/null") != CURLE_OK)
+		return false;
+
+	OXTAutoDataRef t_certificates;
+	if (!url_copy_certificates(&t_certificates))
+		return false;
+	if (!OXTDataIsEmpty(*t_certificates))
+	{
+		curl_blob t_blob;
+		t_blob . data = const_cast<byte_t *>(OXTDataGetBytePtr(*t_certificates));
+		t_blob . len = OXTDataGetLength(*t_certificates);
+		t_blob . flags = CURL_BLOB_COPY;
+		return curl_easy_setopt(p_curl, CURLOPT_CAINFO_BLOB, &t_blob) == CURLE_OK;
+	}
+
+	// There are none. When curl needs them, it says which file it can't read: one of the
+	// system's, or the first that is named
+	if (!t_are_named)
+		return true;
+	char *t_first = strndup(t_named, strcspn(t_named, "\n"));
+	bool t_success = t_first != NULL && curl_easy_setopt(p_curl, CURLOPT_CAINFO, t_first) == CURLE_OK;
+	free(t_first);
+	return t_success;
+}
 #endif
 
 static void url_execute(OXTStringRef p_url, OXTUrlExecuteCallback p_callback, void *p_state, OXTStringRef& r_error)
@@ -140,9 +224,8 @@ static void url_execute(OXTStringRef p_url, OXTUrlExecuteCallback p_callback, vo
 	const char *t_error;
 	t_error = NULL;
 	
-	bool t_is_http, t_is_https;
+	bool t_is_http;
 	t_is_http = OXTStringBeginsWithCString(p_url, (const char_t*)"http", kOXTCompareExact);
-	t_is_https = OXTStringBeginsWithCString(p_url, (const char_t*)"https", kOXTCompareExact);
 	
 	curl_slist *t_headers;
 	t_headers = NULL;
@@ -179,7 +262,8 @@ static void url_execute(OXTStringRef p_url, OXTUrlExecuteCallback p_callback, vo
 			t_error = "couldn't set headers";
 	}
 	
-	if (t_error == NULL && t_is_https)
+	// OXT-Beyond: for an http address as well, which can lead to an https one
+	if (t_error == NULL && t_is_http)
 	{
 		// IM-2014-07-28: [[ Bug 12822 ]] Override default ssl certificate loading.
 		if (curl_easy_setopt(t_url_handle, CURLOPT_SSL_VERIFYPEER, 1) != CURLE_OK ||
@@ -187,8 +271,7 @@ static void url_execute(OXTStringRef p_url, OXTUrlExecuteCallback p_callback, vo
 #if defined(_LINUX) || defined(_WIN32)
             // These options are not supported when using the OSX system libcurl
             // as it uses the OS' certificate database and not a cert file.
-			|| curl_easy_setopt(t_url_handle, CURLOPT_CAINFO, nil) != CURLE_OK
-			|| curl_easy_setopt(t_url_handle, CURLOPT_SSL_CTX_FUNCTION, _set_ssl_certificates_callback) != CURLE_OK
+			|| !url_set_certificates(t_url_handle)
 #endif
             )
 			t_error = "couldn't configure ssl";

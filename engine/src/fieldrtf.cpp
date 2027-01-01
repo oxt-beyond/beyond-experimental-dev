@@ -155,11 +155,12 @@ static int32_t pixels_to_twips(int32_t p_pixels)
 }
 
 // Convert pixels to half points.
-// OXT-Beyond: rounded up. A size of 13 pixels is 9.75 points. It was written as 9.5, which is
-// 12 pixels when it is read again, so that text of an odd size got smaller each time.
+// (A size of 13 pixels is 9.75 points. It is written as 9.5, which is 12 pixels when it is
+// read. Rounded up it would stay 13, and nearly every rtfText would have another number in it
+// than it always had.)
 static int32_t pixels_to_half_points(int32_t p_pixels)
 {
-	return (p_pixels * 144 + EXPORT_RTF_PLATFORM_DPI - 1) / EXPORT_RTF_PLATFORM_DPI;
+	return (p_pixels * 144) / EXPORT_RTF_PLATFORM_DPI;
 }
 
 // Fetch the depth of an encoded list style.

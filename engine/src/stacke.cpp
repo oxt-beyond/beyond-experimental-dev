@@ -417,8 +417,9 @@ void OXTStack::effectrect(const OXTRectangle& p_area, Boolean& r_abort)
 		{
 			OXTAudioClip *acptr;
             OXTNewAutoNameRef t_sound;
-            OXTMust(OXTNameCreate(t_effect->sound, &t_sound));
-			if ((acptr = (OXTAudioClip *)getobjname(CT_AUDIO_CLIP, *t_sound)) == NULL)
+			if (!OXTOrTellScript(OXTNameCreate(t_effect->sound, &t_sound)))
+				acptr = NULL;
+			else if ((acptr = (OXTAudioClip *)getobjname(CT_AUDIO_CLIP, *t_sound)) == NULL)
 			{
 				IO_handle stream;
 				if ((stream = OXTS_open(t_effect->sound, kOXTOpenFileModeRead, True, False, 0)) != NULL)

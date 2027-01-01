@@ -140,7 +140,9 @@ IO_stat OXTScrollbar::load(IO_handle stream, uint32_t version)
 			// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 			if ((stat = IO_read_stringref_new(endstring, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 				return checkloadstat(stat);
-			if (!OXTStringToDouble(endstring, endvalue))
+			// (where only the start was set there is no text for the end, which is
+			// what it is for a scrollbar without values, and not 0)
+			if (!OXTStringIsEmpty(endstring) && !OXTStringToDouble(endstring, endvalue))
 				endvalue = 0.0;
 			
 			real8 range = (endvalue - startvalue) / 65535.0;

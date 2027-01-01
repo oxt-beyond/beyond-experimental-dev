@@ -111,8 +111,9 @@ static OXTAutoArray<unichar_t> s_chosen_files;
 // nothing is left of it, and build_paths fails
 static void remember_choice(HWND p_dialog, UINT p_message, OXTAutoArray<unichar_t>& x_choice)
 {
-	LRESULT t_length;
-	t_length = SendMessageW(p_dialog, p_message, (WPARAM)0, (LPARAM)NULL);
+	// (an error is a number of 32 bits below 0)
+	int t_length;
+	t_length = (int)SendMessageW(p_dialog, p_message, (WPARAM)0, (LPARAM)NULL);
 	if (t_length < 0)
 		return;
 

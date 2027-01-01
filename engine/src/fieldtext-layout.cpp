@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxttheme.h"
 #include "context.h"
 #include "globals.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -74,11 +75,19 @@ void OXTField::do_recompute(bool p_force_layout)
 	textwidth = 0;
 	m_widest_gone = false;
 	m_text_ascent = m_text_descent = m_label_overhang = 0;
+	bool t_has_room;
+	t_has_room = true;
 	do
 	{
 		// MW-2012-01-25: [[ ParaStyles ]] Whether to flow or noflow is decided on a
 		//   per-paragraph basis.
-		pgptr -> layout(p_force_layout);
+		// (Where there is no memory for the lines of all of them, the others have none
+		// until they are asked for a place in them, or the field is laid out again)
+		t_has_room = t_has_room && OXTOrTellScript(OXTMemoryHasRoom());
+		if (t_has_room)
+			pgptr -> layout(p_force_layout);
+		else if (p_force_layout || pgptr -> getneedslayout())
+			pgptr -> leavewithoutlines();
 
 		uint2 ascent, descent, t_label_overhang;
 		int32_t width;
@@ -319,12 +328,6 @@ int32_t OXTField::getlayoutwidth(void) const
 	return OXTU_max(getfwidth() - (leftmargin + rightmargin), 1);
 }
 
-// MW-2012-01-25: [[ ParaStyles ]] Return the indent set at the field level.
-int32_t OXTField::getfirstindent(void) const
-{
-	return indent;
-}
-
 int32_t OXTField::gettexty(void) const
 {
 	return texty;
@@ -536,7 +539,8 @@ bool OXTParagraph::layout(bool p_force, bool p_check_redraw)
 void OXTParagraph::includelabel(uint2& x_ascent, uint2& x_descent, uint2& r_label_overhang)
 {
 	r_label_overhang = 0;
-	if (getliststyle() == kOXTParagraphListStyleNone || getliststyle() == kOXTParagraphListStyleSkip)
+	// (It stands in the first line, and where there was no memory for the lines there is none)
+	if (lines == NULL || getliststyle() == kOXTParagraphListStyleNone || getliststyle() == kOXTParagraphListStyleSkip)
 		return;
 
 	coord_t t_label_ascent, t_label_descent;
@@ -549,6 +553,9 @@ void OXTParagraph::includelabel(uint2& x_ascent, uint2& x_descent, uint2& r_labe
 
 uindex_t OXTParagraph::countlines()
 {
+    if (lines == NULL)
+        return 0;
+
     OXTLine *t_line = lines;
     uindex_t t_count = 0;
     do
@@ -617,10 +624,17 @@ void OXTParagraph::flow(void)
         // Do block fitting on this line and get back a line containing the
         // left-overs that would not fit into the line
         
+        // (If there is no memory for more lines, this one has the rest of the text)
+        bool t_is_last;
+        t_is_last = !OXTOrTellScript(OXTMemoryHasRoom());
+
         // SN-2015-01-21: [[ Bug 14229 ]] We update the dirtywidth of the
         // the new line with the former line.
-        OXTLine* t_leftover;
-        t_leftover = lptr->Fit(twidth);
+        OXTLine* t_leftover = NULL;
+        if (!t_is_last)
+            t_leftover = lptr->Fit(twidth);
+        else
+            lptr->NoFlowLayout();
         if (lptr->HasWordTooWide())
             has_word_too_wide = true;
         
@@ -668,10 +682,7 @@ void OXTParagraph::noflow(void)
 //   Only its top and height were used, and its top was that of the text.
 int32_t OXTParagraph::getdirtyheight(uint2 fixedheight)
 {
-    // If we don't have any lines, do a layout
-    if (lines == nil)
-        layout(false);
-    OXTAssert(lines != nil);
+    ensurelines();
     
 	// MW-2012-01-08: [[ ParaStyles ]] Text starts after the spacing.
 	int32_t y;
@@ -705,6 +716,9 @@ int32_t OXTParagraph::getdirtyheight(uint2 fixedheight)
 
 void OXTParagraph::clean()
 {
+	if (lines == NULL)
+		return;
+
 	OXTLine *lptr = lines;
 	do
 	{
@@ -835,6 +849,7 @@ int32_t OXTParagraph::getheight(uint2 fixedheight) const
 Boolean OXTParagraph::pageheight(uint2 fixedheight, uint2 &theight,
                                 OXTLine *&lptr)
 {
+	ensurelines();
 	if (lptr == NULL)
 		lptr = lines;
     
@@ -875,6 +890,7 @@ Boolean OXTParagraph::pageheight(uint2 fixedheight, uint2 &theight,
 Boolean OXTParagraph::pagerange(uint2 fixedheight, uint2 &theight,
                                uint4 &tend, OXTLine *&lptr)
 {
+	ensurelines();
 	if (lptr == NULL)
 		lptr = lines;
     
@@ -1167,6 +1183,7 @@ void OXTParagraph::adjustrectsfortable(OXTRectangle32& x_inner_rect, OXTRectangl
 	//   rects appropriately to take this into account.
 	if (t_table_width != 0)
 	{
+		ensurelines();
 		int32_t t_offset;
 		t_offset = computelineinneroffset(x_inner_rect . width, lines);
 		x_outer_rect . width = t_table_width + (x_outer_rect . width - x_inner_rect . width);
@@ -1942,19 +1959,19 @@ coord_t OXTBlock::GetLeading() const
         return OXTFontGetLeading(m_font);
 }
 
-bool OXTBlock::GetFirstLineBreak(findex_t& r_index)
+// Where the text goes on after the first line break of the block, if that is no further than p_limit
+bool OXTBlock::GetFirstLineBreak(findex_t p_limit, findex_t& r_index)
 {
 	uindex_t t_offset;
     // AL-2014-08-21: [[ Bug 13247 ]] Don't repeatedly search to the end of the paragraph to find line break.
     //  The search should only be in the range of the block.
-    if (!OXTStringFirstIndexOfCharInRange(parent->GetInternalStringRef(), '\v', OXTRangeMake(m_index, m_size), kOXTStringOptionCompareExact, t_offset))
+    // OXT-Beyond: and only in the line. The block that a line ends in has all of the text after it too, so
+    //  each line of a long paragraph looked through the rest of the paragraph.
+    findex_t t_end = OXTMin(m_index + m_size, p_limit);
+    if (t_end <= m_index || !OXTStringFirstIndexOfCharInRange(parent->GetInternalStringRef(), '\v', OXTRangeMakeMinMax(m_index, t_end), kOXTStringOptionCompareExact, t_offset))
         return false;
     
     // SN-2014-03-20: [[ bug 11947 ]] ensure the index is incremented to avoid an infinite loop...
 	r_index = parent -> IncrementIndex(t_offset);
-    
-    if (r_index > m_index + m_size)
-        return false;
-
-    return true;
+    return r_index <= t_end;
 }

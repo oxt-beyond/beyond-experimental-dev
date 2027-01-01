@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptresult.h"
 #include "system.h"
 #include "eventqueue.h"
+#include "osspec.h"
 #include "urlresult.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -209,6 +210,31 @@ static OXTStringRef out_of_memory(void)
 	return OXTSTR("Out of memory");
 }
 
+// There is no URL, and why
+static void url_failed(OXTStringRef p_why)
+{
+	OXTUrlResultClear();
+	OXTScriptResultSetValue(p_why);
+}
+
+// Waits until p_context's URL has come to p_end, or to an error. False when that can't be waited for
+// (OXTSystemWaitForUrl). Nothing is heard of the URL after that.
+static bool wait_for_url(const OXTSystemUrlStatus& p_status, OXTSystemUrlStatus p_end, void *p_context)
+{
+	bool t_waits = true;
+	while (p_status != p_end && p_status != kOXTSystemUrlStatusError)
+	{
+		if (!t_waits)
+		{
+			OXTSystemForgetUrl(p_context);
+			url_failed(OXTSTR("can't wait for the URL here"));
+			return false;
+		}
+		t_waits = OXTSystemWaitForUrl();
+	}
+	return true;
+}
+
 static void send_url_progress(OXTObjectHandle p_object, OXTSystemUrlStatus p_status, OXTStringRef p_url, int32_t p_amount, int32_t& x_total, const void *p_data)
 {
 	if (p_status == kOXTSystemUrlStatusNegotiated)
@@ -335,7 +361,7 @@ void OXTS_geturl(OXTObject *p_target, OXTStringRef p_url)
 	// IM-2013-07-30: [[ Bug 10800 ]] strip whitespace chars from url before attempting to fetch
 	if (!OXTSystemProcessUrl(p_url, kOXTSystemUrlOperationStrip, &t_processed_url))
 	{
-		OXTScriptResultSetValue(out_of_memory());
+		url_failed(out_of_memory());
 		return;
 	}
 
@@ -350,30 +376,12 @@ void OXTS_geturl(OXTObject *p_target, OXTStringRef p_url)
 	t_state . error = OXTValueRetain(kOXTEmptyString);
 	t_state . no_memory = false;
 
-	bool t_success = true;
-
-	/* Start loading the URL */
-	if (t_success)
+	/* Start loading the URL, and wait until it has finished */
+	if (!OXTSystemLoadUrl(*t_processed_url, OXTS_geturl_callback, &t_state))
 	{
-		t_success = OXTSystemLoadUrl(*t_processed_url,
-		                            OXTS_geturl_callback, &t_state);
+		url_failed(OXTSTR("error: load URL failed"));
 	}
-
-	/* Wait until the URL has finished loading */
-	if (t_success)
-	{
-		while (t_success &&
-		       t_state.status != kOXTSystemUrlStatusFinished &&
-		       t_state.status != kOXTSystemUrlStatusError)
-		{
-			/* FIXME if wait() returns non-zero, cancel the URL
-			 * operation! */
-			OXTscreen->wait(kOXTMaxWait,true,true);
-		}
-	}
-
-	/* Process the results */
-	if (t_success)
+	else if (wait_for_url(t_state.status, kOXTSystemUrlStatusFinished, &t_state))
 	{
 		/* Save the data */
 		OXTUrlResultClear();
@@ -518,7 +526,14 @@ static bool OXTS_loadurl_callback(void *p_context, OXTSystemUrlStatus p_status, 
 {
 	OXTSLoadUrlState *context;
 	context = static_cast<OXTSLoadUrlState *>(p_context);
-	
+
+	// (The engine has finished before the URL was there)
+	if (p_status == kOXTSystemUrlStatusNone)
+	{
+		delete context;
+		return true;
+	}
+
 	if (p_status == kOXTSystemUrlStatusLoading &&
 		(p_data == nil || !OXTDataAppend(*context -> data, (OXTDataRef)p_data)))
 		context -> no_memory = true;
@@ -556,8 +571,7 @@ void OXTS_loadurl(OXTObject *p_object, OXTStringRef p_url, OXTNameRef p_message)
 	else
 	{
 		delete t_state;
-		OXTUrlResultClear();
-		OXTScriptResultSet("error: load URL failed");
+		url_failed(OXTSTR("error: load URL failed"));
 	}
 }
 
@@ -649,14 +663,16 @@ void OXTS_posttourl(OXTObject *p_target, OXTDataRef p_data, OXTStringRef p_url)
 	{
 		OXTUrlResultClear();
         OXTScriptResultClear();
-		
-		while(t_state . status != kOXTSystemUrlStatusFinished && t_state . status != kOXTSystemUrlStatusError)
-			OXTscreen -> wait(60.0, True, True);
-		
+		t_success = wait_for_url(t_state . status, kOXTSystemUrlStatusFinished, &t_state);
+	}
+	else
+		url_failed(OXTSTR("error: post URL failed"));
+	
+	if (t_success)
+	{
 		if (t_state . no_memory)
 		{
-			OXTUrlResultClear();
-			OXTScriptResultSetValue(out_of_memory());
+			url_failed(out_of_memory());
 		}
 		else if (t_state . status == kOXTSystemUrlStatusFinished)
 		{
@@ -740,10 +756,13 @@ void OXTS_putintourl(OXTObject *p_target, OXTDataRef p_data, OXTStringRef p_url)
 	if (t_success)
 	{
 		OXTUrlResultClear();
-		
-		while (t_state.status != kOXTSystemUrlStatusUploaded && t_state.status != kOXTSystemUrlStatusError)
-			OXTscreen->wait(60.0, True, True);
-		
+		t_success = wait_for_url(t_state.status, kOXTSystemUrlStatusUploaded, &t_state);
+	}
+	else
+		url_failed(OXTSTR("error: put URL failed"));
+	
+	if (t_success)
+	{
 		if (t_state.status == kOXTSystemUrlStatusUploaded)
 			OXTScriptResultClear();
 		else
@@ -763,8 +782,8 @@ struct OXTSDownloadUrlState
 	OXTObjectHandle object;
 	int32_t length;
 	int32_t total;
-	// Why the file does not have all that came, or nil
-	OXTStringRef error;
+	// Why the file is not there, or does not have all that came, or nil
+	OXTAutoStringRef error;
 };
 
 // AL-2014-07-15: [[ Bug 12478 ]] Rewritten to use value refs returned by platform url methods.
@@ -775,8 +794,10 @@ static bool OXTS_downloadurl_callback(void *p_context, OXTSystemUrlStatus p_stat
 	
 	context -> status = p_status;
 	
+	// (The script gets it when its wait is over: a handler that runs until then has a result of
+	// its own)
 	if (p_status == kOXTSystemUrlStatusError)
-		OXTScriptResultSetValue((OXTStringRef)p_data);
+		context -> error = (OXTStringRef)p_data;
 	else if (p_status == kOXTSystemUrlStatusLoading && p_data == nil)
 		context -> error = out_of_memory();
 	else if (p_status == kOXTSystemUrlStatusLoading)
@@ -828,23 +849,18 @@ void OXTS_downloadurl(OXTObjectHandle p_target, OXTStringRef p_url, OXTStringRef
 		t_state . output = t_output;
 		t_state . length = 0;
 		t_state . total = 0;
-		t_state . error = nil;
 		
 		t_success = OXTSystemLoadUrl(*t_processed, OXTS_downloadurl_callback, &t_state);
 	}
 	
-	if (t_success)
+	if (!t_success)
+		OXTScriptResultSet("error: load URL failed");
+	else if (wait_for_url(t_state . status, kOXTSystemUrlStatusFinished, &t_state))
 	{
-		while(t_state . status != kOXTSystemUrlStatusFinished && t_state . status != kOXTSystemUrlStatusError)
-			OXTscreen -> wait(60.0, True, True);
-		
-		if (t_state . status == kOXTSystemUrlStatusFinished)
-		{
-			if (t_state . error != nil)
-				OXTScriptResultSetValue(t_state . error);
-			else
-				OXTScriptResultClear();
-		}
+		if (*t_state . error != nil)
+			OXTScriptResultSetValue(*t_state . error);
+		else
+			OXTScriptResultClear();
 	}
 
 	if (t_output != nil)

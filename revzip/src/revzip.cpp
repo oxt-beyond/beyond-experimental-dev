@@ -37,6 +37,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <zip.h>
 
 #include <revolution/external.h>
+#include <revolution/scripttext.h>
 #include <revolution/support.h>
 
 #if defined(_MACOSX)
@@ -132,7 +133,7 @@ char *utilityProcessPath(const char *p_path)
 {
     // SN-2014-11-17: [[ Bug 14032 ]] Now gets a UTF-8 encoded string as input
     char *t_resolved_path;
-    t_resolved_path = os_path_resolve(p_path);
+    t_resolved_path = os_path_resolve_utf8(p_path);
     
     return t_resolved_path;
 }
@@ -214,16 +215,23 @@ static bool revzip_progress_message(const char *p_archive_path, const char *p_it
 		return false;
 
 	// SN-2014-11-17: [[ Bug 14032 ]] The path is kept in UTF-8
-	std::ostringstream t_message;
-	t_message << s_progress_callback << " \"" << p_archive_path << "\", \""
-			  << (p_item != NULL ? p_item : "") << "\", \""
-			  << (p_type == 0 ? "unpacking" : "packing") << "\", "
-			  << p_item_progress << ", " << p_item_total << ", "
-			  << p_global_progress << ", " << p_global_total;
+	// (Both can have any character in them)
+	char *t_path = script_expression_of_text(p_archive_path);
+	char *t_item = script_expression_of_text(p_item);
+	if (t_path != NULL && t_item != NULL)
+	{
+		std::ostringstream t_message;
+		t_message << s_progress_callback << " " << t_path << ", " << t_item << ", \""
+				  << (p_type == 0 ? "unpacking" : "packing") << "\", "
+				  << p_item_progress << ", " << p_item_total << ", "
+				  << p_global_progress << ", " << p_global_total;
 
-	// SN-2014-11-17: [[ Bug 14032 ]] The name of the callback, and the path, are UTF-8 encoded
-	int t_return_value;
-	SendCardMessageUTF8(t_message.str().c_str(), &t_return_value);
+		// SN-2014-11-17: [[ Bug 14032 ]] The name of the callback, and the path, are UTF-8 encoded
+		int t_return_value;
+		SendCardMessageUTF8(t_message.str().c_str(), &t_return_value);
+	}
+	free(t_path);
+	free(t_item);
 
 	return !s_operation_cancelled;
 }
@@ -975,15 +983,9 @@ void revZipOpenArchives(char *p_arguments[], int p_argument_count, char **r_resu
 		std::string t_strlist;
 		for(zipmap_const_iterator_t it = s_zip_container.begin(); it != s_zip_container.end(); ++it)
 		{
-			char* t_line;
             // SN-2014-11-17: [[ Bug 14032 ]] We now keep the UTF-8 encoded string
-			t_line = revzip_result(it->first.c_str());
-			if( t_line )
-			{
-				t_strlist += std::string(t_line);
-				t_strlist += "\n";
-				free(t_line);
-			}
+			t_strlist += it->first;
+			t_strlist += "\n";
 		}
 		if( !t_strlist.empty() )
 			t_result = revzip_result(t_strlist.c_str());
@@ -1434,7 +1436,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 	t_out_stream = NULL;
 	if (t_result == NULL)
 	{
-		t_out_stream = fopen(t_out_filename, "wb");
+		t_out_stream = os_file_open_utf8(t_out_filename, "wb");
 		if (t_out_stream == NULL)
 		{
 			t_result = revzip_result("ziperr,unable to open output file");
@@ -1493,7 +1495,7 @@ void revZipExtractItemToFile(char *p_arguments[], int p_argument_count, char **r
 	{
 		fclose(t_out_stream);
 		if (t_result != NULL)
-			unlink(t_out_filename);
+			os_file_delete_utf8(t_out_filename);
 	}
 	
 	if (t_file != NULL)
@@ -2218,7 +2220,12 @@ void revZipSetProgressCallback(char *p_arguments[], int p_argument_count, char *
 			free(s_progress_callback);
 			s_progress_callback = NULL;
 		}
-		s_progress_callback = p_argument_count == 0 || *p_arguments[0] == '\0' ? NULL : strdup(p_arguments[0]);
+		if (p_argument_count != 0 && *p_arguments[0] != '\0')
+		{
+			s_progress_callback = strdup(p_arguments[0]);
+			if (s_progress_callback == NULL)
+				t_result = revzip_result("ziperr,out of memory");
+		}
 	}
 
 	if (t_result == NULL)

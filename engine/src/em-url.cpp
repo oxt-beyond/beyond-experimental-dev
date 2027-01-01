@@ -27,6 +27,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "network-settings.h"
 #include "system.h"
+#include "uidc.h"
 
 /* ----------------------------------------------------------------
  * Functions implemented in em-url.js
@@ -69,6 +70,8 @@ extern "C" bool OXTEmscriptenUrlPut(const unichar_t *p_url,
                                    uint32_t p_timeout,
                                    OXTSystemUrlCallback p_callback,
                                    void *p_context);
+
+extern "C" void OXTEmscriptenUrlForget(void *p_context);
 
 /* ----------------------------------------------------------------
  * Wrappers (with C++ linkage)
@@ -144,6 +147,18 @@ OXTSystemPutUrl(OXTStringRef p_url,
 {
 	return OXTEmscriptenUrlSend(OXTEmscriptenUrlPut, p_url, p_data,
 	                           p_callback, p_context);
+}
+
+void
+OXTSystemForgetUrl(void *p_context)
+{
+	OXTEmscriptenUrlForget(p_context);
+}
+
+bool
+OXTSystemWaitForUrl(void)
+{
+	return !OXTscreen -> wait(60.0, True, True);
 }
 
 /* ---------------------------------------------------------------- */

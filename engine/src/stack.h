@@ -684,6 +684,9 @@ public:
 	void checksharedgroups(void);
 	void checksharedgroups_slow(void);
 
+	// Gives the text of fields the whole id of its card: a stack file has 31 bits of it
+	void completetextids(void);
+
 	Window getwindow();
 	Window getparentwindow();
 	Window getwindowalways();
@@ -719,6 +722,7 @@ public:
 
 	void kfocusset(OXTControl *target);
 	OXTStack *clone();
+	virtual size_t getsizeofcopy(size_t& x_largest);
 	void compact();
 	Boolean checkid(uint4 cardid, uint4 controlid);
 	IO_stat saveas(const OXTStringRef, uint32_t p_version = UINT32_MAX);
@@ -818,6 +822,8 @@ public:
 	OXTCard *findcardbyid(uint4 p_id);
 
 	OXTControl *getcontrolid(Chunk_term type, uint4 inid, bool p_recurse = false);
+	// The control that a card has a place for
+	OXTControl *getcontrolofcard(OXTObject *p_card, uint4 p_id);
 	OXTControl *getcontrolname(Chunk_term type, OXTNameRef);
 	OXTObject *getAVid(Chunk_term type, uint4 inid);
     bool getAVname(Chunk_term type, OXTNameRef p_name, OXTObject*& r_object);
@@ -830,12 +836,21 @@ public:
 	OXTStack *findsubstackid(uint4 fid);
 	void translatecoords(OXTStack *dest, int2 &x, int2 &y);
 	uint4 newid();
+	// An id that is in use, whoever gave it: the new ones are higher
+	void skipids(uint4 p_id)
+	{
+		if (p_id > obj_id)
+			obj_id = p_id;
+	}
+	// The same for the ids of all that is in the stack
+	void skipusedids();
 	void appendaclip(OXTAudioClip *aptr);
 	void removeaclip(OXTAudioClip *aptr);
 	void appendvclip(OXTVideoClip *vptr);
 	void removevclip(OXTVideoClip *vptr);
 	void appendcontrol(OXTControl *cptr);
 	void removecontrol(OXTControl *cptr);
+	virtual void relayercontrol_remove(OXTControl *p_control);
 	virtual void takecontrol(OXTControl *p_control);
 	virtual bool dropcontrol(OXTControl *p_control);
 	// The group that a control is in, if it is in one. The parent of a shared group
@@ -851,6 +866,8 @@ public:
 	// Does so with the shared groups that are in a group, also on a card that is not one
 	// of the stack's any more
 	void removecontentsfromcards(OXTGroup *p_group, OXTCard *p_other = nullptr);
+	// The cards that a group is on know it by its id
+	void resetidoncards(uint4 p_old_id, uint4 p_new_id);
 	void appendcard(OXTCard *cptr);
 	void removecard(OXTCard *cptr);
 	OXTObject *getsubstackobjid(Chunk_term type, uint4 inid);

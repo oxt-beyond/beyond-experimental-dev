@@ -15,6 +15,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module com.livecode.bitwise.tests
 
 use com.livecode.__INTERNAL._testlib
@@ -30,6 +34,13 @@ public handler TestOr()
 	test "or" when 1 bitwise or 3 is 3
 	test "and (-ve)" when 1 bitwise or -1 is -1
 	test "and (disjoint)" when 1 bitwise or 2 is 3
+end handler
+
+public handler TestXor()
+	test "xor" when 3 bitwise xor 6 is 5
+	test "xor (-ve)" when 1 bitwise xor -1 is -2
+	test "xor (disjoint)" when 1 bitwise xor 2 is 3
+	test "xor (same)" when 7 bitwise xor 7 is 0
 end handler
 
 public handler TestNot()

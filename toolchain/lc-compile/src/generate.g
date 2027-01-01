@@ -383,6 +383,10 @@
 
 'action' GenerateManifestSignatureParameters(PARAMETERLIST)
 
+    'rule' GenerateManifestSignatureParameters(parameterlist(parameter(_, variadic, _, _), _)):
+        -- (It is the last one, and it has no type)
+        OutputWrite("...")
+
     'rule' GenerateManifestSignatureParameters(parameterlist(parameter(_, Mode, _, Type), Tail)):
         (|
             where(Mode -> in)

@@ -538,11 +538,8 @@ OXTParentScriptUse *OXTParentScript::Acquire(OXTObject *p_referrer, uint32_t p_i
 	// Check that the table exists, and if it doesn't attempt to create it.
 	if (s_table == NULL)
 	{
-		s_table = (OXTParentScript **)malloc(sizeof(OXTParentScript *) * 1024);
-		if (s_table == NULL)
+		if (!OXTMemoryNewArray(1024, s_table))
 			return NULL;
-
-		memset(s_table, 0, sizeof(OXTParentScript *) * 1024);
 
 		s_table_occupancy = 0;
 		s_table_capacity = 1024;

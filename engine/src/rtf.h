@@ -140,6 +140,7 @@ enum
 	kRTFTokenParagraphBorderWidth,
 	kRTFTokenParagraphBorderColor,
 	kRTFTokenParagraphPadding,
+	kRTFTokenParagraphBorderSpace,
 	kRTFTokenFirstIndent,
 	kRTFTokenLeftIndent,
 	kRTFTokenRightIndent,
@@ -259,6 +260,8 @@ public:
 	uint32_t GetBorderWidth(void) const;
 	void SetPadding(uint32_t p_padding);
 	uint32_t GetPadding(void) const;
+	void SetBorderSpace(uint32_t p_space);
+	uint32_t GetBorderSpace(void) const;
 	void SetFirstIndent(int32_t p_first);
 	int32_t GetFirstIndent(void) const;
 	void SetLeftIndent(int32_t p_left);
@@ -299,6 +302,7 @@ private:
 		OXTTextTextAlign text_align;
 		uint32_t border_width;
 		uint32_t padding;
+		uint32_t border_space;
 		int32_t first_indent;
 		int32_t left_indent;
 		int32_t right_indent;
@@ -532,6 +536,20 @@ inline uint32_t RTFState::GetPadding(void) const
 	if (m_entries == nil)
 		return 0;
 	return m_entries -> padding;
+}
+
+inline void RTFState::SetBorderSpace(uint32_t p_value)
+{
+	if (m_entries == NULL)
+		return;
+	m_entries -> border_space = p_value;
+}
+
+inline uint32_t RTFState::GetBorderSpace(void) const
+{
+	if (m_entries == nil)
+		return 0;
+	return m_entries -> border_space;
 }
 
 inline void RTFState::SetFirstIndent(int32_t p_value)

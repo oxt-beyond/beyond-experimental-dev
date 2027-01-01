@@ -29,10 +29,10 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // Notes each process that has ended: its ID is 0 then, and its exit code kept
 void OXTUnixCheckProcesses(void);
 
-// The same for the handler of a signal, which can come while the engine reads
-// what such a process has written. It leaves the stream to the next
-// OXTUnixCheckProcesses: a stream that is being read is locked, and the handler
-// waited for that lock for ever now and then, and the engine with it.
+// The same for the handler of a signal: it takes no lock. (The engine hung for good when
+// a process ended just as it was read from: the handler waited for the lock of the stream,
+// which the read that it had interrupted held.) What is left to do for the stream is done
+// at the next check.
 void OXTUnixNoteEndedProcesses(void);
 
 // Closes the streams of a process, which stays in the table until it has ended

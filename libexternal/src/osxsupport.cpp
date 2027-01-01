@@ -46,13 +46,15 @@ char *string_to_utf8(const char *p_string)
 		unsigned int t_string_length;
 		t_string_length = strlen(p_string);
 		
-		// (Three bytes are the most that a character becomes: a dash, or a quotation mark)
-		t_result = (char *)malloc(t_string_length * 3 + 1);
+		// (Three bytes are the most that a character becomes: a dash, or a quotation mark. What is
+		// odd of the room is not used, as the system counts it in UniChars, for UTF-8 as well)
+		size_t t_room = (size_t)t_string_length * 3 + 1;
+		t_result = (char *)malloc(t_room + 1);
 		if (t_result == NULL)
 			return NULL;
 		
 		ByteCount t_utf8_length = 0, t_processed = 0;
-		ConvertFromTextToUnicode(s_text_to_unicode_info, t_string_length, p_string, kUnicodeLooseMappingsMask, 0, NULL, NULL, NULL, t_string_length * 3, &t_processed, &t_utf8_length, (UniChar *)t_result);
+		ConvertFromTextToUnicode(s_text_to_unicode_info, t_string_length, p_string, kUnicodeLooseMappingsMask, 0, NULL, NULL, NULL, t_room, &t_processed, &t_utf8_length, (UniChar *)t_result);
 		t_result[t_utf8_length] = '\0';
 	}
 	else
@@ -83,7 +85,7 @@ char *string_from_utf8(const char *p_utf8_string)
 		if (t_result == NULL)
 			return NULL;
 		
-		ByteCount t_string_length, t_processed;
+		ByteCount t_string_length = 0, t_processed = 0;
 		ConvertFromUnicodeToText(s_unicode_to_text_info, t_utf8_length, (UniChar *)p_utf8_string, kUnicodeUseFallbacksMask | kUnicodeLooseMappingsMask, 0, NULL, 0, NULL, t_utf8_length, &t_processed, &t_string_length, t_result);
 		t_result[t_string_length] = '\0';
 	}
@@ -103,22 +105,24 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length, int 
 	}
 	
 	UniChar *s = (UniChar *)p_utf16_string;
-	int len = p_length * 2;
-	char *d = (char *)malloc(p_length);
+	ByteCount len = (ByteCount)p_length * 2;
+	// (Three characters are the most that one becomes: the half is a 1, a slash and a 2)
+	size_t t_room = (size_t)p_length * 3;
+	char *d = (char *)malloc(t_room);
 	if (d == NULL)
 		return NULL;
-	int destlen = 0;
+	size_t destlen = 0;
     
     // Use separate pointer to d string so that we can return the original d
     char *dptr = d;
-	while(len > 1 && destlen < p_length)
+	while(len > 1 && destlen < t_room)
 	{
 		ByteCount processedbytes = 0, outlength = 0;
 		ConvertFromUnicodeToText(s_unicode_converter, len, (UniChar *)s,
 								 kUnicodeLooseMappingsMask
 								 | kUnicodeStringUnterminatedBit
 								 | kUnicodeUseFallbacksBit, 0, NULL, 0, NULL,
-								 p_length - destlen, &processedbytes,
+								 t_room - destlen, &processedbytes,
 								 &outlength, (LogicalAddress)dptr);
 		if (processedbytes == 0)
 		{
@@ -135,9 +139,10 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length, int 
 
 	// (A caller that doesn't ask for the length has nothing after the last character, and not
 	// what was there in memory)
-	memset(dptr, 0, p_length - destlen);
+	if (destlen < (size_t)p_length)
+		memset(dptr, 0, p_length - destlen);
 	if (r_length != NULL)
-		*r_length = destlen;
+		*r_length = (int)destlen;
 	return d;
 }
 
@@ -151,18 +156,24 @@ char *os_path_to_native_utf8(const char *p_path)
 	return os_path_to_native(p_path);
 }
 
+char *os_path_utf8_to_native_utf8(const char *p_path)
+{
+	return strdup(p_path);
+}
+
 char *os_path_from_native(const char *p_native_path)
 {
 	return string_from_utf8(p_native_path);
 }
 
 
-static char *get_current_directory(void)
+// (Its name is in UTF-8, as all names of files are here)
+static char *get_current_directory(bool p_utf8)
 {
 	char namebuf[PATH_MAX + 2];
 	namebuf[0] = '\0';
 	getcwd(namebuf, PATH_MAX);
-	ExternalOwned<char> t_name(string_from_utf8(namebuf));
+	ExternalOwned<char> t_name(p_utf8 ? strdup(namebuf) : string_from_utf8(namebuf));
 	// (os_path_resolve adds to it)
 	char *dptr = (char *)malloc(PATH_MAX + 2);
 	if (!t_name || dptr == NULL)
@@ -178,10 +189,10 @@ static char *get_current_directory(void)
 //   system does. Links that lead back to themselves have no end.
 enum { kMaxLinks = 40 };
 
-static char *resolve_path(const char *p_native_path, int p_links)
+static char *resolve_path(const char *p_native_path, bool p_utf8, int p_links)
 {
 	if (p_native_path == NULL)
-		return get_current_directory();
+		return get_current_directory(p_utf8);
 
 	ExternalOwned<char> t_path;
 	if (p_native_path[0] == '~')
@@ -222,7 +233,7 @@ static char *resolve_path(const char *p_native_path, int p_links)
 		
 	if (t_path.get()[0] != '/')
 	{
-		ExternalOwned<char> t_folder(get_current_directory());
+		ExternalOwned<char> t_folder(get_current_directory(p_utf8));
 		if (!t_folder)
 			return NULL;
 		if (strlen(t_folder.get()) + strlen(t_path.get()) + 2 < PATH_MAX)
@@ -253,10 +264,30 @@ static char *resolve_path(const char *p_native_path, int p_links)
 	else
 		sptr++;
 	strcpy(sptr, t_target.get());
-	return resolve_path(t_full_path.get(), p_links + 1);
+	return resolve_path(t_full_path.get(), p_utf8, p_links + 1);
 }
 
 char *os_path_resolve(const char *p_native_path)
 {
-	return resolve_path(p_native_path, 0);
+	return resolve_path(p_native_path, false, 0);
+}
+
+char *os_path_resolve_utf8(const char *p_path)
+{
+	return resolve_path(p_path, true, 0);
+}
+
+FILE *os_file_open_utf8(const char *p_path, const char *p_mode)
+{
+	return fopen(p_path, p_mode);
+}
+
+int os_file_delete_utf8(const char *p_path)
+{
+	return unlink(p_path);
+}
+
+bool os_file_exists_utf8(const char *p_path)
+{
+	return access(p_path, F_OK) == 0;
 }

@@ -208,17 +208,57 @@ on TestEffectOfAnObject
    TestAssertIs "hidden and shown, each with its time", tSeen, "false true,true true,false true,true true,false true,true true,false true,true true,false true,true true,"
 end TestEffectOfAnObject
 
--- A sound that is not there, and an effect with a name of its own (on a Mac such a
--- name may be one of the system's effects)
+-- A sound that is not there, one of a file and one of the stack. (An effect with a
+-- sound takes the time of the syncRate. Whether anything is heard depends on the
+-- machine.)
 on TestEffectWithASound
-   local tRate, tShown
+   local tRate, tShown, tFile, tSound
    put the syncRate into tRate
    set the syncRate to 10
-   put _Show("wipe right with sound" && quote & "no such sound" & quote) into tShown
+   put TestGetInputFile("testBlankAudio.wav") into tFile
+   set the defaultStack to kStack
+   import audioClip from file tFile
+   set the name of audioClip 1 of stack kStack to "Blank"
+   repeat for each item tSound in "no such sound," & tFile & ",Blank"
+      put _Show("wipe right with sound" && quote & tSound & quote) into tShown
+      TestAssertIs "with the sound" && tSound, tShown, empty
+   end repeat
+   play stop
    set the syncRate to tRate
-   TestAssertIs "with a sound that is not there", tShown, empty
+   TestAssertIs "the stack has no more sounds than before", the number of audioClips of stack kStack, 1
 end TestEffectWithASound
 
+-- A window that has the shape of a picture, of which all is there or a part is seen
+-- through (the picture of the card that the effect begins with is made in this shape)
+on TestEffectInAShape
+   local tPart, tAlpha, tShown
+   repeat for each item tPart in "255,128"
+      put empty into tAlpha
+      repeat 160 * 100
+         put numToByte(tPart) after tAlpha
+      end repeat
+      lock messages
+      create invisible image "shape" in card 1 of stack kStack
+      set the rect of image "shape" of card 1 of stack kStack to 0,0,160,100
+      set the alphaData of image "shape" of card 1 of stack kStack to tAlpha
+      set the windowShape of stack kStack to the id of image "shape" of card 1 of stack kStack
+      unlock messages
+      wait 50 milliseconds with messages
+      put empty into tShown
+      repeat 2
+         set the defaultStack to kStack
+         visual effect dissolve
+         go card (3 - the number of this card) of stack kStack
+         put the number of this card of stack kStack & comma after tShown
+      end repeat
+      TestAssertIs "there and back, with the shape" && tPart, tShown, "2,1,"
+      set the windowShape of stack kStack to 0
+      delete image "shape" of card 1 of stack kStack
+   end repeat
+end TestEffectInAShape
+
+-- An effect with a name of its own (on a Mac such a name may be one of the system's
+-- effects)
 on TestEffectThatNobodyKnows
    local tStart
    TestSkipIf "platform", "MacOS"

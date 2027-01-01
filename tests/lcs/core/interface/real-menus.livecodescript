@@ -140,6 +140,22 @@ on TestPulldownMenus
    TestAssertIs "into the menus in it and out again", WhatWasSaid(), "mouseDown 1 File, mouseDown 1 Edit, mouseDown 1 View, mouseDown 1 Edit, mouseDown 1 File"
 end TestPulldownMenus
 
+-- keys that have a name, alone and with others
+on TestKeysWithANameInAMenu
+   set the defaultStack to "RealMenus"
+   MakeMenu "Go", "pulldown", "20,20,80,45", "Again/F5" & return & "Back/Control Left" & return & "No key/F99" & return & "Last/Shift Control Delete"
+   group button "Go"
+   set the name of the last group to "bar"
+   UseMouse Opened("50,32") & "wait 300;" && Over("60,58") & "; wait 20; down 1; up 1; wait 50"
+   TestAssertIs "picked with the mouse", WhatWasSaid(), "mouseDown 1 Go, menuPick Again Go Go, mouseUp 1 Go"
+   UseMouse "key F5; wait 50"
+   TestAssertIs "with its key", WhatWasSaid(), "menuPick Again Go"
+   UseMouse "press Control_L; key Left; release Control_L; wait 50"
+   TestAssertIs "with two", WhatWasSaid(), "menuPick Back Go"
+   UseMouse "key Left; wait 50"
+   TestAssertIs "one of them is not enough", WhatWasSaid(), empty
+end TestKeysWithANameInAMenu
+
 on TestPopupMenus
    set the defaultStack to "RealMenus"
    MakeMenu "p", "popup", "20,20,80,45", "New" & return & "Open/O" & return & "-" & return & "Recent" & return & tab & "a" & return & tab & "b"
@@ -191,8 +207,26 @@ on TestTabs
    TestAssertIs "other buttons", WhatWasSaid() && the menuHistory of button "t", "mouseDown 2 t, mouseUp 2 t, mouseDown 3 t, mouseUp 3 t 2"
 end TestTabs
 
+-- in this look a tab is chosen when the mouse is let go over it
+on TestTabsThatAreChosenWhenTheMouseIsLetGo
+   local tLook
+   set the defaultStack to "RealMenus"
+   put the lookAndFeel into tLook
+   set the lookAndFeel to "Macintosh"
+   MakeMenu "t", "tabbed", "20,20,340,145", "one" & return & "two" & return & "(three" & return & "four"
+   UseMouse Over("85,30") & "; down 1; wait 50"
+   TestAssertIs "pressed", WhatWasSaid() && the menuHistory of button "t", "mouseDown 1 t 1"
+   UseMouse "up 1; wait 50"
+   TestAssertIs "and let go", WhatWasSaid() && the menuHistory of button "t", "menuPick two one t, mouseUp 1 t 2"
+   UseMouse Over("40,30") & "; down 1; wait 50;" && Over("85,30") & "; wait 20; up 1; wait 50"
+   TestAssertIs "let go over another", WhatWasSaid() && the menuHistory of button "t", "mouseDown 1 t, mouseUp 1 t 2"
+   UseMouse Over("130,30") & "; down 1; up 1; wait 50"
+   TestAssertIs "one that is disabled", WhatWasSaid() && the menuHistory of button "t", "mouseDown 1 t, mouseUp 1 t 2"
+   set the lookAndFeel to tLook
+end TestTabsThatAreChosenWhenTheMouseIsLetGo
+
 on TestLongMenus
-   local tText, i, tFirst
+   local tText, i, tFirst, tPicked
    set the defaultStack to "RealMenus"
    repeat with i = 1 to 120
       put "item" && i & return after tText
@@ -210,11 +244,65 @@ on TestLongMenus
    get WhatWasSaid()
    UseMouse Opened("80,32") & "wait 300; key Down; key Next; key Prior;" && Over("80,60") & "; wait 20; down 5; up 5; wait 20; down 1; up 1; wait 50"
    TestAssert "a wheel over the list", abs(60 - the menuHistory of button "l") < 20 and the menuHistory of button "l" is not 60
-   -- its bar
-   UseMouse Opened("80,32") & "wait 300;" && Over("132,80") & "; down 1;" && Over("132,100") & "; wait 20; up 1;" && \
+   -- its bar: in the middle of the list the thumb is in the middle of the bar, whether that has arrows at its ends or not.
+   -- (A page is five lines, so that no click on the track comes as far)
+   set the menuHistory of button "l" to 60
+   UseMouse Opened("80,32") & "wait 300;" && Over("132,87") & "; down 1;" && Over("132,117") & "; wait 20; up 1;" && \
          Over("80,60") & "; wait 20; down 1; up 1; wait 50"
    TestAssert "further with its bar", the menuHistory of button "l" > 80
+   -- two clicks beside the thumb, in the same place: as two single ones, and as a double click
+   repeat for each item i in "1,1000"
+      set the menuHistory of button "l" to 1
+      UseMouse Opened("80,32") & "wait 300"
+      set the doubleClickInterval to i
+      UseMouse Over("132,110") & "; down 1; up 1; down 1; up 1; wait 20;" && Over("80,60") & "; wait 20; down 1; up 1; wait 50"
+      put the menuHistory of button "l" into tPicked[i]
+   end repeat
+   set the doubleClickInterval to 40
+   TestAssert "two clicks in its bar", tPicked[1] > 5
+   TestAssertIs "a double click in its bar is two clicks", tPicked[1000], tPicked[1]
 end TestLongMenus
+
+-- The pixels of a row of the screen from here on, as the lengths of the parts that have one color, and then the first color
+private function PartsOfARow pX, pY, pNumber
+   local tPixels, tPixel, tParts
+   export snapshot from rect (pX, pY, pX + 400, pY + 1) to tPixels as raw argb
+   put 0 into tParts
+   repeat with tPixel = 1 to 400
+      if tPixel > 1 and byte tPixel * 4 - 2 to tPixel * 4 of tPixels is not byte tPixel * 4 - 6 to tPixel * 4 - 4 of tPixels then
+         if the number of items of tParts is pNumber then
+            exit repeat
+         end if
+         put ",0" after tParts
+      end if
+      add 1 to item -1 of tParts
+   end repeat
+   return tParts & comma & byteToNum(byte 2 of tPixels) & slash & byteToNum(byte 3 of tPixels) & slash & byteToNum(byte 4 of tPixels)
+end PartsOfARow
+
+-- At the top and the bottom of a menu that is longer than the screen an arrow says that there is more. It is in the middle,
+-- and around it is the color of the menu
+on TestArrowsOfALongMenu
+   local tText, i, tPlace, tY, tUp, tDown
+   set the defaultStack to "RealMenus"
+   repeat with i = 1 to 120
+      put "item" && i & return after tText
+   end repeat
+   MakeMenu "l", "pulldown", "20,20,140,45", char 1 to -2 of tText
+   UseMouse Opened("80,32") & "move 180" && item 4 of the screenRect - 3 & "; wait 300; move 180 300; wait 50"
+   -- (it begins where the button ends. Without its left border, and where the arrow is widest)
+   put globalLoc("20,45") into tPlace
+   put PartsOfARow(item 1 of tPlace + 3, item 2 of tPlace + 8, 3) into tUp
+   TestAssert "at the top," && tUp, item 2 of tUp is 9 and item 1 of tUp > 10 and abs(item 1 of tUp - item 3 of tUp) <= 1
+   repeat with tY = item 4 of the screenRect - 1 down to item 4 of the screenRect - 40
+      put PartsOfARow(item 1 of tPlace + 3, tY, 3) into tDown
+      if tDown is tUp then
+         exit repeat
+      end if
+   end repeat
+   TestAssertIs "at the bottom", tDown, tUp
+   UseMouse "key Escape; wait 50"
+end TestArrowsOfALongMenu
 
 on TestStacksAsMenus
    local tName

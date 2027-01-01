@@ -56,6 +56,8 @@ typedef enum
 static OXTAndroidMediaStatus s_media_status = kOXTAndroidMediaWaiting;
 static OXTStringRef s_media_content = nil;
 
+void OXTAndroidMediaCanceled();
+
 void OXTAndroidMediaPickInitialize()
 {
     s_media_content = OXTValueRetain(kOXTEmptyString);
@@ -69,21 +71,20 @@ bool OXTSystemPickMedia(OXTMediaType p_types, bool p_multiple, OXTStringRef& r_r
     t_audio = (kOXTMediaTypeAnyAudio & p_types) != 0;
     t_video = (kOXTMediaTypeAnyVideo & p_types) != 0;
     
+    const char *t_types;
     if (t_audio && !t_video)
-	{
-        OXTAndroidEngineCall("pickMedia", "vs", nil, "audio/*");
-	}
-	else if (!t_audio && t_video)
-	{
-        OXTAndroidEngineCall("pickMedia", "vs", nil, "video/*");
-	}
+        t_types = "audio/*";
+    else if (!t_audio && t_video)
+        t_types = "video/*";
     else
-	{
-        OXTAndroidEngineCall("pickMedia", "vs", nil, "audio/* video/*");
-	}
+        t_types = "audio/* video/*";
     
+    // (If nobody could be asked, or the app goes first, it is as if the user had picked nothing)
+    if (!OXTAndroidEngineCall("pickMedia", "vs", nil, t_types))
+        OXTAndroidMediaCanceled();
     while (s_media_status == kOXTAndroidMediaWaiting)
-        OXTscreen->wait(60.0, False, True);
+        if (!OXTAndroidWaitForAnswer(false))
+            OXTAndroidMediaCanceled();
 
     return OXTStringCopy(s_media_content, r_result);
     //    OXTLog("Media Types Returned: %s", s_media_content);
@@ -100,5 +101,7 @@ void OXTAndroidMediaDone(OXTStringRef p_media_content)
 void OXTAndroidMediaCanceled()
 {
     //    OXTLog("OXTAndroidMediaCanceled() called", nil);
+    // (What was picked before this is not what was picked now)
+    OXTValueAssign(s_media_content, kOXTEmptyString);
 	s_media_status = kOXTAndroidMediaCanceled;
 }

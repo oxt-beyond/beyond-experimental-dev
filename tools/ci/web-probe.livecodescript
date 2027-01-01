@@ -950,22 +950,30 @@ end probePrint
 -- (engine/src/em-callstack.cpp), with the recursionLimit's error; a stack
 -- that is full takes the engine with it. How large it is, and how much of it a
 -- function takes, is different in each browser: Chrome comes to a hundred
--- calls or more for each of these.
+-- calls or more for each of these. Where a browser has much room, the engine's
+-- own stack is the one that is full when a script sets the recursionLimit to
+-- more than that has (engine/src/callstack.cpp), which is tried here as well.
 command probeRecursion
-   local tCase, tError, tPassed, tDetail
+   local tCase, tError, tLimit, tStart, tPassed, tDetail
    put true into tPassed
-   repeat for each item tCase in "probeCallsCommand,probeCallsFunction,probeCallsInBlocks,probeCallsDo,probeCallsValue,probeCallsAndWaits"
-      put 0 into sCalls
-      put "none" into tError
-      try
-         dispatch tCase to me
-      catch tError
-      end try
-      if sCalls < 75 or item 1 of line 1 of tError is not 2 then
-         put false into tPassed
-      end if
-      put tCase & "=" & sCalls & "/" & item 1 of line 1 of tError & space after tDetail
+   put the recursionLimit into tStart
+   repeat for each item tLimit in tStart & ",4294967295"
+      set the recursionLimit to tLimit
+      put "with" && tLimit & ": " after tDetail
+      repeat for each item tCase in "probeCallsCommand,probeCallsFunction,probeCallsInBlocks,probeCallsDo,probeCallsValue,probeCallsAndWaits"
+         put 0 into sCalls
+         put "none" into tError
+         try
+            dispatch tCase to me
+         catch tError
+         end try
+         if sCalls < 75 or item 1 of line 1 of tError is not 2 then
+            put false into tPassed
+         end if
+         put tCase & "=" & sCalls & "/" & item 1 of line 1 of tError & space after tDetail
+      end repeat
    end repeat
+   set the recursionLimit to tStart
    probeCheck "recursion", tPassed, tDetail
 end probeRecursion
 

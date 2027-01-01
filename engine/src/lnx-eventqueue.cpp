@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "inputstate.h"
 #include "engine-settings.h"
 #include "alarm.h"
+#include "region.h"
 
 #include "lnxdc.h"
 
@@ -121,6 +122,28 @@ bool OXTScreenDC::TakeFilteredEvent(bool (*p_filterfn)(GdkEvent*, void*), GdkEve
     return false;
 }
 
+static bool is_exposed(GdkEvent *p_event, void *p_window)
+{
+    return p_event->any.window == p_window && (p_event->type == GDK_EXPOSE || p_event->type == GDK_DAMAGE);
+}
+
+void OXTScreenDC::TakeExposed(GdkWindow *p_window, OXTRegionRef& x_region)
+{
+    GdkEvent *t_event;
+    while (GetFilteredEvent(is_exposed, t_event, p_window))
+    {
+        if (x_region == nil)
+            OXTMust(OXTRegionCreate(x_region));
+        
+        // (a large window has places that an OXTRectangle has no room for)
+        const GdkRectangle& t_area = t_event->expose.area;
+        OXTGRegionAddRect((OXTGRegionRef)x_region, OXTGIntegerRectangleMake(t_area.x, t_area.y, t_area.width, t_area.height));
+        
+        // (It has a hold on the window, which never went when nobody let go of it)
+        gdk_event_free(t_event);
+    }
+}
+
 // Whether the event is the key press that stops a script: Control-period or
 // Control-Break, as on Windows (w32dce.cpp) and as the dictionary's
 // allowInterrupts says. (OXT-Beyond: Control applied to Break only, so a period
@@ -136,31 +159,28 @@ static bool is_abort_key(const GdkEvent *p_event)
 
 void OXTScreenDC::EnqueueEvent(GdkEvent* p_event)
 {
-    bool t_had_by_input_method = false;
     bool t_given_back = IME_GivesBack(p_event);
     if (!t_given_back && is_abort_key(p_event))
         m_has_abort_key = true;
-    else if (m_im_is_of_x11 && (t_given_back || IME_HasKeyWhenItComes(p_event)))
+
+    // OXT-Beyond: one of X11 itself says what it makes of a key with keys, which only it can tell
+    // from others, and only until the next one comes: it has those at once
+    if (t_given_back && m_im_is_of_x11 && IME_FilterKey(p_event->key, true))
     {
-        if (IME_FilterKey(p_event->key, t_given_back))
-        {
-            gdk_event_free(p_event);
-            return;
-        }
-        t_had_by_input_method = true;
+        gdk_event_free(p_event);
+        return;
     }
 
     OXTEventnode *t_node = new (nothrow) OXTEventnode(p_event);
     OXTMust(t_node != NULL);
-    t_node->had_by_input_method = t_had_by_input_method;
-    if (t_given_back && m_im_answers_later)
+    t_node->had_by_input_method = t_given_back && m_im_is_of_x11;
+    if (t_given_back)
         EnqueueAnswer(t_node);
     else
         t_node->appendto(pendingevents);
 }
 
-// OXT-Beyond: The last one of the answers of an input method that is another program. They are
-// before all else that waits
+// OXT-Beyond: The last one of the answers of the input method. They are before all else that waits
 OXTEventnode *OXTScreenDC::GetLastAnswer(void)
 {
     OXTEventnode *t_last = NULL;
@@ -183,8 +203,7 @@ void OXTScreenDC::EnqueueAnswer(OXTEventnode *p_node)
         p_node->insertto(pendingevents);
 }
 
-// OXT-Beyond: What an input method says. Another program says it to a key that has had its turn, so
-// it is dealt with next; one of X11 itself has the keys when they come, and it waits for its turn
+// OXT-Beyond: What an input method says, which is an answer to a key that has had its turn
 void OXTScreenDC::EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_t p_caret)
 {
     // IBus gives a key that it does not want to GDK, where that can still be when a text comes
@@ -204,7 +223,7 @@ void OXTScreenDC::EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_
     }
 
     // (of what it composes, two that follow on each other, the second one is enough)
-    OXTEventnode *t_node = !m_im_is_of_x11 ? GetLastAnswer() : pendingevents != NULL ? pendingevents->prev() : NULL;
+    OXTEventnode *t_node = GetLastAnswer();
     if (t_node == NULL || t_node->said == nullptr || !t_node->said->composing || !p_composing)
     {
         // (With the key that it is, if it is one: no field may have the keyboard any more when it
@@ -212,10 +231,7 @@ void OXTScreenDC::EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_
         bool t_is_key = m_im_key != nullptr && m_im_key->hardware_keycode != 0 && !p_composing;
         t_node = new OXTEventnode(t_is_key ? gdk_event_copy((GdkEvent *)m_im_key) : gdk_event_new(GDK_NOTHING));
         t_node->had_by_input_method = true;
-        if (m_im_is_of_x11)
-            t_node->appendto(pendingevents);
-        else
-            EnqueueAnswer(t_node);
+        EnqueueAnswer(t_node);
     }
     t_node->said.reset(new OXTLinuxInputText(p_text, p_composing, p_caret));
 }

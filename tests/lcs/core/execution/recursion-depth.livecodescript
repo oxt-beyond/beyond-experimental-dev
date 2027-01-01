@@ -187,6 +187,44 @@ on TestRecursionInThisEngine
    doNotUseCases
 end TestRecursionInThisEngine
 
+-- A recursionLimit that is as large as the stack, or larger, is none: what stops the
+-- handlers then is that the stack is nearly full. (On Windows the recursionLimit is never
+-- more than the stack less 64 KB.)
+on TestRecursionToTheEndOfTheStack
+   local tRow, tCase, tNow, tLimit, tDepths, tShown
+   useCases
+   put the recursionLimit into tLimit
+   set the itemDelimiter to comma
+   repeat for each line tRow in depthsBefore()
+      put item 1 of tRow into tCase
+      -- (the time for this one grows with the square of the depth)
+      if tCase is "array elements" then
+         next repeat
+      end if
+      set the recursionLimit to 4294967295
+      put depthOf(tCase) into tNow
+      set the recursionLimit to tLimit
+      if tCase is among the items of "merge,custom sort,filter where,menuPick,go card" then
+         TestAssert tCase & ": calls without end come back before the stack is full", word 1 of tNow > 0
+      else
+         TestAssertIs tCase & ": calls without end stop with the recursionLimit's error before the stack is full", \
+               word -1 of tNow, 2
+      end if
+      put word 1 of tNow into tDepths[tCase]
+      put comma && tCase && word 1 of tNow after tShown
+   end repeat
+   TestDiagnostic "deep in all of the stack, on" && the platform & ":" && char 3 to -1 of tShown
+
+   -- (In a page the browser's stack is full at less than the recursionLimit.)
+   put depthOf("command") into tNow
+   if the platform is not "HTML5" then
+      TestAssert "they can go deeper than the recursionLimit that an engine starts with", \
+            tDepths["command"] > word 1 of tNow
+   end if
+   TestAssertIs "and the recursionLimit holds again", word -1 of tNow, 2
+   doNotUseCases
+end TestRecursionToTheEndOfTheStack
+
 local sWaitDepth
 
 -- The web engine gives the browser its turn when a handler waits: the engine's

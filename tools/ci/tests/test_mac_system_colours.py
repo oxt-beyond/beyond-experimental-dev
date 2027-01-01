@@ -65,8 +65,11 @@ class TheTheme(unittest.TestCase):
 
     def setUp(self):
         self.theme = read('engine', 'src', 'mac-theme.mm')
-        self.colour = between(self.theme, 'bool OXTPlatformGetControlThemePropColor(',
-                              '\nbool OXTPlatformGetControlThemePropFont(')
+        self.colour = between(self.theme, 'static bool OXTMacThemeGetColor(',
+                              '\nbool OXTPlatformGetControlThemePropColor(')
+        # (the engine's own function only gives that one a pool)
+        self.assertIn('return OXTMacThemeGetColor(p_type, p_part, p_state, p_which, r_color);',
+                      between(self.theme, '\nbool OXTPlatformGetControlThemePropColor(', '\n}\n'))
 
     def test_every_colour_is_resolved_in_the_apps_appearance(self):
         resolve = between(self.theme, 'static NSColor *OXTMacThemeResolveColor(', '\n}\n')
@@ -75,7 +78,9 @@ class TheTheme(unittest.TestCase):
         self.assertIn('[NSAppearance appearanceNamed: NSAppearanceNameAqua]', resolve)
         # no conversion outside it, which took the appearance last drawn in
         self.assertNotIn('colorUsingColorSpaceName', self.colour)
-        self.assertIn('OXTMacThemeResolveColor([NSColor controlHighlightColor], t_light)', self.colour)
+        self.assertIn('static NSColor *control_highlight_color(void) { return [NSColor controlHighlightColor]; }\n',
+                      self.theme)
+        self.assertIn('OXTMacThemeResolveColor(control_highlight_color(), t_light)', self.colour)
         self.assertIn('OXTMacThemeResolveColor(t_color, t_light)', self.colour)
 
     def test_a_window_in_the_dark_is_the_macs_window_colour(self):

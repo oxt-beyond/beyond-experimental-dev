@@ -44,7 +44,7 @@ on TestImagesWithoutMemory
       exit TestImagesWithoutMemory
    end if
    delete file tLog
-   repeat for each item tStep in "pixels/alpha/picture/export/snapshot/setPixels/flip/rotate/crop/pattern/effect/polygon"
+   repeat for each item tStep in "pixels/alpha/picture/gif/png/jpeg/export/snapshot/setPixels/flip/rotate/crop/points/pattern/effect/polygon"
       filter lines of tText with (tStep & ":*") into tLine
       TestAssertIs tStep, tLine, tStep & ": 1 true true true true"
    end repeat

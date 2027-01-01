@@ -738,7 +738,7 @@ int32_t OXTTimeZoneGetOffsetAtTime(OXTTimeZoneRef p_tz, OXTAbsoluteTime p_abs)
 //        OXTAutoStringRef t_name;
 //        icu::UnicodeString t_icu_name;
 //        p_tz->m_icu_timezone.getID(t_icu_name);
-//        /* UNCHECKED */ OXTStringCreateWithICUString(t_icu_name, &t_name);
+//        OXTMust(OXTStringCreateWithICUString(t_icu_name, &t_name));
 //        OXTValueAssign(p_tz->m_name, *t_name);
 //    }
 //
@@ -1019,8 +1019,9 @@ uindex_t OXTLocaleBreakIteratorNext(OXTBreakIteratorRef p_iter, uindex_t p_count
 {
     OXTAssert(p_iter != nil);
     
+    // (A count without a sign that is made one with a sign would go backwards)
     int32_t t_result;
-    t_result = p_iter->m_icu_iter.next(p_count);
+    t_result = p_iter->m_icu_iter.next((int32_t)OXTMin(p_count, (uindex_t)INT32_MAX));
     return (t_result == icu::BreakIterator::DONE) ? kOXTLocaleBreakIteratorDone : t_result;
 }
 

@@ -935,3 +935,133 @@ on TestImageEditingOnAnotherCard
    _TestOnAnotherCard "flip image" && quote & "Paper" & quote && "of card 1 vertical", "........../........../........../........../........../........../........../..FF....../........../.........."
    _TestOnAnotherCard "rotate image" && quote & "Paper" & quote && "of card 1 by 180", "........../........../........../........../........../........../........../......FF../........../.........."
 end TestImageEditingOnAnotherCard
+
+----------------------------------------------------------------
+-- An image that a field shows in its text too. The text closes its images when it
+-- is laid out anew, as it is when one of them changes, and that ended the editing
+-- that had just begun. (The engine went on with a picture that was not there any
+-- more, and could end)
+
+private command _ShowInText
+   create field "Text"
+   set the rect of field "Text" to 120,110,340,190
+   set the text of field "Text" to "a picture"
+   set the imageSource of char 2 of field "Text" to the id of image "Paper" of card 1
+end _ShowInText
+
+on TestImageEditingShownInAField
+   _Prepare
+   _ShowInText
+   _Draw "Paper"
+   TestAssertIs "an image that a field shows can be painted on", _Map("Paper"), kDrawn
+   choose select tool
+   drag from 10,10 to 60,60
+   TestAssertIs "a part of it can be selected", the short name of the selectedImage, "Paper"
+   flip vertical
+   TestAssertIs "   and flipped", _Map("Paper"), "........../........../........../........../..FF....../........../........../........../........../.........."
+   put "the " before field "Text"
+   TestAssertIs "   and stays selected when the text changes", the short name of the selectedImage, "Paper"
+   type numToChar(8)
+   TestAssertIs "   and deleted", char 1 to 28 of _Map("Paper"), "........../.-----..../.-----"
+   undo
+   choose browse tool
+   TestAssertIs "   and the field shows it still", the imageSource of char 6 of field "Text", the id of image "Paper"
+end TestImageEditingShownInAField
+
+on TestImageEditingShownInAFieldOfAnotherCard
+   local tPaper, tWas
+   _Prepare
+   _Draw "Paper"
+   create card
+   _ShowInText
+   flip image "Paper" of card 1 vertical
+   rotate image "Paper" of card 1 by 180
+   go card 1
+   TestAssertIs "a picture on another card that a field shows can be turned", _Map("Paper"), "........../........../......FF../........../........../........../........../........../........../.........."
+
+   put the paintCompression into tWas
+   set the paintCompression to "none"
+   put the imageData of image "Other" into tPaper
+   go card 2
+   set the imageData of image "Paper" of card 1 to tPaper
+   put "the " before field "Text"
+   delete char 6 of field "Text"
+   put "a" after field "Text"
+   set the paintCompression to tWas
+   go card 1
+   TestAssertIs "   and given other image data", _Map("Paper"), kWhite
+end TestImageEditingShownInAFieldOfAnotherCard
+
+-- A button that lets go of its icon ends what was done to it, which is compressed
+-- then. What is being painted or is selected goes on
+on TestImageEditingShownInAButton
+   local tWas, tID
+   _Prepare
+   _Draw "Paper"
+   put the id of image "Paper" into tID
+   create button "Shows"
+   set the icon of button "Shows" to tID
+   put the paintCompression into tWas
+   set the paintCompression to "png"
+
+   flip image "Paper" vertical
+   set the icon of button "Shows" to the id of image "Other"
+   TestAssertIs "a picture that is flipped is compressed when a button shows another icon", the paintCompression of image "Paper", "png"
+   TestAssertIs "   and is right", _Map("Paper"), "........../........../........../........../........../........../........../..FF....../........../.........."
+
+   set the icon of button "Shows" to tID
+   flip image "Paper" vertical
+   delete button "Shows"
+   TestAssertIs "   and when the button is deleted", the paintCompression of image "Paper", "png"
+   TestAssertIs "   and is right", _Map("Paper"), kDrawn
+
+   create button "Shows"
+   set the icon of button "Shows" to tID
+   choose select tool
+   drag from 10,10 to 60,60
+   set the icon of button "Shows" to empty
+   TestAssertIs "a part that is selected stays so when a button lets go of the picture", the short name of the selectedImage, "Paper"
+   type numToChar(8)
+   TestAssertIs "   and can be deleted", char 1 to 28 of _Map("Paper"), "........../.-----..../.-----"
+   choose browse tool
+   set the paintCompression to tWas
+end TestImageEditingShownInAButton
+
+----------------------------------------------------------------
+-- An image without a size, which is what the image tool makes of a drag to the
+-- left or up. (The engine stood still when it was given alphaData)
+
+on TestImageEditingWithoutASize
+   local tProperty, tData, tError
+   create stack kStack
+   set the defaultStack to kStack
+   set the rect of stack kStack to 50,50,350,250
+   set the dragSpeed to 0
+   set the grid to false
+   choose image tool
+   drag from 100,100 to 60,60
+   choose browse tool
+   TestAssertIs "a drag to the left and up makes an image without a size", the rect of image 1, "100,100,100,100"
+   repeat for each item tProperty in "alphaData,maskData,imageData,alphaData,maskData"
+      try
+         do "set the" && tProperty && "of image 1 to" && quote & "abcdefgh" & quote
+      catch tError
+      end try
+      TestAssertIs "   it has none with" && tProperty, tError & the rect of image 1, "100,100,100,100"
+      do "put the" && tProperty && "of image 1 into tData"
+      TestAssertIs "   and no data either", tData, empty
+   end repeat
+
+   set the rect of image 1 to 0,0,2,2
+   set the imageData of image 1 to TestBytes("0,255,0,0,0,0,255,0,0,0,0,255,0,1,2,3")
+   set the alphaData of image 1 to TestBytes("0,255,128,255")
+   TestAssert "with a size, it is an image like any other", the alphaData of image 1 is TestBytes("0,255,128,255")
+end TestImageEditingWithoutASize
+
+private function TestBytes pNumbers
+   local tNumber, tBytes
+   repeat for each item tNumber in pNumbers
+      put numToByte(tNumber) after tBytes
+   end repeat
+   return tBytes
+end TestBytes

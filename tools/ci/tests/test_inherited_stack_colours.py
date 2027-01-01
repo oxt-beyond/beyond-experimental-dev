@@ -324,7 +324,8 @@ class WhatIsUnderTheWords(unittest.TestCase):
         # card, as far as one that puts something there
         self.assertIn('t_control = t_control -> prev();\n', self.all)
         self.assertIn('while (t_underlay == kOXTObjectUnderlayNone && t_control != t_first);\n', self.all)
-        self.assertIn('while (t_underlay == kOXTObjectUnderlayNone && t_ptr != t_first)\n', self.all)
+        # (a card's list of controls can have an entry without one)
+        self.assertIn('while (t_underlay == kOXTObjectUnderlayNone && t_ptr != nil && t_ptr != t_first)\n', self.all)
         self.assertIn('t_ptr = t_ptr -> prev();\n', self.all)
         # and what a group shows is on its own fill
         self.assertIn('t_underlay = OXTObjectGetUnderlays(p_control, nil, t_part, p_area, p_type, r_color, r_from_owner);\n'

@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cdata.h"
 #include "button.h"
 #include "field.h"
+#include "OXTBlock.h"
 #include "paragraf.h"
 #include "image.h"
 #include "scrolbar.h"
@@ -54,6 +55,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "nomemory.h"
 #include "currentstacks.h"
 #include "templateobjects.h"
+
+// What a text, script or name takes beside its characters, about, in bytes
+#define HC_SIZE_OF_VALUE 64
 
 static uint4 maxid;
 // The HyperCard instruments (hcnotes.h) the stack's scripts name, a bit
@@ -951,6 +955,22 @@ IO_stat OXTHctext::parse(char *sptr, uint4 p_avail, uint4 &r_length)
 		}
 	}
 	return IO_NORMAL;
+}
+
+size_t OXTHctext::getsizeofparagraphs() const
+{
+	size_t t_lines = 1;
+	size_t t_length = 0;
+	if (string != NULL)
+	{
+		t_length = strlen(string);
+		for (size_t i = 0 ; i < t_length ; i++)
+			if (string[i] == '\n')
+				t_lines++;
+	}
+	// A run of a style that goes over the end of a line is one in each
+	return sizeof(OXTCdata) + t_lines * (sizeof(OXTParagraph) + HC_SIZE_OF_VALUE) +
+	       (t_lines + nruns) * (sizeof(OXTBlock) + sizeof(Blockatts)) + 2 * t_length;
 }
 
 OXTCdata *OXTHctext::buildf(OXTHcstak *hcsptr, OXTField *parent)
@@ -1948,9 +1968,7 @@ OXTStack *OXTHcplte::build(OXTHcstak *hcsptr, OXTStack *p_main)
 	}
 	if (t_pict == NULL || t_pict->pixels == NULL)
 	{
-		OXTAutoStringRefAsCString t_name_str;
-		OXTMust(t_name_str.Lock(OXTNameGetString(m_name)));
-		hcstat_append("Not converting PLTE id %5d \"%s\": no PICT %d", id, *t_name_str, t_pict_id);
+		hcstat_append("Not converting PLTE id %5d \"%@\": no PICT %d", id, m_name, t_pict_id);
 		return NULL;
 	}
 
@@ -2328,7 +2346,8 @@ static void hc_parse_layer(char *sptr, uint4 p_size, uint4 p_offset, uint2 &x_no
 			return;
 	}
 	uint2 i;
-	for (i = 0 ; i < t_wanted ; i++)
+	// (Without room for more, readblocks has the stack refused)
+	for (i = 0 ; i < t_wanted && OXTMemoryHasRoom() ; i++)
 	{
 		if (offset > p_size || p_size - offset < 30)
 		{
@@ -2365,7 +2384,7 @@ static void hc_parse_layer(char *sptr, uint4 p_size, uint4 p_offset, uint2 &x_no
 		}
 		offset += t_part_size;
 	}
-	while (p_ntext--)
+	while (p_ntext-- && OXTMemoryHasRoom())
 	{
 		if (offset >= p_size)
 		{
@@ -2670,9 +2689,9 @@ OXTGroup *OXTHcbkgd::build(OXTHcstak *hcsptr, OXTStack *sptr)
 	return gptr;
 }
 
-OXTHcstak::OXTHcstak(char *inname)
+OXTHcstak::OXTHcstak(OXTStringRef p_path)
 	: rect(kOXTEmptyRectangle),
-	  name(inname),
+	  name(OXTValueRetain(p_path)),
 	  script(nullptr),
 	  fullbuffer(nullptr),
 	  buffer(nullptr),
@@ -2703,7 +2722,7 @@ OXTHcstak::OXTHcstak(char *inname)
 	  pictures(nullptr),
 	  palettes(nullptr),
 	  addcolors(nullptr),
-	  path(nullptr),
+	  path(OXTValueRetain(p_path)),
 	  resourcelist(nullptr),
 	  externallist(nullptr),
 	  forksource(nullptr)
@@ -2712,11 +2731,11 @@ OXTHcstak::OXTHcstak(char *inname)
 
 OXTHcstak::~OXTHcstak()
 {
+	OXTValueRelease(name);
 	OXTValueRelease(path);
 	OXTValueRelease(resourcelist);
 	OXTValueRelease(externallist);
 	OXTValueRelease(forksource);
-	delete[] name;
 	delete[] script;
 	delete[] fullbuffer;
 	delete[] pages;
@@ -2788,6 +2807,14 @@ OXTHcstak::~OXTHcstak()
 		OXTHcaddcolor *aptr = addcolors->remove(addcolors);
 		delete aptr;
 	}
+}
+
+// The stack is named after the Mac file that the file holds, whose name is in MacRoman
+void OXTHcstak::setmacname(const char *p_name, uindex_t p_length)
+{
+	OXTAutoStringRef t_name;
+	if (OXTOrTellScript(hc_string(p_name, p_length, &t_name)))
+		OXTValueAssign(name, *t_name);
 }
 
 uint4 OXTHcstak::geticon(uint2 iid)
@@ -3153,12 +3180,8 @@ void OXTHcstak::readresources(const uint1 *p_fork, uint4 p_size)
 						// only the sounds this importer could not read
 						// before are named: a damaged one stays quiet
 						if (newsnd->refusal != NULL)
-						{
-							OXTAutoStringRefAsCString t_name_str;
-							OXTMust(t_name_str.Lock(OXTNameGetString(*t_name)));
-							hcstat_append("Not converting snd  id %5d \"%s\": %s",
-							              id, *t_name_str, newsnd->refusal);
-						}
+							hcstat_append("Not converting snd  id %5d \"%@\": %s",
+							              id, *t_name, newsnd->refusal);
 						delete newsnd;
 					}
 				}
@@ -3175,14 +3198,10 @@ void OXTHcstak::readresources(const uint1 *p_fork, uint4 p_size)
 						OXTValueAssign(t_pict->m_name, *t_name);
 						t_pict->appendto(pictures);
 						if (t_skipped != 0)
-						{
-							OXTAutoStringRefAsCString t_name_str;
-							OXTMust(t_name_str.Lock(OXTNameGetString(*t_name)));
-							hcstat_append("PICT id %5d \"%s\": not drawn:%s%s%s", id, *t_name_str,
+							hcstat_append("PICT id %5d \"%@\": not drawn:%s%s%s", id, *t_name,
 							              (t_skipped & kHCPictSkippedText) ? " text" : "",
 							              (t_skipped & kHCPictSkippedQuickTime) ? " QuickTime image" : "",
 							              (t_skipped & (kHCPictSkippedUnknown | kHCPictSkippedPattern)) ? " other operations" : "");
-						}
 						break;
 					}
 					delete t_pict;
@@ -3232,12 +3251,8 @@ void OXTHcstak::readresources(const uint1 *p_fork, uint4 p_size)
 				goto not_converted;
 			not_converted:
 			default:
-                {
-                    OXTAutoStringRefAsCString t_name_str;
-                    OXTMust(t_name_str.Lock(OXTNameGetString(*t_name)));
-                    hcstat_append("Not converting %4.4s id %5d \"%s\"",
-                                  (char *)&t_map[t_entry], id, *t_name_str);
-                }
+				hcstat_append("Not converting %4.4s id %5d \"%@\"",
+				              (char *)&t_map[t_entry], id, *t_name);
 				break;
 			}
 		}
@@ -3394,9 +3409,7 @@ bool OXTHcstak::readresourcefile(OXTStringRef p_path, bool p_log)
 		OXTAutoStringRef t_source;
 		if (p_log)
 		{
-			OXTAutoStringRefAsCString t_path_str;
-			OXTMust(t_path_str.Lock(p_path));
-			hcstat_append("Reading the resource fork from %s (%s)", *t_path_str, t_kind);
+			hcstat_append("Reading the resource fork from %@ (%s)", p_path, t_kind);
 			if (OXTStringFormat(&t_source, "%@ (%s)", p_path, t_kind))
 				OXTValueAssign(forksource, *t_source);
 		}
@@ -3549,11 +3562,7 @@ IO_stat OXTHcstak::read(IO_handle stream)
 		break;
 	case HC_MACBIN:
 		{
-			delete[] name;
-			uint1 t_name_length = (uint1)header[1] > 63 ? 63 : (uint1)header[1];
-			name = new (nothrow) char[t_name_length + 1];
-			memcpy(name, &header[2], t_name_length);
-			name[t_name_length] = '\0';
+			setmacname(&header[2], (uindex_t)strnlen(&header[2], OXTU_min((uint1)header[1], 63)));
 			t_data_size = hc_get_uint4(&header[83]);
 			t_rsrc_size = hc_get_uint4(&header[87]);
 			uint4 roffset = (128 + t_data_size + 127) & ~127U;
@@ -3584,12 +3593,8 @@ IO_stat OXTHcstak::read(IO_handle stream)
 			    && t_real_name_size != 0)
 			{
 				// named after the Mac file inside it, as a MacBinary file is
-				if (t_real_name_size > 63)
-					t_real_name_size = 63;
-				delete[] name;
-				name = new (nothrow) char[t_real_name_size + 1];
-				memcpy(name, t_real_name, t_real_name_size);
-				name[t_real_name_size] = '\0';
+				const char *t_mac_name = (const char *)t_real_name;
+				setmacname(t_mac_name, (uindex_t)strnlen(t_mac_name, OXTU_min(t_real_name_size, 63U)));
 			}
 		}
 		break;
@@ -3610,8 +3615,8 @@ IO_stat OXTHcstak::read(IO_handle stream)
 				delete[] t_file;
 				return IO_ERROR;
 			}
-			delete[] name;
-			name = t_name;
+			setmacname(t_name, (uindex_t)strlen(t_name));
+			delete[] t_name;
 			t_data = t_decoded_data;
 			t_rsrc = t_decoded_rsrc;
 		}
@@ -3762,12 +3767,16 @@ IO_stat OXTHcstak::readblocks(const uint1 *p_data, uint4 p_size)
 			}
 			break;
 		case HC_PAGE:
-			OXTU_realloc((char **)&pbuffers, npbuffers,
-			            npbuffers + 1, sizeof(char *));
-			OXTU_realloc((char **)&pbuffersizes, npbuffers,
-			            npbuffers + 1, sizeof(uint4));
-			OXTU_realloc((char **)&pbufferids, npbuffers,
-			            npbuffers + 1, sizeof(uint4));
+			if (!OXTOrTellScript(OXTU_tryrealloc((char **)&pbuffers, npbuffers,
+			                                     npbuffers + 1, sizeof(char *)) &&
+			                     OXTU_tryrealloc((char **)&pbuffersizes, npbuffers,
+			                                     npbuffers + 1, sizeof(uint4)) &&
+			                     OXTU_tryrealloc((char **)&pbufferids, npbuffers,
+			                                     npbuffers + 1, sizeof(uint4))))
+			{
+				t_stat = IO_ERROR;
+				break;
+			}
 			pbuffersizes[npbuffers] = size;
 			pbufferids[npbuffers] = hc_get_uint4(&t_buffer[8]);
 			pbuffers[npbuffers++] = t_buffer;
@@ -3837,8 +3846,12 @@ IO_stat OXTHcstak::readblocks(const uint1 *p_data, uint4 p_size)
 				{
 					// The font names are kept in the table's block, which
 					// lives as long as the importer does.
-					OXTU_realloc((char **)&fontbuffers, nfontbuffers,
-					            nfontbuffers + 1, sizeof(char *));
+					if (!OXTOrTellScript(OXTU_tryrealloc((char **)&fontbuffers, nfontbuffers,
+					                                     nfontbuffers + 1, sizeof(char *))))
+					{
+						t_stat = IO_ERROR;
+						break;
+					}
 					fontbuffers[nfontbuffers++] = t_buffer;
 					delete[] fonts;
 					fonts = hc_make<Hcfont>(t_count);
@@ -3867,8 +3880,9 @@ IO_stat OXTHcstak::readblocks(const uint1 *p_data, uint4 p_size)
 			break;
 		}
 		delete[] t_buffer;
-		if (t_stat != IO_NORMAL)
-			return t_stat;
+		// (The blocks can have a great many small things in them)
+		if (t_stat != IO_NORMAL || !OXTOrTellScript(OXTMemoryHasRoom()))
+			return IO_ERROR;
 	}
 	return IO_NORMAL;
 }
@@ -3884,61 +3898,62 @@ struct HCIdUse
 	OXTObject *object;
 };
 
-static void hc_collect_ids(OXTControl *p_controls, OXTAutoArray<HCIdUse> &x_ids)
+static bool hc_collect_ids(OXTControl *p_controls, OXTAutoArray<HCIdUse> &x_ids)
 {
 	OXTControl *t_control = p_controls;
 	if (t_control == NULL)
-		return;
+		return true;
 	do
 	{
 		HCIdUse t_use = { t_control->getid(), t_control };
-		OXTMust(x_ids.Push(t_use));
-		if (t_control->gettype() == CT_GROUP)
-			hc_collect_ids(((OXTGroup *)t_control)->getcontrols(), x_ids);
+		if (!x_ids.Push(t_use))
+			return false;
+		if (t_control->gettype() == CT_GROUP &&
+		    !hc_collect_ids(((OXTGroup *)t_control)->getcontrols(), x_ids))
+			return false;
 		t_control = t_control->next();
 	}
 	while (t_control != p_controls);
+	return true;
 }
 
-static void hc_describe(OXTObject *p_object, OXTGroup *p_icons, OXTGroup *p_cursors, char *r_buffer, size_t p_size)
+static const char *hc_kind_of(OXTObject *p_object, OXTGroup *p_icons, OXTGroup *p_cursors)
 {
-	OXTAutoStringRefAsCString t_name;
-	OXTMust(t_name.Lock(OXTNameGetString(p_object->getname())));
-	const char *t_kind;
 	if (p_object->getparent() == p_icons && p_icons != NULL)
-		t_kind = "ICON";
-	else if (p_object->getparent() == p_cursors && p_cursors != NULL)
-		t_kind = "CURS";
-	else
+		return "ICON";
+	if (p_object->getparent() == p_cursors && p_cursors != NULL)
+		return "CURS";
+	switch (p_object->gettype())
 	{
-		switch (p_object->gettype())
-		{
-		case CT_CARD: t_kind = "card"; break;
-		case CT_GROUP: t_kind = "group"; break;
-		case CT_BUTTON: t_kind = "button"; break;
-		case CT_FIELD: t_kind = "field"; break;
-		case CT_IMAGE: t_kind = "image"; break;
-		default: t_kind = "object"; break;
-		}
+	case CT_CARD: return "card";
+	case CT_GROUP: return "group";
+	case CT_BUTTON: return "button";
+	case CT_FIELD: return "field";
+	case CT_IMAGE: return "image";
+	default: return "object";
 	}
-	snprintf(r_buffer, p_size, "%s \"%s\"", t_kind, *t_name);
 }
 
 static void hc_report_id_clashes(OXTStack *p_stack, OXTGroup *p_icons, OXTGroup *p_cursors)
 {
 	OXTAutoArray<HCIdUse> t_ids;
+	bool t_has_all = true;
 	OXTCard *t_card = p_stack->getcards();
 	if (t_card != NULL)
 	{
 		do
 		{
 			HCIdUse t_use = { t_card->getid(), t_card };
-			OXTMust(t_ids.Push(t_use));
+			t_has_all = t_ids.Push(t_use);
 			t_card = t_card->next();
 		}
-		while (t_card != p_stack->getcards());
+		while (t_has_all && t_card != p_stack->getcards());
 	}
-	hc_collect_ids(p_stack->getcontrols(), t_ids);
+	if (!t_has_all || !hc_collect_ids(p_stack->getcontrols(), t_ids))
+	{
+		hcstat_append("Warning: there is no memory to look for objects with the same id");
+		return;
+	}
 	for (uindex_t i = 0 ; i < t_ids.Size() ; i++)
 	{
 		OXTObject *t_parent = t_ids[i].object->getparent();
@@ -3954,10 +3969,9 @@ static void hc_report_id_clashes(OXTStack *p_stack, OXTGroup *p_icons, OXTGroup 
 			bool t_other_is_bitmap = t_other_parent != NULL && (t_other_parent == p_icons || t_other_parent == p_cursors);
 			if (t_other_is_bitmap && j < i)
 				continue;
-			char t_this[300], t_that[300];
-			hc_describe(t_ids[i].object, p_icons, p_cursors, t_this, sizeof(t_this));
-			hc_describe(t_ids[j].object, p_icons, p_cursors, t_that, sizeof(t_that));
-			hcstat_append("Warning: %s and %s have the same id, %u", t_this, t_that, t_ids[i].id);
+			hcstat_append("Warning: %s \"%@\" and %s \"%@\" have the same id, %u",
+			              hc_kind_of(t_ids[i].object, p_icons, p_cursors), t_ids[i].object->getname(),
+			              hc_kind_of(t_ids[j].object, p_icons, p_cursors), t_ids[j].object->getname(), t_ids[i].id);
 		}
 	}
 }
@@ -4293,6 +4307,48 @@ void OXTHcstak::buildinstruments(OXTStack *sptr)
 	}
 }
 
+// What build makes of the script, the name, the parts and the texts of a card or a background. The texts
+// of a background's fields are with the cards that have them
+template<typename T> static size_t hc_size_of_list(T *p_list, size_t (*p_size_of)(T *))
+{
+	size_t t_size = 0;
+	T *t_item = p_list;
+	if (t_item != NULL)
+		do
+		{
+			t_size += p_size_of(t_item);
+			t_item = t_item->next();
+		}
+		while (t_item != p_list);
+	return t_size;
+}
+
+static size_t hc_size_of_string(const char *p_string)
+{
+	return p_string == NULL ? 0 : HC_SIZE_OF_VALUE + 2 * strlen(p_string);
+}
+
+template<typename T> static size_t hc_size_of_layer(T *p_layer)
+{
+	return hc_size_of_string(p_layer->name) + hc_size_of_string(p_layer->script) +
+	       (p_layer->nobjects + 2) * sizeof(OXTObjptr) +
+	       hc_size_of_list<OXTHcbutton>(p_layer->hcbuttons, [](OXTHcbutton *p_button) {
+	           return sizeof(OXTButton) + hc_size_of_string(p_button->name) + hc_size_of_string(p_button->script);
+	       }) +
+	       // (one that scrolls has a scrollbar)
+	       hc_size_of_list<OXTHcfield>(p_layer->hcfields, [](OXTHcfield *p_field) {
+	           return sizeof(OXTField) + sizeof(OXTScrollbar) + hc_size_of_string(p_field->name) + hc_size_of_string(p_field->script);
+	       }) +
+	       hc_size_of_list<OXTHctext>(p_layer->hctexts, [](OXTHctext *p_text) { return p_text->getsizeofparagraphs(); });
+}
+
+size_t OXTHcstak::getsizeofobjects()
+{
+	return hc_size_of_string(script) +
+	       hc_size_of_list<OXTHccard>(hccards, [](OXTHccard *p_card) { return sizeof(OXTCard) + hc_size_of_layer(p_card); }) +
+	       hc_size_of_list<OXTHcbkgd>(hcbkgds, [](OXTHcbkgd *p_background) { return sizeof(OXTGroup) + hc_size_of_layer(p_background); });
+}
+
 OXTStack *OXTHcstak::build()
 {
 	OXTStack *sptr = OXTTemplatesGetStack()->clone();
@@ -4305,13 +4361,14 @@ OXTStack *OXTHcstak::build()
 	sptr->cards = NULL;
 	sptr->curcard = NULL;
 	sptr->flags |= F_HC_STACK | F_HC_ADDRESSING | F_DYNAMIC_PATHS;
-	const char *tname = strrchr(name, PATH_SEPARATOR);
-	if (tname != NULL)
-		tname += 1;
-	else
-		tname = name;
-	sptr->setname_cstring(tname);
-	delete[] name;
+	uindex_t t_start = 0;
+	if (OXTStringLastIndexOfChar(name, PATH_SEPARATOR, UINDEX_MAX, kOXTStringOptionCompareExact, t_start))
+		t_start += 1;
+	OXTAutoStringRef t_leaf;
+	OXTNewAutoNameRef t_name;
+	if (OXTOrTellScript(OXTStringCopySubstring(name, OXTRangeMakeMinMax(t_start, OXTStringGetLength(name)), &t_leaf) &&
+	                    OXTNameCreate(*t_leaf, &t_name)))
+		sptr->setname(*t_name);
 	if (script != NULL)
 	{
 		OXTAutoStringRef t_script;
@@ -4320,7 +4377,7 @@ OXTStack *OXTHcstak::build()
 		delete[] script;
 		sptr->m_script.DeleteHandlers();
 	}
-	name = script = NULL;
+	script = NULL;
 	sptr->rect = rect;
 	// MW-2012-02-17: [[ LogFonts ]] Set the font attributes of the object.
 	sptr -> setfontattrs(OXTSTR(HC_DEFAULT_TEXT_FONT), HC_DEFAULT_TEXT_SIZE, FA_DEFAULT_STYLE);
@@ -4404,26 +4461,15 @@ IO_stat hc_import(OXTStringRef name, IO_handle stream, OXTStack *&sptr)
 	s_hc_instruments = 0;
 	OXTHyperCardSetImportStatus(kOXTEmptyString);
 
-    char* t_cname;
-    if(!OXTStringConvertToCString(name, t_cname))
-		return IO_ERROR;
-	// The importer frees its names with delete[], so hand it one from new[].
-	char *t_name = hc_make<char>(strlen(t_cname) + 1);
-	if (t_name == NULL)
-	{
-		OXTMemoryDeleteArray(t_cname);
-		return IO_ERROR;
-	}
-	strcpy(t_name, t_cname);
-	OXTMemoryDeleteArray(t_cname);
-	
-    OXTHcstak *hcstak = new (nothrow) OXTHcstak(t_name);
-	// the file's path as given, to look for its resource fork beside it
-	hcstak->path = OXTValueRetain(name);
-	hcstat_append("Loading stack %s...", t_name);
+    OXTHcstak *hcstak = new (nothrow) OXTHcstak(name);
+	hcstat_append("Loading stack %@...", name);
 	uindex_t startlen = OXTStringGetLength(s_import_status);
 	IO_stat stat;
-	if ((stat = hcstak->read(stream)) == IO_NORMAL)
+	stat = hcstak->read(stream);
+	// The stack is made of many small things, and with half of them it is none. So it is measured first
+	if (stat == IO_NORMAL && !OXTOrTellScript(OXTMemoryHasRoomFor(hcstak->getsizeofobjects())))
+		stat = IO_ERROR;
+	if (stat == IO_NORMAL)
 		sptr = hcstak->build();
 	
 	delete hcstak;

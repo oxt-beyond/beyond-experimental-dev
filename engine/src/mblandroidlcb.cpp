@@ -46,6 +46,10 @@ extern "C" JNIEXPORT jobject JNICALL Java_com_runrev_android_LCBInvocationHandle
 
 JNIEXPORT jobject JNICALL Java_com_runrev_android_LCBInvocationHandler_doNativeListenerCallback(JNIEnv *env, jobject object, jlong p_handler, jstring p_method_name, jobjectArray p_args)
 {
+    // (The handler has gone with its module)
+    if (!OXTAndroidEngineIsOpen())
+        return nullptr;
+
     jobject t_result =
             OXTJavaPrivateDoNativeListenerCallback(p_handler, p_method_name, p_args);
 

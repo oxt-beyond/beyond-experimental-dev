@@ -388,6 +388,17 @@ void OXTStack::extraclose(bool p_force)
 
 void OXTStack::setparentstack(OXTStack *p_parent)
 {
+	// A stack is not in itself, nor in one that is in it. (A script can open a sheet in
+	// itself. And a stack keeps its parent when it is opened in another way, so two could
+	// be each other's. What goes from a stack to its parent, and on to that one's, did
+	// not come to an end then, in LiveCode too: the engine stood still when a sheet
+	// opened.)
+	if (p_parent == this)
+		p_parent = nil;
+	for (OXTStack *t_stack = p_parent; t_stack != nil; t_stack = t_stack->getparentstack())
+		if (t_stack->getparentstack() == this)
+			t_stack->m_parent_stack = nil;
+
 	OXTStack *t_parent = getparentstack();
 	
 	if (t_parent == p_parent)
@@ -590,6 +601,58 @@ OXTStack *OXTStack::clone()
 	return newsptr;
 }
 
+size_t OXTStack::getsizeofcopy(size_t& x_largest)
+{
+	// (A stack has a window and a view beside itself)
+	size_t t_size = OXTObject::getsizeofcopy(x_largest) + 8192;
+	if (controls != NULL)
+	{
+		OXTControl *t_control = controls;
+		do
+		{
+			t_size += t_control->getsizeofcopy(x_largest);
+			t_control = t_control->next();
+		}
+		while (t_control != controls);
+	}
+	if (cards != NULL)
+	{
+		// (The data of one card is there twice while that card is made)
+		size_t t_most_data = 0;
+		OXTCard *t_card = cards;
+		do
+		{
+			size_t t_places = 0;
+			t_most_data = OXTMax(t_most_data, t_card->getsizeofdata(t_places, x_largest));
+			t_size += 2048 + t_places * (sizeof(OXTObjptr) + 16);
+			t_card = t_card->next();
+		}
+		while (t_card != cards);
+		t_size += t_most_data;
+	}
+	if (aclips != NULL)
+	{
+		OXTAudioClip *t_clip = aclips;
+		do
+		{
+			t_size += t_clip->getsizeofcopy(x_largest);
+			t_clip = t_clip->next();
+		}
+		while (t_clip != aclips);
+	}
+	if (vclips != NULL)
+	{
+		OXTVideoClip *t_clip = vclips;
+		do
+		{
+			t_size += t_clip->getsizeofcopy(x_largest);
+			t_clip = t_clip->next();
+		}
+		while (t_clip != vclips);
+	}
+	return t_size;
+}
+
 void OXTStack::compact()
 {
 	if (editing != NULL)
@@ -645,6 +708,22 @@ void OXTStack::clearmark()
 	state &= ~CS_MARKED;
 }
 
+// Whether a control is one of a list of a stack or a group
+static bool isinlist(OXTControl *p_control, OXTControl *p_list)
+{
+	if (p_list == NULL)
+		return false;
+	OXTControl *t_control = p_list;
+	do
+	{
+		if (t_control == p_control)
+			return true;
+		t_control = t_control->next();
+	}
+	while (t_control != p_list);
+	return false;
+}
+
 void OXTStack::ungroup(OXTGroup *source)
 {
 	// A handler of the messages about the selection may go to another card, or
@@ -667,6 +746,13 @@ void OXTStack::ungroup(OXTGroup *source)
 	if (source->isshared() && getgroupwith(source) != nullptr)
 	{
 		removecontrol(source);
+		appendcontrol(source);
+	}
+	// (What is in a background that was placed beside the controls of a group that is
+	// edited becomes part of that group)
+	else if (editing != NULL && isinlist(source, savecontrols))
+	{
+		static_cast<OXTControl *>(source)->remove(savecontrols);
 		appendcontrol(source);
 	}
 
@@ -802,22 +888,6 @@ void OXTStack::startedit(OXTGroup *group)
 	dirtywindowname();
 }
 
-// Whether a control is one of a list of a stack or a group
-static bool isinlist(OXTControl *p_control, OXTControl *p_list)
-{
-	if (p_list == NULL)
-		return false;
-	OXTControl *t_control = p_list;
-	do
-	{
-		if (t_control == p_control)
-			return true;
-		t_control = t_control->next();
-	}
-	while (t_control != p_list);
-	return false;
-}
-
 void OXTStack::stopedit()
 {
 	if (editing == NULL)
@@ -854,11 +924,13 @@ void OXTStack::stopedit()
 		{
 			OXTControl *t_control = t_ref->getref();
 			// (A shared group can be on it, and in a group or with the other cards)
-			if (t_control != NULL && (t_control->gettype() != CT_GROUP || !static_cast<OXTGroup *>(t_control)->isshared() || isinlist(t_control, controls)))
+			if (isinlist(t_control, controls))
 			{
 				t_control->remove(controls);
 				t_control->appendto(t_controls);
 			}
+			else if (t_control != NULL && t_control->getparent() == curcard)
+				t_control->setparent(this);
 			t_ref = t_ref->next();
 		}
 		while (t_ref != t_refs);

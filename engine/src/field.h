@@ -30,6 +30,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-property.h"
 #include "exec-interface.h"
 
+#include <vector>
+
 #define SCROLL_RATE 100
 #define MAX_PASTE_MESSAGES 32
 
@@ -227,10 +229,14 @@ private:
     
 	friend class OXTHcfield;
 	OXTCdata *fdata;
-	OXTCdata *oldfdata;
 	OXTCdata *scrolls;
 	OXTParagraph *paragraphs;
-	OXTParagraph *oldparagraphs;
+	// The cards whose texts are open besides the one that is shown, by their ids: the one
+	// that the stack is just leaving, and more than one when a handler goes on to another
+	// card in the meantime
+	std::vector<uint4> m_other_texts;
+	// Whether it has come to the text that it shows from that of another card
+	bool m_has_left_text = false;
 	int4 textx;
 	int4 texty;
 	uint4 textheight;
@@ -415,6 +421,8 @@ public:
 	virtual IO_stat extendedsave(OXTObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);
 
 	virtual OXTControl *clone(Boolean attach, Object_pos p, bool invisible);
+	virtual size_t getsizeofcopy(size_t& x_largest);
+	virtual size_t getsizeofcarddata(uint4 p_card_id, size_t& x_largest);
 
 	virtual void dragentered(void);
 	virtual void dragleft(OXTStack *p_stack);
@@ -448,6 +456,9 @@ public:
 	void resetparagraphs();
 
 	OXTCdata *getcarddata(OXTCdata *&list, uint4 parid, Boolean create);
+	void closetextof(uint4 p_card);
+	void closeothertext(void);
+	void resetcardid(uint4 p_from, uint4 p_to);
 	OXTCdata* getcarddata(uint4 parid) {return getcarddata(fdata, parid, False);}
 	
 	void openparagraphs();
@@ -469,7 +480,7 @@ public:
 	int32_t getcontentx(void) const;
 	int32_t getcontenty(void) const;
 	int32_t gettexty(void) const;
-	int32_t getfirstindent(void) const;
+	int32_t getfirstindent(void) const {return indent;}
 	int32_t getfixedheight(void) const { return fixedheight; }
     
     OXTTextDirection gettextdirection() const { return text_direction; }
@@ -528,7 +539,7 @@ public:
 	virtual void startcomposition();
 	virtual void stopcomposition(Boolean del, Boolean force);
 	virtual void setcompositioncursoroffset(findex_t coffset);
-    bool getcompositionrange(findex_t& si, findex_t& ei);
+	virtual bool getcompositionrange(findex_t& si, findex_t& ei);
 	void deletecomposition();
 	Boolean getcompositionrect(OXTRectangle &r, findex_t offset);
 	void syncfonttokeyboard();
@@ -538,7 +549,14 @@ public:
 	
 	// Put text in where the caret is, for what is selected. Returns where in the field that
 	// is, or -1 when the field was closed.
+	// (It is a copy of the text that goes in: see hasroomforcopyof.)
 	findex_t insertparagraph(OXTParagraph *newtext);
+	// Whether there is memory to put a copy of these paragraphs in the field that is open. If not, the
+	// script is told
+	bool hasroomforcopyof(OXTParagraph *p_paragraphs);
+	// Whether there is memory for a text in which each line becomes a paragraph, with the lines that it is
+	// shown in if p_is_shown. (Nobody is told if not)
+	bool hasroomfortext(OXTStringRef p_text, bool p_is_shown);
 	// Whether the field is still open after a message, so that its text can be edited
 	bool stillopen(void) const { return opened && focusedparagraph != NULL; }
 	// Put the caret there with nothing selected, whether the field has the focus or not
@@ -562,13 +580,19 @@ public:
 	//   the specified 'parid'.
 	OXTParagraph *resolveparagraphs(uint4 parid);
 
-    void setparagraphs(OXTParagraph *newpgptr, uint4 parid, bool p_preserv_zero_length_styles = false);
-    void setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_start, findex_t p_end, bool p_preserv_zero_length_styles = false);
+	// Whether the text of this card is the one that is shown
+	bool isshown(uint4 parid);
+
+	// Both take the new paragraphs. If there is no memory to show them, they are freed, the text stays
+	// as it is, and the result is false
+    bool setparagraphs(OXTParagraph *newpgptr, uint4 parid, bool p_preserv_zero_length_styles = false);
+    bool setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_start, findex_t p_end, bool p_preserv_zero_length_styles = false);
     // SN-2014-01-17: [[ Unicodification ]] Suppressed old string version of settext and settextindex
     Exec_stat settext(uint4 parid, OXTStringRef p_text, Boolean p_formatted);
 	
 	// If 'preserve_first_style' is true, then the style of s will be the same as the style
 	// immediately following si.
+	// (Without the memory for s the text stays as it is, and the result is ES_ERROR.)
 	Exec_stat settextindex(uint4 parid, findex_t si, findex_t ei, OXTStringRef s, Boolean undoing, OXTFieldStylingMode styling_mode = kOXTFieldStylingFromBefore);
 	
 	void getlinkdata(OXTRectangle &r, OXTBlock *&sb, OXTBlock *&eb);
@@ -672,7 +696,7 @@ public:
 	bool parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
 	bool parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_break, OXTParagraph*& x_paragraphs);
 	
-	OXTCdata *getcdata(void) {return fdata;}
+	OXTCdata *&getcdata(void) {return fdata;}
 	
 	// MW-2012-01-27: [[ UnicodeChunks ]] Return the contents of the field in a native
 	//   compatible way.

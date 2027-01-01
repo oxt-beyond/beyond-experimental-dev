@@ -96,11 +96,14 @@ public:
 	// MW-2012-03-04: [[ StackFile5500 ]] If 'is_ext' is true then this block has
 	//   an extension style attribute section.
 	IO_stat load(IO_handle stream, uint32_t version, bool is_ext);
-	IO_stat save(IO_handle stream, uint4 p_part, uint32_t p_version);
+	// OXT-Beyond: The range is the part of the paragraph's text that the record
+	//   is for.
+	IO_stat save(IO_handle stream, uint4 p_part, uint32_t p_version, findex_t p_index, findex_t p_length);
 
 	// MW-2012-02-14: [[ FontRefs ]] To open a block, we need the parent's fontref.
 	void open(OXTFontRef parent_font);
-	void close();
+	// (Its paragraph opens it again at once when it is laid out anew)
+	void close(bool p_opened_again = false);
 
 	// MW-2012-02-14: [[ FontRefs ]] Compute a concrete font for the block using the given
 	//   parent font.
@@ -218,7 +221,7 @@ public:
 	void freeatts();
 	void freerefs();
 	void openimage();
-	void closeimage();
+	void closeimage(bool p_opened_again = false);
 
 	// MW-2012-05-04: [[ Values ]] linkText / imageSource / metaData are now uniqued
 	//   strings.
@@ -427,7 +430,7 @@ public:
 	codepoint_t GetCodepointAtIndex(findex_t p_index) const;
 	
 	// Finds the first linebreak character in the block
-	bool GetFirstLineBreak(findex_t &r_index);
+	bool GetFirstLineBreak(findex_t p_limit, findex_t &r_index);
 	
 	// Returns true if the block's text was stored in Unicode format (required
 	// when reading the existing (non-Unicode) stack file format)

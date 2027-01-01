@@ -36,7 +36,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxtutility.h"
 #include "network-settings.h"
 
-#include "startup.h"
 #include "osspec.h"
 
 #include "socket.h"
@@ -86,7 +85,7 @@ OXTDataRef OXTS_read_socket(OXTSocket *s, OXTExecContext &ctxt, uint4 length, co
 		if (mptr != NULL)
 		{
 #if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
-			if (!OXTStartupHasUI())
+			if (!OXTWindowsSocketsHaveWindow())
 			{
 				s->doread = True;
 				SetEvent(OXTWindowsGetSocketEvent());
@@ -505,6 +504,24 @@ static void copy_name_of_sender(const struct sockaddr_in& p_address, int p_numbe
 	OXTMust(OXTNameCreate(*t_name, r_name));
 }
 
+// The name of a connection that has come. One computer can come to two listeners from the
+// same port: an FTP server does that, which sends all its files from port 20. Then there is
+// a number behind the name of the second connection, as the dictionary always said. (In
+// LiveCode both had one name, and what a script did with the second it did to the first.)
+static void copy_name_of_connection(const struct sockaddr_in& p_address, int p_number, OXTNameRef& r_name)
+{
+	OXTNewAutoNameRef t_name;
+	copy_name_of_sender(p_address, p_number, &t_name);
+	for (unsigned int i = 2; OXTsockets.IsTaken(*t_name); i++)
+	{
+		OXTAutoStringRef t_numbered;
+		OXTMust(OXTStringFormat(&t_numbered, "%s:%d|%u", inet_ntoa(p_address.sin_addr), p_number, i));
+		t_name.Reset();
+		OXTMust(OXTNameCreate(*t_numbered, &t_name));
+	}
+	r_name = t_name.Take();
+}
+
 // A connection has come to this listener. The script is told the name of a socket
 // of its own for it, which on Windows ends in the number of its handle and not in
 // the port that it came from.
@@ -536,7 +553,7 @@ void OXTSocket::acceptone()
 #endif
 
 	OXTNewAutoNameRef t_name;
-	copy_name_of_sender(t_address, t_number, &t_name);
+	copy_name_of_connection(t_address, t_number, &t_name);
 
 	OXTSocket *t_socket;
 	t_socket = new (nothrow) OXTSocket(*t_name, NULL, object, NULL, False, t_handle, False, False, t_secure);
@@ -559,7 +576,8 @@ void OXTSocket::readsome()
 	if (datagram)
 	{
 		int l = 0;
-		unsigned long t_available;
+		// (Only on Windows is it all of this that is written)
+		unsigned long t_available = 0;
 		OXTS_socket_ioctl(fd, FIONREAD, t_available);
 		// (That can be all that waits. A datagram is never longer than this.)
 		l = t_available < 65535 ? (int)t_available : 65535;
@@ -642,7 +660,7 @@ void OXTSocket::readsome()
 					l = READ_SOCKET_SIZE * 16;
 				else
 				{
-					unsigned long t_available;
+					unsigned long t_available = 0;
 					OXTS_socket_ioctl(fd, FIONREAD, t_available);
 					l = t_available;
 

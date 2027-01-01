@@ -92,16 +92,18 @@ class TheCommit(unittest.TestCase):
 
     def test_nil_is_only_unmarktext(self):
         # An empty string from insertText or setMarkedText is a zero-length
-        # array, never nil, and must still go through the handler as before.
+        # array, never nil (OXTAutoArray has a block for that, too), and must
+        # still go through the handler as before. What there is no memory for
+        # doesn't get there: it would be a commit.
         mm = code(read("engine", "src", "mac-keyboard.mm"))
         calls = re.findall(r"OXTPlatformCallbackSendTextInputInsertText\(\s*t_window,\s*([^,]+),", mm)
         self.assertEqual(len(calls), 3, calls)
-        self.assertEqual(sorted(c.strip() for c in calls), ["nil", "t_chars", "t_chars"])
+        self.assertEqual(sorted(c.strip() for c in calls), ["nil", "t_chars . Ptr()", "t_chars . Ptr()"])
         unmark = body(mm, "- (void)unmarkText")
         self.assertRegex(unmark, r"OXTPlatformCallbackSendTextInputInsertText\(t_window, nil, 0,")
         for header in ("- (void)insertText:", "- (void)setMarkedText:"):
             method = body(mm, header)
-            self.assertIn("t_chars = new unichar_t[t_length];", method, header)
+            self.assertIn("OXTAutoArray<unichar_t> t_chars;\n\tif (!t_chars . New(t_length))\n\t\treturn;\n", method, header)
 
 
 if __name__ == "__main__":

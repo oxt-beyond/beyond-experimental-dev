@@ -46,7 +46,8 @@ lie, so that two compilers' ways of writing the same method compare equal
 (code_listing says which differences it sees through). Classes and members
 that only the new jar has are listed, and fail only when the old jar has no
 entry in EXPECTED. An entry of EXPECTED that no longer differs fails too,
-so that the list cannot keep a reason that is no longer true.
+so that the list cannot keep a reason that is no longer true. What differs
+from every released jar alike is named once, in EVERY_JAR.
 
 jni checks the two ways the native engine and the Java layer meet:
 
@@ -62,6 +63,9 @@ jni checks the two ways the native engine and the Java layer meet:
     the calls whose method name the arm64 engine does not hold are
     counted apart, as calls of the source that the runtime's engine does
     not make;
+  - so is every Java method that LiveCode Community 9.6.3's engine looks up
+    (android-calls-9.6.3.txt), which a release runs with this Java layer as
+    well as the engine of this tree;
   - every binding of an LCB extension to a class of the jar
     ("java:com.runrev...", extensions/**/*.lcb) is there, as the binding
     says (an interface, a static method, a method);
@@ -115,6 +119,21 @@ JAR_TIME = (1980, 1, 1, 0, 0, 0)
 # the repository, glob patterns)
 NATIVE_SOURCES = ('engine/src/*.cpp', 'libbrowser/src/libbrowser_android.cpp',
                   'libfoundation/src/foundation-java-*.cpp')
+# The class whose objects the calls of one of those sources are made on. The
+# source holds the object and names no class, so that a call of any other
+# file may find its method in any class of the jar
+CONTROLS = 'com/runrev/android/nativecontrol/'
+OBJECT_CLASSES = {
+    'mblandroidbrowser.cpp': CONTROLS + 'BrowserControl',
+    'mblandroidcontrol.cpp': CONTROLS + 'NativeControl',
+    'mblandroidinput.cpp': CONTROLS + 'InputControl',
+    'mblandroidplayer.cpp': CONTROLS + 'VideoControl',
+    'mblandroidscroller.cpp': CONTROLS + 'ScrollerControl',
+    'libbrowser_android.cpp': 'com/runrev/android/libraries/LibBrowserWebView',
+}
+# The calls of the other engine that runs with this Java layer, LiveCode
+# Community 9.6.3's (the list says more)
+LIVECODE_CALLS = os.path.join(HERE, 'android-calls-9.6.3.txt')
 LCB_SOURCES = 'extensions'
 # Files that name classes of the jar for Android to load by name: the
 # manifest the builder starts from, and the builder's own Java
@@ -515,6 +534,17 @@ NEWER_CALLS_SINCE_FILES_FROM_PAGES = {
         'the browser control\'s page is no longer told to play plugins, as the browser widget\'s',
 }
 
+# compare: a script's JavaScript for a page, of a browser control and of the
+# browser widget
+TABS_IN_JAVASCRIPT = {
+    'code com/runrev/android/nativecontrol/BrowserControl.escapeJSString:(Ljava/lang/String;)Ljava/lang/String;':
+        'a tab, a backspace and a form feed are given to the page as they are. Each was a return, which is an error in '
+        'a text, and which ends a comment that begins with // and a statement such as return; between other words '
+        'the two are the same to JavaScript',
+    'code com/runrev/android/libraries/LibBrowserWebView.escapeJSString:(Ljava/lang/String;)Ljava/lang/String;':
+        'the same, for the browser widget',
+}
+
 # build: the calls that Android has called outdated and that stay, as javac
 # names them, each with the reason, by the source they are in (below
 # OUTDATED_IN, or with a / before it below JAVA_ROOT). A class that is
@@ -592,6 +622,240 @@ OUTDATED = (
                                     'setAllowUniversalAccessFromFileURLs(boolean) in WebSettings')}),
 )
 
+# The name in a certificate beside that of the host, for a secure socket
+CERTIFICATE_NAMES = {
+    'code com/runrev/android/Engine.hostNameMatchesCertificateDNSName:(Ljava/lang/String;Ljava/lang/String;)Z':
+        'a name for all hosts of a domain ("*.example.com") is for the domain, too, when the host\'s name is the '
+        'domain\'s as a whole; and a capital "I" is an "i" in every language of the phone, in Turkish too',
+}
+
+# What the engine, a database, a page or a server reads is the same text in
+# every language of the phone. String.format and SimpleDateFormat write the
+# digits of Arabic, Persian, Bengali and some others there. A difference from
+# every released jar (test_android_phone_language.py)
+NOTIFICATION_NUMBERS = 'the number in what it asks of the notifications\' database has the digits that SQL knows'
+PHONE_LANGUAGE = {
+    'code com/runrev/android/Engine.rectToString:(IIII)Ljava/lang/String;':
+        'the rects of the screen have the digits that the engine reads (OXTScreenDC::platform_getdisplays)',
+    'code com/runrev/android/NotificationModule.getNotificationDetails:(J)Z': NOTIFICATION_NUMBERS,
+    'code com/runrev/android/NotificationModule.dispatchNotifications:()V': NOTIFICATION_NUMBERS,
+    'code com/runrev/android/NotificationModule.removeNotification:(Landroid/content/Context;J)V':
+        NOTIFICATION_NUMBERS,
+    'code com/runrev/android/NotificationModule.setupStatusBarNotification:(Landroid/content/Context;)V':
+        NOTIFICATION_NUMBERS,
+    'code com/runrev/android/libraries/LibBrowserWebView.executeJavaScript:(Ljava/lang/String;)Ljava/lang/String;':
+        'the page gives its answer the number that the engine waits for, in the same digits',
+    'code com/runrev/android/nativecontrol/BrowserControl.executeJavaScript:(Ljava/lang/String;)Ljava/lang/String;':
+        'the page gives its answer the number that the engine waits for, in the same digits',
+    'code com/runrev/android/billing/samsung/SamsungBillingProvider$2.onSucceedGetItemList:'
+    '(Ljava/util/ArrayList;)V': 'the date that Samsung\'s server is given has the digits that it reads',
+}
+
+# compare: another app that a script waits for, and that is not there or can't be started
+OTHER_APPS_CANCEL = (
+    'where no app does this, or this one may not start it, it is as if the user had canceled '
+    '(Engine.startActivityOrCancel). Android throws there, which the engine forgets, and the script waited for ever')
+OTHER_APPS_PHOTO = (
+    'where no app takes or has photos, or this one may not start it, mobilePickPhoto gives "source not available" '
+    '(Engine.startPhotoActivity). Android throws there, which the engine forgets, and the script waited for ever')
+OTHER_APPS = {
+    'code com/runrev/android/Engine.sendEmail:()V': OTHER_APPS_CANCEL,
+    'code com/runrev/android/Engine.composeTextMessage:(Ljava/lang/String;Ljava/lang/String;)V': OTHER_APPS_CANCEL,
+    'code com/runrev/android/Engine.pickMedia:(Ljava/lang/String;)V': OTHER_APPS_CANCEL,
+    'code com/runrev/android/Contact.pickContact:()V': OTHER_APPS_CANCEL,
+    'code com/runrev/android/Contact.showContact:(I)V': OTHER_APPS_CANCEL,
+    'code com/runrev/android/Contact.createContact:()V': OTHER_APPS_CANCEL,
+    'code com/runrev/android/Contact.updateContact:(Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;'
+    'Ljava/lang/String;)V': OTHER_APPS_CANCEL,
+    'code com/runrev/android/CalendarEvents.createCalendarEvent:()V': OTHER_APPS_CANCEL,
+    'code com/runrev/android/Engine.showLibrary:()V': OTHER_APPS_PHOTO,
+    'code com/runrev/android/Engine.showCamera:(Ljava/lang/String;)V': OTHER_APPS_PHOTO,
+    'code com/runrev/android/Engine.runActivity:(Landroid/content/Intent;'
+    'Lcom/runrev/android/EngineApi$ActivityResultCallback;)V':
+        'an external or a library that runs an activity which can\'t be started gets the exception, as before, and '
+        'the next one runs: it was told that one was running already, for as long as the app ran',
+    'code com/runrev/android/Engine.onDestroy:()V':
+        'whoever waits for the activity that runActivity has started waits no more when Android destroys the app\'s: '
+        'the app hung there',
+}
+
+# compare: what another app, or Android, answers that is empty or can't be read here. What is thrown
+# where Android calls the app ends it
+ANSWERS_OF_A_CONTACT = (
+    'an app that says that all went well and names nothing that can be read here gives 0 (Engine.contactOfResult), '
+    'as one that names nothing at all did. The others ended this app')
+ANSWERS_OF_AN_EVENT = (
+    'an app that says that all went well and names no event that can be read here gives the number that the '
+    'event\'s address ends with, or none (Engine.eventOfResult). It ended this app')
+ANSWERS_LATE = (
+    'Android can make the activity anew while another app is in front. The answer comes to an engine that has '
+    'asked for nothing then, and no longer ends the app')
+ANSWERS_WITHOUT_ACTION = 'an intent that does not say what it is for is for nothing here. It ended the app'
+ENGINE_THEN = (
+    'the engine that is told is the one that was there when this came. There may be none any more when it is its '
+    'turn, which ended the app')
+ANSWERS = {
+    'code com/runrev/android/Engine.onPickContactResult:(ILandroid/content/Intent;)V': ANSWERS_OF_A_CONTACT,
+    'code com/runrev/android/Engine.onUpdateContactResult:(ILandroid/content/Intent;)V': ANSWERS_OF_A_CONTACT,
+    'code com/runrev/android/Engine.onCreateContactResult:(ILandroid/content/Intent;)V': ANSWERS_OF_A_CONTACT,
+    'code com/runrev/android/Engine.onShowContactResult:(ILandroid/content/Intent;)V': ANSWERS_OF_A_CONTACT,
+    'code com/runrev/android/Engine.onCreateCalendarEventResult:(ILandroid/content/Intent;)V': ANSWERS_OF_AN_EVENT,
+    'code com/runrev/android/Engine.onUpdateCalendarEventResult:(ILandroid/content/Intent;)V': ANSWERS_OF_AN_EVENT,
+    'code com/runrev/android/Engine.onShowCalendarEventResult:(ILandroid/content/Intent;)V': ANSWERS_OF_AN_EVENT,
+    'code com/runrev/android/Engine.onMediaResult:(ILandroid/content/Intent;)V':
+        'an app that says that all went well and names no sound or film that can be read here gives an empty path, '
+        'as one that names nothing at all did. The others ended this app',
+    'code com/runrev/android/Engine.onImageResult:(ILandroid/content/Intent;)V':
+        'every answer but "all went well" is a cancel, and the file for the camera\'s picture is forgotten then, '
+        'too: the next picture from the library was read from it. A picture that is too large for the memory gives '
+        'the error of one that can\'t be read. It ended the app',
+    'code com/runrev/android/Engine.onEmailResult:(ILandroid/content/Intent;)V': ANSWERS_LATE,
+    'code com/runrev/android/Engine.onActivityResult:(IILandroid/content/Intent;)V': ANSWERS_LATE,
+    'code com/runrev/android/billing/google/GoogleBillingProvider.onActivityResult:(IILandroid/content/Intent;)V':
+        ANSWERS_LATE,
+    'code com/runrev/android/Engine.getLaunchData:()Ljava/util/Map;':
+        'what another app has put beside the address, and can\'t be read here, is left out. There was no launch '
+        'data at all then',
+    'code com/runrev/android/Engine$6.sendKeyEvent:(Landroid/view/KeyEvent;)Z':
+        'a key event of many characters that has none is none. It ended the app',
+    'code com/runrev/android/NFCModule.handleIntent:(Landroid/content/Intent;)V':
+        'an intent that says that there is a tag, and has none that can be read, is none. It ended the app',
+    'code com/runrev/android/PushReceiver.onReceive:(Landroid/content/Context;Landroid/content/Intent;)V':
+        ANSWERS_WITHOUT_ACTION,
+    'code com/runrev/android/NotificationModule.onReceive:(Landroid/content/Context;Landroid/content/Intent;)Z':
+        ANSWERS_WITHOUT_ACTION + '. And ' + ENGINE_THEN,
+    'code com/runrev/android/NotificationModule.handleRemoteRegistration:(Landroid/content/Context;'
+    'Ljava/lang/String;)V': ENGINE_THEN,
+    'code com/runrev/android/NotificationModule.handleRemoteRegistrationError:(Landroid/content/Context;'
+    'Ljava/lang/String;)V': ENGINE_THEN,
+    'member com/runrev/android/NotificationModule$1.<init>:()V': ENGINE_THEN,
+    'code com/runrev/android/NotificationModule$1.run:()V': ENGINE_THEN,
+    'member com/runrev/android/NotificationModule$2.<init>:(Ljava/lang/String;)V': ENGINE_THEN,
+    'code com/runrev/android/NotificationModule$2.run:()V': ENGINE_THEN,
+    'member com/runrev/android/NotificationModule$3.<init>:()V': ENGINE_THEN,
+    'code com/runrev/android/NotificationModule$3.run:()V': ENGINE_THEN,
+    'code com/runrev/android/SensorModule$LocationTracker$2.run:()V':
+        'the last place may be forgotten again when it is its turn to be told. It ended the app',
+    'code com/runrev/android/SensorModule$LocationTracker.register:(Z)Z':
+        'where nothing on the phone knows the place, it is not tracked, as where the app may not. Android threw '
+        'there, which also ended the app as it came to the front again',
+    'code com/runrev/android/Engine.onSizeChanged:(IIII)V':
+        'a window that is being put away, and has no width or no height, changes nothing. There is no picture of '
+        'that size, and asking Android for it ended the app',
+    'code com/runrev/android/LCBInvocationHandler.invoke:(Ljava/lang/Object;Ljava/lang/reflect/Method;'
+    '[Ljava/lang/Object;)Ljava/lang/Object;':
+        'an xTalk Builder handler that gives Java nothing where a number or a boolean is due has answered 0 or '
+        'false. Java threw, which ended the app where Android had called it',
+}
+
+# compare: what a page's link starts
+PAGES_LINKS = (
+    'a link that Android starts nothing for, whatever the reason, is an address that the page can\'t load. Some of '
+    'the reasons ended the app. And the selector of an intent is held to what a browser may start, as Android\'s '
+    'own browser does')
+PAGES = {
+    'code com/runrev/android/nativecontrol/BrowserControl.useExternalHandler:(Ljava/lang/String;)Z': PAGES_LINKS,
+    'code com/runrev/android/libraries/LibBrowserWebView.useExternalHandler:(Landroid/content/Context;'
+    'Ljava/lang/String;)Z': PAGES_LINKS,
+}
+
+# compare: files, and what a database has answered, that are given back once they are not needed. Java
+# does so only when it looks for what nobody holds, and Android refuses an app more than it may have open
+CLOSED_SOUND = (
+    'the sound\'s file is closed once the player has it (SoundModule.setSource). It stayed open until Java looked '
+    'for what nobody holds')
+CLOSED_HANDLE = (
+    'the handle of the object that hears of the end is given back wherever it lies in memory: one that is less than '
+    '0, as Android 11 and newer make them, never was')
+CLOSED_VIDEO = (
+    'the video\'s file is held until there is another video, and closed then. Java could close it while the view '
+    'had still to open it again, as after a "stop", and the video did not play')
+CLOSED_CONTACTS = 'what the contacts\' database has answered is closed'
+CLOSED_QUEUED_SOUND = (
+    'a queued sound that Android can\'t play leaves the queue. It ended the one that played, and the channel said that '
+    'it played, without a sound')
+CLOSED = {
+    'code com/runrev/android/SoundModule.playSound:(Ljava/lang/String;ZZ)Z': CLOSED_SOUND,
+    'code com/runrev/android/SoundModule$SoundChannel$SoundPlayer.setSound:(Ljava/lang/String;ZZLjava/lang/String;'
+    'ZJ)Z': CLOSED_SOUND + '. And the handle of the object that hears of the end is Java\'s only for a sound that '
+            'plays: the engine gives back that of any other',
+    'code com/runrev/android/SoundModule$SoundChannel$SoundPlayer.release:()V': CLOSED_HANDLE,
+    'code com/runrev/android/SoundModule$SoundChannel$SoundPlayer.reset:()V': CLOSED_HANDLE,
+    'code com/runrev/android/nativecontrol/VideoControl.setFile:(Ljava/lang/String;Z)Z': CLOSED_VIDEO,
+    'code com/runrev/android/nativecontrol/VideoControl$8.run:()V': CLOSED_VIDEO,
+    'member com/runrev/android/SoundModule$SoundChannel.playerComplete:(J)V': CLOSED_QUEUED_SOUND,
+    'code com/runrev/android/SoundModule$SoundChannel$SoundPlayer$1.onCompletion:(Landroid/media/MediaPlayer;)V':
+        CLOSED_QUEUED_SOUND,
+    'code com/runrev/android/nativecontrol/NativeControlModule.removeControl:(Ljava/lang/Object;)V':
+        'a browser that is deleted ends its page (BrowserControl.onRemoved), which went on, with its sound for example, '
+        'until Java looked for what nobody holds',
+    'code com/runrev/android/NotificationModule.getNotificationDetails:(J)Z':
+        'the notifications\' database, and what it has answered, are closed',
+    'code com/runrev/android/Contact.getContactData:(I)Ljava/util/Map;': CLOSED_CONTACTS,
+    'code com/runrev/android/Contact.addContact:(Ljava/util/Map;)I':
+        CLOSED_CONTACTS + '. And its number is that of the contact that has what was added. It was that of the last one '
+        'in the list, which is somebody else when Android adds it to a contact that is there already',
+    'code com/runrev/android/Contact.findContact:(Ljava/lang/String;)V':
+        CLOSED_CONTACTS + '. And a contact that has no name is passed by: the search ended at it, and gave what the '
+        'one before had found',
+}
+CLOSED_INDICATORS = 'a busy indicator that is hidden is forgotten. Each one stayed, with all that it shows'
+CLOSED.update({key: CLOSED_INDICATORS for key in (
+    'member com/runrev/android/BusyIndicator.m_progress_dialog_array_pos:I',
+    'code com/runrev/android/BusyIndicator.<init>:(Lcom/runrev/android/Engine;)V',
+    'code com/runrev/android/BusyIndicator.showBusyIndicator:(Ljava/lang/String;)V',
+    'code com/runrev/android/BusyIndicator.hideBusyIndicator:()V',
+    'code com/runrev/android/BusyIndicator.backPressed:()V')})
+
+# compare: what fails, and where that is looked at now
+FAILS_TO_LOAD = (
+    'whatever Android throws for an address, a header or a timeout that it does not take, or for an app that may not '
+    'use the network, is an error for the script. Some of it was forgotten, and the script waited for ever')
+FAILS_TO_SHARE = (
+    'the app that reads a shared file asks on a thread of its own, while this one may share another: the list is '
+    'one that several threads can use, and a file that is not in it (any more) is not there. That threw in the other '
+    'app')
+FAILS = {
+    'code com/runrev/android/NetworkModule.loadURL:(ILjava/lang/String;Ljava/lang/String;)Z': FAILS_TO_LOAD,
+    'code com/runrev/android/NetworkModule.postURL:(ILjava/lang/String;Ljava/lang/String;[B)Z': FAILS_TO_LOAD,
+    'code com/runrev/android/NetworkModule.putURL:(ILjava/lang/String;Ljava/lang/String;[B)Z': FAILS_TO_LOAD,
+    'code com/runrev/android/URLLoader.<init>:(ILjava/lang/String;)V':
+        'the name and the password of an address are one line, however long they are. Android refused those of more '
+        'than 57 characters',
+    'code com/runrev/android/URLLoader.run:()V': FAILS_TO_LOAD + '. And nothing at all can be put into an address, '
+        'and the connection is given back also after an error. A put is over when the server has answered for an engine '
+        'that asks for it so (putURLAndWait), and when all is sent for LiveCode\'s. Nothing is told of it after that',
+    'code com/runrev/android/URLLoader.setMethod:(Ljava/lang/String;)V':
+        'the answer to a put is asked for, which takes a connection with input by Java\'s rules. Android does not look '
+        'at that until now',
+    'code com/runrev/android/Engine.launchUrl:(Ljava/lang/String;)V':
+        'tryLaunchUrl does it, which tells this tree\'s engine whether an app opens the address. And the file that it '
+        'looks into for its kind is closed',
+    'code com/runrev/android/nativecontrol/ExtVideoView.openVideo:()V':
+        'a video that the app may not open is one that can\'t be opened (playerError). It ended the app when the '
+        'player came into sight',
+    'code com/runrev/android/Alert.doBeep:(I)V':
+        'a beep that can\'t be heard leaves the player as it was at first. No later one was heard either',
+    'code com/runrev/android/Email.addAttachment:(Landroid/net/Uri;Ljava/lang/String;Ljava/lang/String;)Z':
+        'a file that there is not has no address, and is left out. The mail app was given none for it',
+    'member com/runrev/android/FileProvider.m_infos:Ljava/util/HashMap;': FAILS_TO_SHARE,
+    'code com/runrev/android/FileProvider.<init>:(Landroid/content/Context;)V': FAILS_TO_SHARE,
+    'code com/runrev/android/FileProvider.addPath:(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZI)'
+    'Landroid/net/Uri;': FAILS_TO_SHARE,
+    'code com/runrev/android/FileProvider.removePath:(Ljava/lang/String;)V': FAILS_TO_SHARE,
+    'code com/runrev/android/FileProvider.doGetType:(Landroid/net/Uri;)Ljava/lang/String;': FAILS_TO_SHARE,
+    'code com/runrev/android/FileProvider.doOpenFile:(Landroid/net/Uri;)Landroid/os/ParcelFileDescriptor;':
+        FAILS_TO_SHARE,
+    'code com/runrev/android/FileProvider.doQuery:(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;'
+    '[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;': FAILS_TO_SHARE,
+}
+
+# compare: what differs from every released jar alike, where it has such code. The reason comes beside
+# the one that EXPECTED has for that jar (expected_of). The jar of a release that has all this itself
+# is named in HAVE_EVERY_JAR when EXPECTED gets it
+EVERY_JAR = {**OTHER_APPS, **ANSWERS, **PAGES, **CLOSED, **FAILS}
+HAVE_EVERY_JAR = ()
+
 # compare: what a build from this repository's sources does differently
 # from a released runtime's Classes, by the released jar's SHA-256, each
 # with the reason. A key is "class X", "member X.name:descriptor" (gone or
@@ -600,6 +864,9 @@ EXPECTED = {
     # oxt-runtimes-1.15's Runtime/Android/Classes (LiveCode Community
     # 9.6.3's, built 2021-07-26), carried in every runtimes asset since
     'c10841215d429fdc084025805c1abfcaef2e2f8086da4af9cf5935f36159dbc0': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -707,6 +974,9 @@ EXPECTED = {
     # (android_java.py build) from commit b970cad06, the first asset with
     # a Java layer of this repository's: what has changed since
     'e28f35a674222e798ed824ab2a22b0c6370dc37e86573a34565af0dbd6050360': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -735,6 +1005,9 @@ EXPECTED = {
     # oxt-runtimes-0.2.7-rc.6.19's Runtime/Android/Classes, built here
     # from commit 7f5d3e6c5 (its PROVENANCE.md gives this SHA-256)
     '328a531ae3d1f5845fbaa4174760187f2e7435855a5481541f9f8927880e414d': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -766,6 +1039,9 @@ EXPECTED = {
     # not have (the function threw there), and LiveCodeActivity's
     # laysOutByInsets
     '21d7e424af1d19470144f84382ba0ec0a2792e49ee513997dfd3f1c1cb306abe': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -790,6 +1066,9 @@ EXPECTED = {
     # 24c8e5bae (the runtimes asset pinned now): dp.1's code with
     # getDNSServers added, so the same changes since; laysOutByInsets added
     '763a89804b090c24e4916f3fb753e36c2b49e2fa1971d47f01a9e233f0f81e54': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -815,6 +1094,9 @@ EXPECTED = {
     # file chooser and downloads, the wait that another thread ends, and the
     # sizes of the window, so only those differ
     '056eb6c6847ff6116fed65eaeff974fa4fc4f19ad33d717a8b400d6f2e7a6406': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **KEPT_SHAPE,
@@ -834,6 +1116,9 @@ EXPECTED = {
     # oxt-runtimes-0.2.10-experimental.1's Runtime/Android/Classes: this
     # tree's Java layer before the sizes of the window, so only those differ
     'c421ea2e7a5db5c730b5132d78a799841820c20c9fab669736689da6369ed908': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **WINDOW_SIZES,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
@@ -853,6 +1138,9 @@ EXPECTED = {
     # tree's Java layer before the newer calls and the service that is started
     # again, so only those differ
     '6a176d843e1014a023ccb2f44dde7d11b574be4589c713b0a2711c6b97678144': {
+        **CERTIFICATE_NAMES,
+        **PHONE_LANGUAGE,
+        **TABS_IN_JAVASCRIPT,
         **NEWER_CALLS,
         **NEWER_CALLS_SINCE_FILES_FROM_PAGES,
         'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V': 'it has a FrameLayout, as m_view_layout',
@@ -1392,6 +1680,20 @@ def code_diff(a, b, context=2, keep=40):
     return '\n'.join('    ' + x for x in lines)
 
 
+def expected_of(sha, old):
+    """What is expected to differ from the old jar (its classes) with this SHA-256, each with the
+    reason: what EXPECTED has for it, and what EVERY_JAR has of what is in it. None without EXPECTED."""
+    if sha not in EXPECTED:
+        return None
+    expected = dict(EXPECTED[sha])
+    for key, reason in EVERY_JAR.items() if sha not in HAVE_EVERY_JAR else ():
+        kind, name, member = re.fullmatch(r'(code|member) ([^.]+)\.(.+)', key).groups()
+        has = old.get(name)
+        if has is not None and tuple(member.split(':', 1)) in {**has.fields, **has.methods}:
+            expected[key] = expected[key] + '. And ' + reason if key in expected else reason
+    return expected
+
+
 def compare(args):
     old_sha = sha256(args.old)
     old = read_jar(args.old)
@@ -1401,7 +1703,7 @@ def compare(args):
     versions = sorted({c.major for c in old.values()}), sorted({c.major for c in new.values()})
     log('class file versions: old %s, new %s' % versions)
     gone, added = compare_jars(old, new)
-    expected = EXPECTED.get(old_sha)
+    expected = expected_of(old_sha, old)
     problems = []
     log()
     if expected is None and old_sha in ADDITIONS_ONLY:
@@ -1803,7 +2105,8 @@ def source_calls(paths):
                     calls.append(Call(where, kind, ENGINE_CLASS, name, signature_pattern(sig), False, sig))
                 elif kind == 'object':
                     name, sig = m.group(1), m.group(2)
-                    calls.append(Call(where, kind, None, name, signature_pattern(sig), False, sig))
+                    calls.append(Call(where, kind, OBJECT_CLASSES.get(os.path.basename(path)), name,
+                                      signature_pattern(sig), False, sig))
                 elif kind == 'static':
                     cls, name, sig = m.group(1), m.group(2), m.group(3)
                     calls.append(Call(where, kind, cls.replace('.', '/'), name, signature_pattern(sig), True, sig))
@@ -1818,6 +2121,27 @@ def source_calls(paths):
                         cls = next(iter(found[var.group(1)]))
                     calls.append(Call(where, 'jni', cls, name, '^' + re.escape(desc) + '$',
                                       func == 'GetStaticMethodID', desc))
+    return calls
+
+
+def livecode_calls(path=None):
+    """The calls into Java of LiveCode Community 9.6.3's engine (Call
+    objects), from the list of them."""
+    path = path or LIVECODE_CALLS
+    calls = []
+    with open(path, encoding='utf-8') as f:
+        for number, line in enumerate(f, 1):
+            words = line.split('#', 1)[0].split()
+            if not words:
+                continue
+            if len(words) != 4 or not re.match(r'^[^:]+:\d+$', words[0]):
+                raise CheckError('%s:%d is not a source file and line, a class, a method and a signature'
+                                 % (repo_path(path), number))
+            where, cls, name, text = words
+            static = cls.startswith('static:')
+            pattern = '^' + re.escape(text) + '$' if text.startswith('(') else signature_pattern(text)
+            calls.append(Call('LiveCode 9.6.3\'s ' + where, 'listed', cls[7:] if static else cls, name, pattern,
+                              static, text))
     return calls
 
 
@@ -2207,6 +2531,8 @@ def jni(args):
         paths.extend(sorted(glob.glob(os.path.join(REPO, pattern))))
     p, lines = check_calls(source_calls(paths), classes, strings)
     sections.append(('the engine\'s calls into Java', p, lines))
+    p, lines = check_calls(livecode_calls(), classes, None, {})
+    sections.append(('the calls of LiveCode 9.6.3\'s engine, which a release runs with the same Java layer', p, lines))
     p, lines = check_bindings(lcb_bindings(os.path.join(REPO, LCB_SOURCES)), classes)
     sections.append(('LCB bindings', p, lines))
     # This checkout's jar must have every class the builder can name

@@ -217,6 +217,7 @@ on:
       - 'tools/ci/drawing_diff_android.py'
       - 'tools/ci/drawing-changed-android.txt'
       - 'tools/ci/android_java.py'
+      - 'tools/ci/android-calls-9.6.3.txt'
       - 'tools/ci/android_engine.py'
       - 'tools/ci/android_runs.py'
       - 'tools/ci/build-android.sh'
@@ -827,8 +828,10 @@ jobs:
       # Last: that folder is the build output itself, so the tarballs above
       # must have been made before the test programs are put there. The
       # programs' own output is in xcodebuild's; the results are printed.
+      # (An Intel Mac takes 17 to 26 minutes for it. A slow one was stopped at
+      # 30, with one program to go.)
       - name: C++ unit tests
-        timeout-minutes: 30
+        timeout-minutes: 60
         run: |
           git submodule update --init libcpptest/googletest
           status=0
@@ -943,6 +946,15 @@ jobs:
         run: python3 tools/ci/mac_panels_check.py --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
+      # What a player says of a film, what it shows at which time, and what it
+      # tells a script while it plays, also when it is taken away meanwhile
+      # (tools/ci/mac_player_check.py, which makes the films). Two minutes
+      - name: Players
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: python3 tools/ci/mac_player_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+
       # The same text and shapes, made by the newest release and by this
       # build (tools/ci/drawing_diff.py; see the Linux package check's step
       # of that name, and there why the release is OXT-Beyond's own):
@@ -959,6 +971,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           base="$RUNNER_TEMP/drawing-base"
           mkdir -p "$base"
           tag=
@@ -1002,6 +1015,17 @@ jobs:
         if: ${{ !cancelled() && matrix.arch == 'arm64' }}
         timeout-minutes: 15
         run: python3 tools/ci/window_check.py --engine
+          _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+
+      # What the windows of stacks leave behind when they close: a script opens
+      # them, changes them and closes them again, many times over, and neither
+      # the engine's memory nor its objects may grow. Apple's "heap" counts them,
+      # which takes some seconds each time, so fewer are opened than elsewhere
+      # (tools/ci/window_leak_check.py)
+      - name: Windows left behind check
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 4 --engine
           _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
 
       # What a user and a script get of the screens: where a script is told they

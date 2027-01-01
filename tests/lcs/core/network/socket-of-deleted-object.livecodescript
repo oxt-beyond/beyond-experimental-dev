@@ -31,8 +31,6 @@ local sPort, sOldInterface
 on TestSetup
    -- a browser's page cannot listen on a socket
    TestSkipIf "platform", "HTML5"
-   -- the server engine does not watch its sockets
-   TestSkipIf "environment", "server"
 
    put the defaultNetworkInterface into sOldInterface
    accept connections on port 0 with message "gotOne"

@@ -38,6 +38,8 @@ sys.path.insert(0, os.path.join(REPO, 'tools', 'ci'))
 import input_method_check as imc  # noqa: E402
 
 INSTALL, STEP = 'Install GNOME for its check', 'Input method check'
+FETCH, NEWER = "Font file check with Ubuntu 26.04's Pango", "Input method check with Ubuntu 26.04's libX11"
+WORKFLOWS = ('build-linux.yml', 'linux-gtk3.yml')
 
 
 def package_steps(name):
@@ -66,18 +68,14 @@ class TheCheck(unittest.TestCase):
 
     def test_each_is_known_and_has_words_of_its_own(self):
         # (what is no name of a key of X11's is done by the check)
-        cases = imc.CASES + sum(imc.CASES_OF.values(), ())
-        done = {part for _, _, keys, _ in cases for is_named, part in imc.parts(keys) if is_named and not part.isalpha()}
+        done = {part for _, _, keys, _ in imc.CASES for is_named, part in imc.parts(keys) if is_named and not part.isalpha()}
         self.assertEqual(done, {'field two', 'start of field one'} | set(imc.DOES))
         self.assertLessEqual(done, set(imc.CLICKS) | set(imc.DOES))
-        self.assertLessEqual(set(imc.CASES_OF), {way for way, _ in imc.WAYS})
-        names = [what for way, how in imc.WAYS for what, _ in imc.checks(way, how)]
-        # (each way has all that are for both, and its own)
-        self.assertEqual(len(names), len(cases) + len(imc.CASES) + len(imc.WAYS))
+        names = [what for how in ('a', 'b') for what, _ in imc.checks(how)]
         self.assertEqual(len(set(names)), len(names))
         # (every input method is used, and the text of both fields is looked at)
         self.assertEqual({name for _, name, _, _ in imc.CASES}, {imc.PLAIN, imc.KOREAN, imc.HINDI, imc.ETHIOPIC})
-        for what, _, _, wanted in cases:
+        for what, _, _, wanted in imc.CASES:
             self.assertEqual(wanted.count('|'), 1, what)
 
     def test_the_handler_of_a_key_takes_longer_than_the_next_key(self):
@@ -108,13 +106,23 @@ class TheCheck(unittest.TestCase):
 
 class TheWorkflows(unittest.TestCase):
     def test_both_builds_run_it_with_what_it_needs(self):
-        for workflow in ('build-linux.yml', 'linux-gtk3.yml'):
+        for workflow in WORKFLOWS:
             with self.subTest(workflow=workflow):
                 steps = package_steps(workflow)
                 self.assertIn('tools/ci/input_method_check.py --engine "$OXT_ROOT/', steps[STEP]['run'])
                 self.assertEqual(steps[STEP]['if'], steps[INSTALL]['if'])
                 self.assertLessEqual({'ibus', 'ibus-hangul', 'ibus-m17n', 'm17n-db'},
                                      set(re.split(r'[\s()\\]+', steps[INSTALL]['run'])))
+
+    def test_the_display_once_more_with_a_newer_libx11(self):
+        for workflow in WORKFLOWS:
+            with self.subTest(workflow=workflow):
+                steps = package_steps(workflow)
+                self.assertLess(list(steps).index(FETCH), list(steps).index(NEWER))
+                self.assertEqual(steps[NEWER]['if'], steps[FETCH]['if'])
+                folder = re.search(r'ubuntu_pango\.py --out "([^"]+)"', steps[FETCH]['run'])[1]
+                self.assertIn('"%s"/libX11.so*' % folder, steps[NEWER]['run'])
+                self.assertIn('--only "%s"' % imc.WAYS[1][1], steps[NEWER]['run'])
 
 
 if __name__ == '__main__':

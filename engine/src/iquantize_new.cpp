@@ -29,16 +29,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #define OXT_COLORCHANNELS (3)
 
-typedef struct
-{
-	union
-	{
-		uint8_t channel[4];
-		uint32_t pixel;
-	};
-	uint32_t count;
-} OXTWeightedPixel;
-
 class OXTWeightedPixelBox
 {
 public:
@@ -219,8 +209,8 @@ static int32_t vbox_compare_volume_population_product(OXTWeightedPixelBox *p_a, 
 {
 	uint32_t t_a_pixel_weight, t_b_pixel_weight;
 	uint32_t t_max_pop = OXTU_max(p_a->population, p_b->population);
-	t_a_pixel_weight = 255 * p_a->population / t_max_pop;
-	t_b_pixel_weight = 255 * p_b->population / t_max_pop;
+	t_a_pixel_weight = uint32_t(uint64_t(255) * p_a->population / t_max_pop);
+	t_b_pixel_weight = uint32_t(uint64_t(255) * p_b->population / t_max_pop);
 	return (int32_t)((p_a->volume * t_a_pixel_weight) >> 8) - (int32_t)((p_b->volume * t_b_pixel_weight) >> 8);
 }
 
@@ -319,12 +309,14 @@ bool OXTImageMedianCutQuantization(OXTWeightedPixel *p_pixels, uint32_t p_pixel_
 		while (t_finished_queue->count() > 0)
 		{
 			t_box = t_finished_queue->pop_first();
-			uint32_t t_sum[OXT_COLORCHANNELS] = {0, 0, 0};
+			// OXT-Beyond: (as wide as it has to be for more than 16 million points of a
+			//   light color. They came out dark)
+			uint64_t t_sum[OXT_COLORCHANNELS] = {0, 0, 0};
 			for (uint32_t i=t_box->first; i<=t_box->last; i++)
 				for (uint32_t c=0; c<OXT_COLORCHANNELS; c++)
-					t_sum[c] += p_pixels[i].channel[c] * p_pixels[i].count;
+					t_sum[c] += uint64_t(p_pixels[i].channel[c]) * p_pixels[i].count;
 			for (uint32_t c=0; c<OXT_COLORCHANNELS; c++)
-				t_colourmap[t_cmap_index].channel[c] = (t_sum[c] + t_box->population / 2) / t_box->population;
+				t_colourmap[t_cmap_index].channel[c] = uint8_t((t_sum[c] + t_box->population / 2) / t_box->population);
 			t_cmap_index++;
 			delete t_box;
 		}
@@ -346,7 +338,9 @@ bool OXTImageGenerateOptimalPaletteWithWeightedPixels(OXTImageBitmap *p_bitmap, 
 	uint32_t t_pixel_count = 0;
 	OXTWeightedPixel *t_pixels = NULL;
 
-	t_success = OXTMemoryNewArray<OXTWeightedPixel>(p_bitmap->width * p_bitmap->height, t_pixels);
+	// OXT-Beyond: (with a place for each color of the palette, which is made from it below. A
+	//   picture can have fewer points than that)
+	t_success = OXTMemoryNewArray<OXTWeightedPixel>(OXTMax(p_bitmap->width * p_bitmap->height, p_palette_size), t_pixels);
 	OXTWeightedPixel *t_colourmap = NULL;
 
 	if (t_success)

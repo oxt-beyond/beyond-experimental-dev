@@ -287,8 +287,14 @@ def build_freetype(work, thirdparty):
                          ['-lz', '-lm'])
 
 
+# What make-fonts.py writes for a test of what fonts are called: a box for every
+# character, which no library could lay out or draw in another way
+FONTS_OF_A_BOX = 'tests/lcs-input-files/fonts/'
+
+
 def font_files():
-    """Every font file in the repository, as paths from its root."""
+    """Every font file in the repository, as paths from its root, but
+    FONTS_OF_A_BOX."""
     fonts = []
     for top, dirs, files in os.walk(REPO):
         dirs[:] = [d for d in dirs if d != '.git']
@@ -296,7 +302,7 @@ def font_files():
             if name.lower().endswith(('.ttf', '.otf', '.ttc')):
                 path = os.path.join(top, name)
                 fonts.append(os.path.relpath(path, REPO).replace(os.sep, '/'))
-    return sorted(fonts)
+    return sorted(font for font in fonts if not font.startswith(FONTS_OF_A_BOX))
 
 
 def freetype_digests(program):

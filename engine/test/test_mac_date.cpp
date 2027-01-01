@@ -143,8 +143,10 @@ TEST(MacDate, EveryTimeZone)
 
 TEST(MacDate, UniversalTime)
 {
+	// (Further away a number does not hold every second, and the old call lost more of them
+	// on an Intel Mac than on one of Apple's)
 	std::mt19937_64 t_random(2);
-	for(double t_far : { 1e3, 1e6, 1e9, 1e12, 1e15, 6.7e16 })
+	for(double t_far : { 1e3, 1e6, 1e9, 1e12, 1e15, 9e15 })
 	{
 		std::uniform_real_distribution<double> t_any(-t_far, t_far);
 		for(int i = 0; i < 3000; i++)
@@ -156,7 +158,7 @@ TEST(MacDate, UniversalTime)
 	}
 
 	// The days of the calendar, from before its beginning, and those at its ends
-	for(int4 t_year : { INT32_MIN, INT32_MIN + 1, -4713, -400, -101, -100, -4, -1, 0, 1, 4, 100, 400, 1582, 1600, 1700, 1899, 1900, 1904, 1970, 2000, 2001, 2026, 2100, 9999, 30828, INT32_MAX - 1, INT32_MAX })
+	for(int4 t_year : { INT32_MIN + 2001, -4713, -400, -101, -100, -4, -1, 0, 1, 4, 100, 400, 1582, 1600, 1700, 1899, 1900, 1904, 1970, 2000, 2001, 2026, 2100, 9999, 30828, INT32_MAX - 1, INT32_MAX })
 		for(int4 t_month = 1; t_month <= 12; t_month++)
 			for(int4 t_day : { 1, 15, 28, 29, 30, 31 })
 			{
@@ -164,19 +166,32 @@ TEST(MacDate, UniversalTime)
 				EXPECT_TRUE(SameToSeconds(NULL, t_datetime)) << TextOf(t_datetime);
 			}
 
+	// (The old call put the first 2001 years after the last ones: it counts from the year 2001,
+	// and has no room for that many)
+	EXPECT_EQ(-67768101546278400.0, OXTMacDateTimeToSeconds(NULL, { INT32_MIN, 1, 1, 0, 0, 0, 0 }));
+	EXPECT_EQ(-67768038432374400.0, OXTMacDateTimeToSeconds(NULL, { INT32_MIN + 2000, 1, 1, 0, 0, 0, 0 }));
+
 	OXTDateTime t_first;
 	OXTMacDateTimeFromSeconds(NULL, 0, t_first);
 	EXPECT_EQ("2001-1-1 0:0:0, bias 0", TextOf(t_first));
 }
 
-// "convert 1e300 from seconds to dateItems", whose answer says little
+// "convert 1e300 from seconds to dateItems", whose answer says little. The days are the old
+// call's. It lost seconds of the time of day in its sums, and even minutes
 TEST(MacDate, WhatIsNoTime)
 {
-	for(double t_time : { 6.8e16, -6.8e16, 1e17, -1e17, 1e18, -1e18, 8.9e18, -8.9e18 })
+	struct { double seconds; const char *text; } const t_times[] = {
+		{ 6.8e16, "2147483647-6-20 0:53:20, bias 0" }, { -6.8e16, "2140135078-7-15 23:6:40, bias 0" },
+		{ 1e17, "2147483647-9-7 9:46:40, bias 0" }, { -1e17, "1126095446-4-27 14:13:20, bias 0" },
+		{ 1e18, "2147483647-10-25 1:46:40, bias 0" }, { -1e18, "-1623965434-3-10 22:13:20, bias 0" },
+		{ 8.9e18, "2147483647-8-17 6:13:20, bias 0" }, { -8.9e18, "1438070826-5-18 17:46:40, bias 0" },
+	};
+	for(auto& t_time : t_times)
 	{
-		OXTDateTime t_new, t_old = OldFromSeconds(NULL, t_time);
-		OXTMacDateTimeFromSeconds(NULL, t_time, t_new);
-		EXPECT_EQ(TextOf(t_old), TextOf(t_new)) << t_time;
+		OXTDateTime t_new, t_old = OldFromSeconds(NULL, t_time.seconds);
+		OXTMacDateTimeFromSeconds(NULL, t_time.seconds, t_new);
+		EXPECT_EQ(t_time.text, TextOf(t_new)) << t_time.seconds;
+		EXPECT_TRUE(t_new.year == t_old.year && t_new.month == t_old.month && t_new.day == t_old.day) << t_time.seconds << ": " << TextOf(t_old);
 	}
 	for(double t_time : { 1e19, -1e19, 1e300, -1e300, (double)INFINITY, (double)-INFINITY, (double)NAN })
 	{

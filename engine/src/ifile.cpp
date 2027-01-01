@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 
 #include "filepath.h"
+#include "scrollmessages.h"
 
 #include "module-resources.h"
 
@@ -69,7 +70,15 @@ bool OXTImageCompress(OXTImageBitmap *p_bitmap, bool p_dither, OXTImageCompresse
 
 	bool t_alpha;
 
-	OXTImageBitmapHasTransparency(p_bitmap, t_alpha);
+	// A PNG with a palette says that some of its colors are clear, and not
+	// whether they are partly clear. Those pixels can't be held by the "rle"
+	// form, whose mask has one bit for each, so the bitmap is asked for them.
+	if (OXTImageBitmapHasTransparency(p_bitmap, t_alpha) && !t_alpha)
+	{
+		OXTImageBitmapCheckTransparency(p_bitmap);
+		t_alpha = p_bitmap->has_alpha;
+		p_bitmap->has_transparency = true;
+	}
 
 	// OXT-Beyond: the paintCompression "none" (EX_RAW) holds changed pixels
 	//   uncompressed (OXTImage::setbitmap); when they are compressed after all,
@@ -249,6 +258,8 @@ void OXTImage::closeimage()
 	recompress();
 
 	m_image_opened--;
+
+	releasepictures();
 }
 
 bool OXTU_israwimageformat(Export_format p_format)
@@ -406,6 +417,8 @@ void OXTImage::reopen(bool p_newfile, bool p_lock_size)
 
 IO_stat OXTImage::import(OXTStringRef newname, IO_handle stream, IO_handle mstream)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	OXTImageCompressedBitmap *t_compressed = nil;

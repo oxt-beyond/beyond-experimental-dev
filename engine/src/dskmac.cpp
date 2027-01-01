@@ -229,6 +229,42 @@ static OXTStringRef AEAnswerData;
 static OXTStringRef AEAnswerErr;
 static const AppleEvent *aePtr; //current apple event for mcs_request_ae()
 
+// The answer to an Apple event that waits for one comes in an event of its own. What is there
+// when the waiting begins is the answer to another one: to one that has given up, a minute after
+// it was sent, and then nobody wants it, or to one that waits too (a message that came meanwhile
+// has sent this one), and that one has it back when this one is done.
+class OXTAppleEventAnswer
+{
+	static uindex_t s_waiting;
+
+	OXTAutoStringRef m_data_before;
+	OXTAutoStringRef m_error_before;
+
+public:
+	OXTAppleEventAnswer(void)
+	{
+		m_data_before . Give(AEAnswerData);
+		m_error_before . Give(AEAnswerErr);
+		AEAnswerData = NULL;
+		AEAnswerErr = NULL;
+		s_waiting += 1;
+	}
+	OXTAppleEventAnswer(const OXTAppleEventAnswer&) = delete;
+	OXTAppleEventAnswer& operator = (const OXTAppleEventAnswer&) = delete;
+	~OXTAppleEventAnswer(void)
+	{
+		s_waiting -= 1;
+		if (s_waiting == 0)
+			return;
+		if (AEAnswerData == NULL)
+			AEAnswerData = m_data_before . Take();
+		if (AEAnswerErr == NULL)
+			AEAnswerErr = m_error_before . Take();
+	}
+};
+
+uindex_t OXTAppleEventAnswer::s_waiting = 0;
+
 // The current Apple event is one for as long as it is handled: after that the system takes it
 // away. (Another one can come while a handler waits)
 class OXTCurrentAppleEvent
@@ -1214,8 +1250,13 @@ static void handle_signal(int sig)
             OXTEngineAbortScripts();
             break;
         case SIGCHLD:
+        {
+            // (What it interrupts may be about to look at errno, as on Linux)
+            int t_saved_errno = errno;
             OXTUnixNoteEndedProcesses();
+            errno = t_saved_errno;
             break;
+        }
         case SIGALRM:
         case SIGPIPE:
         default:
@@ -2310,6 +2351,7 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
         { /* wait for a reply in a loop.  The reply comes in
            from regular event handling loop
            and is handled by an Apple event handler*/
+            OXTAppleEventAnswer t_answer;
             real8 endtime = OXTS_lasttime() + AETIMEOUT;
             while (True)
             {
@@ -2510,6 +2552,7 @@ struct OXTMacSystemService: public OXTMacSystemServiceInterface//, public OXTMac
             r_value = OXTValueRetain(kOXTEmptyString);
             return false;
         }
+        OXTAppleEventAnswer t_answer;
         real8 endtime = OXTS_lasttime() + AETIMEOUT;
         while (True)
         {

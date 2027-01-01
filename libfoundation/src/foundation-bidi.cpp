@@ -60,23 +60,23 @@ struct isolating_run_sequence
 
 static bool bidiIncrementISRIndex(uint8_t *classes, level_run*& x_run, uindex_t &x_index)
 {
-    if (x_run == nil)
-        return false;
-    
-    if (++x_index < x_run->start + x_run->length)
+    while (x_run != nil)
     {
-        // Ignore BNs
-        if (classes[x_index] == kOXTUnicodeDirectionBoundaryNeutral)
-            return bidiIncrementISRIndex(classes, x_run, x_index);
-        return true;
+        if (++x_index < x_run->start + x_run->length)
+        {
+            // Ignore BNs
+            if (classes[x_index] != kOXTUnicodeDirectionBoundaryNeutral)
+                return true;
+        }
+        else
+        {
+            x_run = x_run -> next_run;
+            if (x_run != nil)
+                x_index = x_run -> start - 1;
+        }
     }
-    
-    x_run = x_run -> next_run;
-    if (x_run == nil)
-        return false;
-    
-    x_index = x_run -> start - 1;
-    return bidiIncrementISRIndex(classes, x_run, x_index);
+
+    return false;
 }
 
 static uint8_t bidiPeekNextISRCharClass(uint8_t *classes, uint8_t alternative, level_run* p_run, uindex_t p_index)
@@ -88,25 +88,23 @@ static uint8_t bidiPeekNextISRCharClass(uint8_t *classes, uint8_t alternative, l
 
 static bool bidiDecrementISRIndex(uint8_t *classes, level_run*& x_run, uindex_t& x_index)
 {
-    if (x_run == nil || x_index == 0)
-        return false;
-    
-    // AL-2014-06-24: [[ Bug 12343 ]] Runs are 0-indexed.
-    if (--x_index < x_run -> start)
+    while (x_run != nil && x_index != 0)
     {
-        x_run = x_run -> prev_run;
-        if (x_run != nil)
+        // AL-2014-06-24: [[ Bug 12343 ]] Runs are 0-indexed.
+        if (--x_index < x_run -> start)
+        {
+            x_run = x_run -> prev_run;
+            if (x_run == nil)
+                return false;
             x_index = x_run -> start + x_run -> length - 1;
+        }
+
+        // Ignore BNs
+        if (classes[x_index] != kOXTUnicodeDirectionBoundaryNeutral)
+            return true;
     }
-    
-    if (x_run == nil)
-        return false;
-    
-    // Ignore BNs
-    if (classes[x_index] == kOXTUnicodeDirectionBoundaryNeutral)
-        return bidiDecrementISRIndex(classes, x_run, x_index);
-    
-    return true;
+
+    return false;
 }
 
 static uint8_t bidiPeekPrevISRCharClass(uint8_t *classes, uint8_t alternative, level_run* p_run, uindex_t p_index)
@@ -148,35 +146,30 @@ static void bidiApplyRuleW1(isolating_run_sequence& irs, uint8_t *classes)
 static void bidiApplyRuleW2(isolating_run_sequence& irs, uint8_t *classes)
 {
     // ----- RULE W2 -----
-    // Search backwards from European numbers for strong types
+    // European numbers whose last strong type before them is an Arabic letter
+    // are Arabic numbers
+    // OXT-Beyond: that type is kept here on the way. It was looked for
+    //   backwards from each digit, as far as the start of a text that has none:
+    //   a line of 120,000 digits took seconds each time it was laid out. (And
+    //   so in W7.)
     level_run *t_run = irs.first_run;
     uindex_t t_index = t_run->start;
     uint8_t t_class;
+    uint8_t t_strong = irs.sos;
     do
     {
         t_class = classes[t_index];
-        if (t_class == kOXTUnicodeDirectionEuropeanNumber)
+        switch (t_class)
         {
-            uint8_t t_strong;
-            level_run *t_run_b = t_run;
-            uindex_t t_index_b = t_index;
-            bool t_valid;
-            do
-            {
-                t_valid = bidiDecrementISRIndex(classes, t_run_b, t_index_b);
-                if (t_valid)
-                    t_strong = classes[t_index_b];
-            }
-            while (t_valid
-                   && t_strong != kOXTUnicodeDirectionRightToLeft
-                   && t_strong != kOXTUnicodeDirectionLeftToRight
-                   && t_strong != kOXTUnicodeDirectionRightToLeftArabic);
-            
-            if (!t_valid)
-                t_strong = irs.sos;
-            
-            if (t_strong == kOXTUnicodeDirectionRightToLeftArabic)
-                classes[t_index] = kOXTUnicodeDirectionArabicNumber;
+            case kOXTUnicodeDirectionRightToLeft:
+            case kOXTUnicodeDirectionLeftToRight:
+            case kOXTUnicodeDirectionRightToLeftArabic:
+                t_strong = t_class;
+                break;
+            case kOXTUnicodeDirectionEuropeanNumber:
+                if (t_strong == kOXTUnicodeDirectionRightToLeftArabic)
+                    classes[t_index] = kOXTUnicodeDirectionArabicNumber;
+                break;
         }
     }
     while (bidiIncrementISRIndex(classes, t_run, t_index));
@@ -331,35 +324,24 @@ static void bidiApplyRuleW6(isolating_run_sequence& irs, uint8_t *classes)
 static void bidiApplyRuleW7(isolating_run_sequence& irs, uint8_t *classes)
 {
     // ----- RULE W7 -----
-    // Search backwards from EN for first strong type and make them L if L found
+    // European numbers whose last strong type before them is L are L
     level_run *t_run = irs.first_run;
     uindex_t t_index = t_run->start;
     uint8_t t_class;
+    uint8_t t_strong = irs.sos;
     do
     {
         t_class = classes[t_index];
-        if (t_class == kOXTUnicodeDirectionEuropeanNumber)
+        switch (t_class)
         {
-            // Search backwards for the first strong type
-            uint8_t t_strong;
-            level_run *t_run_b = t_run;
-            uindex_t t_index_b = t_index;
-            bool t_valid;
-            do
-            {
-                t_valid = bidiDecrementISRIndex(classes, t_run_b, t_index_b);
-                if (t_valid)
-                    t_strong = classes[t_index_b];
-            }
-            while (t_valid
-                   && t_strong != kOXTUnicodeDirectionRightToLeft
-                   && t_strong != kOXTUnicodeDirectionLeftToRight);
-            
-            if (!t_valid)
-                t_strong = irs.sos;
-            
-            if (t_strong == kOXTUnicodeDirectionLeftToRight)
-                classes[t_index] = kOXTUnicodeDirectionLeftToRight;
+            case kOXTUnicodeDirectionRightToLeft:
+            case kOXTUnicodeDirectionLeftToRight:
+                t_strong = t_class;
+                break;
+            case kOXTUnicodeDirectionEuropeanNumber:
+                if (t_strong == kOXTUnicodeDirectionLeftToRight)
+                    classes[t_index] = kOXTUnicodeDirectionLeftToRight;
+                break;
         }
     }
     while (bidiIncrementISRIndex(classes, t_run, t_index));
@@ -545,6 +527,64 @@ static void bidiApplyRuleI2(isolating_run_sequence& irs, uint8_t *classes, uint8
         }
     }
     while (bidiIncrementISRIndex(classes, t_run, t_index));
+}
+
+static inline bool bidi_is_isolate_initiator(uint8_t p_class)
+{
+    return p_class == kOXTUnicodeDirectionLeftToRightIsolate
+        || p_class == kOXTUnicodeDirectionRightToLeftIsolate
+        || p_class == kOXTUnicodeDirectionFirstStrongIsolate;
+}
+
+// OXT-Beyond: a level run that ends with an isolate initiator goes on
+// with the level run its matching PDI starts (BD13), so that the rules
+// see the text either side of an isolate as one sequence, as they would
+// the same text without the isolate. Each level run was a sequence of
+// its own. (Only a text with isolates comes here: what this needs is
+// four times the size of everything else.)
+static bool bidi_link_runs_around_isolates(const uint8_t *p_classes, const uint8_t *p_levels, uindex_t p_length, level_run *x_runs, uindex_t p_run_count)
+{
+    // First the matching PDI of each initiator (BD9):
+    OXTAutoArray<uindex_t> t_matching_pdi;
+    OXTAutoArray<uindex_t> t_open_isolates;
+    if (!t_matching_pdi.New(p_length) || !t_open_isolates.New(p_length))
+        return false;
+    uindex_t t_open_count = 0;
+    for (uindex_t i = 0; i < p_length; i++)
+    {
+        t_matching_pdi[i] = UINDEX_MAX;
+        if (bidi_is_isolate_initiator(p_classes[i]))
+            t_open_isolates[t_open_count++] = i;
+        else if (p_classes[i] == kOXTUnicodeDirectionPopDirectionalIsolate && t_open_count > 0)
+            t_matching_pdi[t_open_isolates[--t_open_count]] = i;
+    }
+
+    // ... then the level run that starts at each character that starts one
+    // ...
+    OXTAutoArray<uindex_t> t_run_starting_at;
+    if (!t_run_starting_at.New(p_length))
+        return false;
+    for (uindex_t i = 0; i < p_length; i++)
+        t_run_starting_at[i] = UINDEX_MAX;
+    for (uindex_t i = 0; i < p_run_count; i++)
+        t_run_starting_at[x_runs[i].start] = i;
+
+    // ... then the links, from the level run that ends with an initiator to
+    // the one its matching PDI starts (an isolate the stack had no room
+    // for has its PDI in the same run, at the same level)
+    for (uindex_t i = 0; i < p_run_count; i++)
+    {
+        uindex_t t_pdi = t_matching_pdi[x_runs[i].start + x_runs[i].length - 1];
+        if (t_pdi == UINDEX_MAX)
+            continue;
+        uindex_t t_next = t_run_starting_at[t_pdi];
+        if (t_next != UINDEX_MAX && p_levels[t_pdi] == p_levels[x_runs[i].start])
+        {
+            x_runs[i].next_run = &x_runs[t_next];
+            x_runs[t_next].prev_run = &x_runs[i];
+        }
+    }
+    return true;
 }
 
 // Whether nothing in a text goes from right to left, and nothing in it begins or ends a part with
@@ -870,8 +910,12 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     OXTAutoArray<bool> t_removed;
     if (!t_removed.New(t_length))
         return false;
+    bool t_has_isolates = false;
     for (uindex_t i = 0; i < t_length; i++)
+    {
         t_removed[i] = t_classes[i] == kOXTUnicodeDirectionBoundaryNeutral;
+        t_has_isolates |= bidi_is_isolate_initiator(t_classes[i]);
+    }
 
     // OXT-Beyond: removed characters between two characters of the same
     // level take that level, so that the level runs are those of the text
@@ -915,59 +959,17 @@ bool OXTBidiResolveTextDirection(OXTStringRef p_string, intenum_t p_base_level, 
     }
     
     // X10: compute the set of isolating run sequences
-    // OXT-Beyond: a level run that ends with an isolate initiator goes on
-    // with the level run its matching PDI starts (BD13), so that the rules
-    // see the text either side of an isolate as one sequence, as they would
-    // the same text without the isolate. Each level run was a sequence of
-    // its own. First the matching PDI of each initiator (BD9):
-    OXTAutoArray<uindex_t> t_matching_pdi;
-    OXTAutoArray<uindex_t> t_open_isolates;
-    if (!t_matching_pdi.New(t_length) || !t_open_isolates.New(t_length))
-        return false;
-    uindex_t t_open_count = 0;
-    for (uindex_t i = 0; i < t_length; i++)
-    {
-        t_matching_pdi[i] = UINDEX_MAX;
-        if (t_classes[i] == kOXTUnicodeDirectionLeftToRightIsolate
-            || t_classes[i] == kOXTUnicodeDirectionRightToLeftIsolate
-            || t_classes[i] == kOXTUnicodeDirectionFirstStrongIsolate)
-            t_open_isolates[t_open_count++] = i;
-        else if (t_classes[i] == kOXTUnicodeDirectionPopDirectionalIsolate && t_open_count > 0)
-            t_matching_pdi[t_open_isolates[--t_open_count]] = i;
-    }
-
-    // ... then the level run that starts at each character that starts one
-    // ...
-    OXTAutoArray<uindex_t> t_run_starting_at;
-    if (!t_run_starting_at.New(t_length))
-        return false;
-    for (uindex_t i = 0; i < t_length; i++)
-        t_run_starting_at[i] = UINDEX_MAX;
     for (uindex_t i = 0; i < t_runs.Size(); i++)
     {
         t_runs[i].irs = i;
         t_runs[i].next_run = nil;
         t_runs[i].prev_run = nil;
-        t_run_starting_at[t_runs[i].start] = i;
     }
+    if (t_has_isolates &&
+        !bidi_link_runs_around_isolates(t_classes.Ptr(), t_levels, t_length, t_runs.Ptr(), t_runs.Size()))
+        return false;
 
-    // ... then the links, from the level run that ends with an initiator to
-    // the one its matching PDI starts (an isolate the stack had no room
-    // for has its PDI in the same run, at the same level) ...
-    for (uindex_t i = 0; i < t_runs.Size(); i++)
-    {
-        uindex_t t_pdi = t_matching_pdi[t_runs[i].start + t_runs[i].length - 1];
-        if (t_pdi == UINDEX_MAX)
-            continue;
-        uindex_t t_next = t_run_starting_at[t_pdi];
-        if (t_next != UINDEX_MAX && t_levels[t_pdi] == t_levels[t_runs[i].start])
-        {
-            t_runs[i].next_run = &t_runs[t_next];
-            t_runs[t_next].prev_run = &t_runs[i];
-        }
-    }
-
-    // ... and a sequence from each level run that no other goes on to
+    // A sequence starts with each level run that no other goes on to
     for (uindex_t i = 0; i < t_runs.Size(); i++)
     {
         if (t_runs[i].prev_run != nil)

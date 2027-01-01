@@ -60,7 +60,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 
 #include "oxtssl.h"
-#if defined(OXTSSL) && (defined(TARGET_PLATFORM_MACOS_X) || defined(_WIN32))
+#ifdef OXTSSL
 #include "systemcertificates.h"
 #endif
 
@@ -532,10 +532,13 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 // both at once OpenSSL does not have them, and the name is that of no cipher.)
 static const EVP_CIPHER *cipher_without_digest(const EVP_CIPHER *p_cipher)
 {
-	static const struct
+	static struct
 	{
 		const char *both;
 		const char *cipher;
+		// What OpenSSL has for "both". It is the same each time, and is looked up once:
+		// to look for five names took as long as to encrypt a line of text.
+		const EVP_CIPHER *found = NULL;
 	}
 	s_ciphers[] =
 	{
@@ -546,8 +549,16 @@ static const EVP_CIPHER *cipher_without_digest(const EVP_CIPHER *p_cipher)
 		{ "rc4-hmac-md5", "rc4" },
 	};
 
+	static bool s_looked_up = false;
+	if (!s_looked_up)
+	{
+		for (auto& t_cipher : s_ciphers)
+			t_cipher.found = EVP_get_cipherbyname(t_cipher.both);
+		s_looked_up = true;
+	}
+
 	for (const auto& t_cipher : s_ciphers)
-		if (p_cipher == EVP_get_cipherbyname(t_cipher.both))
+		if (p_cipher == t_cipher.found)
 			return EVP_get_cipherbyname(t_cipher.cipher);
 
 	return p_cipher;
@@ -844,7 +855,7 @@ void shutdown()
 // IM-2014-07-28: [[ Bug 12822 ]] Common certificate loading code refactored from opensslsocket.cpp
 
 #ifdef OXTSSL
-bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, OXTStringRef p_folder);
+bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, OXTStringRef p_folder, uindex_t *r_count = nullptr);
 bool load_ssl_ctx_certs_from_file(SSL_CTX *p_ssl_ctx, const char *p_path);
 bool ssl_set_default_certificates(SSL_CTX *p_ssl_ctx);
 #endif
@@ -907,6 +918,8 @@ struct cert_folder_load_context_t
 {
 	OXTStringRef folder;
 	SSL_CTX *ssl_context;
+	// How many files had certificates
+	uindex_t count;
 };
 
 static bool cert_dir_list_callback(void *context, const OXTSystemFolderEntry *p_entry)
@@ -924,8 +937,8 @@ static bool cert_dir_list_callback(void *context, const OXTSystemFolderEntry *p_
             t_success = t_certpath_utf8.Lock(*t_file_path);
         
 		// One that holds no certificate (a key has such a name too) is passed over
-		if (t_success)
-			load_ssl_ctx_certs_from_file(t_context->ssl_context, *t_certpath_utf8);
+		if (t_success && load_ssl_ctx_certs_from_file(t_context->ssl_context, *t_certpath_utf8))
+			t_context->count++;
 	}
 	return t_success;
 }
@@ -935,23 +948,80 @@ static bool cert_dir_list_callback(void *context, const OXTSystemFolderEntry *p_
 // OXT-Beyond: in LiveCode this went through the files of the current folder, and
 // looked for them in p_folder, so a folder in the sslCertificates gave nothing.
 // That was no error, so one that cannot be read is none now. Want of memory is one.
-bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, OXTStringRef p_folder)
+bool load_ssl_ctx_certs_from_folder(SSL_CTX *p_ssl_ctx, OXTStringRef p_folder, uindex_t *r_count)
 {
 	cert_folder_load_context_t t_context;
 	t_context.folder = p_folder;
 	t_context.ssl_context = p_ssl_ctx;
+	t_context.count = 0;
 
 	OXTAutoStringRef t_native_folder;
 	if (!OXTS_pathtonative(p_folder, &t_native_folder))
 		return false;
 
-	return OXTsystem -> ListFolderEntries(*t_native_folder, cert_dir_list_callback, &t_context) ||
-		!OXTNoMemoryIsWhy();
+	if (!OXTsystem -> ListFolderEntries(*t_native_folder, cert_dir_list_callback, &t_context) &&
+		OXTNoMemoryIsWhy())
+		return false;
+	if (r_count != nullptr)
+		*r_count = t_context.count;
+	return true;
 }
 
 bool load_ssl_ctx_certs_from_file(SSL_CTX *p_ssl_ctx, const char *p_path)
 {
 	return SSL_CTX_load_verify_locations(p_ssl_ctx, p_path, NULL) != 0;
+}
+
+// Whether OpenSSL could not read what it was given because there was no memory. Its errors
+// since ERR_clear_error say so, and are gone after this.
+static bool ssl_no_memory_is_why()
+{
+	bool t_is_why;
+	t_is_why = false;
+
+	unsigned long t_error;
+	while ((t_error = ERR_get_error()) != 0)
+		if (ERR_GET_REASON(t_error) == ERR_R_MALLOC_FAILURE)
+			t_is_why = true;
+	return t_is_why;
+}
+
+bool add_system_certificate(STACK_OF(X509) *p_stack, const void *p_data, size_t p_length)
+{
+	ERR_clear_error();
+
+	const unsigned char *t_data;
+	t_data = (const unsigned char *)p_data;
+	X509 *t_x509;
+	t_x509 = d2i_X509(NULL, &t_data, (long)p_length);
+	if (t_x509 == NULL)
+		return !ssl_no_memory_is_why();
+
+	if (sk_X509_push(p_stack, t_x509) == 0)
+	{
+		X509_free(t_x509);
+		return false;
+	}
+	return true;
+}
+
+bool add_system_crl(STACK_OF(X509_CRL) *p_stack, const void *p_data, size_t p_length)
+{
+	ERR_clear_error();
+
+	const unsigned char *t_data;
+	t_data = (const unsigned char *)p_data;
+	X509_CRL *t_crl;
+	t_crl = d2i_X509_CRL(NULL, &t_data, (long)p_length);
+	if (t_crl == NULL)
+		return !ssl_no_memory_is_why();
+
+	if (sk_X509_CRL_push(p_stack, t_crl) == 0)
+	{
+		X509_CRL_free(t_crl);
+		return false;
+	}
+	return true;
 }
 
 #if defined(TARGET_PLATFORM_MACOS_X) || defined(_WIN32)
@@ -1036,47 +1106,90 @@ bool ssl_set_default_certificates(SSL_CTX *p_ssl_ctx)
 
 #else
 
-static const char *s_ssl_bundle_paths[] = {
+bool load_first_system_certificates(SSL_CTX *p_ssl_ctx, const char *const *p_files, uindex_t p_file_count,
+									const char *const *p_folders, uindex_t p_folder_count)
+{
+	bool t_success = true;
+	for (uindex_t i = 0; i < p_file_count; i++)
+	{
+		if (!OXTS_exists(OXTSTR(p_files[i]), true))
+			continue;
+		if (load_ssl_ctx_certs_from_file(p_ssl_ctx, p_files[i]))
+			return true;
+		// (In LiveCode such a one was the end of every secure connection, whatever the others
+		// had, and also of one without verification.)
+		t_success = false;
+	}
+
+	for (uindex_t i = 0; i < p_folder_count; i++)
+	{
+		if (!OXTS_exists(OXTSTR(p_folders[i]), false))
+			continue;
+		uindex_t t_count;
+		if (!load_ssl_ctx_certs_from_folder(p_ssl_ctx, OXTSTR(p_folders[i]), &t_count))
+			return false;
+		if (t_count > 0)
+			return true;
+	}
+
+	return t_success;
+}
+
+// Where the systems keep them. Fedora names the last of the files for programs: since its
+// version 44 the others can be gone there.
+static const char *const s_system_certificate_files[] = {
 	"/etc/ssl/certs/ca-bundle.crt",
 	"/etc/ssl/certs/ca-certificates.crt",
 	"/etc/pki/tls/certs/ca-bundle.crt",
+	"/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
 };
 
-static const char *s_ssl_hash_dir_paths[] = {
+static const char *const s_system_certificate_folders[] = {
 	"/etc/ssl/certs",
 	"/etc/pki/tls/certs",
 };
 
 bool ssl_set_default_certificates(SSL_CTX *p_ssl_ctx)
 {
-	bool t_success = true;
-	bool t_found = false;
-	uint32_t t_path_count = 0;
-	
-	t_path_count = sizeof(s_ssl_bundle_paths) / sizeof(const char*);
-	for (uint32_t i = 0; t_success && !t_found && i < t_path_count; i++)
-	{
-		if (OXTS_exists(OXTSTR(s_ssl_bundle_paths[i]), true))
-		{
-			t_success = load_ssl_ctx_certs_from_file(p_ssl_ctx, s_ssl_bundle_paths[i]);
-			if (t_success)
-				t_found = true;
-		}
-	}
-	
-	t_path_count = sizeof(s_ssl_hash_dir_paths) / sizeof(const char*);
-	for (uint32_t i = 0; t_success && !t_found && i < t_path_count; i++)
-	{
-		if (OXTS_exists(OXTSTR(s_ssl_hash_dir_paths[i]), false))
-		{
-			t_success = load_ssl_ctx_certs_from_folder(p_ssl_ctx, OXTSTR(s_ssl_hash_dir_paths[i]));
-			if (t_success)
-				t_found = true;
-		}
-	}
-	
-	return t_success;
+	return load_first_system_certificates(p_ssl_ctx,
+										  s_system_certificate_files, sizeof(s_system_certificate_files) / sizeof(s_system_certificate_files[0]),
+										  s_system_certificate_folders, sizeof(s_system_certificate_folders) / sizeof(s_system_certificate_folders[0]));
 }
+
+#if defined(_LINUX_SERVER)
+
+const char *first_certificate_file(const char *const *p_files, uindex_t p_count)
+{
+	for (uindex_t i = 0; i < p_count; i++)
+	{
+		BIO *t_file = BIO_new_file(p_files[i], "r");
+		if (t_file == NULL)
+			continue;
+		X509 *t_first = PEM_read_bio_X509_AUX(t_file, NULL, NULL, NULL);
+		BIO_free(t_file);
+		if (t_first != NULL)
+		{
+			X509_free(t_first);
+			ERR_clear_error();
+			return p_files[i];
+		}
+	}
+	ERR_clear_error();
+	return NULL;
+}
+
+const char *OXTSSLGetSystemCertificateFile(void)
+{
+	const char *t_file = first_certificate_file(s_system_certificate_files, sizeof(s_system_certificate_files) / sizeof(s_system_certificate_files[0]));
+	if (t_file != NULL)
+		return t_file;
+
+	// openSUSE has its folder's certificates in one file as well
+	static const char *const s_more_files[] = {"/etc/ssl/ca-bundle.pem"};
+	return first_certificate_file(s_more_files, sizeof(s_more_files) / sizeof(s_more_files[0]));
+}
+
+#endif
 
 #endif
 

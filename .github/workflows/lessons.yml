@@ -101,6 +101,7 @@ jobs:
           REPO: SethMorrowSoftware/beyond-experimental
           TAG: ${{ inputs.tag }}
         run: |
+          . tools/ci/gh-tries.sh
           if [ -z "$TAG" ]; then
             TAG=$(gh release list --repo "$REPO" --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -n 1)
           fi

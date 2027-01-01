@@ -169,7 +169,7 @@ Boolean wsainit()
 			// "open socket" to a host that no server knows said nothing.)
 			OXTScriptResultClear();
 #ifdef _WINDOWS_DESKTOP
-			if (OXTStartupHasUI())
+			if (OXTWindowsSocketsHaveWindow())
 				s_socket_window = CreateWindowA(OXT_WIN_CLASS_NAME, "MCsocket", WS_POPUP, 0, 0,
 										   8, 8, NULL, NULL, OXThInst, NULL);
 #endif
@@ -182,7 +182,7 @@ Boolean wsainit()
 	// w32spec.cpp was removed in 2016: since then WSAEventSelect failed
 	// on its NULL handle, so accept connections never listened.
 	// (Not only the first time: the C++ tests run both kinds one after the other.)
-	if (wsainited && !OXTStartupHasUI() && s_socket_event == NULL)
+	if (wsainited && !OXTWindowsSocketsHaveWindow() && s_socket_event == NULL)
 		s_socket_event = CreateEvent(NULL, FALSE, FALSE, NULL);
 
 	OXTS_seterrno(0);
@@ -410,6 +410,12 @@ struct OXTWindowsDesktop: public OXTWindowsProcesses, public OXTWindowsSystemSer
 
 		setlocale(LC_CTYPE, OXTnullstring);
 		setlocale(LC_COLLATE, OXTnullstring);
+
+		// The tempName is in the folder that %TMP% names as the engine starts,
+		// also when a script puts another into $TMP for the programs that it
+		// starts. _wtempnam reads the C library's own copy of the variables,
+		// which is made when one of them is first asked for.
+		(void)_wgetenv(L"TMP");
 
 #ifdef _WINDOWS_SERVER
 		WORD request = MAKEWORD(1, 1);

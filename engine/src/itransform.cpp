@@ -28,6 +28,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uidc.h"
 
 #include "image.h"
+#include "nomemory.h"
 #include "imagebitmap.h"
 #include "packed.h"
 
@@ -948,6 +949,8 @@ bool OXTImageBitmapCreateWithTransformedOXTGImage(OXTGImageRef p_src, OXTGAffine
 		OXTGContextConcatCTM(t_context, p_transform);
 		OXTGContextDrawImage(t_context, p_src, t_image_rect, p_quality);
 		
+		// (Without memory for it there is nothing in the bitmap)
+		t_success = OXTGContextIsValid(t_context) || !OXTNoMemoryIsWhy();
 		OXTImageBitmapCheckTransparency(t_bitmap);
 	}
 	

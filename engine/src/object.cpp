@@ -283,6 +283,13 @@ OXTObject::OXTObject(const OXTObject &oref)
     OXTDeletedObjectsOnObjectCreated(this);
 }
 
+bool OXTObject::hasroomforcopy(void)
+{
+	size_t t_largest = 0;
+	size_t t_size = getsizeofcopy(t_largest);
+	return OXTMemoryHasRoomFor(t_size, t_largest);
+}
+
 OXTObject::~OXTObject()
 {
     OXTAssert(!m_in_id_cache);
@@ -312,7 +319,7 @@ OXTObject::~OXTObject()
 	}
 
 	OXTMemoryDeleteArray(patterns);
-	deletepropsets();
+	deletepropsets(props);
 	OXTValueRelease(tooltip);
     
     // If this object is a parent-script make sure we flush it from the table.
@@ -3005,6 +3012,9 @@ OXTImageBitmap *OXTObject::snapshot(const OXTRectangle *p_clip, const OXTPoint *
 	// MW-2013-03-25: [[ Bug ]] Make sure use appropriate methods to open/close the objects.
 	if (t_opened_control != nil)
 	{
+        // (the owners opened above are closed below, a template's card among them)
+		OXTObject *t_owner;
+		t_owner = getparent();
         // SN-2014-01-30: [[ Bug 11721 ]] Remove the temporary added parent for the parentless object (template)
         if (t_parent_added)
             setparent(nil);
@@ -3013,7 +3023,8 @@ OXTImageBitmap *OXTObject::snapshot(const OXTRectangle *p_clip, const OXTPoint *
 		t_closing_control -> close();
 		while(t_closing_control != t_opened_control)
 		{
-			t_closing_control = t_closing_control -> getparent();
+			t_closing_control = t_owner;
+			t_owner = t_closing_control -> getparent();
 			t_closing_control -> OXTObject::close();
 		}
 	}
@@ -3291,6 +3302,9 @@ static bool compute_objectshape_mask(OXTObject *p_object, const OXTObjectShape& 
 
 	delete t_gfxcontext;
 	OXTGContextRelease(t_context);
+
+	// (Without all of what there is to see, this can be wrong about what touches what)
+	OXTOrTellIfNoMemory(false);
 
 	// IM-2013-08-15: [[ ResIndependence ]] Use bitmap as soft mask instead of extracting sharp mask
 	r_mask . temp_bitmap = t_snapshot;
@@ -3594,6 +3608,10 @@ void OXTObject::takecontrol(OXTControl *p_control)
 bool OXTObject::dropcontrol(OXTControl *p_control)
 {
 	OXTUnreachableReturn(false);
+}
+
+void OXTObject::idchanges(uint4 p_new_id)
+{
 }
 
 void OXTObject::drawsnapshot(OXTDC *dc, const OXTRectangle& p_rect)

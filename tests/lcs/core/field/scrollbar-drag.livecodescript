@@ -476,3 +476,161 @@ on TestScrollbarDragOfUndoDeletesTheField
       _Remove
    end repeat
 end TestScrollbarDragOfUndoDeletesTheField
+
+-- The text of the field shows an image, so it scrolls when that gets smaller. The handler
+-- deletes the image, and what had changed it went on with it, when its memory had been given
+-- back
+
+local sImage
+
+constant kImageWays = "height,rect,properties,angle,crop,image data,hidden,in a group,on another card,frames,cloned"
+
+-- (Two frames of eight pixels by eight)
+constant kFrames = "R0lGODlhCAAIAIAAAAAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAACAAIAAACB4SPqcvtXQAAIfkEAAoAAAAsAAAAAAgACAAAAgeEj6nL7V0AADs="
+
+private command _ChangeImage pWay
+   local tProps
+   switch pWay
+      case "height"
+         set the height of image "Picture" to 20
+         break
+      case "rect"
+         set the rect of image "Picture" to 250,10,280,30
+         break
+      case "properties"
+         put the properties of image "Picture" into tProps
+         put "250,10,280,30" into tProps["rect"]
+         set the properties of image "Picture" to tProps
+         break
+      case "angle"
+         set the lockLoc of image "Picture" to false
+         set the angle of image "Picture" to 90
+         break
+      case "crop"
+         crop image "Picture" to 260,20,290,40
+         break
+      case "image data"
+         set the height of image "Picture" to 20
+         set the imageData of image "Picture" to numToByte(100)
+         break
+      case "hidden"
+         hide image "Picture"
+         set the height of image "Picture" to 20
+         break
+      case "in a group"
+         group image "Picture" and button "Other"
+         set the height of image "Picture" to 20
+         break
+      case "on another card"
+         set the height of image "Picture" of card 2 to 20
+         break
+      case "frames"
+         set the text of image "Picture" to base64Decode(kFrames)
+         set the repeatCount of image "Picture" to 1
+         break
+      case "cloned"
+         clone image "Picture"
+         set the height of image "Picture" to 20
+         break
+   end switch
+end _ChangeImage
+
+private command _MakeWithImage pWay, pHandler
+   create stack "Scrolled"
+   set the defaultStack to "Scrolled"
+   go stack "Scrolled"
+   create button "Other"
+   create card
+   if pWay is not "on another card" then
+      go card 1
+   end if
+   create image "Picture"
+   if pWay is not "frames" then
+      set the lockLoc of image "Picture" to true
+   end if
+   set the rect of image "Picture" to 250,10,350,210
+   set the imageData of image "Picture" to numToByte(200)
+   put the id of image "Picture" into sImage
+   go card 1
+   create field "Text"
+   set the rect of field "Text" to 10,10,210,110
+   set the vScrollbar of field "Text" to true
+   set the fixedLineHeight of field "Text" to false
+   set the text of field "Text" to "one" & return & "a picture" & return & "two"
+   set the imageSource of char 2 of line 2 of field "Text" to sImage
+   set the vScroll of field "Text" to 120
+   TestAssertIs "the image is high enough for the field to scroll by:", the vScroll of field "Text", 120
+   put pHandler into sHandler
+   put empty into sScrolled
+   set the script of stack "Scrolled" to \
+         "on scrollbarDrag pWhere" & return & \
+         "   dispatch" && quote & "FieldScrolled" & quote && "to stack" && quote & the short name of me & quote && "with pWhere" & return & \
+         "end scrollbarDrag"
+end _MakeWithImage
+
+private function _CardOfImage pWay
+   if pWay is "on another card" then
+      return 2
+   end if
+   return 1
+end _CardOfImage
+
+-- (What a change does after its first statement may not find the image any more)
+private command _ScrollByImage pWay, pHandler
+   local tError
+   replace "'" with quote in pHandler
+   _MakeWithImage pWay, pHandler
+   try
+      _ChangeImage pWay
+   catch tError
+   end try
+   TestAssert "   and does so because of its" && pWay, sScrolled is not empty
+   if there is a stack "Scrolled" then
+      set the defaultStack to "Scrolled"
+   end if
+end _ScrollByImage
+
+on TestScrollbarDragDeletesAnImageOfTheText
+   TestSkipIfNot "wait"
+   local tWay
+   repeat for each item tWay in kImageWays
+      _ScrollByImage tWay, "delete image 'Picture' of card" && _CardOfImage(tWay)
+      TestAssert "   and the image can be deleted then", there is no image id sImage of card _CardOfImage(tWay)
+      TestAssertIs "   and the text is there", the text of line 1 of field "Text", "one"
+      _Remove
+   end repeat
+end TestScrollbarDragDeletesAnImageOfTheText
+
+on TestScrollbarDragDeletesTheCardOfAnImageOfTheText
+   TestSkipIfNot "wait"
+   local tWay
+   repeat for each item tWay in kImageWays
+      _ScrollByImage tWay, "delete card" && _CardOfImage(tWay)
+      TestAssertIs "   and its card can be deleted then", the number of cards, 1
+      _Remove
+   end repeat
+end TestScrollbarDragDeletesTheCardOfAnImageOfTheText
+
+-- The image has what the handler gives it, as that comes when the change is done
+on TestScrollbarDragChangesAnImageOfTheText
+   TestSkipIfNot "wait"
+   local tWay, tPicture
+   repeat for each item tWay in kImageWays
+      if tWay is among the items of "on another card,cloned" then
+         next repeat
+      end if
+      _ScrollByImage tWay, "set the lockLoc of image 'Picture' to true" & return & \
+            "set the rect of image 'Picture' to 250,10,254,12" & return & \
+            "set the imageData of image 'Picture' to numToByte(0) & 'abc' & numToByte(0) & 'def'"
+      put the imageData of image "Picture" into tPicture
+      if tWay is "image data" then
+         -- (which the script changes again afterwards)
+         TestAssertIs "   and the image can be changed then", the number of bytes of tPicture, 32
+      else
+         TestAssertIs "   and the image can be changed then", byte 2 to 4 of tPicture, "abc"
+      end if
+      set the height of image "Picture" to 3
+      TestAssertIs "   and goes on to be one", the number of bytes of the imageData of image "Picture", 48
+      _Remove
+   end repeat
+end TestScrollbarDragChangesAnImageOfTheText

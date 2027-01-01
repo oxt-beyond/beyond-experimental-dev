@@ -374,7 +374,7 @@ bool X_init(const X_init_options& p_options)
 bool X_main_loop_iteration()
 {
     void *t_bottom;
-    OXTCallStackBegin(&t_bottom);
+    OXTCallStackBeginAgain(&t_bottom);
 
 	////
 

@@ -29,6 +29,10 @@ by node in a page of plain objects, as test_ipad_full_screen.py runs it:
   the mouse is: a browser need not send mouseenter again, and the engine
   dropped the first click.
 
+And what came up when windows were opened, closed and pressed at random: a
+window that has just closed does not take the keyboard, and a stack that is
+gone is told nothing about it.
+
 The tour (web-ide-tour.livecodescript's answer-mouse and page-keys steps)
 checks the same in Chromium and Firefox.
 
@@ -53,15 +57,16 @@ def read(*parts):
         return f.read()
 
 
-# The engine's event library in a page of plain objects. ccall records
-# what the engine is told; the stack of every canvas is 7, and no stack
-# is a menu or under a modal dialog.
+# The engine's event library in a page of plain objects, with two windows
+# (canvas and other). ccall records what the engine is told; their stacks
+# are 7 and 8, and no stack is a menu or under a modal dialog.
 HARNESS = r'''
 var fs = require('fs');
 var source = fs.readFileSync(process.argv[process.argv.length - 1], 'utf8');
 
 function page(withMeta) {
   var told = [], windowListeners = {}, active = null, backdrop = null;
+  var focus = [], keys = [], closed = {}, gone = {};
   function element(tag) {
     var e = {tagName: tag, style: {setProperty: function() {}}, setAttribute: function() {},
              addEventListener: function() {}, removeEventListener: function() {},
@@ -73,14 +78,14 @@ function page(withMeta) {
   }
   var body = element('BODY');
   active = body;
-  var canvas = element('CANVAS');
+  var canvas = element('CANVAS'), other = element('CANVAS');
   var meta = {getAttribute: function() { return 'stacks'; }};
   var document = {
     body: body, documentElement: element('HTML'),
     get activeElement() { return active; },
     createElement: function(tag) { return element(tag.toUpperCase()); },
     addEventListener: function() {},
-    contains: function(e) { return e === canvas || e === body; },
+    contains: function(e) { return e === canvas || e === body || e === other && !gone[2]; },
     querySelector: function(q) {
       if (q.indexOf('oxt-keyboard') >= 0) return withMeta ? meta : null;
       if (q.indexOf('oxt-dialog-backdrop') >= 0) return backdrop;
@@ -96,12 +101,16 @@ function page(withMeta) {
   var performance = {now: function() { return 1; }};
   var Module = {ccall: function(name, ret, types, args) {
     told.push(name);
+    if (name == 'OXTEventQueuePostKeyFocus') focus.push(args);
+    if (name == 'OXTEventQueuePostKeyPress') keys.push(args[0]);
     if (name == 'OXTEmscriptenStackIsMenu') return 0;
-    if (name == 'OXTEmscriptenGetStackForWindow') return 7;
+    if (name == 'OXTEmscriptenGetStackForWindow') return gone[args[0]] ? 0 : args[0] == 2 ? 8 : 7;
     return 1;
   }};
-  var LiveCodeDC = {getWindowIDForCanvas: function(c) { return c === canvas ? 1 : 0; },
-                    setActiveWindow: function() {}, getWindowCanvas: function() { return canvas; },
+  var LiveCodeDC = {getWindowIDForCanvas: function(c) { return c === canvas ? 1 : c === other ? 2 : 0; },
+                    setActiveWindow: function() {},
+                    getWindowCanvas: function(id) { return id == 2 ? other : canvas; },
+                    getWindowVisible: function(id) { return !closed[id] && !gone[id]; },
                     raiseWindow: function() {}};
   var LiveCodeAsync = {delay: function(f) { f(); }, resume: function() {}};
   var LiveCodeClipboard = {beginKey: function() {}};
@@ -133,7 +142,14 @@ function page(withMeta) {
     LiveCodeEvents._handleMouseEvent(e);
   }
   return {
-    events: LiveCodeEvents, input: input, canvas: canvas, body: body,
+    events: LiveCodeEvents, input: input, canvas: canvas, other: other, body: body,
+    close: function(id) { closed[id] = true; }, remove: function(id) { gone[id] = true; },
+    keyboard: function() {
+      var c = LiveCodeEvents._inputtarget;
+      return c === null ? 'none' : c === canvas ? 'canvas' : c === other ? 'other' : 'something else';
+    },
+    focusTold: function() { var f = focus; focus = []; return f; },
+    keysOf: function() { var k = keys; keys = []; return k; },
     who: function() { return active === input ? 'input' : active.tagName; },
     key: key, mouse: mouse,
     dialog: function(open) { backdrop = open ? {} : null; },
@@ -199,6 +215,44 @@ out.pointerBack = posted(m.told());
 m.events.givePointerBack();
 out.pointerBackAgain = posted(m.told());
 
+// A press comes to the window that it has just closed
+var c = page(false);
+c.events._setInputFocus(c.canvas);
+c.focusTold();
+c.close(2);
+c.events._setInputFocus(c.other);
+out.closedTakesNone = [c.keyboard(), c.focusTold(), c.who()];
+c.events._setInputFocus(null);
+c.focusTold();
+c.events._setInputFocus(c.other);
+out.closedTakesNoneOfThePages = [c.keyboard(), c.focusTold()];
+
+// The stack with the keyboard is gone when another one takes it
+var g = page(false);
+g.events._setInputFocus(g.other);
+g.remove(2);
+g.focusTold();
+g.events._setInputFocus(g.canvas);
+out.goneIsToldNothing = [g.keyboard(), g.focusTold()];
+
+// The web IDE's page: the window that had the keyboard last closes while
+// the page has it. The next key goes to the window after it
+function keyAfter(close) {
+  var l = page(true);
+  l.events._setInputFocus(l.canvas);
+  l.events._setInputFocus(l.other);
+  l.events._setInputFocus(null);
+  l.input.blur();
+  close(l);
+  l.keysOf();
+  l.key(l.body, 's', true);
+  return [l.keyboard(), l.keysOf()];
+}
+out.keyToTheLast = keyAfter(function() {});
+out.keyToTheNext = keyAfter(function(l) { l.close(2); l.events.passKeyboard(2, 1); });
+out.keyToTheNextOfOneThatIsGone = keyAfter(function(l) { l.events.passKeyboard(2, 1); l.remove(2); });
+out.keyToTheLastWhenAnotherCloses = keyAfter(function(l) { l.close(1); l.events.passKeyboard(1, 2); });
+
 console.log(JSON.stringify(out));
 '''
 
@@ -241,6 +295,20 @@ class KeysAndMouse(unittest.TestCase):
         self.assertEqual(self.out['ideBodySaveFocus'], 'input')
         self.assertTrue(self.out['ideBodyNine'])
         self.assertFalse(self.out['ideBodyW'])
+
+    def test_a_window_that_has_closed_does_not_take_the_keyboard(self):
+        # It stays where it is: with the other window, or with the page
+        self.assertEqual(self.out['closedTakesNone'], ['canvas', [], 'input'])
+        self.assertEqual(self.out['closedTakesNoneOfThePages'], ['none', []])
+
+    def test_a_stack_that_is_gone_is_not_told_that_the_keyboard_leaves_it(self):
+        self.assertEqual(self.out['goneIsToldNothing'], ['canvas', [[7, True]]])
+
+    def test_a_key_goes_to_the_window_after_the_last_one_when_that_has_closed(self):
+        self.assertEqual(self.out['keyToTheLast'], ['other', [8]])
+        self.assertEqual(self.out['keyToTheNext'], ['canvas', [7]])
+        self.assertEqual(self.out['keyToTheNextOfOneThatIsGone'], ['canvas', [7]])
+        self.assertEqual(self.out['keyToTheLastWhenAnotherCloses'], ['other', [8]])
 
     def test_a_dialog_of_the_page_keeps_its_keys(self):
         self.assertEqual(self.out['ideBodyUnderDialog'], [False, 0, 'BODY'])

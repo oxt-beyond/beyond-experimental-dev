@@ -48,8 +48,9 @@ class OXTSocketWatcher
 {
 public:
 	// p_tell is called when something was found, on the watcher's thread. It
-	// sees to it that the main thread calls TakeFound soon.
-	explicit OXTSocketWatcher(void (*p_tell)(void));
+	// sees to it that the main thread calls TakeFound soon. If it cannot, it
+	// gives false, and is called again in a moment.
+	explicit OXTSocketWatcher(bool (*p_tell)(void));
 
 	// What to watch from now on. The thread is started if it does not run; false
 	// when it cannot be.
@@ -72,7 +73,7 @@ private:
 	static void *Run(void *p_watcher);
 	void Run(void);
 
-	void (*m_tell)(void);
+	bool (*m_tell)(void);
 
 	// Only the main thread uses these
 	bool m_running;
