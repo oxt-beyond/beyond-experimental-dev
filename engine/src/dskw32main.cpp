@@ -100,9 +100,8 @@ static void DisplayStartupErrorAndExit(void)
 		if (!OXTStringIsEmpty(*t_reason))
 		{
 			OXTAutoStringRefAsWString t_cap_wstr, t_text_wstr;
-			/* UNCHECKED */ t_cap_wstr.Lock(*mcap);
-			/* UNCHECKED */ t_text_wstr.Lock(*mtext);
-			MessageBoxW(HWND_DESKTOP, *t_text_wstr, *t_cap_wstr, MB_APPLMODAL | MB_OK);
+			if (t_cap_wstr.Lock(*mcap) && t_text_wstr.Lock(*mtext))
+				MessageBoxW(HWND_DESKTOP, *t_text_wstr, *t_cap_wstr, MB_APPLMODAL | MB_OK);
 		}
 	}
 	else if (!t_is_told)
@@ -219,11 +218,15 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	OXThInst = hInstance;
 
 	// Get the command line and convert it into the expected argc/argv form
-	LPWSTR lpWCmdLine = wcsdup(GetCommandLineW());
+	OXTAutoMallocPointer<WCHAR> t_command_line;
+	t_command_line = wcsdup(GetCommandLineW());
+	if (!t_command_line)
+		exit(-1);
+	LPWSTR lpWCmdLine = *t_command_line;
 
     // FG-2014-09-23: [[ Bugfix 12444 ]] Re-arrange command line processing to
     // match behaviour in 6.x and below.
-    WCHAR* wcFileNameBuf = new (nothrow) WCHAR[MAX_PATH+1];
+    WCHAR wcFileNameBuf[MAX_PATH+1];
     DWORD dwFileNameLen = GetModuleFileNameW(NULL, wcFileNameBuf, MAX_PATH+1);
     
 	// Windows uses slashes the opposite way around to the other platforms and requires conversion
@@ -277,25 +280,26 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
     
 	// Convert the WStrings (UTF-16) into StringRefs
     LPWSTR *lpWargv = CommandLineToArgvW(lpWCmdLine, &argc);
-	argv.New(argc);
-    /* UNCHECKED */ OXTStringCreateWithWString(wcFileNameBuf, argv[0]);
+	// (Windows gives a program no more than 32,767 characters of arguments, and as many
+	// for each variable of the environment)
+	OXTMust(lpWargv != NULL && argv.New(argc));
+    OXTMust(OXTStringCreateWithWString(wcFileNameBuf, argv[0]));
 	for (int i = 1; i < argc; i++)
-		/* UNCHECKED */ OXTStringCreateWithWString(lpWargv[i], argv[i]);
+		OXTMust(OXTStringCreateWithWString(lpWargv[i], argv[i]));
 	
 	LocalFree(lpWargv);
-    delete[] wcFileNameBuf;
-    free(lpWCmdLine);
+	t_command_line = nullptr;
 	
 	// Convert the environment strings into StringRefs
-	envp.New(1);
+	OXTMust(envp.New(1));
 	LPWCH lpEnvStrings = GetEnvironmentStringsW();
 	LPCWSTR sptr = lpEnvStrings;
 	size_t t_len;
 	while ((t_len = wcslen(sptr)) > 0)
 	{
 		uindex_t t_index = envc++;
-		/* UNCHECKED */ envp.Extend(envc + 1);
-		/* UNCHECKED */ OXTStringCreateWithWString(sptr, envp[envc - 1]);
+		OXTMust(envp.Extend(envc + 1) &&
+			OXTStringCreateWithWString(sptr, envp[t_index]));
 		sptr += t_len + 1;
 	}
 	

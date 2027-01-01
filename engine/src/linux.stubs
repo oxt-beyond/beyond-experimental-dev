@@ -717,6 +717,7 @@ gobject libgobject-2.0.so.0
 	g_timeout_add: (integer, pointer, pointer) -> (integer)
 
 glib libglib-2.0.so.0 
+	g_error_free: (pointer) -> ()
 	g_list_foreach: (pointer, pointer, pointer) -> ()
 	g_list_append: (pointer,pointer) -> (pointer)
 	g_list_free: (pointer) -> ()

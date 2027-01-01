@@ -192,11 +192,11 @@ void OXTNativeLayerMac::doRelayer()
     if (isAttached() && m_object->getcard() == m_object->getstack()->getcurcard())
     {
         [m_view removeFromSuperview];
-        if (t_before != nil)
+        NSView *t_before_view;
+        t_before_view = nil;
+        if (t_before != nil && t_before->GetNativeView((void*&)t_before_view))
         {
             // There is another native layer above this one
-			NSView *t_before_view;
-			/* UNCHECKED */ t_before->GetNativeView((void*&)t_before_view);
             [t_parent_view addSubview:m_view positioned:NSWindowBelow relativeTo:t_before_view];
         }
         else

@@ -140,7 +140,7 @@ void OXTScreenDC::EnqueueEvent(GdkEvent* p_event)
     bool t_given_back = IME_GivesBack(p_event);
     if (!t_given_back && is_abort_key(p_event))
         m_has_abort_key = true;
-    else if (t_given_back || IME_HasKeyWhenItComes(p_event))
+    else if (m_im_is_of_x11 && (t_given_back || IME_HasKeyWhenItComes(p_event)))
     {
         if (IME_FilterKey(p_event->key, t_given_back))
         {
@@ -151,11 +151,40 @@ void OXTScreenDC::EnqueueEvent(GdkEvent* p_event)
     }
 
     OXTEventnode *t_node = new (nothrow) OXTEventnode(p_event);
-    t_node->appendto(pendingevents);
+    OXTMust(t_node != NULL);
     t_node->had_by_input_method = t_had_by_input_method;
+    if (t_given_back && m_im_answers_later)
+        EnqueueAnswer(t_node);
+    else
+        t_node->appendto(pendingevents);
 }
 
-// OXT-Beyond: What an input method says, which waits for its turn among the events
+// OXT-Beyond: The last one of the answers of an input method that is another program. They are
+// before all else that waits
+OXTEventnode *OXTScreenDC::GetLastAnswer(void)
+{
+    OXTEventnode *t_last = NULL;
+    for (OXTEventnode *t_node = pendingevents; t_node != NULL && t_node->is_answer; t_node = t_node->next())
+    {
+        t_last = t_node;
+        if (t_node->next() == pendingevents)
+            break;
+    }
+    return t_last;
+}
+
+void OXTScreenDC::EnqueueAnswer(OXTEventnode *p_node)
+{
+    OXTEventnode *t_last = GetLastAnswer();
+    p_node->is_answer = true;
+    if (t_last != NULL)
+        t_last->append(p_node);
+    else
+        p_node->insertto(pendingevents);
+}
+
+// OXT-Beyond: What an input method says. Another program says it to a key that has had its turn, so
+// it is dealt with next; one of X11 itself has the keys when they come, and it waits for its turn
 void OXTScreenDC::EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_t p_caret)
 {
     // IBus gives a key that it does not want to GDK, where that can still be when a text comes
@@ -175,7 +204,7 @@ void OXTScreenDC::EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_
     }
 
     // (of what it composes, two that follow on each other, the second one is enough)
-    OXTEventnode *t_node = pendingevents != NULL ? pendingevents->prev() : NULL;
+    OXTEventnode *t_node = !m_im_is_of_x11 ? GetLastAnswer() : pendingevents != NULL ? pendingevents->prev() : NULL;
     if (t_node == NULL || t_node->said == nullptr || !t_node->said->composing || !p_composing)
     {
         // (With the key that it is, if it is one: no field may have the keyboard any more when it
@@ -183,7 +212,10 @@ void OXTScreenDC::EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_
         bool t_is_key = m_im_key != nullptr && m_im_key->hardware_keycode != 0 && !p_composing;
         t_node = new OXTEventnode(t_is_key ? gdk_event_copy((GdkEvent *)m_im_key) : gdk_event_new(GDK_NOTHING));
         t_node->had_by_input_method = true;
-        t_node->appendto(pendingevents);
+        if (m_im_is_of_x11)
+            t_node->appendto(pendingevents);
+        else
+            EnqueueAnswer(t_node);
     }
     t_node->said.reset(new OXTLinuxInputText(p_text, p_composing, p_caret));
 }

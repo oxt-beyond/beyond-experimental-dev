@@ -1440,9 +1440,8 @@ bool OXTStringFormatV(OXTStringRef& r_string, const char *p_format, va_list p_ar
 
             t_format_size = t_format_end_ptr - t_format_start_ptr;
 
-            t_format = (char *)malloc(t_format_size + 1);
-            if (t_format == nil)
-                t_success = false;
+            t_format = nil;
+            t_success = OXTMemoryAllocate(t_format_size + 1, t_format);
 
             char_t *t_string;
             uindex_t t_size;
@@ -1513,7 +1512,7 @@ bool OXTStringFormatV(OXTStringRef& r_string, const char *p_format, va_list p_ar
             }
 					
             OXTMemoryDeallocate(t_string);
-			free(t_format);
+			OXTMemoryDeallocate(t_format);
 		}
 		
 		if (t_success && t_is_valueref)

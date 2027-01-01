@@ -324,7 +324,6 @@ void OXTSystemSendMailWithAttachments(OXTStringRef p_to, OXTStringRef p_cc, OXTS
 
 bool OXTArrayDataToCalendar(OXTArrayRef p_array, OXTCalendar& r)
 {
-	memset((void *)&r, 0, sizeof(r));
 	OXTValueRef t_title;
 	if (!OXTArrayFetchValue(p_array, false, OXTNAME("title"), t_title))
 		return false;
@@ -336,7 +335,7 @@ bool OXTSystemCreateEvent(OXTStringRef& r) { return ask_text(r, "create"); }
 bool OXTSystemUpdateEvent(OXTStringRef p_id, OXTStringRef& r) { return ask_text(r, "update", p_id); }
 bool OXTSystemGetEventData(OXTExecContext&, OXTStringRef p_id, OXTArrayRef& r) { return ask_array(r, "event", p_id); }
 bool OXTSystemRemoveEvent(OXTStringRef p_id, bool p_all, OXTStringRef& r) { return ask_text(r, "remove", p_id, p_all); }
-bool OXTSystemAddEvent(OXTCalendar p_event, OXTStringRef& r) { return ask_text(r, "add", p_event.mctitle); }
+bool OXTSystemAddEvent(const OXTCalendar& p_event, OXTStringRef& r) { return ask_text(r, "add", *p_event.mctitle); }
 bool OXTSystemGetCalendarsEvent(OXTStringRef& r) { return ask_text(r, "calendars"); }
 bool OXTSystemFindEvent(OXTDateTime p_start, OXTDateTime p_end, OXTStringRef& r) { return ask_text(r, "find", p_start, p_end); }
 

@@ -72,8 +72,8 @@ OXTServiceInterface *OXTAndroidSystem::QueryService(OXTServiceType type)
 void OXTAndroidSystem::Debug(OXTStringRef p_string)
 {
     OXTAutoStringRefAsUTF8String t_utf8_string;
-    /* UNCHECKED */ t_utf8_string . Lock(p_string);
-	__android_log_print(ANDROID_LOG_INFO, "LiveCode", "%s", *t_utf8_string);
+    if (t_utf8_string . Lock(p_string))
+		__android_log_print(ANDROID_LOG_INFO, "LiveCode", "%s", *t_utf8_string);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

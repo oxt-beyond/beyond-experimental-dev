@@ -80,8 +80,13 @@ void OXTNativeLayerWin32::doAttach()
 	HWND t_parent;
 	t_parent = getStackWindow();
 
-	if (m_viewport_hwnd == nil)
-		/* UNCHECKED */ CreateNativeContainer(m_object, (void*&)m_viewport_hwnd);
+	// (Windows has only so many windows for a program. One without a container is not shown:
+	// it would be a window of the desktop.)
+	if (m_viewport_hwnd == nil && !CreateNativeContainer(m_object, (void*&)m_viewport_hwnd))
+	{
+		doSetVisible(false);
+		return;
+	}
 
 	// Set the parent to the stack
 	SetParent(m_viewport_hwnd, t_parent);
@@ -134,6 +139,8 @@ bool OXTNativeLayerWin32::doPaint(OXTGContextRef p_context)
 	}
 
 	BITMAP t_bitmap;
+	size_t t_pixel_count;
+	t_pixel_count = 0;
 
 	void *t_bits;
 	t_bits = nil;
@@ -152,7 +159,8 @@ bool OXTNativeLayerWin32::doPaint(OXTGContextRef p_context)
 		GetObjectW(m_cached, sizeof(BITMAP), &t_bitmap);
 
 		// Allocate some memory for capturing the bits from the bitmap
-		t_success = OXTMemoryAllocate(t_bitmap.bmWidth * t_bitmap.bmHeight * 4, t_bits);
+		t_pixel_count = (size_t)t_bitmap.bmWidth * t_bitmap.bmHeight;
+		t_success = OXTMemoryAllocate(t_pixel_count * 4, t_bits);
 	}
 
 	OXTGImageRef t_gimage;
@@ -180,7 +188,7 @@ bool OXTNativeLayerWin32::doPaint(OXTGContextRef p_context)
 		// Process the bits to handle the alpha channel
 		uint32_t *t_argb;
 		t_argb = reinterpret_cast<uint32_t*>(t_bits);
-		for (LONG i = 0; i < t_bitmap.bmWidth*t_bitmap.bmHeight; i++)
+		for (size_t i = 0; i < t_pixel_count; i++)
 		{
 			// Set to fully-opaque (kOXTGRasterFormat_xRGB doesn't seem to work...)
 			t_argb[i] |= 0xFF000000;
@@ -260,6 +268,10 @@ void OXTNativeLayerWin32::doSetGeometry(const OXTRectangle& p_rect)
 
 void OXTNativeLayerWin32::doSetVisible(bool p_visible)
 {
+	// (doAttach)
+	if (isAttached() && m_viewport_hwnd == nil)
+		p_visible = false;
+
 	ShowWindow(m_hwnd, p_visible ? SW_SHOWNOACTIVATE : SW_HIDE);
 	ShowWindow(m_viewport_hwnd, p_visible ? SW_SHOWNOACTIVATE : SW_HIDE);
 }

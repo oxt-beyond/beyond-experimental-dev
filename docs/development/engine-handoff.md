@@ -135,13 +135,15 @@ average, from opened to merged.
   memory that the engine keeps back. `nomemory.h` has what the engine's code needs for it.
 * The core of the engine is done: libfoundation, fields, files and the network, pictures and
   the canvas, and all the rest that is not one system's or a window's. So are stacks, their
-  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 520 are
-  left. `python3 tools/ci/unchecked_calls.py count` says how many, and CI fails if a pull
-  request adds one.
+  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 80 are
+  left, most of them in `revbrowser`. `python3 tools/ci/unchecked_calls.py count` says how
+  many, and CI fails if a pull request adds one.
 * Printing, clips, sensors, dates, the players, externals, databases (`revdb`), the browser
   (`libbrowser`), the installer's mode and the builders (`deploy*.cpp`) are done. A build that
   fails has one reason, and no memory stays the reason (`OXTDeployThrow` in `deploy_file.cpp`).
-* What is left is the files that talk to the system.
+* The system's own files (Windows, macOS, Linux, Android, iOS and the web) are done. Besides the
+  calls with a note, the compiler was asked for those without one: every function of a header
+  that gives back a `bool` got `warn_unused_result`, and what it then named was answered too.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
@@ -205,8 +207,14 @@ other part. The number is that of the script tests and the IDE's tests together,
 
 The tests for more of the engine showed faults that are older than this work. Those of RTF, of
 HTML lists, of server pages and of the script editor's colours are repaired, each with a test
-that fails on the released engine. One is open: the metadata of a line is not in a field's
-`rtfText`. It follows the work on the memory of fields (stage 3), which changes the same code.
+that fails on the released engine. The metadata of a line is in a field's `rtfText` too, in a
+group of its own (`{\*\oxtlinemetadata ...}`) that other programs and older engines pass over.
+After that, random RTF, HTML and server requests went through the released engine, the new one
+and one built with AddressSanitizer, and random fields through their own `htmlText` and
+`rtfText`, and the texts were drawn too. What that showed is repaired, with a test for each
+fault. Then each request for memory that RTF, HTML and a server page make failed in turn. A
+script now gets error 1 wherever something would be missing, and the field it was for stays as
+it is.
 
 ### Beside the stages: repairs of the canvas, pictures and paint tools
 
@@ -282,7 +290,6 @@ end where it was: `core/field/words-too-wide` looks at that.
 
 The tests of what was not tested before found about 60. These are left:
 
-* The metadata of a line is not in a field's `rtfText`.
 * A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
   rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
   4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When

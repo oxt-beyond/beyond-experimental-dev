@@ -234,7 +234,8 @@ bool OXTMacPlatformSurface::Composite(OXTGRectangle p_dst_rect, OXTGImageRef p_s
 	t_context = nil;
 	
 	// IM-2014-06-12: [[ Bug 12354 ]] Use lock method to get the context for compositing
-	/* UNCHECKED */ LockSystemContext((void*&)t_context);
+	if (!LockSystemContext((void*&)t_context))
+		return false;
 	
 	// clip to dst rect
 	OXTRectangle t_bounds;

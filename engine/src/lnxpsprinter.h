@@ -24,8 +24,16 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 // This structure will hold all our printer settings.
 struct PSPrinterSettings
 {
+	PSPrinterSettings(void) = default;
+	PSPrinterSettings(const PSPrinterSettings&) = delete;
+	PSPrinterSettings& operator = (const PSPrinterSettings&) = delete;
+	~PSPrinterSettings(void)
+	{
+		free(page_ranges);
+	}
+
 	// OXT-Beyond: nil until a printer is chosen or its name is asked for
-	OXTStringRef printername ;
+	OXTAutoStringRef printername ;
 	
 	uint4 copies ;
 	bool collate ;
@@ -39,13 +47,14 @@ struct PSPrinterSettings
 	
 	OXTPrinterOutputType printertype ;
 	// OXT-Beyond: the file's path, or nil when the pages go to a printer
-	OXTStringRef outputfilename ;
-	OXTInterval * page_ranges ;
+	OXTAutoStringRef outputfilename ;
+	// (OXTU_disjointrangeinclude makes it)
+	OXTInterval * page_ranges = nullptr ;
 	int4	page_range_count ;
 	
 	// OXT-Beyond: what else the user has chosen in the printer dialog, as lp
 	// takes it, or nil
-	OXTStringRef options ;
+	OXTAutoStringRef options ;
 };
 
 class OXTPSPrinter : public OXTPrinter

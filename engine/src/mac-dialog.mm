@@ -29,6 +29,7 @@
 
 #include "mac-internal.h"
 #include "dskmacfiles.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -162,7 +163,7 @@ static void begin_save_sheet(NSSavePanel *p_panel, NSString *p_folder, NSString 
 static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSavePanel *p_panel, OXTStringRef p_folder, OXTStringRef p_file)
 {
 	OXTMacPlatformDialogNest *t_nest;
-	/* UNCHECKED */ OXTMemoryNew(t_nest);
+	OXTMust(OXTMemoryNew(t_nest));
 	t_nest -> next = s_dialog_nesting;
 	t_nest -> result = kOXTPlatformDialogResultContinue;
 	t_nest -> panel = p_panel;
@@ -246,7 +247,12 @@ OXTPlatformDialogResult OXTPlatformEndFolderDialog(OXTStringRef& r_selected_fold
 	
 	if (s_dialog_nesting -> result == kOXTPlatformDialogResultSuccess)
 	{
-        /* UNCHECKED */ OXTStringCreateWithCFStringRef((CFStringRef)resolve_alias([[s_dialog_nesting -> panel URL] path]), r_selected_folder);
+		// (with no memory for its name there is no folder, as when the dialog is cancelled)
+		if (!OXTStringCreateWithCFStringRef((CFStringRef)resolve_alias([[s_dialog_nesting -> panel URL] path]), r_selected_folder))
+		{
+			OXTNoMemoryTellScript();
+			r_selected_folder = nil;
+		}
 	}
 	else
 		r_selected_folder = nil;
@@ -256,88 +262,56 @@ OXTPlatformDialogResult OXTPlatformEndFolderDialog(OXTStringRef& r_selected_fold
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// One of the kinds of file that a dialog lets the user choose between: the name in its menu, and
+// the extensions and the types of the files that are shown
 struct OXTFileFilter
 {
-	OXTFileFilter *next;
-	OXTStringRef tag;
-	OXTStringRef *extensions;
-	uint32_t extension_count;
-	OXTStringRef *filetypes;
-	uint32_t filetypes_count;
+	OXTFileFilter *next = nullptr;
+	OXTAutoStringRef tag;
+	OXTAutoStringRefArray extensions;
+	OXTAutoStringRefArray filetypes;
 };
 
-
-static void OXTFileFilterDestroy(OXTFileFilter *self)
-{
-	for(uint32_t i = 0; i < self -> extension_count; i++)
-		OXTValueRelease(self -> extensions[i]);
-	OXTMemoryDeleteArray(self -> extensions);
-	for(uint32_t i = 0; i < self -> filetypes_count; i++)
-		OXTValueRelease(self -> filetypes[i]);
-	OXTMemoryDeleteArray(self -> filetypes);
-	OXTValueRelease(self -> tag);
-	OXTMemoryDelete(self);
-}
-
+// p_desc is "name|extensions|types", with commas between the extensions and between the types.
+// Each part but the name can be left out
 static bool OXTFileFilterCreate(OXTStringRef p_desc, OXTFileFilter*& r_filter)
-{    
-	bool t_success;
-	t_success = true;
+{
+	extern bool OXTStringsSplit(OXTStringRef p_string, codepoint_t p_separator, OXTStringRef*&r_strings, uindex_t& r_count);
 	
-	OXTFileFilter *self;
-	self = nil;
-	if (t_success)
-		t_success = OXTMemoryNew(self);
-    
-    extern bool OXTStringsSplit(OXTStringRef p_string, codepoint_t p_separator, OXTStringRef*&r_strings, uindex_t& r_count);
-	
+	OXTAutoPointer<OXTFileFilter> t_filter(new (nothrow) OXTFileFilter);
 	OXTAutoStringRefArray t_items;
-	if (t_success)
-		t_success = OXTStringsSplit(p_desc, '|', t_items . PtrRef(), t_items . CountRef());
+	if (!t_filter ||
+		!OXTStringsSplit(p_desc, '|', t_items . PtrRef(), t_items . CountRef()))
+		return false;
 	
 	// MM-2012-03-09: [[Bug]] Make sure we don't try and copy empty tags (causes a crash on Lion)
-	if (t_success)
-    {
-        if (!OXTStringIsEmpty(t_items[0]))
-            self -> tag = OXTValueRetain(t_items[0]);
-    }
-    
-	if (t_success)
+	if (!OXTStringIsEmpty(t_items[0]))
+		t_filter -> tag = t_items[0];
+	
+	if (t_items . Count() < 2)
 	{
-        if (t_items . Count() < 2)
-        {
-            self -> filetypes = new OXTStringRef(OXTSTR("*"));
-            self -> extensions = new OXTStringRef(OXTSTR("*"));
-            self -> extension_count = 1;
-            self -> filetypes_count = 1;
-        }
-        else
-        {
-            t_success = OXTStringsSplit(t_items[1], ',', self -> extensions, self -> extension_count);
-            if (t_items . Count() > 2)
-            {
-                t_success = OXTStringsSplit(t_items[2], ',', self -> filetypes, self -> filetypes_count);
-            }
-        }
+		if (!t_filter -> extensions . Push(OXTSTR("*")) ||
+			!t_filter -> filetypes . Push(OXTSTR("*")))
+			return false;
+	}
+	else
+	{
+		if (!OXTStringsSplit(t_items[1], ',', t_filter -> extensions . PtrRef(), t_filter -> extensions . CountRef()))
+			return false;
+		if (t_items . Count() > 2 &&
+			!OXTStringsSplit(t_items[2], ',', t_filter -> filetypes . PtrRef(), t_filter -> filetypes . CountRef()))
+			return false;
 	}
 	
 	// MM 2012-10-05: [[ Bug 10409 ]] Make sure filters of the form "All|" and "All||" are treated as wildcards
 	//   (but not filters of the form "Stacks||RSTK").
-	if (t_success)
-    {
-		if (self -> extension_count == 1 && OXTStringIsEmpty(self -> extensions[0]) && (t_items . Count() == 2 || (self -> filetypes_count == 1 && OXTStringIsEmpty(self -> filetypes[0]))))
-		{
-			OXTValueRelease(self -> extensions[0]);
-            self -> extensions[0] = OXTSTR("*");
-		}
-	}
-    
-	if (t_success)
-		r_filter = self;
-	else
-		OXTFileFilterDestroy(self);
+	if (t_filter -> extensions . Count() == 1 && OXTStringIsEmpty(t_filter -> extensions[0]) &&
+		(t_items . Count() == 2 ||
+		 (t_filter -> filetypes . Count() == 1 && OXTStringIsEmpty(t_filter -> filetypes[0]))))
+		OXTValueAssign(t_filter -> extensions[0], OXTSTR("*"));
 	
-	return t_success;
+	r_filter = t_filter . Release();
+	return true;
 }
 
 static bool hfs_code_to_string(unsigned long p_code, char *r_string)
@@ -422,7 +396,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 - (void)dealloc
 {
 	while(m_filters != nil)
-		OXTFileFilterDestroy(OXTListPopFront(m_filters));
+		delete OXTListPopFront(m_filters);
 	
 	[ m_label release ];
 	[ m_options release ];
@@ -442,9 +416,11 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 		if (OXTFileFilterCreate(p_types[i], t_filter))
 		{
 			OXTListPushBack(m_filters, t_filter);
-			if (t_filter -> tag != nil)
-				[ m_options addItemWithTitle: OXTStringConvertToAutoreleasedNSString(t_filter -> tag)];
+			if (t_filter -> tag . IsSet())
+				[ m_options addItemWithTitle: OXTStringConvertToAutoreleasedNSString(*t_filter -> tag)];
 		}
+		else
+			OXTNoMemoryTellScript();
 	}
 	m_filter = m_filters;
 }
@@ -497,7 +473,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 - (OXTStringRef)currentType
 {
 	if (m_filter != nil)
-		return m_filter -> tag;
+		return *m_filter -> tag;
 	return nil;
 }
 
@@ -508,14 +484,14 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	filename = [url path];
 	
 	// No filters to filter against
-	if (m_filters == nil || (m_filter->extension_count == 0 && m_filter->filetypes_count == 0))
+	if (m_filters == nil || (m_filter->extensions.Count() == 0 && m_filter->filetypes.Count() == 0))
 		return YES;
 	
 	// If any of the filters are * (ext or file type) then we allow all files
-	for (uint32_t i = 0; i < m_filter->extension_count; i++)
+	for (uint32_t i = 0; i < m_filter->extensions.Count(); i++)
 		if (OXTStringIsEqualTo(OXTSTR("*"), m_filter->extensions[i], kOXTCompareExact))
 			return YES;
-	for (uint32_t i = 0; i < m_filter->filetypes_count; i++)
+	for (uint32_t i = 0; i < m_filter->filetypes.Count(); i++)
 		if (OXTStringIsEqualTo(OXTSTR("*"), m_filter->filetypes[i], kOXTCompareExact))
 			return YES;
 	
@@ -537,7 +513,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 		t_should_show = YES;
 	
 	// Check to see if the extension of the file matches any of those in the extension list
-	if (!t_should_show && m_filter->extension_count > 0)
+	if (!t_should_show && m_filter->extensions.Count() > 0)
 	{
         OXTAutoStringRef t_filename;
 		if (OXTStringCreateWithCFStringRef((CFStringRef)t_filename_resolved, &t_filename) && *t_filename != nil)
@@ -547,7 +523,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
             if (OXTStringLastIndexOfChar(*t_filename, '.', UINDEX_MAX, kOXTCompareExact, t_dot))
             {
                 OXTRange t_range = OXTRangeMake(t_dot + 1, UINDEX_MAX);
-                for (uint32_t i = 0; i < m_filter->extension_count && !t_should_show; i++)
+                for (uint32_t i = 0; i < m_filter->extensions.Count() && !t_should_show; i++)
                     if (OXTStringSubstringIsEqualTo(*t_filename, t_range, m_filter->extensions[i], kOXTCompareCaseless))
                         t_should_show = YES;
             }
@@ -555,7 +531,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 	}
 	
 	// Check the various HFS codes to see if they match any of the typesin the filter
-	if (!t_should_show && m_filter->filetypes_count > 0)
+	if (!t_should_show && m_filter->filetypes.Count() > 0)
 	{
 		// For regular files, extract any type and creator codes - these are four character codes e.g. REVO
 		char t_type[5];
@@ -575,7 +551,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 		if (t_bundle_type == nil)
 			t_bundle_type = @"????";
 		
-		for (uint32_t i = 0; i < m_filter->filetypes_count && !t_should_show; i++)
+		for (uint32_t i = 0; i < m_filter->filetypes.Count() && !t_should_show; i++)
             // AL-2014-10-21: [[ Bug 13745 ]] Empty filter is not wild, so only do comparisons for non-empty
 			if (!OXTStringIsEmpty(m_filter->filetypes[i]) &&
                 (OXTStringIsEqualToCString(m_filter->filetypes[i], t_type, kOXTCompareCaseless) ||
@@ -594,9 +570,10 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 
 void OXTPlatformBeginFolderOrFileDialog(OXTPlatformFileDialogKind p_kind, OXTPlatformWindowRef p_owner, OXTStringRef p_title, OXTStringRef p_prompt, OXTStringRef p_initial, OXTStringRef *p_types, uint4 p_type_count)
 {
+    // (A name without a path has no folder: the dialog then starts where the system has it start)
     OXTAutoStringRef t_initial_folder;
     if (p_initial != nil)
-    /* UNCHECKED */ folder_path_from_initial_path(p_initial, &t_initial_folder);
+        (void)folder_path_from_initial_path(p_initial, &t_initial_folder);
     
     OXTAutoStringRef t_initial_file;
     if ((p_kind == kOXTPlatformFileDialogKindSave) && p_initial != nil && !OXTS_exists(p_initial, false))
@@ -604,7 +581,7 @@ void OXTPlatformBeginFolderOrFileDialog(OXTPlatformFileDialogKind p_kind, OXTPla
         uindex_t t_last_slash;
         if (OXTStringLastIndexOfChar(p_initial, '/', UINT32_MAX, kOXTStringOptionCompareExact, t_last_slash))
             // SN-2014-08-11: [[ Bug 13143 ]] Take the right part: after the last slash, not before
-            OXTStringCopySubstring(p_initial, OXTRangeMake(t_last_slash + 1, OXTStringGetLength(p_initial) - t_last_slash - 1), &t_initial_file);
+            OXTOrTellScript(OXTStringCopySubstring(p_initial, OXTRangeMake(t_last_slash + 1, OXTStringGetLength(p_initial) - t_last_slash - 1), &t_initial_file));
         else
             t_initial_file = p_initial;
     }
@@ -678,7 +655,11 @@ OXTPlatformDialogResult OXTPlatformEndFileDialog(OXTPlatformFileDialogKind p_kin
 		
 		if (p_kind == kOXTPlatformFileDialogKindSave)
 		{
-            /* UNCHECKED */ OXTStringCreateWithCFStringRef((CFStringRef)[[s_dialog_nesting -> panel URL] path], r_paths);
+			if (!OXTStringCreateWithCFStringRef((CFStringRef)[[s_dialog_nesting -> panel URL] path], r_paths))
+			{
+				OXTNoMemoryTellScript();
+				r_paths = nil;
+			}
 			if (t_accessory != nil && [t_accessory currentType] != nil)
 				r_type = OXTValueRetain([t_accessory currentType]);
 			else
@@ -686,17 +667,26 @@ OXTPlatformDialogResult OXTPlatformEndFileDialog(OXTPlatformFileDialogKind p_kin
 		}
 		else
 		{
-			OXTStringCreateMutable(0, r_paths);
-            
+			// (with no memory for all of their names there is no file, as when the dialog is
+			// cancelled: a script that got some of them could not tell)
+			OXTAutoStringRef t_paths;
+			bool t_success;
+			t_success = OXTStringCreateMutable(0, &t_paths);
+			
 			NSArray<NSURL *> *t_urls;
 			t_urls = [(NSOpenPanel *)s_dialog_nesting -> panel URLs];
-			for(NSUInteger i = 0; i < [t_urls count]; i++)
+			for(NSUInteger i = 0; t_success && i < [t_urls count]; i++)
 			{
 				// MM-2012-09-25: [[ Bug 10407 ]] Resolve alias (if any) of the returned files.
-				OXTAutoStringRef t_conv_filename;			
-				if (OXTStringCreateWithCFStringRef((CFStringRef)resolve_alias([[t_urls objectAtIndex: i] path]), &t_conv_filename))
-					/* UNCHECKED */ OXTStringAppendFormat(r_paths, "%s%@", i > 0 ? "\n" : "", *t_conv_filename);
+				OXTAutoStringRef t_conv_filename;
+				t_success = OXTStringCreateWithCFStringRef((CFStringRef)resolve_alias([[t_urls objectAtIndex: i] path]), &t_conv_filename) &&
+					OXTStringAppendFormat(*t_paths, "%s%@", i > 0 ? "\n" : "", *t_conv_filename);
 			}
+			
+			if (!t_success)
+				OXTNoMemoryTellScript();
+			r_paths = t_success ? t_paths . Take() : nil;
+			
 			if (t_accessory != nil && [t_accessory currentType] != nil)
 				r_type = OXTValueRetain([t_accessory currentType]);
 			else

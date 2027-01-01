@@ -180,6 +180,10 @@ public:
 	// Returns true if this chunk is a substring of a variable.
 	bool issubstringchunk(void) const;
 	
+	// OXT-Beyond: whether it is a part of a variable that stays the same one while no script
+	// runs. What is done with it at once needs no OXTSamePlace for it
+	bool isplainplace(void) const;
+	
 	// Returns true if this chunk is of a url
 	bool isurlchunk(void) const;
 
@@ -255,9 +259,13 @@ public:
 	OXTSamePlace(void) = default;
 	OXTSamePlace(const OXTSamePlace&) = delete;
 	OXTSamePlace& operator=(const OXTSamePlace&) = delete;
-	~OXTSamePlace(void);
+	~OXTSamePlace(void)
+	{
+		if (m_chunks != nullptr)
+			End(nullptr);
+	}
 
-	// For a chunk and those after it in a list ("delete button 1, button 2"). False, with the
+	// For a chunk and those after it in a list ("delete button 1 and button 2"). False, with the
 	// error, where there is no memory for it
 	bool Begin(OXTExecContext& ctxt, OXTChunk *p_chunks);
 

@@ -99,6 +99,9 @@ private:
     // external source. Does nothing if the data is local.
     void FetchExternalRepresentations(GdkDragContext* p_context) const;
     
+    // Adds the representation, which is the item's then. Without memory it is deleted
+    bool PushRepresentation(OXTLinuxRawClipboardItemRep *p_rep) const;
+    
     // OXT-Beyond: Lists text in UTF-8 by the name that X11 has for it too, when that
     // source gives only the one of Wayland
     void ListTextByName() const;

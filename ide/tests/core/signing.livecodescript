@@ -161,6 +161,16 @@ on TestWhatCannotBeSignedWithIsAnError
    TestAssertIs "a key that is cut off", _Sign("short.pvk"), "could not decode private key"
    _Write "short.pvk", byte 1 to 20 of base64Decode(kKey)
    TestAssertIs "   in its header", _Sign("short.pvk"), "could not decode private key"
+   -- (the last two numbers of the header are the lengths of the salt and the key)
+   local tKey, tFirst, tLength
+   repeat for each item tFirst in "17,21"
+      repeat for each item tLength in "4294967295,2147483648,1000000,4"
+         put base64Decode(kKey) into tKey
+         put binaryEncode("I", tLength) into byte tFirst to tFirst + 3 of tKey
+         _Write "short.pvk", tKey
+         TestAssertIs "the length" && tLength && "at" && tFirst, _Sign("short.pvk"), "could not decode private key"
+      end repeat
+   end repeat
    TestAssertIs "the key of another certificate", _Sign("odd.pvk"), "private key does not match certificate"
 end TestWhatCannotBeSignedWithIsAnError
 

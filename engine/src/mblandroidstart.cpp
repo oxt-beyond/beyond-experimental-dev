@@ -205,7 +205,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doDestroy(JNIEn
 
 JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doCreate(JNIEnv *env, jobject object, jobject activity, jobject container, jobject view)
 {
-    OXTInitialize();
+    if (!OXTInitialize())
+        return;
     
 	OXTLog("doCreate called");
 

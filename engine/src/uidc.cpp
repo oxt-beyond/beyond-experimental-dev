@@ -113,10 +113,6 @@ OXTUIDC::OXTUIDC()
 	moving = NULL;
 	lockmoves = False;
 	locktime = 0.0;
-	ncolors = 0;
-	colors = NULL;
-	allocs = NULL;
-	colornames = nil;
 	lockmods = False;
     
 	redbits = greenbits = bluebits = 8;

@@ -83,16 +83,16 @@ void OXTAndroidMailResult(OXTStringRef& r_result)
 	switch (s_mail_status)
 	{
 		case kOXTAndroidMailSent:
-			/* UNCHECKED */ OXTStringCreateWithCString("sent", r_result);
+			OXTMust(OXTStringCreateWithCString("sent", r_result));
 			return;
 	
 		case kOXTAndroidMailCanceled:
-			/* UNCHECKED */ OXTStringCreateWithCString("cancel", r_result);
+			OXTMust(OXTStringCreateWithCString("cancel", r_result));
 			return;
 			
 		case kOXTAndroidMailUnknown:
 		default:
-			/* UNCHECKED */ OXTStringCreateWithCString("unknown", r_result);
+			OXTMust(OXTStringCreateWithCString("unknown", r_result));
 			return;
 	}
 }
