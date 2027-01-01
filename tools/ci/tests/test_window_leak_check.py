@@ -16,7 +16,7 @@
 
 """tools/ci/window_leak_check.py without an engine: what it takes for lost, and how it
 hears from an engine, with a stand-in for one. The check itself runs with a built engine
-in build-windows.yml, build-macos.yml and build-linux.yml.
+in build-windows.yml, build-macos.yml, build-linux.yml and linux-gtk3.yml.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -29,6 +29,7 @@ import unittest
 from unittest import mock
 
 CI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORKFLOWS = os.path.join(CI, '..', '..', '.github', 'workflows')
 sys.path.insert(0, CI)
 
 import window_leak_check as wlc  # noqa: E402
@@ -154,6 +155,18 @@ class TheMacsCount(unittest.TestCase):
         self.assertEqual(dict(wlc.Mac.classes(HEAP)), {
             'NSMutableDictionary': 340, 'NSThemeFrame': 3, 'OXTStackWindow': 2, 'Class.data (class_rw_t)': 1,
             'KB': (2000000 + 21760 + 1536 + 2048 + 1024) / 1024.0})
+
+
+class TheBuilds(unittest.TestCase):
+    def test_run_in_the_builds(self):
+        for name, times in (('build-linux.yml', 1), ('linux-gtk3.yml', 1), ('build-macos.yml', 1),
+                            ('build-windows.yml', 2)):
+            with open(os.path.join(WORKFLOWS, name), encoding='utf-8') as f:
+                workflow = f.read()
+            self.assertEqual(len(re.findall(r'python3? tools/ci/window_leak_check\.py ', workflow)), times, name)
+            # (what it needs on Linux, where the packages are checked)
+            for installed in re.findall(r'(?s)pkgs=\((desktop-file-utils .*?)\)', workflow):
+                self.assertLessEqual({'xvfb', 'openbox', 'libxres1'}, set(installed.split()), name)
 
 
 class TheScript(unittest.TestCase):

@@ -411,6 +411,7 @@ end caseEffects
 
 on caseTypedBefore
    openOne "One", "100,100,400,300"
+   set the typingRate to 1
    create field "Text" in card 1 of stack "One"
 end caseTypedBefore
 

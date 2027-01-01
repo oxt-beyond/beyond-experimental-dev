@@ -29,18 +29,21 @@ After each round this program counts what the engine has:
            program 10,000 and then no more, its handles and its memory
   macOS    its objects by their class, as "heap" lists them, and its memory
   Linux    what it has on the X server (windows, pictures, graphics contexts, cursors),
-           and its memory
+           and its memory. It has a screen of its own there (Xvfb), with openbox
 
 The first round fills what the engine and the system keep for the next time. What still
 grows with each round after it is lost: an object each time, or as much memory as KB says.
 With --before, an engine that does the same things, often the newest release, is counted
 too, and only what grows more in the new one is lost.
 
-Exit status 0 when nothing is lost, 1 when something is, or a case did not run.
+Needs Xvfb, openbox and libXRes (libxres1) on Linux, and on a Mac an account that may use
+sudo without a password, as "heap" looks into another program for root only. Exit status 0
+when nothing is lost, 1 when something is, or a case did not run.
 """
 
 import argparse
 import collections
+import contextlib
 import ctypes
 import os
 import re
@@ -180,6 +183,34 @@ class Linux(object):
         return counts
 
 
+@contextlib.contextmanager
+def own_screen():
+    """A screen of its own on Linux, with a window manager"""
+    from run_engine_tests import Screen, end_process
+    with Screen() as display:
+        os.environ['DISPLAY'] = display
+        manager = subprocess.Popen(['openbox', '--sm-disable'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL)
+        try:
+            x = ctypes.CDLL('libX11.so.6')
+            x.XOpenDisplay.restype = ctypes.c_void_p
+            x.XInternAtom.restype = x.XGetSelectionOwner.restype = ctypes.c_ulong
+            x.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+            x.XGetSelectionOwner.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            x.XCloseDisplay.argtypes = [ctypes.c_void_p]
+            screen = x.XOpenDisplay(None)
+            # (each window manager has this one while it runs)
+            runs, end = x.XInternAtom(screen, b'WM_S0', 0), time.time() + 30
+            while not x.XGetSelectionOwner(screen, runs):
+                if time.time() > end or manager.poll() is not None:
+                    raise RuntimeError('openbox did not start')
+                time.sleep(0.05)
+            x.XCloseDisplay(screen)
+            yield
+        finally:
+            end_process(manager)
+
+
 def rounds_of(engine, name, times, rounds, counter=None):
     """What the engine has after each round of a case, and what went wrong"""
     counter = counter or {'windows': Windows, 'mac': Mac, 'linux': Linux}[PLATFORM]()
@@ -253,21 +284,8 @@ def judge(name, new, old, times, log):
     return not wrong
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('--engine', required=True, help='the standalone engine to check')
-    ap.add_argument('--before', help='one that does the same things, as the newest release')
-    ap.add_argument('--only', action='append', metavar='NAME', help='only this case (may be given more than once)')
-    ap.add_argument('--times', type=int, default=50)
-    ap.add_argument('--rounds', type=int, default=4)
-    ap.add_argument('--log', help='write what is said to this file too')
-    args = ap.parse_args(argv)
-    lines = []
-
-    def log(text):
-        print(text, flush=True)
-        lines.append(text)
-
+def check(args, log):
+    """Counts each case. How many are wrong"""
     names = args.only or [n for n in cases() if n not in NOT_FOR.get(PLATFORM, {})]
     left, problem = rounds_of(args.engine, LEFT, args.times, args.rounds)
     if problem or not [n for n in lost(growth(left, args.times)) if n != 'KB']:
@@ -290,10 +308,31 @@ def main(argv=None):
                 old = []
         wrong += not judge(name, new, old, args.times, log)
     log('%d cases, %d wrong' % (len(names), wrong))
-    if args.log:
-        with open(args.log, 'w', encoding='utf-8') as f:
-            f.write('\n'.join(lines) + '\n')
-    return 1 if wrong else 0
+    return wrong
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('--engine', required=True, help='the standalone engine to check')
+    ap.add_argument('--before', help='one that does the same things, as the newest release')
+    ap.add_argument('--only', action='append', metavar='NAME', help='only this case (may be given more than once)')
+    ap.add_argument('--times', type=int, default=50)
+    ap.add_argument('--rounds', type=int, default=4)
+    ap.add_argument('--log', help='write what is said to this file too')
+    args = ap.parse_args(argv)
+    lines = []
+
+    def log(text):
+        print(text, flush=True)
+        lines.append(text)
+
+    try:
+        with own_screen() if PLATFORM == 'linux' else contextlib.nullcontext():
+            return 1 if check(args, log) else 0
+    finally:
+        if args.log:
+            with open(args.log, 'w', encoding='utf-8') as f:
+                f.write('\n'.join(lines) + '\n')
 
 
 if __name__ == '__main__':
