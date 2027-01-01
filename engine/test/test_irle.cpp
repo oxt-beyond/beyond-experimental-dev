@@ -169,31 +169,46 @@ TEST_F(irle, a_picture_with_no_pixels_has_a_colour_and_no_data)
 	check_picture_with_no_pixels(0, 0);
 }
 
-// A picture of 32 by 100 with nothing left of the data of its plane, or of its mask
-static void check_picture_that_ends_early(bool p_transparent)
+// What the memory for p_size bytes was used for before
+static void use_memory(size_t p_size)
 {
-	SCOPED_TRACE(p_transparent ? "the mask" : "a plane");
+	void *t_used = nil;
+	ASSERT_TRUE(OXTMemoryAllocate(p_size, t_used));
+	memset(t_used, 0xff, p_size);
+	OXTMemoryDeallocate(t_used);
+}
 
-	// All red, bar one transparent pixel, which makes that there is a mask
+enum EndsEarly { kFirstPlane, kSecondPlane, kMask };
+
+// A picture of 32 by 100, all red, bar one transparent pixel, which makes that there is a
+// mask, or with green in its right half, which has a plane of its own. Nothing is left of the
+// data of one of its planes, or of its mask
+static void check_picture_that_ends_early(EndsEarly p_what)
+{
+	SCOPED_TRACE(p_what == kMask ? "the mask" : p_what == kFirstPlane ? "the first plane" : "the second plane");
+
 	std::vector<uint8_t> t_pixels(32 * 100, 0);
-	if (p_transparent)
+	if (p_what == kMask)
 		t_pixels[0] = 1;
-	OXTImageIndexedBitmap t_picture = picture(32, 100, 2, p_transparent ? 1 : 256, t_pixels.data());
+	else
+		for (uint32_t i = 0; i < 32 * 100; i++)
+			t_pixels[i] = i % 32 >= 16;
+	OXTImageIndexedBitmap t_picture = picture(32, 100, 2, p_what == kMask ? 1 : 256, t_pixels.data());
 	OXTImageCompressedBitmap *t_compressed = nil;
 	ASSERT_TRUE(OXTImageCompressRLE(&t_picture, t_compressed));
-	if (p_transparent)
+	if (p_what == kMask)
 	{
 		ASSERT_NE(t_compressed->mask, nullptr);
 		t_compressed->mask_size = 0;
 	}
 	else
-		t_compressed->plane_sizes[0] = 0;
+	{
+		ASSERT_EQ(t_compressed->color_count, 2U);
+		t_compressed->plane_sizes[p_what == kFirstPlane ? 0 : 1] = 0;
+	}
 
-	// What the memory for it was used for before
-	void *t_used = nil;
-	ASSERT_TRUE(OXTMemoryAllocate(4 * 100, t_used));
-	memset(t_used, 0xff, 4 * 100);
-	OXTMemoryDeallocate(t_used);
+	use_memory(4 * 100);
+	use_memory(4 * 32 * 100);
 
 	OXTImageBitmap *t_bitmap = nil;
 	ASSERT_TRUE(OXTImageDecompressRLE(t_compressed, t_bitmap));
@@ -203,8 +218,11 @@ static void check_picture_that_ends_early(bool p_transparent)
 		{
 			uint8_t t_red, t_green, t_blue, t_alpha;
 			OXTGPixelUnpackNative(t_bitmap->data[y * t_bitmap->stride / 4 + x], t_red, t_green, t_blue, t_alpha);
-			if (p_transparent ? t_alpha != 0 : t_red != 0)
-				t_wrong++;
+			if (p_what == kMask)
+				t_wrong += t_alpha != 0;
+			else
+				t_wrong += t_red != (p_what == kSecondPlane && x < 16 ? 255 : 0) ||
+				           t_green != (p_what == kFirstPlane && x >= 16 ? 255 : 0);
 		}
 	EXPECT_EQ(t_wrong, 0U);
 
@@ -214,8 +232,19 @@ static void check_picture_that_ends_early(bool p_transparent)
 
 TEST_F(irle, a_picture_that_ends_early_has_nothing_after_its_end)
 {
-	check_picture_that_ends_early(false);
-	check_picture_that_ends_early(true);
+	check_picture_that_ends_early(kFirstPlane);
+	check_picture_that_ends_early(kSecondPlane);
+	check_picture_that_ends_early(kMask);
+}
+
+// The same for one with a colour for each pixel: a run of two pixels, and then no more
+TEST_F(irle, pixels_that_end_early_have_nothing_after_their_end)
+{
+	const uint8_t t_data[] = {0x82, 255, 10, 20, 30};
+	std::vector<uint32_t> t_pixels(6, 0xffffffff);
+	EXPECT_TRUE(rle_true_decode(t_data, sizeof(t_data), t_pixels.data(), 6 * sizeof(uint32_t)));
+	const uint32_t t_pixel = OXTGPixelPackNative(10, 20, 30, 255);
+	EXPECT_EQ(t_pixels, std::vector<uint32_t>({t_pixel, t_pixel, 0, 0, 0, 0}));
 }
 
 TEST_F(irle, planes_of_more_than_4_gb_are_refused)

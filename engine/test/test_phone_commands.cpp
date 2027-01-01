@@ -47,6 +47,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "scriptcontexts.h"
 #include "templateobjects.h"
+#include "widget-events.h"
 
 #include <functional>
 #include <map>
@@ -667,6 +668,8 @@ protected:
 	{
 		EngineWithObjects::SetUp();
 		ASSERT_TRUE(OXTScriptResultInitialize());
+		// (Who has the fingers and the mouse)
+		OXTWidgetEventsInitialize();
 		m_stack = make_stack();
 		m_stack->setparent(OXTdispatcher);
 		OXTdispatcher->appendstack(m_stack);
@@ -703,6 +706,7 @@ protected:
 		OXTDefaultStackSetForGood(nil);
 		OXTdispatcher->removestack(m_stack);
 		delete m_stack;
+		OXTWidgetEventsFinalize();
 		OXTScriptResultFinalize();
 		EngineWithObjects::TearDown();
 	}
