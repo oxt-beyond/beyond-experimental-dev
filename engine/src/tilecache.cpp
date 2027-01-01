@@ -451,6 +451,11 @@ void OXTTileCacheDestroy(OXTTileCacheRef self)
 
 void OXTTileCacheActivate(OXTTileCacheRef self)
 {	
+	// The new compositor knows none of the tiles that the old one made. There are some when
+	// the stack was given the tilecache while it was below another one: on a phone it fills
+	// its tiles there as well, and freeing one of them stopped the app.
+	OXTTileCacheFlush(self);
+	
 	OXTTileCacheConfigureCompositor(self, self -> compositor_type);
 	
 	self -> valid = true;
