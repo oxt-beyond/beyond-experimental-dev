@@ -261,20 +261,29 @@ on openStack
 end openStack
 
 on runThem
-   local tSeed, tStep, tName, tOther, tError, tFirst, tBegan, tSeeds
+   local tSeed, tStep, tName, tOther, tError, tFirst, tBegan, tSeeds, tLast
    if the platform is "android" and there is not a folder outFolder() then create folder outFolder()
    put 1 into tFirst
    put 120 into tSeeds
    if $OXT_RANDOM_SEEDS is a number then put $OXT_RANDOM_SEEDS into tSeeds
    if $OXT_RANDOM_FIRST is a number then put $OXT_RANDOM_FIRST into tFirst
-   logLine "INFO platform=" & the platform & " version=" & the version & " build=" & the buildNumber
+   put tFirst + tSeeds - 1 into tLast
+   -- (the program before crashed: what it had done is a part of the run, and the next one goes on)
+   if there is a file (outFolder() & "/at.txt") then
+      put URL ("binfile:" & outFolder() & "/at.txt") + 1 into tFirst
+      put URL ("binfile:" & outFolder() & "/now.txt") & return & "CRASHED" & return into sLines
+      writeMetrics
+   end if
+   logLine "INFO platform=" & the platform & " version=" & the version & " build=" & the buildNumber & " from" && tFirst
    put the milliseconds into tBegan
    try
       rwListen
-      repeat with tSeed = tFirst to tFirst + tSeeds - 1
+      repeat with tSeed = tFirst to tLast
          put tSeed * 7919 + 17 into sRandom
          get rwAny(7)
          get rwAny(7)
+         put tSeed into URL ("binfile:" & outFolder() & "/at.txt")
+         put "SEED" && tSeed into URL ("binfile:" & outFolder() & "/now.txt")
          makeThem
          metric "SEED" && tSeed
          repeat with tStep = 1 to kSteps
@@ -286,10 +295,12 @@ on runThem
                put aStep(tName, tOther) into tError
             end if
             metric "STEP" && urlEncode(tError)
+            put sLines into URL ("binfile:" & outFolder() & "/now.txt")
             doIt tError
             wait 60 milliseconds with messages
             rwLook
          end repeat
+         put sLines & "the end of it" into URL ("binfile:" & outFolder() & "/now.txt")
          endThem
          writeMetrics
       end repeat
