@@ -50,6 +50,13 @@ script "oxt_linux_gtk_check"
 --   CLOSED name         for each of them, once it was closed
 --
 -- and quits.
+--
+-- With $OXT_GTK_CHECK_RESIZE it shows a window for a user to resize, after it
+-- has hidden it and made some other changes to it, and writes
+--
+--   WINDOW id            its window
+--   READY                it is there
+--   SIZE width,height    each time it has another size
 
 constant kCardColour = "62,171,91"
 
@@ -67,6 +74,10 @@ on startup
       go stack "Dialogs"
       logLine "READY"
       send "openDialogs" to me in 300 milliseconds
+      exit startup
+   end if
+   if $OXT_GTK_CHECK_RESIZE is not empty then
+      makeResized
       exit startup
    end if
    if $OXT_GTK_CHECK_PICTURE is not empty then
@@ -300,6 +311,30 @@ on takePicture
    logLine "READY"
    send "quitWhenAsked" to me in 100 milliseconds
 end takePicture
+
+private command makeResized
+   create stack "Resized"
+   set the rect of stack "Resized" to 100, 100, 500, 400
+   set the defaultStack to "Resized"
+   go stack "Resized"
+   wait 200 milliseconds with messages
+   -- (what may have GDK set the window up once more)
+   hide stack "Resized"
+   set the decorations of stack "Resized" to "title,minimize"
+   show stack "Resized"
+   set the decorations of stack "Resized" to "default"
+   wait 300 milliseconds with messages
+   logLine "WINDOW" && the windowId of stack "Resized"
+   logLine "READY"
+   send "quitWhenAsked" to me in 100 milliseconds
+end makeResized
+
+on resizeStack pWidth, pHeight
+   if $OXT_GTK_CHECK_RESIZE is not empty then
+      logLine "SIZE" && pWidth & comma & pHeight
+   end if
+   pass resizeStack
+end resizeStack
 
 on report
    local tLine

@@ -150,6 +150,7 @@ gdk libgdk-3.so.0
 	gdk_x11_window_foreign_new_for_display: (pointer, intsize) -> (pointer)
 	gdk_x11_window_get_xid: (pointer) -> (intsize)
 	gdk_x11_window_lookup_for_display: (pointer, intsize) -> (pointer)
+	gdk_x11_window_set_frame_sync_enabled: (pointer, integer) -> ()
 
 +gdk_pixbuf
 	gdk_pixbuf_add_alpha: (pointer, integer, integer, integer, integer) -> (pointer)
