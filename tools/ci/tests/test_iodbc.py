@@ -342,7 +342,10 @@ def hash_of(value):
 
 
 def shown_as(value):
-    return ''.join(chr(byte) if 32 <= byte < 127 else '<%02x>' % byte for byte in value)
+    """How odbc_scripts.cpp prints a value."""
+    text = ''.join(chr(byte) if 32 <= byte < 127 else '<%02x>' % byte
+                   for byte in (value[:20] if len(value) > 80 else value))
+    return '(%d bytes, %s) %s' % (len(value), hash_of(value), text) if len(value) > 80 else text
 
 
 def held(name):
@@ -487,9 +490,7 @@ class Compiled(unittest.TestCase):
                 got = got.split('\nmove ')[0]
                 for number, value in wanted.items():
                     value = value(kind) if callable(value) else value
-                    shown = ('(%d bytes, %s) %s' % (len(value), hash_of(value), shown_as(value[:20]))
-                             if len(value) > 80 else shown_as(value))
-                    self.assertIn('\n  %d: %s\n' % (number, shown), got + '\n')
+                    self.assertIn('\n  %d: %s\n' % (number, shown_as(value)), got + '\n')
                 self.assertTrue(text.endswith('closed\n'), text)
 
     def test_long_values_are_whole(self):
@@ -538,6 +539,23 @@ class Compiled(unittest.TestCase):
         self.values('columns of no size', {2: b'row 2 column 2\xe9', 4: bytes(97 + i % 26 for i in range(150000))})
         self.values('columns of no size', {3: 'row 2 column 3\u00e9\u4e16\U0001f600'.encode('utf-16-le')},
                     only=('wide', 'utf16'))
+
+    def test_a_message_longer_than_its_room(self):
+        # The driver says that it did not fit, and revDB took that for no
+        # message: a script saw that something failed, and not what. It gets
+        # the message's beginning
+        def error(text):
+            return '  error: %s\n' % shown_as(
+                text + bytes(97 + i % 26 for i in range(len(text), 510)))
+        for name, how, _ in self.programs():
+            with self.subTest(driver=name):
+                text, _ = self.build.run(failure=FAILURES.index('connect fails at length'), **how)
+                self.assertEqual('open 0\n' + error(b'[Pretend]no entry: '), text)
+                text, _ = self.build.run(query=True, failure=FAILURES.index('prepare fails at length'), **how)
+                wanted = error(b'[Pretend]what is this: ')
+                self.assertIn('execute 0, 0 rows\n' + wanted + 'execute 0, 0 rows\n' + wanted
+                              + 'query 0\n' + wanted, text)
+                self.assertTrue(text.endswith('closed\n'), text)
 
     def test_an_odbc_2_application_gets_odbc_3_functions(self):
         # revDB calls SQLAllocEnv, so it is an ODBC 2 application to iODBC;
