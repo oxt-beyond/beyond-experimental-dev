@@ -186,6 +186,8 @@ lcs: core/engine-lcb/async-native: TestSignalsBecomeOneMessage  # 9.6.3 has no M
 lcs: core/engine-lcb/async-native: TestWakeFromAnotherThread  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/async-native: TestWakeOfADeletedObject  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/callbacks: TestHandlerReturnsAComparison  # 9.6.3 gives C code false for a comparison that a handler returns; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/engine-lcb/touches-in-menus: TestAStackInAnotherSize  # 9.6.3 takes a finger's place in a stack that is open as a menu for one in the stack with the button, which is shown in another size; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine-lcb/touches-in-menus: TestAStackInTheMiddle  # 9.6.3 takes a finger's place in a stack that is open as a menu for one in the stack with the button, which is in the middle of the screen; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine-lcb/touches: TestClearTouches  # 9.6.3 ends at the next finger when a script has forgotten the fingers, or deleted the widget that had one; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine-lcb/touches: TestClearTouchesOfTheMouse  # 9.6.3 ends at the next finger when a script has forgotten the fingers, or deleted the widget that had one; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine-lcb/touches: TestDeletedWidget  # 9.6.3 ends at the next finger when a script has forgotten the fingers, or deleted the widget that had one; fixed in OXT-Beyond's engine (January 2027)
