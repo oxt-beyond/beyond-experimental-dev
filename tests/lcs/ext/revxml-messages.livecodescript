@@ -16,79 +16,76 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
--- With "true" as its last parameter, revXMLCreateTree sends a message to the
--- card in front for everything that it comes to in a document.
+-- The messages that revXMLCreateTree sends to the current card of the
+-- topStack while it parses, with names, attributes and text of every length.
+
+global gXMLMessages
 
 on TestSetup
    TestSkipIfNot "external", "revxml"
    TestLoadExternal "revxml"
-
-   create invisible stack "RevXMLMessages"
-   set the script of card 1 of stack "RevXMLMessages" to \
-         "on revXMLStartTree" & return & \
-         "get _Said(" & quote & "tree" & quote & ")" & return & \
-         "end revXMLStartTree" & return & \
-         "on revStartXMLNode pName, pAttributes" & return & \
-         "get _Said(" & quote & "start" & quote & ", pName, pAttributes)" & return & \
-         "end revStartXMLNode" & return & \
-         "on revStartXMLData pData" & return & \
-         "get _Said(" & quote & "data" & quote & ", pData)" & return & \
-         "end revStartXMLData" & return & \
-         "on revEndXMLNode pName" & return & \
-         "get _Said(" & quote & "end" & quote & ", pName)" & return & \
-         "end revEndXMLNode" & return & \
-         "on revXMLEndTree" & return & \
-         "get _Said(" & quote & "done" & quote & ")" & return & \
-         "end revXMLEndTree" & return & \
-         "private function _Said" & return & \
-         "repeat with i = 1 to the paramCount" & return & \
-         "put " & quote & "[" & quote & " & param(i) & " & quote & "]" & quote & \
-         " after tLine" & return & \
-         "end repeat" & return & \
-         "put the uSaid of me into tSaid" & return & \
-         "put tLine & return after tSaid" & return & \
-         "set the uSaid of me to tSaid" & return & \
-         "end _Said"
-   go invisible stack "RevXMLMessages"
 end TestSetup
 
 on TestTearDown
-   delete stack "RevXMLMessages"
    revXMLDeleteAllTrees
+   delete global gXMLMessages
 end TestTearDown
 
--- What the card was told about a document
-private function _Messages pXML
-   local tTree, tSaid
-   set the uSaid of card 1 of stack "RevXMLMessages" to empty
-   put revXMLCreateTree(pXML, false, true, true) into tTree
-   TestAssert "the document is read", tTree is an integer
-   put the uSaid of card 1 of stack "RevXMLMessages" into tSaid
-   return tSaid
-end _Messages
+-- The result of revXMLCreateTree for pXML ("tree" for the number of a tree,
+-- which pWithTree asks for) and, below it, what the card was told
+private function _MessagesOf pXML, pWithTree
+   local tStack, tResult
+   put empty into gXMLMessages
+   create invisible stack "TestRevXMLMessagesStack"
+   put it into tStack
+   set the script of card 1 of tStack to \
+         "global gXMLMessages" & return & \
+         "on revXMLStartTree" & return & "put " & quote & "start" & quote & " & return after gXMLMessages" & return & "end revXMLStartTree" & return & \
+         "on revStartXMLNode pName, pAttributes" & return & "put pName & " & quote & "|" & quote & " & pAttributes & return after gXMLMessages" & return & "end revStartXMLNode" & return & \
+         "on revEndXMLNode pName" & return & "put " & quote & "/" & quote & " & pName & return after gXMLMessages" & return & "end revEndXMLNode" & return & \
+         "on revStartXMLData pData" & return & "put pData & return after gXMLMessages" & return & "end revStartXMLData" & return & \
+         "on revXMLEndTree" & return & "put " & quote & "end" & quote & " after gXMLMessages" & return & "end revXMLEndTree"
+   go tStack
+   put revXMLCreateTree(pXML, pWithTree is not true, pWithTree is true, true) into tResult
+   delete stack "TestRevXMLMessagesStack"
+   if pWithTree is true and tResult is an integer and tResult > 0 then
+      put "tree" into tResult
+   end if
+   return tResult & return & gXMLMessages
+end _MessagesOf
 
-on TestEverythingIsSaid
-   TestDiagnostic the topStack
-   TestAssertIs "a document's messages", \
-         _Messages("<a x='1' y='two'><b>text</b><c/></a>"), \
-         "[tree]" & return & "[start][a][x,1" & return & "y,two]" & return & \
-         "[start][b][]" & return & "[data][text]" & return & "[end][b]" & return & \
-         "[start][c][]" & return & "[end][c]" & return & "[end][a]" & return & \
-         "[done]" & return
-end TestEverythingIsSaid
-
--- (libxml2 has room for names of 50000 characters)
-on TestLongNames
-   local tName, tLength
-   repeat for each item tLength in "100,140,141,142,200,256,1000,20000"
-      put empty into tName
-      repeat tLength times
-         put "n" after tName
-      end repeat
-      TestAssertIs "a name of" && tLength && "characters", \
-            _Messages("<a><" & tName & "/></a>"), \
-            "[tree]" & return & "[start][a][]" & return & \
-            "[start][" & tName & "][]" & return & "[end][" & tName & "]" & return & \
-            "[end][a]" & return & "[done]" & return
+private function _Repeated pString, pCount
+   local tResult
+   repeat pCount times
+      put pString after tResult
    end repeat
-end TestLongNames
+   return tResult
+end _Repeated
+
+on TestTheMessages
+   TestAssertIs "names, attributes and text", \
+         _MessagesOf("<a x='1' y='2 3'>text<b/></a>"), \
+         "0" & return & "start" & return & "a|x,1" & return & "y,2 3" & return & \
+         "text" & return & "b|" & return & "/b" & return & "/a" & return & "end"
+
+   TestAssertIs "the messages of a document that is kept as a tree", \
+         _MessagesOf("<a x='1' y='two'><b>text</b><c/></a>", true), \
+         "tree" & return & "start" & return & "a|x,1" & return & "y,two" & return & \
+         "b|" & return & "text" & return & "/b" & return & "c|" & return & "/c" & return & \
+         "/a" & return & "end"
+end TestTheMessages
+
+on TestMessagesOfLongNames
+   local tLength, tName
+   repeat for each item tLength in "1,10,100,140,141,142,200,256,500,1000,20000,70000"
+      put _Repeated("n", tLength) into tName
+      TestAssertIs "an element with a name of" && tLength && "letters", \
+            _MessagesOf("<" & tName && tName & "='v'>t</" & tName & ">"), \
+            "0" & return & "start" & return & tName & "|" & tName & ",v" & return & \
+            "t" & return & "/" & tName & return & "end"
+      TestAssertIs "an element in a tree with a name of" && tLength && "letters", \
+            _MessagesOf("<a><" & tName & "/></a>", true), \
+            "tree" & return & "start" & return & "a|" & return & tName & "|" & return & \
+            "/" & tName & return & "/a" & return & "end"
+   end repeat
+end TestMessagesOfLongNames

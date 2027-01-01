@@ -514,11 +514,10 @@ class BrowserControl extends NativeControl
     
     public static String escapeJSString(String p_string)
     {
-        // OXT-Beyond: (not added to a String, where each letter copies all
-        // those before it: a page's data can be long)
-        StringBuilder t_result = new StringBuilder(p_string.length() + 64);
-        for (char t_char : p_string.toCharArray())
+        StringBuilder t_result = new StringBuilder(p_string.length() + 16);
+        for (int i = 0; i < p_string.length(); i++)
         {
+            char t_char = p_string.charAt(i);
             switch (t_char)
             {
                 case '\'':
@@ -535,8 +534,8 @@ class BrowserControl extends NativeControl
                     t_result.append("\\r");
                     break;
                     
-                // OXT-Beyond: these three came to the page as the end of a
-                // line, which no text in JavaScript may have in it
+                // OXT-Beyond: (each of these three was a return: a tab in a
+                // text or after a // was an error)
                 case '\t':
                     t_result.append("\\t");
                     break;

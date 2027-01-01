@@ -204,6 +204,12 @@ on TestListenInPlaceOfOneThatHasEnded
          TestDiagnostic "round" && tTry & ": not heard in 20 seconds" && line 1 of sEnds
          exit repeat
       end if
+      -- (nothing of it is left for the next round: the system now and then uses the same
+      -- port for two connections to different listeners, and LiveCode gives them one name:
+      -- connections-from-one-port)
+      close socket __Client("new" & tTry)
+      close socket sPeer
+      close socket sPort
    end repeat
    TestAssert "every listener is there", tGone is empty
    replace return & return with return in sHeard

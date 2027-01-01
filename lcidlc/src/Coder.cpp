@@ -73,9 +73,14 @@ bool CoderStart(const char *p_filename, CoderRef& r_coder)
 
 bool CoderFinish(CoderRef self)
 {
-	fclose(self -> stream);
+	// (A disk that is full may say so only now)
+	bool t_success;
+	t_success = ferror(self -> stream) == 0;
+	if (fclose(self -> stream) != 0)
+		t_success = false;
+	
 	OXTMemoryDelete(self);
-	return true;
+	return t_success;
 }
 
 void CoderCancel(CoderRef self)

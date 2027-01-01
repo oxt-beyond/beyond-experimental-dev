@@ -137,6 +137,19 @@ public:
 		kWordTooWide
 	};
 	WordEnd followword(coord_t width, findex_t& x_break_index, bool& x_found);
+
+	// OXT-Beyond: whether the block's text up to one of those marks, which ends at
+	// index, fits in width
+	enum MarkFit
+	{
+		kMarkFits,
+		// It is too wide, but what ends further on may fit: an Arabic letter in front
+		// of a mark is narrower once the next one joins it
+		kMarkTooWide,
+		// It is so much too wide that nothing behind it fits
+		kMarkFarTooWide
+	};
+	MarkFit fitmark(coord_t width, findex_t index);
 	void split(findex_t p_index);
     // SN-2014-08-13: [[ Bug 13016 ]] Added a parameter for the left of the cell
 	void drawstring(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex_t start, findex_t length, Boolean image, uint32_t style);

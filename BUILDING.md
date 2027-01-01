@@ -2767,17 +2767,16 @@ probe's `--check-jni` does ("JNI DETECTED ERROR IN APPLICATION" in the log):
 a call with the Java environment of another thread, or with an object that
 is gone, otherwise works most of the time. Both can be ticked at once.
 
-Java writes some things as the phone's language has them, where nobody asks
-it for anything else: a number has other digits in Arabic, Persian or
-Bengali than the 0 to 9 that the engine, SQLite and a page read. The tests
-of what Java writes for something else to read
-(`core/engine/android-languages` and `core/engine/android-browsers`) run a
-second time, in the job of the engine built here, with the app in Arabic:
-`run --locale ar-EG --only <regex>`. Android can have one app in another
-language than the phone from version 13 on, and a run fails when the app
-itself does not say that it is in that language. Its results are in files
-with the language in their names. To run any other tests in another
-language, start the workflow by hand with a `locale`.
+On a phone in Arabic, Persian or Bengali, Java writes a number in other
+digits than the 0 to 9 that the engine, SQLite and a page read, where nobody
+asks it for those. The tests of what a phone tells the engine
+(`core/engine/phone-commands`, `android-notifications` and
+`android-browsers`) therefore run a second time, in the job of the engine
+built here, with the app in Arabic: `android_tests.py run --language ar-EG
+--only <regex>`. Android can have one app in another language than the phone
+from version 13 on, and a run fails when the app itself does not say that it
+is in that language. To run all tests in another language, start the
+workflow by hand with a `language`.
 
 An emulator is about fifteen times slower than a computer in the tests that
 make many stacks, and a test is stopped after 60 seconds. A test that goes
@@ -4458,7 +4457,8 @@ copied and dragged from each to the other, a dialog, a menu, where the keyboard
 is when a web page that had it goes, whether a movie is seen, and what is left on
 the clipboard when the app has quit. The sixth types Korean, Hindi and Ethiopic
 with IBus into fields whose handlers take longer than the next key, over the bus
-of the session and over the display. The last compares what the two draw, print
+of the session and over the display (the workflows do the second once more with
+Ubuntu 26.04's libX11). The last compares what the two draw, print
 to a PDF and measure: with `--other-theme` a picture and a PDF may differ
 where the theme draws, and nowhere else. They need Xvfb, xdotool, openbox and
 ImageMagick, and `gnome_check.py` needs `gnome-shell`,

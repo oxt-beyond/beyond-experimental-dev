@@ -312,7 +312,7 @@ class FakeDevice:
     'done' or 'tap'}}, the lines of a test that the device's log loses in
     that start (all of them, all but its BEGIN, its BEGIN, its DONE or its
     last line of output), while the app goes on. language: what it says it is
-    in, as Java names it (ar_EG)."""
+    in, as Java names it (None: nothing)."""
 
     def __init__(self, count, behaviour=None, lose_end=False, crash_at_start=0, lose=None,
                  again_behaviour=None, ignores_again=False, lose_again_said=False, language='en_US'):
@@ -705,45 +705,31 @@ class RunTests(unittest.TestCase):
         self.assertEqual(d.agains, [[]])
         self.assertEqual(r.starts, 2)
 
-    def test_only_some_of_the_tests(self):
-        # the app is given them, as it is given tests to run again, and
-        # begins no other
-        d = FakeDevice(6, again_behaviour={4: 'fail'})
-        r, reported = follow(d, 6, only=[5, 2, 4])
-        self.assertTrue(r.ended)
-        self.assertEqual((d.starts, d.agains), (1, [[2, 4, 5]]))
-        self.assertEqual(reported, [(2, 'pass'), (4, 'fail'), (5, 'pass')])
-        self.assertEqual(r.started, {2, 4, 5})
-        self.assertEqual(r.again, [])
-
-    def test_only_some_of_the_tests_and_one_stops_the_app(self):
-        # the app goes on with those that are left
-        d = FakeDevice(6, again_behaviour={2: 'crash', 5: 'hang'})
-        r, reported = follow(d, 6, only=[1, 2, 4, 5])
-        self.assertEqual(d.agains, [[1, 2, 4, 5], [4, 5]])
-        self.assertEqual(reported, [(1, 'pass'), (2, 'fail'), (4, 'pass'), (5, 'fail')])
-        self.assertIn('the app stopped', at.result_of(r, 2)[3][0])
-        # and it is not started for none
-        self.assertEqual(r.starts, 2)
-        # no more often than it may be
-        d = FakeDevice(6, again_behaviour=dict((n, 'crash') for n in range(1, 7)))
-        r, reported = follow(d, 6, restarts=1, only=[1, 2, 4, 5])
-        self.assertEqual(d.agains, [[1, 2, 4, 5], [2, 4, 5]])
-        self.assertEqual(r.again, [])
-
-    def test_only_some_of_the_tests_and_the_log_lost_lines(self):
-        d = FakeDevice(6, lose={1: {2: 'all', 5: 'tap'}})
-        r, reported = follow(d, 6, only=[2, 4, 5])
-        self.assertEqual(d.agains, [[2, 4, 5], [2, 5]])
-        self.assertEqual(r.again, [2, 5])
-        self.assertEqual(dict(reported), {2: 'pass', 4: 'pass', 5: 'pass'})
-
     def test_tests_after_the_last_start_gave_up_are_not_run_again(self):
         # they did not run: no line of theirs was lost
         d = FakeDevice(6, {1: 'crash', 2: 'crash', 3: 'crash', 4: 'crash'})
         r, reported = follow(d, 6, restarts=2)
         self.assertEqual(d.agains, [])
         self.assertEqual(r.again, [])
+
+    def test_only_some_of_the_tests(self):
+        # as tests are run again, each start with those still to run
+        d = FakeDevice(6, {}, again_behaviour={2: 'fail', 4: 'crash'})
+        r, reported = follow(d, 6, only=[2, 4, 5])
+        self.assertEqual(d.agains, [[2, 4, 5], [5]])
+        self.assertEqual(reported, [(2, 'fail'), (4, 'fail'), (5, 'pass')])
+        self.assertEqual((r.starts, r.again), (2, []))
+        self.assertIn('the app stopped', at.result_of(r, 4)[3][0])
+        # one whose lines the log lost is run again, and no other
+        d = FakeDevice(6, {}, lose={1: {2: 'all'}})
+        r, reported = follow(d, 6, only=[2, 4])
+        self.assertEqual(d.agains, [[2, 4], [2]])
+        self.assertEqual((sorted(reported), r.again), ([(2, 'pass'), (4, 'pass')], [2]))
+        # one that stops the app each time ends the run
+        d = FakeDevice(6, {}, again_behaviour=dict((n, 'crash') for n in range(1, 7)))
+        r, reported = follow(d, 6, only=[1, 2, 3, 4, 5, 6], restarts=2)
+        self.assertEqual(d.agains, [[1, 2, 3, 4, 5, 6], [2, 3, 4, 5, 6], [3, 4, 5, 6]])
+        self.assertEqual(at.result_of(r, 6)[0], 'fail')
 
     def test_the_apps_error_stops_the_run(self):
         d = FakeDevice(2)
@@ -870,6 +856,94 @@ class Results(unittest.TestCase):
         self.assertEqual(text.count('KNOWN '), 1)
         self.assertIn('### FAIL lcs: x: TestOne\n', log)
         self.assertIn('### FAIL lcs: x: TestTwo (in the baseline)', log)
+
+    def run_some(self, *flags, count=3, deaf=False, **device):
+        """(exit status, output, results, what was asked of the device) of
+        run with flags (deaf: the app is in the language it was in)"""
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, at.TESTS_JSON), 'w') as f:
+                json.dump(['x: TestOne', 'phone: TestTwo', 'phone: TestThree'], f)
+            os.makedirs(os.path.join(tmp, 'out'))
+            open(os.path.join(tmp, 'out', 'debug.apk'), 'wb').close()
+            baseline = os.path.join(tmp, 'baseline.txt')
+            with open(baseline, 'w') as f:
+                f.write('lcs: x: TestOne\n')
+            d, asked = FakeDevice(count, **device), []
+            d.install = lambda apk: asked.append('install')
+
+            def speak(language):
+                asked.append('speak ' + language)
+                if not deaf:
+                    d.language = language.replace('-', '_')
+            d.speak = speak
+            d.listen = d.close = lambda: None
+            real = at.run_tests
+
+            def runs(device, count, timeout, restarts, report=None, **kw):
+                return real(device, count, timeout, restarts, clock=d.clock, sleep=d.sleep, report=report, **kw)
+            out, results = io.StringIO(), os.path.join(tmp, 'results.json')
+            with mock.patch.object(at, 'Device', lambda adb, serial: d), \
+                    mock.patch.object(at, 'adb_path', lambda sdk: '/adb'), \
+                    mock.patch.object(at, 'run_tests', runs), \
+                    mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': '', 'GITHUB_ACTIONS': ''}), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                status = at.main(['run', '--work', tmp, '--serial', 'emulator-5554', '--sdk', tmp, '--engine', 'beyond',
+                                  '--baseline', baseline, '--results', results] + list(flags))
+            found = None
+            if os.path.exists(results):
+                with open(results) as f:
+                    found = json.load(f)['results']
+        return status, out.getvalue(), found, asked + d.agains
+
+    def test_some_of_the_tests_in_another_language(self):
+        flags = ('--language', 'ar-EG', '--only', '^lcs: phone: ')
+        status, out, results, asked = self.run_some(*flags)
+        self.assertEqual((status, asked), (0, ['install', 'speak ar-EG', [2, 3]]))
+        self.assertEqual(results, {'lcs: phone: TestTwo': 'pass', 'lcs: phone: TestThree': 'pass'})
+        self.assertIn('3 tests, of which 2 are run\n', out)
+        self.assertIn('\n2 tests with the beyond engine, the app in ar-EG in ', out)
+        # (the entry of a test that did not run is no matter)
+        self.assertNotIn('FIXED', out)
+        status, out, results, _ = self.run_some(*flags, again_behaviour={3: 'fail'})
+        self.assertEqual((status, results['lcs: phone: TestThree']), (1, 'fail'))
+        self.assertIn('  NEW   lcs: phone: TestThree\n', out)
+        # the whole of them, in the device's language, as before
+        self.assertEqual(self.run_some()[2:], ({'lcs: x: TestOne': 'pass', 'lcs: phone: TestTwo': 'pass',
+                                                'lcs: phone: TestThree': 'pass'}, ['install']))
+        # never a run of nothing
+        status, out, results, _ = self.run_some('--only', 'no such test')
+        self.assertEqual((status, results), (2, None))
+        self.assertIn('no test of the package matches --only no such test', out)
+        for more in (('--language', 'ar-EG'), ('--only', 'phone')):
+            with self.assertRaises(SystemExit):
+                self.run_some('--update-baseline', *more)
+
+    def test_an_app_that_is_in_another_language(self):
+        # never a run that says it was in Arabic, and was not
+        for language, said in (('en_US', 'en-US'), (None, 'it says nothing of it')):
+            status, out, results, _ = self.run_some('--language', 'ar-EG', deaf=True, language=language)
+            self.assertEqual((status, set(results.values())), (1, {'pass'}))
+            self.assertIn('PROBLEM: the app does not say that it is in ar-EG: %s\n' % said, out)
+        # and nobody asks it in a run that is in the device's own
+        self.assertEqual(self.run_some(language=None)[0], 0)
+
+    def test_the_app_is_given_a_language(self):
+        d = at.Device('/adb', 'emulator-5554')
+        asked = []
+
+        def a(*cmd, said='Locales for %s for user 0 are [ar-EG]\n' % at.IDENTIFIER, timeout=180):
+            asked.append(cmd)
+            return 0, said if 'get-app-locales' in cmd else ''
+        d.a = a
+        with contextlib.redirect_stdout(io.StringIO()):
+            d.speak('ar-EG')
+        self.assertEqual(asked, [
+            ('shell', 'cmd', 'locale', 'set-app-locales', at.IDENTIFIER, '--user', '0', '--locales', 'ar-EG'),
+            ('shell', 'cmd', 'locale', 'get-app-locales', at.IDENTIFIER, '--user', '0')])
+        # Android 12 and older have no such command, and a run says so
+        d.a = lambda *cmd, **kw: a(*cmd, said='cmd: Can\'t find service: locale\n', **kw)
+        with self.assertRaisesRegex(at.CheckError, 'the app is not in ar-EG on emulator-5554: cmd: Can'):
+            d.speak('ar-EG')
 
     def test_what_a_new_failure_said_is_in_the_log(self):
         def said(text, **kw):
@@ -1024,90 +1098,6 @@ class Results(unittest.TestCase):
         self.assertIn('lcs: x: TestTwo: pass', md)
 
 
-class AnotherLanguage(unittest.TestCase):
-    """--locale and --only: some of the tests, with the app in Arabic"""
-
-    def run_command(self, *flags, said='ar_EG', again_behaviour=None):
-        names = ['core/a: TestOne', 'core/b: TestTwo', 'core/a: TestThree']
-        with tempfile.TemporaryDirectory() as tmp:
-            with open(os.path.join(tmp, at.TESTS_JSON), 'w') as f:
-                json.dump(names, f)
-            os.makedirs(os.path.join(tmp, 'out'))
-            open(os.path.join(tmp, 'out', 'debug.apk'), 'wb').close()
-            open(os.path.join(tmp, 'baseline.txt'), 'w').close()
-            d = FakeDevice(3, language=said, again_behaviour=again_behaviour)
-            did = []
-            d.install, d.listen, d.close = (lambda apk: did.append('install')), (lambda: did.append('listen')), lambda: None
-            d.speak = did.append
-            real = at.run_tests
-
-            def runs(device, count, timeout, restarts, report=None, **kw):
-                return real(device, count, timeout, restarts, clock=d.clock, sleep=d.sleep, report=report, **kw)
-            out = io.StringIO()
-            with mock.patch.object(at, 'Device', lambda adb, serial: d), \
-                    mock.patch.object(at, 'adb_path', lambda sdk: '/adb'), \
-                    mock.patch.object(at, 'run_tests', runs), \
-                    mock.patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': '', 'GITHUB_ACTIONS': ''}), \
-                    contextlib.redirect_stdout(out):
-                status = at.main(['run', '--work', tmp, '--serial', 'emulator-5554', '--sdk', tmp, '--engine', 'beyond',
-                                  '--baseline', os.path.join(tmp, 'baseline.txt')] + list(flags))
-            files = {}
-            for name in os.listdir(tmp):
-                if name.startswith('android-tests-') and name.endswith('.json'):
-                    with open(os.path.join(tmp, name)) as f:
-                        files[name] = json.load(f)['results']
-        return status, did, d, files, out.getvalue()
-
-    def test_some_of_the_tests_in_arabic(self):
-        status, did, d, files, text = self.run_command('--locale', 'ar-EG', '--only', '^lcs: core/a: ')
-        self.assertEqual(status, 0, text)
-        # (once the app is there, and before it starts)
-        self.assertEqual(did, ['install', 'ar-EG', 'listen'])
-        self.assertEqual(d.agains, [[1, 3]])
-        # beside the results of the run of all tests, which are compared with
-        # the other engine's
-        self.assertEqual(files, {'android-tests-beyond-ar-EG.json': {'lcs: core/a: TestOne': 'pass',
-                                                                     'lcs: core/a: TestThree': 'pass'}})
-        self.assertIn('2 tests with the beyond engine, in the language ar-EG in ', text)
-
-    def test_a_failure_there_fails_it(self):
-        status, _, _, _, text = self.run_command('--locale', 'ar-EG', '--only', 'core/a', again_behaviour={3: 'fail'})
-        self.assertEqual(status, 1)
-        self.assertIn('NEW   lcs: core/a: TestThree', text)
-
-    def test_an_app_in_another_language_fails_it(self):
-        # never a run that says it was in Arabic, and was not
-        for said, why in (('en_US', 'en-US'), (None, 'it says none')):
-            status, _, _, _, text = self.run_command('--locale', 'ar-EG', said=said)
-            self.assertEqual(status, 1)
-            self.assertIn('PROBLEM: the app does not say that it is in the language ar-EG: %s\n' % why, text)
-        # and without --locale nobody asks
-        status, did, d, files, _ = self.run_command(said=None)
-        self.assertEqual((status, did, d.agains, list(files)), (0, ['install', 'listen'], [], ['android-tests-beyond.json']))
-
-    def test_no_test_of_that_name(self):
-        status, did, _, _, text = self.run_command('--only', 'core/c')
-        self.assertEqual((status, did), (2, []))
-        self.assertIn('no test of the package matches core/c', text)
-
-    def test_the_app_alone_is_in_it(self):
-        calls = []
-        device = at.Device('/adb', 'emulator-5554')
-        said = ['', 'Locales for %s for user 0 are [ar-EG]\n' % at.IDENTIFIER]
-        device.a = lambda *cmd: calls.append(cmd) or (0, said[len(calls) - 1])
-        with contextlib.redirect_stdout(io.StringIO()):
-            device.speak('ar-EG')
-        self.assertEqual(calls, [
-            ('shell', 'cmd', 'locale', 'set-app-locales', at.IDENTIFIER, '--user', '0', '--locales', 'ar-EG'),
-            ('shell', 'cmd', 'locale', 'get-app-locales', at.IDENTIFIER, '--user', '0')])
-        # as older Android says it, and one that did not take it
-        for answer in ("cmd: Can't find service: locale\n", 'Locales for %s for user 0 are []\n' % at.IDENTIFIER):
-            del calls[:]
-            said[1] = answer
-            with self.assertRaisesRegex(at.CheckError, 'not in the language ar-EG'):
-                device.speak('ar-EG')
-
-
 class RealDevice(unittest.TestCase):
 
     def test_listen_clears_the_events_buffer_too(self):
@@ -1194,7 +1184,8 @@ class Prepare(unittest.TestCase):
 
     def test_a_font_file_is_not_copied(self):
         # the Android builder moves a copied font into assets/fonts/, where
-        # the runner does not look: the app stopped on it before any test
+        # the runner does not look: the app stopped on it before any test. One
+        # in tests/ goes into the package, as a font of the app
         with tempfile.TemporaryDirectory() as tmp:
             repo, ide = self.make_repo(tmp), self.make_ide(tmp)
             os.makedirs(os.path.join(repo, 'engine', 'rsrc', 'fonts'))
@@ -1205,13 +1196,21 @@ class Prepare(unittest.TestCase):
                 f.write('script "fonts"\non TestFonts\n' + ''.join(
                     '   get TestGetEngineRepositoryPath() & "/engine/rsrc/fonts/%s"\n' % n
                     for n in ('A.ttf', 'B.otf', 'C.ttc', 'D.txt')) + 'end TestFonts\n')
+            os.makedirs(os.path.join(repo, 'tests', 'lcs-input-files', 'fonts'))
+            for name in ('E.ttf', 'F.py'):
+                with open(os.path.join(repo, 'tests', 'lcs-input-files', 'fonts', name), 'w') as f:
+                    f.write('x')
             work = os.path.join(tmp, 'work')
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(at.main(['prepare', '--work', work, '--ide', ide, '--repo', repo]), 0)
             files = open(os.path.join(work, 'oxt-tests', 'files.txt')).read().splitlines()
+            copied = os.listdir(os.path.join(work, 'oxt-tests', 'tests', 'lcs-input-files', 'fonts'))
         self.assertIn('engine/rsrc/fonts/D.txt', files)
         for name in ('A.ttf', 'B.otf', 'C.ttc'):
             self.assertNotIn('engine/rsrc/fonts/' + name, files)
+        self.assertEqual(sorted(copied), ['E.ttf', 'F.py'])
+        self.assertIn('tests/lcs-input-files/fonts/F.py', files)
+        self.assertNotIn('tests/lcs-input-files/fonts/E.ttf', files)
 
     def test_the_font_test_is_the_builders(self):
         # the builder's own test, which the check follows
@@ -1717,36 +1716,41 @@ class Workflow(unittest.TestCase):
         self.assertIn('[ "$ENGINE" = beyond ] && flag+=(--check-engine "$WORK/engine")', run)
         # started by hand, with the memory check
         self.assertEqual(step['env'], {'MEMORY_CHECK': '${{ inputs.memory_check }}', 'JNI_CHECK': '${{ inputs.jni_check }}',
-                                       'IN_LANGUAGE': '${{ inputs.locale }}'})
+                                       'APP_LANGUAGE': '${{ inputs.language }}'})
         self.assertIn('[ "$MEMORY_CHECK" = true ] && flag=(--timeout 240 --memory-check)', run)
         # (after the line above, which begins the flags anew)
-        self.assertIn('--memory-check)\n[ "$JNI_CHECK" = true ] && flag+=(--check-jni)\n'
-                      '[ -n "$IN_LANGUAGE" ] && flag+=(--locale "$IN_LANGUAGE")\n', run)
+        self.assertIn('--memory-check)\n[ "$JNI_CHECK" = true ] && flag+=(--check-jni)\n', run)
+        self.assertIn('[ -n "$APP_LANGUAGE" ] && flag+=(--language "$APP_LANGUAGE")\n', run)
         # each run shows that the tests whose lines the log lost can be
         # run again
         self.assertIn('--again-check', run)
         self.assertNotIn('||', run)
 
-    def test_some_run_in_arabic_too(self):
-        # those of what Java writes for something else to read, which Java by
-        # itself writes in the digits of the phone's language: the same
-        # package once more, on the same emulator
-        step = self.steps['Run the tests of what Java writes again, in Arabic']
-        run = step['run']
-        self.assertIn('--work "$WORK/tests-$ENGINE"', run)
-        self.assertIn('--engine "$ENGINE"', run)
-        self.assertNotIn('||', run)
-        only = re.search(r"--locale ar-EG --only '([^']+)'", run).group(1)
-        files = [name[:-len('.livecodescript')] for name in os.listdir(os.path.join(REPO, 'tests', 'lcs', 'core', 'engine'))
-                 if name.endswith('.livecodescript') and re.search(only, 'lcs: core/engine/%s: TestIt' % name[:-len('.livecodescript')])]
-        self.assertEqual(sorted(files), ['android-browsers', 'android-languages'])
-        when = ' '.join(step['if'].split())
-        # where the tests of its package are all there, whatever they said,
-        # and not with 9.6.3, which has a Java layer of its own
-        self.assertEqual(when, "${{ !cancelled() && matrix.engine == 'beyond' && env.IDE != '' && "
-                               "!inputs.filter && !inputs.locale && !inputs.memory_check }}")
+    def test_some_of_them_run_again_in_arabic(self):
+        name = 'Run the tests of the phone\'s commands again, in Arabic'
+        step = self.steps[name]
         order = [s.get('name') for s in self.job['steps']]
-        self.assertEqual(order.index('Run the tests') + 1, order.index(step['name']))
+        self.assertEqual(order.index('Run the tests') + 1, order.index(name))
+        # this repository's engine alone (9.6.3 cannot read those digits),
+        # also if a test failed before, and not if the whole run was in one
+        # language or of some tests
+        self.assertEqual(step['if'], "${{ !cancelled() && matrix.engine == 'beyond' && "
+                                     "steps.run-tests.outcome != 'skipped' && !inputs.filter && !inputs.language }}")
+        self.assertEqual(self.steps['Run the tests']['id'], 'run-tests')
+        run = step['run']
+        self.assertIn(' --language ar-EG ', run)
+        pattern = re.search(r" --only '([^']+)' ", run).group(1)
+        tests = [x[2] for x in run_engine_tests.lcs_tests(os.path.join(REPO, 'tests', 'lcs'), pattern)]
+        for test in ('phone-commands: TestTheSizeOfTheScreen', 'phone-commands: TestANotificationComesBackAsItWasMade',
+                     'phone-commands: TestAPageAnswersAScript', 'android-notifications: TestANotificationArrives',
+                     'android-browsers: TestJavaScriptInAWidget'):
+            self.assertIn('core/engine/' + test, tests)
+        # results of their own, which the two engines are not compared with,
+        # and which are kept
+        for option, end in (('--results', 'json'), ('--log', 'log')):
+            path = re.search(option + r' "\$WORK/(tests-\$ENGINE/android-tests-\$ENGINE-[^"]+\.' + end + ')"', run).group(1)
+            self.assertNotEqual(path, 'tests-$ENGINE/android-tests-$ENGINE.' + end)
+            self.assertIn('/tests-*/android-tests-*.' + end, self.steps['Upload the results and logs']['with']['path'])
 
     def test_the_engines_are_compared(self):
         job = self.wf['jobs']['compare']
@@ -1764,7 +1768,7 @@ class Workflow(unittest.TestCase):
         inputs = (self.wf.get('on') or self.wf[True])['workflow_dispatch']['inputs']
         self.assertEqual({name: x['default'] for name, x in inputs.items()}, {'engine_run': '', 'filter': '',
                                                                               'memory_check': False, 'jni_check': False,
-                                                                              'locale': ''})
+                                                                              'language': ''})
         # never a part of a command, which it could change
         self.assertEqual(self.text.count('${{ inputs.'), 5)
         for job in self.wf['jobs'].values():

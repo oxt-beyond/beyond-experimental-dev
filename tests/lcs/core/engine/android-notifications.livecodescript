@@ -1,4 +1,4 @@
-script "CoreEngineAndroidLanguages"
+script "CoreEngineAndroidNotifications"
 /*
 Copyright (C) 2027 OXT-Beyond contributors.
 
@@ -16,17 +16,13 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
--- What Java writes as a number for something else to read, which has to be the
--- same on a phone in any language: the size of the screen, which the engine
--- reads, and the number and the time of a notification, which SQLite does.
--- Java by itself writes a number in the digits of the phone's language. On a
--- phone in Arabic, Persian or Bengali those are not 0 to 9, and there the
--- screen had no size, and a notification was never seen, read or cancelled.
+-- The notifications that an app gives itself: what is known of each, which of them
+-- still wait, and that one arrives. SQLite keeps them, and Java writes their numbers and
+-- times for it: on a phone in Arabic, Persian or Bengali those had other digits than 0 to
+-- 9, and a notification was never seen, read or cancelled there.
 --
--- android-engine.yml runs these tests twice: with all others, in the language
--- of the emulator, and once more in Arabic (android_tests.py run --locale),
--- with those of android-browsers.livecodescript, as what a page answers has a
--- number to find its question by.
+-- CI runs these tests a second time with the app in Arabic (android_tests.py run
+-- --language).
 
 -- The payloads of the notifications that arrived, a line each
 global gNotified
@@ -40,27 +36,6 @@ end TestSetup
 on TestTeardown
    if there is a stack "Notified" then delete stack "Notified"
 end TestTeardown
-
--- Whether pRect is four whole numbers, and has some width and some height
-private function hasASize pRect
-   local tNumber
-   repeat for each item tNumber in pRect
-      if tNumber is not an integer then return false
-   end repeat
-   return the number of items of pRect is 4 \
-         and item 3 of pRect > item 1 of pRect and item 4 of pRect > item 2 of pRect
-end hasASize
-
-on TestTheSizeOfTheScreen
-   local tWhole, tWorking, tEffective
-   put the screenRect into tWhole
-   put the working screenRect into tWorking
-   put the effective working screenRect into tEffective
-   TestDiagnostic "the screen is" && tWhole & ", the part for apps" && tWorking & ", without a keyboard" && tEffective
-   TestAssert "the screen has a size", hasASize(tWhole)
-   TestAssert "and the part of it that apps have", hasASize(tWorking)
-   TestAssert "and what a keyboard leaves of that", hasASize(tEffective)
-end TestTheSizeOfTheScreen
 
 on TestWhatIsKnownOfANotification
    local tTime, tFirst, tSecond, tDetails

@@ -939,7 +939,6 @@
 			'src/desktop-menu.cpp',
 			'src/desktop-image.cpp',
 			'src/desktop-ans.cpp',
-			'src/legacy_spec.cpp',
 			
 			# Group "Platform"
 			'src/platform.h',
@@ -1471,6 +1470,7 @@
 			'test/test_sound_files.cpp',
 			'test/test_audio_files.cpp',
 			'test/test_system_files.cpp',
+			'test/test_code_pages.cpp',
 			'test/test_property_lookup.cpp',
 			'test/test_property_values.cpp',
 			'test/test_button_drawing.cpp',

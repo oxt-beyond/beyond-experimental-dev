@@ -30,7 +30,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "processtable.h"
 
+#include <atomic>
 #include <string>
+#include <thread>
 
 #if defined(__linux__) || defined(_MACOSX)
 #define TEST_UNIX
@@ -39,6 +41,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <errno.h>
 #include <signal.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/time.h>
 #include <sys/wait.h>
@@ -383,6 +386,50 @@ TEST_F(process_table, output_after_the_end)
 	OXTprocesses[0].ihandle->Read(t_bytes, 5, t_read);
 	EXPECT_EQ(t_read, 5u);
 	EXPECT_STREQ(t_bytes, "late\n");
+	OXTUnixCloseProcess(0);
+}
+
+// The handler of a signal can come while the engine reads from a process that
+// ends. The stream is locked then, and the handler does not wait for it.
+TEST_F(process_table, a_process_that_ends_while_it_is_read)
+{
+	OXTUnixPipe t_output;
+	pid_t t_pid = StartScript("echo late; exit 3", nullptr, &t_output);
+	Add(OXTprocesses, m_a, t_pid);
+	OXTprocesses[0].ihandle = OXTsystem->OpenFd(t_output.TakeReadEnd(), kOXTOpenFileModeRead);
+	FILE *t_stream = static_cast<FILE *>(OXTprocesses[0].ihandle->GetFilePointer());
+	WaitUntilEnded(t_pid);
+
+	// (whoever reads here gives the stream back after some seconds, so that this fails and
+	// does not wait for ever)
+	std::atomic<bool> t_is_locked(false), t_is_noted(false), t_was_noted(false);
+	std::thread t_reader([&]
+	{
+		flockfile(t_stream);
+		t_is_locked = true;
+		for (int i = 0; i < 5000 && !t_is_noted; i++)
+			usleep(1000);
+		t_was_noted = t_is_noted.load();
+		funlockfile(t_stream);
+	});
+	while (!t_is_locked)
+		usleep(1000);
+	OXTUnixNoteEndedProcesses();
+	t_is_noted = true;
+	t_reader.join();
+	EXPECT_TRUE(t_was_noted);
+	EXPECT_EQ(OXTprocesses[0].pid, 0);
+	EXPECT_EQ(OXTprocesses[0].retcode, 3);
+
+	// An end that was seen before is forgotten with the next look, once
+	while (fgetc(t_stream) != EOF)
+		;
+	EXPECT_TRUE(feof(t_stream));
+	OXTS_checkprocesses();
+	EXPECT_FALSE(feof(t_stream));
+	EXPECT_EQ(fgetc(t_stream), EOF);
+	OXTS_checkprocesses();
+	EXPECT_TRUE(feof(t_stream));
 	OXTUnixCloseProcess(0);
 }
 

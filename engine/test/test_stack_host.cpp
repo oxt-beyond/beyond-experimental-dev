@@ -108,7 +108,7 @@ protected:
 	OXTStack *find(const char *p_name)
 	{
 		OXTNewAutoNameRef t_name;
-		/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t *)p_name, OXTCStringLength(p_name), &t_name);
+		OXTMust(OXTNameCreateWithNativeChars((const char_t *)p_name, OXTCStringLength(p_name), &t_name));
 		return m_stack -> findstackname(*t_name);
 	}
 
@@ -116,7 +116,7 @@ protected:
 	int cards_with(const char *p_text)
 	{
 		OXTAutoStringRef t_text;
-		/* UNCHECKED */ OXTStringCreateWithCString(p_text, &t_text);
+		OXTMust(OXTStringCreateWithCString(p_text, &t_text));
 		OXTExecContext ctxt(m_stack, nil, nil);
 		m_stack -> markfind(ctxt, FM_NORMAL, *t_text, &m_expression, True);
 		int t_count = 0;

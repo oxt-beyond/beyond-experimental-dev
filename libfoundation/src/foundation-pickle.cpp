@@ -233,6 +233,7 @@ static bool OXTPickleReadTypeInfoRefContents(OXTStreamRef stream, uint8_t p_kind
         {
             uint8_t t_mode;
             t_success = OXTStreamReadUInt8(stream, t_mode) &&
+                        t_mode <= kOXTHandlerTypeFieldModeVariadic &&
                         OXTPickleReadTypeInfoRef(stream, p_depth + 1, t_param_info[i] . type);
             if (t_success)
                 t_param_info[i] . mode = (OXTHandlerTypeFieldMode)t_mode;
@@ -549,7 +550,7 @@ static bool OXTPickleReadField(OXTStreamRef stream, OXTPickleFieldType p_kind, v
                 
                 if (t_record_info != nil)
                 {
-                    void *t_new_record;
+                    void *t_new_record = nil;
                     t_success = OXTMemoryNew(t_record_info -> size, t_new_record);
                     if (t_success)
                         t_success = OXTPickleRead(stream, t_record_info, t_new_record);
@@ -973,9 +974,12 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
         case kOXTPickleFieldTypeArrayOfByte:
         case kOXTPickleFieldTypeArrayOfUIndex:
             free(*(void **)p_field_ptr);
+            *(uindex_t *)p_aux_ptr = 0;
             *(OXTValueRef *)p_field_ptr = nil;
             break;
             
+        // (The number of elements is read before there is memory for them, so
+        //  that there can be a number and no array)
         case kOXTPickleFieldTypeArrayOfValueRef:
         case kOXTPickleFieldTypeArrayOfNameRef:
         case kOXTPickleFieldTypeArrayOfTypeInfoRef:
@@ -984,9 +988,9 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
                 for(uindex_t i = 0; i < *(uindex_t *)p_aux_ptr; i++)
                     OXTValueRelease((*(OXTValueRef **)p_field_ptr)[i]);
                 free(*(OXTValueRef **)p_field_ptr);
-                *(uindex_t *)p_aux_ptr = 0;
                 *(OXTValueRef *)p_field_ptr = nil;
             }
+            *(uindex_t *)p_aux_ptr = 0;
             break;
         
         case kOXTPickleFieldTypeArrayOfRecord:
@@ -995,9 +999,9 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
                 for(uindex_t i = 0; i < *(uindex_t *)p_aux_ptr; i++)
                     OXTPickleRelease((OXTPickleRecordInfo *)p_extra, *((uint8_t **)p_field_ptr) + i * ((OXTPickleRecordInfo *)p_extra) -> size);
                 free(*(void **)p_field_ptr);
-                *(uindex_t *)p_aux_ptr = 0;
                 *(OXTValueRef *)p_field_ptr = nil;
             }
+            *(uindex_t *)p_aux_ptr = 0;
             break;
             
         case kOXTPickleFieldTypeArrayOfVariant:
@@ -1027,9 +1031,9 @@ static void OXTPickleReleaseField(OXTPickleFieldType p_kind, void *p_base_ptr, v
                     }
                 }
                 free(*(void **)p_field_ptr);
-                *(uindex_t *)p_aux_ptr = 0;
                 *(OXTValueRef *)p_field_ptr = nil;
             }
+            *(uindex_t *)p_aux_ptr = 0;
             break;
             
         default:

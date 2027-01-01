@@ -1,4 +1,4 @@
-# Copyright (C) 2027 OXT-Beyond contributors.
+# Copyright (C) 2026 OXT-Beyond contributors.
 #
 # This file is part of OXT-Beyond.
 #
@@ -14,17 +14,12 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""The JavaScript that a script gives a page on Android, in the browser widget
-(LibBrowser.java) and in the older browser control (BrowserControl.java).
+"""The JavaScript that a script gives to a page in an Android app (mobileControlDo with
+"execute", and a browser widget's), as the Java layer hands it on: in a text between
+quotes, which the page evaluates, with a number that the page gives back with its answer.
+Each tab was a return in it, so a text with a tab, and a comment after //, was an error.
+Here the handlers that write it are taken from their files and run."""
 
-Java writes it into a line of its own, as a text in quotes that the page then
-evaluates. A tab, a backspace and a form feed in it came to the page as the
-end of a line, and a text in quotes that has one is an error.
-
-    python3 -m unittest discover -s tools/ci/tests -p 'test_android_page_scripts.py'
-"""
-
-import ast
 import os
 import re
 import shutil
@@ -34,89 +29,89 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 JAVA = os.path.join(ROOT, 'engine', 'src', 'java', 'com', 'runrev', 'android')
-WIDGET = os.path.join(JAVA, 'libraries', 'LibBrowser.java')
-CONTROL = os.path.join(JAVA, 'nativecontrol', 'BrowserControl.java')
 
-# Reads scripts from one file and writes them into another as Java gives them
-# to a page, with a character 0 between two
-DRIVER = '''import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
+# A language in which Java writes other digits than 0 to 9 (Arabic in Egypt), and one in
+# which it does not
+LANGUAGES = ('ar-EG', 'en-US')
 
-class PageScriptsDriver
+
+def handler(path, start):
+    """The handler of a file of the Java layer whose first line has start, with its braces"""
+    with open(os.path.join(JAVA, *path), encoding='utf-8') as f:
+        found = re.search(r'(?ms)^([ \t]*)[^\n]*%s[^\n]*\n\1\{.*?\n\1\}\n' % re.escape(start), f.read())
+    if not found:
+        raise AssertionError('no handler %s' % start)
+    return found.group(0)
+
+
+PROGRAM = '''
+import java.security.SecureRandom;
+import java.util.*;
+public class PageScripts
 {
-%s
-
+    static String s_page;
+    static class WebView { public void loadUrl(String p_url) { s_page = p_url; } }
+    static class Control
+    {
+        Object m_control_view = new WebView();
+%(control_escape)s
+%(control_execute)s
+    }
+    static class Widget extends WebView
+    {
+%(widget_escape)s
+%(widget_execute)s
+    }
+    static String tagged(String p_tag) { return String.valueOf(s_page.contains("'" + p_tag + "'")); }
     public static void main(String[] args) throws Exception
     {
-        StringBuilder t_written = new StringBuilder();
-        for (String t_script : new String(Files.readAllBytes(Paths.get(args[0])), StandardCharsets.UTF_8).split("\\0"))
-            t_written.append(escapeJSString(t_script)).append((char)0);
-        Files.write(Paths.get(args[1]), t_written.toString().getBytes(StandardCharsets.UTF_8));
+        java.io.PrintStream t_out = new java.io.PrintStream(System.out, true, "UTF-8");
+        for (String t_language : args)
+        {
+            Locale.setDefault(Locale.forLanguageTag(t_language));
+            t_out.println(tagged(new Control().executeJavaScript("1")) + " " +
+                          tagged(new Widget().executeJavaScript("1")) + " " + String.format("%%d", 24).equals("24"));
+        }
+        String t_script = "a\\tb\\bc\\fd\\ne\\rf'g\\"h\\\\i\\u65e5";
+        t_out.println(Control.escapeJSString(t_script));
+        t_out.println(Widget.escapeJSString(t_script));
+        t_out.println(Control.escapeJSString("") + Widget.escapeJSString(""));
+        StringBuilder t_long = new StringBuilder();
+        for (int i = 0; i < 1000000; i++)
+            t_long.append("a\\tb");
+        t_out.println(Control.escapeJSString(t_long.toString()).length() + " " +
+                      Widget.escapeJSString(t_long.toString()).length());
     }
 }
 '''
 
-SCRIPTS = (
-    'document.title',
-    'if (a)\n\tb = "c";\nelse\n\tb = \'d\';',
-    "'a\tb'.length",
-    "'a\bb'.length",
-    "'a\fb'.length",
-    '"a\\tb\\\\c".split("\\\\")',
-    'a\r\nb\rc\nd',
-    '\t\b\f\n\r\'"\\',
-    '// what is after the tab\tis in the comment too\nd()',
-    "'\u00e4\u20ac\U0001f600\u2028'",
-    '100 % 30 + "%41"',
-)
-
-
-def method(path):
-    with open(path, encoding='utf-8') as f:
-        found = re.findall(r'^    public static String escapeJSString\(String p_string\)\n.*?^    }$', f.read(),
-                           re.M | re.S)
-    assert len(found) == 1, path
-    return found[0]
-
 
 @unittest.skipUnless(shutil.which('javac') and shutil.which('java'), 'no JDK')
-class AScriptForAPage(unittest.TestCase):
-    def written(self, path, scripts):
-        """What Java writes into the quotes for each of the scripts"""
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder)
-        driver = os.path.join(folder, 'PageScriptsDriver.java')
-        with open(driver, 'w', encoding='utf-8') as f:
-            f.write(DRIVER % method(path))
-        subprocess.run(['javac', '-encoding', 'UTF-8', '-d', folder, driver],
-                       check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        given, written = os.path.join(folder, 'given'), os.path.join(folder, 'written')
-        with open(given, 'w', encoding='utf-8', newline='') as f:
-            f.write('\0'.join(scripts))
-        # (each letter of a script copied all those before it: a long one took
-        # minutes)
-        subprocess.run(['java', '-cp', folder, 'PageScriptsDriver', given, written], check=True, timeout=60)
-        with open(written, encoding='utf-8', newline='') as f:
-            found = f.read().split('\0')
-        self.assertEqual(found.pop(), '')
-        return found
-
-    def check(self, path):
-        scripts = list(SCRIPTS) + ['var data = "' + 'a\tb' * 1000000 + '";']
-        written = self.written(path, scripts)
-        self.assertEqual(len(written), len(scripts))
-        for script, text in zip(scripts, written):
-            # (these signs in quotes mean the same in Python as in JavaScript)
-            self.assertEqual(ast.literal_eval("'" + text + "'"), script)
-            # An address loses its tabs and the ends of its lines
-            self.assertIsNone(re.search('[\0-\x1f]', text))
-
-    def test_in_the_widget(self):
-        self.check(WIDGET)
-
-    def test_in_the_older_control(self):
-        self.check(CONTROL)
+class PageScripts(unittest.TestCase):
+    def test_a_script_reaches_the_page_as_it_is(self):
+        control, widget = ('nativecontrol', 'BrowserControl.java'), ('libraries', 'LibBrowser.java')
+        program = PROGRAM % {'control_escape': handler(control, 'String escapeJSString('),
+                             'control_execute': handler(control, 'String executeJavaScript('),
+                             'widget_escape': handler(widget, 'String escapeJSString('),
+                             'widget_execute': handler(widget, 'String executeJavaScript(')}
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, 'PageScripts.java'), 'w', encoding='utf-8') as f:
+                f.write(program)
+            done = subprocess.run(['javac', '-encoding', 'UTF-8', '-d', d, os.path.join(d, 'PageScripts.java')],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(done.returncode, 0, done.stdout.decode('utf-8', 'replace'))
+            # (each letter of a script copied all those before it: a long one
+            # took minutes)
+            done = subprocess.run(['java', '-Djava.locale.providers=CLDR', '-cp', d, 'PageScripts'] + list(LANGUAGES),
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+            self.assertEqual(done.returncode, 0, done.stderr.decode('utf-8', 'replace'))
+        said = done.stdout.decode('utf-8').splitlines()
+        # the number is the one that is given back (and this Java does write
+        # other digits in Arabic)
+        self.assertEqual(said[:2], ['true true false', 'true true true'])
+        # a text of JavaScript's that is what the script gave
+        self.assertEqual(said[2:5], ['''a\\tb\\bc\\fd\\ne\\rf\\'g\\"h\\\\i\u65e5'''] * 2 + [''])
+        self.assertEqual(said[5:], ['4000000 4000000'])
 
 
 if __name__ == '__main__':

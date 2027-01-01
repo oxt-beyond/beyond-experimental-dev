@@ -88,6 +88,11 @@ char *os_path_to_native_utf8(const char *p_path)
 	return string_to_utf8(p_path);
 }
 
+char *os_path_utf8_to_native_utf8(const char *p_path)
+{
+	return (strdup(p_path));
+}
+
 char *os_path_from_native(const char *p_native_path)
 {
 	return (strdup(p_native_path));
@@ -184,4 +189,25 @@ static char *resolve_path(const char *p_native_path, int p_links)
 char *os_path_resolve(const char *p_native_path)
 {
 	return resolve_path(p_native_path, 0);
+}
+
+// (The bytes of a path are as they are here, whatever they mean)
+char *os_path_resolve_utf8(const char *p_path)
+{
+	return os_path_resolve(p_path);
+}
+
+FILE *os_file_open_utf8(const char *p_path, const char *p_mode)
+{
+	return fopen(p_path, p_mode);
+}
+
+int os_file_delete_utf8(const char *p_path)
+{
+	return unlink(p_path);
+}
+
+bool os_file_exists_utf8(const char *p_path)
+{
+	return access(p_path, F_OK) == 0;
 }

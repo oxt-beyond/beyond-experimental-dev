@@ -15,6 +15,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 module com.livecode.sort.tests
 
 use com.livecode.sort
@@ -343,6 +347,77 @@ public handler TestDescendingNumericMixed() -- RANDOMIZED
 	put tList into tStable
 	sort tList using handler CompareNumericDescending
 	test "sort using handler descending numeric is stable" when tList is tStable
+end handler
+
+-- The data with these bytes (a text's, all of one byte)
+handler BytesOf(in pText as String) returns Data
+	variable tData as Data
+	variable tChar
+	put the empty data into tData
+	repeat for each char tChar in pText
+		put the byte with code (the code of tChar) after tData
+	end repeat
+	return tData
+end handler
+
+public handler TestBinary()
+	variable tList as List
+	variable tSorted as List
+	put [BytesOf("b"), BytesOf("ab"), BytesOf("\u{ff}"), BytesOf("a"), BytesOf("\u{0}"), BytesOf("B")] into tList
+	put [BytesOf("\u{0}"), BytesOf("B"), BytesOf("a"), BytesOf("ab"), BytesOf("b"), BytesOf("\u{ff}")] into tSorted
+
+	sort tList in ascending byte order
+	test "sort ascending bytes" when tList is tSorted
+
+	sort tList in descending byte order
+	reverse tSorted
+	test "sort descending bytes" when tList is tSorted
+
+	sort tList in ascending order
+	reverse tSorted
+	test "sort ascending generic (bytes)" when tList is tSorted
+
+	sort tList in descending order
+	reverse tSorted
+	test "sort descending generic (bytes)" when tList is tSorted
+end handler
+
+-- There are no values for a time yet, so there is nothing to sort by
+public handler TestChronologicalLeavesAsItIs()
+	variable tList as List
+	put [3, 1, 2] into tList
+	sort tList in ascending chronological order
+	test "sort ascending chronological" when tList is [3, 1, 2]
+	sort tList in descending chronological order
+	test "sort descending chronological" when tList is [3, 1, 2]
+end handler
+
+handler TestSort_Mixed()
+	variable tList as List
+	put [1, "a"] into tList
+	sort tList
+end handler
+handler TestSort_BytesOfText()
+	variable tList as List
+	put ["b", "a"] into tList
+	sort tList in ascending byte order
+end handler
+handler TestSort_TextOfNumbers()
+	variable tList as List
+	put [2, 1] into tList
+	sort tList in ascending text order
+end handler
+handler TestSort_NumbersOfText()
+	variable tList as List
+	put ["2", "1"] into tList
+	sort tList in descending numeric order
+end handler
+
+public handler TestSortThrows()
+	MCUnitTestHandlerThrows(TestSort_Mixed, "sort elements of two kinds")
+	MCUnitTestHandlerThrows(TestSort_BytesOfText, "sort strings as bytes")
+	MCUnitTestHandlerThrows(TestSort_TextOfNumbers, "sort numbers as text")
+	MCUnitTestHandlerThrows(TestSort_NumbersOfText, "sort strings as numbers")
 end handler
 
 handler InvalidSortHandler_Args(in pValue as any) returns Integer

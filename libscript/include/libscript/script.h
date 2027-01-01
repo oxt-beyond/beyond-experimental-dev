@@ -343,7 +343,7 @@ enum OXTScriptHandlerTypeParameterMode : unsigned int
     kOXTScriptHandlerTypeParameterMode__Last
 };
 
-enum OXTScriptHandlerAttributes
+enum OXTScriptHandlerAttributes : unsigned int
 {
     kOXTScriptHandlerAttributeSafe = 0 << 0,
     kOXTScriptHandlerAttributeUnsafe = 1 << 0,

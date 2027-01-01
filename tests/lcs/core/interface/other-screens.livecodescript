@@ -168,6 +168,22 @@ on TestScreensWithFewColors
    TestAssertIs "a screen with 8 bits", word 1 of ColorsAsSeen(), "PseudoColor"
 end TestScreensWithFewColors
 
+on TestBackdropOnOtherScreens
+   local tDepth
+   repeat for each item tDepth in "15,16,24,30"
+      NewScreen "800x600x" & tDepth
+      NewProgram
+      TestAssertIs "a picture behind the stacks with" && tDepth && "bits", OnIt(Written("local tData, tSaid" & \
+            "/repeat 64 times/put numToByte(0) & numToByte(255) & numToByte(255) & numToByte(0) after tData/end repeat" & \
+            "/create image 'picture'/set the width of image 'picture' to 8/set the height of image 'picture' to 8" & \
+            "/set the imageData of image 'picture' to tData" & \
+            "/set the backdrop to 'blue'/put OnTheScreen(20, 20) into tSaid" & \
+            "/set the backdrop to the id of image 'picture'/put space & OnTheScreen(20, 20) && OnTheScreen(500, 560) after tSaid" & \
+            "/set the backdrop to 'none'/return tSaid && OnTheScreen(20, 20)")), \
+            "0,0,255 255,255,0 255,255,0 0,0,0"
+   end repeat
+end TestBackdropOnOtherScreens
+
 -- an X server has several ways to show colours, and the engine can be told to take another one
 on TestWaysToShowColors
    local tVisual, tKinds, tKind, tDepth, tSeen
@@ -224,7 +240,7 @@ end TestWindowManagerWlroots
 -- pOwned: what the palette belongs to while the stack One is in use, pAway: what comes to it while
 -- that is minimized, around what comes to the other stack, and pBack: when it is back
 private command Manages pName, pOwned, pAway, pBack
-   local tFrame, tWithTwo
+   local tFrame, tWithTwo, tThen
    NewScreen "1000x800x24"
    Desktop "manage" && pName
    NewProgram
@@ -250,8 +266,13 @@ private command Manages pName, pOwned, pAway, pBack
 
    put KeysAndMouseAsked("frame" && IdOf("One")) into tFrame
    TestAssertIs "a frame", tFrame is not 0, pName is "GNOME Shell"
-   get OnIt(Written("hide stack 'One'/show stack 'One'/close stack 'Two'/go stack 'Two' in a new window/hide stack 'Two'/show stack 'Two'"))
-   InOrder "closed and opened again at once", "One() Two() Tool(Two)"
+   -- (at once, but for the ones made with wlroots: there the stack that gets the keyboard meanwhile asks for
+   -- it with its palettes, and whether that comes before the window or after it is up to chance)
+   put Either(pName is "wlroots wm", "/get WhatHappens()/", "/") into tThen
+   get OnIt(Written("hide stack 'One'" & tThen & "show stack 'One'"))
+   InOrder "hidden and shown again", "Two() One() Tool" & pOwned
+   get OnIt(Written("close stack 'Two'" & tThen & "go stack 'Two' in a new window" & tThen & "hide stack 'Two'" & tThen & "show stack 'Two'"))
+   InOrder "closed and opened again", "One() Two() Tool(Two)"
    TestAssertIs "it got a new frame", KeysAndMouseAsked("frame" && IdOf("One")) is not tFrame, pName is "GNOME Shell"
    -- (what they said then is not asked)
    get OnIt("return WhatHappens()")

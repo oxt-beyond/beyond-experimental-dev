@@ -472,6 +472,59 @@ TEST_F(sockets, a_connection)
 	EXPECT_EQ(Log({"came " + t_name + ", " + Host::Text(t_socket->name)}), Asked());
 }
 
+// One computer comes to several listeners from the same port. A script has to be able to
+// tell the connections apart
+TEST_F(sockets, connections_from_one_port)
+{
+	const int kCount = 4;
+	OXTSocketHandle t_ends[kCount];
+	std::vector<std::string> t_names;
+	int t_port = 0;
+	for (int i = 0; i < kCount; i++)
+	{
+		struct sockaddr_in t_address;
+		OXTSocket *t_listener = Accept(false, t_address);
+		ASSERT_NE(nullptr, t_listener);
+
+		t_ends[i] = socket(AF_INET, SOCK_STREAM, 0);
+		int t_yes = 1;
+		EXPECT_EQ(0, setsockopt(t_ends[i], SOL_SOCKET, SO_REUSEADDR, (const char *)&t_yes, sizeof(t_yes)));
+#if defined(SO_REUSEPORT)
+		setsockopt(t_ends[i], SOL_SOCKET, SO_REUSEPORT, (const char *)&t_yes, sizeof(t_yes));
+#endif
+		struct sockaddr_in t_from = ThisComputer(t_port);
+		ASSERT_EQ(0, bind(t_ends[i], (struct sockaddr *)&t_from, sizeof(t_from)));
+		t_port = PortOf(t_ends[i]);
+
+		// (the first one has ended by the time that the last one comes)
+		if (i == kCount - 1)
+		{
+			OXTS_destroy_socket(t_ends[0]);
+			Handle(OXTsockets[1]);
+			ASSERT_EQ(0, (int)OXTsockets[1]->fd);
+			Asked();
+		}
+
+		ASSERT_EQ(0, connect(t_ends[i], (struct sockaddr *)&t_address, sizeof(t_address)));
+		Handle(t_listener);
+		ASSERT_EQ(2u * i + 2, OXTsockets.GetCount());
+		t_names.push_back(Host::Text(OXTsockets[2 * i + 1]->name));
+		EXPECT_EQ(Log({"came " + t_names[i] + ", " + Host::Text(t_listener->name)}), Asked());
+	}
+
+#if defined(_WIN32)
+	// (there each has a number of its own)
+	EXPECT_NE(t_names[0], t_names[1]);
+	EXPECT_NE(t_names[0], t_names[2]);
+	EXPECT_NE(t_names[1], t_names[2]);
+#else
+	std::string t_name = "127.0.0.1:" + std::to_string(t_port);
+	EXPECT_EQ(std::vector<std::string>({t_name, t_name + "|2", t_name + "|3", t_name}), t_names);
+#endif
+	for (int i = 1; i < kCount; i++)
+		OXTS_destroy_socket(t_ends[i]);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Names
 

@@ -19,6 +19,12 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- The commands of phones, without a parameter that they need, and with a text in the
 -- place of a number. The engine went on with what it did not have, and the app ended
 -- (LiveCode Community 9.6.3 does the same).
+--
+-- And what the engine's Java tells it: the size of the screen, a notification, a page's
+-- answer. CI runs these tests a second time with the app in Arabic (android_tests.py
+-- run --language), whose digits Java writes there unless it is told otherwise.
+
+local sPageLoaded
 
 on TestSetup
    TestSkipIfNot "platform", "android"
@@ -123,3 +129,103 @@ on TestPropertiesOfNativeControls
    TestAssert "whether an input scrolls", tScrolls is among the items of "true,false"
    TestAssert "the size of a video that is not there", tSize is "0,0"
 end TestPropertiesOfNativeControls
+
+-- Three letters that no native text has: one of Polish, one of Japanese, and an emoji
+private function everyAlphabet
+   return numToCodepoint(0x141) & numToCodepoint(0x65E5) & numToCodepoint(0x1F389)
+end everyAlphabet
+
+-- On a phone in Arabic, Persian or Bengali these were all 0
+on TestTheSizeOfTheScreen
+   local tScreen, tWorking, tEffective
+   put the screenRect into tScreen
+   put the working screenRect into tWorking
+   put the effective working screenRect into tEffective
+   TestDiagnostic tScreen & "; working" && tWorking & "; effective" && tEffective
+   TestAssert "the screen has a size", item 3 of tScreen > item 1 of tScreen and item 4 of tScreen > item 2 of tScreen
+   TestAssert "what is left of it for a stack has one", \
+         item 3 of tWorking > item 1 of tWorking and item 4 of tWorking > item 2 of tWorking
+   TestAssert "and what the keyboard leaves", \
+         item 3 of tEffective > item 1 of tEffective and item 4 of tEffective > item 2 of tEffective
+end TestTheSizeOfTheScreen
+
+-- Its texts came back with a ? for each such letter, and on a phone in Arabic it was not
+-- found again, and not taken away
+on TestANotificationComesBackAsItWasMade
+   local tText, tId, tDetails, tAfter, tSays, tError
+   put everyAlphabet() into tText
+   mobileCreateLocalNotification "a" & tText, "b" & tText, "c" & tText, the seconds + 3600, false, 0
+   put the result into tId
+   TestDiagnostic "its number:" && tId
+   TestAssert "it has a number", tId is an integer and tId > 0
+   try
+      put mobileGetNotificationDetails(tId) into tDetails
+   catch tError
+      TestDiagnostic tError
+   end try
+   TestAssert "its text", tDetails["body"] is "a" & tText
+   TestAssert "its title", tDetails["title"] is "b" & tText
+   TestAssert "what it brings", tDetails["payload"] is "c" & tText
+   mobileCancelLocalNotification tId
+   try
+      put mobileGetNotificationDetails(tId) into tAfter
+   catch tError
+      put "it is gone" into tSays
+   end try
+   TestAssert "none once it is taken away", tSays is "it is gone" or tAfter["body"] is empty
+end TestANotificationComesBackAsItWasMade
+
+on TestAVideoWithANameInEveryAlphabet
+   local tFile, tBack, tUrl, tUrlBack
+   put specialFolderPath("documents") & "/" & everyAlphabet() & ".mp4" into tFile
+   put "http://localhost/" & everyAlphabet() & ".mp4" into tUrl
+   mobileControlCreate "player", "a player"
+   mobileControlSet "a player", "filename", tFile
+   put mobileControlGet("a player", "filename") into tBack
+   mobileControlSet "a player", "filename", tUrl
+   put mobileControlGet("a player", "filename") into tUrlBack
+   mobileControlDelete "a player"
+   TestAssert "a file", tBack is tFile
+   TestAssert "an address", tUrlBack is tUrl
+end TestAVideoWithANameInEveryAlphabet
+
+on browserFinishedLoading
+   put true into sPageLoaded
+end browserFinishedLoading
+
+-- A browser control with a page in it
+private command makeAPage
+   local tUntil
+   put false into sPageLoaded
+   mobileControlCreate "browser", "a browser"
+   mobileControlDo "a browser", "load", "http://localhost/", "<html><body>a page</body></html>"
+   put the milliseconds + 20000 into tUntil
+   repeat until sPageLoaded or the milliseconds > tUntil
+      wait 100 milliseconds with messages
+   end repeat
+   TestAssert "the page is there", sPageLoaded
+end makeAPage
+
+-- The answer is known by a number in the script that the page gets. On a phone in Arabic
+-- it was not that number, and the result was "error", after half a minute
+on TestAPageAnswersAScript
+   local tSum, tText
+   makeAPage
+   mobileControlDo "a browser", "execute", "1 + 1"
+   put the result into tSum
+   mobileControlDo "a browser", "execute", "document.body.textContent + '" & everyAlphabet() & "'"
+   put the result into tText
+   mobileControlDelete "a browser"
+   TestAssert "a number", tSum is 2
+   TestAssert "a text", tText is "a page" & everyAlphabet()
+end TestAPageAnswersAScript
+
+-- Each tab of the script was a return for the page: this script was an error
+on TestATabInThePagesScript
+   local tText
+   makeAPage
+   mobileControlDo "a browser", "execute", "'a" & tab & "b' // a" & tab & "note"
+   put the result into tText
+   mobileControlDelete "a browser"
+   TestAssert "it is a tab", tText is "a" & tab & "b"
+end TestATabInThePagesScript

@@ -946,6 +946,68 @@ class ChangedOnPurpose(Folders):
         self.assertEqual(self.compare(old, new)[0], drawing_diff.DIFFERENT)
         self.assertEqual(self.compare(old, new, '--changed', self.changed)[0], drawing_diff.SAME)
 
+    def test_its_lines_alone_may_lie_elsewhere(self):
+        """Then the text, the areas and the pictures of its PDF are compared as ever."""
+        self.write('lines/case-00[45]   its border lies where the screen has it\nlines/case-09*   a second reason\n')
+        frame = '0 0 1 RG 10 10 50 40 re S'
+        old = self.run_of('old', pages.new(extra=frame))
+        new = self.run_of('new', pages.new(extra='0 0 1 RG 10 10 51 41 re S'))
+        report = os.path.join(self.work, 'report')
+        self.assertEqual(self.compare(old, new)[0], drawing_diff.DIFFERENT)
+        status, said = self.compare(old, new, '--changed', self.changed, '--report', report)
+        self.assertEqual(status, drawing_diff.SAME)
+        self.assertEqual(re.sub(r' \(1 of its \d+ parts differ, first in the drawing .*\)', ' (...)', said).split('\n'), [
+            'Every measurement and every pixel that the engine draws of %s and %s agree.' % (old, new),
+            '1 printed PDF(s) differ in where a line lies, and in nothing else, which was changed on purpose:',
+            '  case-004: its border lies where the screen has it (...)',
+            'Nothing needed these entries of the --changed file any more: lines/case-09*.'])
+        self.assertEqual(sorted(os.listdir(report)), ['case-004.new.pdf', 'case-004.old.pdf'])
+        # and it is no reason to run the old engine again
+        self.assertEqual(self.check(old, old, new), drawing_diff.SAME)
+
+        def other(**changes):
+            changes.setdefault('extra', frame)
+            return self.run_of('run-%d' % len(os.listdir(self.work)), pages.new(**changes))
+        for changes in (dict(extra='0 0 1 RG 59.5 50.5 -50 -40 re S'),              # (from another corner on)
+                        dict(corners=((20, 141), (120, 141), (70, 190)))):          # (one that is no box)
+            self.assertEqual(self.compare(old, other(**changes), '--changed', self.changed)[0], drawing_diff.SAME, changes)
+        for changes in (dict(extra='0 0 1 RG 10 10 51.5 40 re S'),                  # further than a point
+                        dict(extra='[3 2] 0 d 0 0 1 RG 10 10 51 41 re S'),          # with something else about it
+                        dict(extra='0 0 1 RG 2 w 10 10 51 41 re S'), dict(extra='0 0 0.9 RG 10 10 51 41 re S'),
+                        dict(extra='q 0 0 40 40 re W n 0 0 1 RG 10 10 51 41 re S Q'),
+                        dict(extra='0 0 1 rg 10 10 51 41 re f'),                    # an area
+                        dict(extra=frame + ' ' + frame), dict(extra=''),            # a line more, or less
+                        dict(box=(20, 20, 120, 80.5)), dict(text_at=(30.5, 120)), dict(pixel=0), dict(title='x')):
+            self.assertEqual(self.compare(old, other(**changes), '--changed', self.changed)[0], drawing_diff.DIFFERENT, changes)
+        # an entry of the whole PDF is enough by itself
+        self.write('lines/case-004   a reason\ncase-004   another\n')
+        self.assertIn('  case-004: another (', self.compare(old, new, '--changed', self.changed)[1])
+
+    def test_the_lines_of_what_is_seen_through_and_of_two_versions_of_cairo(self):
+        self.write('lines/case-004   its border lies where the screen has it\n')
+
+        def compare(one, other):
+            runs = [self.run_of('run-%d' % len(os.listdir(self.work)), x) for x in (one, other)]
+            for x in runs:
+                os.rename(x, x + '-')       # (so that the next is not of the same name)
+            return self.compare(*([x + '-' for x in runs] + ['--changed', self.changed]))[0]
+        # lines in a group
+        was = pages.new(framed=(25, 92, 60, 108))
+        self.assertEqual(compare(was, pages.new(framed=(25, 92, 61, 109))), drawing_diff.SAME)
+        self.assertEqual(compare(was, pages.new(framed=(25, 92, 62, 108))), drawing_diff.DIFFERENT)
+        for changes in (dict(group_alpha=0.4), dict(in_group=(0, 0.9, 0))):
+            self.assertEqual(compare(was, pages.new(framed=(25, 92, 61, 109), **changes)), drawing_diff.DIFFERENT, changes)
+        # two versions of cairo, with what is known to be shown in another way or without
+        further = ((20, 141), (120, 141), (70, 190))
+        for changes in ({}, dict(coloured=True)):
+            self.assertEqual(compare(pages.old(), pages.new(corners=further, **changes)), drawing_diff.SAME, changes)
+            self.assertEqual(compare(pages.old(), pages.new(corners=further, letters='AB', **changes)), drawing_diff.DIFFERENT)
+        self.assertEqual(compare(pages.old(writer='cairo 1.18.2'), pages.new(corners=further)), drawing_diff.SAME)
+        self.assertEqual(compare(pages.old(writer='cairo 1.18.2'), pages.new(corners=further, coloured=True)),
+                         drawing_diff.DIFFERENT)
+        # what cannot be read is not the same
+        self.assertEqual(compare(was, pages.new(framed=(25, 92, 61, 109), extra='0 0 5 5 re b')), drawing_diff.DIFFERENT)
+
     def test_and_nothing_else(self):
         old = self.run_of('old')
         for i, new in enumerate((
@@ -1222,8 +1284,10 @@ class Files(unittest.TestCase):
 
     # What is printed otherwise, as the screen shows it, of what has no text or has it between two points
     PRINTED_OTHERWISE = '(effect|gradient|ink|stroke)-|text-.*-box|field-(fixed|pictures|runs|table|tabs)$'
-    # and what a PDF alone shows otherwise: such a text too, and an image that is partly clear
-    IN_A_PDF_OTHERWISE = PRINTED_OTHERWISE + '|pdf-(links|pages|paper|pictures|places)$|styled-html$'
+    # and what a PDF alone shows otherwise: such a text too, an image that is partly clear, and a
+    # shape that has a line around it
+    WITH_A_LINE_AROUND = '|shape-(oval|rectangle|roundrect)-'
+    IN_A_PDF_OTHERWISE = PRINTED_OTHERWISE + '|pdf-(links|pages|paper|pictures|places)$|styled-html$' + WITH_A_LINE_AROUND
     # and on Windows, the theme's check marks, arrows and knobs
     THEMED_OTHERWISE = '|controls-buttons$'
     # and on its paper, a closed line, what is filled, and a see-through object, which is a
@@ -1233,7 +1297,8 @@ class Files(unittest.TestCase):
     def test_the_entries_of_the_changed_file_stand_for_cases(self):
         cases = self.cases() + self.shapes()
         changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-windows.txt'))
-        every = cases + [before + case for before in (drawing_diff.ON_SCREEN,) + drawing_diff.ON_PAPER for case in cases]
+        every = cases + [before + case for before in (drawing_diff.LINES, drawing_diff.ON_SCREEN) + drawing_diff.ON_PAPER
+                         for case in cases]
         every += [drawing_diff.BEHIND_TEXT + 'printed/' + case for case in cases]
         every += [drawing_diff.DRAWN + paper + case for paper in drawing_diff.ON_PAPER for case in cases]
         every += self.measurements()
@@ -1255,8 +1320,18 @@ class Files(unittest.TestCase):
         for system in ('windows', 'macos', 'linux'):
             changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-%s.txt' % system))
             for case in [x for x in self.shapes() if re.match('(effect|gradient|ink)-', x)] + [
-                    'stroke-arrows', 'text-latin-arimo-box', 'field-table', 'field-tabs', 'pdf-pictures']:
+                    'stroke-arrows', 'text-latin-arimo-box', 'field-table', 'field-tabs', 'pdf-pictures',
+                    'field-bidi', 'field-runs', 'controls-buttons'] + [
+                        x for x in self.shapes() if re.match(self.WITH_A_LINE_AROUND[1:], x)]:
                 self.assertTrue(drawing_diff.why_changed(case, changed), (system, case))
+            # Of a plain text only the line around its field lies elsewhere, and of a shape that
+            # is seen through the line around it: all else of these is compared as ever
+            plain = [x for x in self.cases() if re.match('text-(latin|greek|cyrillic|long|tabs|cjk)-(arimo|tinos|cousine|droid)-', x)
+                     and not re.search('-box', x)] + [x for x in self.shapes() if x.startswith('blend-')]
+            self.assertGreater(len(plain), 30)
+            for case in plain:
+                self.assertIsNone(drawing_diff.why_changed(case, changed), (system, case))
+                self.assertTrue(drawing_diff.why_changed(drawing_diff.LINES + case, changed), (system, case))
 
     def test_in_a_browser_only_labels_in_two_directions_lists_and_missing_letters_were_changed(self):
         cases = self.cases()
@@ -1303,7 +1378,8 @@ class Files(unittest.TestCase):
         # (the thumb is a picture on paper too)
         cases = self.cases() + self.shapes()
         changed = drawing_diff.read_changed(os.path.join(CI, 'drawing-changed-macos.txt'))
-        every = cases + [drawing_diff.ON_SCREEN + case for case in cases] + self.measurements()
+        every = cases + [before + case for before in (drawing_diff.LINES, drawing_diff.ON_SCREEN) for case in cases]
+        every += self.measurements()
         for entry in changed:
             self.assertTrue([x for x in every if drawing_diff.why_changed(x, [entry])], entry)
         for case in cases:

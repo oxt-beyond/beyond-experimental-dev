@@ -1570,6 +1570,8 @@ class OXTAdd : public OXTStatement
 	// OXT-Beyond: the compile step's choice (parse; variable.h,
 	// OXTfastpaths): destvar is a whole local of the handler.
 	bool m_fast_dest;
+	// (and that dest is a place that stays the same: OXTChunk::isplainplace)
+	bool m_plain_dest;
 public:
 	OXTAdd()
 	{
@@ -1577,6 +1579,7 @@ public:
 		dest = NULL;
 		destvar = NULL;
 		m_fast_dest = false;
+		m_plain_dest = false;
 	}
 	virtual ~OXTAdd();
 	virtual Parse_stat parse(OXTScriptPoint &);
@@ -1591,6 +1594,8 @@ class OXTDivide : public OXTStatement
 	// OXT-Beyond: the compile step's choice (parse; variable.h,
 	// OXTfastpaths): destvar is a whole local of the handler.
 	bool m_fast_dest;
+	// (and that dest is a place that stays the same: OXTChunk::isplainplace)
+	bool m_plain_dest;
 public:
 	OXTDivide()
 	{
@@ -1598,6 +1603,7 @@ public:
 		dest = NULL;
 		destvar = NULL;
 		m_fast_dest = false;
+		m_plain_dest = false;
 	}
 	virtual ~OXTDivide();
 	virtual Parse_stat parse(OXTScriptPoint &);
@@ -1612,6 +1618,8 @@ class OXTMultiply : public OXTStatement
 	// OXT-Beyond: the compile step's choice (parse; variable.h,
 	// OXTfastpaths): destvar is a whole local of the handler.
 	bool m_fast_dest;
+	// (and that dest is a place that stays the same: OXTChunk::isplainplace)
+	bool m_plain_dest;
 public:
 	OXTMultiply()
 	{
@@ -1619,6 +1627,7 @@ public:
 		dest = NULL;
 		destvar = NULL;
 		m_fast_dest = false;
+		m_plain_dest = false;
 	}
 	virtual ~OXTMultiply();
 	virtual Parse_stat parse(OXTScriptPoint &);
@@ -1633,6 +1642,8 @@ class OXTSubtract : public OXTStatement
 	// OXT-Beyond: the compile step's choice (parse; variable.h,
 	// OXTfastpaths): destvar is a whole local of the handler.
 	bool m_fast_dest;
+	// (and that dest is a place that stays the same: OXTChunk::isplainplace)
+	bool m_plain_dest;
 public:
 	OXTSubtract()
 	{
@@ -1640,6 +1651,7 @@ public:
 		dest = NULL;
 		destvar = NULL;
 		m_fast_dest = false;
+		m_plain_dest = false;
 	}
 	virtual ~OXTSubtract();
 	virtual Parse_stat parse(OXTScriptPoint &);
