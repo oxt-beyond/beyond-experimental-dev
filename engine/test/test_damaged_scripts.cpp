@@ -80,6 +80,8 @@ const char *s_scripts[] =
 	"on other\n   lock screen for visual effect in rect 1, 2, 3, 4\n   unlock screen with push left slow\n   open socket to \"localhost:80\" with message \"connected\"\n   read from socket x until crlf with message \"done\"\n   encrypt tData using \"aes256\" with key tKey at 256 bit\n"
 	"   start using stack \"lib\"\n   insert script of me into back\n   load URL x with message \"loaded\"\n   put the milliseconds, $HOME, $1, param(2), the paramCount\n   quit 3\nend other",
 	"function readings\n   get the number of buttons of card 1 of this stack + the number of words in \"a b\" + number(chars of x)\n   get matchText(it, \"(a)(b)?\", t1, t2) & random(3) & char 2 of \"abc\" & last item of any line of t\n   return baseConvert(the length of it, 10, 16) & max(1, 2, 3) & the ticks\nend readings",
+	"alias \"rev*\" for \"oxt*\"\nalias \"copyIt\" for \"oxtCopy\" -- an old name\n\ncommand oxtCopy pFrom\n   revWrite pFrom & oxtRead(pFrom)\nend oxtCopy\n"
+	"private command oxtWrite pText\n   put pText\nend oxtWrite\nfunction oxtRead pFrom\n   return the rect of pFrom\nend oxtRead",
 	"local sOne, sTwo = 2\nglobal gThree\nconstant kFour = 4\n\nafter keyDown pKey\n   if pKey is \"q\" then\n      if sOne then put 1\n      else put 2\n   else\n      put 3\n   end if\nend keyDown",
 };
 

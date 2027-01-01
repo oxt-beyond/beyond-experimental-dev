@@ -135,15 +135,18 @@ bool OXTSegment::FindBreakInWord(coord_t p_max_width, OXTBlock*& x_block, findex
     t_spaces_end = t_word_block->GetOffset();
     while(t_spaces_end < t_word_end && OXTParagraph::TextIsWordBreak(m_Parent->getparent()->GetCodepointAtIndex(t_spaces_end)))
         t_spaces_end++;
-    if (t_spaces_end == t_word_end)
-        t_word_block = NULL;
+    bool t_word_goes_on;
+    t_word_goes_on = t_spaces_end == t_word_end;
 
     OXTBlock *t_block;
     t_block = m_FirstBlock;
     while(t_width <= p_max_width)
     {
+        bool t_word_ends_here;
+        t_word_ends_here = !t_word_goes_on && t_block == t_word_block;
+
         findex_t t_end;
-        t_end = t_block == t_word_block ? t_word_end : t_block->GetOffset() + t_block->GetLength();
+        t_end = t_word_ends_here ? t_word_end : t_block->GetOffset() + t_block->GetLength();
 
         findex_t t_index;
         if (t_block->fitinword(p_max_width - t_width, t_end, t_block != m_LastBlock, t_index))
@@ -153,7 +156,7 @@ bool OXTSegment::FindBreakInWord(coord_t p_max_width, OXTBlock*& x_block, findex
             t_found = true;
         }
 
-        if (t_block == t_word_block || t_block == m_LastBlock)
+        if (t_word_ends_here || t_block == m_LastBlock)
             break;
 
         t_width += t_block->getwidth(NULL, t_width);
@@ -167,7 +170,7 @@ bool OXTSegment::FindBreakInWord(coord_t p_max_width, OXTBlock*& x_block, findex
 // Fit measures a word as a whole, and would do so again for each line with all
 // that is left. But a word is too wide as soon as one of its marks is, and the
 // line ends at the mark before that one: what comes behind makes no difference.
-bool OXTSegment::FindBreakAtMark(coord_t p_max_width, OXTBlock*& r_block, findex_t& r_index)
+bool OXTSegment::FindBreakAtMark(coord_t p_max_width, OXTBlock*& r_block, findex_t& r_index) const
 {
     OXTBlock *t_break_block;
     t_break_block = NULL;

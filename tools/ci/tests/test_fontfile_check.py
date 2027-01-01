@@ -670,14 +670,13 @@ class TheLinuxFonts(unittest.TestCase):
         self.assertIn('t_current == s_font_config', follow)
         self.assertIn('pango_fc_font_map_set_config_ptr((PangoFcFontMap *) s_font_map, t_current);', follow)
         # before it draws, measures or measures the image bounds
-        for head in ('void OXTGContextDrawPlatformText(', 'OXTGFloat __OXTGContextMeasurePlatformText(',
-                     'bool OXTGContextMeasurePlatformTextImageBounds('):
+        self.assertIn('pango_layout_set_text(', self.body(self.text, 'static PangoLayoutLine *lnx_pango_lay_out('))
+        for head, lays_out in (('void OXTGContextDrawPlatformText(', 'lnx_pango_lay_out('),
+                               ('OXTGFloat __OXTGContextMeasurePlatformText(', 'pango_layout_set_text('),
+                               ('bool OXTGContextMeasurePlatformTextImageBounds(', 'pango_layout_set_text(')):
             body = self.body(self.text, head)
             self.assertIn('lnx_pango_follow_font_config();', body, head)
-            # (lnx_pango_lay_out gives the layout its text too)
-            laid_out = re.search(r'pango_layout_set_text\(|lnx_pango_lay_out\(', body)
-            self.assertIsNotNone(laid_out, head)
-            self.assertLess(body.index('lnx_pango_follow_font_config();'), laid_out.start(), head)
+            self.assertLess(body.index('lnx_pango_follow_font_config();'), body.index(lays_out), head)
 
     def test_a_loaded_family_takes_the_spelling_it_already_has(self):
         # Issue #639: Pango 1.57 crashed on a family that differs only in case

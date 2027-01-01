@@ -35,17 +35,9 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <utility>
 #include <vector>
 
-// What no object of today asks for, and a context can have all the same
-class RecordedDrawingUnused : public OXTContext
-{
-public:
-	void clearorigin(void) {}
-	void draweps(real8, real8, int2, real8, real8, int2, int2, const char *, const char *, uint4, const char *, uint4, const char *, uint2, uint2, OXTFontStruct *, const OXTRectangle&) {}
-};
-
 // What an object draws, as text: a line for each thing, with all that decides how it looks. So a
 // test can tell what is drawn where there is no screen, and say it in words.
-class RecordedDrawing : public RecordedDrawingUnused
+class RecordedDrawing : public OXTContext
 {
 public:
 	// What was drawn. A line begins with what it is, and ends with its colour
