@@ -201,6 +201,10 @@ static bool __OXTMemoryOutputStreamGetAvailableForWrite(OXTStreamRef p_stream, s
 
 static bool __OXTMemoryOutputStreamWrite(OXTStreamRef p_stream, const void *p_buffer, size_t p_amount)
 {
+	// (Nothing may come from nowhere: an empty array has no address)
+	if (p_amount == 0)
+		return true;
+	
 	__OXTMemoryOutputStream *self;
 	self = (__OXTMemoryOutputStream *)OXTStreamGetExtraBytesPtr(p_stream);
 	if (p_amount > self -> capacity - self -> length)
