@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "dispatch.h"
 #include "stack.h"
+#include "nomemory.h"
 #include "stacklst.h"
 #include "util.h"
 #include "mode.h"
@@ -928,7 +929,11 @@ void OXTLinuxStackWindow::DoUniconify(void)
 void OXTLinuxStackWindow::DoSetTitle(OXTStringRef p_title)
 {
 	OXTAutoStringRefAsUTF8String t_title;
-	/* UNCHECKED */ t_title . Lock(p_title);
+	if (!t_title . Lock(p_title))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
 
 	gdk_window_set_title(m_handle, *t_title);
 }

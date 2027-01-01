@@ -60,7 +60,7 @@ OXTPlatformWindow::OXTPlatformWindow(void)
     // MW-2014-05-02: [[ Bug 12348 ]] Make sure we initialize this value appropriately.
     m_use_text_input = false;
     
-	/* UNCHECKED */ OXTRegionCreate(m_dirty_region);
+	OXTMust(OXTRegionCreate(m_dirty_region));
 	m_is_visible = false;
 	m_is_focused = false;
 	m_is_iconified = false;
