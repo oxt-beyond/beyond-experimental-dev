@@ -122,7 +122,9 @@ bool OXTCefLinuxBrowser::PlatformGetRect(OXTBrowserRect &r_rect)
 	int32_t t_win_x, t_win_y;
 	uint32_t t_width, t_height, t_border_width, t_depth;
 
-	XGetGeometry(t_display, t_window, &t_root, &t_win_x, &t_win_y, &t_width, &t_height, &t_border_width, &t_depth);
+	// (There is none when the window is gone, with the stack that it was in)
+	if (XGetGeometry(t_display, t_window, &t_root, &t_win_x, &t_win_y, &t_width, &t_height, &t_border_width, &t_depth) == 0)
+		return false;
 
 	r_rect.left = t_win_x;
 	r_rect.top = t_win_y;
@@ -158,8 +160,8 @@ bool OXTCefLinuxBrowser::PlatformGetVisible(bool &r_visible)
 		return false;
 
 	XWindowAttributes t_attributes;
-	
-	XGetWindowAttributes(t_display, t_window, &t_attributes);
+	if (XGetWindowAttributes(t_display, t_window, &t_attributes) == 0)
+		return false;
 	
 	r_visible = t_attributes.map_state != IsUnmapped;
 	

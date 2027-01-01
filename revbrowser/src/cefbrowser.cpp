@@ -617,10 +617,12 @@ public:
 	}
 
 	// IM-2014-07-21: [[ Bug 12296 ]] Method to allow owner to notify client of its deletion
+	// (What a script of the page gives can still come, until the browser is gone:
+	// OnBeforeClose)
 	void OnOwnerClosed(void)
 	{
 		m_owner = nil;
-		if (m_pending_results.EndAll() || m_source_waits > 0)
+		if (m_source_waits > 0)
 			OXTCefRunloopBreakWait();
 	}
 
@@ -846,6 +848,10 @@ public:
 	{
 		if (m_owner != nil)
 			m_owner->OnCefBrowserClosed(p_browser);
+
+		// OXT-Beyond: what the page was asked and has not answered stays without an answer
+		if (p_browser->GetIdentifier() == m_browser_id && m_pending_results.EndAll())
+			OXTCefRunloopBreakWait();
 		
 		OXTCefDecrementInstanceCount();
 	}
