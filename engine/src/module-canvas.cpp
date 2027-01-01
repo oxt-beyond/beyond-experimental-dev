@@ -1124,8 +1124,13 @@ static hash_t __OXTCanvasTransformHash(OXTValueRef p_value)
 
 static bool __OXTCanvasTransformDescribe(OXTValueRef p_value, OXTStringRef &r_desc)
 {
-	// TODO - implement describe
-	return false;
+	const __OXTCanvasTransformImpl *t_transform;
+	t_transform = OXTCanvasTransformGet(static_cast<OXTCanvasTransformRef>(p_value));
+
+	return OXTStringFormat (r_desc, "<transform: %g, %g, %g, %g, %g, %g>",
+	                       double(t_transform->a), double(t_transform->b),
+	                       double(t_transform->c), double(t_transform->d),
+	                       double(t_transform->tx), double(t_transform->ty));
 }
 
 //////////
@@ -1914,7 +1919,7 @@ static hash_t __OXTCanvasSolidPaintHash(OXTValueRef p_value)
 
 static bool __OXTCanvasSolidPaintDescribe(OXTValueRef p_value, OXTStringRef &r_string)
 {
-	return false;
+	return OXTStringCopy (OXTSTR("<solid paint>"), r_string);
 }
 
 bool OXTCanvasSolidPaintCreateWithColor(OXTCanvasColorRef p_color, OXTCanvasSolidPaintRef &r_paint)
@@ -2020,7 +2025,7 @@ static hash_t __OXTCanvasPatternHash(OXTValueRef p_value)
 
 static bool __OXTCanvasPatternDescribe(OXTValueRef p_value, OXTStringRef &r_string)
 {
-	return false;
+	return OXTStringCopy (OXTSTR("<pattern>"), r_string);
 }
 
 bool OXTCanvasPatternCreateWithImage(OXTCanvasImageRef p_image, OXTCanvasTransformRef p_transform, OXTCanvasPatternRef &r_paint)
@@ -2259,8 +2264,7 @@ static hash_t __OXTCanvasGradientStopHash(OXTValueRef p_value)
 
 static bool __OXTCanvasGradientStopDescribe(OXTValueRef p_value, OXTStringRef &r_desc)
 {
-	// TODO - implement describe
-	return false;
+	return OXTStringCopy (OXTSTR("<gradient stop>"), r_desc);
 }
 
 bool OXTCanvasGradientStopCreate(OXTCanvasFloat p_offset, OXTCanvasColorRef p_color, OXTCanvasGradientStopRef &r_stop)
@@ -2391,7 +2395,7 @@ static hash_t __OXTCanvasGradientHash(OXTValueRef p_value)
 
 static bool __OXTCanvasGradientDescribe(OXTValueRef p_value, OXTStringRef &r_string)
 {
-	return false;
+	return OXTStringCopy (OXTSTR("<gradient>"), r_string);
 }
 
 bool OXTCanvasGradientCreate(const __OXTCanvasGradientImpl &p_gradient, OXTCanvasGradientRef &r_paint)
@@ -2934,8 +2938,7 @@ static hash_t __OXTCanvasPathHash(OXTValueRef p_value)
 
 static bool __OXTCanvasPathDescribe(OXTValueRef p_value, OXTStringRef &r_desc)
 {
-	// TODO - implement describe
-	return false;
+	return OXTStringCopy (OXTSTR("<path>"), r_desc);
 }
 
 bool OXTCanvasPathCreateWithOXTGPath(OXTGPathRef p_path, OXTCanvasPathRef &r_path)
@@ -3975,8 +3978,7 @@ static hash_t __OXTCanvasEffectHash(OXTValueRef p_value)
 
 static bool __OXTCanvasEffectDescribe(OXTValueRef p_value, OXTStringRef &r_desc)
 {
-	// TODO - implement describe
-	return false;
+	return OXTStringCopy (OXTSTR("<effect>"), r_desc);
 }
 
 bool OXTCanvasEffectCreate(const __OXTCanvasEffectImpl &p_effect, OXTCanvasEffectRef &r_effect)
@@ -4498,7 +4500,7 @@ static hash_t __OXTCanvasFontHash(OXTValueRef p_value)
 
 static bool __OXTCanvasFontDescribe(OXTValueRef p_value, OXTStringRef &r_string)
 {
-	return false;
+	return OXTStringCopy (OXTSTR("<font>"), r_string);
 }
 
 bool OXTCanvasFontCreateWithOXTFont(OXTFontRef p_font, OXTCanvasFontRef &r_font)
@@ -4988,8 +4990,7 @@ static hash_t __OXTCanvasHash(OXTValueRef p_canvas)
 
 static bool __OXTCanvasDescribe(OXTValueRef p_canvas, OXTStringRef &r_description)
 {
-	// TODO - provide canvas description?
-	return false;
+	return OXTStringCopy (OXTSTR("<canvas>"), r_description);
 }
 
 // Properties

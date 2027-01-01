@@ -488,10 +488,11 @@ static bool OXTDeployPrivateKeyLoad(OXTStringRef p_passphrase, OXTStringRef p_pr
 	return OXTDeploySignLoadPVK(p_privatekey, p_passphrase, r_private_key);
 }
 
-// This method loads a PKCS#12 privatekey/certificate pair.
+// This method would load a PKCS#12 privatekey/certificate pair. Nothing has
+// ever read one here, so it only says so.
 static bool OXTDeployCertStoreLoad(OXTStringRef p_passphrase, OXTStringRef p_store, PKCS7*& r_certificate, EVP_PKEY*& r_private_key)
 {
-	return false;
+	return OXTDeployThrow(kOXTDeployErrorNoCertificateStore);
 }
 
 static bool OXTDeployBuildSpcString(const char *p_value, bool p_is_ascii, SpcString*& r_string)

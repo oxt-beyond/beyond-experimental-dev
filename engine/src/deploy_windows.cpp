@@ -1546,9 +1546,9 @@ static void OXTWindowsResourcesMeasureDir(OXTWindowsResources& self, uint32_t& x
 	{
 		OXTWindowsResources& t_entry = self . table . entries[i];
 
-		// If the entry is named - make room for that.
+		// If the entry is named - make room for that: its length, and its characters.
 		if (t_entry . name != NULL)
-			x_string += 1 + self . name_length;
+			x_string += sizeof(uint16_t) + sizeof(uint16_t) * t_entry . name_length;
 
 		// Now add size depending on type
 		if (t_entry . is_table)

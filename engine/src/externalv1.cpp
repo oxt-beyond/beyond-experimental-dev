@@ -134,6 +134,17 @@ static OXTExternalError string_to_boolean(OXTStringRef p_string, OXTExternalValu
 	return kOXTExternalErrorNone;
 }
 
+// Put one more digit at the end of a number. Says false when the number would
+// not fit any more.
+static bool append_digit(uint32_t& x_value, uint32_t p_base, uint32_t p_digit)
+{
+	if (x_value > (UINT32_MAX - p_digit) / p_base)
+		return false;
+	
+	x_value = x_value * p_base + p_digit;
+	return true;
+}
+
 static OXTExternalError string_to_integer(OXTStringRef p_string, OXTExternalValueOptions p_options, void *r_value)
 {
 	const char *s;
@@ -191,12 +202,8 @@ static OXTExternalError string_to_integer(OXTStringRef p_string, OXTExternalValu
 		sl = l;
 		while(l != 0 && isdigit(*s))
 		{
-			uint32_t t_new_value;
-			t_new_value = t_value * 10 + (*s - '0');
-			if (t_new_value < t_value)
+			if (!append_digit(t_value, t_base, *s - '0'))
 				return kOXTExternalErrorNumericOverflow;
-			
-			t_value = t_new_value;
 			
 			s += 1;
 			l -= 1;
@@ -221,16 +228,14 @@ static OXTExternalError string_to_integer(OXTStringRef p_string, OXTExternalValu
 	{
 		while(l != 0 && isxdigit(*s))
 		{
-			uint32_t t_new_value;
+			uint32_t t_digit;
 			if (isdigit(*s))
-				t_new_value = t_value * 16 + (*s - '0');
+				t_digit = *s - '0';
 			else
-				t_new_value = t_value * 16 + (((*s) & ~32) - 'A');
+				t_digit = (*s & ~32) - 'A' + 10;
 			
-			if (t_new_value < t_value)
+			if (!append_digit(t_value, t_base, t_digit))
 				return kOXTExternalErrorNumericOverflow;
-			
-			t_value = t_new_value;
 			
 			s += 1;
 			l -= 1;
@@ -240,12 +245,11 @@ static OXTExternalError string_to_integer(OXTStringRef p_string, OXTExternalValu
 	{
 		while(l != 0 && isdigit(*s) && *s < '8')
 		{
-			uint32_t t_new_value;
-			t_new_value = t_value * 8 + (*s - '0');
-			if (t_new_value < t_value)
+			if (!append_digit(t_value, t_base, *s - '0'))
 				return kOXTExternalErrorNumericOverflow;
 			
-			t_value = t_new_value;
+			s += 1;
+			l -= 1;
 		}
 	}
 	
@@ -2252,7 +2256,7 @@ static OXTExternalError OXTExternalObjectSet(OXTExternalObjectRef p_object, unsi
     OXTAutoStringRef t_key;
     if (!OXTStringCreateWithBytes((byte_t*)p_name, OXTCStringLength(p_name), kOXTStringEncodingUTF8, false, &t_name))
         return kOXTExternalErrorOutOfMemory;
-    if (p_key != nil && OXTStringCreateWithBytes((byte_t*)p_key, OXTCStringLength(p_key), kOXTStringEncodingUTF8, false, &t_key))
+    if (p_key != nil && !OXTStringCreateWithBytes((byte_t*)p_key, OXTCStringLength(p_key), kOXTStringEncodingUTF8, false, &t_key))
         return kOXTExternalErrorOutOfMemory;
 	
 	Properties t_prop;
@@ -2264,7 +2268,9 @@ static OXTExternalError OXTExternalObjectSet(OXTExternalObjectRef p_object, unsi
 	
 	OXTExecValue t_value;
 	t_value . type = kOXTExecValueTypeValueRef;
-	t_value . valueref_value = p_value -> GetValueRef();
+	// Setting the property releases the value that it is given, and this one
+	// belongs to the external's variable, which goes on using it.
+	t_value . valueref_value = OXTValueRetain(p_value -> GetValueRef());
 	
 	Exec_stat t_stat;
     t_stat = ES_NORMAL;
@@ -2333,7 +2339,7 @@ static OXTExternalError OXTExternalObjectGet(OXTExternalObjectRef p_object, unsi
     OXTAutoStringRef t_key;
     if (!OXTStringCreateWithBytes((byte_t*)p_name, OXTCStringLength(p_name), kOXTStringEncodingUTF8, false, &t_name))
         return kOXTExternalErrorOutOfMemory;
-    if (p_key != nil && OXTStringCreateWithBytes((byte_t*)p_key, OXTCStringLength(p_key), kOXTStringEncodingUTF8, false, &t_key))
+    if (p_key != nil && !OXTStringCreateWithBytes((byte_t*)p_key, OXTCStringLength(p_key), kOXTStringEncodingUTF8, false, &t_key))
         return kOXTExternalErrorOutOfMemory;
 	
 	Properties t_prop;

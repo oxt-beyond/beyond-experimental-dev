@@ -1,0 +1,111 @@
+/*
+Copyright (C) 2027 OXT-Beyond contributors.
+
+This file is part of OXT-Beyond.
+
+OXT-Beyond is free software; you can redistribute it and/or modify it under
+the terms of the GNU General Public License v3 as published by the Free
+Software Foundation.
+
+OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+for more details.
+
+You should have received a copy of the GNU General Public License
+along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
+
+-- A widget with others inside it, which a script has placed and taken out. Each step is one
+-- statement of this kind, and its name says which.
+
+widget com.livecode.lcs_tests.core.engine_lcb.widget_parent
+
+use com.livecode.canvas
+use com.livecode.widget
+use com.livecode.engine
+
+metadata version is "1.0.0"
+metadata author is "OXT-Beyond contributors"
+metadata title is "Widget Around Others (tests)"
+
+-- setting this does the step
+property step get mStep set DoStep
+-- what the first child heard, and what this widget did
+property childHeard get WhatChildHeard set ForgetWhatChildHeard
+property heard get mHeard set mHeard
+-- the names of the children, from the lowest
+property childNames get NamesOfChildren
+
+private variable mStep as String
+private variable mHeard as String
+private variable mOne as Widget
+private variable mTwo as Widget
+
+public handler OnCreate()
+	put "" into mStep
+	put "" into mHeard
+	put MakeChild("one") into mOne
+	put MakeChild("two") into mTwo
+end handler
+
+private handler MakeChild(in pName as String) returns Widget
+	variable tChild as Widget
+	put a new widget "com.livecode.lcs_tests.core.engine_lcb.widget_child" into tChild
+	set annotation "name" of tChild to pName
+	return tChild
+end handler
+
+private handler DoStep(in pStep as String) returns nothing
+	put pStep into mStep
+	if pStep is "place one" then
+		place mOne
+	else if pStep is "place two" then
+		place mTwo
+	else if pStep is "place one at bottom" then
+		place mOne at bottom
+	else if pStep is "place one at top" then
+		place mOne at top
+	else if pStep is "place one above two" then
+		place mOne above mTwo
+	else if pStep is "place one below two" then
+		place mOne below mTwo
+	else if pStep is "place one above one" then
+		place mOne above mOne
+	else if pStep is "place me" then
+		place this widget
+	else if pStep is "unplace one" then
+		unplace mOne
+	else if pStep is "unplace two" then
+		unplace mTwo
+	else if pStep is "unplace me" then
+		unplace this widget
+	end if
+end handler
+
+private handler WhatChildHeard() returns String
+	return property "heard" of mOne
+end handler
+
+private handler ForgetWhatChildHeard(in pValue as String) returns nothing
+	set property "heard" of mOne to ""
+end handler
+
+private handler NamesOfChildren() returns String
+	variable tNames as String
+	variable tChild as Widget
+	put "" into tNames
+	repeat for each element tChild in my children
+		put (annotation "name" of tChild) & ";" after tNames
+	end repeat
+	return tNames
+end handler
+
+public handler OnStartEditing()
+	put "start editing;" after mHeard
+end handler
+
+public handler OnStopEditing()
+	put "stop editing;" after mHeard
+end handler
+
+end widget

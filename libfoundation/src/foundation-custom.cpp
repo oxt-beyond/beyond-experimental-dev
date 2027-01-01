@@ -92,5 +92,13 @@ __OXTCustomCopyDescription (OXTValueRef self,
 	if (NULL == t_describe_func)
 		t_describe_func = __OXTCustomDefaultDescribe;
 
-	return t_describe_func (self, r_desc);
+	if (t_describe_func (self, r_desc))
+		return true;
+
+	/* A type which cannot describe its values says so without an error. They
+	 * get the description that every custom value has. */
+	if (OXTErrorIsPending ())
+		return false;
+
+	return __OXTCustomDefaultDescribe (self, r_desc);
 }

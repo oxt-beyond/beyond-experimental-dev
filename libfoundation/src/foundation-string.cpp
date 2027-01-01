@@ -1535,7 +1535,10 @@ bool OXTStringFormatV(OXTStringRef& r_string, const char *p_format, va_list p_ar
             else if (OXTValueGetTypeCode(t_value) == kOXTValueTypeCodeString)
 				t_string = (OXTStringRef)t_value;
             else
-				/* UNCHECKED */ OXTValueCopyDescription (t_value, &t_string);
+				t_success = OXTValueCopyDescription (t_value, &t_string);
+
+			if (!t_success)
+				break;
 
 			if (t_range == nil)
 				t_success = OXTStringAppend(t_buffer, *t_string);

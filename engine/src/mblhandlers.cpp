@@ -1663,7 +1663,7 @@ Exec_stat OXTHandleAdGetTopLeft(void *context, OXTParameter *p_parameters)
 	if (t_success)
 		t_success = OXTParseParameters(p_parameters, "x", &(&t_ad));
 	
-    OXTAdTopLeft t_topleft;
+    OXTAdTopLeft t_topleft = {0,0};
     
 	if (t_success)
 		OXTAdGetTopLeftOfAd(ctxt, *t_ad, t_topleft);
@@ -1691,10 +1691,14 @@ Exec_stat OXTHandleAdSetTopLeft(void *context, OXTParameter *p_parameters)
 	ctxt . SetTheResultToEmpty();
     
 	OXTAutoStringRef t_ad;
-    OXTAdTopLeft t_topleft;
+    OXTAutoStringRef t_topleft_string;
+    OXTAdTopLeft t_topleft = {0,0};
 	
     if (t_success)
-		t_success = OXTParseParameters(p_parameters, "xuu", &(&t_ad), t_topleft.x, t_topleft.y);
+		t_success = OXTParseParameters(p_parameters, "xx", &(&t_ad), &(&t_topleft_string));
+    
+    if (t_success)
+        t_success = sscanf(OXTStringGetCString(*t_topleft_string), "%u,%u", &t_topleft.x, &t_topleft.y) == 2;
     
 	if (t_success)
 		OXTAdSetTopLeftOfAd(ctxt, *t_ad, t_topleft);

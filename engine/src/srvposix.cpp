@@ -205,6 +205,7 @@ static void handle_signal(int p_signal)
 			break;
 		case SIGILL:
 		case SIGSEGV:
+		case SIGBUS:
 		case SIGABRT:
 			fprintf(stderr, "livecode-server exited due to fatal signal %d\n", p_signal);
 			handle_backtrace();

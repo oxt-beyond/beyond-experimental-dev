@@ -2647,11 +2647,11 @@ struct OXTIdeFilterControlsVisitor: public OXTObjectVisitor
             case kOXTIdeFilterOperatorBeginsWith:
             {
                 OXTAutoStringRef t_whole;
-                if (m_ctxt . ConvertToString(*t_left_value, &t_whole)
+                if (!m_ctxt . ConvertToString(*t_left_value, &t_whole)
                         || OXTStringGetLength(*t_whole) < OXTStringGetLength(m_pattern))
                     t_accept = false;
                 else
-                    t_accept = OXTStringBeginsWith(*t_whole, m_pattern, kOXTStringOptionCompareCaseless) == 0;
+                    t_accept = OXTStringBeginsWith(*t_whole, m_pattern, kOXTStringOptionCompareCaseless);
             }
             break;
             case kOXTIdeFilterOperatorEndsWith:

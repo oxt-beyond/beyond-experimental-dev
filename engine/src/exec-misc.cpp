@@ -141,7 +141,7 @@ void OXTMiscGetDeviceResolution(OXTExecContext& ctxt, OXTStringRef& r_resolution
 
 void OXTMiscSetUseDeviceResolution(OXTExecContext& ctxt, bool p_use_device_res, bool p_use_control_device_res)
 {
-    if (OXTSystemSetDeviceUseResolution(p_use_control_device_res, p_use_control_device_res))
+    if (OXTSystemSetDeviceUseResolution(p_use_device_res, p_use_control_device_res))
         return;
     
     ctxt.Throw();

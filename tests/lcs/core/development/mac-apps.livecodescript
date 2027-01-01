@@ -101,6 +101,16 @@ on TestMacAppWithOtherData
    ExpectFound "deployed without", empty
    ExpectFound "the stack", "true"
    ExpectFound "after the stack", "what follows"
+   -- the other data and the stack have another size each, and the stack another place
+   ExpectFound "moved", "12" & return \
+         & "25 __PAYLOAD,4096,0,+12288,0,4096,0,+12288,0,7,7,1,0,4096,0,+12288,0,4096,0,0,0,0,0,0,0" & return \
+         & "25 __PROJECT,+12288,0,+12288,0,+12288,0,+12288,0,7,7,1,0,+12288,0,+12288,0,+12288,0,0,0,0,0,0,0" & return \
+         & "25 __LINKEDIT,+24576,0,64,0,+24576,0,64,0,7,7,0,0"
+   ExpectFound "intel32 deployed", empty
+   ExpectFound "intel32 moved", "12" & return \
+         & "1 __PAYLOAD,4096,+12288,4096,+12288,7,7,1,0,4096,+12288,4096,0,0,0,0,0,0" & return \
+         & "1 __PROJECT,+12288,+12288,+12288,+12288,7,7,1,0,+12288,+12288,+12288,0,0,0,0,0,0" & return \
+         & "1 __LINKEDIT,+24576,64,+24576,64,7,7,0,0"
 end TestMacAppWithOtherData
 
 -- the oldest system that an app is for, and its number

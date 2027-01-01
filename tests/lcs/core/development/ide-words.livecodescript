@@ -125,6 +125,7 @@ on TestIDEWordsFilters
    ExpectFound "name is not", "a card,Beta,Alphabet,a card,Gamma"
    ExpectFound "name contains", "Alpha,Beta,Alphabet,Gamma"
    ExpectFound "name ends with", "Alphabet"
+   ExpectFound "name begins with", "Alpha,Alphabet"
    ExpectFound "name less than", "a card,Alpha,Alphabet,a card"
    ExpectFound "name from", "Beta,Gamma"
    ExpectFound "script lines more than", "Alpha"

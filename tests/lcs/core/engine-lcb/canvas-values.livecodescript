@@ -172,6 +172,15 @@ on TestCanvasDescribed
    CheckRefused "no size is a point", "(1, 2)", "CanvasRefuseAsSize", "point"
    CheckRefused "no size is a color", "<color: 1, 0, 1, 0.5>", "CanvasRefuseAsSize", "color"
    CheckRefused "no size is a color that covers all", "<color: 1, 0, 1>", "CanvasRefuseAsSize", "opaque color"
+   -- (these had no description, and the engine ended while it wrote the error)
+   CheckRefused "no size is a transform", "<transform: 1, 2, 3, 4, 5, 6>", "CanvasRefuseAsSize", "transform"
+   CheckRefused "no size is a paint", "<solid paint>", "CanvasRefuseAsSize", "solid paint"
+   CheckRefused "no size is a pattern", "<pattern>", "CanvasRefuseAsSize", "pattern"
+   CheckRefused "no size is a gradient", "<gradient>", "CanvasRefuseAsSize", "gradient"
+   CheckRefused "no size is a stop of a gradient", "<gradient stop>", "CanvasRefuseAsSize", "gradient stop"
+   CheckRefused "no size is a path", "<path>", "CanvasRefuseAsSize", "path"
+   CheckRefused "no size is an effect", "<effect>", "CanvasRefuseAsSize", "effect"
+   CheckRefused "no size is a font", "<font>", "CanvasRefuseAsSize", "font"
 end TestCanvasDescribed
 
 on TestCanvasTransform

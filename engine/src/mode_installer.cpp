@@ -335,7 +335,7 @@ public:
 		}
 
         OXTListRef t_list;
-        /* UNCHECKED */ OXTListCreateMutable(EC_RETURN, t_list);
+        /* UNCHECKED */ OXTListCreateMutable('\n', t_list);
 		OXTMiniZipListItems(s_payload_minizip, list_items, t_list);
         OXTAutoStringRef t_string;
         /* UNCHECKED */ OXTListCopyAsStringAndRelease(t_list, &t_string);

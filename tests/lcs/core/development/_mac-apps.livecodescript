@@ -328,6 +328,10 @@ command WithOtherData
    Say "deployed", Deployed("mac", tParameters)
    put ReadFile("app") into tApp
    Say "its size and the data", NumberAt(tApp, 4096) && byte 4101 to 4115 of tApp
+   Say "moved", line 1 to 4 of Changes(CommandsOf(ReadFile("engine"), 0), CommandsOf(tApp, 0))
+   WriteFile "engine", EngineFor(kIntel32, CocoaDylib() & Payload(kIntel32), LookedUp())
+   Say "intel32 deployed", Deployed("mac", tParameters)
+   Say "intel32 moved", line 1 to 4 of Changes(CommandsOf(ReadFile("engine"), 0), CommandsOf(ReadFile("app"), 0))
    -- the stack is that of an app without other data
    delete variable tParameters["payload"]
    WriteFile "engine", EngineFor(kIntel64, CocoaDylib(), LookedUp())

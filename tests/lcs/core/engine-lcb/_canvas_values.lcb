@@ -149,6 +149,22 @@ public handler CanvasRefuseAsSize(in pKind as String) returns nothing
 		put color [1,0,1,0.5] into tProperties["size"]
 	else if pKind is "opaque color" then
 		put color [1,0,1] into tProperties["size"]
+	else if pKind is "transform" then
+		put transform with matrix [1,2,3,4,5,6] into tProperties["size"]
+	else if pKind is "solid paint" then
+		put solid paint with color [1,0,1] into tProperties["size"]
+	else if pKind is "pattern" then
+		put pattern with MakeImage(1, 1, the byte with code 255 & the byte with code 0 & the byte with code 0 & the byte with code 0) into tProperties["size"]
+	else if pKind is "gradient" then
+		put MakeGradient("linear", [0, 1]) into tProperties["size"]
+	else if pKind is "gradient stop" then
+		put gradient stop at 0.5 with color [1,0,1] into tProperties["size"]
+	else if pKind is "path" then
+		put rectangle path of rectangle [1,2,3,4] into tProperties["size"]
+	else if pKind is "effect" then
+		put outer glow effect with properties the empty array into tProperties["size"]
+	else if pKind is "font" then
+		put font "Helvetica" into tProperties["size"]
 	end if
 	variable tEffect as Effect
 	put outer glow effect with properties tProperties into tEffect

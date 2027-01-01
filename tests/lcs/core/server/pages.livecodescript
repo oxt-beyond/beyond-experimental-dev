@@ -319,6 +319,7 @@ on TestServerPageOfText
          "put tEncoding & ~-unicode=~|put unicode textEncode(tText, ~UTF-16~)|put ~;~ & return|" & \
          "put tEncoding & ~-unicodecontent=~|put unicode content textEncode(tText, ~UTF-16~)|put ~;~ & return|" & \
          "put tEncoding & ~-unicodemarkup=~|put unicode markup textEncode(tText, ~UTF-16~)|put ~;~ & return|" & \
+         "put tEncoding & ~-binary=~|put binary numToByte(233) & numToByte(0) & ~<~|put ~;~ & return|" & \
          "put tEncoding & ~-native=~|put content ~caf~ & numToCodepoint(233) & ~<~|put ~;~ & return|" & \
          "end repeat|" & \
          "?>"
@@ -348,6 +349,7 @@ on TestServerPageOfText
       CheckSaid "text from UTF-16 in" && tEncoding, tAnswer, tEncoding & "-unicode", tAcute & tSmile & "<b>&"
       CheckSaid "content from UTF-16 in" && tEncoding, tAnswer, tEncoding & "-unicodecontent", tAcute & tEntity & "&lt;b&gt;&amp;"
       CheckSaid "markup from UTF-16 in" && tEncoding, tAnswer, tEncoding & "-unicodemarkup", tAcute & tEntity & "<b>&"
+      CheckSaid "bytes beside" && tEncoding, tAnswer, tEncoding & "-binary", numToByte(233) & numToByte(0) & "<"
       CheckSaid "content without a smile in" && tEncoding, tAnswer, tEncoding & "-native", "caf" & tAcute & "&lt;"
    end repeat
 end TestServerPageOfText
@@ -362,6 +364,7 @@ on TestServerPageOfLineEnds
          "put tKind & ~=a~ & return & ~b;~|" & \
          "put unicode textEncode(tKind & ~-unicode=a~ & return & ~b;~, ~UTF-16~)|" & \
          "put content tKind & ~-content=a~ & return & ~b;~|" & \
+         "put binary tKind & ~-binary=a~ & return & ~b;~|" & \
          "end repeat|" & \
          "?>"
    put AnswerOf("ends.lc") into tAnswer
@@ -379,6 +382,7 @@ on TestServerPageOfLineEnds
       TestAssert "a line that ends with" && tKind, (tKind & "=a" & tEnd & "b;") is in tAnswer["body"]
       TestAssert "a line from UTF-16 that ends with" && tKind, (tKind & "-unicode=a" & tEnd & "b;") is in tAnswer["body"]
       TestAssert "a line of content that ends with" && tKind, (tKind & "-content=a" & tEnd & "b;") is in tAnswer["body"]
+      TestAssert "bytes are as they are with" && tKind, (tKind & "-binary=a" & numToByte(10) & "b;") is in tAnswer["body"]
    end repeat
 end TestServerPageOfLineEnds
 

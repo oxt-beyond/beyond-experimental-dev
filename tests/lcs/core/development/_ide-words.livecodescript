@@ -147,6 +147,8 @@ command Filters
    Say "name contains", NamesOf(it)
    _internal filter controls of stack "Filters" where name ends with "BET"
    Say "name ends with", NamesOf(it)
+   _internal filter controls of stack "Filters" where name begins with "ALPHA"
+   Say "name begins with", NamesOf(it)
    _internal filter controls of stack "Filters" where name < "b"
    Say "name less than", NamesOf(it)
    _internal filter controls of stack "Filters" where name >= "beta"

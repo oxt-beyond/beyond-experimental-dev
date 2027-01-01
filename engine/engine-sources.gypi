@@ -1526,6 +1526,7 @@
 			'test/test_w32_clipboard.cpp',
 			'test/test_w32_theme.cpp',
 			'test/test_w32_windows.cpp',
+			'test/test_deploy_errors.cpp',
 			'test/test_desktop_application.cpp',
 			'test/test_desktop_stack.cpp',
 			'test/test_linux_events.cpp',

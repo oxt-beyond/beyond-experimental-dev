@@ -395,8 +395,16 @@ TEST_F(externals, variable_reads_numbers)
 		{ "42.5", "error 11", "error 11" },
 		{ "0x10", "16", "16" },
 		{ "0X11", "17", "17" },
+		{ "0xF", "15", "15" },
+		{ "-0xff", "-255", "error 16" },
+		{ "0xDEADbeef", "error 16", "3735928559" },
+		{ "0x1DEADbeef", "error 16", "error 16" },
+		{ "010", "10", "10" },
 		{ "2147483648", "error 16", "2147483648" },
 		{ "-2147483649", "error 16", "error 16" },
+		{ "4294967295", "error 16", "4294967295" },
+		{ "4294967296", "error 16", "error 16" },
+		{ "5000000000", "error 16", "error 16" },
 		{ "99999999999999", "error 16", "error 16" },
 		{ "", "error 10", "error 10" },
 		{ "   ", "error 10", "error 10" },
@@ -413,9 +421,29 @@ TEST_F(externals, variable_reads_numbers)
 		EXPECT_EQ(t_text.cardinal, cardinal_of(t_variable, kOXTExternalValueOptionDoNotConvertOctals));
 	}
 
+	// A number that begins with 0 is one to the base of 8 then
+	struct { const char *text; const char *integer; const char *cardinal; } t_octals[] =
+	{
+		{ "0", "0", "0" },
+		{ "017", "15", "15" },
+		{ " -017 ", "-15", "error 16" },
+		{ "037777777777", "error 16", "4294967295" },
+		{ "040000000000", "error 16", "error 16" },
+		{ "08", "error 10", "error 10" },
+		{ "42", "42", "42" },
+		{ "0x1F", "31", "31" },
+	};
+	for (auto& t_octal : t_octals)
+	{
+		SCOPED_TRACE(t_octal.text);
+		t_variable.store(t_octal.text);
+		EXPECT_EQ(t_octal.integer, integer_of(t_variable, kOXTExternalValueOptionConvertOctals));
+		EXPECT_EQ(t_octal.cardinal, cardinal_of(t_variable, kOXTExternalValueOptionConvertOctals));
+	}
+
 	struct { const char *text; double real; } t_reals[] =
 	{
-		{ "2.5", 2.5 }, { " -2.5 ", -2.5 }, { "+1e3", 1000 }, { "0x10", 16 }, { "-0x10", -16 }, { "0.5", 0.5 },
+		{ "2.5", 2.5 }, { " -2.5 ", -2.5 }, { "+1e3", 1000 }, { "0x10", 16 }, { "-0x10", -16 }, { "0xFF", 255 }, { "0.5", 0.5 },
 	};
 	for (auto& t_real : t_reals)
 	{
@@ -914,6 +942,49 @@ TEST_F(externals, object_is_found_by_its_name)
 	EXPECT_EQ(kOXTExternalErrorMalformedObjectChunk, engine.object_resolve("the third of them", &t_object));
 	EXPECT_EQ(kOXTExternalErrorMalformedObjectChunk, engine.object_resolve("stack \"pages\" and more", &t_object));
 	EXPECT_NE(kOXTExternalErrorNone, engine.object_resolve("graphic \"shape\" of stack \"pages\"", &t_object));
+	// (The number is that of LiveCode.h, which externals are compiled with)
+	EXPECT_EQ(28, engine.object_resolve("graphic \"round\" of card 1 of stack \"pages\"", &t_object));
+}
+
+TEST_F(externals, object_is_given_properties)
+{
+	OXTGraphic *t_graphic = add(new OXTGraphic, "shape");
+	t_graphic->setrect(OXTRectangleMake(10, 20, 30, 40));
+	OXTExternalObjectRef t_object = nil;
+	ASSERT_EQ(kOXTExternalErrorNone, engine.object_resolve("graphic \"shape\" of card 1 of stack \"pages\"", &t_object));
+
+	// The external goes on using the variable that it gives the value in
+	Variable t_width("44"), t_mood("a color between blue and green"), t_value;
+	for (int i = 0; i < 10; i++)
+	{
+		EXPECT_EQ(kOXTExternalErrorNone, engine.object_set(t_object, 0, "width", nil, t_width));
+		EXPECT_EQ(kOXTExternalErrorNone, engine.object_set(t_object, 0, "uMood", nil, t_mood));
+		EXPECT_EQ(kOXTExternalErrorNone, engine.object_set(t_object, 0, "uDay", "morning", t_mood));
+	}
+	EXPECT_EQ("44", t_width.text());
+	EXPECT_EQ("a color between blue and green", t_mood.text());
+	EXPECT_EQ(44, t_graphic->getrect().width);
+
+	// The object has values of its own
+	t_mood.store("yellow");
+	EXPECT_EQ(kOXTExternalErrorNone, engine.object_get(t_object, 0, "uMood", nil, t_value));
+	EXPECT_EQ("a color between blue and green", t_value.text());
+
+	// One of a set of properties, and one of the engine's that has a key
+	EXPECT_EQ(kOXTExternalErrorNone, engine.object_get(t_object, 0, "uDay", "morning", t_value));
+	EXPECT_EQ("a color between blue and green", t_value.text());
+	EXPECT_EQ(kOXTExternalErrorNone, engine.object_get(t_object, 0, "uDay", "evening", t_value));
+	EXPECT_EQ("", t_value.text());
+	EXPECT_EQ(kOXTExternalErrorNone, engine.object_get(t_object, 0, "customKeys", "uDay", t_value));
+	EXPECT_EQ("morning", t_value.text());
+
+	// What is no width leaves it as it is
+	Variable t_wrong("apples");
+	EXPECT_EQ(kOXTExternalErrorFailed, engine.object_set(t_object, 0, "width", nil, t_wrong));
+	OXTeerror->clear();
+	EXPECT_EQ("apples", t_wrong.text());
+	EXPECT_EQ(44, t_graphic->getrect().width);
+	EXPECT_EQ(kOXTExternalErrorNone, engine.object_release(t_object));
 }
 
 TEST_F(externals, nothing_is_no_object)
