@@ -193,9 +193,9 @@ Search for `OXTStack::` and not for a file that is named after your function:
 * `OXTStackWindow` (`stack-window.h`), the window of a stack: each stack has one and asks it to
   open, close, move, take a shape or an opacity. Each system has a class made from it, in
   `w32stack.cpp`, `desktop-stack.cpp` (macOS), `lnxstack.cpp`, `em-stack.cpp` (the web page)
-  and `mblstack.cpp`, and its own `OXTStackWindow::Create`, which makes it. The class itself is
+  and `mblstack.cpp`, and a function of its own that makes it (`Create`). The class itself is
   what a server has: it answers everything and does nothing (`stack-window.cpp`). A test can
-  give a stack a window that only notes what it is asked for (`test_stack_window.cpp`).
+  give a stack a window that only notes what it is asked for (`engine/test/test_stack_window.cpp`).
 * `OXTField` (`field.h`): `field.cpp`, `fieldf.cpp` (keys, scrolling, the selection), `fields.cpp` (finds,
   gets and sets a part of the text), `fieldh.cpp` (text in other formats, in and out), and those above
   for each format and for the layout.
@@ -474,9 +474,9 @@ its own from it. That is `OXTScreenDC` (`lnxdc.h`) on Linux, and it has the same
 `desktop-dc.h` (macOS), `mbldc.h` (Android) and `em-dc.h` (the web). `OXTscreen` (`uidc.h`) is the
 one that runs. `OXTUIDC` itself is a screen that shows nothing, and that is what the server and
 the tests use. `OXTSystemInterface` (`system.h`) is files, folders, the clock and the environment.
-Each system's own file makes it when the engine starts (`OXTSystemCreate`, in `dskw32.cpp`,
-`dskmac.cpp`, `dsklnx.cpp`, `mblandroid.cpp` or `em-system.cpp`), and it is in `OXTsystem`
-(`system.h`).
+`OXTSystemCreate` (`system.h`) makes it when the engine starts. Each system has that function in a
+file of its own: `dskw32.cpp`, `dskmac.cpp`, `dsklnx.cpp`, `mblandroid.cpp` or `em-system.cpp`. It
+is in `OXTsystem` (`system.h`) from then on.
 
 macOS has one more level. `platform.h` has what the engine needs of windows, menus and dialogs,
 and the `mac-*.mm` files do it with Cocoa. Windows and Linux use only a small part of it.

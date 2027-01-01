@@ -89,7 +89,7 @@ class EngineGivesTheKeyboardOn(unittest.TestCase):
         gained = self.method('HandleFocusIn')
         self.assertRegex(gained, r'p_event\.window == backdrop')
         self.assertIn('OXTLinuxGetFocusOfBackdrop()', gained)
-        self.assertIn('setinputfocus(t_target)', gained)
+        self.assertIn('gdk_window_focus(t_target, ', gained)
         # and the stack has the keyboard focus at once, whether or not the
         # window manager hands the X focus on (Mutter and xfwm4 keep it in a
         # backdrop that was clicked)

@@ -60,7 +60,7 @@ extern "C" void OXTEmscriptenPassKeyboard(uint32_t p_from, uint32_t p_to);
 extern "C" bool OXTEmscriptenHandleDrop(uint32_t p_window, uint32_t p_time, uint32_t p_modifiers, int32_t p_x, int32_t p_y, OXTStringRef p_text, OXTStringRef p_html, uint32_t p_drop);
 
 /* OXT-Beyond: the frame of a window other than the main stack's, as a
- * desktop gives a window its decorations (OXTStack::sethints(),
+ * desktop gives a window its decorations (OXTWebStackWindow,
  * em-stack.cpp; em-dc.js): none, a title bar, or a palette's narrower
  * one, with a close box or not, and edges that resize the window or not.
  * Each window is in a layer, which the page keeps above the layers before

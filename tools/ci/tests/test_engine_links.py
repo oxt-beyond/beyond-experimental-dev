@@ -475,7 +475,8 @@ class TheBaseline(unittest.TestCase):
         for part in FREE_PARTS:
             sources = [name for name, its in engine_links.parts().items()
                        if its == part and not name.endswith('.h') and engine_map.platform_of(name) in (None, 'linux')]
-            self.assertGreater(len(sources), 5, part)
+            # (the part is found at all: "System" has five since syslnxfs.cpp is gone)
+            self.assertGreaterEqual(len(sources), 5, part)
             self.assertEqual(sorted(set(sources) - set(ground)), [],
                              'these files of "%s" need the dispatcher or the chunks, or are not on the list yet '
                              '(engine_links.py check, and then update)' % part)

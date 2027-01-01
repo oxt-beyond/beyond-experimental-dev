@@ -388,4 +388,25 @@ TEST_F(StackWindows, SeenThrough)
 	EXPECT_EQ("", t_stack -> asked_for());
 	delete t_stack;
 }
+
+// A stack that takes the window of another one is seen as it says itself, not as the other was
+TEST_F(StackWindows, SeenThroughAfterItIsTaken)
+{
+	StackWithNotedWindow *t_one = new StackWithNotedWindow;
+	StackWithNotedWindow *t_two = new StackWithNotedWindow;
+	OXTExecContext ctxt(nil, nil, nil);
+	EXPECT_TRUE(t_one -> createwindow());
+	t_one -> SetBlendLevel(ctxt, 50);
+	t_one -> applyupdates();
+
+	t_two -> getstackwindow() . Take(t_one -> getstackwindow());
+	t_two -> asked_for();
+	t_two -> applyupdates();
+	EXPECT_EQ("opacity(255)", t_two -> asked_for());
+	t_two -> applyupdates();
+	EXPECT_EQ("", t_two -> asked_for());
+
+	delete t_one;
+	delete t_two;
+}
 #endif

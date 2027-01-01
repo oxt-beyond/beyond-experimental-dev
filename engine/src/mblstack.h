@@ -35,7 +35,7 @@ public:
 	OXTRectangle GetRectWithFrame(OXTGAffineTransform& x_transform) const override;
 	void Draw(OXTRegionRef p_region) override;
 
-	// (the system's own: mblandroiddc.cpp)
+	// (the system's own: mblandroidstack.cpp)
 	OXTRectangle GetRect(void) const override;
 	void DrawWith(OXTRegionRef p_region, OXTStackUpdateCallback p_callback, void *p_context) override;
 	void PrepareForEffect(const OXTRectangle& p_rect) override;

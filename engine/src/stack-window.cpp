@@ -50,6 +50,7 @@ void OXTStackWindow::Take(OXTStackWindow& x_other)
 {
 	m_handle = x_other.m_handle;
 	x_other.m_handle = nil;
+	m_blend_level = x_other.m_blend_level;
 }
 
 void OXTStackWindow::Destroy(void)

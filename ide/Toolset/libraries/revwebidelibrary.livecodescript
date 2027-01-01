@@ -935,7 +935,7 @@ command revWebIDEKeepOnPage pStack, pArea, pMoveOnly
       put pArea into tPage
    end if
    -- The title bar the page draws above the stack, as the web engine
-   -- decides it (MCStack::sethints in engine/src/em-stack.cpp, and
+   -- decides it (OXTWebStackWindow in engine/src/em-stack.cpp, and
    -- engine/src/em-dc.js): none when the decorations leave out the title
    -- (a window shape does) or the stack is fullscreen, 23 pixels high
    -- with its border for a palette, 31 for the others. (The effective

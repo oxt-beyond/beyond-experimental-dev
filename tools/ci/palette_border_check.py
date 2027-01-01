@@ -25,7 +25,7 @@ decorations each asks for from its _MOTIF_WM_HINTS (xprop).
 
 A resizable palette whose decorations are left to the engine (the Property
 Inspector) asked for its title but not its border
-(engine/src/lnx-window.cpp, OXTStack::sethints). labwc, the Raspberry Pi OS
+(engine/src/lnx-window.cpp, OXTLinuxStackWindow::UpdateStyle). labwc, the Raspberry Pi OS
 desktop, frames a utility window only when it asks for its border, so
 there the Inspector had no title bar and could not be moved or closed
 (LittleNemo on the forum, 2026-12-22, p27847, on OXTB7, whose engine has

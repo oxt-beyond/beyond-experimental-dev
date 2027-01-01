@@ -361,8 +361,9 @@ static uint4 s_script_style_count = 0;
 static uint1 *s_script_class_styles = NULL;
 static uint1 *s_script_keyword_styles = NULL;
 
-// True if any currently-configured style class carries non-plain text attributes
-// (bold, italic, etc.). When false every token style is plain, so the
+// True if any style class carries non-plain text attributes (bold, italic,
+// etc.), or did before it was configured again: the text may still have them
+// then. When false every token style is plain, so the
 // SetTextStyleOfCharChunk call in colourize_paragraph can be skipped entirely.
 static bool s_any_script_style_has_attributes = false;
 
@@ -596,8 +597,7 @@ void OXTIdeScriptConfigure::exec_ctxt(OXTExecContext &ctxt)
         break;
     }
 
-    // Recompute whether any active style uses non-plain text attributes.
-    s_any_script_style_has_attributes = false;
+    // See whether any active style uses non-plain text attributes.
     for (uint4 i = 0; i < s_script_style_count; i++)
         if (s_script_styles[i].references > 0 && s_script_styles[i].attributes != 0)
         {

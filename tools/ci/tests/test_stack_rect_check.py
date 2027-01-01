@@ -160,11 +160,11 @@ class EngineFix(unittest.TestCase):
 
     def test_a_window_shown_again_is_asked_before_it_is_mapped(self):
         text = read('engine', 'src', 'lnx-window.cpp')
-        start = text.index('void OXTStack::platform_openwindow')
+        start = text.index('void OXTLinuxStackWindow::DoOpen')
         body = text[start:text.index('\n}\n', start)]
         asked = body.index('if (t_requests.returns_to_screen())')
-        self.assertLess(asked, body.index('view_platform_setgeom(m_view_rect);'))
-        self.assertLess(asked, body.index('OXTscreen -> openwindow(window, override);'))
+        self.assertLess(asked, body.index('SetRect(m_stack.view_getrect());'))
+        self.assertLess(asked, body.index('gdk_window_show(m_handle);'))
 
     def test_configure_asks_again_before_the_stack_takes_the_size(self):
         text = read('engine', 'src', 'lnx-events.cpp')

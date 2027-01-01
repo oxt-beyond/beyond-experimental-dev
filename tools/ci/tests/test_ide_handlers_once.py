@@ -91,7 +91,7 @@ class HandlersOnce(unittest.TestCase):
             back = f.read()
         # with the screen locked the engine works out the frame of a window
         # from where its stack is to be, not from where the window still is
-        # (view_platform_getwindowrect)
+        # (OXTStackWindow::GetRectWithFrame)
         opened = back.split('\non preOpenStack\n', 1)[1].split('\nend preOpenStack', 1)[0]
         self.assertLess(opened.index('lock screen'), opened.index('revIDEEnsureOnScreen the short name of tTargetStack'))
         self.assertLess(opened.index('revIDEEnsureOnScreen'), opened.index('unlock screen'))

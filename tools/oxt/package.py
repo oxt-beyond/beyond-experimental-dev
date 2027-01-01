@@ -884,7 +884,7 @@ WM_CLASS_SUFFIX = '_Experimental'
 
 
 def ide_window_class(repo):
-    """The WM_CLASS of the IDE's windows on Linux (MCStack::sethints in
+    """The WM_CLASS of the IDE's windows on Linux (set_window_class in
     engine/src/lnx-window.cpp: "livecode", the edition and "_" and the
     engine's BUILD_SHORT_VERSION, with "." and "-" replaced by "_", then
     the launcher's WM_CLASS_SUFFIX), or None without a version file."""

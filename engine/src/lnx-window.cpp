@@ -701,7 +701,7 @@ void OXTLinuxStackWindow::UpdateStyle(void)
 
     // TODO: initial input focus
 	//whints.input = OXTpointerfocus;
-	// (The initial state, for startUpIconic, is set in Open.)
+	// (The initial state, for startUpIconic, is set in DoOpen.)
 
     gdk_window_set_group(m_handle, ((OXTScreenDC*)OXTscreen)->GetNullWindow());
     
