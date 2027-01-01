@@ -122,7 +122,7 @@ OXTObject *OXTStack::getsubstackobjid(Chunk_term type, uint4 inid)
 {
 	OXTStack *sptr = this;
 	OXTObject *optr = NULL;
-	if (!OXTdispatcher->ismainstack(this))
+	if (parent && !OXTdispatcher->ismainstack(this))
 		sptr = parent->getstack();
 	if (type == CT_AUDIO_CLIP || type == CT_VIDEO_CLIP)
 		optr = sptr->getAVid(type, inid);
@@ -169,7 +169,7 @@ OXTObject *OXTStack::getsubstackobjname(Chunk_term type, OXTNameRef p_name)
 {
 	OXTStack *sptr = this;
 	OXTObject *optr = NULL;
-	if (!OXTdispatcher->ismainstack(this))
+	if (parent && !OXTdispatcher->ismainstack(this))
 		sptr = parent->getstack();
 	if (type == CT_AUDIO_CLIP || type == CT_VIDEO_CLIP)
 	{

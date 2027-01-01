@@ -365,9 +365,10 @@ OXTStack *OXTStack::findsubstackname(OXTNameRef p_name)
 	if (findname(CT_STACK, p_name) != nil)
 		return this;
     
+	// OXT-Beyond: (the templateStack is no main stack, and in no other stack either)
 	OXTStack *sptr = this;
 	uint2 num = 0;
-	if (!OXTdispatcher->ismainstack(this) && !OXTU_stoui2(OXTNameGetString(p_name), num))
+	if (parent && !OXTdispatcher->ismainstack(this) && !OXTU_stoui2(OXTNameGetString(p_name), num))
 		sptr = parent->getstack();
 	if (sptr->substacks != NULL)
 	{
@@ -413,7 +414,7 @@ OXTStack *OXTStack::findsubstackid(uint4 fid)
 		return this;
 
 	OXTStack *sptr = this;
-	if (!OXTdispatcher->ismainstack(this))
+	if (parent && !OXTdispatcher->ismainstack(this))
 		sptr = parent->getstack();
 	if (substacks != NULL)
 	{

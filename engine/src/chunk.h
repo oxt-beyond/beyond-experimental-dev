@@ -209,6 +209,26 @@ public:
         return stack == nil && background == nil && card == nil
                 && group == nil && object == nil;
     }
+
+private:
+	// OXT-Beyond: the parts of parse
+	Parse_stat parse_source(OXTScriptPoint& sp, Boolean p_from_the, Boolean p_items);
+	Parse_stat parse_only_source(OXTScriptPoint& sp, Boolean p_from_the, Boolean p_items);
+	Parse_stat parse_destvar(OXTScriptPoint& sp, Boolean doingthe);
+	void add_part(OXTCRef *p_part);
+	Parse_stat parse_part(OXTScriptPoint& sp, Chunk_term p_term, Chunk_term& x_ordinal, Chunk_term& x_last, OXTCRef*& r_part);
+	Parse_stat parse_function(OXTScriptPoint& sp, Functions p_function, Boolean doingthe, Boolean need_target);
+
+	// The parts of getoptionalobj
+	bool getobj_in_text(OXTExecContext& ctxt, OXTObjectPtr& r_object, Boolean p_recurse);
+	void getobj_of_function(OXTExecContext& ctxt, OXTObjectPtr& r_object);
+	bool getobj_at_start(OXTExecContext& ctxt, OXTObjectPtr& x_object, Boolean p_recurse);
+	bool getobj_stack(OXTExecContext& ctxt, OXTObjectPtr& x_object);
+	bool getobj_clip(OXTExecContext& ctxt, OXTObjectPtr& x_object);
+	bool getobj_background(OXTExecContext& ctxt, OXTObjectPtr& x_object);
+	bool getobj_card(OXTExecContext& ctxt, OXTObjectPtr& x_object);
+	bool getobj_group(OXTExecContext& ctxt, OXTCRef *p_group, OXTObjectPtr& x_object);
+	bool getobj_control(OXTExecContext& ctxt, OXTCRef *p_control, OXTObjectPtr& x_object);
 };
 
 inline bool OXTChunkTermIsControl(Chunk_term p_chunk_term)

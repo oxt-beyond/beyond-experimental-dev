@@ -1900,7 +1900,7 @@ static void import_html_change_style(import_html_t& ctxt, const import_html_tag_
 	import_html_free_style(t_style);
 }
 
-static void import_html_parse_paragraph_attrs(import_html_tag_t& p_tag, OXTFieldParagraphStyle& r_style)
+static void import_html_parse_paragraph_attrs(const import_html_tag_t& p_tag, OXTFieldParagraphStyle& r_style)
 {
 	for(uint32_t i = 0; i < p_tag . attr_count; i++)
 	{
@@ -2047,6 +2047,349 @@ static void import_html_parse_paragraph_attrs(import_html_tag_t& p_tag, OXTField
 	}
 }
 
+// OXT-Beyond: what each kind of tag does, for importhtmltext() below.
+
+static void import_html_list_tag(import_html_t& ctxt, const import_html_tag_t& t_tag)
+{
+    if (!t_tag . is_terminator)
+    {
+        import_html_break(ctxt, true);
+        
+        uint32_t t_style, t_start;
+        t_style = t_tag . type == kImportHtmlTagUl ? kOXTParagraphListStyleDisc : kOXTParagraphListStyleNumeric;
+        t_start = 0;
+        // OXT-Beyond: an attribute without a value is as if it were not there
+        for(uint32_t i = 0; i < t_tag . attr_count; i++)
+            if (t_tag . attrs[i] . value == nil)
+                continue;
+            else if (t_tag . attrs[i] . type == kImportHtmlAttrType)
+            {
+                // OXT-Beyond: "a" and "A", "i" and "I" are lists of two kinds,
+                // but the names (disc, circle, square) have no case.
+                for(uint32_t j = 0; s_export_html_list_types[j] != nil; j++)
+                    if (OXTStringIsEqualToCString(t_tag . attrs[i] . value,
+												 s_export_html_list_types[j],
+												 strlen(s_export_html_list_types[j]) == 1 ? kOXTStringOptionCompareExact : kOXTStringOptionCompareCaseless))
+                    {
+                        t_style = j;
+                        break;
+                    }
+            }
+            else if (t_tag . attrs[i] . type == kImportHtmlAttrStart)
+                t_start = atoi(t_tag . attrs[i] . value);
+        
+        import_html_push_list(ctxt, t_tag . type, t_style, t_start);
+    }
+    else
+        import_html_pop_list(ctxt, t_tag . type);
+}
+
+// MW-2012-11-19: Add support for UTF-8 htmlText.
+static void import_html_meta_tag(import_html_t& ctxt, const import_html_tag_t& t_tag)
+{
+    bool t_is_utf8;
+    t_is_utf8 = false;
+    for(uint32_t i = 0; i < t_tag . attr_count; i++)
+        if (t_tag . attrs[i] . value != nil &&
+			(t_tag . attrs[i] . type == kImportHtmlAttrContent || t_tag . attrs[i] . type == kImportHtmlAttrCharset))
+            if (OXTStringContainsCString(t_tag . attrs[i] . value,
+										"utf-8",
+										kOXTStringOptionCompareCaseless))
+            {
+                t_is_utf8 = true;
+                break;
+            }
+    
+    // If the charset of content attr contained 'utf-8' then switch
+    // to that mode.
+    ctxt . is_utf8 = t_is_utf8;
+}
+
+// The <li> tag causes a paragraph break.
+static void import_html_item_tag(import_html_t& ctxt, const import_html_tag_t& t_tag)
+{
+    import_html_break(ctxt, true);
+    if (!t_tag . is_terminator)
+    {
+        uint32_t t_index;
+        t_index = 0;
+        for(uint32_t i = 0; i < t_tag . attr_count; i++)
+            if (t_tag . attrs[i] . value != nil && t_tag . attrs[i] . type == kImportHtmlAttrValue)
+                t_index = atoi(t_tag . attrs[i] . value);
+        
+        ctxt . list_in_li = true;
+        ctxt . list_index = t_index;
+        ctxt . list_paragraph_count = 0;
+    }
+    else
+        ctxt . list_in_li = false;
+}
+
+// The <p> and </p> tags end any existing paragraph and
+// replace the existing block tag.
+// The <p> tag begins a new paragraph with styling.
+static void import_html_paragraph_tag(import_html_t& ctxt, const import_html_tag_t& t_tag)
+{
+    import_html_break(ctxt, true);
+    if (!t_tag . is_terminator)
+    {
+        // MW-2012-03-16: [[ Bug ]] Ignore the tag unless we have zero
+        //   list depth, or are inside an li tag.
+        if (ctxt . list_depth == 0 || ctxt . list_in_li)
+        {
+            OXTFieldParagraphStyle t_style;
+            memset(&t_style, 0, sizeof(OXTFieldParagraphStyle));
+            import_html_parse_paragraph_attrs(t_tag, t_style);
+            import_html_begin(ctxt, &t_style);
+            // OXT-Beyond: both are C heap memory
+            //   (parsetabstops, parsetabalignments), so
+            //   they are freed with OXTMemoryDeleteArray,
+            //   not delete.
+            OXTMemoryDeleteArray(t_style . tabs);
+            OXTMemoryDeleteArray(t_style . tab_alignments);
+            OXTValueRelease(t_style . metadata);
+        }
+    }
+}
+
+// The <br> and <hr> tags both end any existing paragraph but
+// without popping the current block level tag off the stack
+// (if any).
+// MW-2012-03-12: [[ Bug ]] Hr/Br should always generate a paragraph
+//   and continue with the same styling.
+static void import_html_break_tag(import_html_t& ctxt)
+{
+    // Flush any text in the buffer.
+    import_html_flush_chars(ctxt);
+    
+    // Create a new paragraph.
+    import_html_begin(ctxt, nil);
+    
+    // Get the new paragraph.
+    OXTParagraph *t_new_paragraph;
+    t_new_paragraph = ctxt . paragraphs -> prev();
+    
+    // Get the previous paragraph.
+    OXTParagraph *t_prev_paragraph;
+    t_prev_paragraph = t_new_paragraph -> prev();
+    
+    // If we aren't the first paragraph, then copy the attrs.
+    if (t_new_paragraph != t_prev_paragraph)
+    {
+        t_new_paragraph -> copyattrs(*t_prev_paragraph);
+        
+        // If the prev paragraph had a listStyle, then set this one
+        // to skip.
+        if (t_prev_paragraph -> getliststyle() != kOXTParagraphListStyleNone)
+            t_new_paragraph -> setliststyle(kOXTParagraphListStyleSkip);
+        
+        // Make sure the list index of the new paragraph is unset.
+        t_new_paragraph -> setlistindex(0);
+    }
+}
+
+// These tags all work identically to <p> tags, except they
+// have predefined char styles.
+static void import_html_heading_tag(import_html_t& ctxt, const import_html_tag_t& t_tag)
+{
+    import_html_break(ctxt, true);
+    if (!t_tag . is_terminator)
+    {
+        import_html_begin(ctxt, nil);
+        
+        OXTFieldCharacterStyle t_tag_style;
+        t_tag_style = ctxt . styles[ctxt . style_index] . style;
+        
+        uint32_t t_font_size, t_font_style;
+        t_font_size = 0;
+        t_font_style = 0;
+        switch(t_tag . type)
+        {
+            case kImportHtmlTagH1:
+                t_font_size = 34, t_font_style = FA_BOLD;
+                break;
+            case kImportHtmlTagH2:
+                t_font_size = 24, t_font_style = FA_BOLD;
+                break;
+            case kImportHtmlTagH3:
+                t_font_size = 18, t_font_style = FA_BOLD;
+                break;
+            case kImportHtmlTagH4:
+                t_font_size = 14, t_font_style = FA_BOLD;
+                break;
+            case kImportHtmlTagH5:
+                t_font_size = 12, t_font_style = FA_BOLD | FA_ITALIC;
+                break;
+            case kImportHtmlTagH6:
+                t_font_size = 10, t_font_style = FA_BOLD;
+                break;
+			default:
+				break;
+        }
+        
+        if (t_font_style != 0)
+            t_tag_style . has_text_style = true, t_tag_style . text_style = t_font_style;
+        if (t_font_size != 0)
+            t_tag_style . has_text_size = true, t_tag_style . text_size = t_font_size;
+		
+        import_html_push_tag(ctxt, t_tag . type, t_tag_style);
+    }
+    else
+        import_html_pop_tag(ctxt, t_tag . type, true);
+}
+
+static void import_html_preformatted_tag(import_html_t& ctxt, const import_html_tag_t& t_tag)
+{
+    if (!t_tag . is_terminator)
+    {
+        ctxt . preformatted = true;
+        import_html_push_tag(ctxt, kImportHtmlTagPre, ctxt . styles[ctxt . style_index] . style);
+    }
+    else
+    {
+        ctxt . preformatted = false;
+        import_html_pop_tag(ctxt, kImportHtmlTagPre, false);
+    }
+}
+
+static void import_html_image_tag(import_html_t& ctxt, const import_html_tag_t& t_tag)
+{
+    import_html_change_style(ctxt, t_tag);
+	
+	OXTStringRef t_chars = nil;
+    for(uint32_t i = 0; i < t_tag . attr_count; i++)
+        if (t_tag . attrs[i] . type == kImportHtmlAttrChar)
+            t_chars = t_tag . attrs[i] . value;
+	
+	if (t_chars != nil)
+	{
+		import_html_append_stringref(ctxt, t_chars);
+	}
+	else
+	{
+		import_html_append_native_chars(ctxt, " ", 1);
+	}
+	
+    import_html_pop_tag(ctxt, kImportHtmlTagImage, false);
+}
+
+static void import_html_tag(import_html_t& ctxt, const import_html_tag_t& t_tag, bool p_has_charset)
+{
+	switch(t_tag . type)
+	{
+		case kImportHtmlTagUl:
+		case kImportHtmlTagOl:
+			import_html_list_tag(ctxt, t_tag);
+			break;
+
+		case kImportHtmlTagMeta:
+			if (!t_tag . is_terminator && !p_has_charset)
+				import_html_meta_tag(ctxt, t_tag);
+			break;
+
+		case kImportHtmlTagLi:
+			import_html_item_tag(ctxt, t_tag);
+			break;
+
+		case kImportHtmlTagP:
+			import_html_paragraph_tag(ctxt, t_tag);
+			break;
+
+		case kImportHtmlTagBr:
+		case kImportHtmlTagHr:
+			if (!t_tag . is_terminator)
+				import_html_break_tag(ctxt);
+			break;
+
+		case kImportHtmlTagH1:
+		case kImportHtmlTagH2:
+		case kImportHtmlTagH3:
+		case kImportHtmlTagH4:
+		case kImportHtmlTagH5:
+		case kImportHtmlTagH6:
+		case kImportHtmlTagBlockquote:
+		case kImportHtmlTagDt:
+		case kImportHtmlTagDd:
+			import_html_heading_tag(ctxt, t_tag);
+			break;
+
+		case kImportHtmlTagPre:
+			import_html_preformatted_tag(ctxt, t_tag);
+			break;
+
+		case kImportHtmlTagImage:
+			if (!t_tag . is_terminator)
+				import_html_image_tag(ctxt, t_tag);
+			break;
+
+        case kImportHtmlTagAnchor:
+        case kImportHtmlTagFont:
+        case kImportHtmlTagSub:
+        case kImportHtmlTagSup:
+        case kImportHtmlTagBold:
+        case kImportHtmlTagItalic:
+        case kImportHtmlTagUnderline:
+        case kImportHtmlTagStrike:
+        case kImportHtmlTagCondensed:
+        case kImportHtmlTagExpanded:
+        case kImportHtmlTagBox:
+        case kImportHtmlTagThreeDBox:
+            // MW-2012-08-31: [[ Bug 10343 ]] Implement support for importing 'span' tags.
+        case kImportHtmlTagSpan:
+            // MW-2012-11-19: Add support for strong / em (bold / italic resp.)
+        case kImportHtmlTagStrong:
+        case kImportHtmlTagEm:
+            if (t_tag . is_terminator)
+                import_html_pop_tag(ctxt, t_tag . type, false);
+            else
+                import_html_change_style(ctxt, t_tag);
+            break;
+		default:
+			break;
+	}
+}
+
+// x_ptr is at the end of a line, and goes past it. Between two words it is a space, and in
+// preformatted text a new paragraph
+static void import_html_line_end(import_html_t& ctxt, const char*& x_ptr, const char *t_limit, bool p_saw_start_tag)
+{
+	// The next char is a CR, then check to see if the next char is a
+	// newline and skip it if it is.
+	if (*x_ptr == '\r' && (x_ptr + 1 < t_limit && x_ptr[1] == '\n'))
+		x_ptr += 1;
+    
+	if (!ctxt . preformatted)
+	{
+		// MW-2013-06-21: [[ Valgrind ]] Only scan x_ptr if it is within the
+		//   string.
+		while(x_ptr < t_limit && (*x_ptr == '\r' || *x_ptr == '\n'))
+			x_ptr += 1;
+	}
+	else
+		x_ptr += 1;
+    
+	// An end tag follows if its </ or eod.
+	bool t_see_end_tag;
+	if (x_ptr + 1 < t_limit)
+		t_see_end_tag = x_ptr[0] == '<' && x_ptr[1] == '/';
+	else
+		t_see_end_tag = x_ptr >= t_limit;
+    
+	if (!p_saw_start_tag && !t_see_end_tag)
+	{
+		if (ctxt . preformatted)
+		{
+			import_html_break(ctxt, false);
+			import_html_begin(ctxt, nil);
+		}
+		else if (ctxt . byte_count != 0)
+		{
+			// Emit a space character instead.
+			import_html_append_native_chars(ctxt, " ", 1);
+		}
+	}
+}
+
 OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 {
     OXTAutoMallocPointer<char> t_data;
@@ -2150,269 +2493,7 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 			// If the next char is the start of a tag, parse it.
 			if (import_html_parse_tag(t_ptr, t_limit, t_tag))
 			{
-				switch(t_tag . type)
-				{
-                    case kImportHtmlTagUl:
-                    case kImportHtmlTagOl:
-                        if (!t_tag . is_terminator)
-                        {
-                            import_html_break(ctxt, true);
-                            
-                            uint32_t t_style, t_start;
-                            t_style = t_tag . type == kImportHtmlTagUl ? kOXTParagraphListStyleDisc : kOXTParagraphListStyleNumeric;
-                            t_start = 0;
-                            // OXT-Beyond: an attribute without a value is as if it were not there
-                            for(uint32_t i = 0; i < t_tag . attr_count; i++)
-                                if (t_tag . attrs[i] . value == nil)
-                                    continue;
-                                else if (t_tag . attrs[i] . type == kImportHtmlAttrType)
-                                {
-                                    // OXT-Beyond: "a" and "A", "i" and "I" are lists of two kinds,
-                                    // but the names (disc, circle, square) have no case.
-                                    for(uint32_t j = 0; s_export_html_list_types[j] != nil; j++)
-                                        if (OXTStringIsEqualToCString(t_tag . attrs[i] . value,
-																	 s_export_html_list_types[j],
-																	 strlen(s_export_html_list_types[j]) == 1 ? kOXTStringOptionCompareExact : kOXTStringOptionCompareCaseless))
-                                        {
-                                            t_style = j;
-                                            break;
-                                        }
-                                }
-                                else if (t_tag . attrs[i] . type == kImportHtmlAttrStart)
-                                    t_start = atoi(t_tag . attrs[i] . value);
-                            
-                            import_html_push_list(ctxt, t_tag . type, t_style, t_start);
-                        }
-                        else
-                            import_html_pop_list(ctxt, t_tag . type);
-                        break;
-                        
-                        // MW-2012-11-19: Add support for UTF-8 htmlText.
-                    case kImportHtmlTagMeta:
-                        if (!t_tag . is_terminator && !t_is_unicode_string && !p_is_decoded)
-                        {
-                            bool t_is_utf8;
-                            t_is_utf8 = false;
-                            for(uint32_t i = 0; i < t_tag . attr_count; i++)
-                                if (t_tag . attrs[i] . value != nil &&
-									(t_tag . attrs[i] . type == kImportHtmlAttrContent || t_tag . attrs[i] . type == kImportHtmlAttrCharset))
-                                    if (OXTStringContainsCString(t_tag . attrs[i] . value,
-																"utf-8",
-																kOXTStringOptionCompareCaseless))
-                                    {
-                                        t_is_utf8 = true;
-                                        break;
-                                    }
-                            
-                            // If the charset of content attr contained 'utf-8' then switch
-                            // to that mode.
-                            ctxt . is_utf8 = t_is_utf8;
-                        }
-                        break;
-                        
-                        // The <li> tag causes a paragraph break.
-                    case kImportHtmlTagLi:
-                        import_html_break(ctxt, true);
-                        if (!t_tag . is_terminator)
-                        {
-                            uint32_t t_index;
-                            t_index = 0;
-                            for(uint32_t i = 0; i < t_tag . attr_count; i++)
-                                if (t_tag . attrs[i] . value != nil && t_tag . attrs[i] . type == kImportHtmlAttrValue)
-                                    t_index = atoi(t_tag . attrs[i] . value);
-                            
-                            ctxt . list_in_li = true;
-                            ctxt . list_index = t_index;
-                            ctxt . list_paragraph_count = 0;
-                        }
-                        else
-                            ctxt . list_in_li = false;
-                        break;
-                        
-                        // The <p> and </p> tags end any existing paragraph and
-                        // replace the existing block tag.
-                        // The <p> tag begins a new paragraph with styling.
-                    case kImportHtmlTagP:
-                        import_html_break(ctxt, true);
-                        if (!t_tag . is_terminator)
-                        {
-                            // MW-2012-03-16: [[ Bug ]] Ignore the tag unless we have zero
-                            //   list depth, or are inside an li tag.
-                            if (ctxt . list_depth == 0 || ctxt . list_in_li)
-                            {
-                                OXTFieldParagraphStyle t_style;
-                                memset(&t_style, 0, sizeof(OXTFieldParagraphStyle));
-                                import_html_parse_paragraph_attrs(t_tag, t_style);
-                                import_html_begin(ctxt, &t_style);
-                                // OXT-Beyond: both are C heap memory
-                                //   (parsetabstops, parsetabalignments), so
-                                //   they are freed with OXTMemoryDeleteArray,
-                                //   not delete.
-                                OXTMemoryDeleteArray(t_style . tabs);
-                                OXTMemoryDeleteArray(t_style . tab_alignments);
-                                OXTValueRelease(t_style . metadata);
-                            }
-                        }
-                        break;
-                        
-                        // The <br> and <hr> tags both end any existing paragraph but
-                        // without popping the current block level tag off the stack
-                        // (if any).
-                    case kImportHtmlTagBr:
-                    case kImportHtmlTagHr:
-                        // MW-2012-03-12: [[ Bug ]] Hr/Br should always generate a paragraph
-                        //   and continue with the same styling.
-                        if (!t_tag . is_terminator)
-                        {
-                            // Flush any text in the buffer.
-                            import_html_flush_chars(ctxt);
-                            
-                            // Create a new paragraph.
-                            import_html_begin(ctxt, nil);
-                            
-                            // Get the new paragraph.
-                            OXTParagraph *t_new_paragraph;
-                            t_new_paragraph = ctxt . paragraphs -> prev();
-                            
-                            // Get the previous paragraph.
-                            OXTParagraph *t_prev_paragraph;
-                            t_prev_paragraph = t_new_paragraph -> prev();
-                            
-                            // If we aren't the first paragraph, then copy the attrs.
-                            if (t_new_paragraph != t_prev_paragraph)
-                            {
-                                t_new_paragraph -> copyattrs(*t_prev_paragraph);
-                                
-                                // If the prev paragraph had a listStyle, then set this one
-                                // to skip.
-                                if (t_prev_paragraph -> getliststyle() != kOXTParagraphListStyleNone)
-                                    t_new_paragraph -> setliststyle(kOXTParagraphListStyleSkip);
-                                
-                                // Make sure the list index of the new paragraph is unset.
-                                t_new_paragraph -> setlistindex(0);
-                            }
-                        }
-                        break;
-                        
-                        // These tags all work identically to <p> tags, except they
-                        // have predefined char styles.
-                    case kImportHtmlTagH1:
-                    case kImportHtmlTagH2:
-                    case kImportHtmlTagH3:
-                    case kImportHtmlTagH4:
-                    case kImportHtmlTagH5:
-                    case kImportHtmlTagH6:
-                    case kImportHtmlTagBlockquote:
-                    case kImportHtmlTagDt:
-                    case kImportHtmlTagDd:
-                        import_html_break(ctxt, true);
-                        if (!t_tag . is_terminator)
-                        {
-                            import_html_begin(ctxt, nil);
-                            
-                            OXTFieldCharacterStyle t_tag_style;
-                            t_tag_style = ctxt . styles[ctxt . style_index] . style;
-                            
-                            uint32_t t_font_size, t_font_style;
-                            t_font_size = 0;
-                            t_font_style = 0;
-                            switch(t_tag . type)
-                            {
-                                case kImportHtmlTagH1:
-                                    t_font_size = 34, t_font_style = FA_BOLD;
-                                    break;
-                                case kImportHtmlTagH2:
-                                    t_font_size = 24, t_font_style = FA_BOLD;
-                                    break;
-                                case kImportHtmlTagH3:
-                                    t_font_size = 18, t_font_style = FA_BOLD;
-                                    break;
-                                case kImportHtmlTagH4:
-                                    t_font_size = 14, t_font_style = FA_BOLD;
-                                    break;
-                                case kImportHtmlTagH5:
-                                    t_font_size = 12, t_font_style = FA_BOLD | FA_ITALIC;
-                                    break;
-                                case kImportHtmlTagH6:
-                                    t_font_size = 10, t_font_style = FA_BOLD;
-                                    break;
-								default:
-									break;
-                            }
-                            
-                            if (t_font_style != 0)
-                                t_tag_style . has_text_style = true, t_tag_style . text_style = t_font_style;
-                            if (t_font_size != 0)
-                                t_tag_style . has_text_size = true, t_tag_style . text_size = t_font_size;
-							
-                            import_html_push_tag(ctxt, t_tag . type, t_tag_style);
-                        }
-                        else
-                            import_html_pop_tag(ctxt, t_tag . type, true);
-                        break;
-                        
-                    case kImportHtmlTagPre:
-                        if (!t_tag . is_terminator)
-                        {
-                            ctxt . preformatted = true;
-                            import_html_push_tag(ctxt, kImportHtmlTagPre, ctxt . styles[ctxt . style_index] . style);
-                        }
-                        else
-                        {
-                            ctxt . preformatted = false;
-                            import_html_pop_tag(ctxt, kImportHtmlTagPre, false);
-                        }
-                        break;
-                        
-                    case kImportHtmlTagImage:
-                        if (!t_tag . is_terminator)
-                        {
-                            import_html_change_style(ctxt, t_tag);
-							
-							OXTStringRef t_chars = nil;
-                            for(uint32_t i = 0; i < t_tag . attr_count; i++)
-                                if (t_tag . attrs[i] . type == kImportHtmlAttrChar)
-                                    t_chars = t_tag . attrs[i] . value;
-							
-							if (t_chars != nil)
-							{
-								import_html_append_stringref(ctxt, t_chars);
-							}
-							else
-							{
-								import_html_append_native_chars(ctxt, " ", 1);
-							}
-							
-                            import_html_pop_tag(ctxt, kImportHtmlTagImage, false);
-                        }
-                        break;
-                        
-                    case kImportHtmlTagAnchor:
-                    case kImportHtmlTagFont:
-                    case kImportHtmlTagSub:
-                    case kImportHtmlTagSup:
-                    case kImportHtmlTagBold:
-                    case kImportHtmlTagItalic:
-                    case kImportHtmlTagUnderline:
-                    case kImportHtmlTagStrike:
-                    case kImportHtmlTagCondensed:
-                    case kImportHtmlTagExpanded:
-                    case kImportHtmlTagBox:
-                    case kImportHtmlTagThreeDBox:
-                        // MW-2012-08-31: [[ Bug 10343 ]] Implement support for importing 'span' tags.
-                    case kImportHtmlTagSpan:
-                        // MW-2012-11-19: Add support for strong / em (bold / italic resp.)
-                    case kImportHtmlTagStrong:
-                    case kImportHtmlTagEm:
-                        if (t_tag . is_terminator)
-                            import_html_pop_tag(ctxt, t_tag . type, false);
-                        else
-                            import_html_change_style(ctxt, t_tag);
-                        break;
-					default:
-						break;
-				}
-                
+				import_html_tag(ctxt, t_tag, t_is_unicode_string || p_is_decoded);
 				t_saw_start_tag = !t_tag . is_terminator;
                 
 				import_html_free_tag(t_tag);
@@ -2438,42 +2519,7 @@ OXTParagraph *OXTField::importhtmltext(OXTValueRef p_text, bool p_is_decoded)
 		}
 		else if (*t_ptr == '\r' || *t_ptr == '\n')
 		{
-			// The next char is a CR, then check to see if the next char is a
-			// newline and skip it if it is.
-			if (*t_ptr == '\r' && (t_ptr + 1 < t_limit && t_ptr[1] == '\n'))
-				t_ptr += 1;
-            
-			if (!ctxt . preformatted)
-			{
-				// MW-2013-06-21: [[ Valgrind ]] Only scan t_ptr if it is within the
-				//   string.
-				while(t_ptr < t_limit && (*t_ptr == '\r' || *t_ptr == '\n'))
-					t_ptr += 1;
-			}
-			else
-				t_ptr += 1;
-            
-			// An end tag follows if its </ or eod.
-			bool t_see_end_tag;
-			if (t_ptr + 1 < t_limit)
-				t_see_end_tag = t_ptr[0] == '<' && t_ptr[1] == '/';
-			else
-				t_see_end_tag = t_ptr >= t_limit;
-            
-			if (!t_saw_start_tag && !t_see_end_tag)
-			{
-				if (ctxt . preformatted)
-				{
-					import_html_break(ctxt, false);
-					import_html_begin(ctxt, nil);
-				}
-				else if (ctxt . byte_count != 0)
-				{
-					// Emit a space character instead.
-					import_html_append_native_chars(ctxt, " ", 1);
-				}
-			}
-			
+			import_html_line_end(ctxt, t_ptr, t_limit, t_saw_start_tag);
 			t_saw_start_tag = false;
 		}
 	}
