@@ -29,13 +29,13 @@ numbers are those of 1 January 2027.
 | Variables that all of the engine shares | None (there were 306) | Done, `engine_map.py` holds it |
 | Headers that include each other in circles | None | Done, `engine_map.py` holds it |
 | Language and compilers | C++17 everywhere, Visual Studio 2022 | Done |
-| Layers: a file needs only what is below it | 414 of the 462 files on Linux, and about nine of ten on every other system; the rest stands above on purpose | Done, `engine_links.py` holds it in the build of every system |
+| Layers: a file needs only what is below it | 415 of the 463 files on Linux, and about nine of ten on every other system; the rest stands above on purpose | Done, `engine_links.py` holds it in the build of every system |
 | Compiler warnings in our own code | None (there were 304 on the Mac and up to 697 on Android) | Done, `compiler_warnings.py` stops a new one |
-| A tool that searches the code for faults | One runs on every change; 133 findings are left, where there were 235 | One runs on every change, with no open finding |
+| A tool that searches the code for faults | One runs on every change and finds nothing (there were 235 findings) | Done, `static_analysis.py` stops a new one |
 | What C++ leaves undefined, as far as the tests get to it | None on Linux (there were about 80 places) | Done, `asan.yml` runs them all every night |
 | A stack's window, written into the stack itself | None (there were 161 functions, 62 of them empty) | Done: `OXTStackWindow`, with a class for each system |
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |
-| Calls whose failure is not looked at (`UNCHECKED`) | 1,829 | 0 |
+| Calls whose failure is not looked at (`UNCHECKED`) | None in the engine, its libraries and its externals (there were 1,829 in the engine alone) | Done, `unchecked_calls.py` stops a new one |
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
 | Functions longer than 400 lines | None (there were 18, the longest 878) | Done, `test_function_lengths.py` holds it |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
@@ -45,7 +45,7 @@ To count some of them again:
 
 ```sh
 python3 tools/ci/tests/engine_map.py report --out /tmp/engine-map.md
-grep -ro UNCHECKED engine/src | wc -l
+python3 tools/ci/unchecked_calls.py count
 grep -rnE '^\s*delete\b|OXTValueRelease\(' engine/src | wc -l
 ```
 
@@ -93,9 +93,10 @@ for GTK 3 as Linux's default (stage 4).
   build. What to do about one is at the top of `tools/ci/compiler_warnings.py`. (Java has its
   own compiler, which still marks five calls of `new Integer()` and `new Long()` as old.)
 * **The fault finder** is Clang's static analyzer. A job of "Build (Linux)" runs it over
-  every file of ours. Everything that it found was read, and about 30 faults are repaired.
-  The rest is a list that only gets shorter: mostly ways that need a computer without memory
-  (stage 3 ends those), or that something else in the engine rules out.
+  every file of ours. Everything that it found was read. About 30 were faults, others were ways
+  that need a computer without memory, which stage 3 has ended, and where something else in the
+  engine rules a way out, the code says so to the tool (`__clang_analyzer__`). It finds nothing
+  any more, and a new finding stops the build.
 * **The sanitizer for undefined behavior** (`-fsanitize=undefined`) watches an engine while
   it runs. All tests run on such an engine every night, and so do damaged scripts and random
   programs; any report fails the run. The first run found about 80 places. Most of them made
@@ -126,9 +127,9 @@ for GTK 3 as Linux's default (stage 4).
   memory that the engine keeps back. `nomemory.h` has what the engine's code needs for it.
 * The core of the engine is done: libfoundation, fields, files and the network, pictures and
   the canvas, and all the rest that is not one system's or a window's. So are stacks, their
-  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 80 are
-  left, most of them in `revbrowser`. `python3 tools/ci/unchecked_calls.py count` says how
-  many, and CI fails if a pull request adds one.
+  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, and those
+  that are left are in tests. `python3 tools/ci/unchecked_calls.py count` says how many, and CI
+  fails if a pull request adds one.
 * Printing, clips, sensors, dates, the players, externals, databases (`revdb`), the browser
   (`libbrowser`), the installer's mode and the builders (`deploy*.cpp`) are done. A build that
   fails has one reason, and no memory stays the reason (`OXTDeployThrow` in `deploy_file.cpp`).
