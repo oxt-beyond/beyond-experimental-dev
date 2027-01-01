@@ -388,7 +388,7 @@ on idePreferenceChanged pPreference
          lock screen
          show me
          updateMenubarPreference
-         layoutMenu
+         mbArrangeToolbar
          ideSetWindowBoundingRect
          unlock screen
          break
@@ -789,6 +789,24 @@ on layoutMenu
    if oxtEnvironmentIsWeb() then oxtWebIDEFitMenubar
    unlock screen
 end layoutMenu
+
+-- OXT-Beyond: the toolbar laid out anew as it is when the menu bar opens.
+-- layoutMenu gives a place to every button, also to those that are hidden
+-- (Tutorials, Resources and Test), and makes the window wide enough for
+-- what is after them. So when Preferences changed the toolbar's words or
+-- icons there were gaps in it, and a green button at its end
+command mbArrangeToolbar
+   lock screen
+   layoutMenu
+   -- (a lesson shows how far it is at the end of the toolbar, and the web IDE
+   -- has laid it out itself by now)
+   if not oxtEnvironmentIsWeb() and oxtIDETutorialInProgress() is empty then
+      set the topLeft of button "Dictionary" of group "toolbar" of me to \
+            the left of button "Errors" of group "toolbar" of me + 80, the top of button "Errors" of group "toolbar" of me
+      mbAdjustWindowSize
+   end if
+   unlock screen
+end mbArrangeToolbar
 
 function oxtMenubarItems
    return "Inspector,Code,Tools,Message Box,Divide,Group,Edit Group,Select Grouped,Divide,Messages,Errors,Divide,Sample Stacks,Tutorials,Resources,Dictionary,Divide,Test,Divide"
@@ -3971,7 +3989,7 @@ on oxtMenubarViewMenuPick pWhich
          mbSetIconsAndText pWhich
          break
       case "Refresh Toolbar"
-         layoutMenu
+         mbArrangeToolbar
          break
       case "Modern Toolbar"
          -- the toolbar follows the preference (idePreferenceChanged); the
