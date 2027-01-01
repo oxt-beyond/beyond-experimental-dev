@@ -301,6 +301,36 @@ TEST_F(callstack, a_small_one_can_be_used_as_well)
 	}
 }
 
+// (the main loop says it again at each message, from functions that are more or less deep)
+TEST_F(callstack, can_begin_again_and_on_another_one)
+{
+	char t_here;
+	OXTCallStackBegin(&t_here);
+	size_t t_taken = fill_stack(&t_here);
+
+	char t_there[2000];
+	OXTCallStackBegin(t_there);
+	EXPECT_EQ(0u, OXTCallStackGetTaken(t_there));
+	OXTCallStackBegin(&t_here);
+	EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+	EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+
+	Taken t_of_another = {};
+	ASSERT_TRUE(call_on_a_stack(512 * kKilobyte, measure_stack, &t_of_another));
+	EXPECT_LT(t_of_another . nearly_full, 512 * kKilobyte);
+
+	OXTCallStackBegin(&t_here);
+	EXPECT_FALSE(OXTCallStackIsNearlyFull(&t_here));
+	EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+	EXPECT_GT(fill_stack(&t_here) + 3 * kFrame, t_taken);
+
+	// On none that the system knows, and back
+	OXTCallStackBegin(end());
+	EXPECT_FALSE(OXTCallStackIsNearlyFull(with(kMegabyte)));
+	OXTCallStackBegin(&t_here);
+	EXPECT_LT(fill_stack(&t_here), t_taken + 3 * kFrame);
+}
+
 TEST_F(callstack, is_never_nearly_full_when_its_end_is_not_known)
 {
 	// (the array is on no stack that the system knows of)

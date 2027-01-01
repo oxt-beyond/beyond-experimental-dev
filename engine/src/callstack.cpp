@@ -106,9 +106,20 @@ void OXTCallStackBegin(void *p_here)
 {
 	s_bottom = static_cast<const char *>(p_here);
 
-	size_t t_size;
-	OXTcallstackend = find_end(s_bottom, t_size);
-	s_rest = OXTMin(kLeftForTheRest, t_size / 8);
+	static size_t s_known_size = 0;
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+	// (The main loop says at each message where the stack begins. It is the same one
+	// each time, and on Linux the system reads a file of a few hundred lines to say
+	// where that of the first thread ends.)
+	static pthread_t s_known_thread;
+	if (s_known_size != 0 && s_bottom >= OXTcallstackend && size_t(s_bottom - OXTcallstackend) < s_known_size &&
+	    pthread_equal(pthread_self(), s_known_thread))
+		return;
+	s_known_thread = pthread_self();
+#endif
+
+	OXTcallstackend = find_end(s_bottom, s_known_size);
+	s_rest = OXTMin(kLeftForTheRest, s_known_size / 8);
 	set_limited(s_limited);
 }
 
