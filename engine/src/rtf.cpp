@@ -196,7 +196,7 @@ RTFReader::RTFReader(void)
 	m_list_style = kOXTTextListStyleNone;
 	m_list_level = 0;
 
-	m_field_inst = nil;
+	m_line_metadata = nil;
 
 	m_attributes_changed = false;
 	m_attributes . foreground_color = 0xffffffff;
@@ -225,8 +225,7 @@ RTFReader::~RTFReader(void)
 
 	if (m_font_name != NULL)
 		free(m_font_name);
-	if (m_field_inst != NULL)
-		free(m_field_inst);
+	OXTValueRelease(m_line_metadata);
 }
 
 void RTFReader::SetConverter(OXTTextConvertCallback p_writer, void *p_context)
@@ -247,6 +246,13 @@ RTFStatus RTFReader::Process(const char *p_input, uint4 p_input_length)
 	t_status = Parse();
 	if (t_status == kRTFStatusSuccess)
 		t_status = Flush(true);
+
+	// OXT-Beyond: a last line that has metadata is there without any text too
+	if (t_status == kRTFStatusSuccess && m_needs_paragraph && m_line_metadata != nil)
+	{
+		m_needs_paragraph = false;
+		t_status = Paragraph();
+	}
 
 	return t_status;
 }
@@ -315,6 +321,9 @@ RTFStatus RTFReader::Parse(void)
 			bool t_was_field;
 			t_was_field = m_state . GetDestination() == kRTFDestinationFldInst;
 
+			bool t_was_line_metadata;
+			t_was_line_metadata = m_state . GetDestination() == kRTFDestinationLineMetadata;
+
 			// MW-2014-01-08: [[ Bug 11627 ]] If the paragraph attributes have changed then
 			//   force a flush so that a new paragraph with said attributes is created. [ This
 			//   isn't 100% correct from my reading of the RTF Spec - really paragraph attrs
@@ -341,6 +350,10 @@ RTFStatus RTFReader::Parse(void)
 			else if (t_was_field && m_state . GetDestination() != kRTFDestinationFldInst)
 			{
 				ProcessField();
+			}
+			else if (t_was_line_metadata && m_state . GetDestination() != kRTFDestinationLineMetadata)
+			{
+				ProcessLineMetadata();
 			}
 
 			m_attributes_changed = true;
@@ -372,6 +385,8 @@ RTFStatus RTFReader::Parse(void)
 				m_state . SetDestination(kRTFDestinationListOverrideTable);
 			else if (t_token == kRTFTokenFldInst)
 				m_state . SetDestination(kRTFDestinationFldInst);
+			else if (t_token == kRTFTokenLineMetadata)
+				m_state . SetDestination(kRTFDestinationLineMetadata);
 		break;
 		
 		case kRTFDestinationNormal:
@@ -417,7 +432,11 @@ RTFStatus RTFReader::Parse(void)
 		break;
 
 		case kRTFDestinationFldInst:
-			t_status = ParseFldInst(t_token, t_value);
+			t_status = ParseFldInst(t_token, t_value, m_field_inst);
+		break;
+
+		case kRTFDestinationLineMetadata:
+			t_status = ParseFldInst(t_token, t_value, m_line_metadata_text);
 		break;
 		}
 	}
@@ -767,6 +786,14 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 			if (m_needs_paragraph)
 				Paragraph();
 			m_needs_paragraph = true;
+		}
+
+		// OXT-Beyond: the metadata was that of this line. (What \line parts is one
+		// paragraph, and both lines that come of it have its settings.)
+		if (t_token == kRTFTokenParagraph)
+		{
+			OXTValueRelease(m_line_metadata);
+			m_line_metadata = nil;
 		}
 	break;
 
@@ -1154,7 +1181,9 @@ RTFStatus RTFReader::ParseFontTable(RTFToken p_token, int4 p_value)
 	return t_status;
 }
 
-RTFStatus RTFReader::ParseFldInst(RTFToken p_token, int4 p_value)
+// OXT-Beyond: the letters of a field's instruction were kept as the system's own bytes, which are
+// not always those of the document, and a letter that RTF writes as a number (\u) was left out.
+RTFStatus RTFReader::ParseFldInst(RTFToken p_token, int4 p_value, RTFText& x_text)
 {
 	RTFStatus t_status;
 	t_status = kRTFStatusSuccess;
@@ -1165,81 +1194,156 @@ RTFStatus RTFReader::ParseFldInst(RTFToken p_token, int4 p_value)
 			m_state . SetDestination(kRTFDestinationSkip);
 			break;
 
-		case kRTFTokenCharacter:
-			m_field_inst = CStringAppend(m_field_inst, p_value & 0xff);
-			if (m_field_inst == nil)
-				t_status = kRTFStatusNoMemory;
+		// These two say how the letters after them are written.
+		case kRTFTokenFont:
+		case kRTFTokenUnicodeSkip:
+			t_status = ParseDocument(p_token, p_value);
 			break;
+
+		case kRTFTokenUnicode:
+			if ((p_token & kRTFTokenHasParameter) != 0)
+			{
+				t_status = x_text . Output(p_value & 0xFFFF, kOXTTextEncodingUTF16);
+				if (t_status == kRTFStatusSuccess)
+					m_input_skip_count = m_state . GetUnicodeSkip();
+			}
+			break;
+
+		case kRTFTokenCharacter:
+		{
+			// (An instruction is not written in the letters of a font of symbols.)
+			OXTTextEncoding t_encoding;
+			t_encoding = m_state . GetTextEncoding();
+			if (t_encoding == kOXTTextEncodingUndefined || t_encoding == kOXTTextEncodingSymbol)
+				t_encoding = m_default_text_encoding;
+			t_status = x_text . Output(p_value, t_encoding);
+		}
+		break;
 	}
 
 	return t_status;
 }
 
+// OXT-Beyond: find what stands in quotes at p_start of a field's instruction. Between them, a
+// backslash goes before a quote and before another backslash. Not every program knows that, and
+// if no quote is the last one then, the first one is.
+static bool field_argument(OXTStringRef p_instruction, uindex_t p_start, OXTStringRef& r_argument)
+{
+	uindex_t t_length;
+	t_length = OXTStringGetLength(p_instruction);
+	if (p_start >= t_length || OXTStringGetCharAtIndex(p_instruction, p_start) != '"')
+		return false;
+	p_start += 1;
+
+	OXTAutoStringRef t_argument;
+	if (!OXTStringCreateMutable(0, &t_argument))
+		return false;
+
+	for(uindex_t i = p_start; i < t_length; i++)
+	{
+		unichar_t t_char;
+		t_char = OXTStringGetCharAtIndex(p_instruction, i);
+		if (t_char == '"')
+			return OXTStringCopy(*t_argument, r_argument);
+
+		if (t_char == '\\' && i + 1 < t_length)
+		{
+			unichar_t t_next;
+			t_next = OXTStringGetCharAtIndex(p_instruction, i + 1);
+			if (t_next == '"' || t_next == '\\')
+			{
+				t_char = t_next;
+				i += 1;
+			}
+		}
+
+		if (!OXTStringAppendChar(*t_argument, t_char))
+			return false;
+	}
+
+	uindex_t t_end;
+	if (!OXTStringFirstIndexOfChar(p_instruction, '"', p_start, kOXTStringOptionCompareExact, t_end))
+		return false;
+
+	return OXTStringCopySubstring(p_instruction, OXTRangeMakeMinMax(p_start, t_end), r_argument);
+}
+
+static bool field_char_is_space(OXTStringRef p_instruction, uindex_t p_index)
+{
+	unichar_t t_char;
+	t_char = OXTStringGetCharAtIndex(p_instruction, p_index);
+	return t_char == ' ' || (t_char >= 9 && t_char <= 13);
+}
+
+// Make a string of what was collected, and begin anew
+static bool take_text(RTFText& x_text, OXTStringRef& r_string)
+{
+	const uint2 *t_chars;
+	uint4 t_length;
+	if (x_text . Borrow(t_chars, t_length) != kRTFStatusSuccess ||
+		!OXTStringCreateWithChars((const unichar_t *)t_chars, t_length / 2, r_string))
+		return false;
+
+	x_text . Clear();
+	return true;
+}
+
 void RTFReader::ProcessField(void)
 {
-	if (m_field_inst == nil)
+	OXTAutoStringRef t_instruction;
+	if (!take_text(m_field_inst, &t_instruction))
 		return;
 
-	char *t_type, *t_data;
-	t_type = m_field_inst;
-	while(isspace(*t_type))
-		t_type++;
-	t_data = strchr(t_type, ' ');
-	if (t_data != nil)
+	uindex_t t_length;
+	t_length = OXTStringGetLength(*t_instruction);
+
+	uindex_t t_start;
+	t_start = 0;
+	while(t_start < t_length && field_char_is_space(*t_instruction, t_start))
+		t_start += 1;
+
+	uindex_t t_end;
+	if (!OXTStringFirstIndexOfChar(*t_instruction, ' ', t_start, kOXTStringOptionCompareExact, t_end))
+		return;
+
+	OXTAutoStringRef t_type;
+	if (!OXTStringCopySubstring(*t_instruction, OXTRangeMakeMinMax(t_start, t_end), &t_type))
+		return;
+
+	while(t_end < t_length && field_char_is_space(*t_instruction, t_end))
+		t_end += 1;
+
+	OXTAutoStringRef t_data;
+	if (!field_argument(*t_instruction, t_end, &t_data))
+		return;
+
+	bool t_is_hyperlink;
+	t_is_hyperlink = OXTStringIsEqualToCString(*t_type, "HYPERLINK", kOXTStringOptionCompareCaseless);
+	if (t_is_hyperlink || OXTStringIsEqualToCString(*t_type, "LCANCHOR", kOXTStringOptionCompareCaseless))
 	{
-		char *t_type_end;
-		t_type_end = t_data;
-
-		while(isspace(*t_data))
-			t_data++;
-	
-		*t_type_end = '\0';
-
-		if (*t_data == '"')
-		{
-			char *t_data_end;
-			t_data += 1;
-			t_data_end = t_data;
-			while(*t_data_end != '\0' && *t_data_end != '\"')
-				t_data_end++;
-			if (*t_data_end == '\"')
-				*t_data_end = '\0';
-			else
-				t_data = nil;
-		}
-		else
-			t_data = nil;		
-	}
-
-	if (t_type != nil && t_data != nil)
-	{
-		OXTNameRef t_name;
-		/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t *)t_data, strlen(t_data), t_name);
-        
-        OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringCreateWithCString(t_data, &t_string);
-		if (OXTU_strcasecmp(t_type, "HYPERLINK") == 0)
-		{
-            m_state . SetHyperlink(t_name);
+		OXTNewAutoNameRef t_name;
+		if (!OXTNameCreate(*t_data, &t_name))
+			return;
+		m_state . SetHyperlink(*t_name);
+		if (t_is_hyperlink)
 			m_state . SetFontStyle(m_state . GetFontStyle() | kRTFFontStyleLink);
-		}
-		else if (OXTU_strcasecmp(t_type, "LCANCHOR") == 0)
-		{
-			m_state . SetHyperlink(t_name);
-		}
-		else if (OXTU_strcasecmp(t_type, "LCMETADATA") == 0)
-        {
-            m_state . SetMetadata(*t_string);
-		}
-		else if (OXTU_strcasecmp(t_type, "LCLINEMETADATA") == 0)
-        {
-            m_state . SetParagraphMetadata(*t_string);
-		}
-		OXTValueRelease(t_name);
 	}
+	else if (OXTStringIsEqualToCString(*t_type, "LCMETADATA", kOXTStringOptionCompareCaseless))
+		m_state . SetMetadata(*t_data);
+	else if (OXTStringIsEqualToCString(*t_type, "LCLINEMETADATA", kOXTStringOptionCompareCaseless))
+		m_state . SetParagraphMetadata(*t_data);
+}
 
-	free(m_field_inst);
-	m_field_inst = nil;
+// OXT-Beyond: the line's metadata stands in the line, in a group that programs which do not know
+// it pass over: {\*\oxtlinemetadata ...}
+void RTFReader::ProcessLineMetadata(void)
+{
+	OXTAutoStringRef t_metadata;
+	if (!take_text(m_line_metadata_text, &t_metadata))
+		return;
+
+	OXTValueRelease(m_line_metadata);
+	m_line_metadata = OXTStringIsEmpty(*t_metadata) ? nil : t_metadata . Take();
 }
 
 RTFStatus RTFReader::ParseColorTable(RTFToken p_token, int4 p_value)
@@ -1687,7 +1791,7 @@ RTFStatus RTFReader::Paragraph(void)
 	t_para . space_below = twips_to_pixels(m_state . GetSpaceBelow());
 	t_para . background_color = m_state . GetParagraphBackgroundColor();
 	t_para . border_color = m_state . GetBorderColor();
-	t_para . metadata = m_state . GetParagraphMetadata();
+	t_para . metadata = m_line_metadata != nil ? m_line_metadata : m_state . GetParagraphMetadata();
 
 	if (m_lists . Count() == 0 || m_state . GetListStyle() == kOXTTextListStyleSkip)
 	{
@@ -1833,6 +1937,9 @@ RTFStatus RTFReader::LookupKeyword(const char *p_keyword, int4 p_keyword_length,
 
 		// MW-2012-11-20: Add support for HYPERLINK and LCMETADATA fields.
 		{ "fldinst", kRTFTokenFldInst },
+
+		// OXT-Beyond: a word of our own, which other programs pass over
+		{ "oxtlinemetadata", kRTFTokenLineMetadata },
 		{ "field", kRTFTokenField },
 	};
 	

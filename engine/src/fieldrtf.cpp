@@ -207,9 +207,6 @@ struct export_rtf_t
 
 	// The encoded list style in effect at this point.
 	uint32_t list_style;
-
-	// The current paragraph had metadata attached.
-	bool has_metadata;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -373,6 +370,32 @@ static void export_rtf_emit_native_text(OXTStringRef& x_buffer, const uint8_t *p
 			/* UNCHECKED */ OXTStringAppendFormat(x_buffer, "\\line ");
 		p_chars += 1;
 		p_char_count -= 1;
+	}
+}
+
+// OXT-Beyond: emit a text that is not one of the field's, such as a link or the metadata. It was
+// written as it is, and a brace in it ended the group that it stands in. Where it is in quotes, in
+// the instruction of a field, a quote and a backslash have a backslash before them.
+static void export_rtf_emit_escaped_text(OXTStringRef x_buffer, OXTStringRef p_text, bool p_quoted)
+{
+	for(uindex_t i = 0; i < OXTStringGetLength(p_text); i++)
+	{
+		unichar_t t_char;
+		t_char = OXTStringGetCharAtIndex(p_text, i);
+
+		char_t t_native;
+		if (t_char == '\\')
+			/* UNCHECKED */ OXTStringAppendFormat(x_buffer, p_quoted ? "\\\\\\\\" : "\\\\");
+		else if (t_char == '"' && p_quoted)
+			/* UNCHECKED */ OXTStringAppendFormat(x_buffer, "\\\\\"");
+		else if (t_char == '{' || t_char == '}')
+			/* UNCHECKED */ OXTStringAppendFormat(x_buffer, "\\%c", t_char);
+		else if (t_char >= 0x20 && t_char < 0x7f)
+			/* UNCHECKED */ OXTStringAppendChar(x_buffer, t_char);
+		else if ((t_char < 0x20 || t_char >= 0xa0) && OXTUnicodeMapToNative(&t_char, 1, t_native))
+			/* UNCHECKED */ OXTStringAppendFormat(x_buffer, "\\'%02X", t_native);
+		else
+			/* UNCHECKED */ OXTStringAppendFormat(x_buffer, "\\u%d?", (int16_t)t_char);
 	}
 }
 
@@ -666,18 +689,16 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 		// Clear all the paragraph properties.
 		/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\\pard ");
 		
-		// If we have paragraph metadata set, then emit that field.
+		// OXT-Beyond: the metadata of a line was left out. It is no field, as that of
+		// characters is: a word processor that brings its fields up to date would put
+		// an error in place of the line's text. A program that does not know the word
+		// passes over the group.
 		if (p_event_data . paragraph_style . has_metadata)
 		{
-			// TODO: paragraph metadata roundtrip - this clause breaks things at the moment :(
-			//ctxt . buffer . appendtextf("{{\\field{\\*\\fldinst LCLINEMETADATA \"%s\"}}", OXTNameGetCString(p_event_data . paragraph_style . metadata));
-			//ctxt . has_metadata = true;
-			// MW-2014-03-12: [[ Bug 11769 ]] We haven't emitted any metadata (as it doesn't work right yet) so
-			//   best not to emit an end brace!
-			ctxt . has_metadata = false;
+			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "{\\*\\oxtlinemetadata ");
+			export_rtf_emit_escaped_text(ctxt.m_text, p_event_data . paragraph_style . metadata, false);
+			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "}");
 		}
-		else
-			ctxt . has_metadata = false;
 
 		// If we have a background color set, then emit a 'cbpat' control. Note that
 		// putting this control later on breaks in openoffice :(
@@ -815,9 +836,6 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 	{
         close_open_styles(ctxt);
 		
-		if (ctxt . has_metadata)
-			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "}");
-
 		// For neatness, emit a newline after each paragraph.
 		if (!p_event_data . is_last_paragraph)
 			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\n");
@@ -846,9 +864,10 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 			if (t_new_style . link_text != nil)
 			{
 				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text,
-													 "{\\field{\\*\\fldinst %s \"%@\"}{\\fldrslt ",
-													 t_new_style . link_on ? "HYPERLINK" : "LCANCHOR",
-													 t_new_style . link_text);
+													 "{\\field{\\*\\fldinst %s \"",
+													 t_new_style . link_on ? "HYPERLINK" : "LCANCHOR");
+				export_rtf_emit_escaped_text(ctxt.m_text, t_new_style . link_text, true);
+				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\"}{\\fldrslt ");
 				ctxt . styles[ctxt . style_index + 1] = ctxt . styles[ctxt . style_index];
                 ctxt . styles[ctxt . style_index + 1] . link_text = t_new_style . link_text;
 				ctxt . style_index += 1;
@@ -860,9 +879,9 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 		{
 			if (t_new_style . metadata != nil)
 			{
-				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, 
-													 "{\\field{\\*\\fldinst LCMETADATA \"%@\"}{\\fldrslt ", 
-													 t_new_style . metadata);
+				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "{\\field{\\*\\fldinst LCMETADATA \"");
+				export_rtf_emit_escaped_text(ctxt.m_text, t_new_style . metadata, true);
+				/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "\"}{\\fldrslt ");
 				ctxt . styles[ctxt . style_index + 1] = ctxt . styles[ctxt . style_index];
                 ctxt . styles[ctxt . style_index + 1] . metadata = t_new_style . metadata;
 				ctxt . style_index += 1;
