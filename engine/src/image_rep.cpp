@@ -379,7 +379,14 @@ bool OXTLoadableImageRep::EnsureBitmapFrames()
 		OXTBitmapFrame *t_frames = nil;
 		uindex_t t_frame_count = 0;
 		bool t_premultiplied;
-		if (!LoadImageFrames(t_frames, t_frame_count, t_premultiplied))
+
+		// (Frames that are made from those of another picture bring these into
+		// the cache, which may let go of the image frames here to make room)
+		m_lock_count++;
+		bool t_loaded = LoadImageFrames(t_frames, t_frame_count, t_premultiplied);
+		m_lock_count--;
+
+		if (!t_loaded)
 			return false;
 
 		if (IsLikeImageFrames(t_frames, t_frame_count))
