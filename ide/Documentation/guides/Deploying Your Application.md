@@ -271,7 +271,7 @@ Figure 8 – Standalone Settings – Android
 | **32-bit ARM**                     | Build for the processors of older ones (armv7). |
 | **64-bit Intel, 32-bit Intel**     | Build for emulators on a computer, and for the few devices with such a processor (x86_64 and x86). |
 | **Make an App Bundle too**         | Make an Android App Bundle beside the package, which Google Play takes (see below). |
-| **OXT-Beyond's own engine**        | Build with OXT-Beyond's own Android engine instead of the one of LiveCode 9.6.3 (see below). |
+| **OXT-Beyond's own engine**        | Build with OXT-Beyond's own Android engine instead of the 9.6.3 engine (see below). |
 | **Name**                           | What the application is called below its icon. |
 | **Identifier**                     | What Android and Google Play know the application by. Begin it with a domain of yours, turned around, and keep it for all versions. |
 | **Version**                        | The version that the user sees. |
