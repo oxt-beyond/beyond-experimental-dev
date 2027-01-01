@@ -173,6 +173,7 @@ void OXTScreenDC::EnqueueEvent(GdkEvent* p_event)
     }
 
     OXTEventnode *t_node = new (nothrow) OXTEventnode(p_event);
+    OXTMust(t_node != NULL);
     t_node->appendto(pendingevents);
     t_node->had_by_input_method = t_had_by_input_method;
 }

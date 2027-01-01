@@ -30,6 +30,7 @@
 #include "lnxdc.h"
 #include "lnxprefix.h"
 #include "util.h"
+#include "nomemory.h"
 
 
 // Functions used to load the weakly-linked GDK library
@@ -181,7 +182,8 @@ OXTLinuxRawClipboardItem* OXTLinuxRawClipboard::CreateNewItem()
     
     // Create a new data item
     m_item = new (nothrow) OXTLinuxRawClipboardItem(this);
-    m_item->Retain();
+    if (m_item != NULL)
+        m_item->Retain();
     return m_item;
 }
 
@@ -271,7 +273,7 @@ OXTStringRef OXTLinuxRawClipboard::CopyTypeForAtom(GdkAtom p_atom)
     // We just assume that the atom name is UTF-8 encoded - it's not actually
     // specified but no other choices are particularly better...
     OXTStringRef t_type = NULL;
-    OXTStringCreateWithBytes((const byte_t*)t_atom_name, strlen(t_atom_name), kOXTStringEncodingUTF8, false, t_type);
+    OXTOrTellScript(OXTStringCreateWithBytes((const byte_t*)t_atom_name, strlen(t_atom_name), kOXTStringEncodingUTF8, false, t_type));
     
     // Done
     g_free(t_atom_name);
@@ -558,16 +560,18 @@ OXTDataRef OXTLinuxRawClipboard::CopyTargets() const
         OXTAutoStringRef t_type;
         t_type.Give(t_rep->CopyTypeString());
         gulong t_atom = gulong(CopyAtomForType(*t_type));
-        OXTDataAppendBytes(*t_data, (const byte_t*)&t_atom, sizeof(t_atom));
+        if (!OXTDataAppendBytes(*t_data, (const byte_t*)&t_atom, sizeof(t_atom)))
+            return NULL;
     }
     
     // Add some special targets to the list too
     gulong t_targets = gulong(gdk_atom_intern_static_string("TARGETS"));
     gulong t_multiple = gulong(gdk_atom_intern_static_string("MULTIPLE"));
     gulong t_timestamp = gulong(gdk_atom_intern_static_string("TIMESTAMP"));
-    OXTDataAppendBytes(*t_data, (const byte_t*)&t_targets, sizeof(t_targets));
-    OXTDataAppendBytes(*t_data, (const byte_t*)&t_multiple, sizeof(t_multiple));
-    OXTDataAppendBytes(*t_data, (const byte_t*)&t_timestamp, sizeof(t_timestamp));
+    if (!OXTDataAppendBytes(*t_data, (const byte_t*)&t_targets, sizeof(t_targets)) ||
+        !OXTDataAppendBytes(*t_data, (const byte_t*)&t_multiple, sizeof(t_multiple)) ||
+        !OXTDataAppendBytes(*t_data, (const byte_t*)&t_timestamp, sizeof(t_timestamp)))
+        return NULL;
     
     // Done
     return OXTValueRetain(*t_data);
@@ -694,6 +698,15 @@ const OXTLinuxRawClipboardItemRep* OXTLinuxRawClipboardItem::FetchRepresentation
     return m_reps[p_index];
 }
 
+bool OXTLinuxRawClipboardItem::PushRepresentation(OXTLinuxRawClipboardItemRep *p_rep) const
+{
+    if (p_rep != NULL && m_reps.Push(p_rep))
+        return true;
+    
+    delete p_rep;
+    return false;
+}
+
 bool OXTLinuxRawClipboardItem::AddRepresentation(OXTStringRef p_type, OXTDataRef p_bytes)
 {
     // Fail if this is externally-provided data
@@ -722,37 +735,30 @@ bool OXTLinuxRawClipboardItem::AddRepresentation(OXTStringRef p_type, OXTDataRef
     // If there wasn't an existing representation, create one now
     if (t_rep == NULL)
     {
-        // Extend the representation array to hold this new representation
-        uindex_t t_index = m_reps.Size();
-        if (!m_reps.Extend(t_index + 1))
-            return false;
-        
         // Allocate a new representation object.
-        m_reps[t_index] = t_rep = new (nothrow) OXTLinuxRawClipboardItemRep(p_type, p_bytes);
+        t_rep = new (nothrow) OXTLinuxRawClipboardItemRep(p_type, p_bytes);
+        if (!PushRepresentation(t_rep))
+            return false;
     }
-    
-    // If we still have no rep, something went wrong
-    if (t_rep == NULL)
-        return false;
     
     // Various built-in formats may be offered under multiple MIME-types. This
     // duplication is based on the keys provided by LibreOffice and is done so
     // that the largest number of apps will understand the clipboard data.
     if (OXTStringIsEqualToCString(p_type, "text/rtf", kOXTStringOptionCompareExact))
     {
-        AddRepresentation(OXTSTR("application/rtf"), p_bytes);
-        AddRepresentation(OXTSTR("text/richtext"), p_bytes);
+        return AddRepresentation(OXTSTR("application/rtf"), p_bytes) &&
+            AddRepresentation(OXTSTR("text/richtext"), p_bytes);
     }
     else if (OXTStringIsEqualToCString(p_type, "UTF8_STRING", kOXTStringOptionCompareExact))
     {
-        AddRepresentation(OXTSTR("UTF-8"), p_bytes);
-        AddRepresentation(OXTSTR("text/plain;charset=utf-8"), p_bytes);
-        AddRepresentation(OXTSTR("text/plain;charset=UTF-8"), p_bytes);
+        return AddRepresentation(OXTSTR("UTF-8"), p_bytes) &&
+            AddRepresentation(OXTSTR("text/plain;charset=utf-8"), p_bytes) &&
+            AddRepresentation(OXTSTR("text/plain;charset=UTF-8"), p_bytes);
     }
     else if (OXTStringIsEqualToCString(p_type, "STRING", kOXTStringOptionCompareExact))
     {
-        AddRepresentation(OXTSTR("TEXT"), p_bytes);
-        AddRepresentation(OXTSTR("text/plain"), p_bytes);
+        return AddRepresentation(OXTSTR("TEXT"), p_bytes) &&
+            AddRepresentation(OXTSTR("text/plain"), p_bytes);
     }
     else if (OXTStringIsEqualToCString(p_type, "text/uri-list", kOXTStringOptionCompareExact))
     {
@@ -761,8 +767,8 @@ bool OXTLinuxRawClipboardItem::AddRepresentation(OXTStringRef p_type, OXTDataRef
         OXTAutoDataRef t_copy_list;
         if (!OXTClipboardURIListToCopiedFiles(p_bytes, &t_copy_list))
             return false;
-        AddRepresentation(OXTSTR("x-special/gnome-copied-files"), *t_copy_list);
-        AddRepresentation(OXTSTR("application/x-kde-cutselection"), *t_copy_list);
+        return AddRepresentation(OXTSTR("x-special/gnome-copied-files"), *t_copy_list) &&
+            AddRepresentation(OXTSTR("application/x-kde-cutselection"), *t_copy_list);
     }
     
     // All done
@@ -914,7 +920,8 @@ static OXTDataRef TakeSelectionProperty(GdkWindow *p_window, GdkAtom& r_type)
     if (r_type != GDK_NONE)
     {
         gdk_property_delete(p_window, SelectionProperty());
-        OXTDataCreateWithBytes(t_bytes, t_length, t_data);
+        // (What there is no memory for counts as none)
+        OXTOrTellScript(OXTDataCreateWithBytes(t_bytes, t_length, t_data));
     }
     g_free(t_bytes);
     return t_data;
@@ -1088,12 +1095,9 @@ void OXTLinuxRawClipboardItem::FetchExternalRepresentations(GdkDragContext* p_dr
         GList* t_targets = gdk_drag_context_list_targets(p_drag_context);
         while (t_targets != NULL)
         {
-            // Extend the representation list
-            uindex_t t_index = m_reps.Size();
-            m_reps.Extend(t_index + 1);
-            
             // Add the new representation
-            m_reps[t_index] = new (nothrow) OXTLinuxRawClipboardItemRep(m_clipboard, (GdkAtom)t_targets->data);
+            if (!PushRepresentation(new (nothrow) OXTLinuxRawClipboardItemRep(m_clipboard, (GdkAtom)t_targets->data)))
+                break;
             
             // Next item on the target list
             t_targets = t_targets->next;
@@ -1133,13 +1137,9 @@ void OXTLinuxRawClipboardItem::FetchExternalRepresentations(GdkDragContext* p_dr
             if (t_atom == 0)
                 continue;
             
-            // Extend the representation array
-            uindex_t t_index = m_reps.Size();
-            if (!m_reps.Extend(t_index + 1))
-                break;
-            
             // Add the representation
-            m_reps[t_index] = new (nothrow) OXTLinuxRawClipboardItemRep(m_clipboard, (GdkAtom)t_atom);
+            if (!PushRepresentation(new (nothrow) OXTLinuxRawClipboardItemRep(m_clipboard, (GdkAtom)t_atom)))
+                break;
         }
     }
     
@@ -1156,7 +1156,7 @@ void OXTLinuxRawClipboardItem::ListTextByName() const
     GdkAtom t_text = GDK_NONE;
     for (uindex_t i = 0; i < m_reps.Size(); i++)
     {
-        if (m_reps[i] == NULL || !m_reps[i]->m_type.IsSet())
+        if (!m_reps[i]->m_type.IsSet())
             continue;
         if (OXTStringIsEqualToCString(*m_reps[i]->m_type, "UTF8_STRING", kOXTStringOptionCompareExact))
             return;
@@ -1171,8 +1171,7 @@ void OXTLinuxRawClipboardItem::ListTextByName() const
     if (t_rep == NULL)
         return;
     t_rep->m_type.Reset(OXTSTR("UTF8_STRING"));
-    if (!m_reps.Push(t_rep))
-        delete t_rep;
+    (void)PushRepresentation(t_rep);
 }
 #endif
 

@@ -152,15 +152,13 @@ void OXTScreenDC::redrawbackdrop(OXTPlatformSurfaceRef p_surface, OXTGRegionRef 
     t_bounds = OXTGRegionGetBounds(p_region);
 	if (OXTPlatformSurfaceLockGraphics(p_surface, t_bounds, t_context, t_raster))
 	{
-		OXTGraphicsContext *t_gfxcontext;
-		/* UNCHECKED */ t_gfxcontext = new (nothrow) OXTGraphicsContext(t_context);
-		t_gfxcontext -> setforeground(backdrop_colour);
+		OXTGraphicsContext t_gfxcontext(t_context);
+		t_gfxcontext . setforeground(backdrop_colour);
 		if (backdrop_pattern != NULL)
-			t_gfxcontext -> setfillstyle(FillTiled, backdrop_pattern, 0, 0);
+			t_gfxcontext . setfillstyle(FillTiled, backdrop_pattern, 0, 0);
 		else
-			t_gfxcontext -> setfillstyle(FillSolid, NULL, 0, 0);
-		t_gfxcontext -> fillrect(OXTRectangleFromOXTGIntegerRectangle(OXTGRegionGetBounds(p_region)), false);
-		delete t_gfxcontext;
+			t_gfxcontext . setfillstyle(FillSolid, NULL, 0, 0);
+		t_gfxcontext . fillrect(OXTRectangleFromOXTGIntegerRectangle(OXTGRegionGetBounds(p_region)), false);
 		
 		OXTPlatformSurfaceUnlockGraphics(p_surface, t_bounds, t_context, t_raster);
 	}

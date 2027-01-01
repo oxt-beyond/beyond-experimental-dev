@@ -33,6 +33,7 @@
 #include "mac-internal.h"
 
 #include "graphics_util.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -178,8 +179,7 @@ private:
     // MW-2014-10-22: [[ Bug 13267 ]] Use an end-time observer rather than the built in 'action at end' (10.8 bug).
     id m_endtime_observer_token;
     
-	OXTPlatformPlayerDuration *m_markers;
-    uindex_t m_marker_count;
+	OXTAutoArray<OXTPlatformPlayerDuration> m_markers;
     uint32_t m_last_marker;
     
 	OXTRectangle m_rect;
@@ -329,8 +329,6 @@ OXTAVFoundationPlayer::OXTAVFoundationPlayer(void)
     
 	m_current_frame = nil;
     
-    m_markers = nil;
-    m_marker_count = 0;
     
     m_play_selection_only = false;
     m_looping = false;
@@ -405,7 +403,6 @@ OXTAVFoundationPlayer::~OXTAVFoundationPlayer(void)
 	// Release the video output
 	[m_player_item_video_output release];
 	
-    OXTMemoryDeleteArray(m_markers);
     
     [m_lock release];
 }
@@ -523,13 +520,13 @@ void OXTAVFoundationPlayer::HandleCurrentTimeChanged(void)
     if ((uint32_t)t_current_time > CMTimeToLCTime(m_player.currentItem.asset.duration) || t_current_time < 0)
         return;
     
-    if (m_marker_count > 0)
+    if (m_markers.Size() > 0)
     {
         // We search for the marker time immediately before the
         // current time and if last marker is not that time,
         // dispatch it.
         uindex_t t_index;
-        for(t_index = 0; t_index < m_marker_count; t_index++)
+        for(t_index = 0; t_index < m_markers.Size(); t_index++)
             if (m_markers[t_index] > (uint32_t)t_current_time)
                 break;
         
@@ -821,7 +818,9 @@ void OXTAVFoundationPlayer::Load(OXTStringRef p_filename_or_url, bool p_is_url)
 		return;
 	}
 
-	/* UNCHECKED */ OXTAVPlayerSetupPanningFilter(m_player, &m_panning_filter);
+	// (A movie that has no sound, or one of a kind that can't be filtered, plays without the
+	// balance)
+	(void)OXTAVPlayerSetupPanningFilter(m_player, &m_panning_filter);
 
     m_has_invalid_filename = false;
 
@@ -922,20 +921,23 @@ void OXTAVFoundationPlayer::UpdatePanningFilter(double p_left_balance, double p_
 	m_panning_filter.right_pan = t_right_pan * t_right_balance;
 }
 
+// (The system calls the functions below from a thread of its own, where there is no script to
+// tell. A tap with no memory for its context or its buffer leaves the sound as it is)
 struct _audioprocessingcontext
 {
 	OXTAVPlayerPanningFilter *panning_filter;
-	void *buffer;
+	OXTAutoMallocPointer<void> buffer;
 	uinteger_t buffer_length;
 };
 
 void _audioprocessingtap_init(MTAudioProcessingTapRef tap, void *clientInfo, void **tapStorageOut)
 {
-	_audioprocessingcontext *t_context = nil;
-	OXTMemoryNew(t_context);
-	t_context->panning_filter = (OXTAVPlayerPanningFilter*)clientInfo;
-	t_context->buffer = nil;
-	t_context->buffer_length = 0;
+	_audioprocessingcontext *t_context = new (nothrow) _audioprocessingcontext;
+	if (t_context != nil)
+	{
+		t_context->panning_filter = (OXTAVPlayerPanningFilter*)clientInfo;
+		t_context->buffer_length = 0;
+	}
 	*tapStorageOut = t_context;
 }
 
@@ -943,17 +945,17 @@ void _audioprocessingtap_finalize(MTAudioProcessingTapRef tap)
 {
 	_audioprocessingcontext *t_context;
 	t_context = (_audioprocessingcontext*) MTAudioProcessingTapGetStorage(tap);
-	OXTMemoryDelete(t_context);
+	delete t_context;
 }
 
 void _audioprocessingtap_prepare(MTAudioProcessingTapRef tap, CMItemCount maxFrames, const AudioStreamBasicDescription *processingFormat)
 {
 	_audioprocessingcontext *t_context;
 	t_context = (_audioprocessingcontext*) MTAudioProcessingTapGetStorage(tap);
-	if (processingFormat->mChannelsPerFrame == 2)
+	if (t_context != nil && processingFormat->mChannelsPerFrame == 2)
 	{
 		t_context->buffer_length = maxFrames * processingFormat->mBitsPerChannel / 8;
-		OXTMemoryAllocate(4 * t_context->buffer_length, t_context->buffer);
+		t_context->buffer = malloc(4 * t_context->buffer_length);
 	}
 }
 
@@ -961,9 +963,8 @@ void _audioprocessingtap_unprepare(MTAudioProcessingTapRef tap)
 {
 	_audioprocessingcontext *t_context;
 	t_context = (_audioprocessingcontext*) MTAudioProcessingTapGetStorage(tap);
-	if (t_context->buffer != nil)
-		OXTMemoryDeallocate(t_context->buffer);
-	t_context->buffer = nil;
+	if (t_context != nil)
+		t_context->buffer = nullptr;
 }
 
 void _audioprocessingtap_process(MTAudioProcessingTapRef tap, CMItemCount numberFrames,
@@ -976,11 +977,14 @@ void _audioprocessingtap_process(MTAudioProcessingTapRef tap, CMItemCount number
 	{
 		_audioprocessingcontext *t_context;
 		t_context = (_audioprocessingcontext*)MTAudioProcessingTapGetStorage(tap);
+		if (t_context == nil || !t_context->buffer)
+			return;
 		
-		void *t_ll = t_context->buffer;
-		void *t_lr = ((uint8_t*)t_context->buffer) + t_context->buffer_length;
-		void *t_rl = ((uint8_t*)t_context->buffer) + t_context->buffer_length * 2;
-		void *t_rr = ((uint8_t*)t_context->buffer) + t_context->buffer_length * 3;
+		uint8_t *t_buffer = (uint8_t*)*t_context->buffer;
+		void *t_ll = t_buffer;
+		void *t_lr = t_buffer + t_context->buffer_length;
+		void *t_rl = t_buffer + t_context->buffer_length * 2;
+		void *t_rr = t_buffer + t_context->buffer_length * 3;
 
 		vDSP_vsmul((float*)bufferListInOut->mBuffers[0].mData, 1, &t_context->panning_filter->left_balance, (float*)t_ll, 1, *numberFramesOut);
 		vDSP_vsmul((float*)bufferListInOut->mBuffers[1].mData, 1, &t_context->panning_filter->right_balance, (float*)t_rr, 1, *numberFramesOut);
@@ -1455,11 +1459,12 @@ void OXTAVFoundationPlayer::SetProperty(OXTPlatformPlayerProperty p_property, OX
             t_markers = (OXTPlatformPlayerDurationArray*)p_value;
             
             m_last_marker = UINT32_MAX;
-            OXTMemoryDeleteArray(m_markers);
-            m_markers = nil;
-            
-            /* UNCHECKED */ OXTMemoryResizeArray(t_markers -> count, m_markers, m_marker_count);
-            OXTMemoryCopy(m_markers, t_markers -> ptr, m_marker_count * sizeof(OXTPlatformPlayerDuration));
+            m_markers.Delete();
+
+            if (m_markers.Resize(t_markers -> count))
+                OXTMemoryCopy(m_markers.Ptr(), t_markers -> ptr, m_markers.Size() * sizeof(OXTPlatformPlayerDuration));
+            else
+                OXTNoMemoryTellScript();
         }
         break;
 		
@@ -1668,7 +1673,11 @@ void OXTAVFoundationPlayer::GetTrackProperty(uindex_t p_index, OXTPlatformPlayer
 		{
             NSString *t_mediaType;
             t_mediaType = [t_asset_track mediaType];
-            OXTStringCreateWithCFStringRef((CFStringRef)t_mediaType, *(OXTStringRef*)r_value);
+            // (A track that is gone has no media type)
+            if (t_mediaType == nil)
+                *(OXTStringRef*)r_value = OXTValueRetain(kOXTEmptyString);
+            else
+                OXTMust(OXTStringCreateWithCFStringRef((CFStringRef)t_mediaType, *(OXTStringRef*)r_value));
 		}
             break;
 		case kOXTPlatformPlayerTrackPropertyOffset:

@@ -21,6 +21,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __OXT_SCRIPT_ENVIRONMENT__
 #define __OXT_SCRIPT_ENVIRONMENT__
 
+// What a script of another language calls. It returns a text from malloc, which the one
+// who called it has to give back, or nil if it has none.
 typedef char *(*OXTScriptEnvironmentCallback)(const char* const* p_arguments, unsigned int p_argument_count);
 
 class OXTScriptEnvironment

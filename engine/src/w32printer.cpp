@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "w32printer.h"
 #include "w32printer-info.h"
 #include "w32printer-drawing.h"
+#include "nomemory.h"
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -184,6 +185,12 @@ OXTPrinterResult OXTWindowsPrinterDevice::Begin(const OXTPrinterRectangle& p_src
 	//
 	OXTGDIMetaContext *t_context;
 	t_context = new (nothrow) OXTGDIMetaContext(t_src_rect_hull);
+	if (t_context == NULL)
+	{
+		Cancel();
+		SetError("not enough memory for the page");
+		return PRINTER_RESULT_ERROR;
+	}
 	r_context = t_context;
 
 	m_src_rect = p_src_rect;
@@ -341,10 +348,6 @@ void OXTWindowsPrinter::DoResync(void)
 
 OXTPrinterDialogResult OXTWindowsPrinter::DoPrinterSetup(bool p_window_modal, Window p_owner)
 {
-	HGLOBAL t_devmode_handle, t_devnames_handle;
-	if (!FetchDialogData(t_devmode_handle, t_devnames_handle))
-		return PRINTER_DIALOG_RESULT_ERROR;
-
 	int t_range_count;
 	t_range_count = OXTU_max(0, GetJobRangeCount());
 
@@ -352,13 +355,18 @@ OXTPrinterDialogResult OXTWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wi
 	int t_max_range_count;
 	t_max_range_count = OXTU_max(64, t_range_count);
 
-	PRINTPAGERANGE *t_ranges;
-	t_ranges = new (nothrow) PRINTPAGERANGE[t_max_range_count];
+	OXTAutoArray<PRINTPAGERANGE> t_ranges;
+	if (!t_ranges . New(t_max_range_count))
+		return PRINTER_DIALOG_RESULT_ERROR;
 	for(int i = 0; i < t_range_count; ++i)
 	{
 		t_ranges[i] . nFromPage = GetJobRanges()[i] . from;
 		t_ranges[i] . nToPage = GetJobRanges()[i] . to;
 	}
+
+	HGLOBAL t_devmode_handle, t_devnames_handle;
+	if (!FetchDialogData(t_devmode_handle, t_devnames_handle))
+		return PRINTER_DIALOG_RESULT_ERROR;
 
 	OXTPrinterDialogResult t_result;
 	bool t_apply;
@@ -404,7 +412,7 @@ OXTPrinterDialogResult OXTWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wi
 
 		t_dlg . nPageRanges = t_range_count;
 		t_dlg . nMaxPageRanges = t_max_range_count;
-		t_dlg . lpPageRanges = t_ranges;
+		t_dlg . lpPageRanges = t_ranges . Ptr();
 		
 		t_dlg . nMinPage = 0;
 		t_dlg . nMaxPage = 65535;
@@ -520,7 +528,7 @@ OXTPrinterDialogResult OXTWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wi
 				continue;
 			if (t_ranges[i] . nToPage < 1)
 				continue;
-			OXTU_disjointrangeinclude(t_page_ranges, t_page_range_count, t_ranges[i] . nFromPage, t_ranges[i] . nToPage);
+			OXTOrTellScript(OXTU_disjointrangeinclude(t_page_ranges, t_page_range_count, t_ranges[i] . nFromPage, t_ranges[i] . nToPage));
 		}
 		// MW-2010-10-18: [[ Bug 9102 ]] Wrong count passed to the method.
 		// OXT-Beyond: the selection and the current page are counts too, below 0,
@@ -532,8 +540,6 @@ OXTPrinterDialogResult OXTWindowsPrinter::DoPrinterSetup(bool p_window_modal, Wi
 	}
 	else
 		WindowsFreeDialogData(t_devmode_handle, t_devnames_handle);
-
-	delete[] t_ranges;
 
 	return t_result;
 }
@@ -593,36 +599,44 @@ OXTPrinterResult OXTWindowsPrinter::DoBeginPrint(OXTStringRef p_document_name, O
 	if (!m_valid)
 		return PRINTER_RESULT_ERROR;
 
-	HDC t_dc;
-	t_dc = LockDC();
-	if (t_dc == NULL)
-		return PRINTER_RESULT_ERROR;
-
-	OXTWindowsPrinterDevice *t_device;
-	t_device = new (nothrow) OXTWindowsPrinterDevice;
-
-	OXTPrinterResult t_result;
     // SN-2014-12-22: [[ Bug 14278 ]] Updated to Unicode name and location
     OXTAutoStringRefAsWString t_doc_name, t_output_file;
-    /* UNCHECKED */ t_doc_name . Lock(p_document_name);
+    if (!t_doc_name . Lock(p_document_name))
+		return PRINTER_RESULT_ERROR;
     
     OXTAutoStringRef t_output_file_stringref;
 	if (GetDeviceOutputLocation() != NULL)
 	{
-		/* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)GetDeviceOutputLocation(), OXTCStringLength(GetDeviceOutputLocation()), kOXTStringEncodingUTF8, false, &t_output_file_stringref);
-		/* UNCHECKED */ t_output_file . Lock(*t_output_file_stringref);
+		if (!OXTStringCreateWithBytes((byte_t*)GetDeviceOutputLocation(), OXTCStringLength(GetDeviceOutputLocation()), kOXTStringEncodingUTF8, false, &t_output_file_stringref) ||
+		    !t_output_file . Lock(*t_output_file_stringref))
+			return PRINTER_RESULT_ERROR;
 	}
-	else
-		t_output_file . Lock(kOXTEmptyString);
+	else if (!t_output_file . Lock(kOXTEmptyString))
+		return PRINTER_RESULT_ERROR;
+
+	OXTAutoPointer<OXTWindowsPrinterDevice> t_device;
+	t_device = new (nothrow) OXTWindowsPrinterDevice;
+	if (!t_device)
+		return PRINTER_RESULT_ERROR;
+
+	// (DoEndPrint unlocks it, which is called for a job that has a device only)
+	HDC t_dc;
+	t_dc = LockDC();
+	if (t_dc == NULL)
+	{
+		UnlockDC();
+		return PRINTER_RESULT_ERROR;
+	}
 
 	// OXT-Beyond: "Print to file" in the print dialog names no file, and Windows
 	// asks for one with this name. Without it, the printer printed the pages.
 	bool t_ask_for_file;
 	t_ask_for_file = GetDeviceOutputType() == PRINTER_OUTPUT_FILE && OXTStringIsEmpty(*t_output_file_stringref);
     
+	OXTPrinterResult t_result;
 	t_result = t_device -> Start(t_dc, *t_doc_name, t_ask_for_file ? L"FILE:" : *t_output_file);
 
-	r_device = t_device;
+	r_device = t_device . Release();
 
 	return t_result;
 }
@@ -849,15 +863,15 @@ bool OXTWindowsPrinter::FetchDialogData(HGLOBAL& r_devmode_handle, HGLOBAL& r_de
 	//
 	HANDLE t_devnames_handle;
 	t_devnames_handle = NULL;
+	OXTAutoStringRef t_string;
+	if (t_success)
+		t_success = OXTStringCreateMutable(0, &t_string) &&
+			OXTStringAppend(*t_string, m_name) &&
+			OXTStringAppendChar(*t_string, '\0') &&
+			OXTStringAppend(*t_string, OXTSTR("FILE:")) &&
+			OXTStringAppendChar(*t_string, '\0');
 	if (t_success)
 	{
-		OXTAutoStringRef t_string;
-		OXTStringCreateMutable(0, &t_string);
-		OXTStringAppend(*t_string, m_name);
-		OXTStringAppendChar(*t_string, '\0');
-		OXTStringAppend(*t_string, OXTSTR("FILE:"));
-		OXTStringAppendChar(*t_string, '\0');
-
 		int t_devnames_size;
 		// SN-2014-07-24: [[ Bug 12916 ]] Closing the Page Setup dialog causes a crash
 		//  The size is indeed in unichars, not chars
@@ -918,7 +932,7 @@ void OXTWindowsPrinter::StoreDialogData(HGLOBAL p_devmode_handle, HGLOBAL p_devn
 
 			wchar_t* t_chars;
 			t_chars = (wchar_t *)t_devnames + t_devnames -> wDeviceOffset;
-			/* UNCHECKED */ OXTStringCreateWithChars(t_chars, lstrlenW(t_chars), &t_printer_name);
+			OXTMust(OXTStringCreateWithChars(t_chars, lstrlenW(t_chars), &t_printer_name));
  
 			// OXT-Beyond: the file that the script has named is still the one
 			if (lstrcmpW((wchar_t *)t_devnames + t_devnames -> wOutputOffset, L"FILE:") == 0)
@@ -1053,6 +1067,7 @@ bool OXTWindowsPrinter::DecodeSettings(OXTDataRef p_settings, OXTStringRef &r_na
 	return true;
 }
 
+// (Without enough memory there are no settings)
 void OXTWindowsPrinter::EncodeSettings(OXTStringRef p_name, DEVMODEW* p_devmode, OXTDataRef &r_buffer)
 {
 	if (OXTStringIsEmpty(p_name) || p_devmode == NULL)
@@ -1065,11 +1080,16 @@ void OXTWindowsPrinter::EncodeSettings(OXTStringRef p_name, DEVMODEW* p_devmode,
 
 	void *t_temp;
 	uint4 t_len;
-	/* UNCHECKED */ OXTPrinterSettingsSetName(t_dictionary, p_name);
+	if (!OXTPrinterSettingsSetName(t_dictionary, p_name))
+		return;
 	t_dictionary . Set('W32A', OXTString((char *)p_devmode, p_devmode -> dmSize + p_devmode -> dmDriverExtra));
 	t_dictionary . Pickle(t_temp, t_len);
 
-	/* UNCHECKED */ OXTDataCreateWithBytesAndRelease((byte_t*)t_temp, t_len, r_buffer);
+	if (!OXTDataCreateWithBytesAndRelease((byte_t*)t_temp, t_len, r_buffer))
+	{
+		free(t_temp);
+		r_buffer = nil;
+	}
 }
 
 HDC OXTWindowsPrinter::GetDC(bool p_synchronize)
@@ -1086,9 +1106,12 @@ HDC OXTWindowsPrinter::GetDC(bool p_synchronize)
 			Synchronize();
 
 		OXTAutoStringRefAsWString t_name_wstr;
-		/* UNCHECKED */ t_name_wstr.Lock(m_name);
+		if (!t_name_wstr.Lock(m_name))
+			return NULL;
 
 		m_dc = CreateDCW(NULL, *t_name_wstr, NULL, m_devmode);
+		if (m_dc == NULL)
+			return NULL;
 
 		// MW-2009-04-23: [[ Bug ]] Make sure we set up the standard printer co-ordinate mapping to ensure
 		//   that fonts are measured correctly.

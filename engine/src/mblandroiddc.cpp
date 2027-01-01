@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidutil.h"
 #include "mblandroidjava.h"
 #include "mblandroidthreads.h"
+#include "nomemory.h"
 
 #include <jni.h>
 #include <android/bitmap.h>
@@ -195,7 +196,7 @@ OXTImageBitmap *OXTScreenDC::snapshot(OXTRectangle &r, uint4 window, OXTStringRe
 	t_copy = nil;
 	
 	// return a copy of the image bitmap
-	OXTImageCopyBitmap(&t_imagebitmap, t_copy);
+	OXTOrTellScript(OXTImageCopyBitmap(&t_imagebitmap, t_copy));
 	
 	AndroidBitmap_unlockPixels(env, t_bitmap);
 	
