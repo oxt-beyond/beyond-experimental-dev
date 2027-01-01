@@ -31,7 +31,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 
 #include "exec-datetime.h"
-#include "calendardays.h"
 
 // What "convert", "is a date", the date and the time do. How a text is read and written is
 // in dateformat.cpp, and what the system knows (its time zone, its language) in
@@ -406,22 +405,8 @@ static bool hypertalk_seconds_to_datetime(double p_seconds, OXTDateTime& r_datet
 	if (!(fabs(p_seconds) < 1e15))
 		return false;
 
-	int64_t t_seconds = (int64_t)floor(p_seconds + 0.5);
-	int64_t t_days = OXTCalendar::FloorDiv(t_seconds, 86400);
-	int64_t t_time = t_seconds - t_days * 86400;
-
-	int64_t t_year;
-	int t_month, t_day;
-	OXTCalendar::CivilFromDays(t_days - kOXTDateHyperTalkEpochDays, t_year, t_month, t_day);
-
 	OXTDateTime t_datetime;
-	t_datetime . year = (int4)t_year;
-	t_datetime . month = t_month;
-	t_datetime . day = t_day;
-	t_datetime . hour = (int4)(t_time / 3600);
-	t_datetime . minute = (int4)(t_time / 60 % 60);
-	t_datetime . second = (int4)(t_time % 60);
-	t_datetime . bias = 0;
+	OXTDateTimeFromSeconds((int64_t)floor(p_seconds + 0.5) - kOXTDateHyperTalkEpochDays * 86400, t_datetime);
 
 	if (!OXTS_datetimetouniversal(t_datetime))
 		return false;
@@ -436,8 +421,7 @@ static bool hypertalk_seconds_from_datetime(OXTDateTime p_datetime, double& r_se
 	if (!OXTS_datetimetolocal(p_datetime))
 		return false;
 
-	int64_t t_days = OXTCalendar::DaysFromCivil(p_datetime . year, p_datetime . month, p_datetime . day) + kOXTDateHyperTalkEpochDays;
-	r_seconds = (double)t_days * 86400.0 + p_datetime . hour * 3600 + p_datetime . minute * 60 + p_datetime . second;
+	r_seconds = (double)(OXTDateTimeToSeconds(p_datetime) + kOXTDateHyperTalkEpochDays * 86400);
 	return true;
 }
 
