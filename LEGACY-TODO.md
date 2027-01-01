@@ -29,7 +29,7 @@ Code its authors knew to be wrong or incomplete. 62 notes, by part of the reposi
 ### FIXME: engine (31)
 
 - [engine/installer-armv6-hf.link:187](engine/installer-armv6-hf.link#L187) `FIXME: Why do we need it? When there is no .bss section, we don't`
-- [engine/src/dispatch.cpp:525](engine/src/dispatch.cpp#L525) `FIXME This is horrible`
+- [engine/src/dispatch.cpp:526](engine/src/dispatch.cpp#L526) `FIXME This is horrible`
 - [engine/src/em-dc-mainloop.cpp:58](engine/src/em-dc-mainloop.cpp#L58) `FIXME these functions are pretty much the same for every X_init()`
 - [engine/src/em-event.js:702](engine/src/em-event.js#L702) `FIXME Maybe this should be done in the engine?`
 - [engine/src/em-event.js:901](engine/src/em-event.js#L901) `FIXME not supported`
@@ -249,7 +249,7 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/desktop.cpp:627](engine/src/desktop.cpp#L627) `PLATFORM-TODO: Should we do more than this? i.e. Should the dragDrop`
 - [engine/src/dispatch.cpp:208](engine/src/dispatch.cpp#L208) `TODO[19681]: This can be removed when all engine messages are sent with`
 - [engine/src/dispatch.cpp:235](engine/src/dispatch.cpp#L235) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/dispatch.cpp:519](engine/src/dispatch.cpp#L519) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
+- [engine/src/dispatch.cpp:520](engine/src/dispatch.cpp#L520) `PLATFORM-TODO: This is needed at the moment to make sure that we don't`
 - [engine/src/dispatchsearch.cpp:87](engine/src/dispatchsearch.cpp#L87) `TODO: what about other 'special' chars added by unicode?`
 - [engine/src/dskmac.cpp:1267](engine/src/dskmac.cpp#L1267) `TODO assign relevant error code`
 - [engine/src/dskmac.cpp:1274](engine/src/dskmac.cpp#L1274) `void OXTS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
@@ -300,8 +300,8 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/java/com/runrev/android/nativecontrol/NativeControl.java:84](engine/src/java/com/runrev/android/nativecontrol/NativeControl.java#L84) `TODO - rework and implement`
 - [engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java:1150](engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java#L1150) `TODO 삭제 대상`
 - [engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java:1439](engine/src/java/com/sec/android/iap/sample/helper/SamsungIapHelper.java#L1439) `TODO  삭제 대상`
-- [engine/src/lnx-window.cpp:723](engine/src/lnx-window.cpp#L723) `TODO: initial input focus`
-- [engine/src/lnx-window.cpp:731](engine/src/lnx-window.cpp#L731) `TODO: is this just another way of ensuring on-top-ness?`
+- [engine/src/lnx-window.cpp:725](engine/src/lnx-window.cpp#L725) `TODO: initial input focus`
+- [engine/src/lnx-window.cpp:733](engine/src/lnx-window.cpp#L733) `TODO: is this just another way of ensuring on-top-ness?`
 - [engine/src/lnxans.cpp:588](engine/src/lnxans.cpp#L588) `TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()`
 - [engine/src/lnxcursor.cpp:119](engine/src/lnxcursor.cpp#L119) `TODO: do we need to do this?`
 - [engine/src/lnxdcs.cpp:674](engine/src/lnxdcs.cpp#L674) `TODO - We may need to do clipboard persistance here`
@@ -379,12 +379,12 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/object.h:1580](engine/src/object.h#L1580) `TODO[C++11] OXTObjectPartHandle& operator=(const OXTObjectPartHandle&) = default;`
 - [engine/src/object.h:1587](engine/src/object.h#L1587) `TODO[C++11] OXTObjectPartHandle& operator=(OXTObjectPartHandle&&) = default;`
 - [engine/src/oxtio.cpp:288](engine/src/oxtio.cpp#L288) `TODO[2017-02-06] Refactor so that this doesn't allocate any`
-- [engine/src/paragraf.cpp:1099](engine/src/paragraf.cpp#L1099) `TODO: truncation if the paragraph would be too long`
-- [engine/src/paragraf.cpp:1274](engine/src/paragraf.cpp#L1274) `TODO: find out if ICU break iterator makes this redundant`
-- [engine/src/paragraf.cpp:1290](engine/src/paragraf.cpp#L1290) `TODO: find out if ICU break iterator makes this redundant`
-- [engine/src/paragraf.cpp:1335](engine/src/paragraf.cpp#L1335) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.cpp:1346](engine/src/paragraf.cpp#L1346) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:919](engine/src/paragraf.h#L919) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.cpp:1102](engine/src/paragraf.cpp#L1102) `TODO: truncation if the paragraph would be too long`
+- [engine/src/paragraf.cpp:1277](engine/src/paragraf.cpp#L1277) `TODO: find out if ICU break iterator makes this redundant`
+- [engine/src/paragraf.cpp:1293](engine/src/paragraf.cpp#L1293) `TODO: find out if ICU break iterator makes this redundant`
+- [engine/src/paragraf.cpp:1338](engine/src/paragraf.cpp#L1338) `TODO: is this necessary with the ICU break iterator?`
+- [engine/src/paragraf.cpp:1349](engine/src/paragraf.cpp#L1349) `TODO: is this necessary with the ICU break iterator?`
+- [engine/src/paragraf.h:920](engine/src/paragraf.h#L920) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
@@ -402,8 +402,8 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/sha1.cpp:24](engine/src/sha1.cpp#L24) `TODO: can we do this in an endian-proof way?`
 - [engine/src/socket_events-win32.cpp:118](engine/src/socket_events-win32.cpp#L118) `TODO - look in to this further:`
 - [engine/src/srvcgi.cpp:1112](engine/src/srvcgi.cpp#L1112) `TODO: currently we assume that urlencoded form data is small enough to fit into memory,`
-- [engine/src/stack.cpp:1616](engine/src/stack.cpp#L1616) `TODO[19681]: This can be removed when all engine messages are sent with`
-- [engine/src/stack2.cpp:998](engine/src/stack2.cpp#L998) `COCOA-TODO: Make sure contained views also scroll (?)`
+- [engine/src/stack.cpp:1574](engine/src/stack.cpp#L1574) `TODO[19681]: This can be removed when all engine messages are sent with`
+- [engine/src/stack2.cpp:999](engine/src/stack2.cpp#L999) `COCOA-TODO: Make sure contained views also scroll (?)`
 - [engine/src/stackcache.cpp:219](engine/src/stackcache.cpp#L219) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackcache.cpp:281](engine/src/stackcache.cpp#L281) `if defined(__ARM__) && 0 // TODO`
 - [engine/src/stackfileformat.cpp:29](engine/src/stackfileformat.cpp#L29) `TODO: change this, and comparisons for version >= 7000 / 5500, etc`
@@ -422,10 +422,10 @@ Work left for later. 382 notes, by part of the repository:
 - [engine/src/w32-ds-player.cpp:2093](engine/src/w32-ds-player.cpp#L2093) `TODO implement offscreen rendering`
 - [engine/src/w32-keyboard.cpp:592](engine/src/w32-keyboard.cpp#L592) `TODO: pay attention to the CS_INSERTCHAR and CS_NOMOVECARET flags`
 - [engine/src/w32-screens.cpp:57](engine/src/w32-screens.cpp#L57) `TODO - determine the correct value on Win8.1 - this may depend on the display in question`
-- [engine/src/w32-window.cpp:493](engine/src/w32-window.cpp#L493) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
-- [engine/src/w32-window.cpp:883](engine/src/w32-window.cpp#L883) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
+- [engine/src/w32-window.cpp:494](engine/src/w32-window.cpp#L494) `TODO - Windows 8 implementation will require getting the appropriate per-window value`
+- [engine/src/w32-window.cpp:898](engine/src/w32-window.cpp#L898) `TODO - This section needs to be revised as using a hardcoded titlebar size will give the wrong results`
 - [engine/src/w32color.cpp:106](engine/src/w32color.cpp#L106) `TODO - This isn't quite right, disable for now`
-- [engine/src/w32stack.cpp:260](engine/src/w32stack.cpp#L260) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
+- [engine/src/w32stack.cpp:265](engine/src/w32stack.cpp#L265) `TODO - Windows 8.1 per-monitor DPI-awareness may require the update region be in logical coords`
 - [engine/src/widget-events.cpp:212](engine/src/widget-events.cpp#L212) `WIDGET-TODO: Reinstate FocusEnter`
 - [engine/src/widget-events.cpp:218](engine/src/widget-events.cpp#L218) `WIDGET-TODO: Reinstate FocusLeave`
 - [engine/src/widget-events.cpp:252](engine/src/widget-events.cpp#L252) `WIDGET-TODO: Reinstate keyDown`

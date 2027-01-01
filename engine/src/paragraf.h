@@ -686,7 +686,8 @@ public:
 	//  by the style.
 	void importattrs(const OXTFieldParagraphStyle& x_style);
 	// MW-2012-03-03: [[ StackFile5500 ]] Computes the size of the attrs when serialized.
-	uint32_t measureattrs(uint32_t p_version);
+	// False, and the script is told, if there is no memory to find it out.
+	bool measureattrs(uint32_t p_version, uint32_t& r_size);
     // SN-2015-05-01: [[ Bug 15175 ]] Make easier to find out whether we need an extra flag
     bool hasextraflag(void);
 
