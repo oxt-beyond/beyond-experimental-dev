@@ -762,7 +762,6 @@ CLOSED = {
     'code com/runrev/android/SoundModule$SoundChannel$SoundPlayer.reset:()V': CLOSED_HANDLE,
     'code com/runrev/android/nativecontrol/VideoControl.setFile:(Ljava/lang/String;Z)Z': CLOSED_VIDEO,
     'code com/runrev/android/nativecontrol/VideoControl$8.run:()V': CLOSED_VIDEO,
-    'code com/runrev/android/Engine.launchUrl:(Ljava/lang/String;)V': 'the file that it looks into for its kind is closed',
     'code com/runrev/android/NotificationModule.getNotificationDetails:(J)Z':
         'the notifications\' database, and what it has answered, are closed',
     'code com/runrev/android/Contact.getContactData:(I)Ljava/util/Map;': CLOSED_CONTACTS,
@@ -795,7 +794,14 @@ FAILS = {
         'the name and the password of an address are one line, however long they are. Android refused those of more '
         'than 57 characters',
     'code com/runrev/android/URLLoader.run:()V': FAILS_TO_LOAD + '. And nothing at all can be put into an address, '
-        'and the connection is given back also after an error',
+        'and the connection is given back also after an error. A put is over when the server has answered for an engine '
+        'that asks for it so (putURLAndWait), and when all is sent for LiveCode\'s. Nothing is told of it after that',
+    'code com/runrev/android/URLLoader.setMethod:(Ljava/lang/String;)V':
+        'the answer to a put is asked for, which takes a connection with input by Java\'s rules. Android does not look '
+        'at that until now',
+    'code com/runrev/android/Engine.launchUrl:(Ljava/lang/String;)V':
+        'tryLaunchUrl does it, which tells this tree\'s engine whether an app opens the address. And the file that it '
+        'looks into for its kind is closed',
     'code com/runrev/android/nativecontrol/ExtVideoView.openVideo:()V':
         'a video that the app may not open is one that can\'t be opened (playerError). It ended the app when the '
         'player came into sight',

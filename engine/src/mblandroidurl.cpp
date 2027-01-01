@@ -33,8 +33,8 @@ typedef struct _mcurlinfo
 {
 	uint32_t id;
     uint32_t upload_byte_count;
-	// A put is over when all of it is sent. What Java says after that, such as that the server
-	// has gone, is for nobody: whoever waited for it has gone on
+	// A put is over when Java says that all of it is sent, which is when the server has taken it.
+	// What Java says after that is for nobody: whoever waited for it has gone on
 	bool is_put;
     
 	OXTSystemUrlCallback callback;
@@ -163,7 +163,7 @@ bool OXTSystemPutUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, O
         t_info->is_put = true;
         
         OXTAndroidEngineCall("setURLTimeout", "vi", nil, (int32_t)OXTNetworkConnectionSettings() . socket_timeout);
-        OXTAndroidEngineCall("putURL", "bixxd", &t_success, t_info->id, p_url, OXTNetworkConnectionSettings() . http_headers, p_data);
+        OXTAndroidEngineCall("putURLAndWait", "bixxd", &t_success, t_info->id, p_url, OXTNetworkConnectionSettings() . http_headers, p_data);
         if (!t_success)
             removeURLInfo(t_info);
     }
@@ -181,8 +181,9 @@ void OXTSystemSetUrlSSLVerification(bool enabled)
 
 bool OXTSystemLaunchUrl(OXTStringRef p_url)
 {
-	OXTAndroidEngineCall("launchUrl", "vx", nil, p_url);
-	return true;
+	bool t_launched = false;
+	OXTAndroidEngineCall("tryLaunchUrl", "bx", &t_launched, p_url);
+	return t_launched;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

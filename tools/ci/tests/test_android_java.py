@@ -2848,7 +2848,8 @@ class OneSystem(unittest.TestCase):
         # browsers, and the player
         loader = read('engine', 'src', 'java', 'com', 'runrev', 'android', 'URLLoader.java')
         self.assertRegex(loader, r'LocalNetwork\.askFor\(m_url\.getHost\(\)\);\s+m_connection\.connect\(\);')
-        self.assertRegex(loader, r'(?s)catch \(SocketTimeoutException e\)\s+\{\s+m_err_string = "timeout";\s+onURLError\(\);\s+'
+        self.assertRegex(loader, r'(?s)catch \(SocketTimeoutException e\)\s+\{\s+m_err_string = "timeout";\s+'
+                                 r'if \(!m_put_is_over\)\s+onURLError\(\);\s+'
                                  r'LocalNetwork\.explain\(m_url\.getHost\(\)\);\s+\}')
         # an engine that has finished is not asked for its app, here or there
         self.assertNotIn('Engine.getEngine()', loader)
