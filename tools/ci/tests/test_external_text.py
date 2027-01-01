@@ -43,7 +43,7 @@ WHY_NOT = 'compiles C++ with the host compiler: Linux and macOS only'
 # Each line that comes in is a text in UTF-16 as numbers, each that goes out the same
 # one in the system's characters. The memory for a text is as long as it is, and what
 # malloc gives is not by chance empty. After a "path" the numbers are the system's
-# characters, and what goes out is UTF-8, from which the same path comes back
+# characters, and what goes out is UTF-8, and then the path that comes back from it
 PROGRAM = r'''
 #include <revolution/support.h>
 #include <iostream>
@@ -66,13 +66,14 @@ int main()
 			for (unsigned int unit; in >> unit;)
 				path += (char) unit;
 			char *made = os_path_to_native_utf8(path.c_str());
+			char *native = os_path_to_native(path.c_str()), *back = os_path_from_native(native);
 			for (const char *at = made; *at != 0; at++)
+				printf("%02x", (unsigned char) *at);
+			printf(" ");
+			for (const char *at = back; *at != 0; at++)
 				printf("%02x", (unsigned char) *at);
 			printf("\n");
 			free(made);
-			char *native = os_path_to_native(path.c_str()), *back = os_path_from_native(native);
-			if (path != back)
-				return 3;
 			free(native);
 			free(back);
 			continue;
@@ -126,7 +127,7 @@ class TextOfExternals(unittest.TestCase):
     def lines_of(self, lines):
         ran = subprocess.run([self.program], input=''.join(line + '\n' for line in lines).encode(),
                              stdout=subprocess.PIPE, check=True, timeout=120)
-        return [bytes.fromhex(line) for line in ran.stdout.decode().splitlines()]
+        return [bytes.fromhex(line) for line in ran.stdout.decode().replace(' ', '\n').split('\n')[:-1]]
 
     def test_text_that_the_system_has(self):
         texts = ['', 'a', 'Gr\u00fc\u00dfe', 'x' * 5000, '\u00e9' * 999, 'a\0b', 'line\r\nline\t']
@@ -169,8 +170,11 @@ class TextOfExternals(unittest.TestCase):
         # (each character by itself, all in one, and long ones of a single character)
         paths = [bytes([c]) for c in every] + [every, b'', b'/tmp/a b.txt'] + [bytes([c]) * 700 for c in range(128, 256)]
         made = self.lines_of('path ' + ' '.join(str(c) for c in path) for path in paths)
-        for got, path in zip(made, paths):
-            self.assertEqual(got.decode('utf-8'), path.decode('mac_roman' if ON_A_MAC else 'latin-1'))
+        self.assertEqual(len(made), 2 * len(paths))
+        for got, back, path in zip(made[::2], made[1::2], paths):
+            text = path.decode('mac_roman' if ON_A_MAC else 'latin-1')
+            self.assertEqual(got.decode('utf-8'), text)
+            self.assertEqual(back, path, repr(text[:20]))
 
 
 def units(text):
