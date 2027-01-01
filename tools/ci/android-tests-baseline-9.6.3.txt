@@ -1035,6 +1035,7 @@ lcs: core/interface/usedesktopappearance: TestUseDesktopAppearanceSet
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorDefault
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorNotABoolean
 lcs: core/interface/usesystemwindowcolor: TestUseSystemWindowColorSet
+lcs: core/interface/visual-effect-to-another-stack: TestBackToAnOpenStack  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/visual-effect-to-another-stack: TestToAStackThatOpensAtAnotherCard  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/visual-effect-to-another-stack: TestToAnOpenStack  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/visual-effect-to-another-stack: TestToTheStackInFront  # 9.6.3 shows no visual effect on the way to another stack that is open, or that goes to another card as it opens, and keeps the screen locked; fixed in OXT-Beyond's engine (January 2027)
