@@ -5711,7 +5711,7 @@ bool OXTStringFindAndReplaceChar(OXTStringRef self, char_t p_pattern, char_t p_r
 	}
     
 	// Whatever was known about the string as a number no longer holds.
-	self -> flags &= ~(kOXTStringFlagHasNumber | kOXTStringFlagIsNotNumber);
+	self -> flags &= ~(kOXTStringFlagHasNumber | kOXTStringFlagIsNotNumber | kOXTStringFlagIsRounded);
     
 	return true;
 }
@@ -6776,7 +6776,7 @@ static void __OXTStringChanged(OXTStringRef self, uindex_t basic, uindex_t trivi
 {
     OXTAssert(!__OXTStringIsIndirect(self));
 
-    self -> flags &= ~(kOXTStringFlagHasLongChar | kOXTStringFlagCantBeNative | kOXTStringFlagHasNumber | kOXTStringFlagIsNotNumber);
+    self -> flags &= ~(kOXTStringFlagHasLongChar | kOXTStringFlagCantBeNative | kOXTStringFlagHasNumber | kOXTStringFlagIsNotNumber | kOXTStringFlagIsRounded);
     self -> knowledge . known_at_start = 0;
     self -> knowledge . known_at_end = 0;
     
@@ -7239,6 +7239,7 @@ bool OXTStringSetNumericValue(OXTStringRef self, double p_value)
     
     self -> knowledge . number = p_value;
     self -> flags |= kOXTStringFlagHasNumber;
+    self -> flags &= ~kOXTStringFlagIsRounded;
     
     return true;
 }
@@ -7285,6 +7286,33 @@ bool OXTStringIsNotNumeric(OXTStringRef self)
         self = self -> string;
     
     return (self -> flags & kOXTStringFlagIsNotNumber) != 0;
+}
+
+OXT_DLLEXPORT_DEF
+bool OXTStringSetIsRounded(OXTStringRef self)
+{
+	__OXTAssertIsString(self);
+
+    if (__OXTStringIsIndirect(self))
+        self = self -> string;
+    
+    if (OXTStringIsMutable(self))
+        return false;
+    
+    self -> flags |= kOXTStringFlagIsRounded;
+    
+    return true;
+}
+
+OXT_DLLEXPORT_DEF
+bool OXTStringIsRounded(OXTStringRef self)
+{
+	__OXTAssertIsString(self);
+
+    if (__OXTStringIsIndirect(self))
+        self = self -> string;
+    
+    return (self -> flags & kOXTStringFlagIsRounded) != 0;
 }
 
 OXT_DLLEXPORT bool

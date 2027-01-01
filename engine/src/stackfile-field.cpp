@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 #include "oxtio.h"
 
+#include "stack.h"
 #include "cdata.h"
 #include "field.h"
 #include "scrolbar.h"
@@ -405,6 +406,7 @@ IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 
 	if ((stat = IO_read_uint4(&id, stream)) != IO_NORMAL)
 		return checkloadstat(stat);
+	compact = false;
 	if (parent->gettype() == CT_BUTTON)
 	{
 		uint1 set;
@@ -414,7 +416,9 @@ IO_stat OXTCdata::load(IO_handle stream, OXTObject *parent, uint32_t version)
 	}
 	else
 	{
-		if (id & COMPACT_PARAGRAPHS)
+		compact = (id & COMPACT_PARAGRAPHS) != 0;
+		id &= ~COMPACT_PARAGRAPHS;
+		if (compact)
 		{
 			// MW-2013-11-19: [[ UnicodeFileFormat ]] This flag is never set by newer engines
 			//   so is just legacy.
@@ -468,9 +472,20 @@ IO_stat OXTCdata::save(IO_handle stream, Object_type type, uint4 p_part, OXTObje
 	if (p_part != 0 && id != p_part)
 		return IO_NORMAL;
 
+	uint4 t_id = p_part != 0 ? 0 : id;
+	if (type == OT_FDATA)
+	{
+		// A field's text has only 31 bits for the id of its card. Where another card has an id that is the same in those,
+		// its text must not become that of this one: it stays away, as what such an id had ever did.
+		if ((t_id & COMPACT_PARAGRAPHS) != 0 && p_parent != nil
+			&& p_parent->getstack()->findcardbyid(t_id & ~COMPACT_PARAGRAPHS) != nil)
+			return IO_NORMAL;
+		t_id = (t_id & ~COMPACT_PARAGRAPHS) | (compact ? COMPACT_PARAGRAPHS : 0);
+	}
+
 	if ((stat = IO_write_uint1(type, stream)) != IO_NORMAL)
 		return stat;
-	if ((stat = IO_write_uint4(p_part != 0 ? 0 : id, stream)) != IO_NORMAL)
+	if ((stat = IO_write_uint4(t_id, stream)) != IO_NORMAL)
 		return stat;
 	if (type == OT_BDATA)
 	{
@@ -478,7 +493,7 @@ IO_stat OXTCdata::save(IO_handle stream, Object_type type, uint4 p_part, OXTObje
 		return IO_write_uint1(set, stream);
 	}
 	else
-		if (id & COMPACT_PARAGRAPHS)
+		if (compact)
 		{
 			// MW-2013-11-19: [[ UnicodeFileFormat ]] This flag is never set by newer engines
 			//   so is just legacy. (Indeed, this codepath should never be hit!).
