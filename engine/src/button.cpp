@@ -69,6 +69,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 uint2 OXTButton::mnemonicoffset = 1;
 OXTRectangle OXTButton::optionrect = {0, 0, 12, 8};
 uint4 OXTButton::clicktime;
+uint32_t OXTButton::scriptclick;
 uint2 OXTButton::menubuttonheight = 4;
 Boolean OXTButton::starthilite;
 uint2 OXTButton::starttab;
@@ -1286,6 +1287,7 @@ Boolean OXTButton::mdown(uint2 which)
 				if (OXTInputGetMouseStack() != nil)
 					openmenu(True);
 				clicktime = OXTInputGetEventTime();
+				scriptclick = OXTInputGetScriptClick();
 			}
 		}
 		return True;
@@ -1355,6 +1357,21 @@ Boolean OXTButton::mdown(uint2 which)
 	return True;
 }
 
+// Whether the button comes up so soon after the menu has opened that it was a click on it, and the
+// menu stays open.
+//
+// OXT-Beyond: one that a script makes is always that quick, and the next one is another. By the
+//   time of the last events, which have nothing to do with it, the menu closed again at once on
+//   Windows, and a click on one of its items chose nothing where no event had come meanwhile
+//   (inherited from LiveCode).
+bool OXTButton::isquickclick(void)
+{
+	uint32_t t_scriptclick = OXTInputGetScriptClick();
+	if (scriptclick != 0 || t_scriptclick != 0)
+		return scriptclick == t_scriptclick;
+	return OXTInputGetEventTime() - clicktime < OPTION_TIME;
+}
+
 // 2019-11-08 MDW [[ bugfix_195 ]] added t_orig to handle original menu selection
 Boolean OXTButton::mup(uint2 which, bool p_release)
 {
@@ -1407,8 +1424,7 @@ Boolean OXTButton::mup(uint2 which, bool p_release)
 				return True;
 		}
 		else
-			if ((menumode == WM_OPTION || menumode == WM_COMBO)
-			        && OXTInputGetEventTime() - clicktime < OPTION_TIME)
+			if ((menumode == WM_OPTION || menumode == WM_COMBO) && isquickclick())
 				return True;
 			else
                 // SN-2014-10-02: [[ Bug 13539 ]] Only consider the mouse location if we are
