@@ -1,5 +1,5 @@
-# For this branch only, not for main: which colors a Mac has for its controls,
-# in a program that has no app and in one that has.
+# For this branch only, not for main: which colors a picture of a card has that a
+# page of the server's engine makes on a Mac.
 name: Mac engine, early
 
 on:
@@ -9,50 +9,83 @@ on:
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  # A run whose "Compile mac-arm64" has uploaded an engine, or nothing
+  RUN: ''
 
 jobs:
-  colors:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-15-intel, macos-26]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+  server:
+    runs-on: macos-15
+    timeout-minutes: 15
     steps:
-      - name: The colors
+      - name: The page
         run: |
-          cat > colors.mm <<'END'
-          #import <Cocoa/Cocoa.h>
-          static void say(const char *p_when, const char *p_name, NSColor *p_color, NSAppearance *p_appearance)
-          {
-            __block NSColor *t_resolved = nil;
-            [p_appearance performAsCurrentDrawingAppearance: ^{ t_resolved = [[p_color colorUsingColorSpaceName: NSCalibratedRGBColorSpace] retain]; }];
-            printf("%-22s %-32s %s %ld %ld %ld\n", p_when, p_name, t_resolved == nil ? "NIL" : "   ", (long)([t_resolved redComponent] * 65535), (long)([t_resolved greenComponent] * 65535), (long)([t_resolved blueComponent] * 65535));
-          }
-          static void all(const char *p_when, NSAppearance *p_appearance)
-          {
-            say(p_when, "textBackgroundColor", [NSColor textBackgroundColor], p_appearance);
-            say(p_when, "textColor", [NSColor textColor], p_appearance);
-            say(p_when, "controlHighlightColor", [NSColor controlHighlightColor], p_appearance);
-            say(p_when, "controlLightHighlightColor", [NSColor controlLightHighlightColor], p_appearance);
-            say(p_when, "controlColor", [NSColor controlColor], p_appearance);
-            say(p_when, "controlShadowColor", [NSColor controlShadowColor], p_appearance);
-            say(p_when, "windowBackgroundColor", [NSColor windowBackgroundColor], p_appearance);
-            say(p_when, "selectedTextBackgroundColor", [NSColor selectedTextBackgroundColor], p_appearance);
-            say(p_when, "selectedControlColor", [NSColor selectedControlColor], p_appearance);
-            say(p_when, "controlTextColor", [NSColor controlTextColor], p_appearance);
-          }
-          int main()
-          {
-            NSAutoreleasePool *t_pool = [[NSAutoreleasePool alloc] init];
-            printf("macOS %s\n", [[[NSProcessInfo processInfo] operatingSystemVersionString] UTF8String]);
-            all("no app, as it is", [NSApp effectiveAppearance]);
-            all("no app, light", [NSAppearance appearanceNamed: NSAppearanceNameAqua]);
-            [NSApplication sharedApplication];
-            all("an app", [NSApp effectiveAppearance]);
-            [t_pool release];
-            return 0;
-          }
+          cat > page.lc <<'END'
+          <?lc
+          -- Which colors a picture of a card has whose parts have none of their own
+          create stack "Pictured"
+          set the defaultStack to "Pictured"
+          set the rect of stack "Pictured" to 0,0,300,200
+          set the style of the templateField to "rectangle"
+          create field "Words"
+          set the rect of field "Words" to 10,10,110,60
+          set the textSize of field "Words" to 30
+          set the text of field "Words" to "MMMM"
+          reset the templateField
+          create button "Combo"
+          set the style of button "Combo" to "menu"
+          set the menuMode of button "Combo" to "comboBox"
+          set the rect of button "Combo" to 10,80,110,110
+          create button "Plain"
+          set the rect of button "Plain" to 10,120,110,150
+          set the text of button "Combo" to "one"
+          put the lookAndFeel && the platform && the version & return
+          repeat for each item tProperty in "foregroundColor,backgroundColor,hiliteColor,borderColor,topColor,bottomColor,shadowColor,focusColor"
+             put tProperty & ": stack" && (the effective tProperty of this stack) && "field" && (the effective tProperty of field "Words") && "button" && (the effective tProperty of button "Plain") & return
+          end repeat
+          local tPicture, tPixels
+          export snapshot from rect "0,0,300,200" of this card to tPicture as PNG
+          create image "Seen"
+          set the text of image "Seen" to tPicture
+          put the imageData of image "Seen" into tPixels
+          put the width of image "Seen" && the height of image "Seen" & return
+          repeat for each line tPlace in "200,20 the card" & return & "60,50 the field" & return & "30,105 the combo box" & return & "60,145 the button"
+             local tX, tY, tA, tR, tG, tB
+             put word 1 of tPlace into tX
+             put item 2 of tX into tY
+             put item 1 of tX into tX
+             get binaryDecode("CCCC", byte (tY * 300 + tX) * 4 + 1 to (tY * 300 + tX) * 4 + 4 of tPixels, tA, tR, tG, tB)
+             put word 2 to -1 of tPlace & ":" && tR & comma & tG & comma & tB & return
+          end repeat
+          -- The darkest and the lightest pixel of the field's words
+          local tLight, tDark
+          put 0 into tLight
+          put 255 into tDark
+          repeat with tRow = 14 to 50
+             repeat with tColumn = 14 to 100
+                put byteToNum(byte (tRow * 300 + tColumn) * 4 + 3 of tPixels) into tG
+                put max(tG, tLight) into tLight
+                put min(tG, tDark) into tDark
+             end repeat
+          end repeat
+          put "the field's words: from" && tDark && "to" && tLight & return
+          ?>
           END
-          clang++ -w -mmacosx-version-min=11.0 -framework Cocoa -o colors colors.mm
-          ./colors
+      - name: The released server
+        run: |
+          gh release download v0.2.10-experimental.4 --repo "$GITHUB_REPOSITORY" --pattern '*-mac-universal-server.zip' --dir released
+          ditto -xk released/*.zip released/server
+          find released/server -maxdepth 2
+          for s in $(find released/server -maxdepth 2 -name 'oxt-beyond-server*' -type f); do
+            chmod +x "$s"
+            "$s" page.lc
+          done
+      - name: The new one
+        if: env.RUN != ''
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-mac-arm64-bin --dir new
+          tar -C new -xJf new/OXT-Beyond-mac-arm64-bin.tar.xz
+          ./new/Release/server-community page.lc
