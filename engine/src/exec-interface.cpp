@@ -1361,8 +1361,30 @@ private:
 	OXTPoint m_old_loc;
 };
 
+// OXT-Beyond: a script presses a button of the mouse and lets it go, while the mouse itself is somewhere
+//   else. The screen knows of it (setscriptpress), and so do the objects (OXTInputPress)
+class OXTInterfaceScriptPress
+{
+public:
+	explicit OXTInterfaceScriptPress(OXTInputPresser p_presser)
+		: m_press(p_presser)
+	{
+		OXTscreen->setscriptpress(true);
+	}
+
+	~OXTInterfaceScriptPress(void)
+	{
+		OXTscreen->setscriptpress(false);
+	}
+
+private:
+	OXTInputPress m_press;
+};
+
 void OXTInterfaceExecDrag(OXTExecContext& ctxt, uint2 p_which, OXTPoint p_start, OXTPoint p_end, uint2 p_modifiers)
 {
+	// (whether a menu that it opens stays open is by the time, as with the mouse)
+	OXTInterfaceScriptPress t_press(kOXTInputPresserMouse);
 	OXTControlDragByScript t_by_script;
 	uint2 oldmstate = OXTInputGetModifiers();
 	uint2 oldbstate = OXTInputGetButtons();
@@ -1587,6 +1609,7 @@ void OXTInterfaceExecClickCmd(OXTExecContext& ctxt, uint2 p_button, OXTPoint p_l
     // IM-2014-01-06: [[ Bug 11624 ]] Use OXTStack::stacktowindowloc to account for stack scroll
 	t_view_clickloc = OXTDefaultStackGet()->stacktowindowloc(p_location);
     
+	OXTInterfaceScriptPress t_press(kOXTInputPresserScript);
 	OXTControlDragByScript t_by_script;
 	uint2 oldmstate = OXTInputGetModifiers();
 	uint2 oldbstate = OXTInputGetButtons();

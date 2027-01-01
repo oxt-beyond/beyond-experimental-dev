@@ -504,6 +504,11 @@ public:
 	virtual void platform_querymouse(int16_t &r_x, int16_t &r_y);
 	virtual void platform_setmouse(int16_t p_x, int16_t p_y);
 
+	// A script presses a button of the mouse from now on (click, drag), or does no longer. The mouse
+	// itself can rest all the time, and a system that says where it is then, too, does not mean that
+	// it has moved there, away from what the script presses. (Only Windows does)
+	virtual void setscriptpress(bool p_presses);
+
 	virtual OXTStack *platform_getstackatpoint(int32_t x, int32_t y);
 	
 	virtual bool platform_get_display_handle(void *&r_display);
