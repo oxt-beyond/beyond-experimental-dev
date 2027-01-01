@@ -651,9 +651,10 @@ void DBConnection_ODBC::getTables(char *buffer, int *bufsize)
 						ExternalOwned<char> t_converted;
 						if (coldata != NULL && newcursor -> getFieldType(3) == FT_WSTRING)
 						{
-							t_converted . reset(string_from_utf16((unsigned short *)coldata, colsize));
+							int t_length = 0;
+							t_converted . reset(string_from_utf16((unsigned short *)coldata, colsize / 2, &t_length));
 							coldata = t_converted . get();
-							colsize = colsize / 2;
+							colsize = t_length;
 						}
 						if (coldata == NULL)
 						{

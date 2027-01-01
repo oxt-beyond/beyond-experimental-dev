@@ -87,7 +87,7 @@ bool OXTSystemListProcesses(OXTSystemListProcessesCallback p_callback, void* p_c
 			// check ownership.
 			char t_path[6 + I4L + 1];
 			struct stat64 t_stat;
-			sprintf(t_path, "/proc/%u", t_pid);
+			snprintf(t_path, sizeof(t_path), "/proc/%u", t_pid);
 			// (It can be over since its name was read)
 			if (stat64(t_path, &t_stat) != 0 || t_stat . st_uid != getuid())
 				continue;
@@ -106,7 +106,7 @@ bool OXTSystemListProcesses(OXTSystemListProcessesCallback p_callback, void* p_c
 			char t_status_file[6 + I4L + 7 + 1];
 			char t_status[256];
 			FILE *t_stream;
-			sprintf(t_status_file, "/proc/%u/status", t_pid);
+			snprintf(t_status_file, sizeof(t_status_file), "/proc/%u/status", t_pid);
 			t_stream = fopen(t_status_file, "r");
 			if (t_stream != nil)
 			{
@@ -144,7 +144,7 @@ bool OXTSystemListProcesses(OXTSystemListProcessesCallback p_callback, void* p_c
 bool OXTSystemListProcessModules(uint32_t p_process_id, OXTSystemListProcessModulesCallback p_callback, void *p_context)
 {
 	char t_maps_file[6 + I4L + 5 + 1];
-	sprintf(t_maps_file, "/proc/%u/maps", p_process_id);
+	snprintf(t_maps_file, sizeof(t_maps_file), "/proc/%u/maps", p_process_id);
 
 	FILE *t_stream;
 	t_stream = fopen(t_maps_file, "r");

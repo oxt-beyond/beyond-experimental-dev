@@ -192,7 +192,7 @@ void sys_leave_lock(sys_lock_t *p_lock)
 void sys_execute(const char *p_command, const char *p_argument)
 {
 	char t_command_line[1024];
-	sprintf(t_command_line, "\"%s\" %s", p_command, p_argument);
+	snprintf(t_command_line, sizeof(t_command_line), "\"%s\" %s", p_command, p_argument);
 
 	STARTUPINFOA t_startup_info;
 	memset(&t_startup_info, 0, sizeof(STARTUPINFOA));
@@ -338,7 +338,7 @@ static int connect_to_adb_and_start_tracking(void)
 	{
 		const char *t_request = "host:track-devices";
 		char t_buffer[64];
-		sprintf(t_buffer, "%04x%s", (unsigned int)strlen(t_request), t_request);
+		snprintf(t_buffer, sizeof(t_buffer), "%04x%s", (unsigned int)strlen(t_request), t_request);
 		if (sys_write(t_socket, t_buffer, (int)strlen(t_buffer)) < 0)
 			t_success = false;
 	}

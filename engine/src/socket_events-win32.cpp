@@ -108,7 +108,7 @@ bool OXTSocketsHandleWindowMessage(HWND p_window, UINT p_message, WPARAM wParam,
 		if (WSAGETSELECTERROR(lParam))
 		{
 			OXTsockets[i]->error = new (nothrow) char[16 + I4L];
-			sprintf(OXTsockets[i]->error, "Error %d on socket",
+			snprintf(OXTsockets[i]->error, 16 + I4L, "Error %d on socket",
 			        WSAGETSELECTERROR(lParam));
 			OXTsockets[i]->doclose();
 		}

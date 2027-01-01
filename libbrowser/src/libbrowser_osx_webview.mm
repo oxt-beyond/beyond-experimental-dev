@@ -19,6 +19,11 @@
    Seth Morrow (2026) and Tom Perry (2026); its Git history and CHANGELOG.md
    say what changed. */
 
+// OXT-Beyond: all that there is of WebView is what Apple wants nobody to use any
+// more. What it has in its place, WKWebView, runs the page in another process and
+// answers a script later, so a browser made with it would be another one.
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 #import <WebKit/WebFrameLoadDelegate.h>
@@ -1184,7 +1189,7 @@ bool OXTWebViewBrowser::Init(void)
     NSInteger t_result = [t_dialog runModal];
     
     // If the user didn't cancel it, get the selection
-    if (t_result == NSFileHandlingPanelOKButton)
+    if (t_result == NSModalResponseOK)
     {
         NSMutableArray *t_paths = [[[NSMutableArray alloc] init] autorelease];
         for(NSURL *t_url in [t_dialog URLs])

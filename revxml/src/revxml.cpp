@@ -189,7 +189,7 @@ int retvalue = 0;
 SetGlobal("xmlvariable",tmessage,&retvalue);
 char mcmessage[256];
 // MDW-2013-07-09: [[ RevXmlXPath ]]
-sprintf(mcmessage,"global xmlvariable;try;send \"%s xmlvariable\" to current card of stack the topstack;catch errno;end try;put 0 into xmlvariable",messagename);
+snprintf(mcmessage, sizeof(mcmessage), "global xmlvariable;try;send \"%s xmlvariable\" to current card of stack the topstack;catch errno;end try;put 0 into xmlvariable",messagename);
 SendCardMessage(mcmessage, &retvalue);
 }
 
@@ -493,7 +493,7 @@ void XML_MaxEntityAmplification(char *args[], int nargs, char **retstring,
 	*error = False;
 	char *result = (char *)malloc(INTSTRSIZE);
 	if (result != NULL)
-		sprintf(result, "%u", CXMLDocument::maxamplification);
+		snprintf(result, INTSTRSIZE, "%u", CXMLDocument::maxamplification);
 	*retstring = (result != NULL ? result : (char *)calloc(1,1));
 }
 
@@ -909,7 +909,7 @@ void XML_Documents(char *args[], int nargs, char **retstring,
 		for (theIterator = vdoclist->begin(); theIterator != vdoclist->end(); theIterator++){
 			CXMLDocument *tdoc = (CXMLDocument *)(*theIterator);
 			char idbuffer[INTSTRSIZE];
-			sprintf(idbuffer,"%d",tdoc->GetID());
+			snprintf(idbuffer, sizeof(idbuffer), "%d", tdoc->GetID());
 			strcat(result,idbuffer);
 			if (++numdocs != (int)vdoclist->size())
 				strcat(result,"\n");
@@ -1867,7 +1867,7 @@ void XML_Children(char *args[], int nargs, char **retstring,
 						if (!curelement->IsTextNode())
 							util_concatstring(curelement->GetName(), (int)strlen(curelement->GetName()), result, buflen , bufsize);
 						if (bracketflag) {
-							sprintf(subscriptbuf,"[%d]",curelement->GetIndex());
+							snprintf(subscriptbuf, sizeof(subscriptbuf), "[%d]",curelement->GetIndex());
 							util_concatstring(subscriptbuf, (int)strlen(subscriptbuf),
 								result, buflen , bufsize);
 						}
@@ -1950,7 +1950,7 @@ void XML_Tree(char *args[], int nargs, char **retstring,
 						
 
 						if (bracketflag) {
-							sprintf(subscriptbuf,"[%d]", curelement->GetIndex());
+							snprintf(subscriptbuf, sizeof(subscriptbuf), "[%d]", curelement->GetIndex());
 							util_concatstring(subscriptbuf, (int)strlen(subscriptbuf),
 								result, buflen , bufsize);
 						}
@@ -2046,7 +2046,7 @@ void XML_ListOfChildText(char *args[], int nargs, char **retstring,
 						else if (t_path_type == pathTypeNameWithCount)
 						{
 							util_concatstring(curelement -> GetName(), (int)strlen(curelement -> GetName()), result, buflen, bufsize);
-							sprintf(subscriptbuf,"[%d]",curelement -> GetIndex());
+							snprintf(subscriptbuf, sizeof(subscriptbuf), "[%d]",curelement -> GetIndex());
 							util_concatstring(subscriptbuf, (int)strlen(subscriptbuf), result, buflen , bufsize);
 						}
 						else

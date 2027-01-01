@@ -573,7 +573,7 @@ void OXTSocket::readsome()
 		{
 			delete[] dbuffer;
 			error = new (nothrow) char[21 + I4L];
-			sprintf(error, "Error %d on socket", WSAGetLastError());
+			snprintf(error, 21 + I4L, "Error %d on socket", WSAGetLastError());
 			doclose();
 		}
 #else
@@ -584,7 +584,7 @@ void OXTSocket::readsome()
 			if (!doread && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
 			{
 				error = new (nothrow) char[21 + I4L];
-				sprintf(error, "Error %d reading socket", errno);
+				snprintf(error, 21 + I4L, "Error %d reading socket", errno);
 				doclose();
 			}
 		}
@@ -694,7 +694,7 @@ void OXTSocket::readsome()
 							else
 							{
 								error = new (nothrow) char[21 + I4L];
-								sprintf(error, "Error %d reading socket", errno);
+								snprintf(error, 21 + I4L, "Error %d reading socket", errno);
 							}
 						}
 						doend();
@@ -817,7 +817,7 @@ void OXTSocket::writesome()
 				else
 				{
 					error = new (nothrow) char[16 + I4L];
-					sprintf(error, "Error %d on socket", errno);
+					snprintf(error, 16 + I4L, "Error %d on socket", errno);
 				}
 				doclose();
 			}

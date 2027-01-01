@@ -31,7 +31,9 @@ on TestTearDown
    delete global gXMLMessages
 end TestTearDown
 
-private function _MessagesOf pXML
+-- The result of revXMLCreateTree for pXML ("tree" for the number of a tree,
+-- which pWithTree asks for) and, below it, what the card was told
+private function _MessagesOf pXML, pWithTree
    local tStack, tResult
    put empty into gXMLMessages
    create invisible stack "TestRevXMLMessagesStack"
@@ -44,8 +46,11 @@ private function _MessagesOf pXML
          "on revStartXMLData pData" & return & "put pData & return after gXMLMessages" & return & "end revStartXMLData" & return & \
          "on revXMLEndTree" & return & "put " & quote & "end" & quote & " after gXMLMessages" & return & "end revXMLEndTree"
    go tStack
-   put revXMLCreateTree(pXML, true, false, true) into tResult
+   put revXMLCreateTree(pXML, pWithTree is not true, pWithTree is true, true) into tResult
    delete stack "TestRevXMLMessagesStack"
+   if pWithTree is true and tResult is an integer and tResult > 0 then
+      put "tree" into tResult
+   end if
    return tResult & return & gXMLMessages
 end _MessagesOf
 
@@ -62,15 +67,25 @@ on TestTheMessages
          _MessagesOf("<a x='1' y='2 3'>text<b/></a>"), \
          "0" & return & "start" & return & "a|x,1" & return & "y,2 3" & return & \
          "text" & return & "b|" & return & "/b" & return & "/a" & return & "end"
+
+   TestAssertIs "the messages of a document that is kept as a tree", \
+         _MessagesOf("<a x='1' y='two'><b>text</b><c/></a>", true), \
+         "tree" & return & "start" & return & "a|x,1" & return & "y,two" & return & \
+         "b|" & return & "text" & return & "/b" & return & "c|" & return & "/c" & return & \
+         "/a" & return & "end"
 end TestTheMessages
 
 on TestMessagesOfLongNames
    local tLength, tName
-   repeat for each item tLength in "1,10,100,200,500,1000,70000"
+   repeat for each item tLength in "1,10,100,140,141,142,200,256,500,1000,20000,70000"
       put _Repeated("n", tLength) into tName
       TestAssertIs "an element with a name of" && tLength && "letters", \
             _MessagesOf("<" & tName && tName & "='v'>t</" & tName & ">"), \
             "0" & return & "start" & return & tName & "|" & tName & ",v" & return & \
             "t" & return & "/" & tName & return & "end"
+      TestAssertIs "an element in a tree with a name of" && tLength && "letters", \
+            _MessagesOf("<a><" & tName & "/></a>", true), \
+            "tree" & return & "start" & return & "a|" & return & tName & "|" & return & \
+            "/" & tName & return & "/a" & return & "end"
    end repeat
 end TestMessagesOfLongNames
