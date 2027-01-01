@@ -23,10 +23,11 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "callstack.h"
 
-#if defined(_WIN32)
-#include <windows.h>
-#else
+#if !defined(__WINDOWS__)
 #include <pthread.h>
+#include <stdlib.h>
+#else
+#include <windows.h>
 #endif
 
 namespace
@@ -98,7 +99,7 @@ struct OnAStack
 	void *context;
 };
 
-#if defined(_WIN32)
+#if defined(__WINDOWS__)
 DWORD WINAPI run_on_a_stack(void *p_context)
 #else
 void *run_on_a_stack(void *p_context)
@@ -112,7 +113,7 @@ void *run_on_a_stack(void *p_context)
 bool call_on_a_stack(size_t p_size, void (*p_function)(void *), void *p_context)
 {
 	OnAStack t_call = { p_function, p_context };
-#if defined(_WIN32)
+#if defined(__WINDOWS__)
 	HANDLE t_thread = CreateThread(nullptr, p_size, run_on_a_stack, &t_call, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
 	if (t_thread == nullptr)
 		return false;
@@ -120,13 +121,20 @@ bool call_on_a_stack(size_t p_size, void (*p_function)(void *), void *p_context)
 	CloseHandle(t_thread);
 	return true;
 #else
+	// (In memory of its own. When only the size is asked for, the system can give the thread
+	// a larger one that another thread has left: glibc does, up to four times as large)
+	void *t_memory = nullptr;
+	if (posix_memalign(&t_memory, 64 * kKilobyte, p_size) != 0)
+		return false;
 	pthread_attr_t t_attributes;
 	pthread_t t_thread;
 	pthread_attr_init(&t_attributes);
-	bool t_called = pthread_attr_setstacksize(&t_attributes, p_size) == 0 &&
+	bool t_called = pthread_attr_setstack(&t_attributes, t_memory, p_size) == 0 &&
 		pthread_create(&t_thread, &t_attributes, run_on_a_stack, &t_call) == 0;
 	pthread_attr_destroy(&t_attributes);
-	return t_called && pthread_join(t_thread, nullptr) == 0;
+	t_called = t_called && pthread_join(t_thread, nullptr) == 0;
+	free(t_memory);
+	return t_called;
 #endif
 }
 

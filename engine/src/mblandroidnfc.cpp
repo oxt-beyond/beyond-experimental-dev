@@ -95,7 +95,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_NFCModule_doTagReceived(JNIEnv *e
 {
 	bool t_success;
 	OXTAutoArrayRef t_tag;
-	t_success = OXTJavaMapToArrayRef(env, tagMap, &t_tag);
+	t_success = OXTAndroidEngineIsOpen() && OXTJavaMapToArrayRef(env, tagMap, &t_tag);
 	if (t_success)
 		OXTNFCPostTagReceived(*t_tag);
 }

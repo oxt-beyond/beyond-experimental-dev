@@ -1123,7 +1123,7 @@ jobs:
       - name: Engine tests
         id: engine_tests
         timeout-minutes: 45
-        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/stack-windows|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
+        run: python tools/ci/run_engine_tests.py --bin win-x86_64-bin --jobs 4 --with-windows 'core/(network/|interface/(stack-windows|font-names)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
 
       # A stack that is opened hidden and then shown is in front of the
       # backdrop, also when it has the keyboard by then. Up to 0.2.10 it was
@@ -1440,6 +1440,16 @@ jobs:
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/window_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-check.log"
+
+      # What the windows of stacks leave behind when they close: a script opens
+      # them, changes them and closes them again, many times over, and neither
+      # the engine's memory nor its handles and objects may grow, of which
+      # Windows gives a program 10,000 (tools/ci/window_leak_check.py,
+      # tools/ci/window-leak-check.livecodescript)
+      - name: Windows left behind check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/window_leak_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-leak-check.log"
 
       # What a user and a script get of the screens: where a script is told
       # they are, and what opens on each, at its edges and between two, also
@@ -2159,7 +2169,7 @@ jobs:
 
       - name: Engine tests
         timeout-minutes: 45
-        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --with-windows 'core/(network/|interface/stack-windows|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
+        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --with-windows 'core/(network/|interface/(stack-windows|font-names)|engine/other-languages)' --log "$env:RUNNER_TEMP\build-logs\engine-tests.log"
 
       # (see the win-x86_64 job's step of that name)
       - name: Backdrop show check
@@ -2256,6 +2266,12 @@ jobs:
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/window_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-check.log"
+
+      # What the windows of stacks leave behind, as in the win-x86_64 job
+      - name: Windows left behind check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/window_leak_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-leak-check.log"
 
       # What a user and a script get of the screens, as in the win-x86_64 job
       - name: Screens check

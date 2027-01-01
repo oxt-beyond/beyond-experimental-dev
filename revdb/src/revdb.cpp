@@ -232,6 +232,41 @@ static char *NumberToString(unsigned int p_number)
 	return t_string;
 }
 
+// The handlers that are given the name of a file are declared for UTF-8, so that it can have any
+// letter: a native string has those of one alphabet only. All else that goes to a database or comes
+// from one is in the native encoding in them too, as in every other handler. These give NULL if
+// there is no memory. (The engine owns the native strings, until the handler is done.)
+static char *NativeFromUTF8(const char *p_string)
+{
+	int t_success;
+	const char *t_native;
+	t_native = ConvertCStringToNativeFromUTF8(p_string, &t_success);
+	return t_success != EXTERNAL_FAILURE ? const_cast<char *>(t_native) : NULL;
+}
+
+static char *CopyAsUTF8(const char *p_native)
+{
+	int t_success;
+	const char *t_string;
+	t_string = ConvertCStringFromNativeToUTF8(p_native, &t_success);
+	return t_success != EXTERNAL_FAILURE ? istrdup(t_string) : NULL;
+}
+
+static char **CopyNativeArguments(char *args[], int nargs)
+{
+	ExternalOwned<char *> t_native((char **)malloc((nargs + 1) * sizeof(char *)));
+	if (!t_native)
+		return NULL;
+	for (int i = 0; i < nargs; i++)
+	{
+		t_native.get()[i] = NativeFromUTF8(args[i]);
+		if (t_native.get()[i] == NULL)
+			return NULL;
+	}
+	t_native.get()[nargs] = NULL;
+	return t_native.release();
+}
+
 // A list of texts with a comma after each but the last, as large_buffer_t gives it in the end
 static void AppendItem(large_buffer_t& x_list, const char *p_item, bool p_is_last)
 {
@@ -370,6 +405,17 @@ DATABASEREC *LoadDatabaseDriver(const char *p_type, bool &x_no_memory)
     if (revdbdriverpaths != nullptr)
     {
         t_database_rec = LoadDatabaseDriverInFolder(revdbdriverpaths, p_type, x_no_memory);
+
+        // Older versions took the bytes of the native path for UTF-8. A script that encoded the
+        // path by itself got past that, and still does
+        if (t_database_rec == nullptr)
+        {
+            const char *t_native_path = NativeFromUTF8(revdbdriverpaths);
+            if (t_native_path == nullptr)
+                x_no_memory = true;
+            else if (strcmp(t_native_path, revdbdriverpaths) != 0)
+                t_database_rec = LoadDatabaseDriverInFolder(t_native_path, p_type, x_no_memory);
+        }
     }
     else
     {
@@ -785,11 +831,19 @@ void REVDB_GetDriverPath(char *p_arguments[], int p_argument_count, char **r_ret
 /// Calls the connect() method of the connection object, passing all the parameters except the database type.
 /// The only difference in semantics between drivers is that MySQL takes the useSSL parameter and Valentina takes the valentinaCacheSize, 
 /// valentinaMacSerial and valentinaWindowsSerial parameters.
-void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *error)
+void REVDB_Connect(char *utf8_args[], int nargs, char **retstring, Bool *pass, Bool *error)
 {
 	char *result = NULL;
 	*error = True;
 	*pass = False;
+
+	ExternalOwned<char *> t_native_args(CopyNativeArguments(utf8_args, nargs));
+	if (!t_native_args)
+	{
+		GiveResult(NULL, retstring, error);
+		return;
+	}
+	char **args = t_native_args.get();
 	
 	// MW-2014-01-30: [[ Sqlite382 ]] Make this a little more flexible - only require at least
 	//   one argument.
@@ -819,13 +873,13 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 		}
 		if (t_dbtype_index < REVDB_DATABASETYPECOUNT)
 		{
-			const char *t_place = nargs >= 2 ? args[1] : "";
-			if ((REVDBdatabasepermissions[t_dbtype_index] & REVDB_PERMISSION_FILE) && !SecurityCanAccessFile(t_place))
+			const char *t_place = nargs >= 2 ? utf8_args[1] : "";
+			if ((REVDBdatabasepermissions[t_dbtype_index] & REVDB_PERMISSION_FILE) && !SecurityCanAccessFileUTF8(t_place))
 			{
 				*error = True;
 				result = istrdup(errors[REVDBERR_NOFILEPERMS]);
 			}
-			else if ((REVDBdatabasepermissions[t_dbtype_index] & REVDB_PERMISSION_NETWORK) && !SecurityCanAccessHost(t_place))
+			else if ((REVDBdatabasepermissions[t_dbtype_index] & REVDB_PERMISSION_NETWORK) && !SecurityCanAccessHostUTF8(t_place))
 			{
 				*error = True;
 				result = istrdup(errors[REVDBERR_NONETPERMS]);
@@ -846,7 +900,13 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 
 			if (newconnection != NULL)
 			{
-				if (newconnection->connect(&args[1],nargs-1))
+				// (A driver of an older version has no number for its version, as isLegacy knows)
+				bool t_is_file = nargs >= 2 &&
+					!static_cast<CDBConnection *>(newconnection)->isLegacy() &&
+					static_cast<DBConnection2 *>(newconnection)->getVersion() >= 3;
+				if (t_is_file ?
+					static_cast<DBConnection3 *>(newconnection)->connectToFile(utf8_args[1], &args[1], nargs - 1) :
+					newconnection->connect(&args[1],nargs-1))
 				{
 					connectionlist.add(newconnection);
 					unsigned int connid = newconnection->GetID();
@@ -854,7 +914,8 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 				}
 				else 
 				{
-					result = CopyErrorOf(newconnection);
+					ExternalOwned<char> t_error(CopyErrorOf(newconnection));
+					result = t_error ? CopyAsUTF8(t_error.get()) : NULL;
 					if (databaserec && databaserec ->releaseconnectionptr)
 					   (*databaserec->releaseconnectionptr)(newconnection);
 				}
@@ -1862,7 +1923,7 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 
 		if (t_cursor == NULL)
 		{
-			if (strcmp(t_connection -> getErrorMessage(), DBNoMemory) == 0)
+			if (strcmp(t_connection -> getErrorMessage(kDBErrorStaysUnread), DBNoMemory) == 0)
 			{
 				GiveResult(NULL, p_return_string, p_error);
 				return;
@@ -2253,7 +2314,7 @@ void shutdownXtable(void)
 
 EXTERNAL_BEGIN_DECLARATIONS("revDB")
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_init", REVDB_Init)
-	EXTERNAL_DECLARE_FUNCTION("oxtdb_connect", REVDB_Connect)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtdb_connect", REVDB_Connect)
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_disconnect", REVDB_Disconnect)
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_connectionerr", REVDB_ConnectionErr)
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_commit", REVDB_Commit)
@@ -2288,11 +2349,11 @@ EXTERNAL_BEGIN_DECLARATIONS("revDB")
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinadbreftoconnection", REVDB_ValentinaDBRefToConnection)
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_getvalentinadbref", REVDB_GetValentinaDBRef)
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentina", REVDB_Valentina)
-	EXTERNAL_DECLARE_COMMAND("oxtdb_setdriverpath", REVDB_SetDriverPath)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtdb_setdriverpath", REVDB_SetDriverPath)
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_tablenames", REVDB_TableNames)
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_version", REVDB_Version)
 
-	EXTERNAL_DECLARE_FUNCTION("oxtOpenDatabase", REVDB_Connect)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtOpenDatabase", REVDB_Connect)
 	EXTERNAL_DECLARE_COMMAND("oxtCloseDatabase", REVDB_Disconnect)
 	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseConnectResult", REVDB_ConnectionErr)
 	EXTERNAL_DECLARE_COMMAND("oxtCommitDatabase", REVDB_Commit)
@@ -2325,8 +2386,8 @@ EXTERNAL_BEGIN_DECLARATIONS("revDB")
 	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseType", REVDB_DBType)
 	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnTypes", REVDB_ColumnTypes)
 	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnIsNull", REVDB_ColumnIsNull)
-	EXTERNAL_DECLARE_COMMAND("oxtSetDatabaseDriverPath", REVDB_SetDriverPath)
-	EXTERNAL_DECLARE_FUNCTION("oxtGetDatabaseDriverPath", REVDB_GetDriverPath)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtSetDatabaseDriverPath", REVDB_SetDriverPath)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtGetDatabaseDriverPath", REVDB_GetDriverPath)
 
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinadbref", REVDB_ValentinaConnectionRef)
 	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinacursorref", REVDB_ValentinaCursorRef)
@@ -2337,7 +2398,7 @@ EXTERNAL_BEGIN_DECLARATIONS("revDB")
 
 	// OXT-Beyond: the same by the names they had before, which go on working
 	EXTERNAL_DECLARE_FUNCTION("revdb_init", REVDB_Init)
-	EXTERNAL_DECLARE_FUNCTION("revdb_connect", REVDB_Connect)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("revdb_connect", REVDB_Connect)
 	EXTERNAL_DECLARE_FUNCTION("revdb_disconnect", REVDB_Disconnect)
 	EXTERNAL_DECLARE_FUNCTION("revdb_connectionerr", REVDB_ConnectionErr)
 	EXTERNAL_DECLARE_FUNCTION("revdb_commit", REVDB_Commit)
@@ -2372,11 +2433,11 @@ EXTERNAL_BEGIN_DECLARATIONS("revDB")
 	EXTERNAL_DECLARE_FUNCTION("revdb_valentinadbreftoconnection", REVDB_ValentinaDBRefToConnection)
 	EXTERNAL_DECLARE_FUNCTION("revdb_getvalentinadbref", REVDB_GetValentinaDBRef)
 	EXTERNAL_DECLARE_FUNCTION("revdb_valentina", REVDB_Valentina)
-	EXTERNAL_DECLARE_COMMAND("revdb_setdriverpath", REVDB_SetDriverPath)
+	EXTERNAL_DECLARE_COMMAND_UTF8("revdb_setdriverpath", REVDB_SetDriverPath)
 	EXTERNAL_DECLARE_FUNCTION("revdb_tablenames", REVDB_TableNames)
 	EXTERNAL_DECLARE_FUNCTION("revdb_version", REVDB_Version)
 
-	EXTERNAL_DECLARE_FUNCTION("revOpenDatabase", REVDB_Connect)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("revOpenDatabase", REVDB_Connect)
 	EXTERNAL_DECLARE_COMMAND("revCloseDatabase", REVDB_Disconnect)
 	EXTERNAL_DECLARE_FUNCTION("revDatabaseConnectResult", REVDB_ConnectionErr)
 	EXTERNAL_DECLARE_COMMAND("revCommitDatabase", REVDB_Commit)
@@ -2409,8 +2470,8 @@ EXTERNAL_BEGIN_DECLARATIONS("revDB")
 	EXTERNAL_DECLARE_FUNCTION("revDatabaseType", REVDB_DBType)
 	EXTERNAL_DECLARE_FUNCTION("revDatabaseColumnTypes", REVDB_ColumnTypes)
 	EXTERNAL_DECLARE_FUNCTION("revDatabaseColumnIsNull", REVDB_ColumnIsNull)
-	EXTERNAL_DECLARE_COMMAND("revSetDatabaseDriverPath", REVDB_SetDriverPath)
-	EXTERNAL_DECLARE_FUNCTION("revGetDatabaseDriverPath", REVDB_GetDriverPath)
+	EXTERNAL_DECLARE_COMMAND_UTF8("revSetDatabaseDriverPath", REVDB_SetDriverPath)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("revGetDatabaseDriverPath", REVDB_GetDriverPath)
 
 	EXTERNAL_DECLARE_FUNCTION("revdb_valentinadbref", REVDB_ValentinaConnectionRef)
 	EXTERNAL_DECLARE_FUNCTION("revdb_valentinacursorref", REVDB_ValentinaCursorRef)

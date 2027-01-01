@@ -153,7 +153,17 @@ jobs:
           xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target check \
             -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS > "$RUNNER_TEMP/xcodebuild-check.log" 2>&1 || status=$?
           grep -E '(error|\*\* BUILD|Undefined symbols|^ld: |^\[==========\]|^\[  (PASSED|FAILED)  \]|Failure$|^printed otherwise: )' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 || true
-          [ "$status" = 0 ] || { grep -A 8 ': Failure$' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 | head -n 200 || true; exit 1; }
+          [ "$status" = 0 ] && exit 0
+          grep -A 8 ': Failure$' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 | head -n 200 || true
+          # (Three look for a library by the name of its framework, in a folder that dlopen does not know when it is called by
+          # the sanitizer's library. Xcode takes the folder out of what its programs get, so they run here again)
+          status=0; cd _build/mac/Release
+          for p in test-kernel-standalone test-kernel-development test-kernel-installer test-kernel-server test-libFoundation; do
+            [ -x ./$p ] || continue
+            DYLD_FALLBACK_FRAMEWORK_PATH=/System/Library/Frameworks ./$p > "$RUNNER_TEMP/$p.txt" 2>&1 || { status=1; echo "== $p ended with $?"; }
+            grep -E '^\[  (PASSED|FAILED)  \]' "$RUNNER_TEMP/$p.txt" | sed "s/^/$p: /"
+          done
+          exit $status
       - name: Engine tests
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
         timeout-minutes: 180

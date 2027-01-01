@@ -156,18 +156,24 @@ char *os_path_to_native_utf8(const char *p_path)
 	return os_path_to_native(p_path);
 }
 
+char *os_path_utf8_to_native_utf8(const char *p_path)
+{
+	return strdup(p_path);
+}
+
 char *os_path_from_native(const char *p_native_path)
 {
 	return string_from_utf8(p_native_path);
 }
 
 
-static char *get_current_directory(void)
+// (Its name is in UTF-8, as all names of files are here)
+static char *get_current_directory(bool p_utf8)
 {
 	char namebuf[PATH_MAX + 2];
 	namebuf[0] = '\0';
 	getcwd(namebuf, PATH_MAX);
-	ExternalOwned<char> t_name(string_from_utf8(namebuf));
+	ExternalOwned<char> t_name(p_utf8 ? strdup(namebuf) : string_from_utf8(namebuf));
 	// (os_path_resolve adds to it)
 	char *dptr = (char *)malloc(PATH_MAX + 2);
 	if (!t_name || dptr == NULL)
@@ -183,10 +189,10 @@ static char *get_current_directory(void)
 //   system does. Links that lead back to themselves have no end.
 enum { kMaxLinks = 40 };
 
-static char *resolve_path(const char *p_native_path, int p_links)
+static char *resolve_path(const char *p_native_path, bool p_utf8, int p_links)
 {
 	if (p_native_path == NULL)
-		return get_current_directory();
+		return get_current_directory(p_utf8);
 
 	ExternalOwned<char> t_path;
 	if (p_native_path[0] == '~')
@@ -227,7 +233,7 @@ static char *resolve_path(const char *p_native_path, int p_links)
 		
 	if (t_path.get()[0] != '/')
 	{
-		ExternalOwned<char> t_folder(get_current_directory());
+		ExternalOwned<char> t_folder(get_current_directory(p_utf8));
 		if (!t_folder)
 			return NULL;
 		if (strlen(t_folder.get()) + strlen(t_path.get()) + 2 < PATH_MAX)
@@ -258,10 +264,30 @@ static char *resolve_path(const char *p_native_path, int p_links)
 	else
 		sptr++;
 	strcpy(sptr, t_target.get());
-	return resolve_path(t_full_path.get(), p_links + 1);
+	return resolve_path(t_full_path.get(), p_utf8, p_links + 1);
 }
 
 char *os_path_resolve(const char *p_native_path)
 {
-	return resolve_path(p_native_path, 0);
+	return resolve_path(p_native_path, false, 0);
+}
+
+char *os_path_resolve_utf8(const char *p_path)
+{
+	return resolve_path(p_path, true, 0);
+}
+
+FILE *os_file_open_utf8(const char *p_path, const char *p_mode)
+{
+	return fopen(p_path, p_mode);
+}
+
+int os_file_delete_utf8(const char *p_path)
+{
+	return unlink(p_path);
+}
+
+bool os_file_exists_utf8(const char *p_path)
+{
+	return access(p_path, F_OK) == 0;
 }

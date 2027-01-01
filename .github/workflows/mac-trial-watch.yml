@@ -1,0 +1,212 @@
+# The engine with the changes, asked the same as elsewhere while the system watches: messages to objects that are gone, objects
+# with no pool, the system's windows from another thread, and two threads at the same memory
+name: Mac trial, watched
+on:
+  push:
+    branches: [ claude/project-thread-wa3ylu ]
+    paths: [ "probe/watch.txt" ]
+permissions:
+  contents: read
+concurrency:
+  group: mac-trial-watch-${{ github.sha }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  engine:
+    name: engine ${{ matrix.arch }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15, part: objects, flags: '' }
+          - { arch: arm64, runner: macos-15, part: threads, flags: 'ENABLE_THREAD_SANITIZER=YES' }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      XCODE_TARGET_SDK: macosx
+      XCODE_HOST_SDK: macosx
+      PREBUILT_MAC_ARCHS: ${{ matrix.arch }}
+      MODE: release
+      BUILDTYPE: Release
+      XCODE_VERSION: '16.4'
+      OXT_BUILD_NUMBER: '202701010800'
+      XCODEBUILD_FLAGS: -IDEBuildingContinueBuildingAfterErrors=YES ${{ matrix.flags }}
+      E: _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Xcode and the JDK
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          for v in JAVA_HOME_17_arm64 JAVA_HOME_17_X64 JAVA_HOME_11_arm64 JAVA_HOME_11_X64 JAVA_HOME_21_arm64 JAVA_HOME_21_X64; do
+            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"; exit 0; fi
+          done
+          exit 1
+      - name: Key of the libraries
+        id: prebuilt-key
+        run: |
+          # (The libraries of 7522e3bae: since then only config/cpptest.gypi has changed, which the test programs use)
+          scripts=7c3b2b9423717f72
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+          echo "start=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-" >> "$GITHUB_OUTPUT"
+      - name: Restore the libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          # (Those of an older thirdparty/ have the same OpenSSL and ICU)
+          restore-keys: ${{ steps.prebuilt-key.outputs.start }}
+      - name: Build OpenSSL and ICU from source
+        if: steps.prebuilt-cache.outputs.cache-matched-key == ''
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
+          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal > "$RUNNER_TEMP/libraries.log" 2>&1 || { tail -n 200 "$RUNNER_TEMP/libraries.log"; exit 1; }
+          ./package-libs.sh mac universal
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        env:
+          PREBUILT_MAC_LIBS: OpenSSL ICU
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          # (the databases' clients need OpenSSL's headers, which are packed too)
+          [ -d include/openssl ] || ./fetch-libraries.sh mac
+          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal > "$RUNNER_TEMP/thirdparty.log" 2>&1 || { grep -E " error: |error:" "$RUNNER_TEMP/thirdparty.log" | sort -u | head -n 40; tail -n 30 "$RUNNER_TEMP/thirdparty.log"; exit 1; }
+          ./package-libs.sh mac universal
+          ls -la packaged
+      - name: Save the libraries
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Configure
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          (cd prebuilt && PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac)
+          ./config.sh --platform mac
+      - name: Build
+        id: build
+        env:
+          TSAN_OPTIONS: halt_on_error=0:exitcode=0:log_path=/tmp/tsan-of-the-build
+        run: |
+          set -o pipefail
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target default -showBuildSettings $XCODEBUILD_FLAGS 2>/dev/null | grep -i sanitizer | sort -u | head -20 || true
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target default \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E '(error|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |AddressSanitizer|runtime error|^ +[^ ].* in .*\.o$)' | cut -c 1-400 || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
+      - name: C++ unit tests
+        if: ${{ !cancelled() && matrix.part == 'threads' && steps.build.outcome == 'success' }}
+        timeout-minutes: 60
+        env:
+          TSAN_OPTIONS: halt_on_error=0:exitcode=0:log_path=/tmp/tsan-of-the-tests
+        run: |
+          git submodule update --init libcpptest/googletest
+          status=0
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target check \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS > "$RUNNER_TEMP/xcodebuild-check.log" 2>&1 || status=$?
+          grep -E '(error|\*\* BUILD|Undefined symbols|^ld: |^\[==========\]|^\[  (PASSED|FAILED)  \]|Failure$|^printed otherwise: )' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 || true
+          mkdir -p "$RUNNER_TEMP/watched"; cp /tmp/tsan-of-the-tests* "$RUNNER_TEMP/watched/" 2>/dev/null || true
+          cp "$RUNNER_TEMP/xcodebuild-check.log" "$RUNNER_TEMP/watched/tsan-of-the-check.txt"
+          exit $status
+      - name: What was built, and who watches
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          W="$RUNNER_TEMP/watched"; mkdir -p "$W"
+          M="$(xcode-select -p)/usr/lib/libMainThreadChecker.dylib"; ls -la "$M"
+          [ '${{ matrix.part }}' = objects ] || nm "$E" | grep -c __tsan_
+          # (The engine is another file's name now, and what has its name starts it. So each program that starts the engine gets
+          # the one that is watched, and what the watchers say is in a file)
+          for app in _build/mac/Release/*.app; do
+            n="$(basename "$app" .app)"; d="$PWD/$app/Contents/MacOS"
+            case "$n" in Standalone-Community|LiveCode-Community) ;; *) continue;; esac
+            mv "$d/$n" "$d/$n-watched"
+            { echo '#!/bin/bash'
+              echo "W='$W'; n='$n'; d='$d'"
+              if [ '${{ matrix.part }}' = objects ]; then
+                echo "export NSZombieEnabled=YES MallocScribble=1 MallocPreScribble=1 OBJC_DEBUG_MISSING_POOLS=YES DYLD_INSERT_LIBRARIES='$M'"
+                echo 'exec -a "$0" "$d/$n-watched" "$@" 2>> "$W/$n.$$.txt"'
+              else
+                echo 'export DYLD_FALLBACK_FRAMEWORK_PATH=/System/Library/Frameworks'
+                echo 'export TSAN_OPTIONS="halt_on_error=0:exitcode=0:second_deadlock_stack=1:history_size=4:log_path=$W/tsan"'
+                echo 'exec -a "$0" "$d/$n-watched" "$@"'
+              fi
+            } > "$d/$n"
+            chmod +x "$d/$n"; cat "$d/$n"
+          done
+          "$E" -ui probe/hello.livecodescript | head -5; ls "$W"; cat "$W"/* | head -40
+      - name: Open and save panels
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 25
+        run: python3 tools/ci/mac_panels_check.py --engine "$E"
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/mac_exchange_check.py --engine "$E"
+      - name: Print and print dialogs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/mac_print_check.py --engine "$E"
+      - name: A desktop that stays as it is
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall Dock WindowManager || true
+          sleep 5
+      - name: Keys and mouse check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 20
+        run: python3 tools/ci/input_check.py --engine "$E"
+      - name: Windows of stacks check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 20
+        run: python3 tools/ci/window_check.py --engine "$E"
+      - name: Snapshot check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/snapshot_check.py --engine "$E"
+      - name: Engine tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        timeout-minutes: 180
+        run: |
+          # (dlopen goes through the sanitizer's library, for which the system's folder of frameworks is none to look in)
+          export DYLD_FALLBACK_FRAMEWORK_PATH=/System/Library/Frameworks
+          python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 3 --log engine-tests.log --timeout 300
+      - name: What the watchers said
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          cd "$RUNNER_TEMP/watched"; ls | wc -l
+          if [ '${{ matrix.part }}' = objects ]; then
+            echo "=== messages to objects that are gone"; cat ./*.txt | grep -a "deallocated instance" | sed -E 's/0x[0-9a-f]+/0x/g; s/^.*\*\*\*/***/' | sort | uniq -c | sort -rn | head -60 || true
+            echo "=== objects with no pool"; cat ./*.txt | grep -a "MISSING POOLS" | sed -E 's/0x[0-9a-f]+/0x/g; s/^objc\[[0-9]+\]/objc/' | sort | uniq -c | sort -rn | head -60 || true
+            echo "=== the system's windows from another thread"; cat ./*.txt | grep -a "Main Thread Checker" | sort | uniq -c | sort -rn | head -60 || true
+            f=$(grep -la "Main Thread Checker" ./*.txt | head -6) || true; for x in $f; do echo "--- $x"; grep -a -A 24 "Main Thread Checker" "$x" | head -80 | cut -c 1-240; done
+            echo "=== anything else"; cat ./*.txt | grep -av "MISSING POOLS\|deallocated instance\|Main Thread Checker" | sed -E 's/0x[0-9a-f]+/0x/g; s/^[0-9-]+ [0-9:.]+ //; s/\[[0-9]+:[0-9]+\]//' | sort | uniq -c | sort -rn | head -60 | cut -c 1-240 || true
+            ! cat ./*.txt | grep -aq "deallocated instance\|Main Thread Checker"
+          else
+            echo "=== two threads at the same memory"; cat ./tsan* 2>/dev/null | grep -a "^SUMMARY" | sed -E 's/0x[0-9a-f]+/0x/g' | sort | uniq -c | sort -rn | head -80 || true
+            python3 - <<'PY'
+          import glob, re
+          seen = {}
+          for name in sorted(glob.glob('tsan*')):
+              for report in open(name, errors='replace').read().split('==================\n'):
+                  m = re.search(r'^SUMMARY: (.*)$', report, re.M)
+                  if m:
+                      seen.setdefault(re.sub(r'0x[0-9a-f]+', '0x', m.group(1)), report)
+          for what, report in list(seen.items())[:40]:
+              print('---', what); print('\n'.join(line[:230] for line in report.splitlines() if line.strip())[:6000])
+          print(len(seen), 'different ones')
+          raise SystemExit(1 if seen else 0)
+          PY
+          fi

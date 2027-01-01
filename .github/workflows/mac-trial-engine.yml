@@ -166,6 +166,10 @@ jobs:
         if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
         timeout-minutes: 15
         run: python3 tools/ci/window_check.py --engine "$E"
+      - name: Windows left behind check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 4 --engine "$E"
       - name: Screens check
         if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
         timeout-minutes: 10
@@ -174,6 +178,14 @@ jobs:
         if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
         timeout-minutes: 10
         run: python3 tools/ci/snapshot_check.py --engine "$E"
+      - name: How deep handlers go that call themselves, and what is in itself
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 40
+        run: |
+          sysctl kern.stack_size kern.maxssiz 2>/dev/null || true; ulimit -s
+          python3 tools/ci/hidden-desktop/recursion_table.py new="$PWD/$E"
+          PARTS=3 python3 tools/ci/hidden-desktop/depth_all.py new="$PWD/$E" | tee "$RUNNER_TEMP/depth.txt"
+          ! grep "ended early" "$RUNNER_TEMP/depth.txt"
       - name: C++ unit tests
         if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
         timeout-minutes: 45

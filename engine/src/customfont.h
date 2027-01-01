@@ -37,6 +37,10 @@ struct OXTCustomFont {
 	OXTStringRef name;
 	OXTStringRef family;
 	OXTCustomFontStyle style;
+	/* OXT-Beyond: how far its looks are from those of plain text, for a family
+	 * with more than one font that is neither bold nor italic (a light and a
+	 * black one, for example) */
+	uint32_t distance_from_plain;
 
 	OXTCustomFont *next;
 };
