@@ -1862,7 +1862,8 @@ template <> inline int64_t OXTExecCutOffReal<int64_t>(double p_number)
 }
 
 // The number of a text, which it keeps, and whether it had it already. (One that was read with the
-// convertOctals is kept here as well, as it always was: ConvertToReal does not)
+// convertOctals is kept here as well, as it always was: ConvertToReal does not. But "010" is another
+// number without them, and every other handler got the 8 of this one)
 static bool OXTExecFetchNumberOfText(OXTExecContext& ctxt, OXTStringRef p_text, double& r_number, bool& r_was_known)
 {
     r_was_known = OXTStringGetNumericValue(p_text, r_number);
@@ -1872,7 +1873,8 @@ static bool OXTExecFetchNumberOfText(OXTExecContext& ctxt, OXTStringRef p_text, 
     if (!ctxt . ConvertToReal((OXTValueRef)p_text, r_number))
         return false;
     
-    if (ctxt . GetConvertOctals())
+    double t_decimal;
+    if (ctxt . GetConvertOctals() && OXTTypeConvertStringToReal(p_text, t_decimal) && t_decimal == r_number)
         (void)OXTStringSetNumericValue(p_text, r_number);
     return true;
 }

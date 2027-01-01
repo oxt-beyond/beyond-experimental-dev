@@ -159,3 +159,37 @@ on TestATextThatIsChanged
    delete the last char of tNumber
    TestAssertIs "and one that was not", char tNumber of tText, "m"
 end TestATextThatIsChanged
+
+private function _WithOctals pNumber, pUse
+   local tNumber, tText, tResult
+   set the convertOctals to true
+   put pNumber into tNumber
+   put "abcdefghijklmnop" into tText
+   do "put" && pUse && "into tResult"
+   return tResult
+end _WithOctals
+
+-- "010" is 8 in a handler that sets the convertOctals, and stays 10 in all others
+on TestTheNumberOfOctals
+   local tUse, tNumber, tText, tWrong
+   TestAssertIs "a place", _WithOctals(_New("010"), "char tNumber of tText"), "h"
+   TestAssertIs "bits", _WithOctals(_New("0755"), "tNumber bitAnd 65535"), 493
+   TestAssertIs "a sum", _WithOctals(_New("010"), "tNumber + 1"), 9
+   TestAssertIs "one that is the same", _WithOctals(_New("12"), "char tNumber of tText"), "l"
+
+   repeat for each line tUse in _Uses()
+      if tUse begins with "param" then next repeat
+      put _New("012") into tNumber
+      get _WithOctals(tNumber, tUse)
+      if tNumber + 1 is not 13 then put tUse & ":" && tNumber + 1 & return after tWrong
+   end repeat
+   TestAssertIs "what 012 + 1 is elsewhere after it was used there", tWrong, empty
+
+   put "abcdefghijklmnop" into tText
+   put _New("010") into tNumber
+   get _WithOctals(tNumber, "char tNumber of tText")
+   TestAssertIs "a place elsewhere", char tNumber of tText, "j"
+   put _New("012") into tNumber
+   get _WithOctals(tNumber, "char tNumber of tText")
+   TestAssertIs "and there again", _WithOctals(tNumber, "char tNumber of tText"), "j"
+end TestTheNumberOfOctals
