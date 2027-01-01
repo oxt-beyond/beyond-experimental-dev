@@ -1,0 +1,69 @@
+# For this branch only, not for main: how long the things take that an app with
+# windows does all the time, with the newest engines, with Experimental 4 and
+# with 0.2.10 (1).
+name: Speed of windows, early
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/windows-mac-speed.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  # The joint pull request's build for the Mac, and the second joint state for Windows
+  MAC_RUN: '53121945153'
+  WINDOWS_RUN: '53120167102'
+
+jobs:
+  mac:
+    name: Mac
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: The engines
+        run: |
+          mkdir new four ten
+          gh run download "$MAC_RUN" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-mac-arm64-bin --dir dl-new
+          tar -C new -xJf dl-new/*.tar.xz
+          gh release download v0.2.10-experimental.4 --repo "$GITHUB_REPOSITORY" --pattern '*-mac-universal-binaries.tar.xz' --dir dl-four
+          tar -C four -xJf dl-four/*.tar.xz
+          gh release download v0.2.10 --repo SethMorrowSoftware/OpenXTalk-Beyond --pattern '*-mac-universal-binaries.tar.xz' --dir dl-ten
+          tar -C ten -xJf dl-ten/*.tar.xz
+          for n in new four ten; do
+            e=$(find "$PWD/$n" -name Standalone-Community -type f | head -1)
+            [ -n "$e" ] || { echo "no engine in $n"; find "$n" | head -50; exit 1; }
+            echo "$n=$e" >> "$GITHUB_ENV"
+          done
+      - name: How long it takes
+        run: python3 tools/ci/hidden-desktop/speed.py --rounds 3 "0.2.10=$ten" "four=$four" "new=$new"
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: The engines
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          gh run download $env:WINDOWS_RUN --repo $env:GITHUB_REPOSITORY --name second-win-x86_64-bin --dir dl-new
+          & $seven x -y -onew dl-new\win-x86_64-bin.zip | Select-Object -Last 3
+          gh release download v0.2.10-experimental.4 --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-binaries.zip' --dir dl-four
+          & $seven x -y -ofour (Get-ChildItem dl-four\*.zip).FullName | Select-Object -Last 3
+          gh release download v0.2.10 --repo SethMorrowSoftware/OpenXTalk-Beyond --pattern '*-win-x86_64-binaries.zip' --dir dl-ten
+          & $seven x -y -often (Get-ChildItem dl-ten\*.zip).FullName | Select-Object -Last 3
+          foreach ($n in 'new', 'four', 'ten') {
+            $e = (Get-ChildItem $n -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
+            if (-not $e) { throw "no engine in $n" }
+            "$n=$e" >> $env:GITHUB_ENV
+          }
+      - name: How long it takes
+        run: python tools/ci/hidden-desktop/speed.py --rounds 3 "0.2.10=$env:ten" "four=$env:four" "new=$env:new"
