@@ -44,7 +44,7 @@ typedef BOOL (WINAPI *MiniDumpWriteDumpPtr)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE
 
 LONG WINAPI unhandled_exception_filter(struct _EXCEPTION_POINTERS *p_exception_info)
 {
-	if (OXTcrashreportfilename == NULL)
+	if (OXTStringIsEmpty(OXTcrashreportfilename))
 		return EXCEPTION_EXECUTE_HANDLER;
 
 	HMODULE t_dbg_help_module = NULL;

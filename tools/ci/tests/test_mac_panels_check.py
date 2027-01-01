@@ -37,11 +37,11 @@ from clipboard_exchange import Wrong  # noqa: E402
 
 class Screen:
     """A screen on which each script's panels open one after the other. Return and Escape
-    close one."""
-    pause, patience = 0, 0.2
+    close one, but for the first so many times that Return is pressed: then it is too early."""
+    pauses, to_open, to_close = (1, 2, 3), 0.2, 0.2
 
-    def __init__(self, panels=1, takes_keys=True):
-        self.panels, self.takes_keys = panels, takes_keys
+    def __init__(self, panels=1, takes_keys=True, too_early=0):
+        self.panels, self.takes_keys, self.too_early = panels, takes_keys, too_early
         self.pressed, self.kinds, self.closed = [], [], queue.Queue()
 
     def opened(self, process, kind):
@@ -50,7 +50,9 @@ class Screen:
 
     def press(self, action):
         self.pressed.append(action)
-        if action in (mpc.RETURN, mpc.ESCAPE):
+        if action == mpc.RETURN and self.too_early > 0:
+            self.too_early -= 1
+        elif action in (mpc.RETURN, mpc.ESCAPE):
             self.panels -= 1
             self.closed.put(action)
         return self.takes_keys
@@ -68,10 +70,12 @@ class StandIn(mpc.PanelTest):
 
     def say(self, script):
         self.scripts.append(script)
+        self.desk.panels = self.waits_for
         for _ in range(max(1, self.waits_for)):
-            if self.desk.closed.get(timeout=10) is None:
+            key = self.desk.closed.get(timeout=10)
+            if key is None:
                 raise Wrong('the engine ended with -9')
-        return self.says.replace('*', self.files).encode()
+        return b'|Cancel' if key == mpc.ESCAPE else self.says.replace('*', self.files).encode()
 
 
 class PanelsAreAnswered(unittest.TestCase):
@@ -101,6 +105,18 @@ class PanelsAreAnswered(unittest.TestCase):
         test = self.standing_in(desk)
         test.panel('ask file "Where?" as sheet', 'x', mpc.RETURN, mpc.NEXT, mpc.ESCAPE, kind='sheet')
         self.assertEqual((desk.pressed, len(test.titles)), (['x', mpc.RETURN, mpc.ESCAPE], 2))
+
+    def test_keys_before_the_files_are_there(self):
+        # then the panel stays open. It is closed, and opened once more with more time
+        for too_early, tries, got in ((1, 2, '*/a.txt|'), (2, 3, '*/a.txt|'), (9, 3, '|Cancel')):
+            desk = Screen(too_early=too_early)
+            test = self.standing_in(desk)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(test.panel('answer file "Which?"', 'a', mpc.RETURN), got)
+            tried = ['a', mpc.RETURN, mpc.ESCAPE] * tries
+            self.assertEqual(desk.pressed, tried if got == '|Cancel' else tried[:-1])
+            self.assertEqual((len(test.scripts), len(test.titles)), (tries, 1))
+            self.assertEqual(out.getvalue().count('NOTE a panel stayed open'), tries - (got != '|Cancel'))
 
     def test_no_panel_opens(self):
         test = self.standing_in(Screen(panels=0))

@@ -252,8 +252,11 @@ bool OXTBrowserBase::BrowserListIterate(OXTBrowserIterateCallback p_callback, vo
 // Browser navigation request base
 
 OXTBrowserNavigationRequestBase::OXTBrowserNavigationRequestBase(const char *p_url, bool p_frame, OXTBrowserNavigationType p_type)
+	: m_url(nil)
 {
-	/* UNCHECKED */ OXTCStringClone(p_url, m_url);
+	// (Who asks for it is told that there is none)
+	if (!OXTCStringClone(p_url, m_url))
+		OXTBrowserTellNoMemory();
 	m_frame = p_frame;
 	m_navigation_type = p_type;
 }
@@ -410,7 +413,7 @@ void OXTBrowserNavigationRequestRelease(OXTBrowserNavigationRequestRef p_request
 OXT_BROWSER_DLLEXPORT_DEF
 bool OXTBrowserNavigationRequestGetURL(OXTBrowserNavigationRequestRef p_request, char *&r_url)
 {
-	if (p_request == nil)
+	if (p_request == nil || p_request->GetURL() == nil)
 		return false;
 	
 	return OXTCStringClone(p_request->GetURL(), r_url);
@@ -1013,6 +1016,16 @@ void OXTBrowserRunloopBreakWait()
 {
 	if (s_browser_breakwait_func)
 		s_browser_breakwait_func();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+// The engine's (engine/src/nomemory.cpp)
+extern void OXTNoMemoryTellScriptFromThread(void);
+
+void OXTBrowserTellNoMemory(void)
+{
+	OXTNoMemoryTellScriptFromThread();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

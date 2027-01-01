@@ -22,7 +22,7 @@ with its box (micmac, openxtalk.org p=27436).
       [--report-only] [--timeout SECONDS]
 
 AppKit draws the box in the middle of the button (mac-theme-draw.mm); the engine
-draws the label (OXTButton::draw, buttondraw.cpp). Mac labels are drawn 2
+draws the label (OXTButton::placename, buttondraw.cpp). Mac labels are drawn 2
 pixels above their centre, which suits a push button's bezel, and until
 0.2.8-experimental.6 that took a check box's or radio button's label 2 to 3 pixels above
 its box, at every text size (0.2.7 and 0.2.8 drew them the same, pixel for

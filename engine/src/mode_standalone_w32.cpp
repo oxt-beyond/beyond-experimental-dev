@@ -47,21 +47,9 @@ bool OXTModeCanEnablePixelScaling()
 // if dpiAwareness has been configured in the application manifest.
 bool OXTModeGetPixelScalingEnabled()
 {
-	bool t_success;
-	t_success = true;
-
-	unichar_t *t_value;
-	t_value = nil;
-
-	t_success = OXTWin32QueryActCtxSettings(L"dpiAware", t_value);
-
-	if (t_success)
-		t_success = 0 == wcscmp(t_value, L"true");
-
-	if (t_value != nil)
-		OXTMemoryDeallocate(t_value);
-
-	return t_success;
+	OXTAutoMallocPointer<unichar_t> t_value;
+	return OXTWin32QueryActCtxSettings(L"dpiAware", &t_value) &&
+		0 == wcscmp(*t_value, L"true");
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -69,6 +57,6 @@ bool OXTModeGetPixelScalingEnabled()
 // The stack that starts causes a relaunch message, if it has a handler for it.
 bool OXTModeHandleRelaunch(OXTStringRef &r_id)
 {
-	/* UNCHECKED */ OXTStringCopy(OXTNameGetString(OXTDefaultStackGet() -> getname()), r_id);
+	r_id = OXTValueRetain(OXTNameGetString(OXTDefaultStackGet() -> getname()));
 	return OXTDefaultStackGet() -> handlesmessage(OXTM_relaunch);
 }

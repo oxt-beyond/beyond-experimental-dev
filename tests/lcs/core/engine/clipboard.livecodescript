@@ -394,7 +394,7 @@ on TestClipboardTextOfAPageAndOfRTF
       TestAssertIs tForm & ": the text", the clipboardData["text"], "some bold words" & return & "caf" & numToCodepoint(233)
       TestAssertIs tForm & ": as UTF-16", textDecode(the clipboardData["unicode"], "UTF-16"), "some bold words" & return & "caf" & numToCodepoint(233)
       TestAssertIs tForm & ": the full text", the fullClipboardData["text"], "some bold words" & return & "caf" & numToCodepoint(233)
-      TestAssert tForm & ": the styles are still there", the clipboardData["html"] contains "some <b>bold</b> words"
+      TestAssertIs tForm & ": the styles are still there", line 1 of the clipboardData["html"], "<p>some <b>bold</b> words</p>"
 
       set the fullDragData to empty
       set the fullDragData[tForm] to tData
@@ -408,6 +408,84 @@ on TestClipboardTextOfAPageAndOfRTF
    set the fullClipboardData to empty
    unlock the clipboard
 end TestClipboardTextOfAPageAndOfRTF
+
+-- Each part of a text that is copied keeps its font, size and style. (All of it got
+-- those of its last part when the template field had a font or size of its own, and on
+-- a Mac also when no field had one.)
+on TestClipboardStylesOfSeveralParts
+   local tStyles, tFonts, tHtml, tOf
+   put "<p>zero <b>one</b> <i>two</i> <u>three</u> four</p>" into tStyles
+   put "<p><font face='Courier New'>one</font> <font face='Arial' size='33'>two</font> <font size='7'>three</font></p>" into tFonts
+   replace "'" with quote in tFonts
+
+   create invisible stack "TestClipboardStyles"
+   set the defaultStack to "TestClipboardStyles"
+   create field "from"
+   create field "to"
+   repeat for each item tOf in "nothing,font,size,style"
+      reset the templateField
+      switch tOf
+         case "font"
+            set the textFont of the templateField to "Courier New"
+            break
+         case "size"
+            set the textSize of the templateField to 33
+            break
+         case "style"
+            set the textStyle of the templateField to "bold"
+      end switch
+      repeat for each line tHtml in tStyles & return & tFonts
+         set the clipboardData["html"] to tHtml
+         TestAssertIs "html, and the template field has" && tOf, the clipboardData["html"], tHtml
+         set the text of field "to" to empty
+         select after field "to"
+         paste
+         TestAssertIs "pasted, and the template field has" && tOf, the htmlText of field "to", tHtml
+
+         set the dragData["html"] to tHtml
+         TestAssertIs "dragged, and the template field has" && tOf, the dragData["html"], tHtml
+         set the dragData to empty
+      end repeat
+
+      -- (what another program has copied)
+      set the fullClipboardData to empty
+      set the fullClipboardData["rtf"] to "{\rtf1\ansi zero {\b one} {\i two} {\ul three} four}"
+      TestAssertIs "RTF, and the template field has" && tOf, the clipboardData["html"], tStyles
+   end repeat
+   reset the templateField
+
+   -- (and what is copied from a field, whatever it looks like)
+   repeat for each item tOf in "nothing,textFont,textSize,textStyle,listBehavior,lockText"
+      switch tOf
+         case "textFont"
+            set the textFont of field "from" to "Courier New"
+            break
+         case "textSize"
+            set the textSize of field "from" to 33
+            break
+         case "textStyle"
+            set the textStyle of field "from" to "bold"
+            break
+         case "listBehavior"
+            set the lockText of field "from" to true
+            set the listBehavior of field "from" to true
+            break
+         case "lockText"
+            set the listBehavior of field "from" to false
+            set the opaque of field "from" to false
+      end switch
+      repeat for each line tHtml in tStyles & return & tFonts
+         set the htmlText of field "from" to tHtml
+         select the text of field "from"
+         copy
+         TestAssertIs "copied from a field that has" && tOf, the clipboardData["html"], tHtml
+         copy char 1 to -1 of field "from"
+         TestAssertIs "the whole field that has" && tOf, the clipboardData["html"], tHtml
+      end repeat
+   end repeat
+   set the clipboardData to empty
+   delete stack "TestClipboardStyles"
+end TestClipboardStylesOfSeveralParts
 
 -- What is copied replaces what was there, and is all that other programs get. (The
 -- text that this program had copied before was still there for them.)

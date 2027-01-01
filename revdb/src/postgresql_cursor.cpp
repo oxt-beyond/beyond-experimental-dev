@@ -186,18 +186,15 @@ Bool DBCursor_POSTGRESQL::prev()
 Output: False on error*/
 Bool DBCursor_POSTGRESQL::getFieldsInformation()
 {
-	fields = new (nothrow) DBField *[fieldCount];
+	if (!makeFields())
+		return False;
 	for (int i=0; i< fieldCount; i++) 
 	{
-		DBField *tfield = new (nothrow) DBField();
-		fields[i] = tfield;
+		DBField *tfield = fields[i];
 		char* tmpStr;
 		tmpStr = PQfname(POSTGRESQL_res, i);
 			//get field name..truncate if necessary
-			if (strlen(tmpStr) > F_NAMESIZE -6)
-				strncpy(tfield->fieldName, tmpStr, F_NAMESIZE-6);
-			else
-				strcpy(tfield->fieldName, tmpStr);
+			tfield->setName(tmpStr);
 			//get field number
 			tfield->fieldNum = i+1;
 			//get max length
@@ -351,18 +348,25 @@ Bool DBCursor_POSTGRESQL::getRowData()
 {
 	for (int i=0; i<fieldCount; i++)
 	{
+		fields[i] -> clearData();
 		fields[i] -> dataSize = PQgetlength(POSTGRESQL_res, recordNum, i); 
 		fields[i] -> isNull = PQgetisnull(POSTGRESQL_res, recordNum, i);
 
 		if (fields[i] -> isNull)
 			fields[i] -> dataSize = 0;
 		
-		fields[i] -> freeBuffer = False; 
 		if (fields[i] -> dataSize == 0)
 			continue;
 
 		if (fields[i] -> fieldType == FT_BLOB)
-			fields[i] -> data = (char *)PQunescapeBytea((unsigned char *)PQgetvalue(POSTGRESQL_res, recordNum, i), (size_t *)&fields[i] -> dataSize);
+		{
+			// (libpq is a part of this driver, so its memory can be freed as the driver's own is)
+			size_t t_size;
+			fields[i] -> data = (char *)PQunescapeBytea((unsigned char *)PQgetvalue(POSTGRESQL_res, recordNum, i), &t_size);
+			fields[i] -> dataSize = (long)t_size;
+			fields[i] -> freeBuffer = True;
+			fields[i] -> isMissing = fields[i] -> data == NULL;
+		}
 		else
 			fields[i] -> data = PQgetvalue(POSTGRESQL_res, recordNum, i);
 	}

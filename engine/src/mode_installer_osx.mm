@@ -71,7 +71,8 @@ bool OXTSystemCanDeleteKey(OXTStringRef p_key)
 bool OXTSystemCanDeleteFile(OXTStringRef p_file)
 {
 	OXTAutoStringRef t_resolved_file_str;
-	OXTS_resolvepath(p_file, &t_resolved_file_str);
+	if (!OXTS_resolvepath(p_file, &t_resolved_file_str))
+		return false;
     
     uindex_t t_last_slash;
     if (!OXTStringLastIndexOfChar(*t_resolved_file_str, '/',
@@ -86,7 +87,8 @@ bool OXTSystemCanDeleteFile(OXTStringRef p_file)
         return false;
     
     OXTAutoStringRefAsUTF8String t_folder_cstring;
-    /* UNCHECKED */ t_folder_cstring.Lock(*t_folder);
+    if (!t_folder_cstring.Lock(*t_folder))
+        return false;
     
 	struct stat t_stat;
 	if (stat(*t_folder_cstring, &t_stat) != 0)

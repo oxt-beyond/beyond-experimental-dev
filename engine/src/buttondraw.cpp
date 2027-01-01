@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "cdata.h"
 #include "image.h"
 #include "button.h"
+#include "nomemory.h"
 #include "field.h"
 #include "stacklst.h"
 #include "undolst.h"
@@ -101,21 +102,52 @@ static bool OXTButtonDisabledInkOnDarkTheme(OXTButton *p_button, OXTDC *p_dc, OX
 static bool OXTButtonMenuItemTextInkOnOwnColour(OXTButton *p_item, OXTDC *p_dc, OXTColor &r_ink);
 #endif
 
-// MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.
-#if defined(_MACOSX)
-// OXT-Beyond: how far a button's label is drawn above its centre on a Mac:
-// 2 pixels, or none for the label of a check box or radio button whose box
-// AppKit draws (OXTButton::draw)
-static coord_t OXTButtonMacLabelLift(bool p_beside_native_box)
-{
-	return p_beside_native_box ? 0 : 2;
-}
-#endif
-
-void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bool p_sprite)
+// What the parts of OXTButton::draw know of the button
+struct OXTButtonDrawing
 {
 	OXTRectangle dirty;
-	dirty = p_dirty;
+	// The button without its shadow and the label beside it, and the part of it where an option
+	// menu has its words
+	OXTRectangle shadowrect;
+	OXTRectangle content_rect;
+	// How far what is in it moves while it is pressed
+	uint2 loff;
+	int2 centerx;
+	int2 centery;
+	uint2 style;
+	// A check box or a radio button
+	Boolean indicator;
+	// A push button that looks as the system's do, and has no colour of its own
+	Boolean isstdbtn;
+	Boolean noback;
+	// An option menu as on an old Mac
+	Boolean macoption;
+	// What is filled with the hilite, or with white
+	Boolean white;
+	// The theme has drawn it, as a menu or an item of one
+	bool themed_menu;
+};
+
+// The lines of its label
+struct OXTButtonLines
+{
+	uindex_t count;
+	coord_t ascent;
+	coord_t descent;
+	coord_t height;
+	// Where the next one begins, and how wide the last one is
+	coord_t sx;
+	coord_t sy;
+	coord_t width;
+	// The height of all of them
+	coord_t theight;
+};
+
+// MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.
+void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bool p_sprite)
+{
+	OXTButtonDrawing d;
+	d.dirty = p_dirty;
 
 	if (!p_isolated)
 	{
@@ -133,735 +165,795 @@ void OXTButton::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, bo
 		{
 			if (!dc -> begin_with_effects(m_bitmap_effects, OXTU_reduce_rect(rect, -gettransient())))
 				return;
-			dirty = dc -> getclip();
+			d.dirty = dc -> getclip();
 		}
 	}
 
-	OXTRectangle shadowrect;
-	shadowrect = rect;
-	
-	OXTRectangle t_content_rect;
-	t_content_rect = rect;
-	
-	uint2 loff = 0;
+	d.shadowrect = rect;
+	d.content_rect = rect;
 	if (labelwidth != 0)
 	{
-		shadowrect.x += labelwidth;
-		shadowrect.width -= labelwidth;
+		d.shadowrect.x += labelwidth;
+		d.shadowrect.width -= labelwidth;
 	}
 	if (flags & F_SHADOW)
 	{
 		if ((signed char)shadowoffset < 0)
 		{
-			shadowrect.x -= shadowoffset;
-			shadowrect.y -= shadowoffset;
-			shadowrect.width += shadowoffset;
-			shadowrect.height += shadowoffset;
+			d.shadowrect.x -= shadowoffset;
+			d.shadowrect.y -= shadowoffset;
+			d.shadowrect.width += shadowoffset;
+			d.shadowrect.height += shadowoffset;
 		}
 		else
 		{
-			shadowrect.width -= shadowoffset;
-			shadowrect.height -= shadowoffset;
+			d.shadowrect.width -= shadowoffset;
+			d.shadowrect.height -= shadowoffset;
 		}
 	}
-	Boolean indicator = getstyleint(flags) == F_CHECK
-	                    || getstyleint(flags) == F_RADIO;
+	d.indicator = getstyleint(flags) == F_CHECK
+	              || getstyleint(flags) == F_RADIO;
 	if (needfocus())
 		drawfocus(dc, p_dirty);
 
-	Boolean isstdbtn = standardbtn();
+	d.isstdbtn = standardbtn();
 	uint2 i;
-	Boolean noback = isstdbtn && !getcindex(DI_BACK, i) && !getpindex(DI_BACK,i);
-	bool t_isvista = OXTOSVersionGetCurrent() >= OXTOSVersionMake(6,0,0) && OXTThemeGetCurrent() != NULL;
-
-	bool t_themed_menu = false;
-	bool t_use_alpha_layer = false;
+	d.noback = d.isstdbtn && !getcindex(DI_BACK, i) && !getpindex(DI_BACK,i);
 
 	if (entry != NULL)
 	{
-		drawcombo(dc, shadowrect);
-		entry->draw(dc, dirty, false, false);
+		drawcombo(dc, d.shadowrect);
+		entry->draw(dc, d.dirty, false, false);
 	}
 	else
-	{
-		int2 centerx =  shadowrect.x + leftmargin
-		                + ((shadowrect.width - leftmargin - rightmargin) >> 1);
-		int2 centery =  shadowrect.y + topmargin
-		                + ((shadowrect.height - topmargin - bottommargin) >> 1);
-		uint2 style = getstyleint(flags);
-		Boolean macoption = IsMacEmulatedLF() && style == F_MENU
-		                    && (menumode == WM_OPTION || menumode == WM_COMBO);
-		Boolean white = OXTThemeGetLook() != LF_MOTIF && !macoption && !(t_isvista && style == F_MENU && menumode == WM_OPTION)
-		                && ((style == F_MENU && (menumode == WM_OPTION || menumode == WM_COMBO))
-		                    || (flags & F_AUTO_ARM && state & CS_ARMED
-		                    && !(flags & F_SHOW_BORDER)));
-		if (flags & F_3D && OXTThemeGetLook() == LF_WIN95
-		        && state & CS_HILITED && (style == F_STANDARD
-		                                  || (indicator && flags & F_SHOW_ICON)))
-			loff = 1;
-
-		if (style == F_MENU && menumode == WM_PULLDOWN && OXTThemeGetCurrent() != NULL &&
-			getstack() -> hasmenubar() && getparent() -> hasname(getstack() -> getmenubar()) &&
-			OXTThemeGetCurrent() -> drawmenuheaderbackground(dc, dirty, this))
-		{
-			t_themed_menu = true;
-            //dc -> setforeground(getflag(F_DISABLED) ? dc -> getgray() : dc -> getblack());
-            setforeground(dc, DI_PSEUDO_BUTTON_TEXT, False);
-		}
-		else if (menucontrol != MENUCONTROL_NONE && OXTThemeGetCurrent() != NULL &&
-				OXTThemeGetCurrent() -> drawmenuitembackground(dc, dirty, this))
-		{
-			t_themed_menu = true;
-			indicator = False;
-            //dc -> setforeground(getflag(F_DISABLED) ? dc -> getgray() : dc -> getblack());
-            setforeground(dc, DI_PSEUDO_BUTTON_TEXT, False);
-        }
-		else
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-		{
-		// tperry 2nd November 2025: Don't fill background for menu buttons when theme rendering is available
-		bool t_skip_background_fill = (style == F_MENU && OXTThemeGetCurrent() != NULL && 
-		                               (OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_OPTIONBUTTON) ||
-		                                OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_PULLDOWN) ||
-		                                OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_COMBOBUTTON)));
-		
-		if (!t_skip_background_fill && flags & F_OPAQUE && (OXTThemeGetCurrent() == NULL || !noback
-#else /* OXT-TOM: Windows */
-		{
-		if (flags & F_OPAQUE && (OXTThemeGetCurrent() == NULL || !noback
-#endif /* OXT-TOM */
-		                         || ((style == F_STANDARD && (OXTThemeGetCurrent() != NULL &&
-		                                                     !OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_PUSHBUTTON))) ||
-		                             (style == F_RECTANGLE && (OXTThemeGetCurrent() != NULL &&
-		                                                      !OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_BEVELBUTTON))))
-		                         || !(flags & F_SHOW_BORDER)
-		                         || flags & F_SHADOW))
-		{//define when to not draw using themes
-			OXTRectangle trect = shadowrect;
-			if (style != F_ROUNDRECT)
-			{
-				if (flags & F_SHOW_BORDER && !(isstdbtn && noback))
-					trect = OXTU_reduce_rect(trect, borderwidth);
-			}
-			else
-				if (flags & F_SHOW_BORDER)
-					trect = OXTU_reduce_rect(trect, borderwidth >> 1);
-			bool t_fill_rev = (((state & CS_HILITED && flags & F_HILITE_FILL)
-			               || (state & CS_ARMED && flags & F_ARM_FILL)
-			               || (state & CS_ARMED && !(flags & F_SHOW_BORDER)
-			               && OXTThemeGetLook() != LF_MOTIF)) && loff == 0
-			              && (flags & F_SHOW_ICON || !indicator))
-			              || (white && state & CS_KFOCUSED && !(state & CS_SUBMENU))
-			              || (macoption && state & CS_SUBMENU);
-			bool t_fill_hilite = (white || ((state & CS_ARMED && !(flags & F_SHOW_BORDER))
-			                                && !macoption));
-			setforeground(dc, DI_BACK, t_fill_rev, t_fill_hilite);
-			// OXT-Beyond: on the web, a push button or a tab panel that would
-			// take its colour from the card takes the theme's face instead
-			// (getwebthemeface); its hilited fill is as before
-			OXTColor t_web_face;
-			if (!t_fill_rev && !t_fill_hilite && getwebthemeface(dc -> gettype(), t_web_face))
-			{
-				dc -> setforeground(t_web_face);
-				dc -> setfillstyle(FillSolid, nil, 0, 0);
-			}
-			switch (style)
-			{
-			case F_MENU:
-			case F_CHECK:
-			case F_RADIO:
-			case F_RECTANGLE:
-			case F_STANDARD:
-                    if ((isstdbtn && (state & CS_HILITED))
-                        || OXTThemeGetCurrent() == NULL
-                        || !((getstack()->ismetal() && OXTThemeGetCurrent()->drawmetalbackground(dc, dirty, trect, this))
-                              || (style == F_MENU && menumode == WM_TOP_LEVEL && OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TABPANE))))
-
-				{
-					if (isstdbtn && noback)
-					{
-						trect = OXTU_reduce_rect(trect, 1);
-						if (state & CS_HILITED)
-						{
-                            uint2 t_index;
-							if (getcindex(DI_HILITE, t_index) || getpindex(DI_HILITE, t_index))
-								setforeground(dc, DI_HILITE, False, False);
-							else
-								dc->setforeground(dc->getgray());
-						}
-						dc->fillrect(trect);
-					}
-					else
-					{
-						if (style == F_MENU && menumode == WM_TOP_LEVEL)
-						{
-							uint2 theight = OXTRealToInteger<uint2>(OXTFontGetAscent(m_font) + 8 - 1);
-							trect.y += theight;
-							trect.height -= theight;
-						}
-						dc->fillrect(trect);
-					}
-					}
-				break;
-			case F_ROUNDRECT:
-				dc->fillroundrect(trect, DEFAULT_RADIUS);
-				break;
-			case F_OVAL_BUTTON:
-				dc->fillarc(trect, 0, 360);
-				break;
-			}
-		}
-
-		if (state & CS_SHOW_DEFAULT && !OXTThemeGetCurrent())
-			switch (OXTThemeGetLook())
-			{
-			case LF_MOTIF:
-				draw3d(dc, OXTU_reduce_rect(shadowrect, -MOTIF_DEFAULT_WIDTH), ETCH_SUNKEN, borderwidth >> 1);
-				drawborder(dc,  OXTU_reduce_rect(shadowrect, -MOTIF_DEFAULT_WIDTH), borderwidth >> 1);
-				break;
-			case LF_MAC:
-				drawmacdefault(dc, OXTU_reduce_rect(shadowrect, -3));
-				break;
-			case LF_WIN95:
-				drawborder(dc, OXTU_reduce_rect(shadowrect, -WIN95_DEFAULT_WIDTH), WIN95_DEFAULT_WIDTH);
-			default:
-				break;
-			}
-		switch (getstyleint(flags))
-		{
-		case F_MENU:
-			switch (menumode)
-			{
-			case WM_PULLDOWN:
-                    if ((state & CS_ARMED && !(flags & F_SHOW_BORDER) &&
-                         (OXTThemeGetLook() == LF_MOTIF || (OXTThemeGetCurrent() && OXTThemeGetCurrent()->getthemeid() == LF_NATIVEGTK)))
-				        || flags & F_SHOW_BORDER)
-					drawpulldown(dc, shadowrect);
-				break;
-			case WM_OPTION:
-				drawoption(dc, shadowrect, t_content_rect);
-				break;
-			case WM_COMBO:
-				break;
-			case WM_TOP_LEVEL:
-				drawtabs(dc, shadowrect);
-				break;
-			}
-			if (menumode != WM_CASCADE || !(flags & F_AUTO_ARM))
-				break;
-			[[fallthrough]];
-		case F_CHECK:
-		case F_RADIO:
-		case F_RECTANGLE:
-		case F_STANDARD:
-			if (flags & F_SHADOW)
-				drawshadow(dc, rect, shadowoffset);
-			if (flags & F_3D)
-			{
-				if ((state & CS_HILITED && flags & F_HILITE_BORDER)
-				        || (flags & F_AUTO_ARM && state & CS_ARMED && flags & F_ARM_BORDER
-				        && !indicator && OXTThemeGetLook() == LF_MOTIF))
-					if (isstdbtn && noback)
-						drawstandardbutton(dc, shadowrect);
-					else
-						if (OXTThemeGetLook() != LF_MOTIF && state & CS_SHOW_DEFAULT
-						        && borderwidth == DEFAULT_BORDER)
-						{
-							setforeground(dc, DI_BOTTOM, False);
-							dc->drawrect(shadowrect);
-						}
-						else
-							draw3d(dc, shadowrect, flags & F_SHOW_BORDER ? ETCH_SUNKEN_BUTTON
-							       : ETCH_RAISED, borderwidth);
-				else
-					if (flags & F_SHOW_BORDER || (OXTThemeGetLook() == LF_MOTIF
-					        && (state & (CS_ARMED | CS_KFOCUSED)) && flags & F_ARM_BORDER))
-					{
-						if (isstdbtn && noback)
-							drawstandardbutton(dc, shadowrect);
-						else
-						{
-							uint2 bwidth = borderwidth;
-							draw3d(dc, shadowrect, shadowrect.height <= bwidth
-							       || (state & CS_HILITED && flags & F_HILITE_BORDER)
-							       ? ETCH_SUNKEN_BUTTON : ETCH_RAISED, bwidth);
-						}
-					}
-					else if (!(flags & F_SHOW_BORDER) && OXTThemeGetCurrent() && OXTThemeGetCurrent()->getthemeid() == LF_NATIVEGTK
-                             && (!getcindex(DI_BACK, i) && !getpindex(DI_BACK,i))
-					         && flags & MENU_ITEM_FLAGS && flags & F_AUTO_ARM)
-					{
-						// FG-2014-07-30: [[ Bugfix 9405 ]]
-						// Clear the previously drawn highlight before drawing GTK highlight
-						setforeground(dc, DI_BACK, False, False);
-						dc->fillrect(shadowrect);
-
-                        if (state & CS_ARMED)
-                        {
-                            OXTWidgetInfo winfo;
-                            winfo.type = WTHEME_TYPE_MENUITEMHIGHLIGHT;
-                            getwidgetthemeinfo(winfo);
-                            OXTThemeGetCurrent()->drawwidget(dc, winfo, shadowrect);
-                        }
-					}
-
-			}
-			else
-				if ((state & CS_HILITED && flags & F_HILITE_BORDER)
-				        || flags & F_SHOW_BORDER
-				        || ((state & (CS_ARMED | CS_KFOCUSED)) && flags & F_ARM_BORDER))
-					drawborder(dc, shadowrect, borderwidth);
-			break;
-		case F_ROUNDRECT:
-			if (borderwidth != 0)
-			{
-				// MM-2014-04-08: [[ Bug 11662/11398 ]] Let the context take care of insetting the rectangle.
-				//  This solves 2 bugs. Round rect buttons are drawn at the wrong size (compared to square buttons) (11662)
-				//  and the corners of round rect buttons are inconsistent (11398).
-				dc->setlineatts(borderwidth - 1, LineSolid, CapButt, JoinBevel);
-				setforeground(dc, DI_FORE, False);
-				dc->drawroundrect(shadowrect, DEFAULT_RADIUS, true);
-				dc->setlineatts(0, LineSolid, CapButt, JoinBevel);
-			}
-			break;
-		case F_OVAL_BUTTON:
-			if ((state & CS_HILITED && flags & F_HILITE_BORDER)
-			        || flags & F_SHOW_BORDER
-			        || ((state & (CS_ARMED | CS_KFOCUSED)) && flags & F_ARM_BORDER))
-			{
-				setforeground(dc, DI_FORE, False);
-				dc->drawarc(shadowrect, 0, 360);
-			}
-			break;
-		}
-
-		if (flags & F_DISABLED)
-        {
-			if (OXTThemeGetLook() == LF_MOTIF)
-			{
-				setforeground(dc, DI_FORE, False);
-				dc->setopacity(127);
-				dc->begin(false);
-				t_use_alpha_layer = true;
-			}
-			else if (IsMacLF())
-			{
-				// OXT-Beyond: a grey that can be told from the colour
-				// under the words, in a window that takes it from the stack
-				// that owns its own (getreadablewords)
-				OXTColor t_gray = dc->getgray();
-				OXTColor t_words;
-				if (!getreadablewords(DI_PSEUDO_BUTTON_TEXT, dc->gettype(), &t_gray, t_words))
-					t_words = t_gray;
-				dc->setforeground(t_words);
-				dc->setfillstyle(FillSolid, nil, 0, 0);
-			}
-			else
-				setforeground(dc, DI_TOP, False);
-        }
-		else
-        {
-			// OXT-Beyond: an option menu that has the focus is filled with
-			// the hilite, and its words are of the colour for that. A GTK
-			// theme draws the whole menu over the fill, so there the words
-			// were white on its light grey, and stayed so after a choice,
-			// as the menu keeps the focus: they are as without the focus
-			bool t_theme_covers_fill = IsNativeGTK() && style == F_MENU && menumode == WM_OPTION;
-			if ((white && !t_theme_covers_fill && state & CS_KFOCUSED && !(state & CS_SUBMENU)) ||
-				(isstdbtn && noback && (OXTThemeGetCurrent() == NULL || (OXTThemeGetCurrent()->getthemeid() != LF_NATIVEWIN && OXTThemeGetCurrent()->getthemeid() != LF_NATIVEGTK)) && state & CS_HILITED && !kOXTThemeIsAqua) ||
-				(OXTThemeGetLook() != LF_MOTIF && style == F_MENU && flags & F_OPAQUE && state & CS_ARMED && !(flags & F_SHOW_BORDER)))
-			{
-				setforeground(dc, DI_PSEUDO_BUTTON_TEXT_SEL, False, True);
-				// OXT-Beyond: a menu item hilited on the theme's hilite in
-				// the theme's hilited words when the colour it takes
-				// cannot be read there (getmenuitemarmedink)
-				OXTColor t_armed_ink;
-				if (getmenuitemarmedink(dc, t_armed_ink))
-				{
-					dc->setforeground(t_armed_ink);
-					dc->setfillstyle(FillSolid, nil, 0, 0);
-				}
-			}
-			else
-			{
-				setforeground(dc, DI_FORE, ((state & CS_HILITED && flags & F_HILITE_FILL)
-				                            || ((state & CS_ARMED && flags & F_ARM_FILL) && flags & F_OPAQUE && ((OXTThemeGetLook() != LF_WIN95 && !kOXTThemeIsAqua)))
-				                            || style != F_STANDARD), False);
-#if defined(TARGET_PLATFORM_LINUX)
-				// OXT-Beyond: a menu item's words on a colour of its own
-				// that the theme's text colour cannot be read on, black or
-				// white by that colour, as its tick
-				// (OXTButtonMenuItemTextInkOnOwnColour)
-				OXTColor t_ink;
-				if (OXTButtonMenuItemTextInkOnOwnColour(this, dc, t_ink))
-				{
-					dc->setforeground(t_ink);
-					dc->setfillstyle(FillSolid, nil, 0, 0);
-				}
-#endif
-			}
-        }
-		}
-
-		// MW-2009-06-14: We will assume (perhaps unwisely) that is 'opaque' is set
-		//   then the background is now, completely opaque.
-		bool t_was_opaque = false;
-		if (getflag(F_OPAQUE))
-			t_was_opaque = dc -> changeopaque(true);
-
-		OXTStringRef t_label = getlabeltext();
-		Boolean icondrawed = False;
-		
-        // SN-2014-08-12: [[ Bug 13155 ]] Don't try to draw the icons if the button has not got any
-        // SN-2014-12-17: [[ Bug 14249 ]] Do not try to draw the curicon if there is no current
-        //  icon (as it may after loading a stack).
-		if (icons != NULL && icons -> curicon && m_icon_gravity != kOXTGravityNone)
-		{
-			// MW-2014-06-19: [[ IconGravity ]] Use iconGravity to place the icon.
-			int t_left, t_top, t_right, t_bottom;
-			t_left = rect . x + leftmargin + borderwidth;
-			t_top = rect . y + topmargin + borderwidth;
-			t_right = rect . x + rect . width - rightmargin - borderwidth;
-			t_bottom = rect . y + rect . height - bottommargin - borderwidth;
-			
-			OXTRectangle t_rect;
-			if (t_left < t_right)
-				t_rect . x = t_left, t_rect . width = t_right - t_left;
-			else
-				t_rect . x = (t_left + t_right) / 2, t_rect . width = 0;
-			if (t_top < t_bottom)
-				t_rect . y = t_top, t_rect . height = t_bottom - t_top;
-			else
-				t_rect . y = (t_top + t_bottom) / 2, t_rect . height = 0;
-			icons -> curicon -> drawwithgravity(dc, t_rect, m_icon_gravity);
-			
-			icondrawed = True;
-		}
-		
-		if (flags & F_SHOW_NAME && !OXTStringIsEmpty(t_label) && menucontrol != MENUCONTROL_SEPARATOR)
-		{
-			// Split the string on the newlines
-			OXTAutoArrayRef lines;
-			/* UNCHECKED */ OXTStringSplit(t_label, OXTSTR("\n"), nil, kOXTCompareExact, &lines);
-			uindex_t nlines = OXTArrayGetCount(*lines);
-			
-            coord_t fascent, fdescent, fleading;
-            fascent = OXTFontGetAscent(m_font);
-            fdescent = OXTFontGetDescent(m_font);
-            fleading = OXTFontGetLeading(m_font);
-
-			coord_t fheight;
-            fheight = fascent + fdescent + fleading;
-
-            coord_t sx, sy, theight;
-#if defined(_MACOSX)
-            // OXT-Beyond: the Mac's labels are drawn 2 pixels higher than
-            // their centre (below), which suits a push button's bezel. A
-            // check box's or radio button's box is drawn by AppKit in the
-            // middle of the button, so its label sat 2 pixels above its box
-            // (micmac, openxtalk.org p=27436; since the native Mac controls
-            // came in, 0.2.7 and 0.2.8 alike). Such a label is centred as
-            // LiveCode Community centres it, level with its box. A check box
-            // with an icon (no native box) or a menu's item is as before
-            coord_t t_mac_label_lift;
-            t_mac_label_lift = OXTButtonMacLabelLift(indicator && !(flags & F_SHOW_ICON) && !(flags & F_AUTO_ARM) && IsMacLFAM());
-#endif
-            if (nlines == 1)
-            {
-                // Centre things on the middle of the ascent. OXT-Beyond: Half a pixel is rounded
-                // down the page beside the window's edges too, where 'roundf' goes up.
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-                sx = shadowrect.x + leftmargin + borderwidth - DEFAULT_BORDER;
-                sy = floorf(centery + (fascent-fdescent)/2 + 0.5f) - t_mac_label_lift;  // Shift text up 2px
-#else /* OXT-TOM: Windows */
-                sx = shadowrect.x + leftmargin + borderwidth - DEFAULT_BORDER;
-                sy = floorf(centery + (fascent-fdescent)/2 + 0.5f);
-#endif /* OXT-TOM */
-                theight = fascent;
-            }
-            else
-            {
-                // Centre things by centring the bounding box of the text
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-                sx = shadowrect.x + leftmargin + borderwidth - DEFAULT_BORDER;
-                sy = centery - (nlines * fheight / 2) + fleading/2 + fascent - t_mac_label_lift;  // Shift text up 2px
-#else /* OXT-TOM: Windows */
-                sx = shadowrect.x + leftmargin + borderwidth - DEFAULT_BORDER;
-                sy = centery - (nlines * fheight / 2) + fleading/2 + fascent;
-#endif /* OXT-TOM */
-                theight = nlines * fheight;
-            }
-            
-            coord_t starty = sy;
-            uint2 t_line;
-            coord_t twidth = 0;
-            
-            dc->save();
-            dc->cliprect(t_content_rect);
-
-            // MW-2014-06-19: [[ IconGravity ]] Use old method of calculating icon location if gravity is none.
-			if (flags & F_SHOW_ICON && icons != NULL && icons->curicon != NULL && m_icon_gravity == kOXTGravityNone)
-			{
-				switch (flags & F_ALIGNMENT)
-				{
-				case F_ALIGN_LEFT:
-				case F_ALIGN_JUSTIFY:
-					centerx = shadowrect.x + shadowrect.width - rightmargin
-					          - (icons->curicon->getrect().width >> 1);
-					break;
-				case F_ALIGN_CENTER:
-                        // OXT-Beyond: (rounded the same way above the window's edge)
-                        centery = OXTRealToInteger<int2>(floorf(centery - ((theight / 2) + 1)));
-                        sy = shadowrect.y + shadowrect.height - bottommargin - theight
-                            + fascent - fdescent - 1;
-					break;
-				case F_ALIGN_RIGHT:
-					centerx = shadowrect.x + leftmargin
-					          + (icons->curicon->getrect().width >> 1);
-					break;
-				}
-			}
-			if (flags & F_SHOW_ICON && icons != NULL && icons->curicon != NULL && m_icon_gravity == kOXTGravityNone)
-			{
-				icons->curicon->drawcentered(dc, centerx + loff, centery + loff, (state & CS_HILITED) != 0);
-				icondrawed = True;
-			}
-			
-			// OXT-Beyond: a disabled label on a background the theme makes
-			// dark is drawn once, in a grey, not etched
-			// (OXTButtonDisabledInkOnDarkTheme)
-			OXTColor t_disabled_ink = {0, 0, 0};
-			bool t_flat_disabled;
-			t_flat_disabled = (flags & F_DISABLED) != 0 && !t_themed_menu && OXTThemeGetLook() == LF_WIN95
-			                  && OXTButtonDisabledInkOnDarkTheme(this, dc, t_disabled_ink);
-
-			uindex_t t_totallen = 0;
-			for (t_line = 0 ; t_line < nlines ; t_line++)
-			{
-				// Note: 'lines' is an array of strings
-				OXTValueRef lineval = nil;
-				/* UNCHECKED */ OXTArrayFetchValueAtIndex(*lines, t_line + 1, lineval);
-				OXTStringRef line = (OXTStringRef)(lineval);
-                // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
-                twidth = OXTFontMeasureTextFloat(m_font, line, getstack() -> getdevicetransform());
-				
-				// Mnemonic position calculation
-				uindex_t t_mnemonic = 0;
-				uindex_t t_linelen = OXTStringGetLength(line);
-				if (mnemonic > t_totallen && mnemonic <= t_totallen + t_linelen)
-					t_mnemonic = mnemonic - t_totallen;
-				
-				switch (flags & F_ALIGNMENT)
-				{
-				case F_ALIGN_LEFT:
-				case F_ALIGN_JUSTIFY:
-					if (t_line == 0)
-					{
-						if (indicator && !(flags & F_SHOW_ICON))
-						{
-							sx += GetCheckSize() + leftmargin;
-							if (OXTThemeGetLook() == LF_WIN95)
-							{
-								sy++;
-								sx--;
-							}
-						}
-						if (IsMacLFAM()
-                            && ((style == F_STANDARD && noback)|| (style == F_MENU
-                                                                   && menumode == WM_OPTION)))
-							sx += 5;
-					}
-					break;
-				case F_ALIGN_CENTER:
-					sx = floorf(centerx - (twidth / 2));
-					if (menumode == WM_OPTION || menumode == WM_COMBO)
-						sx -= optionrect.width;
-					// MH-2007-03-16 [[ Bug 3598 ]] Centering of the label did not work correctly on mac os classic and non vista windows option buttons.
-					if (menumode == WM_OPTION && ((OXTThemeGetLook() == LF_WIN95 && !t_themed_menu) || OXTThemeGetLook() == LF_MAC))
-						sx = t_content_rect . x + (t_content_rect . width - leftmargin) / 2 - twidth / 2;
-					if (menumode == WM_CASCADE)
-						sx -= rect.height >> 1;
-					break;
-				case F_ALIGN_RIGHT:
-					sx = shadowrect.x + shadowrect.width - rightmargin - twidth
-					     - (borderwidth - DEFAULT_BORDER);
-					if (menumode == WM_OPTION)
-						sx -= optionrect.width << 1;
-					if (menumode == WM_CASCADE)
-						sx -= rect.height;
-					break;
-				}
-				uint2 fontstyle;
-				fontstyle = gettextstyle();
-				if (t_flat_disabled)
-					dc -> setforeground(t_disabled_ink);
-				else if ((flags & F_DISABLED) != 0 && !t_themed_menu && OXTThemeGetLook() == LF_WIN95)
-				{
-					drawlabel(dc, OXTRealToInteger<int2>(floorf(sx + 1 + loff)), OXTRealToInteger<int>(floorf(sy + 1 + loff)), OXTRealToInteger<uint2>(twidth), shadowrect, line, fontstyle, t_mnemonic);
-					if (getstyleint(flags) == F_MENU && menumode == WM_CASCADE)
-					{
-						shadowrect.x++;
-						shadowrect.y++;
-						drawcascade(dc, shadowrect); // draw arrow in text color
-						shadowrect.x--;
-						shadowrect.y--;
-					}
-					setforeground(dc, DI_BOTTOM, False);
-				}
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-#ifdef _MACOSX
-                // FG-2014-10-29: [[ Bugfix 13842 ]] On Yosemite, glowing buttons
-                // should draw with white text.
-                // tperry 18th October 2025: Extended to handle default buttons with accent color
-                // OXT-Beyond: a hilited one only before macOS 11. From
-                // macOS 11 AppKit draws a hilited push button (setHighlighted,
-                // mac-theme-draw.mm) a light grey in the light appearance, not in
-                // the accent colour, and a white label on it could hardly be
-                // seen (the Dictionary's chosen syntax, "xTalk Script"); it
-                // takes the label's own colour there, as an unhilited one
-                // does. A default button keeps its white label on the accent
-                // colour, and macOS 10.10 to 10.15 are as before
-                bool t_should_use_white_text = false;
-                if (IsMacLFAM() && OXTOSVersionGetCurrent() >= OXTOSVersionMake(10,10,0)
-                    && !(flags & F_DISABLED) && isstdbtn && getstyleint(flags) == F_STANDARD
-                    && (((state & CS_HILITED) && OXTOSVersionGetCurrent() < OXTOSVersionMake(10,16,0))
-                        || (state & CS_SHOW_DEFAULT))
-                    && rect.height <= 24 && OXTUIDC::isapplicationactive())
-                    t_should_use_white_text = true;
-                
-                // tperry 18th October 2025: Default button with accent color needs white text
-                // OXT-Beyond: only while the app is active, as above. In
-                // the background the theme draws a default button plain,
-                // without its accent colour (drawstandardbutton:
-                // WTHEME_STATE_SUPPRESSDEFAULT), and a white label on it
-                // could not be seen: after a script launched another app
-                // every default button was white on white (Skids,
-                // openxtalk.org p=26152). It has the label's own colour
-                // there, as any other button has
-                uint2 t_index;
-                if ((state & CS_SHOW_DEFAULT) && !(flags & F_DISABLED) && isstdbtn
-                    && getstyleint(flags) == F_STANDARD
-                    && !getcindex(DI_FORE, t_index) && !getpindex(DI_FORE, t_index)
-                    && OXTUIDC::isapplicationactive())
-                {
-                    t_should_use_white_text = true;
-                }
-                
-                if (t_should_use_white_text)
-                {
-                    OXTColor t_white;
-                    t_white.red = t_white.green = t_white.blue = 0xFFFF;
-                    dc->setforeground(t_white);
-                }
-                // PM-2014-11-26: [[ Bug 14070 ]] [Removed code] Make sure text color in menuButton inverts when hilited
-        
-#endif
-#else /* OXT-TOM: Windows */
-#ifdef _MACOSX
-                // FG-2014-10-29: [[ Bugfix 13842 ]] On Yosemite, glowing buttons
-                // should draw with white text.
-                if (IsMacLFAM() && OXTOSVersionGetCurrent() >= OXTOSVersionMake(10,10,0)
-                    && !(flags & F_DISABLED) && isstdbtn && getstyleint(flags) == F_STANDARD
-                    && ((state & CS_HILITED) || (state & CS_SHOW_DEFAULT))
-                    && rect.height <= 24 && OXTUIDC::isapplicationactive())
-                    setforeground(dc, DI_BACK, False, True);
-                // PM-2014-11-26: [[ Bug 14070 ]] [Removed code] Make sure text color in menuButton inverts when hilited
-        
-#endif
-#endif /* OXT-TOM */
-				drawlabel(dc, OXTRealToInteger<int2>(floorf(sx + loff)), OXTRealToInteger<int>(floorf(sy + loff)), OXTRealToInteger<uint2>(twidth), shadowrect, line, fontstyle, t_mnemonic);
-
-				if (getstyleint(flags) == F_MENU && menumode == WM_CASCADE && !t_themed_menu)
-					drawcascade(dc, shadowrect); // draw arrow in text color
-				if ((flags & F_DISABLED && OXTThemeGetLook() == LF_WIN95) || t_themed_menu)
-					setforeground(dc, DI_TOP, False);
-				sy += fheight;
-				
-				t_totallen += t_linelen;
-			}
-
-			dc->restore();
-
-			if (labelwidth != 0 && !isunnamed())
-			{
-				OXTStringRef t_name = OXTNameGetString(getname());
-                drawdirectionaltext(dc, rect.x + leftmargin, OXTRealToInteger<int2>(starty), t_name, m_font);
-			}
-			
-			// MW-2012-01-27: [[ Bug 9432 ]] Native GTK handles focus borders itself
-			//   so don't render the win95-style one.
-			if (OXTThemeGetLook() == LF_WIN95 && !IsNativeGTK() && state & CS_KFOCUSED && !(flags & F_AUTO_ARM) && !white)
-			{
-				OXTRectangle trect;
-				if (indicator && nlines == 1)
-					OXTU_set_rect(trect, OXTRealToInteger<int2>(sx - 1), OXTRealToInteger<int2>(starty - fascent), OXTRealToInteger<uint2>(twidth + 2), OXTRealToInteger<uint2>(fascent + fdescent));
-				else
-					trect = OXTU_reduce_rect(shadowrect, 3);
-
-#if defined(X11) || defined(_WINDOWS)
-				dc->setforeground(dc->getblack());
-				dc->setfillstyle(FillSolid, nil, 0, 0);
-				dc->setlineatts(1, LineOnOffDash, CapButt, JoinBevel);				
-				dc->setdashes(0, dotlist, 2);
-				dc->setfunction(GXinvert);
-
-				// MM-2013-11-05: [[ Bug 11355 ]] - Handle the insetting of the dashed border manually - was causing drawing artefacts previously.
-				trect . width -= 1; trect . height -= 1;
-				dc->drawrect(trect, false);
-
-				dc->setfunction(GXcopy);
-				dc->setlineatts(0, LineSolid, CapButt, JoinBevel);
-#else
-				// Windows 95 and Mac don't support user line styles, so kludge away
-				setforeground(dc, DI_BACK, False);
-				dc->setbackground(dc->getblack());
-				dc->setfillstyle(FillOpaqueStippled, nil, 0, 0);
-				OXTRectangle xrect = trect;
-				xrect.height = 1;
-				dc->fillrect(xrect);
-				xrect.y = trect.y + trect.height - 1;
-				dc->fillrect(xrect);
-				xrect = trect;
-				xrect.width = 1;
-				dc->fillrect(xrect);
-				xrect.x = trect.x + trect.width - 1;
-				dc->fillrect(xrect);
-				dc->setbackground(OXTscreen->zero_pixel);
-				dc->setfillstyle(FillSolid, nil, 0 , 0);
-#endif
-
-			}
-		}
-        
-        if (t_use_alpha_layer)
-        {
-            dc->end();
-        }
-        
-		if (flags & F_DISABLED && OXTThemeGetLook() == LF_MOTIF)
-			dc->setfillstyle(FillSolid, nil, 0 , 0);
-		if (indicator && !(flags & F_SHOW_ICON)
-		        && (state & CS_HILITED || !(flags & F_SHOW_HILITE)))
-		{
-			if (getstyleint(flags) == F_CHECK)
-				drawcheck(dc, shadowrect, white);
-			if (getstyleint(flags) == F_RADIO)
-				drawradio(dc, shadowrect, white);
-		}
-
-		if (!icondrawed &&flags & F_SHOW_ICON && icons != NULL && icons->curicon != NULL)
-			icons->curicon->drawcentered(dc, centerx + loff, centery + loff,
-			                             (state & CS_HILITED) != 0);
-	
-		// MW-2009-06-14: Reset opaqueness
-		if (getflag(F_OPAQUE))
-			dc -> changeopaque(t_was_opaque);
-	}
+		drawbutton(dc, d);
 
 	if (!p_isolated)
     {
 		dc -> end();
     }
+}
+
+// A button of any style but the one with a field to type in
+void OXTButton::drawbutton(OXTDC *dc, OXTButtonDrawing& d)
+{
+	d.centerx =  d.shadowrect.x + leftmargin
+	                + ((d.shadowrect.width - leftmargin - rightmargin) >> 1);
+	d.centery =  d.shadowrect.y + topmargin
+	                + ((d.shadowrect.height - topmargin - bottommargin) >> 1);
+	d.style = getstyleint(flags);
+	d.macoption = IsMacEmulatedLF() && d.style == F_MENU
+	                    && (menumode == WM_OPTION || menumode == WM_COMBO);
+	bool t_isvista = OXTOSVersionGetCurrent() >= OXTOSVersionMake(6,0,0) && OXTThemeGetCurrent() != NULL;
+	d.white = OXTThemeGetLook() != LF_MOTIF && !d.macoption && !(t_isvista && d.style == F_MENU && menumode == WM_OPTION)
+	                && ((d.style == F_MENU && (menumode == WM_OPTION || menumode == WM_COMBO))
+	                    || (flags & F_AUTO_ARM && state & CS_ARMED
+	                    && !(flags & F_SHOW_BORDER)));
+	d.loff = 0;
+	if (flags & F_3D && OXTThemeGetLook() == LF_WIN95
+	        && state & CS_HILITED && (d.style == F_STANDARD
+	                                  || (d.indicator && flags & F_SHOW_ICON)))
+		d.loff = 1;
+
+	bool t_use_alpha_layer = false;
+	d.themed_menu = drawthemedmenu(dc, d);
+	if (!d.themed_menu)
+	{
+		drawbackground(dc, d);
+		if (state & CS_SHOW_DEFAULT && !OXTThemeGetCurrent())
+			drawdefault(dc, d.shadowrect);
+		drawstyle(dc, d);
+		t_use_alpha_layer = setlabelcolor(dc, d);
+	}
+
+	// MW-2009-06-14: We will assume (perhaps unwisely) that is 'opaque' is set
+	//   then the background is now, completely opaque.
+	bool t_was_opaque = false;
+	if (getflag(F_OPAQUE))
+		t_was_opaque = dc -> changeopaque(true);
+
+	OXTStringRef t_label = getlabeltext();
+	Boolean icondrawed = False;
+	
+	if (drawiconwithgravity(dc))
+		icondrawed = True;
+
+	if (flags & F_SHOW_NAME && !OXTStringIsEmpty(t_label) && menucontrol != MENUCONTROL_SEPARATOR)
+	{
+		if (drawname(dc, d, t_label))
+			icondrawed = True;
+	}
+
+    if (t_use_alpha_layer)
+    {
+        dc->end();
+    }
+    
+	if (flags & F_DISABLED && OXTThemeGetLook() == LF_MOTIF)
+		dc->setfillstyle(FillSolid, nil, 0 , 0);
+	if (d.indicator && !(flags & F_SHOW_ICON)
+	        && (state & CS_HILITED || !(flags & F_SHOW_HILITE)))
+	{
+		if (getstyleint(flags) == F_CHECK)
+			drawcheck(dc, d.shadowrect, d.white);
+		if (getstyleint(flags) == F_RADIO)
+			drawradio(dc, d.shadowrect, d.white);
+	}
+
+	if (!icondrawed &&flags & F_SHOW_ICON && icons != NULL && icons->curicon != NULL)
+		icons->curicon->drawcentered(dc, d.centerx + d.loff, d.centery + d.loff,
+		                             (state & CS_HILITED) != 0);
+
+	// MW-2009-06-14: Reset opaqueness
+	if (getflag(F_OPAQUE))
+		dc -> changeopaque(t_was_opaque);
+}
+
+// The theme draws the button, as one in the menu bar or as an item of a menu. Then it has no
+// other background or border
+bool OXTButton::drawthemedmenu(OXTDC *dc, OXTButtonDrawing& d)
+{
+	if (d.style == F_MENU && menumode == WM_PULLDOWN && OXTThemeGetCurrent() != NULL &&
+		getstack() -> hasmenubar() && getparent() -> hasname(getstack() -> getmenubar()) &&
+		OXTThemeGetCurrent() -> drawmenuheaderbackground(dc, d.dirty, this))
+	{
+        //dc -> setforeground(getflag(F_DISABLED) ? dc -> getgray() : dc -> getblack());
+        setforeground(dc, DI_PSEUDO_BUTTON_TEXT, False);
+		return true;
+	}
+
+	if (menucontrol != MENUCONTROL_NONE && OXTThemeGetCurrent() != NULL &&
+			OXTThemeGetCurrent() -> drawmenuitembackground(dc, d.dirty, this))
+	{
+		d.indicator = False;
+        //dc -> setforeground(getflag(F_DISABLED) ? dc -> getgray() : dc -> getblack());
+        setforeground(dc, DI_PSEUDO_BUTTON_TEXT, False);
+		return true;
+	}
+
+	return false;
+}
+
+void OXTButton::drawbackground(OXTDC *dc, const OXTButtonDrawing& d)
+{
+	bool t_skip_background_fill = false;
+#if defined(_MACOSX)
+	// tperry 2nd November 2025: Don't fill background for menu buttons when theme rendering is available
+	t_skip_background_fill = (d.style == F_MENU && OXTThemeGetCurrent() != NULL && 
+	                          (OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_OPTIONBUTTON) ||
+	                           OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_PULLDOWN) ||
+	                           OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_COMBOBUTTON)));
+#endif
+	//define when to not draw using themes
+	if (t_skip_background_fill || !(flags & F_OPAQUE && (OXTThemeGetCurrent() == NULL || !d.noback
+	                         || ((d.style == F_STANDARD && (OXTThemeGetCurrent() != NULL &&
+	                                                     !OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_PUSHBUTTON))) ||
+	                             (d.style == F_RECTANGLE && (OXTThemeGetCurrent() != NULL &&
+	                                                      !OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_BEVELBUTTON))))
+	                         || !(flags & F_SHOW_BORDER)
+	                         || flags & F_SHADOW)))
+		return;
+
+	OXTRectangle trect = d.shadowrect;
+	if (d.style != F_ROUNDRECT)
+	{
+		if (flags & F_SHOW_BORDER && !(d.isstdbtn && d.noback))
+			trect = OXTU_reduce_rect(trect, borderwidth);
+	}
+	else
+		if (flags & F_SHOW_BORDER)
+			trect = OXTU_reduce_rect(trect, borderwidth >> 1);
+	bool t_fill_rev = (((state & CS_HILITED && flags & F_HILITE_FILL)
+	               || (state & CS_ARMED && flags & F_ARM_FILL)
+	               || (state & CS_ARMED && !(flags & F_SHOW_BORDER)
+	               && OXTThemeGetLook() != LF_MOTIF)) && d.loff == 0
+	              && (flags & F_SHOW_ICON || !d.indicator))
+	              || (d.white && state & CS_KFOCUSED && !(state & CS_SUBMENU))
+	              || (d.macoption && state & CS_SUBMENU);
+	bool t_fill_hilite = (d.white || ((state & CS_ARMED && !(flags & F_SHOW_BORDER))
+	                                && !d.macoption));
+	setforeground(dc, DI_BACK, t_fill_rev, t_fill_hilite);
+	// OXT-Beyond: on the web, a push button or a tab panel that would
+	// take its colour from the card takes the theme's face instead
+	// (getwebthemeface); its hilited fill is as before
+	OXTColor t_web_face;
+	if (!t_fill_rev && !t_fill_hilite && getwebthemeface(dc -> gettype(), t_web_face))
+	{
+		dc -> setforeground(t_web_face);
+		dc -> setfillstyle(FillSolid, nil, 0, 0);
+	}
+	switch (d.style)
+	{
+	case F_MENU:
+	case F_CHECK:
+	case F_RADIO:
+	case F_RECTANGLE:
+	case F_STANDARD:
+            if ((d.isstdbtn && (state & CS_HILITED))
+                || OXTThemeGetCurrent() == NULL
+                || !((getstack()->ismetal() && OXTThemeGetCurrent()->drawmetalbackground(dc, d.dirty, trect, this))
+                      || (d.style == F_MENU && menumode == WM_TOP_LEVEL && OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TABPANE))))
+
+		{
+			if (d.isstdbtn && d.noback)
+			{
+				trect = OXTU_reduce_rect(trect, 1);
+				if (state & CS_HILITED)
+				{
+                    uint2 t_index;
+					if (getcindex(DI_HILITE, t_index) || getpindex(DI_HILITE, t_index))
+						setforeground(dc, DI_HILITE, False, False);
+					else
+						dc->setforeground(dc->getgray());
+				}
+				dc->fillrect(trect);
+			}
+			else
+			{
+				if (d.style == F_MENU && menumode == WM_TOP_LEVEL)
+				{
+					uint2 theight = OXTRealToInteger<uint2>(OXTFontGetAscent(m_font) + 8 - 1);
+					trect.y += theight;
+					trect.height -= theight;
+				}
+				dc->fillrect(trect);
+			}
+			}
+		break;
+	case F_ROUNDRECT:
+		dc->fillroundrect(trect, DEFAULT_RADIUS);
+		break;
+	case F_OVAL_BUTTON:
+		dc->fillarc(trect, 0, 360);
+		break;
+	}
+}
+
+// The border around the default button, where no theme draws one
+void OXTButton::drawdefault(OXTDC *dc, const OXTRectangle& p_rect)
+{
+	switch (OXTThemeGetLook())
+	{
+	case LF_MOTIF:
+		draw3d(dc, OXTU_reduce_rect(p_rect, -MOTIF_DEFAULT_WIDTH), ETCH_SUNKEN, borderwidth >> 1);
+		drawborder(dc,  OXTU_reduce_rect(p_rect, -MOTIF_DEFAULT_WIDTH), borderwidth >> 1);
+		break;
+	case LF_MAC:
+		drawmacdefault(dc, OXTU_reduce_rect(p_rect, -3));
+		break;
+	case LF_WIN95:
+		drawborder(dc, OXTU_reduce_rect(p_rect, -WIN95_DEFAULT_WIDTH), WIN95_DEFAULT_WIDTH);
+	default:
+		break;
+	}
+}
+
+// The border of each style, and all of a menu
+void OXTButton::drawstyle(OXTDC *dc, OXTButtonDrawing& d)
+{
+	switch (getstyleint(flags))
+	{
+	case F_MENU:
+		switch (menumode)
+		{
+		case WM_PULLDOWN:
+                if ((state & CS_ARMED && !(flags & F_SHOW_BORDER) &&
+                     (OXTThemeGetLook() == LF_MOTIF || (OXTThemeGetCurrent() && OXTThemeGetCurrent()->getthemeid() == LF_NATIVEGTK)))
+			        || flags & F_SHOW_BORDER)
+				drawpulldown(dc, d.shadowrect);
+			break;
+		case WM_OPTION:
+			drawoption(dc, d.shadowrect, d.content_rect);
+			break;
+		case WM_COMBO:
+			break;
+		case WM_TOP_LEVEL:
+			drawtabs(dc, d.shadowrect);
+			break;
+		}
+		if (menumode != WM_CASCADE || !(flags & F_AUTO_ARM))
+			break;
+		[[fallthrough]];
+	case F_CHECK:
+	case F_RADIO:
+	case F_RECTANGLE:
+	case F_STANDARD:
+		if (flags & F_SHADOW)
+			drawshadow(dc, rect, shadowoffset);
+		if (flags & F_3D)
+			draw3dborder(dc, d);
+		else
+			if ((state & CS_HILITED && flags & F_HILITE_BORDER)
+			        || flags & F_SHOW_BORDER
+			        || ((state & (CS_ARMED | CS_KFOCUSED)) && flags & F_ARM_BORDER))
+				drawborder(dc, d.shadowrect, borderwidth);
+		break;
+	case F_ROUNDRECT:
+		if (borderwidth != 0)
+		{
+			// MM-2014-04-08: [[ Bug 11662/11398 ]] Let the context take care of insetting the rectangle.
+			//  This solves 2 bugs. Round rect buttons are drawn at the wrong size (compared to square buttons) (11662)
+			//  and the corners of round rect buttons are inconsistent (11398).
+			dc->setlineatts(borderwidth - 1, LineSolid, CapButt, JoinBevel);
+			setforeground(dc, DI_FORE, False);
+			dc->drawroundrect(d.shadowrect, DEFAULT_RADIUS, true);
+			dc->setlineatts(0, LineSolid, CapButt, JoinBevel);
+		}
+		break;
+	case F_OVAL_BUTTON:
+		if ((state & CS_HILITED && flags & F_HILITE_BORDER)
+		        || flags & F_SHOW_BORDER
+		        || ((state & (CS_ARMED | CS_KFOCUSED)) && flags & F_ARM_BORDER))
+		{
+			setforeground(dc, DI_FORE, False);
+			dc->drawarc(d.shadowrect, 0, 360);
+		}
+		break;
+	}
+}
+
+void OXTButton::draw3dborder(OXTDC *dc, OXTButtonDrawing& d)
+{
+	uint2 i;
+	if ((state & CS_HILITED && flags & F_HILITE_BORDER)
+	        || (flags & F_AUTO_ARM && state & CS_ARMED && flags & F_ARM_BORDER
+	        && !d.indicator && OXTThemeGetLook() == LF_MOTIF))
+		if (d.isstdbtn && d.noback)
+			drawstandardbutton(dc, d.shadowrect);
+		else
+			if (OXTThemeGetLook() != LF_MOTIF && state & CS_SHOW_DEFAULT
+			        && borderwidth == DEFAULT_BORDER)
+			{
+				setforeground(dc, DI_BOTTOM, False);
+				dc->drawrect(d.shadowrect);
+			}
+			else
+				draw3d(dc, d.shadowrect, flags & F_SHOW_BORDER ? ETCH_SUNKEN_BUTTON
+				       : ETCH_RAISED, borderwidth);
+	else
+		if (flags & F_SHOW_BORDER || (OXTThemeGetLook() == LF_MOTIF
+		        && (state & (CS_ARMED | CS_KFOCUSED)) && flags & F_ARM_BORDER))
+		{
+			if (d.isstdbtn && d.noback)
+				drawstandardbutton(dc, d.shadowrect);
+			else
+			{
+				uint2 bwidth = borderwidth;
+				draw3d(dc, d.shadowrect, d.shadowrect.height <= bwidth
+				       || (state & CS_HILITED && flags & F_HILITE_BORDER)
+				       ? ETCH_SUNKEN_BUTTON : ETCH_RAISED, bwidth);
+			}
+		}
+		else if (!(flags & F_SHOW_BORDER) && OXTThemeGetCurrent() && OXTThemeGetCurrent()->getthemeid() == LF_NATIVEGTK
+                 && (!getcindex(DI_BACK, i) && !getpindex(DI_BACK,i))
+		         && flags & MENU_ITEM_FLAGS && flags & F_AUTO_ARM)
+		{
+			// FG-2014-07-30: [[ Bugfix 9405 ]]
+			// Clear the previously drawn highlight before drawing GTK highlight
+			setforeground(dc, DI_BACK, False, False);
+			dc->fillrect(d.shadowrect);
+
+            if (state & CS_ARMED)
+            {
+                OXTWidgetInfo winfo;
+                winfo.type = WTHEME_TYPE_MENUITEMHIGHLIGHT;
+                getwidgetthemeinfo(winfo);
+                OXTThemeGetCurrent()->drawwidget(dc, winfo, d.shadowrect);
+            }
+		}
+}
+
+// The colour that its words are drawn in. True when they are drawn into a layer of their own,
+// which ends after them
+bool OXTButton::setlabelcolor(OXTDC *dc, const OXTButtonDrawing& d)
+{
+	if (flags & F_DISABLED)
+    {
+		if (OXTThemeGetLook() == LF_MOTIF)
+		{
+			setforeground(dc, DI_FORE, False);
+			dc->setopacity(127);
+			dc->begin(false);
+			return true;
+		}
+		else if (IsMacLF())
+		{
+			// OXT-Beyond: a grey that can be told from the colour
+			// under the words, in a window that takes it from the stack
+			// that owns its own (getreadablewords)
+			OXTColor t_gray = dc->getgray();
+			OXTColor t_words;
+			if (!getreadablewords(DI_PSEUDO_BUTTON_TEXT, dc->gettype(), &t_gray, t_words))
+				t_words = t_gray;
+			dc->setforeground(t_words);
+			dc->setfillstyle(FillSolid, nil, 0, 0);
+		}
+		else
+			setforeground(dc, DI_TOP, False);
+    }
+	else
+    {
+		// OXT-Beyond: an option menu that has the focus is filled with
+		// the hilite, and its words are of the colour for that. A GTK
+		// theme draws the whole menu over the fill, so there the words
+		// were white on its light grey, and stayed so after a choice,
+		// as the menu keeps the focus: they are as without the focus
+		bool t_theme_covers_fill = IsNativeGTK() && d.style == F_MENU && menumode == WM_OPTION;
+		if ((d.white && !t_theme_covers_fill && state & CS_KFOCUSED && !(state & CS_SUBMENU)) ||
+			(d.isstdbtn && d.noback && (OXTThemeGetCurrent() == NULL || (OXTThemeGetCurrent()->getthemeid() != LF_NATIVEWIN && OXTThemeGetCurrent()->getthemeid() != LF_NATIVEGTK)) && state & CS_HILITED && !kOXTThemeIsAqua) ||
+			(OXTThemeGetLook() != LF_MOTIF && d.style == F_MENU && flags & F_OPAQUE && state & CS_ARMED && !(flags & F_SHOW_BORDER)))
+		{
+			setforeground(dc, DI_PSEUDO_BUTTON_TEXT_SEL, False, True);
+			// OXT-Beyond: a menu item hilited on the theme's hilite in
+			// the theme's hilited words when the colour it takes
+			// cannot be read there (getmenuitemarmedink)
+			OXTColor t_armed_ink;
+			if (getmenuitemarmedink(dc, t_armed_ink))
+			{
+				dc->setforeground(t_armed_ink);
+				dc->setfillstyle(FillSolid, nil, 0, 0);
+			}
+		}
+		else
+		{
+			setforeground(dc, DI_FORE, ((state & CS_HILITED && flags & F_HILITE_FILL)
+			                            || ((state & CS_ARMED && flags & F_ARM_FILL) && flags & F_OPAQUE && ((OXTThemeGetLook() != LF_WIN95 && !kOXTThemeIsAqua)))
+			                            || d.style != F_STANDARD), False);
+#if defined(TARGET_PLATFORM_LINUX)
+			// OXT-Beyond: a menu item's words on a colour of its own
+			// that the theme's text colour cannot be read on, black or
+			// white by that colour, as its tick
+			// (OXTButtonMenuItemTextInkOnOwnColour)
+			OXTColor t_ink;
+			if (OXTButtonMenuItemTextInkOnOwnColour(this, dc, t_ink))
+			{
+				dc->setforeground(t_ink);
+				dc->setfillstyle(FillSolid, nil, 0, 0);
+			}
+#endif
+		}
+    }
+
+	return false;
+}
+
+bool OXTButton::drawiconwithgravity(OXTDC *dc)
+{
+    // SN-2014-08-12: [[ Bug 13155 ]] Don't try to draw the icons if the button has not got any
+    // SN-2014-12-17: [[ Bug 14249 ]] Do not try to draw the curicon if there is no current
+    //  icon (as it may after loading a stack).
+	if (icons == NULL || !icons -> curicon || m_icon_gravity == kOXTGravityNone)
+		return false;
+
+	// MW-2014-06-19: [[ IconGravity ]] Use iconGravity to place the icon.
+	int t_left, t_top, t_right, t_bottom;
+	t_left = rect . x + leftmargin + borderwidth;
+	t_top = rect . y + topmargin + borderwidth;
+	t_right = rect . x + rect . width - rightmargin - borderwidth;
+	t_bottom = rect . y + rect . height - bottommargin - borderwidth;
+	
+	OXTRectangle t_rect;
+	if (t_left < t_right)
+		t_rect . x = t_left, t_rect . width = t_right - t_left;
+	else
+		t_rect . x = (t_left + t_right) / 2, t_rect . width = 0;
+	if (t_top < t_bottom)
+		t_rect . y = t_top, t_rect . height = t_bottom - t_top;
+	else
+		t_rect . y = (t_top + t_bottom) / 2, t_rect . height = 0;
+	icons -> curicon -> drawwithgravity(dc, t_rect, m_icon_gravity);
+	return true;
+}
+
+// OXT-Beyond: how far a button's label is drawn above its centre: 2 pixels on a Mac, or none for
+// the label of a check box or radio button whose box AppKit draws (OXTButton::placename)
+static coord_t OXTButtonLabelLift(bool p_beside_native_box)
+{
+#if defined(_MACOSX)
+	return p_beside_native_box ? 0 : 2;
+#else
+	return 0;
+#endif
+}
+
+// Where the lines of its label begin, and how high they are
+void OXTButton::placename(const OXTButtonDrawing& d, OXTButtonLines& n)
+{
+	n.ascent = OXTFontGetAscent(m_font);
+	n.descent = OXTFontGetDescent(m_font);
+	coord_t fleading;
+	fleading = OXTFontGetLeading(m_font);
+	n.height = n.ascent + n.descent + fleading;
+
+    // OXT-Beyond: the Mac's labels are drawn 2 pixels higher than
+    // their centre (below), which suits a push button's bezel. A
+    // check box's or radio button's box is drawn by AppKit in the
+    // middle of the button, so its label sat 2 pixels above its box
+    // (micmac, openxtalk.org p=27436; since the native Mac controls
+    // came in, 0.2.7 and 0.2.8 alike). Such a label is centred as
+    // LiveCode Community centres it, level with its box. A check box
+    // with an icon (no native box) or a menu's item is as before
+	coord_t t_lift;
+	t_lift = OXTButtonLabelLift(d.indicator && !(flags & F_SHOW_ICON) && !(flags & F_AUTO_ARM) && IsMacLFAM());
+
+	n.sx = d.shadowrect.x + leftmargin + borderwidth - DEFAULT_BORDER;
+    if (n.count == 1)
+    {
+        // Centre things on the middle of the ascent. OXT-Beyond: Half a pixel is rounded
+        // down the page beside the window's edges too, where 'roundf' goes up.
+		n.sy = floorf(d.centery + (n.ascent-n.descent)/2 + 0.5f) - t_lift;
+        n.theight = n.ascent;
+    }
+    else
+    {
+        // Centre things by centring the bounding box of the text
+		n.sy = d.centery - (n.count * n.height / 2) + fleading/2 + n.ascent - t_lift;
+        n.theight = n.count * n.height;
+    }
+}
+
+// Where its icon is beside its label, and where the label is then
+void OXTButton::placeicon(OXTButtonDrawing& d, OXTButtonLines& n)
+{
+	switch (flags & F_ALIGNMENT)
+	{
+	case F_ALIGN_LEFT:
+	case F_ALIGN_JUSTIFY:
+		d.centerx = d.shadowrect.x + d.shadowrect.width - rightmargin
+		          - (icons->curicon->getrect().width >> 1);
+		break;
+	case F_ALIGN_CENTER:
+            // OXT-Beyond: (rounded the same way above the window's edge)
+            d.centery = OXTRealToInteger<int2>(floorf(d.centery - ((n.theight / 2) + 1)));
+            n.sy = d.shadowrect.y + d.shadowrect.height - bottommargin - n.theight
+                + n.ascent - n.descent - 1;
+		break;
+	case F_ALIGN_RIGHT:
+		d.centerx = d.shadowrect.x + leftmargin
+		          + (icons->curicon->getrect().width >> 1);
+		break;
+	}
+}
+
+// Where the line begins that is n.width wide
+void OXTButton::placeline(const OXTButtonDrawing& d, OXTButtonLines& n, bool p_is_first)
+{
+	switch (flags & F_ALIGNMENT)
+	{
+	case F_ALIGN_LEFT:
+	case F_ALIGN_JUSTIFY:
+		if (p_is_first)
+		{
+			if (d.indicator && !(flags & F_SHOW_ICON))
+			{
+				n.sx += GetCheckSize() + leftmargin;
+				if (OXTThemeGetLook() == LF_WIN95)
+				{
+					n.sy++;
+					n.sx--;
+				}
+			}
+			if (IsMacLFAM()
+                && ((d.style == F_STANDARD && d.noback)|| (d.style == F_MENU
+                                                       && menumode == WM_OPTION)))
+				n.sx += 5;
+		}
+		break;
+	case F_ALIGN_CENTER:
+		n.sx = floorf(d.centerx - (n.width / 2));
+		if (menumode == WM_OPTION || menumode == WM_COMBO)
+			n.sx -= optionrect.width;
+		// MH-2007-03-16 [[ Bug 3598 ]] Centering of the label did not work correctly on mac os classic and non vista windows option buttons.
+		if (menumode == WM_OPTION && ((OXTThemeGetLook() == LF_WIN95 && !d.themed_menu) || OXTThemeGetLook() == LF_MAC))
+			n.sx = d.content_rect . x + (d.content_rect . width - leftmargin) / 2 - n.width / 2;
+		if (menumode == WM_CASCADE)
+			n.sx -= rect.height >> 1;
+		break;
+	case F_ALIGN_RIGHT:
+		n.sx = d.shadowrect.x + d.shadowrect.width - rightmargin - n.width
+		     - (borderwidth - DEFAULT_BORDER);
+		if (menumode == WM_OPTION)
+			n.sx -= optionrect.width << 1;
+		if (menumode == WM_CASCADE)
+			n.sx -= rect.height;
+		break;
+	}
+}
+
+#if defined(_MACOSX)
+// Whether its words are white, as they are on the accent colour
+bool OXTButton::haswhitelabel(const OXTButtonDrawing& d)
+{
+	// FG-2014-10-29: [[ Bugfix 13842 ]] On Yosemite, glowing buttons
+	// should draw with white text.
+	// tperry 18th October 2025: Extended to handle default buttons with accent color
+	// OXT-Beyond: a hilited one only before macOS 11. From
+	// macOS 11 AppKit draws a hilited push button (setHighlighted,
+	// mac-theme-draw.mm) a light grey in the light appearance, not in
+	// the accent colour, and a white label on it could hardly be
+	// seen (the Dictionary's chosen syntax, "xTalk Script"); it
+	// takes the label's own colour there, as an unhilited one
+	// does. A default button keeps its white label on the accent
+	// colour, and macOS 10.10 to 10.15 are as before
+	if (IsMacLFAM() && OXTOSVersionGetCurrent() >= OXTOSVersionMake(10,10,0)
+		&& !(flags & F_DISABLED) && d.isstdbtn && getstyleint(flags) == F_STANDARD
+		&& (((state & CS_HILITED) && OXTOSVersionGetCurrent() < OXTOSVersionMake(10,16,0))
+			|| (state & CS_SHOW_DEFAULT))
+		&& rect.height <= 24 && OXTUIDC::isapplicationactive())
+		return true;
+	
+	// tperry 18th October 2025: Default button with accent color needs white text
+	// OXT-Beyond: only while the app is active, as above. In
+	// the background the theme draws a default button plain,
+	// without its accent colour (drawstandardbutton:
+	// WTHEME_STATE_SUPPRESSDEFAULT), and a white label on it
+	// could not be seen: after a script launched another app
+	// every default button was white on white (Skids,
+	// openxtalk.org p=26152). It has the label's own colour
+	// there, as any other button has
+	uint2 t_index;
+	if ((state & CS_SHOW_DEFAULT) && !(flags & F_DISABLED) && d.isstdbtn
+		&& getstyleint(flags) == F_STANDARD
+		&& !getcindex(DI_FORE, t_index) && !getpindex(DI_FORE, t_index)
+		&& OXTUIDC::isapplicationactive())
+	{
+		return true;
+	}
+
+	return false;
+}
+#endif
+
+// The lines of its name or label, and its icon beside them. True when its icon is drawn
+bool OXTButton::drawname(OXTDC *dc, OXTButtonDrawing& d, OXTStringRef p_label)
+{
+	// Split the string on the newlines
+	OXTAutoArrayRef lines;
+	if (!OXTStringSplit(p_label, OXTSTR("\n"), nil, kOXTCompareExact, &lines))
+	{
+		// (The button is drawn without its name)
+		lines = kOXTEmptyArray;
+		OXTNoMemoryTellScript();
+	}
+	OXTButtonLines n;
+	n.count = OXTArrayGetCount(*lines);
+	placename(d, n);
+
+	coord_t starty = n.sy;
+	n.width = 0;
+
+	dc->save();
+	dc->cliprect(d.content_rect);
+
+	// MW-2014-06-19: [[ IconGravity ]] Use old method of calculating icon location if gravity is none.
+	bool t_icon_is_drawn = false;
+	if (flags & F_SHOW_ICON && icons != NULL && icons->curicon != NULL && m_icon_gravity == kOXTGravityNone)
+	{
+		placeicon(d, n);
+		icons->curicon->drawcentered(dc, d.centerx + d.loff, d.centery + d.loff, (state & CS_HILITED) != 0);
+		t_icon_is_drawn = true;
+	}
+
+	// OXT-Beyond: a disabled label on a background the theme makes
+	// dark is drawn once, in a grey, not etched
+	// (OXTButtonDisabledInkOnDarkTheme)
+	OXTColor t_disabled_ink = {0, 0, 0};
+	bool t_flat_disabled;
+	t_flat_disabled = (flags & F_DISABLED) != 0 && !d.themed_menu && OXTThemeGetLook() == LF_WIN95
+	                  && OXTButtonDisabledInkOnDarkTheme(this, dc, t_disabled_ink);
+
+	uindex_t t_totallen = 0;
+	for (uindex_t t_line = 0 ; t_line < n.count ; t_line++)
+	{
+		// Note: 'lines' is an array of strings
+		OXTValueRef lineval = nil;
+		OXTArrayFetchValueAtIndex(*lines, t_line + 1, lineval);
+		OXTStringRef line = (OXTStringRef)(lineval);
+        // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
+        n.width = OXTFontMeasureTextFloat(m_font, line, getstack() -> getdevicetransform());
+		
+		// Mnemonic position calculation
+		uindex_t t_mnemonic = 0;
+		uindex_t t_linelen = OXTStringGetLength(line);
+		if (mnemonic > t_totallen && mnemonic <= t_totallen + t_linelen)
+			t_mnemonic = mnemonic - t_totallen;
+		
+		placeline(d, n, t_line == 0);
+		uint2 fontstyle;
+		fontstyle = gettextstyle();
+		if (t_flat_disabled)
+			dc -> setforeground(t_disabled_ink);
+		else if ((flags & F_DISABLED) != 0 && !d.themed_menu && OXTThemeGetLook() == LF_WIN95)
+		{
+			drawlabel(dc, OXTRealToInteger<int2>(floorf(n.sx + 1 + d.loff)), OXTRealToInteger<int>(floorf(n.sy + 1 + d.loff)), OXTRealToInteger<uint2>(n.width), d.shadowrect, line, fontstyle, t_mnemonic);
+			if (getstyleint(flags) == F_MENU && menumode == WM_CASCADE)
+			{
+				d.shadowrect.x++;
+				d.shadowrect.y++;
+				drawcascade(dc, d.shadowrect); // draw arrow in text color
+				d.shadowrect.x--;
+				d.shadowrect.y--;
+			}
+			setforeground(dc, DI_BOTTOM, False);
+		}
+#if defined(_MACOSX)
+		if (haswhitelabel(d))
+		{
+			OXTColor t_white;
+			t_white.red = t_white.green = t_white.blue = 0xFFFF;
+			dc->setforeground(t_white);
+		}
+		// PM-2014-11-26: [[ Bug 14070 ]] [Removed code] Make sure text color in menuButton inverts when hilited
+#endif
+		drawlabel(dc, OXTRealToInteger<int2>(floorf(n.sx + d.loff)), OXTRealToInteger<int>(floorf(n.sy + d.loff)), OXTRealToInteger<uint2>(n.width), d.shadowrect, line, fontstyle, t_mnemonic);
+
+		if (getstyleint(flags) == F_MENU && menumode == WM_CASCADE && !d.themed_menu)
+			drawcascade(dc, d.shadowrect); // draw arrow in text color
+		if ((flags & F_DISABLED && OXTThemeGetLook() == LF_WIN95) || d.themed_menu)
+			setforeground(dc, DI_TOP, False);
+		n.sy += n.height;
+		
+		t_totallen += t_linelen;
+	}
+
+	dc->restore();
+
+	if (labelwidth != 0 && !isunnamed())
+	{
+		OXTStringRef t_name = OXTNameGetString(getname());
+        drawdirectionaltext(dc, rect.x + leftmargin, OXTRealToInteger<int2>(starty), t_name, m_font);
+	}
+	
+	// MW-2012-01-27: [[ Bug 9432 ]] Native GTK handles focus borders itself
+	//   so don't render the win95-style one.
+	if (OXTThemeGetLook() == LF_WIN95 && !IsNativeGTK() && state & CS_KFOCUSED && !(flags & F_AUTO_ARM) && !d.white)
+	{
+		OXTRectangle trect;
+		if (d.indicator && n.count == 1)
+			OXTU_set_rect(trect, OXTRealToInteger<int2>(n.sx - 1), OXTRealToInteger<int2>(starty - n.ascent), OXTRealToInteger<uint2>(n.width + 2), OXTRealToInteger<uint2>(n.ascent + n.descent));
+		else
+			trect = OXTU_reduce_rect(d.shadowrect, 3);
+
+		drawnamefocus(dc, trect);
+	}
+
+	return t_icon_is_drawn;
+}
+
+// The dots around it, or around its words, while it has the focus
+void OXTButton::drawnamefocus(OXTDC *dc, OXTRectangle trect)
+{
+#if defined(X11) || defined(_WINDOWS)
+	dc->setforeground(dc->getblack());
+	dc->setfillstyle(FillSolid, nil, 0, 0);
+	dc->setlineatts(1, LineOnOffDash, CapButt, JoinBevel);				
+	dc->setdashes(0, dotlist, 2);
+	dc->setfunction(GXinvert);
+
+	// MM-2013-11-05: [[ Bug 11355 ]] - Handle the insetting of the dashed border manually - was causing drawing artefacts previously.
+	trect . width -= 1; trect . height -= 1;
+	dc->drawrect(trect, false);
+
+	dc->setfunction(GXcopy);
+	dc->setlineatts(0, LineSolid, CapButt, JoinBevel);
+#else
+	// Windows 95 and Mac don't support user line styles, so kludge away
+	setforeground(dc, DI_BACK, False);
+	dc->setbackground(dc->getblack());
+	dc->setfillstyle(FillOpaqueStippled, nil, 0, 0);
+	OXTRectangle xrect = trect;
+	xrect.height = 1;
+	dc->fillrect(xrect);
+	xrect.y = trect.y + trect.height - 1;
+	dc->fillrect(xrect);
+	xrect = trect;
+	xrect.width = 1;
+	dc->fillrect(xrect);
+	xrect.x = trect.x + trect.width - 1;
+	dc->fillrect(xrect);
+	dc->setbackground(OXTscreen->zero_pixel);
+	dc->setfillstyle(FillSolid, nil, 0 , 0);
+#endif
 }
 
 void OXTButton::drawlabel(OXTDC *dc, int2 sx, int sy, uint2 twidth, const OXTRectangle &srect, OXTStringRef p_label, uint2 fstyle, uindex_t p_mnemonic)
@@ -876,14 +968,14 @@ void OXTButton::drawlabel(OXTDC *dc, int2 sx, int sy, uint2 twidth, const OXTRec
 
     drawdirectionaltext(dc, sx, sy, p_label, m_font);
 	
-	if (!OXTStringIsEmpty(acceltext))
+	if (!OXTStringIsEmpty(*acceltext))
 	{
         // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
-        uint2 awidth = OXTFontMeasureText(m_font, acceltext, getstack() -> getdevicetransform());
+        uint2 awidth = OXTFontMeasureText(m_font, *acceltext, getstack() -> getdevicetransform());
 		if (rightmargin == defaultmargin || menucontrol == MENUCONTROL_ITEM)
-            drawdirectionaltext(dc, srect.x + srect.width - rightmargin - awidth, sy, acceltext, m_font);
+            drawdirectionaltext(dc, srect.x + srect.width - rightmargin - awidth, sy, *acceltext, m_font);
 		else
-            drawdirectionaltext(dc, srect.x + srect.width - rightmargin, sy, acceltext, m_font);
+            drawdirectionaltext(dc, srect.x + srect.width - rightmargin, sy, *acceltext, m_font);
 	}
 
 	if (fstyle & FA_UNDERLINE)
@@ -1767,69 +1859,101 @@ bool OXTButton::getmenuitemarmedink(OXTDC *dc, OXTColor &r_ink)
 #endif
 }
 
-void OXTButton::drawtabs(OXTDC *dc, OXTRectangle &srect)
+// The tabs of a tab panel, and the one that is being drawn
+struct OXTButtonTabs
 {
-	OXTPoint p[10];  //polygon for each tab
-	OXTPoint box[6]; //polygon for outline the entire tab box
-	int2 topx = 0;
-	uint2 topwidth = 0;
-    uint2 theight = OXTRealToInteger<uint2>(ceilf(OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font)));
-    uint2 t_tab_button_height = theight + 4;      // Magic number for padding
-    uint2 t_pane_y_offset = t_tab_button_height;
-	int2 taboverlap,tabrightmargin,tableftmargin,tabstartoffset;
-	taboverlap = tabrightmargin = tableftmargin = 0;
-	tabstartoffset = 2;
+	// What they are measured by: the height of their words, the height of a tab, how far down its
+	// pane begins, and a theme's margins
+	uint2 height;
+	uint2 button_height;
+	uint2 pane_y_offset;
+	int2 overlap;
+	int2 rightmargin;
+	int2 leftmargin;
+	// How many there are, and which of them the mouse is down on (MAXUINT2 for none)
+	uindex_t count;
+	uint2 pressed;
+	OXTWidgetInfo winfo;
+	// The one that is being drawn: where it begins, and how wide it is
+	int2 x;
+	uint2 width;
+	// Its words: where they begin (less than 0 where the tab begins left of the window), their
+	// baseline, how much lower they are than those of the chosen tab, and whether they are light
+	int2 textx;
+	int2 y;
+	int2 yoffset;
+	Boolean reversetext;
+	// Where the pane's outline has its gap: in the Mac's look, and in the look of Windows and Motif
+	OXTPoint box[6];
+	int2 topx;
+	uint2 topwidth;
+};
+
+void OXTButton::measuretabs(const OXTRectangle& srect, OXTButtonTabs& t)
+{
+	t.height = OXTRealToInteger<uint2>(ceilf(OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font)));
+	t.button_height = t.height + 4;      // Magic number for padding
+	t.pane_y_offset = t.button_height;
+	t.overlap = t.rightmargin = t.leftmargin = 0;
+	int2 tabstartoffset = 2;
 	//catch the values here
 	if (OXTThemeGetCurrent() && OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TAB))
 	{
-		taboverlap = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABOVERLAP);
-		tabrightmargin = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABRIGHTMARGIN);
-		tableftmargin = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABLEFTMARGIN);
+		t.overlap = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABOVERLAP);
+		t.rightmargin = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABRIGHTMARGIN);
+		t.leftmargin = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABLEFTMARGIN);
 		tabstartoffset = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABSTARTOFFSET);
         
         // If the theme uses a fixed tab button height, force the height to it
         uint2 t_fixed_height = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABBUTTON_HEIGHT);
         if (t_fixed_height != 0)
-            t_tab_button_height = t_fixed_height;
+            t.button_height = t_fixed_height;
         
         // If the theme uses tab buttons that overlap the pane, adjust the
         // offset at which the pane is drawn.
         if (OXTThemeGetCurrent()->getthemepropbool(WTHEME_PROP_TABBUTTONSOVERLAPPANE))
-            t_pane_y_offset = t_tab_button_height / 2;
+            t.pane_y_offset = t.button_height / 2;
 	}
-	int2 curx = srect.x + tabstartoffset;
-    int2 cury = OXTRealToInteger<int2>(srect.y + (t_tab_button_height - theight + 1)/2 + ceilf(OXTFontGetAscent(m_font) + OXTFontGetLeading(m_font)));
-	int2 yoffset = 0;
-	uint2 i;
-	uint2 curtab = MAXUINT2;
-	Boolean reversetext = False;
+	t.x = srect.x + tabstartoffset;
+	t.y = OXTRealToInteger<int2>(srect.y + (t.button_height - t.height + 1)/2 + ceilf(OXTFontGetAscent(m_font) + OXTFontGetLeading(m_font)));
+	t.yoffset = 0;
+	t.pressed = MAXUINT2;
+	t.reversetext = False;
 	uint2 t_mousetab;
-	t_mousetab = getmousetab(curx);
+	t_mousetab = getmousetab(t.x);
 	if (state & CS_MFOCUSED && tabselectonmouseup())
-		curtab = t_mousetab == starttab ? starttab : MAXUINT2;
+		t.pressed = t_mousetab == starttab ? starttab : MAXUINT2;
 	if (IsMacEmulatedLF())
 	{
-		theight -= 2;
+		t.height -= 2;
 
 		// The box below the tabs has a gap where the chosen one is. Where none is, its two
 		// ends lie one on the other
-		box[0].x = srect.x + srect.width / 2 + 1;
-		box[5].x = box[0].x - 2;
-		box[0].y = box[5].y = srect.y + theight;
+		t.box[0].x = srect.x + srect.width / 2 + 1;
+		t.box[5].x = t.box[0].x - 2;
+		t.box[0].y = t.box[5].y = srect.y + t.height;
 	}
-	OXTWidgetInfo tabwinfo;
-	tabwinfo.type = WTHEME_TYPE_TAB;
-	getwidgetthemeinfo(tabwinfo);
-	
-	uindex_t t_ntabs;
-	t_ntabs = OXTArrayGetCount(tabs);
-	for (i = 0 ; i < t_ntabs ; i++)
+
+	t.winfo.type = WTHEME_TYPE_TAB;
+	getwidgetthemeinfo(t.winfo);
+
+	t.count = OXTArrayGetCount(*tabs);
+	t.topx = 0;
+	t.topwidth = 0;
+}
+
+void OXTButton::drawtabs(OXTDC *dc, OXTRectangle &srect)
+{
+	OXTButtonTabs t;
+	measuretabs(srect, t);
+
+	bool t_themed;
+	t_themed = OXTThemeGetCurrent() && OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TABPANE) &&
+	           OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TAB);
+	for (uint2 i = 0 ; i < t.count ; i++)
 	{
 		Boolean disabled = False;
-		OXTValueRef t_tabval = nil;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, i + 1, t_tabval);
-		OXTStringRef t_tab;
-		t_tab = (OXTStringRef)t_tabval;
+		OXTStringRef t_tab = gettab(i + 1);
 		OXTRange t_range = OXTRangeMake(0, OXTStringGetLength(t_tab));
 		if (OXTStringGetCharAtIndex(t_tab, 0) == '(')
 		{
@@ -1837,365 +1961,390 @@ void OXTButton::drawtabs(OXTDC *dc, OXTRectangle &srect)
 			t_range.offset++;
 			t_range.length--;
 		}
-		// The x coord of the beginning of the button text. OXT-Beyond: It is less than 0 where the
-		// tab begins left of the window.
-		int2 textx;
         // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
-        uint2 twidth = OXTFontMeasureTextSubstring(m_font, t_tab, t_range, getstack() -> getdevicetransform());
+		t.width = OXTFontMeasureTextSubstring(m_font, t_tab, t_range, getstack() -> getdevicetransform());
 
-		if (OXTThemeGetCurrent() && OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TABPANE) &&
-		        OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TAB))
+		if (t_themed)
+			drawthemedtab(dc, srect, t, i, disabled == True);
+		else if (OXTThemeGetLook() == LF_MAC)
+			drawmactab(dc, srect, t, i);
+		else
+			drawplaintab(dc, srect, t, i);
+
+		drawtabtext(dc, t, t_tab, t_range, disabled == True);
+		t.x += t.width;
+	}
+
+	// (a theme has drawn the pane with the tabs)
+	if (t_themed)
+		return;
+
+	if (OXTThemeGetLook() == LF_MAC)
+		drawmactabpane(dc, srect, t);
+	else
+		drawplaintabpane(dc, srect, t);
+}
+
+// A tab as the theme draws it, and the pane with the first or the chosen one
+void OXTButton::drawthemedtab(OXTDC *dc, const OXTRectangle& srect, OXTButtonTabs& t, uint2 i, bool disabled)
+{
+	t.textx = t.x + t.leftmargin;
+	t.width += t.leftmargin + t.rightmargin;
+	t.winfo.state = disabled || flags & F_DISABLED? WTHEME_STATE_DISABLED: WTHEME_STATE_CLEAR;
+	t.winfo.attributes = WTHEME_ATT_CLEAR;
+	if (i == menuhistory)
+		t.winfo.attributes |= WTHEME_ATT_TABRIGHTEDGE;
+	else if (i + 2 == menuhistory)
+		t.winfo.attributes |= WTHEME_ATT_TABLEFTEDGE;
+
+
+	//some themes require that you draw tab pane first to avoid major hacks
+	if ((OXTThemeGetCurrent()->getthemepropbool( WTHEME_PROP_DRAWTABPANEFIRST) && i == 0) ||
+	        (i + 1 == menuhistory && !OXTThemeGetCurrent()->getthemepropbool( WTHEME_PROP_DRAWTABPANEFIRST)))
+	{
+		// MW-2010-04-26: [[ Bug ]] This rect was being computed with an extra pixel width
+		//   and height - 'compute_rect' treats corners as *inclusive*.
+		OXTRectangle tabpanelrect = OXTU_compute_rect(srect.x, srect.y + t.pane_y_offset,
+		                           srect.x + srect.width - 1, srect.y + srect.height - 1);
+		OXTWidgetInfo tabpanelwinfo;
+		tabpanelwinfo.type = WTHEME_TYPE_TABPANE;
+		getwidgetthemeinfo(tabpanelwinfo);
+		tabpanelwinfo.state = flags & F_DISABLED? WTHEME_STATE_DISABLED: 0;
+		OXTWidgetTabPaneInfo inf = { 0, 0 };
+		if (i + 1 == menuhistory)
 		{
-			textx = curx + tableftmargin;
-			twidth += tableftmargin + tabrightmargin;
-			tabwinfo.state = disabled == True || flags & F_DISABLED? WTHEME_STATE_DISABLED: WTHEME_STATE_CLEAR;
-			tabwinfo.attributes = WTHEME_ATT_CLEAR;
-			if (i == menuhistory)
-				tabwinfo.attributes |= WTHEME_ATT_TABRIGHTEDGE;
-			else if (i + 2 == menuhistory)
-				tabwinfo.attributes |= WTHEME_ATT_TABLEFTEDGE;
+			//tell tab pane where not to draw border for selected tab
+			inf.gap_start = t.x - srect.x;
+			inf.gap_length = t.width;
+		}
+		tabpanelwinfo.datatype = WTHEME_DATA_TABPANE;
+		tabpanelwinfo.data = &inf;
+		OXTThemeGetCurrent()->drawwidget(dc, tabpanelwinfo,tabpanelrect);
+	}
+	if (i + 1 == menuhistory)
+	{
+		t.winfo.state |= WTHEME_STATE_HILITED;
+		t.yoffset = 0;
+	}
+	else
+	{
+		if (i == t.pressed)
+			t.winfo.state |= WTHEME_STATE_PRESSED | WTHEME_STATE_HOVER;
+		else if (i == focusedtab && ishovering)
+			t.winfo.state |= WTHEME_STATE_HOVER;
+		t.yoffset = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABNONSELECTEDOFFSET);
 
+	}
+	if (i == 0)
+		t.winfo.attributes |= WTHEME_ATT_TABFIRSTSELECTED;
+	//
 
-			//some themes require that you draw tab pane first to avoid major hacks
-			if ((OXTThemeGetCurrent()->getthemepropbool( WTHEME_PROP_DRAWTABPANEFIRST) && i == 0) ||
-			        (i + 1 == menuhistory && !OXTThemeGetCurrent()->getthemepropbool( WTHEME_PROP_DRAWTABPANEFIRST)))
-			{
-				// MW-2010-04-26: [[ Bug ]] This rect was being computed with an extra pixel width
-				//   and height - 'compute_rect' treats corners as *inclusive*.
-				OXTRectangle tabpanelrect = OXTU_compute_rect(srect.x, srect.y + t_pane_y_offset,
-				                           srect.x + srect.width - 1, srect.y + srect.height - 1);
-				OXTWidgetInfo tabpanelwinfo;
-				tabpanelwinfo.type = WTHEME_TYPE_TABPANE;
-				getwidgetthemeinfo(tabpanelwinfo);
-				tabpanelwinfo.state = flags & F_DISABLED? WTHEME_STATE_DISABLED: 0;
-				OXTWidgetTabPaneInfo inf = { 0, 0 };
-				if (i + 1 == menuhistory)
-				{
-					//tell tab pane where not to draw border for selected tab
-					inf.gap_start = curx - srect.x;
-					inf.gap_length = twidth;
-				}
-				tabpanelwinfo.datatype = WTHEME_DATA_TABPANE;
-				tabpanelwinfo.data = &inf;
-				OXTThemeGetCurrent()->drawwidget(dc, tabpanelwinfo,tabpanelrect);
-			}
-			if (i + 1 == menuhistory)
-			{
-				tabwinfo.state |= WTHEME_STATE_HILITED;
-				yoffset = 0;
-			}
-			else
-			{
-				if (i == curtab)
-					tabwinfo.state |= WTHEME_STATE_PRESSED | WTHEME_STATE_HOVER;
-				else if (i == focusedtab && ishovering)
-					tabwinfo.state |= WTHEME_STATE_HOVER;
-				yoffset = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABNONSELECTEDOFFSET);
-
-			}
-			if (i == 0)
-				tabwinfo.attributes |= WTHEME_ATT_TABFIRSTSELECTED;
-			//
-
-			if (i==0)
-                tabwinfo.attributes |= WTHEME_ATT_FIRSTTAB;
-            // MW-2014-04-25: [[ Bug 6400 ]] A tab can be both first and last :)
-            if (i == (t_ntabs - 1))
-				tabwinfo.attributes |= WTHEME_ATT_LASTTAB;
-            
-			OXTRectangle tabrect = OXTU_compute_rect(curx, srect.y + yoffset, curx + twidth, srect.y + t_tab_button_height);
-			if (OXTThemeGetCurrent()->getthemeid() != LF_NATIVEGTK || (srect.x + srect.width > curx + twidth + 5 &&
-			        srect.y + srect.height > (srect.y + theight * 2)))
-				OXTThemeGetCurrent()->drawwidget(dc, tabwinfo, tabrect);
-			twidth -= taboverlap;
+	if (i==0)
+        t.winfo.attributes |= WTHEME_ATT_FIRSTTAB;
+    // MW-2014-04-25: [[ Bug 6400 ]] A tab can be both first and last :)
+    if (i == (t.count - 1))
+		t.winfo.attributes |= WTHEME_ATT_LASTTAB;
+    
+	OXTRectangle tabrect = OXTU_compute_rect(t.x, srect.y + t.yoffset, t.x + t.width, srect.y + t.button_height);
+	if (OXTThemeGetCurrent()->getthemeid() != LF_NATIVEGTK || (srect.x + srect.width > t.x + t.width + 5 &&
+	        srect.y + srect.height > (srect.y + t.height * 2)))
+		OXTThemeGetCurrent()->drawwidget(dc, t.winfo, tabrect);
+	t.width -= t.overlap;
 
 #ifdef _MACOSX
-            // FG-2014-10-24: [[ Bugfix 11912 ]]
-            // On OSX, reverse the text colour for selected tab buttons
-            if (i+1 == menuhistory)
-                reversetext = True;
-            else
-                reversetext = False;
+    // FG-2014-10-24: [[ Bugfix 11912 ]]
+    // On OSX, reverse the text colour for selected tab buttons
+    if (i+1 == menuhistory)
+        t.reversetext = True;
+    else
+        t.reversetext = False;
 #endif
-		}
-		else
-			switch (OXTThemeGetLook())
-			{
-			case LF_MAC:
-				textx = curx + theight / 2 + 2;
-				//draw black line (the outer most line)
-				p[0].x = curx;
-				p[0].y = p[7].y = srect.y + theight;
+}
 
-				p[1].x = p[0].x + (theight - 2) / 3;
-				p[1].y = p[6].y = srect.y + 3;
+// A tab in the look of the Mac before Mac OS X
+void OXTButton::drawmactab(OXTDC *dc, const OXTRectangle& srect, OXTButtonTabs& t, uint2 i)
+{
+	OXTPoint p[8];
+	t.textx = t.x + t.height / 2 + 2;
+	//draw black line (the outer most line)
+	p[0].x = t.x;
+	p[0].y = p[7].y = srect.y + t.height;
 
-				p[2].x = p[1].x + 2;
-				p[2].y = p[5].y = p[1].y - 2;
+	p[1].x = p[0].x + (t.height - 2) / 3;
+	p[1].y = p[6].y = srect.y + 3;
 
-				p[3].x = p[2].x + 2;
-				p[3].y = p[4].y = srect.y;
-				//p[3] is the straight line on top of the tab/button
-				p[4].x = p[3].x + twidth + 2;
-				p[5].x = p[4].x + 2;
-				p[6].x = p[5].x + 2;
-				p[7].x = p[6].x + (theight - 2) / 3;
+	p[2].x = p[1].x + 2;
+	p[2].y = p[5].y = p[1].y - 2;
 
-				//fill tab with color
-				p[0].y += 2;
-				p[7].y = p[0].y;
-				reversetext = False;
+	p[3].x = p[2].x + 2;
+	p[3].y = p[4].y = srect.y;
+	//p[3] is the straight line on top of the tab/button
+	p[4].x = p[3].x + t.width + 2;
+	p[5].x = p[4].x + 2;
+	p[6].x = p[5].x + 2;
+	p[7].x = p[6].x + (t.height - 2) / 3;
 
-				if (i + 1 == menuhistory) //the tab that is on top(current tab)
-					setforeground(dc, DI_BACK, False); //fill with background color
-				else
-					if (i == curtab)
-					{
-						dc->setforeground(maccolors[MAC_SHADOW]);
-						dc->setfillstyle(FillSolid, nil, 0, 0);
-						reversetext = True;
-					}
-					else
-						setforeground(dc, DI_SHADOW, False);
-				dc->fillpolygon(p, 8);
-				p[0].y -= 2;
-				p[7].y = p[0].y;
+	//fill tab with color
+	p[0].y += 2;
+	p[7].y = p[0].y;
+	t.reversetext = False;
 
-				//draw Black outline
-				dc->setforeground(dc->getblack());
-				dc->setfillstyle(FillSolid, nil, 0, 0);
-				dc->drawlines(p, 8);
-
-				if (i + 1 == menuhistory)
-				{//Set the coord of Black box under the tab.
-
-
-					//keep the first point and last point of the current tab button
-					box[0] = p[0];
-					box[5] = p[7];
-				}
-
-				//define gray polygon (inside of black line)
-				p[0].x += 1;
-				//p[0].y and p[7].y no change
-				p[1].x += 1;
-				p[6].y = p[1].y;
-				p[2].y += 1;
-				p[5].y = p[2].y;
-				p[3].y += 1;
-				p[4].y += 1;
-				p[4].x -= 1;
-				p[5].x -= 1;
-				p[6].x -= 1;
-				p[7].x -= 1;
-				if (i + 1 != menuhistory)
-				{//if not current tab, draw this polygon
-					setforeground(dc, DI_BOTTOM, False);
-					dc->drawlines(p, 8);
-				}
-				//draw white plygon (inside of gray line)
-				p[0].x += 1; //only draw to p[4] point
-				p[1].y += 2; //p[1].x and p[3].x are unchanged
-				p[2].x += 1;
-				p[2].y += 1;
-				p[3].y += 1;
-				p[4].y += 1;
-				p[4].x += 1;
-				setforeground(dc, DI_TOP, False);
-				dc->drawlines(p, 5);
-
-				twidth += theight * 2 / 3 + 9;
-				break;
-			default:
-				twidth += 12;
-				uint2 index;
-				if (i + 1 == menuhistory
-				        || (!getcindex(DI_SHADOW, index) && !getpindex(DI_SHADOW, index)))
-				{
-					setforeground(dc, DI_BACK, False); //fill with background color
-					// OXT-Beyond: on the web, the theme's face rather than
-					// the card's colour, as the tab panel's pane
-					// (getwebthemeface)
-					OXTColor t_web_face;
-					if (getwebthemeface(dc -> gettype(), t_web_face))
-					{
-						dc -> setforeground(t_web_face);
-						dc -> setfillstyle(FillSolid, nil, 0, 0);
-					}
-				}
-				else
-					setforeground(dc, DI_SHADOW, False);
-				OXTRectangle trect;
-				if (i + 1 == menuhistory)
-				{
-					trect.x = curx + 1;
-					trect.width = twidth + 4;
-					trect.y = srect.y + 1;
-					trect.height = theight + 2;
-					yoffset = 0;
-				}
-
-
-				else
-				{
-					trect.x = curx + 3;
-					trect.width = twidth - 5;
-					trect.y = srect.y + 2;
-					trect.height = theight - 3;
-					yoffset = 2;
-				}
-				dc->fillrect(trect);
-				setforeground(dc, DI_TOP, False);
-				textx = curx + 8; //set the x coord of the button text
-				if (i + 1 == menuhistory)
-				{
-					topx = curx;
-					topwidth = twidth + 2;
-					p[0].x = p[1].x = curx;
-					p[2].x = curx + 2;
-					p[3].x = curx + twidth;
-					p[0].y = srect.y + theight;
-
-					p[1].y = srect.y + 2;
-					p[2].y = p[3].y = srect.y;
-					dc->drawlines(p, 4);
-					p[0].x = p[1].x = curx + twidth + 1;
-					p[0].y = srect.y + 2;
-					p[1].y = srect.y + theight;
-					setforeground(dc, DI_BOTTOM, False);
-					dc->drawlines(p, 2);
-					p[2].x = ++p[1].x;
-					p[2].y = p[1].y;
-					p[0].y--;
-					p[1].y = p[0].y + 1;
-					dc->setforeground(dc->getblack());
-					dc->setfillstyle(FillSolid, nil, 0, 0);
-					dc->drawlines(p, 3);
-				}
-
-				else
-				{
-					p[0].x = p[1].x = curx + 2;
-					p[2].x = curx + 4;
-					p[3].x = curx + twidth - 1;
-					p[0].y = srect.y + theight - 1;
-					p[1].y = srect.y + 4;
-					p[2].y = p[3].y = srect.y + 2;
-					if (i == menuhistory)
-					{
-						p[1].x++;
-						p[1].y--;
-						dc->drawlines(&p[1], 3);
-					}
-					else
-						dc->drawlines(p, 4);
-					if (i + 2 != menuhistory)
-					{
-						p[0].x = p[1].x = curx + twidth;
-						p[0].y = srect.y + 4;
-						p[1].y = srect.y + theight - 1;
-						setforeground(dc, DI_BOTTOM, False);
-						dc->drawlines(p, 2);
-						p[2].x = ++p[1].x;
-						p[2].y = p[1].y;
-						p[0].y--;
-						p[1].y = p[0].y + 1;
-						dc->setforeground(dc->getblack());
-						dc->setfillstyle(FillSolid, nil, 0, 0);
-						dc->drawlines(p, 3);
-					}
-				}
-			}
-		if (disabled || flags & F_DISABLED)
+	if (i + 1 == menuhistory) //the tab that is on top(current tab)
+		setforeground(dc, DI_BACK, False); //fill with background color
+	else
+		if (i == t.pressed)
 		{
-
-			switch (OXTThemeGetLook())
-			{
-			case LF_MOTIF:
-				setforeground(dc, DI_FORE, False);
-				dc->setopacity(127);
-				break;
-			case LF_MAC:
-				dc->setforeground(dc->getgray());
-				dc->setfillstyle(FillSolid, nil, 0, 0);
-				break;
-			default:
-				setforeground(dc, DI_TOP, False);
-                dc -> drawtext_substring(textx, cury + yoffset + 1, t_tab, t_range, m_font, false, kOXTDrawTextNoBreak);
-				setforeground(dc, DI_BOTTOM, False);
-				break;
-			}
-		}
-		else
-			if (reversetext)
-				setforeground(dc, DI_PSEUDO_BUTTON_TEXT_SEL, False, True);
-			else
-				setforeground(dc, DI_PSEUDO_BUTTON_TEXT, False);
-        // AL-2014-09-24: [[ Bug 13528 ]] Don't draw character indicating button is disabled
-        dc -> drawtext_substring(textx, cury + yoffset, t_tab, t_range, m_font, false, kOXTDrawTextNoBreak);
-		if ((disabled || flags & F_DISABLED) && OXTThemeGetLook() == LF_MOTIF)
-			dc->setfillstyle(FillSolid, nil, 0 , 0);
-		curx += twidth;
-	} //end of tab buttons loop
-	if (!(OXTThemeGetCurrent() && OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TABPANE) &&
-	        OXTThemeGetCurrent()->iswidgetsupported(WTHEME_TYPE_TAB)))
-	{//already done with draw panel
-		switch (OXTThemeGetLook())
-		{
-		case LF_MAC:
-			//draw the Black box first
-			box[1].x = box[2].x = srect.x;
-			box[1].y = box[0].y;
-			box[2].y = box[3].y = srect.y + srect.height - 1;
-			box[3].x = box[4].x = srect.x + srect.width - 1;
-			box[4].y = box[5].y;
-			dc->setforeground(dc->getblack());
+			dc->setforeground(maccolors[MAC_SHADOW]);
 			dc->setfillstyle(FillSolid, nil, 0, 0);
-			dc->drawlines(box, 6);
-			//draw gray box(inside of black box) under the tab
-			box[0].x += 1;
-			box[0].y = box[1].y = box[4].y = box[5].y += 1;
-			box[2].x = box[1].x += 1;
-			box[2].y = box[3].y -= 1;
-			box[3].x = box[4].x -= 1;
+			t.reversetext = True;
+		}
+		else
+			setforeground(dc, DI_SHADOW, False);
+	dc->fillpolygon(p, 8);
+	p[0].y -= 2;
+	p[7].y = p[0].y;
+
+	//draw Black outline
+	dc->setforeground(dc->getblack());
+	dc->setfillstyle(FillSolid, nil, 0, 0);
+	dc->drawlines(p, 8);
+
+	if (i + 1 == menuhistory)
+	{//Set the coord of Black box under the tab.
+
+
+		//keep the first point and last point of the current tab button
+		t.box[0] = p[0];
+		t.box[5] = p[7];
+	}
+
+	//define gray polygon (inside of black line)
+	p[0].x += 1;
+	//p[0].y and p[7].y no change
+	p[1].x += 1;
+	p[6].y = p[1].y;
+	p[2].y += 1;
+	p[5].y = p[2].y;
+	p[3].y += 1;
+	p[4].y += 1;
+	p[4].x -= 1;
+	p[5].x -= 1;
+	p[6].x -= 1;
+	p[7].x -= 1;
+	if (i + 1 != menuhistory)
+	{//if not current tab, draw this polygon
+		setforeground(dc, DI_BOTTOM, False);
+		dc->drawlines(p, 8);
+	}
+	//draw white plygon (inside of gray line)
+	p[0].x += 1; //only draw to p[4] point
+	p[1].y += 2; //p[1].x and p[3].x are unchanged
+	p[2].x += 1;
+	p[2].y += 1;
+	p[3].y += 1;
+	p[4].y += 1;
+	p[4].x += 1;
+	setforeground(dc, DI_TOP, False);
+	dc->drawlines(p, 5);
+
+	t.width += t.height * 2 / 3 + 9;
+}
+
+// A tab in the look of Windows 95 or of Motif
+void OXTButton::drawplaintab(OXTDC *dc, const OXTRectangle& srect, OXTButtonTabs& t, uint2 i)
+{
+	OXTPoint p[4];
+	t.width += 12;
+	uint2 index;
+	if (i + 1 == menuhistory
+	        || (!getcindex(DI_SHADOW, index) && !getpindex(DI_SHADOW, index)))
+	{
+		setforeground(dc, DI_BACK, False); //fill with background color
+		// OXT-Beyond: on the web, the theme's face rather than
+		// the card's colour, as the tab panel's pane
+		// (getwebthemeface)
+		OXTColor t_web_face;
+		if (getwebthemeface(dc -> gettype(), t_web_face))
+		{
+			dc -> setforeground(t_web_face);
+			dc -> setfillstyle(FillSolid, nil, 0, 0);
+		}
+	}
+	else
+		setforeground(dc, DI_SHADOW, False);
+	OXTRectangle trect;
+	if (i + 1 == menuhistory)
+	{
+		trect.x = t.x + 1;
+		trect.width = t.width + 4;
+		trect.y = srect.y + 1;
+		trect.height = t.height + 2;
+		t.yoffset = 0;
+	}
+
+
+	else
+	{
+		trect.x = t.x + 3;
+		trect.width = t.width - 5;
+		trect.y = srect.y + 2;
+		trect.height = t.height - 3;
+		t.yoffset = 2;
+	}
+	dc->fillrect(trect);
+	setforeground(dc, DI_TOP, False);
+	t.textx = t.x + 8; //set the x coord of the button text
+	if (i + 1 == menuhistory)
+	{
+		t.topx = t.x;
+		t.topwidth = t.width + 2;
+		p[0].x = p[1].x = t.x;
+		p[2].x = t.x + 2;
+		p[3].x = t.x + t.width;
+		p[0].y = srect.y + t.height;
+
+		p[1].y = srect.y + 2;
+		p[2].y = p[3].y = srect.y;
+		dc->drawlines(p, 4);
+		p[0].x = p[1].x = t.x + t.width + 1;
+		p[0].y = srect.y + 2;
+		p[1].y = srect.y + t.height;
+		setforeground(dc, DI_BOTTOM, False);
+		dc->drawlines(p, 2);
+		p[2].x = ++p[1].x;
+		p[2].y = p[1].y;
+		p[0].y--;
+		p[1].y = p[0].y + 1;
+		dc->setforeground(dc->getblack());
+		dc->setfillstyle(FillSolid, nil, 0, 0);
+		dc->drawlines(p, 3);
+	}
+
+	else
+	{
+		p[0].x = p[1].x = t.x + 2;
+		p[2].x = t.x + 4;
+		p[3].x = t.x + t.width - 1;
+		p[0].y = srect.y + t.height - 1;
+		p[1].y = srect.y + 4;
+		p[2].y = p[3].y = srect.y + 2;
+		if (i == menuhistory)
+		{
+			p[1].x++;
+			p[1].y--;
+			dc->drawlines(&p[1], 3);
+		}
+		else
+			dc->drawlines(p, 4);
+		if (i + 2 != menuhistory)
+		{
+			p[0].x = p[1].x = t.x + t.width;
+			p[0].y = srect.y + 4;
+			p[1].y = srect.y + t.height - 1;
 			setforeground(dc, DI_BOTTOM, False);
-			dc->drawlines(box, 6);
-			//draw white box(inside of black box) under the tab
-			box[1].x = box[2].x += 1;
-			box[0].y = box[1].y = box[4].y = box[5].y += 1;
-			box[2].y = box[3].y -= 1;
-			box[3].x = box[4].x -= 1;
-			setforeground(dc, DI_TOP, False);
-			dc->drawlines(box, 6);
-			break;
-		default:
-			srect.y += theight;
-			srect.height -= theight;
-			setforeground(dc, DI_TOP, False);
-			p[0].x = p[1].x = srect.x + 2;
-			p[2].x = topx;
-			p[0].y = srect.y + srect.height - 2;
-			p[1].y = p[2].y = srect.y;
-			dc->drawlines(p, 3);
-			p[0].x = topx + topwidth + 1;
-			p[1].x = srect.x + srect.width - 2;
-			p[0].y = srect.y;
 			dc->drawlines(p, 2);
-			setforeground(dc, DI_BOTTOM, False);
-			p[0].x = srect.x + 2;
-			p[1].x = p[2].x = srect.x + srect.width - 2;
-			p[0].y = p[1].y = srect.y + srect.height - 2;
-			p[2].y = srect.y + 1;
-			dc->drawlines(p, 3);
+			p[2].x = ++p[1].x;
+			p[2].y = p[1].y;
+			p[0].y--;
+			p[1].y = p[0].y + 1;
 			dc->setforeground(dc->getblack());
-
 			dc->setfillstyle(FillSolid, nil, 0, 0);
-			p[0].x--;
-			p[0].y = ++p[1].y;
-			p[1].x = ++p[2].x;
 			dc->drawlines(p, 3);
 		}
 	}
+}
+
+void OXTButton::drawtabtext(OXTDC *dc, const OXTButtonTabs& t, OXTStringRef t_tab, OXTRange t_range, bool disabled)
+{
+	if (disabled || flags & F_DISABLED)
+	{
+
+		switch (OXTThemeGetLook())
+		{
+		case LF_MOTIF:
+			setforeground(dc, DI_FORE, False);
+			dc->setopacity(127);
+			break;
+		case LF_MAC:
+			dc->setforeground(dc->getgray());
+			dc->setfillstyle(FillSolid, nil, 0, 0);
+			break;
+		default:
+			setforeground(dc, DI_TOP, False);
+            dc -> drawtext_substring(t.textx, t.y + t.yoffset + 1, t_tab, t_range, m_font, false, kOXTDrawTextNoBreak);
+			setforeground(dc, DI_BOTTOM, False);
+			break;
+		}
+	}
+	else
+		if (t.reversetext)
+			setforeground(dc, DI_PSEUDO_BUTTON_TEXT_SEL, False, True);
+		else
+			setforeground(dc, DI_PSEUDO_BUTTON_TEXT, False);
+    // AL-2014-09-24: [[ Bug 13528 ]] Don't draw character indicating button is disabled
+    dc -> drawtext_substring(t.textx, t.y + t.yoffset, t_tab, t_range, m_font, false, kOXTDrawTextNoBreak);
+	if ((disabled || flags & F_DISABLED) && OXTThemeGetLook() == LF_MOTIF)
+		dc->setfillstyle(FillSolid, nil, 0 , 0);
+}
+
+// The outline of the pane below the tabs, with its gap where the chosen one is
+void OXTButton::drawmactabpane(OXTDC *dc, const OXTRectangle& srect, OXTButtonTabs& t)
+{
+	//draw the Black box first
+	t.box[1].x = t.box[2].x = srect.x;
+	t.box[1].y = t.box[0].y;
+	t.box[2].y = t.box[3].y = srect.y + srect.height - 1;
+	t.box[3].x = t.box[4].x = srect.x + srect.width - 1;
+	t.box[4].y = t.box[5].y;
+	dc->setforeground(dc->getblack());
+	dc->setfillstyle(FillSolid, nil, 0, 0);
+	dc->drawlines(t.box, 6);
+	//draw gray box(inside of black box) under the tab
+	t.box[0].x += 1;
+	t.box[0].y = t.box[1].y = t.box[4].y = t.box[5].y += 1;
+	t.box[2].x = t.box[1].x += 1;
+	t.box[2].y = t.box[3].y -= 1;
+	t.box[3].x = t.box[4].x -= 1;
+	setforeground(dc, DI_BOTTOM, False);
+	dc->drawlines(t.box, 6);
+	//draw white box(inside of black box) under the tab
+	t.box[1].x = t.box[2].x += 1;
+	t.box[0].y = t.box[1].y = t.box[4].y = t.box[5].y += 1;
+	t.box[2].y = t.box[3].y -= 1;
+	t.box[3].x = t.box[4].x -= 1;
+	setforeground(dc, DI_TOP, False);
+	dc->drawlines(t.box, 6);
+}
+
+// The same in the look of Windows 95 or of Motif. What is left of srect is the pane
+void OXTButton::drawplaintabpane(OXTDC *dc, OXTRectangle& srect, const OXTButtonTabs& t)
+{
+	OXTPoint p[3];
+	srect.y += t.height;
+	srect.height -= t.height;
+	setforeground(dc, DI_TOP, False);
+	p[0].x = p[1].x = srect.x + 2;
+	p[2].x = t.topx;
+	p[0].y = srect.y + srect.height - 2;
+	p[1].y = p[2].y = srect.y;
+	dc->drawlines(p, 3);
+	p[0].x = t.topx + t.topwidth + 1;
+	p[1].x = srect.x + srect.width - 2;
+	p[0].y = srect.y;
+	dc->drawlines(p, 2);
+	setforeground(dc, DI_BOTTOM, False);
+	p[0].x = srect.x + 2;
+	p[1].x = p[2].x = srect.x + srect.width - 2;
+	p[0].y = p[1].y = srect.y + srect.height - 2;
+	p[2].y = srect.y + 1;
+	dc->drawlines(p, 3);
+	dc->setforeground(dc->getblack());
+
+	dc->setfillstyle(FillSolid, nil, 0, 0);
+	p[0].x--;
+	p[0].y = ++p[1].y;
+	p[1].x = ++p[2].x;
+	dc->drawlines(p, 3);
 }
 
 void OXTButton::drawmacdefault(OXTDC *dc, const OXTRectangle &srect)

@@ -227,6 +227,16 @@ void OXTCapsuleClose(OXTCapsuleRef self)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+bool OXTCapsuleReadString(IO_handle p_stream, uint32_t p_length, OXTStringRef& r_string)
+{
+	OXTAutoMallocPointer<char> t_cstring;
+	return OXTMemoryAllocate(p_length, &t_cstring) &&
+		IO_read(*t_cstring, p_length, p_stream) == IO_NORMAL &&
+		OXTStringCreateWithNativeChars((const char_t *)*t_cstring, (uindex_t)strnlen(*t_cstring, p_length), r_string);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 static bool OXTCapsuleFillCommon(OXTCapsuleRef self, uint32_t p_data_length, uint32_t p_data_offset, bool p_finished, bool p_foreign, const void *p_data, IO_handle p_file)
 {
 	bool t_success;
@@ -550,17 +560,19 @@ static IO_stat OXTCapsuleStreamRead(void *p_state, void *p_buffer, uint32_t p_bu
 		t_filled += t_amount;
 	}
 
-	// Now just do a read to fill as much of the rest as we can
+	// Now just do a read to fill as much of the rest as we can (what is filled
+	// by now was part of what there was left)
 	uint32_t t_to_read, t_amount_read;
-	t_to_read = OXTMin(t_available, p_buffer_size - t_filled);
+	t_to_read = OXTMin(t_available - OXTMin(t_filled, t_available), p_buffer_size - t_filled);
 	if (!OXTCapsuleRead(self, static_cast<uint8_t *>(p_buffer) + t_filled, t_to_read, t_amount_read))
 		return IO_ERROR;
 
 	// Update filled
 	t_filled += t_amount_read;
 
-	// Store the last byte generated for pushback reasons
-	self -> stream_pushback = static_cast<uint8_t *>(p_buffer)[t_filled - 1];
+	// Store the last byte generated for pushback reasons (there is none at the end)
+	if (t_filled > 0)
+		self -> stream_pushback = static_cast<uint8_t *>(p_buffer)[t_filled - 1];
 
 	// Update the stream offset
 	self -> stream_offset += t_filled;

@@ -63,6 +63,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objptr.h"
 
 #include "exec.h"
+#include "nomemory.h"
 
 
 uint2 OXTButton::mnemonicoffset = 1;
@@ -258,12 +259,12 @@ OXTButton::OXTButton()
 	         | F_ARM_BORDER | F_SHARED_HILITE;
 	bdata = NULL;
 	icons = NULL;
-	label = OXTValueRetain(kOXTEmptyString);
+	label = kOXTEmptyString;
 	labelwidth = 0;
 	menubutton = Button1;
 	menumode = WM_CLOSED;
-	menuname = OXTValueRetain(kOXTEmptyName);
-	menustring = OXTValueRetain(kOXTEmptyString);
+	menuname = kOXTEmptyName;
+	menustring = kOXTEmptyString;
 	menuhistory = 1;
 	menucontrol = MENUCONTROL_NONE;
 	menuobjectkeepers = 0;
@@ -271,8 +272,8 @@ OXTButton::OXTButton()
 	menuhasitemtags = false;
 	m_system_menu = NULL;
 	entry = NULL;
-	tabs = OXTValueRetain(kOXTEmptyArray);
-	acceltext = OXTValueRetain(kOXTEmptyString);
+	tabs = kOXTEmptyArray;
+	acceltext = kOXTEmptyString;
 	accelkey = accelmods = 0;
 	mnemonic = 0;
 	family = 0;
@@ -295,21 +296,21 @@ OXTButton::OXTButton(const OXTButton &bref) : OXTControl(bref)
 	else
 		icons = NULL;
 	bdata = NULL;
-	label = OXTValueRetain(bref.label);
+	label = *bref.label;
 	labelwidth = bref.labelwidth;
 	menuhistory = bref.menuhistory;
 	menulines = bref.menulines;
 	menubutton = bref.menubutton;
 	menumode = bref.menumode;
-	menuname = OXTValueRetain(bref.menuname);
+	menuname = *bref.menuname;
 	menucontrol = bref.menucontrol;
 	menuobjectkeepers = 0;
 	menuhasitemtags = bref.menuhasitemtags;
-	menustring = OXTValueRetain(bref.menustring);
+	menustring = *bref.menustring;
 	m_system_menu = NULL;
 	entry = NULL;
-	tabs = OXTValueRetain(kOXTEmptyArray);
-	acceltext = OXTValueRetain(bref.acceltext);
+	tabs = kOXTEmptyArray;
+	acceltext = *bref.acceltext;
 	accelkey = bref.accelkey;
 	accelmods = bref.accelmods;
 	mnemonic = bref.mnemonic;
@@ -343,11 +344,6 @@ OXTButton::~OXTButton()
 
 	delete icons;
 	freemenu(True);
-	OXTValueRelease(acceltext);
-	OXTValueRelease(label);
-	OXTValueRelease(menuname);
-	OXTValueRelease(menustring);
-	OXTValueRelease(tabs);
 	while (bdata != NULL)
 	{
 		OXTCdata *bptr = (OXTCdata *)bdata->remove
@@ -362,7 +358,7 @@ void OXTButton::removelink(OXTObject *optr)
     {
         OXTMenusForgetMenuObject(this);
         
-        OXTValueAssign(menuname, kOXTEmptyName);
+        menuname . Reset(kOXTEmptyName);
         menu = nil;
     }
 }
@@ -436,8 +432,7 @@ void OXTButton::open()
 			switch (menumode)
 			{
 			case WM_TOP_LEVEL:
-				OXTValueRelease(tabs);
-				/* UNCHECKED */ OXTStringSplit(menustring, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, tabs);
+				splittabs();
 				break;
 			case WM_COMBO:
 				createentry();
@@ -448,7 +443,7 @@ void OXTButton::open()
 				break;
 			default:
 				findmenu(true);
-				if (!OXTNameIsEmpty(menuname) && menu.IsValid())
+				if (!OXTNameIsEmpty(*menuname) && menu.IsValid())
 					menu->installaccels(getstack());
 				break;
 			}
@@ -475,7 +470,7 @@ void OXTButton::close()
 		getcard()->freedefbutton(this);
 		
 		clearmnemonic();
-		OXTValueAssign(tabs, kOXTEmptyArray);
+		tabs . Reset(kOXTEmptyArray);
 
 		// AL-2013-01-13 [[ Bug 11363 ]] Close menu on button close. 
 		if (state & CS_SUBMENU)
@@ -624,7 +619,9 @@ Boolean OXTButton::kdown(OXTStringRef p_string, KeySym key)
 			return True;
 
 		OXTButton *bptr;
-		OXTAutoStringRef t_pick;
+		OXTAutoStringRef t_pick, t_orig;
+		// (What a click on a line tells too: the text that it had)
+		t_orig = getlabeltext();
 		switch (key)
 		{
 		case XK_Escape:
@@ -696,13 +693,21 @@ Boolean OXTButton::kdown(OXTStringRef p_string, KeySym key)
 			}
 			break;
 		case XK_Down:
-			if (menu->kdown(p_string, key) || !showsmenu())
-				return True;
-			return menu->kfocusnext(False);
 		case XK_Up:
+		{
 			if (menu->kdown(p_string, key) || !showsmenu())
 				return True;
-			return menu->kfocusprev(False);
+			// OXT-Beyond: the list of an option menu that the mouse opened has no keys yet, and the first
+			//   one only gave it these. Where a line of it is hilited, the key goes on from that one.
+			OXTAutoArray<uint32_t> t_lines;
+			if (menumode == WM_OPTION && OXTNameIsEmpty(*menuname)
+			        && menu->getcontrols() != NULL && menu->getcontrols()->gettype() == CT_FIELD)
+				static_cast<OXTField *>(menu->getcontrols())->hilitedlines(t_lines);
+			Boolean t_takes_keys = key == XK_Down ? menu->kfocusnext(False) : menu->kfocusprev(False);
+			if (t_takes_keys && t_lines.Size() != 0 && showsmenu())
+				menu->kdown(p_string, key);
+			return t_takes_keys;
+		}
 		case XK_WheelDown:
 		case XK_WheelUp:
 		case XK_WheelLeft:
@@ -728,13 +733,13 @@ Boolean OXTButton::kdown(OXTStringRef p_string, KeySym key)
 			{
 				if (menumode == WM_OPTION || menumode == WM_COMBO)
 				{
-					OXTValueAssign(label, *t_pick);
+					label . Reset(*t_pick);
                     // SN-2014-08-05: [[ Bug 13100 ]] An empty label is not an issue,
                     //  we need to rely on the F_LABEL flag
                     flags |= F_LABEL;
 					if (entry != NULL)
 						entry->settext(0, *t_pick, False);
-					Exec_stat es = handlemenupick(*t_pick, nil);
+					Exec_stat es = handlemenupick(*t_pick, *t_orig);
 					if (es == ES_NOT_HANDLED || es == ES_PASS)
 						message_with_args(OXTM_mouse_up, menubutton);
 					// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
@@ -757,7 +762,7 @@ Boolean OXTButton::kdown(OXTStringRef p_string, KeySym key)
 				// (The item is gone with the menu, where a script closes that for good)
 				OXTObjectKeeper t_item(mbptr);
 				closemenu(False, True);
-				if (!OXTNameIsEmpty(menuname))
+				if (!OXTNameIsEmpty(*menuname))
 				{
 					if (!mbptr->isdeleted())
 						mbptr->activate(False, t_char);
@@ -971,12 +976,12 @@ Boolean OXTButton::mfocus(int2 x, int2 y)
 			case WM_OPTION:
 				// OK-2007-08-07 : Bug 5287, a button with a menu name (stack panel) set will not have 
 				// an associated field to contain items, so should break here to avoid crash.
-				if ((OXTThemeGetLook() != LF_WIN95) || !OXTNameIsEmpty(menuname))
+				if ((OXTThemeGetLook() != LF_WIN95) || !OXTNameIsEmpty(*menuname))
 					break;
 				[[fallthrough]];
 			case WM_COMBO:
 				// MW-2014-03-11: [[ Bug 11893 ]] Make sure we don't do anything to a stack panel.
-				if (state & CS_MFOCUSED && OXTNameIsEmpty(menuname))
+				if (state & CS_MFOCUSED && OXTNameIsEmpty(*menuname))
 				{
 					uint2 fheight;
 					fheight = gettextheight();
@@ -1236,7 +1241,7 @@ Boolean OXTButton::mdown(uint2 which)
 			return mfocus(mx, my);
 		}
 	}
-	if ((!OXTNameIsEmpty(menuname) || menu.IsValid() || getstyleint(flags) == F_MENU)
+	if ((!OXTNameIsEmpty(*menuname) || menu.IsValid() || getstyleint(flags) == F_MENU)
 	        && (menubutton == 0 || (uint1)which == menubutton)
 	        && (entry == NULL || !OXTU_point_in_rect(entry->getrect(), mx, my))
 	        && (getstack()->gettool(this) == T_BROWSE
@@ -1245,7 +1250,7 @@ Boolean OXTButton::mdown(uint2 which)
 		message_with_args(OXTM_mouse_down, which);
 		if (menumode == WM_TOP_LEVEL)
 		{
-			if (!OXTStringIsEmpty(menustring))
+			if (!OXTStringIsEmpty(*menustring))
 			{
 				int2 curx = rect.x + 2;
 				starttab = getmousetab(curx);
@@ -1257,14 +1262,13 @@ Boolean OXTButton::mdown(uint2 which)
 				else
 				{
 					uindex_t t_ntabs;
-					t_ntabs = OXTArrayGetCount(tabs);
-					OXTValueRef t_tab = nil;
-					/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, starttab + 1, t_tab);
+					t_ntabs = OXTArrayGetCount(*tabs);
+					OXTStringRef t_tab = gettab(starttab + 1);
 					if (starttab < t_ntabs && starttab + 1 != menuhistory
-					        && OXTStringGetCharAtIndex((OXTStringRef)t_tab, 0) != '(')
+					        && OXTStringGetCharAtIndex(t_tab, 0) != '(')
 					{
-						OXTValueRef t_oldhist = nil;
-						/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, menuhistory, t_oldhist);
+						// (There is none if no tab was chosen before)
+						OXTStringRef t_oldhist = gettab(menuhistory);
 						setmenuhistoryprop(starttab + 1);
 						// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 						layer_redrawall();
@@ -1452,7 +1456,7 @@ Boolean OXTButton::mup(uint2 which, bool p_release)
                 
                 if (menumode == WM_OPTION || menumode == WM_COMBO)
 				{
-					OXTValueAssign(label, *t_pick);
+					label . Reset(*t_pick);
                     // SN-2014-08-05: [[ Bug 13100 ]] An empty label is not an issue,
                     //  we need to rely on the F_LABEL flag
                     flags |= F_LABEL;
@@ -1602,16 +1606,14 @@ Boolean OXTButton::mup(uint2 which, bool p_release)
 				        && tabselectonmouseup())
 				{
 					uindex_t t_ntabs;
-					OXTValueRef t_tab = nil;
-					t_ntabs = OXTArrayGetCount(tabs);
-					/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, starttab + 1, t_tab);
+					t_ntabs = OXTArrayGetCount(*tabs);
+					OXTStringRef t_tab = gettab(starttab + 1);
 					int2 curx = rect.x + 2;
 					if (getmousetab(curx) == starttab && starttab < t_ntabs
 					        && starttab + 1 != menuhistory
-					        && OXTStringGetCharAtIndex((OXTStringRef)t_tab, 0) != '(')
+					        && OXTStringGetCharAtIndex(t_tab, 0) != '(')
 					{
-						OXTValueRef t_oldhist = nil;
-						/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, menuhistory, t_oldhist);
+						OXTStringRef t_oldhist = gettab(menuhistory);
 						setmenuhistoryprop(starttab + 1);
 						// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 						layer_redrawall();
@@ -2148,7 +2150,7 @@ void OXTButton::setupmnemonic()
 		{
 			codepoint_t t_codepoint = OXTStringGetCodepointAtIndex(t_label, mnemonic - 1);
 			getstack()->addmnemonic(this, t_codepoint);
-			if (!OXTStringIsEmpty(menustring) || !OXTNameIsEmpty(menuname))
+			if (!OXTStringIsEmpty(*menustring) || !OXTNameIsEmpty(*menuname))
 				OXTMenuLettersAdd(this, t_codepoint);
 		}
 	}
@@ -2277,7 +2279,7 @@ void OXTButton::getentrytext()
     // MW-2012-02-21: [[ FieldExport ]] Use the new plain text export method.
     OXTAutoStringRef t_label;
     if (entry -> exportasplaintext((uinteger_t)0, 0, INT32_MAX, &t_label))
-        OXTValueAssign(label, *t_label);
+        label . Reset(*t_label);
     
     // SN-2014-08-05: [[ Bug 13100 ]] An empty label is not an issue,
     //  we need to rely on the F_LABEL flag
@@ -2293,7 +2295,7 @@ void OXTButton::createentry()
 		entry = (OXTField *)OXTTemplatesGetField()->clone(False, OP_NONE, false);
 		// MW-2005-08-16: [[Bug 2820]] If we can't be selected, let us make sure our field can't either!
 		entry->setextraflag(getextraflag(EF_CANT_SELECT), EF_CANT_SELECT);
-		entry->setupentry(this, label);
+		entry->setupentry(this, *label);
 		entry->open();
 		setrect(rect);
 	}
@@ -2320,9 +2322,9 @@ OXTRange OXTButton::getmenurange()
 	uindex_t i = 0;
 	OXTRange t_search;
 	uindex_t t_length;
-	t_length = OXTStringGetLength(menustring);
+	t_length = OXTStringGetLength(*menustring);
 	t_search = OXTRangeMake(0, t_length);
-	if (OXTStringIsEmpty(menustring))
+	if (OXTStringIsEmpty(*menustring))
 		return OXTRangeMake(0, 0);
 
 	do
@@ -2336,7 +2338,7 @@ OXTRange OXTButton::getmenurange()
 			
 		sptr = t_search.offset;
 		OXTRange t_temp;
-		if (!OXTStringFind(menustring, t_search, OXTSTR("\n"), kOXTStringOptionCompareExact, &t_temp))
+		if (!OXTStringFind(*menustring, t_search, OXTSTR("\n"), kOXTStringOptionCompareExact, &t_temp))
 		{
 			if (++i == menuhistory)
 				return OXTRangeMakeMinMax(sptr, t_length);
@@ -2467,7 +2469,8 @@ void OXTButton::makemenu(sublist *bstack, int2 &stackdepth, uint2 menuflags, uin
 		menuheight = ty + bottommmargin;
 	}
 
-	/* UNCHECKED */ OXTStack *newmenu = static_cast<OXTStack *>(OXTObjectGetHost()->CreateObject(OT_STACK));
+	OXTStack *newmenu = static_cast<OXTStack *>(OXTObjectGetHost()->CreateObject(OT_STACK));
+	OXTMust(newmenu != nil);
 
 	newmenu->setparent(m->parent);
 	newmenu->createmenu(m->buttons, menuwidth, menuheight);
@@ -2537,7 +2540,7 @@ public:
 		OXTNameRef fname;
 		uint2 fsize, fstyle;
 		parent -> getfontattsnew(fname, fsize, fstyle);
-		/* UNCHECKED */ OXTFontCreate(fname, OXTFontStyleFromTextStyle(fstyle), fsize, fontref);
+		OXTMust(OXTFontCreate(fname, OXTFontStyleFromTextStyle(fstyle), fsize, fontref));
 
 		fheight = parent -> gettextheight();
 
@@ -2549,6 +2552,14 @@ public:
 		bstack[0].marked = false;
 		stackdepth = 0;
 	}
+
+	~ButtonMenuCallback()
+	{
+		OXTFontRelease(fontref);
+	}
+
+	ButtonMenuCallback(const ButtonMenuCallback&) = delete;
+	ButtonMenuCallback& operator = (const ButtonMenuCallback&) = delete;
 
 	// OXT-Beyond: makes the (sub)menu at the top of bstack. A menu's items
 	// are check items, drawn with room for a tick, when a line of its top
@@ -2609,20 +2620,21 @@ public:
 			closelevel();
 		OXTButton *newbutton = new (nothrow) OXTButton;
 		newbutton->appendto(bstack[stackdepth].buttons);
-		OXTNameRef t_name = nil;
-		if (!OXTStringIsEmpty(p_menuitem->tag))
-			/* UNCHECKED */ OXTNameCreate(p_menuitem->tag, t_name);
+		// (An item without memory for its name has none)
+		OXTNewAutoNameRef t_name;
+		if (OXTNameCreate(!OXTStringIsEmpty(p_menuitem->tag) ? p_menuitem->tag : p_menuitem->label, &t_name))
+			newbutton->setname(*t_name);
 		else
-			/* UNCHECKED */ OXTNameCreate(p_menuitem->label, t_name);
-		newbutton->setname(t_name);
-		OXTValueRelease(t_name);
+			OXTNoMemoryTellScript();
 
 #ifndef TARGET_PLATFORM_MACOS_X
-		OXTStringRef t_label;
-		/* UNCHECKED */ OXTStringMutableCopy(p_menuitem->label, t_label);
-		/* UNCHECKED */ OXTStringFindAndReplaceChar(t_label, '\t', ' ', kOXTStringOptionCompareExact);
-		OXTValueRelease(p_menuitem->label);
-		/* UNCHECKED */ OXTStringCopyAndRelease(t_label, p_menuitem->label);
+		OXTAutoStringRef t_label;
+		if (OXTStringMutableCopy(p_menuitem->label, &t_label)
+		        && OXTStringFindAndReplaceChar(*t_label, '\t', ' ', kOXTStringOptionCompareExact)
+		        && t_label . MakeImmutable())
+			OXTValueAssign(p_menuitem->label, *t_label);
+		else
+			OXTNoMemoryTellScript();
 #endif
 
 		newbutton->menubutton = parent->menubutton;
@@ -2686,18 +2698,19 @@ public:
 						// ******
 						// The following text requires localization
 						// ******
-						OXTStringRef t_acceltext = nil;
-						/* UNCHECKED */ OXTStringCreateMutable(0, t_acceltext);
+						OXTAutoStringRef t_acceltext;
+						OXTMust(OXTStringCreateMutable(0, &t_acceltext));
 						if (t_mods & MS_MAC_CONTROL)
-							/* UNCHECKED */ OXTStringAppendFormat(t_acceltext, "Ctrl+");
+							OXTMust(OXTStringAppendFormat(*t_acceltext, "Ctrl+"));
 						if (MS_MAC_CONTROL != MS_CONTROL && t_mods & MS_CONTROL)
-							/* UNCHECKED */ OXTStringAppendFormat(t_acceltext, "Cmd+");
+							OXTMust(OXTStringAppendFormat(*t_acceltext, "Cmd+"));
 						if (t_mods & MS_ALT)
-							/* UNCHECKED */ OXTStringAppendFormat(t_acceltext, "Alt+");
+							OXTMust(OXTStringAppendFormat(*t_acceltext, "Alt+"));
 						if (t_mods & MS_SHIFT)
-							/* UNCHECKED */ OXTStringAppendFormat(t_acceltext, "Shift+");
+							OXTMust(OXTStringAppendFormat(*t_acceltext, "Shift+"));
+						bool t_has_key;
 						if (t_keyname != NULL && !OXTStringIsEmpty(t_keyname))
-							/* UNCHECKED */ OXTStringAppend(t_acceltext, t_keyname);
+							t_has_key = OXTStringAppend(*t_acceltext, t_keyname);
 						else
                         {
 							codepoint_t t_codepoint;
@@ -2710,23 +2723,25 @@ public:
                             else
                                 t_codepoint = 0;    // Shouldn't happen!
                             
-                            /* UNCHECKED */ OXTStringCreateWithBytes((const byte_t*)&t_codepoint, 4, kOXTStringEncodingUTF32, false, &t_key_text);
-                            /* UNCHECKED */ OXTStringAppend(t_acceltext, *t_key_text);
+                            t_has_key = OXTStringCreateWithBytes((const byte_t*)&t_codepoint, 4, kOXTStringEncodingUTF32, false, &t_key_text)
+                                        && OXTStringAppend(*t_acceltext, *t_key_text);
                         }
 
-						OXTValueRelease(newbutton->acceltext);
-						/* UNCHECKED */ OXTStringCopyAndRelease(t_acceltext, newbutton->acceltext);
+						if (t_has_key && t_acceltext . MakeImmutable())
+							newbutton->acceltext . Reset(*t_acceltext);
+						else
+							OXTNoMemoryTellScript();
 					}
 				}
 			}
             // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
             int32_t width = OXTFontMeasureText(fontref, p_menuitem->label, parent -> getstack() -> getdevicetransform());
-			if (!OXTStringIsEmpty(newbutton->acceltext))
-                bstack[stackdepth].maxaccelwidth = OXTU_max(bstack[stackdepth].maxaccelwidth, OXTFontMeasureText(fontref, newbutton->acceltext, parent -> getstack() -> getdevicetransform()));
+			if (!OXTStringIsEmpty(*newbutton->acceltext))
+                bstack[stackdepth].maxaccelwidth = OXTU_max(bstack[stackdepth].maxaccelwidth, OXTFontMeasureText(fontref, *newbutton->acceltext, parent -> getstack() -> getdevicetransform()));
 
 			if (width > bstack[stackdepth].maxwidth)
 				bstack[stackdepth].maxwidth = width;
-			OXTValueAssign(newbutton->label, p_menuitem->label);
+			newbutton->label . Reset(p_menuitem->label);
 			newbutton -> flags |= F_LABEL;
 		}
 		return false;
@@ -2735,11 +2750,14 @@ public:
 	virtual bool End(bool p_has_tags)
 	{
 		parent->menuhasitemtags = p_has_tags;
+		
+		// (Without memory for the lines of its text there are no items, and there is no menu)
+		if (bstack[0].buttons == NULL)
+			return false;
+		
 		while (stackdepth >= 0)
 			closelevel();
 		setmenutagflag(parent, true);
-		// MW-2012-02-16: [[ FontRefs ]] Make sure we free the font we created.
-		OXTFontRelease(fontref);
 		return false;
 	}
 };
@@ -2751,14 +2769,14 @@ Boolean OXTButton::findmenu(bool p_just_for_accel)
 	if (isdeleted())
 		return False;
 	
-	if (!OXTNameIsEmpty(menuname))
+	if (!OXTNameIsEmpty(*menuname))
 	{
 		if (!(menu.IsValid()))
 		{
 			OXTStack * t_stack;
 			{
 				OXTErrorsLocked t_locked;
-				t_stack = OXTObjectGetHost()->FindStack(getstack(), menuname);
+				t_stack = OXTObjectGetHost()->FindStack(getstack(), *menuname);
 			}
             if (t_stack != nil)
             {
@@ -2767,12 +2785,11 @@ Boolean OXTButton::findmenu(bool p_just_for_accel)
             }
 		}
 	}
-	else if (!OXTStringIsEmpty(menustring) && getstyleint(flags) == F_MENU)
+	else if (!OXTStringIsEmpty(*menustring) && getstyleint(flags) == F_MENU)
 	{
 		if (menumode == WM_TOP_LEVEL)
 		{
-			OXTValueRelease(tabs);
-			/* UNCHECKED */ OXTStringSplit(menustring, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, tabs);
+			splittabs();
 		}
 		else if (!(menu.IsValid()))
 		{
@@ -2782,28 +2799,27 @@ Boolean OXTButton::findmenu(bool p_just_for_accel)
 			{
 				uindex_t nlines = 1;
 				//major menustring
-				nlines = OXTStringCountChar(menustring, OXTRangeMake(0, OXTStringGetLength(menustring)), '\n', kOXTStringOptionCompareExact) + 1;
+				nlines = OXTStringCountChar(*menustring, OXTRangeMake(0, OXTStringGetLength(*menustring)), '\n', kOXTStringOptionCompareExact) + 1;
 
 				OXTField *fptr = new (nothrow) OXTField;
 				uint2 height;
 				if (nlines > menulines)
 				{
 					height = menulines * fheight;
-					fptr->setupmenu(menustring, fheight, True);
+					fptr->setupmenu(*menustring, fheight, True);
 					state |= CS_SCROLLBAR;
 				}
 				else
 				{
 					height = nlines * fheight;
-					fptr->setupmenu(menustring, fheight, False);
+					fptr->setupmenu(*menustring, fheight, False);
 				}
 				OXTRectangle trect;
 				OXTU_set_rect(trect, 0, 0, rect.width, height + 4);
 				trect = OXTU_reduce_rect(trect, OXTThemeGetLook() == LF_MOTIF ? DEFAULT_BORDER : 1);
 				fptr->setrect(trect);
                 OXTStack * t_menu = static_cast<OXTStack *>(OXTObjectGetHost()->CreateObject(OT_STACK));
-                if (t_menu == nil)
-                    return False;
+                OXTMust(t_menu != nil);
                 
 				t_menu->setparent(this);
 				t_menu->createmenu(fptr, rect.width, height + 4);
@@ -2825,19 +2841,15 @@ Boolean OXTButton::findmenu(bool p_just_for_accel)
 				}
 				else
 				{
-					OXTValueRelease(tabs);
-					/* UNCHECKED */ OXTStringSplit(menustring, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, tabs);
+					splittabs();
 					uindex_t t_ntabs;
-					t_ntabs = OXTArrayGetCount(tabs);
+					t_ntabs = OXTArrayGetCount(*tabs);
 					uint4 menuflags = MENU_ITEM_FLAGS;
 					if (flags & F_DISABLED)
 						menuflags |= F_DISABLED;
 					for (uindex_t i = 0 ; i < t_ntabs ; i++)
 					{
-						OXTValueRef t_tabval = nil;
-						/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, i + 1, t_tabval);
-						OXTStringRef t_tab;
-						t_tab = (OXTStringRef)t_tabval;
+						OXTStringRef t_tab = gettab(i + 1);
 						if (OXTStringGetCharAtIndex(t_tab, 0) == '!' ||
 							(OXTStringGetCharAtIndex(t_tab, 0) == '(' &&
 							 OXTStringGetCharAtIndex(t_tab, 1) == '!'))
@@ -2849,10 +2861,10 @@ Boolean OXTButton::findmenu(bool p_just_for_accel)
 					}
 
 					ButtonMenuCallback t_callback(this, menuflags);
-					OXTParseMenuString(menustring, &t_callback, menumode);
+					OXTParseMenuString(*menustring, &t_callback, menumode);
 				}
 			}
-			OXTValueAssign(tabs, kOXTEmptyArray);
+			tabs . Reset(kOXTEmptyArray);
 		}
 	}
 	return menu.IsValid();
@@ -2881,7 +2893,10 @@ bool OXTSystemPick(OXTStringRef p_options, bool p_use_checkmark, uint32_t p_init
 
 void OXTButton::openmenu(Boolean grab)
 {
-	if (!opened || OXTInputGetMouseStack() == nil)
+	// OXT-Beyond: a popup menu opens where the mouse is, and the others at the button. With the mouse
+	//   outside the windows no key opened these (inherited from LiveCode).
+	OXTStack *t_stack = menumode == WM_POPUP ? OXTInputGetMouseStack() : getstack();
+	if (!opened || t_stack == nil)
 		return;
 #ifdef _MOBILE
 	if (menumode == WM_OPTION)
@@ -2918,7 +2933,7 @@ void OXTButton::openmenu(Boolean grab)
 			
 			OXTStringRef t_label = static_cast<OXTStringRef>(OXTProperListFetchElementAtIndex(*t_options, t_chosen_option - 1));
 			
-			OXTValueAssign(label, t_label);
+			label . Reset(t_label);
 			
 			flags |= F_LABEL;
 			handlemenupick(t_label, nil);
@@ -2926,11 +2941,10 @@ void OXTButton::openmenu(Boolean grab)
 		return;
 	}
 #endif
-	OXTStack *cascade_sptr = menumode == WM_CASCADE ? getstack() : OXTInputGetMouseStack();
 	if (flags & F_TRAVERSAL_ON && !(state & CS_KFOCUSED)
-	        && cascade_sptr->getmode() < WM_PULLDOWN)
+	        && t_stack->getmode() < WM_PULLDOWN)
 	{
-		OXTControlGetHost()->SetKeyFocus(OXTInputGetMouseStack(), this);
+		OXTControlGetHost()->SetKeyFocus(t_stack, this);
 
 		// (A handler of what that sends may have closed or deleted the button.
 		// When the stack has been closed and opened again, the mouse is in none,
@@ -2940,7 +2954,7 @@ void OXTButton::openmenu(Boolean grab)
 			return;
 	}
 	if (IsMacLFAM() &&
-		OXTNameIsEmpty(menuname) &&
+		OXTNameIsEmpty(*menuname) &&
 		(menumode == WM_OPTION || menumode == WM_POPUP || (menumode == WM_PULLDOWN && flags & F_SHOW_BORDER)))
 	{
 #ifdef _MAC_DESKTOP
@@ -2997,7 +3011,7 @@ void OXTButton::openmenu(Boolean grab)
 			return;
 
 		// MW-2014-03-11: [[ Bug 11893 ]] Make sure we don't do anything to a stack panel.
-		if (menumode == WM_OPTION && OXTNameIsEmpty(menuname))
+		if (menumode == WM_OPTION && OXTNameIsEmpty(*menuname))
 		{
 			OXTField *t_field = NULL;
 			OXTObjptr *t_obj = menu->getcurcard()->getrefs();
@@ -3047,7 +3061,7 @@ void OXTButton::freemenu(Boolean force)
 #endif
 	if (menu.IsValid() && !(state & CS_SUBMENU))
 	{
-		if (!OXTNameIsEmpty(menuname))
+		if (!OXTNameIsEmpty(*menuname))
 		{
 			menu->removeaccels(getstack());
 			menu->removeneed(this);
@@ -3055,7 +3069,7 @@ void OXTButton::freemenu(Boolean force)
 		}
 		else
 		{
-			if (!OXTStringIsEmpty(menustring) || force)
+			if (!OXTStringIsEmpty(*menustring) || force)
             {
                 closemenu(False, True);
                 
@@ -3084,11 +3098,12 @@ void OXTButton::docascade(OXTStringRef p_pick, OXTStringRef p_orig)
 
 	OXTAutoStringRef t_pick;
 	OXTButton *pptr = this;
-	if (OXTNameIsEmpty(menuname) && OXTStringIsEmpty(menustring))
+	if (OXTNameIsEmpty(*menuname) && OXTStringIsEmpty(*menustring))
 	{
 		//get tag info
 		bool t_has_tags = getmenuhastags();
 
+		bool t_is_done = true;
 		pptr = this;
 		while(pptr->menumode == WM_CASCADE && pptr->parent->getparent()->getparent()->gettype() == CT_BUTTON)
 		{
@@ -3098,14 +3113,22 @@ void OXTButton::docascade(OXTStringRef p_pick, OXTStringRef p_orig)
 			else
 				t_label = pptr->getlabeltext();
 			
-            if (*t_pick == nil)
-                /* UNCHECKED */ OXTStringMutableCopy(p_pick, &t_pick);
+            if (t_is_done && *t_pick == nil)
+                t_is_done = OXTStringMutableCopy(p_pick, &t_pick);
             
-            /* UNCHECKED */ OXTStringPrependNativeChar(*t_pick, '|');
-            /* UNCHECKED */ OXTStringPrepend(*t_pick, t_label);
+            t_is_done = t_is_done && OXTStringPrependNativeChar(*t_pick, '|')
+                            && OXTStringPrepend(*t_pick, t_label);
 
 			pptr = (OXTButton *)pptr->parent->getparent()->getparent();
 			pptr->state |= CS_IGNORE_MENU;
+		}
+		
+		// Without memory for the names of all the menus down to the item, no script gets a pick: one
+		// with some of them missing is of another item
+		if (!t_is_done)
+		{
+			OXTNoMemoryTellScript();
+			return;
 		}
 		
 		// (The menu of this button itself: it was a stack, and has been
@@ -3187,10 +3210,8 @@ bool OXTButton::selectedtext(OXTStringRef& r_string)
 	{
 		OXTRange t_range;
 		t_range = getmenurange();
-		/* UNCHECKED */ OXTStringCopySubstring(menustring, t_range, r_string);
-		return true;
+		return OXTStringCopySubstring(*menustring, t_range, r_string);
 	}
-	return false;
 }
 
 OXTStringRef OXTButton::getlabeltext()
@@ -3200,7 +3221,7 @@ OXTStringRef OXTButton::getlabeltext()
     // SN-2014-08-05: [[ Bug 13100 ]] An empty label is not an issue,
     //  we need to rely on the F_LABEL flag
 	if (flags & F_LABEL)
-		return label;
+		return *label;
 	else
 		return OXTNameGetString(getname());
 }
@@ -3210,14 +3231,14 @@ bool OXTButton::resetlabel()
 	bool changed = false;
 	if (menumode == WM_OPTION || menumode == WM_COMBO)
 	{
-		if (OXTStringIsEmpty(menustring))
+		if (OXTStringIsEmpty(*menustring))
 		{
 			if (entry != NULL)
 				entry->settext(0, kOXTEmptyString, False);
 
-			if (!OXTStringIsEmpty(label))
+			if (!OXTStringIsEmpty(*label))
 			{
-				OXTValueAssign(label, kOXTEmptyString);
+				label . Reset(kOXTEmptyString);
 				changed = true;
 			}
             
@@ -3235,9 +3256,11 @@ bool OXTButton::resetlabel()
 				setmenuhistoryprop(1);
 				t_label = kOXTEmptyString;
 			}
-			else
+			else if (!OXTStringCopySubstring(*menustring, t_range, &t_label))
 			{
-				/* UNCHECKED */ OXTStringCopySubstring(menustring, t_range, &t_label);
+				// (The label stays as it is)
+				OXTNoMemoryTellScript();
+				return false;
 			}
             
             // AL-2014-08-04: [[ Bug 13089 ]] Set entry text to new label
@@ -3248,9 +3271,9 @@ bool OXTButton::resetlabel()
             //  we need to rely on the F_LABEL flag
             flags |= F_LABEL;
 
-			if (!OXTStringIsEqualTo(label, *t_label, kOXTStringOptionCompareExact))
+			if (!OXTStringIsEqualTo(*label, *t_label, kOXTStringOptionCompareExact))
 			{
-				OXTValueAssign(label, *t_label);
+				label . Reset(*t_label);
 				changed = true;
 			}
 		}
@@ -3258,8 +3281,7 @@ bool OXTButton::resetlabel()
 	else
 		if (menumode == WM_TOP_LEVEL)
 		{
-			OXTValueRelease(tabs);
-			/* UNCHECKED */ OXTStringSplit(menustring, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, tabs);
+			splittabs();
 		}
 	return changed;
 }
@@ -3336,16 +3358,8 @@ public:
 	{
 		m_target_index = index;
 		m_current_index = 0;
-		m_tags = nil;
-		m_tag_count = 0;
 		m_done = false;
-	}
-	
-	~OXTMenuPickBuilder(void)
-	{
-		for (uint32_t i = 0; i < m_tag_count; i++)
-			OXTValueRelease(m_tags[i]);
-		OXTMemoryDeleteArray(m_tags);
+		m_is_whole = true;
 	}
 	
 	bool Start(void)
@@ -3373,11 +3387,19 @@ public:
             t_tag = p_menu_item->label;
         }
 		
-		for(uint32_t i = p_menu_item -> depth; i < m_tag_count; i++)
+		// The names of the menus that the item is in stay. What is at its place and below goes.
+		// (An item can be more than one menu deeper than the one before. There are no names
+		// between the two then.)
+		uindex_t t_depth = p_menu_item -> depth;
+		for(uindex_t i = t_depth; i < m_tags . Count(); i++)
+		{
 			OXTValueRelease(m_tags[i]);
+			m_tags[i] = nil;
+		}
 		
-		OXTMemoryResizeArray(p_menu_item -> depth + 1, m_tags, m_tag_count);
-		m_tags[p_menu_item -> depth] = OXTValueRetain(t_tag);
+		m_is_whole = m_is_whole && m_tags . Resize(t_depth + 1);
+		if (m_is_whole)
+			m_tags[t_depth] = OXTValueRetain(t_tag);
 		
 		m_current_index += 1;
 		
@@ -3395,15 +3417,26 @@ public:
 		return false;
 	}
 	
-	void GetPickString(OXTStringRef &r_string)
+	// The names of the menus and of the item, with "|" between them. False if there is no memory for it
+	bool GetPickString(OXTStringRef &r_string)
 	{
-		OXTStringRef t_string = nil;
-		/* UNCHECKED */ OXTStringMutableCopy(m_tags[0], t_string);
-		for(uint32_t i = 1; i < m_tag_count; i++)
+		if (!m_is_whole || m_tags . Count() == 0)
+			return false;
+
+		OXTAutoStringRef t_string;
+		OXTMust(OXTStringCreateMutable(0, &t_string));
+		for(uindex_t i = 0; i < m_tags . Count(); i++)
 		{
-            OXTStringAppendFormat(t_string, "|%@", m_tags[i]);
+			if (i != 0 && !OXTStringAppendNativeChar(*t_string, '|'))
+				return false;
+			// (A menu without a name has this one in a pick since LiveCode 7)
+			if (!OXTStringAppend(*t_string, m_tags[i] != nil ? m_tags[i] : OXTSTR("(null)")))
+				return false;
 		}
-		OXTStringCopyAndRelease(t_string, r_string);
+		if (!t_string . MakeImmutable())
+			return false;
+		r_string = t_string . Take();
+		return true;
 	}
 	
 	uint32_t GetPickIndex(void)
@@ -3415,8 +3448,9 @@ private:
 	bool m_done;
 	uint32_t m_current_index;
 	uint32_t m_target_index;
-	OXTStringRef *m_tags;
-	uint32_t m_tag_count;
+	OXTAutoStringRefArray m_tags;
+	// Whether there was memory for all of them
+	bool m_is_whole;
 };
 
 void OXTButton::setmenuhistoryprop(int2 newline)
@@ -3432,18 +3466,23 @@ void OXTButton::setmenuhistoryprop(int2 newline)
 void OXTButton::setmenuhistory(int2 newline)
 {
 	// I.M. [[bz 9603]] if there is no menu, then return
-	if (OXTStringIsEmpty(menustring))
+	if (OXTStringIsEmpty(*menustring))
 		return;
 	if (menumode == WM_CASCADE || menumode == WM_POPUP || menumode == WM_PULLDOWN)
 	{
 		OXTMenuPickBuilder t_builder(newline);
-		OXTParseMenuString(menustring, &t_builder, menumode);
+		OXTParseMenuString(*menustring, &t_builder, menumode);
+		
+		// (Without memory for the names of the menus, what was chosen before stays)
+		OXTAutoStringRef t_which;
+		if (!t_builder.GetPickString(&t_which))
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
 		
 		setmenuhistoryprop(t_builder . GetPickIndex());
-		
-		OXTStringRef t_which;
-		t_builder.GetPickString(t_which);
-		handlemenupick(t_which, nil);
+		handlemenupick(*t_which, nil);
 		
 		resetlabel();
 	}
@@ -3451,42 +3490,60 @@ void OXTButton::setmenuhistory(int2 newline)
 	{
 		if (!(getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL) || !opened)
 		{
-			OXTValueRelease(tabs);
-			/* UNCHECKED */ OXTStringSplit(menustring, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, tabs);
+			if (!splittabs())
+				return;
 		}
 		uindex_t t_ntabs;
-		t_ntabs = OXTArrayGetCount(tabs);
+		t_ntabs = OXTArrayGetCount(*tabs);
 		uint2 oldline = menuhistory;
 		OXTAutoStringRef t_old_label;
-		t_old_label = label;
+		t_old_label = *label;
 		setmenuhistoryprop(OXTU_max(OXTU_min(newline, (int2)t_ntabs), 1));
 		
         // SN-2014-09-03: [[ Bug 13328 ]] menupick should no be sent if there is a
         // menuname: the oldline belongs to the panel stack, and certainly doesn't match
         // the menustring of this button. At least, it would set a bad label, at worst,
         // it gives garbage (and crashes in 7.0)
-        if (OXTNameIsEmpty(menuname) && menuhistory != oldline && !(state & CS_MFOCUSED) && t_ntabs > 0)
+        if (OXTNameIsEmpty(*menuname) && menuhistory != oldline && !(state & CS_MFOCUSED) && t_ntabs > 0)
 		{
-			OXTValueRef t_menuhistory = nil;
-			OXTValueRef t_oldline = nil;
-			/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, menuhistory, t_menuhistory);
-			/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, oldline, t_oldline);
-			handlemenupick(t_menuhistory, t_oldline);
+			// (There is no old line if none was chosen before, or if the text has fewer now)
+			handlemenupick(gettab(menuhistory), gettab(oldline));
 		}
 
 		resetlabel();
 		if (!(getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL) || !opened)
 		{
-			OXTValueAssign(tabs, kOXTEmptyArray);
+			tabs . Reset(kOXTEmptyArray);
 		}
 		// OXT-Beyond: the label can be another one than that of the line which was
 		//   chosen before, when a script had set it. The button went on showing it.
-		if (menuhistory != oldline || !OXTStringIsEqualTo(label, *t_old_label, kOXTStringOptionCompareExact))
+		if (menuhistory != oldline || !OXTStringIsEqualTo(*label, *t_old_label, kOXTStringOptionCompareExact))
 		{
 			// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 			layer_redrawall();
 		}
 	}
+}
+
+bool OXTButton::splittabs(void)
+{
+	OXTAutoArrayRef t_tabs;
+	if (!OXTStringSplit(*menustring, kOXTLineEndString, nil, kOXTStringOptionCompareExact, &t_tabs))
+	{
+		tabs . Reset(kOXTEmptyArray);
+		OXTNoMemoryTellScript();
+		return false;
+	}
+	tabs . Reset(*t_tabs);
+	return true;
+}
+
+OXTStringRef OXTButton::gettab(uindex_t p_number) const
+{
+	OXTValueRef t_tab = nil;
+	if (!OXTArrayFetchValueAtIndex(*tabs, p_number, t_tab))
+		return nil;
+	return (OXTStringRef)t_tab;
 }
 
 uint2 OXTButton::getmousetab(int2 &curx)
@@ -3496,12 +3553,9 @@ uint2 OXTButton::getmousetab(int2 &curx)
 	if (IsMacLFAM())
 	{
 		int4 totalwidth = 0;
-		for (i = 0 ; i < OXTArrayGetCount(tabs) ; i++)
+		for (i = 0 ; i < OXTArrayGetCount(*tabs) ; i++)
 		{
-			OXTValueRef t_tabval;
-			/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, i + 1, t_tabval);
-			OXTStringRef t_tab;
-			t_tab = (OXTStringRef)t_tabval;
+			OXTStringRef t_tab = gettab(i + 1);
 			
 			OXTRange t_range;
 			t_range = OXTRangeMake(0, OXTStringGetLength(t_tab));
@@ -3535,13 +3589,10 @@ uint2 OXTButton::getmousetab(int2 &curx)
 		tableftmargin = OXTThemeGetCurrent()->getmetric(WTHEME_METRIC_TABLEFTMARGIN);
 	}
 	uindex_t t_ntabs;
-	t_ntabs = OXTArrayGetCount(tabs);
+	t_ntabs = OXTArrayGetCount(*tabs);
 	for (i = 0 ; i < t_ntabs ; i++)
 	{
-		OXTValueRef t_tabval = nil;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, i + 1, t_tabval);
-		OXTStringRef t_tab;
-		t_tab = (OXTStringRef)t_tabval;
+		OXTStringRef t_tab = gettab(i + 1);
         
         // AL-2014-09-24: [[ Bug 13528 ]] Measure disabled tab text correctly
         OXTRange t_range;
@@ -3586,13 +3637,10 @@ int4 OXTButton::formattedtabwidth(void)
     int4 tx;
 	tx = 0;
 	uindex_t t_ntabs;
-	t_ntabs = OXTArrayGetCount(tabs);
+	t_ntabs = OXTArrayGetCount(*tabs);
 	for (uint4 i = 0 ; i < t_ntabs ; i++)
     {
-		OXTValueRef t_tabval = nil;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(tabs, i + 1, t_tabval);
-		OXTStringRef t_tab;
-		t_tab = (OXTStringRef)t_tabval;
+		OXTStringRef t_tab = gettab(i + 1);
         // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
 		if (OXTThemeGetCurrent())
             tx += OXTFontMeasureText(m_font, t_tab, getstack() -> getdevicetransform()) + tabrightmargin + tableftmargin - taboverlap;

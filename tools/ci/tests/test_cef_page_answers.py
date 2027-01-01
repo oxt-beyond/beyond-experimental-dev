@@ -461,7 +461,7 @@ class BrowserProcess(unittest.TestCase):
         self.assertEqual(re.findall(r'^\s*OXTCefMessageResult [^;]*;', self.source, re.M), [])
         self.assertEqual(self.source.count('new (nothrow) OXTCefMessageResult()'), 2)
         for body in (method(self.source, 'bool OXTCefBrowserBase::GetMessageResult('),
-                     method(self.source, 'char *OXTCefBrowserBase::GetSource(void)')):
+                     method(self.source, 'bool OXTCefBrowserBase::GetSource(char *&r_source)')):
             self.assertIn('new (nothrow) OXTCefMessageResult()', body)
 
     def test_a_request_takes_its_number_along_and_the_answer_brings_it_back(self):
@@ -489,7 +489,7 @@ class BrowserProcess(unittest.TestCase):
     def test_the_browser_is_not_used_after_a_wait(self):
         # a handler that ran meanwhile can have closed it, which deletes it
         for signature, wait in (('bool OXTCefBrowserBase::GetMessageResult(', 'OXTCefWaitOnResult('),
-                                ('char *OXTCefBrowserBase::GetSource(void)', 'WaitForSource('),
+                                ('bool OXTCefBrowserBase::GetSource(char *&r_source)', 'WaitForSource('),
                                 ('bool OXTCefBrowserBase::GetMessageResultString(', 'GetMessageResult('),
                                 ('bool OXTCefBrowserBase::EvalJavaScript(const CefString &p_script, CefString &r_value)',
                                  'EvalJavaScript(p_script, t_result)'),
@@ -499,7 +499,7 @@ class BrowserProcess(unittest.TestCase):
             after = body[body.rindex(wait) + len(wait):]
             self.assertEqual(re.findall(r'\bm_\w+|\bthis\b', after), [], signature)
         # (the html is asked for again after a wait, in a loop)
-        loop = method(self.source, 'char *OXTCefBrowserBase::GetSource(void)')
+        loop = method(self.source, 'bool OXTCefBrowserBase::GetSource(char *&r_source)')
         loop = loop[loop.index('while (t_frame != nil)'):]
         self.assertEqual(re.findall(r'\bm_\w+|\bthis\b', loop), [])
 

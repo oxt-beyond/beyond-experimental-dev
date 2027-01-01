@@ -461,11 +461,14 @@ public:
 	}
 
     void EnterAsSeen(bool p_to_right, bool p_from_above);
+    bool GoesToEndOfSelection(bool p_to_right, bool p_ends_here);
 
     uint1 fmovefocus_visual(Field_translations type);
     bool MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there, OXTBlock *p_block, findex_t p_index);
     findex_t EndOfNextWord(findex_t p_in);
     findex_t StartOfPrevWord(findex_t p_in);
+    bool IsInWord(findex_t p_index);
+    bool IsSentenceEnd(findex_t p_index);
     bool IsSeenAt(findex_t p_index, findex_t p_other, uint2 fixedheight);
     bool IsSeenInOrder() const;
     bool IsReadToRight() const;
@@ -686,7 +689,8 @@ public:
 	//  by the style.
 	void importattrs(const OXTFieldParagraphStyle& x_style);
 	// MW-2012-03-03: [[ StackFile5500 ]] Computes the size of the attrs when serialized.
-	uint32_t measureattrs(uint32_t p_version);
+	// False, and the script is told, if there is no memory to find it out.
+	bool measureattrs(uint32_t p_version, uint32_t& r_size);
     // SN-2015-05-01: [[ Bug 15175 ]] Make easier to find out whether we need an extra flag
     bool hasextraflag(void);
 

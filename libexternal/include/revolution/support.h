@@ -1,3 +1,7 @@
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #ifndef __REVOLUTION_EXTERNAL_SUPPORT__
 #define __REVOLUTION_EXTERNAL_SUPPORT__
 
@@ -12,6 +16,9 @@
 typedef unsigned int uint4;
 typedef int int4;
 #endif
+
+// Each of these gives a string that malloc made and the caller frees (revolution/owned.h does that
+// by itself), or NULL if there is no memory for it.
 
 // Parameters:
 //   p_in_string : pointer to a string in UTF-16
@@ -46,7 +53,8 @@ char *os_path_from_native(const char *p_native_path);
 // Parameters:
 //   p_native_path : pointer to a native path. May be relative or absolute
 // Returns:
-//   a pointer to the resolved path. Must be freed by the caller
+//   a pointer to the resolved path. Must be freed by the caller. NULL also if there is no user
+//   with the name after a "~", or a link can't be read
 // Semantics:
 //   Resolves a native path into an absolute path, e.g. by expanding "~" etc.
 char *os_path_resolve(const char *p_native_path);

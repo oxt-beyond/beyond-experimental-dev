@@ -74,6 +74,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "external.h"
 
 #include "exec.h"
+#include "nomemory.h"
 
 #ifdef _MOBILE
 #include "mbldc.h"
@@ -106,6 +107,26 @@ OXTStackHost *OXTStackGetHost(void)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+OXTStackLinks::OXTStackLinks(const Linkatts& p_links)
+	: Linkatts(p_links)
+{
+	if (colorname != nil)
+		OXTValueRetain(colorname);
+	if (hilitecolorname != nil)
+		OXTValueRetain(hilitecolorname);
+	if (visitedcolorname != nil)
+		OXTValueRetain(visitedcolorname);
+}
+
+OXTStackLinks::~OXTStackLinks(void)
+{
+	OXTValueRelease(colorname);
+	OXTValueRelease(hilitecolorname);
+	OXTValueRelease(visitedcolorname);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 OXTStack::OXTStack()
     : m_window(OXTStackWindow::Create(*this)),
       savecard(),
@@ -133,22 +154,18 @@ OXTStack::OXTStack()
 	rect.x = rect.y = 0;
 	rect.width = OXTminsize << 5;
 	rect.height = OXTminsize << 5;
-	title = OXTValueRetain(kOXTEmptyString);
-	titlestring = OXTValueRetain(kOXTEmptyString);
+	title = kOXTEmptyString;
+	titlestring = kOXTEmptyString;
 	minwidth = DEFAULT_MIN_STACK_SIZE;
 	minheight = DEFAULT_MIN_STACK_SIZE;
 	maxwidth = MAXUINT2;
 	maxheight = MAXUINT2;
-	externalfiles = OXTValueRetain(kOXTEmptyString);
+	externalfiles = kOXTEmptyString;
 	idlefunc = NULL;
 	windowshapeid = 0;
 
 	nfuncs = 0;
-	nmnemonics = 0;
 	lasty = 0;
-	mnemonics = NULL;
-	nneeds = 0;
-	needs = NULL;
 	mode = WM_CLOSED;
 	
 	// MW-2014-01-30: [[ Bug 5331 ]] Make liveResizing on by default
@@ -156,22 +173,16 @@ OXTStack::OXTStack()
 	decorations = WD_MENU | WD_TITLE | WD_MINIMIZE | WD_MAXIMIZE | WD_CLOSE | WD_LIVERESIZING;
 	
 	nstackfiles = 0;
-	stackfiles = NULL;
-	linkatts = NULL;
-	filename = OXTValueRetain(kOXTEmptyString);
-    _menubar = OXTValueRetain(kOXTEmptyName);
+	filename = kOXTEmptyString;
+    _menubar = kOXTEmptyName;
 	menuy = menuheight = 0;
 	menuwindow = False;
 
 	f_extended_state = 0;
-	m_externals = NULL;
 
 	// MW-2011-09-12: [[ MacScroll ]] There is no scroll to start with.
 	m_scroll = 0;
 
-	// MW-2011-09-13: [[ Effects ]] No snapshot to begin with.
-	m_snapshot = nil;
-	
 	// MW-2011-11-24: [[ UpdateScreen ]] Start off with defer updates false.
 	m_defer_updates = false;
 
@@ -191,7 +202,7 @@ OXTStack::OXTStack()
 	m_purge_fonts = false;
     
     // MERG-2015-10-11: [[ DocumentFilename ]] The filename the stack represnts
-    m_document_filename = OXTValueRetain(kOXTEmptyString);
+    m_document_filename = kOXTEmptyString;
 
 	// IM-2016-02-29: [[ Bug 16244 ]] by default, visibility is determined by global 'showInvisibles' property.
 	m_hidden_object_visibility = kOXTStackObjectVisibilityDefault;
@@ -256,13 +267,13 @@ OXTStack::OXTStack(const OXTStack &sref)
 	vclips = NULL;
 	backgroundid = 0;
 	iconid = 0;
-	title = OXTValueRetain(sref.title);
-	titlestring = OXTValueRetain(kOXTEmptyString);
+	title = *sref.title;
+	titlestring = kOXTEmptyString;
 	minwidth = sref.minwidth;
 	minheight = sref.minheight;
 	maxwidth = sref.maxwidth;
 	maxheight = sref.maxheight;
-	externalfiles = OXTValueRetain(sref.externalfiles);
+	externalfiles = *sref.externalfiles;
 	idlefunc = NULL;
 	windowshapeid = sref.windowshapeid;
 
@@ -276,9 +287,7 @@ OXTStack::OXTStack(const OXTStack &sref)
 	// MW-2012-10-10: [[ IdCache ]]
 	m_id_cache = nil;
     
-	mnemonics = NULL;
 	nfuncs = 0;
-	nmnemonics = 0;
 	lasty = sref.lasty;
 	if (sref.controls != NULL)
 	{
@@ -350,49 +359,34 @@ OXTStack::OXTStack(const OXTStack &sref)
 		}
 		while (vptr != sref.vclips);
 	}
-	nneeds = 0;
-	needs = NULL;
 	mode = WM_CLOSED;
 	decorations = sref.decorations;
 	nstackfiles = sref.nstackfiles;
 	if (nstackfiles != 0)
 	{
-		uint2 ts = nstackfiles;
-		stackfiles = new (nothrow) OXTStackfile[ts];
-		while (ts--)
+		stackfiles = new (nothrow) OXTStackfile[nstackfiles];
+		if (*stackfiles == nil)
 		{
-			stackfiles[ts].stackname = OXTValueRetain(sref.stackfiles[ts].stackname);
-			stackfiles[ts].filename = OXTValueRetain(sref.stackfiles[ts].filename);
+			nstackfiles = 0;
+			flags &= ~F_STACK_FILES;
+			OXTNoMemoryTellScript();
+		}
+		for (uindex_t i = 0; i < nstackfiles; i++)
+		{
+			stackfiles[i].stackname = *sref.stackfiles[i].stackname;
+			stackfiles[i].filename = *sref.stackfiles[i].filename;
 		}
 	}
-	else
-		stackfiles = NULL;
-	if (sref.linkatts != NULL)
-	{
-		linkatts = new (nothrow) Linkatts;
-		memcpy(linkatts, sref.linkatts, sizeof(Linkatts));
-        
-		linkatts->colorname = linkatts->colorname == nil ? nil : (OXTStringRef)OXTValueRetain(sref.linkatts->colorname);
-		linkatts->hilitecolorname = linkatts->hilitecolorname == nil ? nil : (OXTStringRef)OXTValueRetain(sref.linkatts->hilitecolorname);
-		// OXT-Beyond: this one's own name. With a linkHiliteColor and no
-		//   linkVisitedColor there is none here, and the engine ended.
-		linkatts->visitedcolorname = linkatts->visitedcolorname == nil ? nil : (OXTStringRef)OXTValueRetain(sref.linkatts->visitedcolorname);
-	}
-	else
-		linkatts = NULL;
-	filename = OXTValueRetain(kOXTEmptyString);
-    _menubar = OXTValueRetain(sref._menubar);
+	if (*sref.linkatts != nil)
+		linkatts = new (nothrow) OXTStackLinks(**sref.linkatts);
+	filename = kOXTEmptyString;
+    _menubar = *sref._menubar;
 	menuy = menuheight = 0;
 
 	f_extended_state = 0;
 
-	m_externals = NULL;
-
 	// MW-2011-09-12: [[ MacScroll ]] There is no scroll to start with.
 	m_scroll = 0;
-	
-	// MW-2011-09-13: [[ Effects ]] No snapshot to begin with.
-	m_snapshot = nil;
 	
 	// MW-2011-11-24: [[ UpdateScreen ]] Start off with defer updates false.
 	m_defer_updates = false;
@@ -422,7 +416,7 @@ OXTStack::OXTStack(const OXTStack &sref)
     m_attachments = nil;
     
     // MERG-2015-10-12: [[ DocumentFilename ]] No document filename to begin with
-    m_document_filename = OXTValueRetain(kOXTEmptyString);
+    m_document_filename = kOXTEmptyString;
     
 	view_copy(sref);
     
@@ -453,10 +447,6 @@ OXTStack::~OXTStack()
 	if (m_parent_stack.IsBound())
 		setparentstack(nil);
 
-	delete[] mnemonics; /* Allocated with new[] */
-	OXTValueRelease(title);
-	OXTValueRelease(titlestring);
-
 	// Clear and free the id cache before removing any controls
 	freeobjectidcache();
 	
@@ -485,37 +475,12 @@ OXTStack::~OXTStack()
 		               (cards);
 		delete cptr;
 	}
-	OXTValueRelease(externalfiles);
 
     OXTCurrentStacksForget(this);
-    delete[] needs; /* Allocated with new[] */
-	if (stackfiles != NULL)
-	{
-		while (nstackfiles--)
-		{
-			OXTValueRelease(stackfiles[nstackfiles].stackname);
-			OXTValueRelease(stackfiles[nstackfiles].filename);
-		}
-		delete[] stackfiles; /* Allocated with new[] */
-	}
-	if (linkatts != NULL)
-	{
-		OXTValueRelease(linkatts->colorname);
-		OXTValueRelease(linkatts->hilitecolorname);
-		OXTValueRelease(linkatts->visitedcolorname);
-		delete linkatts;
-	}
-	OXTValueRelease(filename);
-
-	OXTValueRelease(_menubar);
 
 	unloadexternals();
 
 	OXTStackGetHost() -> ForgetEvents(this);
-	
-	// MW-2011-09-13: [[ Redraw ]] If there is snapshot, get rid of it.
-	OXTGImageRelease(m_snapshot);
-	m_snapshot = nil;
 	
 	view_destroy();
 
@@ -649,7 +614,8 @@ void OXTStack::finishclosing(void)
 	if (isdeleted() != t_was_deleted)
 		return;
 	// One that starts or stops to edit a group opens the card that is shown then. That is
-	// closed as well, without more messages
+	// closed as well, without more messages. (A stack that is open always has a card)
+	OXTAssert(curcard != nil);
 	if (curcard->getopened())
 	{
 		OXTMessagesLocked t_locked;
@@ -696,7 +662,7 @@ void OXTStack::finishclosing(void)
 			stop_externals();
 			destroywindow();
 			cursor = None;
-			OXTValueAssign(titlestring, kOXTEmptyString);
+			titlestring . Reset(kOXTEmptyString);
 			state &= ~CS_BEEN_MOVED;
 		}
 	}
@@ -706,7 +672,6 @@ void OXTStack::finishclosing(void)
 		opened--;
 
 	// MW-2011-09-13: [[ Effects ]] Free any snapshot that we have.
-	OXTGImageRelease(m_snapshot);
 	m_snapshot = nil;
 	
 	state &= ~(CS_IGNORE_CLOSE | CS_KFOCUSED);
@@ -955,13 +920,12 @@ Boolean OXTStack::kdown(OXTStringRef p_string, KeySym key)
 		case XK_z:
 			return OXTUndoPerform();
 		}
-	uint2 i;
-	
+
 	// Does this keypress correspond to a mnemonic letter?
 	// The comparison should be case-insensitive for letters
 	KeySym t_key;
 	t_key = OXTKeySymToLower(key);
-	for (i = 0 ; i < nmnemonics ; i++)
+	for (uindex_t i = 0 ; i < mnemonics . Size() ; i++)
 	{
 		if (mnemonics[i].key == t_key
 		        && mnemonics[i].button->isvisible()
@@ -1467,14 +1431,9 @@ void OXTStack::removereferences()
     if (getextendedstate(ECS_HAS_PARENTSCRIPTS))
         OXTParentScript::FlushStack(this);
     
-    if (needs != NULL)
-    {
-        while (nneeds--)
-            needs[nneeds]->removelink(this);
-        
-        delete[] needs; // OXT-Beyond: (an array)
-        needs = NULL;
-    }
+    OXTButton *t_button;
+    while (needs . Pop(t_button))
+        t_button->removelink(this);
 
     OXTMessagePathStopUsing(this);
     
@@ -1487,33 +1446,32 @@ void OXTStack::paste(void)
 {
 	if (OXTdispatcher -> findstackname(getname()) != NULL)
 	{
-		unsigned int t_index;
-		t_index = 1;
-
 		OXTStringRef t_old_name;
 		t_old_name = !isunnamed() ? OXTNameGetString(getname()) : OXTSTR("Unnamed");
 
-		OXTNameRef t_name;
-		t_name = OXTValueRetain(kOXTEmptyName);
-		
-		for(;;)
+		for(unsigned int t_index = 1;; t_index += 1)
 		{
 			OXTAutoStringRef t_new_name;
+			bool t_is_made;
 			if (t_index == 1)
-				/* UNCHECKED */ OXTStringFormat(&t_new_name, "Copy of %@", t_old_name);
+				t_is_made = OXTStringFormat(&t_new_name, "Copy of %@", t_old_name);
 			else
-				/* UNCHECKED */ OXTStringFormat(&t_new_name, "Copy (%d) of %@", t_index, t_old_name);
+				t_is_made = OXTStringFormat(&t_new_name, "Copy (%d) of %@", t_index, t_old_name);
 			
-			OXTValueRelease(t_name);
-			/* UNCHECKED */ OXTNameCreate(*t_new_name, t_name);
-			
-			if (OXTdispatcher -> findstackname(t_name) == NULL)
+			// (Two stacks have the name then, as when a script gives it to both)
+			OXTNewAutoNameRef t_name;
+			if (!t_is_made || !OXTNameCreate(*t_new_name, &t_name))
+			{
+				OXTNoMemoryTellScript();
 				break;
-			t_index += 1;
+			}
+			
+			if (OXTdispatcher -> findstackname(*t_name) == NULL)
+			{
+				setname(*t_name);
+				break;
+			}
 		}
-		
-		setname(t_name);
-		OXTValueRelease(t_name);
 	}
 
 	// MW-2007-12-11: [[ Bug 5441 ]] When we paste a stack, it should be parented to the home
@@ -1553,7 +1511,7 @@ Exec_stat OXTStack::handle(Handler_type htype, OXTNameRef message, OXTParameter 
 #ifdef _MACOSX
 		        && !(state & CS_DELETE_STACK))
 #else
-				&& !OXTStringIsEmpty(externalfiles) && !(state & CS_DELETE_STACK))
+				&& !OXTStringIsEmpty(*externalfiles) && !(state & CS_DELETE_STACK))
 #endif
 		{
 			// IM-2014-01-16: [[ StackScale ]] Ensure view has the current stack rect
@@ -1611,7 +1569,7 @@ Exec_stat OXTStack::handle(Handler_type htype, OXTNameRef message, OXTParameter 
 		return stat;
 	}
 
-	if (((passing_object != nil && stat == ES_PASS) || stat == ES_NOT_HANDLED) && m_externals != nil)
+	if (((passing_object != nil && stat == ES_PASS) || stat == ES_NOT_HANDLED) && *m_externals != nil)
 	{
         // TODO[19681]: This can be removed when all engine messages are sent with
         // target.
@@ -1739,40 +1697,41 @@ void OXTStack::loadexternals(void)
 {
     notifyattachments(kOXTStackAttachmentEventRealizing);
     
-	if (OXTStringIsEmpty(externalfiles) || m_externals != NULL || !OXTSecureModeCanAccessExternal())
+	if (OXTStringIsEmpty(*externalfiles) || *m_externals != NULL || !OXTSecureModeCanAccessExternal())
 		return;
 
-	m_externals = new (nothrow) OXTExternalHandlerList;
-
 	OXTAutoArrayRef t_array;
-	/* UNCHECKED */ OXTStringSplit(externalfiles, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, &t_array);
+	if (!OXTStringSplit(*externalfiles, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, &t_array))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
+
+	// (The stack has the list from the start: what is loaded may run a script that uses what was
+	// loaded before it)
+	m_externals = new (nothrow) OXTExternalHandlerList;
 	uindex_t t_count;
 	t_count = OXTArrayGetCount(*t_array);
 	for (uindex_t i = 0; i < t_count; i++)
 	{
+		// (Each line has its number as its key. One that can't be loaded leaves its commands and
+		// functions unknown, and that is all.)
 		OXTValueRef t_val;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_array, i + 1, t_val);
-		m_externals->Load((OXTStringRef)t_val);
+		if (OXTArrayFetchValueAtIndex(*t_array, i + 1, t_val) &&
+		    !m_externals->Load((OXTStringRef)t_val) && OXTNoMemoryIsWhy())
+			OXTNoMemoryTellScript();
 	}
 
-	// If the handler list is empty, then delete the object - thus preventing
-	// its use in OXTStack::handle.
+	// OXTStack::handle has nothing to ask a list that is empty
 	if (m_externals -> IsEmpty())
-	{
-		delete m_externals;
-		m_externals = nil;
-}
+		m_externals . Reset();
 }
 
 void OXTStack::unloadexternals(void)
 {
     notifyattachments(kOXTStackAttachmentEventUnrealizing);
     
-	if (m_externals == NULL)
-		return;
-
-	delete m_externals;
-	m_externals = NULL;
+	m_externals . Reset();
 }
 
 // The stack begins to use a window that was made or taken for it, and is about to give it up
@@ -1863,10 +1822,14 @@ void OXTStack::openwindow(Boolean p_override)
 //////////
 
 // MW-2014-09-30: [[ ScriptOnlyStack ]] Sets the stack as script only with the given script.
-void OXTStack::setasscriptonly(OXTStringRef p_script)
+bool OXTStack::setasscriptonly(OXTStringRef p_script)
 {
     OXTExecContext ctxt(nil,nil,nil);
-    /* UNCHECKED */ SetScript(ctxt, p_script);
+    SetScript(ctxt, p_script);
+    
+    // (A mistake in the script is in the result, and the stack is there all the same)
+    if (ctxt . HasError() && OXTNoMemoryIsWhy())
+        return false;
     
     m_is_script_only = true;
     
@@ -1876,6 +1839,8 @@ void OXTStack::setasscriptonly(OXTStringRef p_script)
         curcard = cards = OXTTemplatesGetCard()->clone(False, False);
         cards->setparent(this);
     }
+    
+    return true;
 }
 
 OXTPlatformControlType OXTStack::getcontroltype()

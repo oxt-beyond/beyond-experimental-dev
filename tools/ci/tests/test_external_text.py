@@ -16,7 +16,8 @@
 
 """The text that externals get in UTF-16, in the system's own characters
 (string_from_utf16 of libexternal): revDB has every text from an ODBC database
-by it. No build of the engine is needed.
+by it. And the path of a file in UTF-8, for a database of SQLite or an XML file
+(os_path_to_native_utf8). No build of the engine is needed.
 
   python3 -m unittest discover -s tools/ci/tests
 
@@ -41,7 +42,8 @@ WHY_NOT = 'compiles C++ with the host compiler: Linux and macOS only'
 
 # Each line that comes in is a text in UTF-16 as numbers, each that goes out the same
 # one in the system's characters. The memory for a text is as long as it is, and what
-# malloc gives is not by chance empty
+# malloc gives is not by chance empty. After a "path" the numbers are the system's
+# characters, and what goes out is UTF-8
 PROGRAM = r'''
 #include <revolution/support.h>
 #include <iostream>
@@ -57,6 +59,19 @@ int main()
 	std::string line;
 	while (std::getline(std::cin, line))
 	{
+		if (line.compare(0, 4, "path") == 0)
+		{
+			std::istringstream in(line.substr(4));
+			std::string path;
+			for (unsigned int unit; in >> unit;)
+				path += (char) unit;
+			char *made = os_path_to_native_utf8(path.c_str());
+			for (const char *at = made; *at != 0; at++)
+				printf("%02x", (unsigned char) *at);
+			printf("\n");
+			free(made);
+			continue;
+		}
 		std::istringstream in(line);
 		std::vector<unsigned short> units;
 		for (unsigned int unit; in >> unit;)
@@ -101,8 +116,11 @@ class TextOfExternals(unittest.TestCase):
 
     def made_of(self, texts):
         """What each of these texts becomes."""
-        lines = ''.join(' '.join(str(c) for c in units(text)) + '\n' for text in texts)
-        ran = subprocess.run([self.program], input=lines.encode(), stdout=subprocess.PIPE, check=True, timeout=120)
+        return self.lines_of(' '.join(str(c) for c in units(text)) for text in texts)
+
+    def lines_of(self, lines):
+        ran = subprocess.run([self.program], input=''.join(line + '\n' for line in lines).encode(),
+                             stdout=subprocess.PIPE, check=True, timeout=120)
         return [bytes.fromhex(line) for line in ran.stdout.decode().splitlines()]
 
     def test_text_that_the_system_has(self):
@@ -130,6 +148,15 @@ class TextOfExternals(unittest.TestCase):
         alone = self.made_of(every)
         self.assertEqual({len(c) for c in alone}, {1})
         self.assertEqual(self.made_of([c + 'x' for c in every[:1000]]), [c + b'x' for c in alone[:1000]])
+
+
+    def test_paths(self):
+        every = bytes(range(1, 256))
+        # (each character by itself, all in one, and long ones of a single character)
+        paths = [bytes([c]) for c in every] + [every, b'', b'/tmp/a b.txt'] + [bytes([c]) * 700 for c in range(128, 256)]
+        made = self.lines_of('path ' + ' '.join(str(c) for c in path) for path in paths)
+        for got, path in zip(made, paths):
+            self.assertEqual(got.decode('utf-8'), path.decode('mac_roman' if ON_A_MAC else 'latin-1'))
 
 
 def units(text):

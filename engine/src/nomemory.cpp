@@ -23,10 +23,12 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "nomemory.h"
 
+#include <atomic>
+
 ////////////////////////////////////////////////////////////////////////////////
 
-// Something is missing from what the running statement makes
-static bool s_is_something_left_out = false;
+// Something is missing from what the running statement makes. (Any thread can be the one that says so)
+static std::atomic<bool> s_is_something_left_out(false);
 static uint32_t s_count = 0;
 
 // The script knows that there is hardly any memory left
@@ -40,6 +42,14 @@ void OXTNoMemoryTellScript(void)
 	// (OXTNoMemoryAfterStatement is to have a look. If it was no want of memory that made the
 	// step fail, nothing has said so yet.)
 	OXTErrorThrowOutOfMemory();
+}
+
+void OXTNoMemoryTellScriptFromThread(void)
+{
+	// (In this order, so that OXTNoMemoryAfterStatement has a look when there is something to see.
+	// libfoundation's own error is the engine's thread's alone.)
+	s_is_something_left_out = true;
+	__OXTMemoryHasFailed = true;
 }
 
 uint32_t OXTNoMemoryGetCount(void)
@@ -60,10 +70,8 @@ bool OXTNoMemoryIsToBeTold(Exec_stat p_stat, bool p_has_said_why)
 	// one who looks for an error there would believe that it is theirs.
 	OXTErrorReset();
 
-	bool t_is_left_out = s_is_something_left_out;
-	s_is_something_left_out = false;
-
 	bool t_is_short = !OXTMemoryRecover();
+	bool t_is_left_out = s_is_something_left_out.exchange(false);
 	if (!t_is_short)
 		s_has_been_told = false;
 

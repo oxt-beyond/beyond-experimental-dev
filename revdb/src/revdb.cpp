@@ -40,18 +40,17 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <revolution/external.h>
 #include <revolution/support.h>
 
+#include <revolution/owned.h>
+
 #include "dbdriver.h"
 #include "dbdrivercommon.h"
 
 #define INTSTRSIZE 16
-#define STDRESULTSIZE 32
-#define DEMOSIZE 64000
 #define REVDB_VERSIONSTRING "3.0.0"
 
 #define istrdup strdup
 
 static unsigned int idcounter = 0;
-char *OXTS_resolvepath(const char *path);
 static char *revdbdriverpaths = NULL;
 static Bool REVDBinited = True;
 unsigned int *DBObject::idcounter = NULL;
@@ -194,13 +193,66 @@ static char *strlwr(char *str)
     return str;
 }
 
+// What a call gives the script. There is none only if there was no memory for it, and then the script
+// gets an error
+static void GiveResult(char *p_result, char **r_result, Bool *r_error)
+{
+	if (p_result == NULL)
+	{
+		p_result = istrdup(DBNoMemory);
+		*r_error = True;
+	}
+	*r_result = p_result;
+}
+
+// What is left of the calls for Valentina, a database that there is no driver for any more: they have
+// nothing to say
+static void GiveNothing(char **r_result, Bool *r_pass, Bool *r_error)
+{
+	*r_error = False;
+	*r_pass = False;
+	GiveResult(istrdup(""), r_result, r_error);
+}
+
+// Why a connection could not do what it was asked for, as a result, or NULL if it was for want of
+// memory
+static char *CopyErrorOf(DBConnection *p_connection)
+{
+	const char *t_message;
+	t_message = p_connection -> getErrorMessage();
+	return strcmp(t_message, DBNoMemory) != 0 ? istrdup(t_message) : NULL;
+}
+
+static char *NumberToString(unsigned int p_number)
+{
+	char *t_string;
+	t_string = (char *)malloc(INTSTRSIZE);
+	if (t_string != NULL)
+		snprintf(t_string, INTSTRSIZE, "%d", p_number);
+	return t_string;
+}
+
+// A list of texts with a comma after each but the last, as large_buffer_t gives it in the end
+static void AppendItem(large_buffer_t& x_list, const char *p_item, bool p_is_last)
+{
+	x_list . append(p_item, strlen(p_item));
+	x_list . append(p_is_last ? '\0' : ',');
+}
+
+static void AppendNumber(large_buffer_t& x_list, unsigned int p_number, bool p_is_last)
+{
+	char t_number[INTSTRSIZE];
+	snprintf(t_number, sizeof(t_number), "%d", p_number);
+	AppendItem(x_list, t_number, p_is_last);
+}
+
 void REVDB_Init(char *args[], int nargs, char **retstring,
 		   Bool *pass, Bool *error)
 {
 	*error = False;
 	*pass = False;
 
-	*retstring = (char *)calloc(1, 1);
+	GiveResult(istrdup(""), retstring, error);
 }
 
 /// Returns the version of revdb.
@@ -211,7 +263,7 @@ void REVDB_Version(char *args[], int nargs, char **retstring,
 	*error = False;
 	*pass = False;
 	 result = istrdup(REVDB_VERSIONSTRING);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
@@ -244,7 +296,8 @@ DBCursor *findcursor(int cursid)
 }
 
 // AL-2015-02-10: [[ SB Inclusions ]] Add function to load database driver using new module loading callbacks
-DATABASEREC *LoadDatabaseDriverFromName(const char *p_type)
+// (Each of these is NULL too if there is no memory for it, and says so then)
+DATABASEREC *LoadDatabaseDriverFromName(const char *p_type, bool &x_no_memory)
 {
     int t_retvalue;
     void *t_handle;
@@ -256,6 +309,12 @@ DATABASEREC *LoadDatabaseDriverFromName(const char *p_type)
     
     DATABASEREC *t_result;
     t_result = new (nothrow) DATABASEREC;
+    if (t_result == NULL)
+    {
+        UnloadModule(t_handle, &t_retvalue);
+        x_no_memory = true;
+        return NULL;
+    }
 	t_result -> driverref = t_handle;
     
     void *id_counterref_ptr, *new_connectionref_ptr, *release_connectionref_ptr;
@@ -279,59 +338,64 @@ DATABASEREC *LoadDatabaseDriverFromName(const char *p_type)
 }
 
 DATABASEREC *LoadDatabaseDriverInFolder(const char *p_folder,
-                                        const char *p_type)
+                                        const char *p_type,
+                                        bool &x_no_memory)
 {
-    DATABASEREC *t_database_rec = nullptr;
-    
-    char t_libname[256];
-    if (0 > snprintf(t_libname,
-                     sizeof(t_libname),
-                     "%s/db%s",
-                     p_folder,
-                     p_type))
+    size_t t_size = strlen(p_folder) + strlen("/db") + strlen(p_type) + 1;
+    ExternalOwned<char> t_libname((char *)malloc(t_size));
+    if (!t_libname)
     {
+        x_no_memory = true;
         return nullptr;
     }
+    snprintf(t_libname.get(), t_size, "%s/db%s", p_folder, p_type);
     
-    t_database_rec = LoadDatabaseDriverFromName(t_libname);
-    
-    return t_database_rec;
+    return LoadDatabaseDriverFromName(t_libname.get(), x_no_memory);
 }
 
-DATABASEREC *LoadDatabaseDriver(const char *p_type)
+DATABASEREC *LoadDatabaseDriver(const char *p_type, bool &x_no_memory)
 {
     DATABASEREC *t_database_rec = nullptr;
     
-    char t_type[32];
-    strcpy(t_type, p_type);
-    strlwr(t_type);
+    ExternalOwned<char> t_name(istrdup(p_type));
+    ExternalOwned<char> t_lowercase_type(istrdup(p_type));
+    if (!t_name || !t_lowercase_type)
+    {
+        x_no_memory = true;
+        return nullptr;
+    }
+    strlwr(t_lowercase_type.get());
+    const char *t_type = t_lowercase_type.get();
 
     if (revdbdriverpaths != nullptr)
     {
-        t_database_rec = LoadDatabaseDriverInFolder(revdbdriverpaths, p_type);
+        t_database_rec = LoadDatabaseDriverInFolder(revdbdriverpaths, p_type, x_no_memory);
     }
     else
     {
-        t_database_rec = LoadDatabaseDriverInFolder(".", t_type);
+        t_database_rec = LoadDatabaseDriverInFolder(".", t_type, x_no_memory);
         
         
         if (t_database_rec == nullptr)
             t_database_rec = LoadDatabaseDriverInFolder("./Database Drivers",
-                                                        t_type);
+                                                        t_type,
+                                                        x_no_memory);
 
         if (t_database_rec == nullptr)
             t_database_rec = LoadDatabaseDriverInFolder("./database_drivers",
-                                                        t_type);
+                                                        t_type,
+                                                        x_no_memory);
 
         if (t_database_rec == nullptr)
             t_database_rec = LoadDatabaseDriverInFolder("./drivers",
-                                                        t_type);
+                                                        t_type,
+                                                        x_no_memory);
     }
     
     if (t_database_rec != nullptr)
     {
         databaselist . push_back(t_database_rec);
-        strcpy(t_database_rec -> dbname, p_type);
+        t_database_rec -> dbname = std::move(t_name);
         if (t_database_rec -> idcounterptr)
             (*t_database_rec -> idcounterptr)(&idcounter);
         if (t_database_rec -> setcallbacksptr)
@@ -364,7 +428,7 @@ void REVDB_QUIT()
 		DBConnection *tconnection = (DBConnection *)curobject;
 		for (theIterator2 = databaselist.begin(); theIterator2 != databaselist.end(); theIterator2++){
 			DATABASEREC *tdatabaserec = (DATABASEREC *)(*theIterator2);
-			if (util_stringcompare(tdatabaserec->dbname,tconnection->getconnectionstring(),
+			if (util_stringcompare(tdatabaserec->dbname.get(),tconnection->getconnectionstring(),
 				(int)strlen(tconnection->getconnectionstring())) == 0){
 				databaserec = tdatabaserec;
 				break;
@@ -393,90 +457,89 @@ int findcolumn(DBCursor *thecursor, char *colname)
 }
 
 /// @brief Utility function to parse a variable name that might be an array reference
-/// @param p_full_name null terminated string containing the full variable name to parse
-/// @param p_variable_name (output) a pointer that will be set to the address of a buffer containing the variable name
-/// @param p_key_name (output) a pointer that will be set to the address of a buffer containing the key name.
-/// The variable name can be something like "tVariable" in which case p_key_name will be set to null
-/// and p_variable_name to "tVariable. Alternatively the variable name can be something like "tArray[key]", in which
-/// case p_variable_name will be set to "tArray" and p_key_name will be set to "key". Both p_variable_name and p_key_name
-/// should be free by the caller.
-void parseVariableName(char *p_full_name, char *&p_variable_name, char *&p_key_name)
+/// @param x_name null terminated string containing the full variable name to parse, which ends before the key afterwards
+/// @return the key's name, which is empty if there is none
+/// The name can be something like "tVariable" or something like "tArray[key]".
+static const char *parseVariableName(char *x_name)
 {
-	char *t_key_start;
-	t_key_start = strstr(p_full_name, "[");
+	char *t_key;
+	t_key = strchr(x_name, '[');
+	if (t_key == NULL)
+		return "";
 
-	if (t_key_start != NULL)
-	{
-		char *t_end;
-		t_end = &p_full_name[strlen(p_full_name) - 1];
-
-		p_variable_name = (char *)malloc(sizeof(char) * (t_key_start - p_full_name) + 1);
-		memcpy(p_variable_name, p_full_name, ((t_key_start - p_full_name)));
-		p_variable_name[t_key_start - p_full_name] = '\0';
-
-		p_key_name = (char *)malloc(sizeof(char) * (t_end - t_key_start));
-		memcpy(p_key_name, t_key_start + 1, t_end - t_key_start - 1);
-		p_key_name[t_end - t_key_start - 1] = '\0';
-	}
-	else
-	{
-		p_key_name = NULL;
-		p_variable_name = (char *)malloc(sizeof(char) * strlen(p_full_name) + 1);
-		strcpy(p_variable_name, p_full_name);
-	}
+	// (the last char is the "]")
+	*t_key++ = '\0';
+	if (*t_key != '\0')
+		t_key[strlen(t_key) - 1] = '\0';
+	return t_key;
 }
 
-
-/// @brief Utility function to get the value of a variable that may be an array element. Also returns whether the value is binary.
-/// @param p_variable_name null terminated string containing the name of the variable or array.
-/// @param p_key_name null terminated string containing the name of the array key or NULL if not an array element.
-/// @param r_value The value and length of the variable is placed into this return parameter
-/// @param r_is_binary This is set to true if the variable is binary, false otherwise.
-void processInputArray(char *p_variable_name, char *p_key_name, ExternalString &r_value, Bool &r_is_binary)
+/// @brief Utility function to get the value of a variable, or of an element of an array
+/// @param r_value what it holds, which is the engine's. Its buffer is NULL if there is no such variable
+/// @return false if there is no memory for the value
+static bool GetValueOfVariable(const char *p_variable, const char *p_key, ExternalString& r_value)
 {
-	// OK-2007-10-05 : Changed behavior to use the variable name / key name to determine if the value is binary.
-	// Previous behavior checked the first two chars of the actual value. The variable and key name are adjusted if appropriate
-	// to remove the *b from them in order to allow their values to be retrieved.
-	r_is_binary = False;
+	r_value . buffer = NULL;
+	r_value . length = 0;
 
-	char *t_adjusted_variable_name;
-	t_adjusted_variable_name = p_variable_name;
+	int t_status;
+	GetVariableEx(p_variable, p_key, &r_value, &t_status);
+	if (t_status != EXTERNAL_FAILURE)
+		return true;
 
-	char *t_adjusted_key_name;
-	t_adjusted_key_name = p_key_name;
-
-	// If the variable / array name is prefixed by *b then the value is binary. (If the variable is an array prefixed by *b then
-	// all elements are treated as binary).
-	if (p_variable_name != NULL && strlen(p_variable_name) >= 2 && p_variable_name[0] == '*' && p_variable_name[1] == 'b')
-	{
-		r_is_binary = True;
-
-		// Remove the first two chars
-		t_adjusted_variable_name = t_adjusted_variable_name + 2;
-	}
-
-	// If the variable is an array element and the key name is prefixed by *b then it is binary.
-	if (p_key_name != NULL && strlen(p_key_name) >= 2 && p_key_name[0] == '*' && p_key_name[1] == 'b')
-	{
-		r_is_binary = True;
-
-		// Remove the first two chars
-		t_adjusted_key_name = t_adjusted_key_name + 2;
-	}
-
-	ExternalString t_value;
-	t_value . buffer = NULL;
-	t_value . length = 0;
-
-	int t_return_value;
-
-	GetVariableEx(t_adjusted_variable_name, t_adjusted_key_name == NULL ? "" : t_adjusted_key_name, &t_value, &t_return_value);
-
-	r_value = t_value;
+	// If the variable is there, it is its value that could not be had
+	int t_element_count;
+	t_element_count = 0;
+	GetArray(p_variable, &t_element_count, NULL, NULL, &t_status);
+	return t_status == EXTERNAL_FAILURE;
 }
 
+// The values for the placeholders of a query. OK-2008-12-09: They are copies. Because the engine
+// retains ownership of what it gives, using that can lead to problems where the engine overwrites the
+// buffer, leading to the wrong values being inserted into databases.
+class QueryValues
+{
+public:
+	QueryValues() : m_values(NULL), m_count(0) {}
+	~QueryValues()
+	{
+		for (int i = 0; i < m_count; i++)
+			free((void *)m_values[i] . sptr);
+		delete[] m_values;
+	}
 
-char **s_sort_keys;
+	QueryValues(const QueryValues&) = delete;
+	QueryValues& operator = (const QueryValues&) = delete;
+
+	// Both give false without memory
+	bool makeRoom(int p_count)
+	{
+		m_values = new (nothrow) DBString[p_count];
+		return m_values != NULL;
+	}
+	bool add(const ExternalString& p_value, Bool p_is_binary)
+	{
+		// (an empty one has a buffer, too)
+		char *t_copy;
+		t_copy = (char *)malloc((size_t)p_value . length + 1);
+		if (t_copy == NULL)
+			return false;
+		memcpy(t_copy, p_value . buffer, p_value . length);
+		t_copy[p_value . length] = '\0';
+		m_values[m_count++] . Set(t_copy, p_value . length, p_is_binary);
+		return true;
+	}
+
+	DBString *get() { return m_values; }
+	int count() { return m_count; }
+
+private:
+	DBString *m_values;
+	int m_count;
+};
+
+
+static char **s_sort_keys;
 static int SortKeysCallback(const void *a, const void *b)
 {
 	unsigned int t_index_a, t_index_b;
@@ -500,17 +563,13 @@ static int SortKeysCallback(const void *a, const void *b)
 	return t_key_index_a - t_key_index_b;
 }
 
-//extract arguments from variable list or array
-DBString *BindVariables(char *p_arguments[],int p_argument_count, int &r_value_count)
+//extract arguments from variable list or array. Gives false without memory
+static bool BindVariables(char *p_arguments[], int p_argument_count, QueryValues& r_values)
 {
-	DBString *t_values;
-	t_values = NULL;
-	r_value_count = 0;
-
 	// p_argument_count includes the connection id and the query. Therefore if it's 2 or less this means
 	// there are no parameters to bind.
 	if (p_argument_count <= 2)
-		return t_values;
+		return true;
 
 	int t_return_value;
 
@@ -524,32 +583,36 @@ DBString *BindVariables(char *p_arguments[],int p_argument_count, int &r_value_c
 		// Work out if the third argument is an array or not
 		GetArray(p_arguments[2], &t_element_count, NULL, NULL, &t_return_value);
 
-		char **t_array_keys;
-		ExternalString *t_array_values;
-		
 		if (t_element_count != 0)
 		{
-			t_array_keys = (char **)malloc(sizeof(char *) * t_element_count);
-			t_array_values = (ExternalString *)malloc(sizeof(ExternalString) * t_element_count);
-			GetArray(p_arguments[2], &t_element_count, t_array_values, t_array_keys, &t_return_value);
+			ExternalOwned<char *> t_array_keys((char **)calloc(t_element_count, sizeof(char *)));
+			ExternalOwned<ExternalString> t_array_values((ExternalString *)calloc(t_element_count, sizeof(ExternalString)));
+			ExternalOwned<unsigned int> t_map((unsigned int *)calloc(t_element_count, sizeof(unsigned int)));
+			if (!t_array_keys || !t_array_values || !t_map || !r_values . makeRoom(t_element_count))
+				return false;
+
+			// (the array is there, so only memory can be missing)
+			GetArray(p_arguments[2], &t_element_count, t_array_values . get(), t_array_keys . get(), &t_return_value);
+			if (t_return_value == EXTERNAL_FAILURE)
+				return false;
 			
 			// MW-2008-02-29: [[ Bug 5893 ]] We need to sort the list of keys and values before binding
 			//   as keys are unordered. To do this we create a temporary sequence of integers, and use
 			//   qsort. This 'map' is then used to fetch keys and values from the array.
-			unsigned int *t_map;
-			t_map = (unsigned int *)malloc(sizeof(unsigned int) * t_element_count);
 			for(int i = 0; i < t_element_count; ++i)
-				t_map[i] = i;
+				t_map . get()[i] = i;
 
-			s_sort_keys = t_array_keys;
-			qsort(t_map, t_element_count, sizeof(unsigned int), SortKeysCallback);
+			s_sort_keys = t_array_keys . get();
+			qsort(t_map . get(), t_element_count, sizeof(unsigned int), SortKeysCallback);
 
 			// If there are multiple elements...
-			t_values = new (nothrow) DBString[t_element_count];
 			for (int i = 0; i < t_element_count; i++)
 			{
+				unsigned int t_index;
+				t_index = t_map . get()[i];
+
 				char *t_key_buffer;
-				t_key_buffer = t_array_keys[t_map[i]];
+				t_key_buffer = t_array_keys . get()[t_index];
 
 				// Ensure that the key is an integer (and at the same time determine if the element is binary)
 				char *t_end_pointer;
@@ -574,28 +637,16 @@ DBString *BindVariables(char *p_arguments[],int p_argument_count, int &r_value_c
 						t_is_binary = False;
 				}
 
-				// OK-2008-12-09: Because the engine retains ownership of t_value . buffer, using it can lead
-				// to problems where the engine overwrites the buffer, leading to the wrong values being
-				// inserted into databases. The problem is fixed by creating duplicates of any buffers returned.
-				char *t_new_buffer;
-				t_new_buffer = (char *)malloc(t_array_values[t_map[i]] . length);
-				memcpy((void *)t_new_buffer, t_array_values[t_map[i]] . buffer, t_array_values[t_map[i]] . length);
-
-				t_values[r_value_count] . Set(t_new_buffer, t_array_values[t_map[i]] . length, t_is_binary);
-				r_value_count += 1;
-
+				if (!r_values . add(t_array_values . get()[t_index], t_is_binary))
+					return false;
 			}
 
-			free(t_map);
-
-			free(t_array_keys);
-			free(t_array_values);
-
-			return t_values;
+			return true;
 		}
 	}
 
-	t_values = new (nothrow) DBString[p_argument_count - 2];
+	if (!r_values . makeRoom(p_argument_count - 2))
+		return false;
 	for (int i = 2; i < p_argument_count; i++)
 	{
 		Bool t_is_binary;
@@ -609,41 +660,24 @@ DBString *BindVariables(char *p_arguments[],int p_argument_count, int &r_value_c
 			t_name += 2;
 		}	
 
-		ExternalString t_value;
-		t_value . buffer = NULL;
-		t_value . length = 0;
-		
 		// OK-2007-07-16: Enhancement 3603, allow for variable names in the form "pArray[key]"
-		char *t_variable_name;
-		char *t_key_name;
+		const char *t_key;
+		t_key = parseVariableName(t_name);
 
-		parseVariableName(t_name, t_variable_name, t_key_name);
+		ExternalString t_value;
+		if (!GetValueOfVariable(t_name, t_key, t_value))
+			return false;
 
-		GetVariableEx(t_variable_name, t_key_name != NULL ? t_key_name : "", &t_value, &t_return_value);
-
-		free(t_variable_name);
-		free(t_key_name);
-
-		if (t_value . buffer != NULL) 
-		{
-            // OK-2008-12-09: Because the engine retains ownership of t_value . buffer, using it can lead
-            // to problems where the engine overwrites the buffer, leading to the wrong values being
-            // inserted into databases. The problem is fixed by creating duplicates of any buffers returned.
-            char *t_new_buffer;
-            t_new_buffer = (char *)malloc(t_value . length);
-            memcpy(t_new_buffer, t_value . buffer, t_value . length);
-
-			t_values[r_value_count] . Set(t_new_buffer, t_value . length, t_is_binary);
-			r_value_count += 1;
-		}
+		if (t_value . buffer != NULL && !r_values . add(t_value, t_is_binary))
+			return false;
 	}
 
-	return t_values;
+	return true;
 }
 
 
-//utility function to get column data by number
-void GetColumnByNumber(DBCursor *thecursor, char *&result, int columnid, char *varname)
+//utility function to get column data by number. Gives NULL if there is no memory for it
+static char *GetColumnByNumber(DBCursor *thecursor, int columnid, char *varname)
 {
 	unsigned int colsize;
 	colsize = 0;
@@ -657,41 +691,39 @@ void GetColumnByNumber(DBCursor *thecursor, char *&result, int columnid, char *v
 	else
 		coldata = t_no_data;
 	
+	// (the column is there, so there was no memory for the data)
+	if (coldata == NULL)
+		return NULL;
+
 	if (colsize == 0xFFFFFFFF)
 		colsize = (unsigned int)strlen(coldata);
 
-	if (coldata)
+	if (varname == NULL)
 	{
-		if (varname)
+		char *t_result;
+		t_result = (char *)malloc((size_t)colsize + 1);
+		if (t_result != NULL)
 		{
-			// OK-2007-07-04: Bug 3602. Enhancement request to allow variable name to be an array key.
-			char *t_variable;
-			char *t_key;
-
-			parseVariableName(varname, t_variable, t_key);
-
-			int retvalue;
-			ExternalString val;
-			val.buffer = coldata;
-			val.length = colsize;
-
-			if (!REVDBinited && thecursor -> getConnection() -> getConnectionType() == CT_ORACLE && val.length > 64000)
-				result = istrdup(errors[REVDBERR_LICENSE]);
-			else
-				SetVariableEx(t_variable, t_key == NULL ? "" : t_key, &val, &retvalue);
-			
-			free(t_variable);
-			free(t_key);
+			memcpy(t_result, coldata, colsize);
+			t_result[colsize] = '\0';
 		}
-		else
-		{
-			result = (char *)malloc(colsize + 1);
-			memcpy(result, coldata, colsize);
-			result[colsize] = '\0'; 
-		}
+		return t_result;
 	}
-	else 
-		result = istrdup(errors[REVDBERR_BADCOLUMNNUM]);
+
+	// OK-2007-07-04: Bug 3602. Enhancement request to allow variable name to be an array key.
+	const char *t_key;
+	t_key = parseVariableName(varname);
+
+	if (!REVDBinited && thecursor -> getConnection() -> getConnectionType() == CT_ORACLE && colsize > 64000)
+		return istrdup(errors[REVDBERR_LICENSE]);
+
+	// (If the variable can't be set for want of memory the engine tells the script)
+	int retvalue;
+	ExternalString val;
+	val.buffer = coldata;
+	val.length = colsize;
+	SetVariableEx(varname, t_key, &val, &retvalue);
+	return istrdup("");
 }
 
 
@@ -707,11 +739,17 @@ void REVDB_SetDriverPath(char *args[], int nargs, char **retstring,
 	*pass = False;
 	if (nargs == 1)
 	{
-		if (revdbdriverpaths != NULL)
-			free(revdbdriverpaths);
-		revdbdriverpaths = istrdup(args[0]);
+		char *t_path;
+		t_path = istrdup(args[0]);
+		if (t_path == NULL)
+		{
+			GiveResult(NULL, retstring, error);
+			return;
+		}
+		free(revdbdriverpaths);
+		revdbdriverpaths = t_path;
 	}
-	*retstring = static_cast<char*>(calloc(1,1));
+	GiveResult(istrdup(""), retstring, error);
 }
 
 void REVDB_GetDriverPath(char *p_arguments[], int p_argument_count, char **r_return_string, Bool *r_pass, Bool *r_error)
@@ -724,9 +762,9 @@ void REVDB_GetDriverPath(char *p_arguments[], int p_argument_count, char **r_ret
 	 * with strdup all the same, which ended the engine on signal 11; now
 	 * the answer is empty. */
 	if (revdbdriverpaths == NULL)
-		*r_return_string = static_cast<char*>(calloc(1,1));
+		GiveResult(istrdup(""), r_return_string, r_error);
 	else
-		*r_return_string = istrdup(revdbdriverpaths);
+		GiveResult(istrdup(revdbdriverpaths), r_return_string, r_error);
 }
 
 /// @brief Opens a connection to a database.
@@ -765,7 +803,7 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 		for (theIterator = databaselist.begin(); theIterator != databaselist.end(); theIterator++)
 		{
 			DATABASEREC *tdatabaserec = (DATABASEREC *)(*theIterator);
-			if (util_stringcompare(tdatabaserec->dbname,dbtype,(int)strlen(dbtype)) == 0)
+			if (util_stringcompare(tdatabaserec->dbname.get(),dbtype,(int)strlen(dbtype)) == 0)
 			{
 				databaserec = tdatabaserec;
 				break;
@@ -781,12 +819,13 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 		}
 		if (t_dbtype_index < REVDB_DATABASETYPECOUNT)
 		{
-			if ((REVDBdatabasepermissions[t_dbtype_index] & REVDB_PERMISSION_FILE) && !SecurityCanAccessFile(args[1]))
+			const char *t_place = nargs >= 2 ? args[1] : "";
+			if ((REVDBdatabasepermissions[t_dbtype_index] & REVDB_PERMISSION_FILE) && !SecurityCanAccessFile(t_place))
 			{
 				*error = True;
 				result = istrdup(errors[REVDBERR_NOFILEPERMS]);
 			}
-			else if ((REVDBdatabasepermissions[t_dbtype_index] & REVDB_PERMISSION_NETWORK) && !SecurityCanAccessHost(args[1]))
+			else if ((REVDBdatabasepermissions[t_dbtype_index] & REVDB_PERMISSION_NETWORK) && !SecurityCanAccessHost(t_place))
 			{
 				*error = True;
 				result = istrdup(errors[REVDBERR_NONETPERMS]);
@@ -795,11 +834,15 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 
 		if (!*error)
 		{
+			bool t_no_memory = false;
 			if (!databaserec)
-				databaserec = LoadDatabaseDriver(dbtype);
+				databaserec = LoadDatabaseDriver(dbtype, t_no_memory);
 
 			if (databaserec && databaserec ->newconnectionptr) 
+			{
 				newconnection = (*databaserec->newconnectionptr)();
+				t_no_memory = newconnection == NULL;
+			}
 
 			if (newconnection != NULL)
 			{
@@ -807,17 +850,17 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 				{
 					connectionlist.add(newconnection);
 					unsigned int connid = newconnection->GetID();
-					result = (char *)malloc(INTSTRSIZE);
-					snprintf(result, INTSTRSIZE, "%d", connid);
+					result = NumberToString(connid);
 				}
 				else 
 				{
-					result = istrdup(newconnection->getErrorMessage());
+					result = CopyErrorOf(newconnection);
 					if (databaserec && databaserec ->releaseconnectionptr)
 					   (*databaserec->releaseconnectionptr)(newconnection);
 				}
 			}
-			else result = istrdup(errors[REVDBERR_DBTYPE]);
+			else if (!t_no_memory)
+				result = istrdup(errors[REVDBERR_DBTYPE]);
 		}
 	}
 	else
@@ -825,7 +868,7 @@ void REVDB_Connect(char *args[], int nargs, char **retstring, Bool *pass, Bool *
 		result = istrdup(errors[REVDBERR_SYNTAX]);
 		*error = True;
 	}
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 /// @brief Closes a connection to a database
@@ -842,7 +885,7 @@ void REVDB_Disconnect(char *args[], int nargs, char **retstring, Bool *pass, Boo
 
 	if (nargs != 1)
 	{
-		*retstring = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), retstring, error);
 		*error = True;
 		return;
 	}
@@ -852,7 +895,7 @@ void REVDB_Disconnect(char *args[], int nargs, char **retstring, Bool *pass, Boo
 
 	if (!connectionlist . find(connectionid))
 	{	
-		*retstring = istrdup(errors[REVDBERR_BADCONNECTION]);
+		GiveResult(istrdup(errors[REVDBERR_BADCONNECTION]), retstring, error);
 		*error = True;
 		return;
 	}
@@ -870,7 +913,7 @@ void REVDB_Disconnect(char *args[], int nargs, char **retstring, Bool *pass, Boo
 			for (theIterator2 = databaselist.begin(); theIterator2 != databaselist.end(); theIterator2++)
 			{
 				DATABASEREC *tdatabaserec = (DATABASEREC *)(*theIterator2);
-				if ((util_stringcompare(tdatabaserec->dbname,tconnection->getconnectionstring(), (int)strlen(tconnection->getconnectionstring())) == 0) || (util_stringcompare(tdatabaserec->dbname,"odbc", (int)strlen("odbc")) == 0))
+				if ((util_stringcompare(tdatabaserec->dbname.get(),tconnection->getconnectionstring(), (int)strlen(tconnection->getconnectionstring())) == 0) || (util_stringcompare(tdatabaserec->dbname.get(),"odbc", (int)strlen("odbc")) == 0))
 				{
 					databaserec = tdatabaserec;
 					break;
@@ -886,7 +929,7 @@ void REVDB_Disconnect(char *args[], int nargs, char **retstring, Bool *pass, Boo
 		}
 	}
 
-	*retstring = static_cast<char*>(calloc(1,1));
+	GiveResult(istrdup(""), retstring, error);
 }
 
 /// @brief Commit the last transaction.
@@ -918,7 +961,10 @@ void REVDB_Commit(char *args[], int nargs, char **retstring, Bool *pass, Bool *e
 		DBConnection *theconnection = (DBConnection *)connectionlist.find(connectionid);
 
 		if (theconnection) 
+		{
 			theconnection->transCommit();
+			result = istrdup("");
+		}
 		else 
 		{
 			result = istrdup(errors[REVDBERR_BADCONNECTION]);
@@ -931,7 +977,7 @@ void REVDB_Commit(char *args[], int nargs, char **retstring, Bool *pass, Bool *e
 		*error = True;
 	}
 
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
@@ -972,7 +1018,10 @@ void REVDB_Rollback(char *args[], int nargs, char **retstring, Bool *pass, Bool 
 		// 2026-10-31). MySQL's transRollback does nothing, as its
 		// transCommit does, so MySQL is unchanged
 		if (theconnection)
+		{
 			theconnection->transRollback();
+			result = istrdup("");
+		}
 		else 
 		{
 			result = istrdup(errors[REVDBERR_BADCONNECTION]);
@@ -982,7 +1031,7 @@ void REVDB_Rollback(char *args[], int nargs, char **retstring, Bool *pass, Bool 
 	else
 		result = istrdup(errors[REVDBERR_SYNTAX]);
 
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 /// @brief Returns the most recent connection error for a database.
@@ -1023,7 +1072,7 @@ void REVDB_ConnectionErr(char *args[], int nargs, char **retstring, Bool *pass, 
 	else 
 		result = istrdup(errors[REVDBERR_SYNTAX]);
 
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 /// @brief Executes an SQL query
@@ -1041,7 +1090,7 @@ void REVDB_Execute(char *p_arguments[], int p_argument_count, char **p_return_st
 
 	if (p_argument_count < 2) 
 	{
-		*p_return_string = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), p_return_string, p_error);
 		return;
 	}
 
@@ -1057,39 +1106,25 @@ void REVDB_Execute(char *p_arguments[], int p_argument_count, char **p_return_st
 
 	if (t_connection == NULL)
 	{
-		*p_return_string = istrdup(errors[REVDBERR_BADCONNECTION]);
+		GiveResult(istrdup(errors[REVDBERR_BADCONNECTION]), p_return_string, p_error);
 		*p_error = True;
 		return;
 	}
 
-	int t_values_count;
-	t_values_count = 0;
-
-	DBString *t_values;
-	t_values = BindVariables(p_arguments, p_argument_count, t_values_count);
+	QueryValues t_values;
+	if (!BindVariables(p_arguments, p_argument_count, t_values))
+	{
+		GiveResult(NULL, p_return_string, p_error);
+		return;
+	}
 
 	unsigned int t_affected_rows;
-	Bool t_result;
-	t_result = t_connection -> sqlExecute(t_query, t_values, t_values_count, t_affected_rows);
-	if (t_result)
-	{
-		char *t_return_string;
-		t_return_string = (char *)malloc(INTSTRSIZE);
-		snprintf(t_return_string, INTSTRSIZE, "%d", t_affected_rows);
-		*p_return_string = t_return_string;
-	}
+	char *t_result;
+	if (t_connection -> sqlExecute(t_query, t_values . get(), t_values . count(), t_affected_rows))
+		t_result = NumberToString(t_affected_rows);
 	else 
-		*p_return_string = istrdup(t_connection -> getErrorMessage());
-
-	if (t_values) 
-	{
-		// OK-2008-12-09: BindVariables modified to duplicate value buffers, so they
-		// must be freed here.
-		for (int i = 0; i < t_values_count; i++)
-			free((void *)t_values[i] . sptr);
-
-		delete[] t_values;
-	}
+		t_result = CopyErrorOf(t_connection);
+	GiveResult(t_result, p_return_string, p_error);
 }
 
 
@@ -1106,7 +1141,7 @@ void REVDB_Query(char *p_arguments[], int p_argument_count, char **p_return_stri
 
 	if (p_argument_count < 2)
 	{
-		*p_return_string = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), p_return_string, p_error);
 		return;
 	}
 
@@ -1119,43 +1154,31 @@ void REVDB_Query(char *p_arguments[], int p_argument_count, char **p_return_stri
 
 	if (t_connection == NULL)
 	{
-		*p_return_string = istrdup(errors[REVDBERR_BADCONNECTION]);
+		GiveResult(istrdup(errors[REVDBERR_BADCONNECTION]), p_return_string, p_error);
 		*p_error = True;
 		return;
 	}
 
-	int t_values_count;
-	t_values_count = 0;
-
-	DBString *t_values;
-	t_values = BindVariables(p_arguments, p_argument_count, t_values_count);
+	QueryValues t_values;
+	if (!BindVariables(p_arguments, p_argument_count, t_values))
+	{
+		GiveResult(NULL, p_return_string, p_error);
+		return;
+	}
 
 	char *t_query;
 	t_query = p_arguments[1];
 
 	DBCursor *t_cursor;
-	t_cursor = t_connection -> sqlQuery(t_query, t_values, t_values_count, 0);
+	t_cursor = t_connection -> sqlQuery(t_query, t_values . get(), t_values . count(), 0);
 
 	char *t_result;
 	if (t_cursor != NULL)
-	{
-		t_result = (char *)malloc(INTSTRSIZE);
-		snprintf(t_result, INTSTRSIZE, "%d", t_cursor -> GetID());
-	}
+		t_result = NumberToString(t_cursor -> GetID());
 	else 
-		t_result = istrdup(t_connection -> getErrorMessage());
+		t_result = CopyErrorOf(t_connection);
 
-	if (t_values)
-	{
-		// OK-2008-12-09: BindVariables modified to duplicate value buffers, so they
-		// must be freed here.
-		for (int i = 0; i < t_values_count; i++)
-			free((void *)t_values[i] . sptr);
-
-		delete[] t_values;
-	}
-
-	*p_return_string = (t_result != NULL ? t_result : (char *)calloc(1,1));
+	GiveResult(t_result, p_return_string, p_error);
 }
 
 void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_string, Bool *p_pass, Bool *p_error)
@@ -1165,7 +1188,7 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 
 	if (p_argument_count < 4)
 	{
-		*p_return_string = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), p_return_string, p_error);
 		return;
 	}
 
@@ -1201,31 +1224,35 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 	t_connection = (DBConnection *)connectionlist . find(t_connection_id);
 	if (!t_connection)
 	{
-		*p_return_string = istrdup(errors[REVDBERR_BADCONNECTION]);
+		GiveResult(istrdup(errors[REVDBERR_BADCONNECTION]), p_return_string, p_error);
 		*p_error = True;
 		return;
 	}
 
 	// Bind the variables and execute the query
-	int t_values_count;
-	t_values_count = 0;
-
-	DBString *t_values;
-	t_values = BindVariables(&p_arguments[2], p_argument_count - 2, t_values_count);
+	QueryValues t_values;
+	if (!BindVariables(&p_arguments[2], p_argument_count - 2, t_values))
+	{
+		GiveResult(NULL, p_return_string, p_error);
+		return;
+	}
 
 	char *t_query;
 	t_query = p_arguments[3];
 	DBCursor *t_cursor;
-	t_cursor = t_connection -> sqlQuery(t_query, t_values, t_values_count, 0);
+	t_cursor = t_connection -> sqlQuery(t_query, t_values . get(), t_values . count(), 0);
 
 	if (t_cursor == NULL)
 	{
+		ExternalOwned<char> t_message(CopyErrorOf(t_connection));
 		char *t_result;
-		t_result = (char *)malloc(266);
-		t_result[0] = '\0';
-		strcat(t_result, "revdberr,");
-		strncat(t_result, t_connection -> getErrorMessage(), 255);
-		*p_return_string = t_result;
+		t_result = t_message ? (char *)malloc(266) : NULL;
+		if (t_result != NULL)
+		{
+			strcpy(t_result, "revdberr,");
+			strncat(t_result, t_message . get(), 255);
+		}
+		GiveResult(t_result, p_return_string, p_error);
 		return;
 	}
 
@@ -1245,15 +1272,19 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 				char *t_column_data;
 				t_column_data = t_cursor -> getFieldDataBinary(i, t_column_size);
 
-				if (t_cursor -> getFieldType(i) != FT_WSTRING)
+				// (the column is there, so there was no memory for the data)
+				if (t_column_data == NULL)
+					t_result . fail();
+				else if (t_cursor -> getFieldType(i) != FT_WSTRING)
 					t_result . append(t_column_data, t_column_size);
-				else
+				else if (t_column_size / 2 != 0)
 				{
-					int t_length;
-					char *t_converted_string;
-					t_converted_string = string_from_utf16((unsigned short *)t_column_data, t_column_size / 2, &t_length);
-					t_result . append(t_converted_string, t_length);
-					free(t_converted_string);
+					int t_length = 0;
+					ExternalOwned<char> t_converted_string(string_from_utf16((unsigned short *)t_column_data, t_column_size / 2, &t_length));
+					if (t_converted_string)
+						t_result . append(t_converted_string . get(), t_length);
+					else
+						t_result . fail();
 				}
 
 				if (i != t_field_count)
@@ -1261,7 +1292,7 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 
 			}
 			t_cursor -> next();
-			if (t_cursor -> getEOF())
+			if (t_cursor -> getEOF() || t_result . failed())
 				break;
 
 			t_result . append(t_row_delimiter, t_row_delimiter_length);
@@ -1269,32 +1300,9 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 	}
 
 	t_cursor -> getConnection() -> deleteCursor(t_cursor -> GetID());
-	
-	if (t_values)
-	{
-		// OK-2008-12-09: BindVariables modified to duplicate value buffers, so they
-		// must be freed here.
-		for(int i = 0; i < t_values_count; i++)
-			free((void *)t_values[i] . sptr);
-
-		delete[] t_values;
-	}
 
 	t_result . append('\0');
-
-	void *t_data;
-	unsigned int t_data_length;
-	t_result . grab(t_data, t_data_length);
-
-	// Make sure we null terminate the buffer at the last byte - we need to do this
-	// in case the memory allocation in t_result fails (and so subsequent appends
-	// fail). If there was no memory for anything, the result is empty.
-	if (t_data_length != 0)
-		((char *)t_data)[t_data_length - 1] = '\0';
-	else
-		t_data = calloc(1, 1);
-
-	*p_return_string = (char *)t_data;
+	GiveResult(t_result . grab(), p_return_string, p_error);
 }
 
 //revdb_closecursor(cursorid) - close database cursor
@@ -1310,7 +1318,10 @@ void REVDB_CloseCursor(char *args[], int nargs, char **retstring,
 		int cursorid = atoi(*args);
 		DBCursor *thecursor = findcursor(cursorid);
 		if (thecursor)
+		{
 			thecursor->getConnection()->deleteCursor(cursorid);
+			result = istrdup("");
+		}
 		else
 		{
 			*error = True;
@@ -1318,7 +1329,7 @@ void REVDB_CloseCursor(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 //revdb_movenext(cursorid) - move to next row in resultset, return true if eof
@@ -1344,7 +1355,7 @@ void REVDB_MoveNext(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 //revdb_moveprev(cursorid) - move to previous row in resultset, return true if bof
@@ -1372,7 +1383,7 @@ void REVDB_MovePrev(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
@@ -1400,7 +1411,7 @@ void REVDB_MoveFirst(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
@@ -1428,7 +1439,7 @@ void REVDB_MoveLast(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 bool emulate_move_to(DBCursor *p_cursor, int p_record_index)
@@ -1473,7 +1484,7 @@ void REVDB_MoveTo(char *argv[], int argc, char **r_result, Bool* r_pass, Bool* r
 
 	if (argc != 2)
 	{
-		*r_result = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), r_result, r_error);
 		return;
 	}
 	
@@ -1487,7 +1498,7 @@ void REVDB_MoveTo(char *argv[], int argc, char **r_result, Bool* r_pass, Bool* r
 	t_cursor = findcursor(t_cursor_id);
 	if (t_cursor == NULL)
 	{
-		*r_result = istrdup(errors[REVDBERR_BADCURSOR]);
+		GiveResult(istrdup(errors[REVDBERR_BADCURSOR]), r_result, r_error);
 		return;
 	}
 	
@@ -1510,13 +1521,13 @@ void REVDB_MoveTo(char *argv[], int argc, char **r_result, Bool* r_pass, Bool* r
 
 		if (t_emulation_success)
 		{
-			*r_result = istrdup("True");
 			*r_error = False;
+			GiveResult(istrdup("True"), r_result, r_error);
 			return;
 		}
 		else
 		{
-			*r_result = istrdup(errors[REVDBERR_NOT_SUPPORTED]);
+			GiveResult(istrdup(errors[REVDBERR_NOT_SUPPORTED]), r_result, r_error);
 			return;
 		}
 	}
@@ -1529,17 +1540,16 @@ void REVDB_MoveTo(char *argv[], int argc, char **r_result, Bool* r_pass, Bool* r
 	
 	if (!t_success)
 	{
-		*r_result = istrdup(BooltoStr(t_success));
-
 		// Failing to navigate is not a user error, to be consistent with other
 		// cursor navigation commands, we report the failure using the result instead.
 		*r_error = False;
+		GiveResult(istrdup(BooltoStr(t_success)), r_result, r_error);
 		return;
 	}
 	
 	// Everything went as expected :o)
-	*r_result = strdup("True");
 	*r_error = False;
+	GiveResult(istrdup("True"), r_result, r_error);
 }
 
 
@@ -1555,7 +1565,7 @@ void REVDB_IsEOF(char *p_arguments[], int p_argument_count, char **retstring, Bo
 
 	if (p_argument_count != 1)
 	{
-		*retstring = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), retstring, error);
 		return;
 	}
 
@@ -1567,7 +1577,7 @@ void REVDB_IsEOF(char *p_arguments[], int p_argument_count, char **retstring, Bo
 	DBCursor *t_cursor = findcursor(cursorid);
 	if (t_cursor == NULL)
 	{
-		*retstring = istrdup(errors[REVDBERR_BADCURSOR]);
+		GiveResult(istrdup(errors[REVDBERR_BADCURSOR]), retstring, error);
 		*error = True;
 		return;
 	}
@@ -1584,7 +1594,7 @@ void REVDB_IsEOF(char *p_arguments[], int p_argument_count, char **retstring, Bo
 		t_result = istrdup(BooltoStr(t_eof));
 	
 	
-	*retstring = (t_result != NULL ? t_result : (char *)calloc(1,1));
+	GiveResult(t_result, retstring, error);
 }
 
 /// @brief Whether the cursor is pointing to the first record
@@ -1597,7 +1607,7 @@ void REVDB_IsBOF(char *p_arguments[], int p_argument_count, char **retstring, Bo
 
 	if (p_argument_count != 1)
 	{
-		*retstring = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), retstring, error);
 		return;
 	}
 
@@ -1619,7 +1629,7 @@ void REVDB_IsBOF(char *p_arguments[], int p_argument_count, char **retstring, Bo
 		*error = True;
 	}
 	
-	*retstring = (t_result != NULL ? t_result : (char *)calloc(1,1));
+	GiveResult(t_result, retstring, error);
 }
 
 /// @brief Whether the cursor is at the start of the record set.
@@ -1634,7 +1644,7 @@ void REVDB_CurrentRecordIsFirst(char *p_arguments[], int p_argument_count, char 
 
 	if (p_argument_count != 1)
 	{
-		*p_result = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), p_result, p_error);
 		return;
 	}
 
@@ -1648,14 +1658,14 @@ void REVDB_CurrentRecordIsFirst(char *p_arguments[], int p_argument_count, char 
 
 	if (t_cursor == NULL)
 	{
-		*p_result = istrdup(errors[REVDBERR_BADCURSOR]);
+		GiveResult(istrdup(errors[REVDBERR_BADCURSOR]), p_result, p_error);
 		*p_error = True;
 	}
 	else
 	{
 		Bool t_result;
 		t_result = (t_cursor -> getRecordNumber() == 0);
-		*p_result = istrdup(BooltoStr(t_result));
+		GiveResult(istrdup(BooltoStr(t_result)), p_result, p_error);
 	}
 }
 
@@ -1669,7 +1679,7 @@ void REVDB_CurrentRecordIsLast(char *p_arguments[], int p_argument_count, char *
 
 	if (p_argument_count != 1)
 	{
-		*p_result = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), p_result, p_error);
 		return;
 	}
 
@@ -1683,14 +1693,14 @@ void REVDB_CurrentRecordIsLast(char *p_arguments[], int p_argument_count, char *
 
 	if (t_cursor == NULL)
 	{
-		*p_result = istrdup(errors[REVDBERR_BADCURSOR]);
+		GiveResult(istrdup(errors[REVDBERR_BADCURSOR]), p_result, p_error);
 		*p_error = True;
 	}
 	else
 	{
 		Bool t_result;
 		t_result = (t_cursor -> getRecordNumber() == t_cursor -> getRecordCount() - 1);
-		*p_result = istrdup(BooltoStr(t_result));
+		GiveResult(istrdup(BooltoStr(t_result)), p_result, p_error);
 	}
 }
 
@@ -1708,8 +1718,7 @@ void REVDB_RecordCount(char *args[], int nargs, char **retstring, Bool *pass, Bo
 		if (thecursor)
 		{
 			unsigned int recordcount = thecursor->getRecordCount();
-			result = (char *)malloc(INTSTRSIZE);
-			snprintf(result, INTSTRSIZE, "%d", recordcount);
+			result = NumberToString(recordcount);
 		}
 		else
 		{
@@ -1718,7 +1727,7 @@ void REVDB_RecordCount(char *args[], int nargs, char **retstring, Bool *pass, Bo
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 //revdb_currentrecord(cursorid) - return current record
@@ -1735,8 +1744,7 @@ void REVDB_CurrentRecord(char *args[], int nargs, char **retstring, Bool *pass, 
 		if (thecursor)
 		{
 			unsigned int currecord = thecursor->getRecordNumber();
-			result = (char *)malloc(INTSTRSIZE);
-			snprintf(result, INTSTRSIZE, "%d", currecord);
+			result = NumberToString(currecord);
 		}
 		else
 		{
@@ -1745,7 +1753,7 @@ void REVDB_CurrentRecord(char *args[], int nargs, char **retstring, Bool *pass, 
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 //revdb_columncount(cursorid) - return number of records
@@ -1763,8 +1771,7 @@ void REVDB_ColumnCount(char *args[], int nargs, char **retstring,
 		if (thecursor)
 		{
 			unsigned int columncount = thecursor->getFieldCount();
-			result = (char *)malloc(INTSTRSIZE);
-			snprintf(result, INTSTRSIZE, "%d", columncount);
+			result = NumberToString(columncount);
 		}
 		else
 		{
@@ -1773,7 +1780,7 @@ void REVDB_ColumnCount(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
@@ -1798,7 +1805,7 @@ void REVDB_CursorErr(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 /// @brief Lists the number of columns in a table or recordset
@@ -1811,7 +1818,7 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 
 	if (p_argument_count < 1 || p_argument_count > 2)
 	{
-		*p_return_string = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), p_return_string, p_error);
 		return;
 	}
 
@@ -1834,7 +1841,7 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 		t_connection = (DBConnection *)connectionlist . find(t_id);
 		if (t_connection == NULL)
 		{
-			*p_return_string = istrdup(errors[REVDBERR_BADCONNECTION]);
+			GiveResult(istrdup(errors[REVDBERR_BADCONNECTION]), p_return_string, p_error);
 			*p_error = True;
 			return;
 		}
@@ -1843,16 +1850,24 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 		t_table_name = p_arguments[1];
 
 		size_t t_size = 15 + strlen(t_table_name);
-		char *t_query;
-		t_query = (char *)malloc(t_size);
-		snprintf(t_query, t_size, "SELECT * FROM %s", t_table_name);
+		ExternalOwned<char> t_query((char *)malloc(t_size));
+		if (!t_query)
+		{
+			GiveResult(NULL, p_return_string, p_error);
+			return;
+		}
+		snprintf(t_query . get(), t_size, "SELECT * FROM %s", t_table_name);
 
-		t_cursor = t_connection -> sqlQuery(t_query, NULL, 0, 0);
-		free(t_query);
+		t_cursor = t_connection -> sqlQuery(t_query . get(), NULL, 0, 0);
 
 		if (t_cursor == NULL)
 		{
-			*p_return_string = istrdup(errors[REVDBERR_BADTABLE]);
+			if (strcmp(t_connection -> getErrorMessage(), DBNoMemory) == 0)
+			{
+				GiveResult(NULL, p_return_string, p_error);
+				return;
+			}
+			GiveResult(istrdup(errors[REVDBERR_BADTABLE]), p_return_string, p_error);
 			return;
 		}
 		
@@ -1864,26 +1879,17 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 		if (t_cursor == NULL)
 		{
 			*p_error = True;
-			*p_return_string = istrdup(errors[REVDBERR_BADCURSOR]);
+			GiveResult(istrdup(errors[REVDBERR_BADCURSOR]), p_return_string, p_error);
 			return;
 		}
 	}
 
-	char *t_result;
-	t_result = NULL;
+	large_buffer_t t_names;
 
 	int t_field_count;
 	t_field_count = t_cursor -> getFieldCount(); 
-	if (t_field_count != 0)
-	{
-		t_result = (char *)malloc(t_field_count * F_NAMESIZE);
-		t_result[0] = '\0';
-		for (int i = 1; i <= t_field_count; i++)
-		{
-			strcat(t_result, t_cursor -> getFieldName(i));
-			if (i != t_field_count) strcat(t_result,",");
-		}
-	}
+	for (int i = 1; i <= t_field_count; i++)
+		AppendItem(t_names, t_cursor -> getFieldName(i), i == t_field_count);
 	
 	// MW-2008-08-28: [[ Bug 7044 ]] Make sure we use the correct destruction method.
 	//   When a cursor is created it automagically gets added to the connection's
@@ -1892,7 +1898,7 @@ void REVDB_ColumnNames(char *p_arguments[], int p_argument_count, char **p_retur
 	if (t_free_cursor)
 		t_cursor -> getConnection() -> deleteCursor(t_cursor -> GetID());
 	
-	*p_return_string = (t_result != NULL ? t_result : (char *)calloc(1,1));
+	GiveResult(t_field_count != 0 ? t_names . grab() : istrdup(""), p_return_string, p_error);
 }
 
 
@@ -1910,16 +1916,11 @@ void REVDB_ColumnTypes(char *args[], int nargs, char **retstring,
 		DBCursor *thecursor = findcursor(cursorid);
 		if (thecursor)
 		{
+			large_buffer_t t_types;
 			int fcount = thecursor->getFieldCount(); 
-			if (fcount)
-			{
-				result = (char *)malloc(fcount * 16);
-				result[0] = '\0';
-				for (int i = 1; i <= fcount; i++){
-					strcat(result,dbtypestrings[thecursor->getFieldType(i)]);
-					if (i != fcount) strcat(result,",");
-				}
-			}
+			for (int i = 1; i <= fcount; i++)
+				AppendItem(t_types, dbtypestrings[thecursor->getFieldType(i)], i == fcount);
+			result = fcount != 0 ? t_types.grab() : istrdup("");
 		}
 		else
 		{
@@ -1928,7 +1929,7 @@ void REVDB_ColumnTypes(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 //revdb_columnlengths(cursorid) - returns comma delimited list of column sizes
@@ -1945,18 +1946,11 @@ void REVDB_ColumnLengths(char *args[], int nargs, char **retstring,
 		DBCursor *thecursor = findcursor(cursorid);
 		if (thecursor)
 		{
+			large_buffer_t t_lengths;
 			int fcount = thecursor->getFieldCount(); 
-			if (fcount)
-			{
-				result = (char *)malloc(fcount * INTSTRSIZE);
-				result[0] = '\0';
-				for (int i = 1; i <= fcount; i++){
-					char idbuffer[INTSTRSIZE];
-					snprintf(idbuffer, sizeof(idbuffer), "%d", thecursor->getFieldLength(i));
-					strcat(result,idbuffer);
-					if (i != fcount) strcat(result,",");
-				}
-			}
+			for (int i = 1; i <= fcount; i++)
+				AppendNumber(t_lengths, thecursor->getFieldLength(i), i == fcount);
+			result = fcount != 0 ? t_lengths.grab() : istrdup("");
 		}
 		else
 		{
@@ -1965,7 +1959,7 @@ void REVDB_ColumnLengths(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 //revdb_cursorconnection(cursorid) - return associated connection with cursor
@@ -1983,8 +1977,7 @@ void REVDB_CursorConnection(char *args[], int nargs, char **retstring,
 		if (thecursor)
 		{
 			unsigned int connid = thecursor->getConnection()->GetID();
-			result = (char *)malloc(INTSTRSIZE);
-			snprintf(result, INTSTRSIZE, "%d", connid);
+			result = NumberToString(connid);
 		}
 		else
 		{
@@ -1993,7 +1986,7 @@ void REVDB_CursorConnection(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
@@ -2006,7 +1999,7 @@ void REVDB_ColumnByNumber(char *args[], int nargs, char **retstring, Bool *pass,
 
 	if (nargs < 2)
 	{
-		*retstring = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), retstring, error);
 		return;
 	}
 
@@ -2021,7 +2014,7 @@ void REVDB_ColumnByNumber(char *args[], int nargs, char **retstring, Bool *pass,
 	if (t_cursor == NULL)
 	{
 		*error = True;
-		*retstring = istrdup(errors[REVDBERR_BADCURSOR]);
+		GiveResult(istrdup(errors[REVDBERR_BADCURSOR]), retstring, error);
 		return;
 	}
 		
@@ -2030,14 +2023,11 @@ void REVDB_ColumnByNumber(char *args[], int nargs, char **retstring, Bool *pass,
 
 	if (t_column_id < 1 || t_column_id > (t_cursor -> getFieldCount()))
 	{
-		*retstring = istrdup(errors[REVDBERR_BADCOLUMNNUM]);
+		GiveResult(istrdup(errors[REVDBERR_BADCOLUMNNUM]), retstring, error);
 		return;
 	}
 
-	char *t_result;
-	t_result = NULL;
-	GetColumnByNumber(t_cursor, t_result, t_column_id, nargs == 3? args[2]: NULL);
-	*retstring = (t_result != NULL ? t_result : (char *)calloc(1,1));
+	GiveResult(GetColumnByNumber(t_cursor, t_column_id, nargs == 3? args[2]: NULL), retstring, error);
 }
 
 
@@ -2053,7 +2043,7 @@ void REVDB_ColumnByName(char *p_arguments[], int p_argument_count, char **p_retu
 
 	if (p_argument_count < 2) 
 	{
-		*p_return_string = istrdup(errors[REVDBERR_SYNTAX]);
+		GiveResult(istrdup(errors[REVDBERR_SYNTAX]), p_return_string, p_error);
 		return;
 	}
 
@@ -2068,7 +2058,7 @@ void REVDB_ColumnByName(char *p_arguments[], int p_argument_count, char **p_retu
 	if (t_cursor == NULL)
 	{
 		*p_error = True;
-		*p_return_string = istrdup(errors[REVDBERR_BADCURSOR]);
+		GiveResult(istrdup(errors[REVDBERR_BADCURSOR]), p_return_string, p_error);
 		return;
 	}
 
@@ -2076,15 +2066,11 @@ void REVDB_ColumnByName(char *p_arguments[], int p_argument_count, char **p_retu
 	t_column_id = findcolumn(t_cursor, p_arguments[1]);
 	if (t_column_id == 0)
 	{
-		*p_return_string = istrdup(errors[REVDBERR_BADCOLUMNNAME]);
+		GiveResult(istrdup(errors[REVDBERR_BADCOLUMNNAME]), p_return_string, p_error);
 		return;
 	}
 
-	char *t_result;
-	t_result = NULL;
-	GetColumnByNumber(t_cursor, t_result, t_column_id, p_argument_count == 3 ? p_arguments[2]: NULL);
-
-	*p_return_string = (t_result != NULL ? t_result : (char *)calloc(1,1));
+	GiveResult(GetColumnByNumber(t_cursor, t_column_id, p_argument_count == 3 ? p_arguments[2]: NULL), p_return_string, p_error);
 }
 
 //revdb_connections - returns item delimited list of connections
@@ -2096,22 +2082,12 @@ void REVDB_Connections(char *args[], int nargs, char **retstring,
 	*pass = False;
 	DBObjectList *connlist = connectionlist.getList();
 	DBObjectList::iterator theIterator;
-	if (!connlist->empty())
-	{
-		result = (char *)malloc(connlist->size() * INTSTRSIZE);
-		result[0] = '\0';
-		DBObjectList::size_type numconnections = 0;
-		for (theIterator = connlist->begin(); theIterator != connlist->end(); theIterator++)
-		{
-			DBConnection *curconnection = (DBConnection *)(*theIterator);
-			char idbuffer[INTSTRSIZE];
-			snprintf(idbuffer, sizeof(idbuffer), "%d", curconnection->GetID());
-			strcat(result,idbuffer);
-			if (++numconnections != connlist->size())
-				strcat(result,",");
-		}
-	}
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	large_buffer_t t_ids;
+	DBObjectList::size_type numconnections = 0;
+	for (theIterator = connlist->begin(); theIterator != connlist->end(); theIterator++)
+		AppendNumber(t_ids, (*theIterator)->GetID(), ++numconnections == connlist->size());
+	result = numconnections != 0 ? t_ids.grab() : istrdup("");
+	GiveResult(result, retstring, error);
 }
 
 //revdb_connections(cursorid) - returns item delimited list of cursors per connection
@@ -2128,24 +2104,11 @@ void REVDB_Cursors(char *args[], int nargs, char **retstring,
 		DBConnection *theconnection = (DBConnection *)connectionlist.find(connectionid);
 		if (theconnection)
 		{
+			large_buffer_t t_ids;
 			int numcursors = theconnection->countCursors();
-			if (numcursors)
-			{
-				result = (char *)malloc(numcursors * INTSTRSIZE);
-				result[0] = '\0';
-				int i;
-				for (i = 0; i < numcursors; i++)
-				{
-					DBCursor *curcursor = theconnection->findCursorIndex(i);
-					char idbuffer[INTSTRSIZE];
-					snprintf(idbuffer, sizeof(idbuffer), "%d", curcursor->GetID());
-					strcat(result,idbuffer);
-
-					// OK-2010-02-22: [[Bug 7666]] - Don't add trailing comma
-					if (i != numcursors - 1)
-						strcat(result,",");
-				}
-			}
+			for (int i = 0; i < numcursors; i++)
+				AppendNumber(t_ids, theconnection->findCursorIndex(i)->GetID(), i == numcursors - 1);
+			result = numcursors != 0 ? t_ids.grab() : istrdup("");
 		}
 		else
 		{
@@ -2154,7 +2117,7 @@ void REVDB_Cursors(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
@@ -2179,7 +2142,7 @@ void REVDB_DBType(char *args[], int nargs, char **retstring,
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 void REVDB_TableNames(char *args[], int nargs, char **retstring, Bool *pass, Bool *error)
@@ -2194,11 +2157,18 @@ void REVDB_TableNames(char *args[], int nargs, char **retstring, Bool *pass, Boo
 		DBConnection *theconnection = (DBConnection *)connectionlist.find(connectionid);
 		if (theconnection)
 		{
-			int bufsize;
+			// (negative where the driver had no memory for them)
+			int bufsize = 0;
 			theconnection->getTables( NULL, &bufsize);
-			result = (char *)malloc(bufsize);
-			result[0] = 0;
-			theconnection->getTables(result, &bufsize);
+			if (bufsize >= 0)
+				result = (char *)calloc(bufsize + 1, 1);
+			if (result != NULL)
+				theconnection->getTables(result, &bufsize);
+			if (bufsize < 0)
+			{
+				free(result);
+				result = NULL;
+			}
 		}
 		else
 		{
@@ -2207,19 +2177,19 @@ void REVDB_TableNames(char *args[], int nargs, char **retstring, Bool *pass, Boo
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
 void REVDB_ValentinaCursorRef(char *args[], int nargs, char **retstring, Bool *pass, Bool *error)
 {
-
+	GiveNothing(retstring, pass, error);
 }
 
 
 void REVDB_ValentinaConnectionRef(char *args[], int nargs, char **retstring, Bool *pass, Bool *error)
 {
-
+	GiveNothing(retstring, pass, error);
 }
 
 //- returns data in column, set variable to binary data if passed
@@ -2246,24 +2216,24 @@ void REVDB_ColumnIsNull(char *args[], int nargs, char **retstring, Bool *pass, B
 		}
 	}
 	else result = istrdup(errors[REVDBERR_SYNTAX]);
-	*retstring = (result != NULL ? result : (char *)calloc(1,1));
+	GiveResult(result, retstring, error);
 }
 
 
 void REVDB_ValentinaDBRefToConnection(char *args[], int nargs, char **retstring, Bool *pass, Bool *error)
 {
-	
+	GiveNothing(retstring, pass, error);
 }
 
 
 void REVDB_GetValentinaDBRef(char *args[], int nargs, char **retstring, Bool *pass, Bool *error)
 {
-
+	GiveNothing(retstring, pass, error);
 }
 
 void REVDB_Valentina(char *args[], int nargs, char **retstring, Bool *pass, Bool *error) 
 {
-
+	GiveNothing(retstring, pass, error);
 }
 
 extern "C"

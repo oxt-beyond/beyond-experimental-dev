@@ -37,6 +37,7 @@ DBField::DBField()
 	isUnique = False;
 	isNotNull = False;
 	isNull = False;
+	isMissing = False;
 
 	fieldNum = 0;
 	dataSize = 0;
@@ -45,12 +46,25 @@ DBField::DBField()
 
 DBField::~DBField()
 {
+	clearData();
+}
+
+void DBField::setName(const char *p_name)
+{
+	strncpy(fieldName, p_name, F_NAMESIZE - 6);
+	fieldName[F_NAMESIZE - 6] = '\0';
+}
+
+void DBField::clearData()
+{
 	// OXT-Beyond: a field's own buffer is C heap memory in every driver
 	//   (malloc, and realloc in ODBC's), so it is freed with free, not delete.
 	if (freeBuffer)
 		free(data);
 
 	data = NULL;
+	freeBuffer = False;
+	isMissing = False;
 }
 
 // Default Implementations for CDBConnection
@@ -255,15 +269,59 @@ bool CDBConnection::processQuery(const char *p_input, DBBuffer& p_output, Proces
 	return true;
 }
 
+void CDBConnection::getTablesOfQuery(char *p_query, char *p_buffer, int *x_size)
+{
+	if (p_buffer != NULL)
+	{
+		if (m_tables . length() != 0)
+			memcpy(p_buffer, m_tables . ptr(), m_tables . length());
+		m_tables . clear();
+		return;
+	}
+
+	m_tables . clear();
+	*x_size = 0;
+
+	DBCursor *t_cursor;
+	t_cursor = sqlQuery(p_query, NULL, 0, 0);
+	if (t_cursor == NULL)
+	{
+		if (m_error == DBNoMemory)
+			*x_size = -1;
+		return;
+	}
+
+	while (!t_cursor -> getEOF())
+	{
+		unsigned int t_length;
+		const char *t_name;
+		t_name = t_cursor -> getFieldDataBinary(1, t_length);
+		if (t_name != NULL)
+			m_tables . append(t_name, strlen(t_name));
+		else
+			m_tables . fail();
+		m_tables . append('\n');
+		t_cursor -> next();
+	}
+	deleteCursor(t_cursor -> GetID());
+
+	m_tables . append('\0');
+	*x_size = m_tables . failed() ? -1 : (int)m_tables . length();
+}
+
 void CDBConnection::errorMessageSet(const char *p_message)
 {
-	if (m_error != NULL)
+	if (m_error != DBNoMemory)
 		free(m_error);
 
 	if (p_message == NULL)
 		m_error = NULL;
 	else
-		m_error = strdup(p_message);
+	{
+		m_error = p_message != DBNoMemory ? strdup(p_message) : NULL;
+		if (m_error == NULL)
+			m_error = (char *)DBNoMemory;
+	}
 }
 
 
@@ -280,6 +338,7 @@ CDBCursor::CDBCursor()
 	connection = NULL;
 	isTransaction = False;
 	cacherows = False;
+	m_out_of_memory = false;
 }
 
 Bool CDBCursor::getIsOpen()
@@ -402,7 +461,7 @@ DBFieldType CDBCursor::getFieldType(unsigned int fieldnum)
 Input: 
 fieldnum - number of field to get data from
 fdlength - will recieve length of data
-Output: pointer to fields data, NULL on error*/ 
+Output: pointer to fields data, NULL on error or if there was no memory for it*/ 
 char *CDBCursor::getFieldDataBinary(unsigned int fieldnum,unsigned int &fdlength)
 {
 	fieldnum--;
@@ -415,6 +474,9 @@ char *CDBCursor::getFieldDataBinary(unsigned int fieldnum,unsigned int &fdlength
 		fdlength = 0;
 		return (char *)DBNullValue;
 	}
+
+	if (fields[fieldnum] -> isMissing)
+		return NULL;
 
 	fdlength = fields[fieldnum] -> dataSize;
 
@@ -453,6 +515,25 @@ Bool CDBCursor::getFieldIsNull(unsigned int fieldnum)
 
 	return fields[fieldnum] -> isNull;
 }
+
+bool CDBCursor::makeFields()
+{
+	fields = new (nothrow) DBField *[fieldCount]();
+	for (int i = 0; fields != NULL && i < fieldCount; i++)
+	{
+		fields[i] = newField();
+		if (fields[i] == NULL)
+			FreeFields();
+	}
+
+	if (fields == NULL)
+	{
+		fieldCount = 0;
+		m_out_of_memory = true;
+	}
+	return fields != NULL;
+}
+
 void CDBCursor::FreeFields()
 {
 	if (fields)

@@ -5,20 +5,8 @@ import mac_panels_check as m
 DOWN, UP, LEFT, RIGHT, TAB = 125, 126, 123, 124, 48
 ALL = ('key code 0 using command down',)
 MORE, UPMORE, END = ('key code 125 using shift down',), ('key code 126 using shift down',), ('key code 119',)
-WHERE = '''
-on run argv
-  set out to ""
-  tell application "System Events"
-    set theProgram to first application process whose unix id is (item 1 of argv as integer)
-    repeat with w in windows of theProgram
-      set out to out & (name of w) & "|" & (subrole of w) & "|" & (count of sheets of w) & "; "
-    end repeat
-  end tell
-  return out
-end run
-'''
 class Keys(m.Panels):
-    patience = 12
+    to_open, to_close = 12, 3
     def press(self, action):
         if isinstance(action, tuple) and len(action) == 1 and action[0].startswith('key'):
             return self.script('tell application "System Events" to ' + action[0])[0]
@@ -27,27 +15,15 @@ test = m.PanelTest(os.path.abspath(sys.argv[1]), Keys())
 test.make_files()
 os.symlink('c link.txt', test.at('texts/h link of link.txt'))
 os.makedirs(test.at('links')); os.symlink('../far', test.at('links/l folder')); open(test.at('links/m file.txt'), 'w').write('x')
-answer = test.answer
-def answers(said, actions, kind):
-    answer(said, actions, kind)
-    end = time.time() + 3
-    while not said.done() and time.time() < end: time.sleep(0.1)
-    if not said.done():
-        test.open = True
-        test.desk.press(m.ESCAPE); time.sleep(1)
-        if not said.done(): test.desk.press(m.ESCAPE)
-test.answer = answers
-def raw(opens, *actions, **kind):
-    # (with the name of the folder as the panel gives it)
-    files, test.files = test.files, '/nothing to replace'
-    try: return test.panel(opens, *actions, **kind).replace('/private' + files, '/private*').replace(files, '*')
-    finally: test.files = files
-def show(what, opens, *actions, **kind):
-    test.open = False
+def show(what, opens, *actions, kind='panel'):
     start = time.time()
-    try: got = ascii(raw(opens, *actions, **kind))
-    except Exception as e: got = 'FAILS %s' % (str(e)[:200],)
-    print('%-34s %s%s  (%.1f s)' % (what, got, ' (was open still)' if test.open else '', time.time() - start), flush=True)
+    script = 'put empty into it\n%s\nsay textEncode(it & "|" & the result, "UTF-8")' % opens
+    try:
+        got, stayed = test.answered(script, actions, kind, 2)
+        # (with the name of the folder as the panel gives it)
+        got = ascii(got.replace('/private' + test.files, '/private*').replace(test.files, '*'))
+    except Exception as e: got, stayed = 'FAILS %s' % (str(e)[:200],), False
+    print('%-34s %s%s  (%.1f s)' % (what, got, ' (was open still)' if stayed else '', time.time() - start), flush=True)
     return got
 R, E = m.RETURN, m.ESCAPE
 at = test.named_at

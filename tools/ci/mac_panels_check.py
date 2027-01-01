@@ -36,7 +36,7 @@ import shutil
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -74,10 +74,11 @@ ONE_MORE = 'tell application "System Events" to key code 125 using shift down'
 
 class Panels(Mac):
     """The panels on the screen that the check runs on."""
-    # (the names of the files come from another program, some time after the panel)
-    pause = 2
-    # How long a panel may take to open
-    patience = 20
+    # How long a panel is left alone before its first key, and how long when that was not
+    # enough: the names of the files come from another program, some time after the panel
+    pauses = 3, 8, 15
+    # How long a panel may take to open, and to close after its last key
+    to_open, to_close = 20, 8
 
     def opened(self, process, kind):
         """The title of the panel that a process has opened, which gets the keys then, or
@@ -135,32 +136,54 @@ class PanelTest(Test):
         if not self.made:
             self.make_files()
         script = 'put empty into it\n%s\nsay textEncode(it & "|" & the result, "UTF-8")' % opens
+        for pause in self.desk.pauses:
+            got, stayed = self.answered(script, actions, kind, pause)
+            if not stayed:
+                break
+            log('NOTE a %s stayed open, whose first key came %s seconds after it' % (kind, pause))
+        return got.replace('/private' + self.files, '*').replace(self.files, '*')
+
+    def answered(self, script, actions, kind, pause):
+        """What a script says whose panels are answered, and whether one stayed open after its
+        last key. So one does that had its keys before its files. It is closed then."""
         self.titles = []
         pool = ThreadPoolExecutor(1)
         said = pool.submit(self.do, script)
         try:
-            self.answer(said, actions, kind)
-            return said.result().decode('utf-8').replace('/private' + self.files, '*').replace(self.files, '*')
+            for of_this_panel in rounds(actions):
+                self.answer(said, of_this_panel, kind, pause)
+            stayed = not over(said, self.desk.to_close)
+            while stayed and not said.done():
+                self.press(ESCAPE)
+                over(said, 1)
+            return said.result().decode('utf-8'), stayed
         finally:
             pool.shutdown()
 
-    def answer(self, said, actions, kind):
-        """Answers the panels of a script, until it has said what it got"""
-        for actions in rounds(actions):
-            end, title = time.time() + self.desk.patience, None
-            while title is None and not said.done():
-                if time.time() > end:
-                    self.engine.stop()
-                    raise Wrong('no %s opened' % kind)
-                title = self.desk.opened(self.engine.proc.pid, kind)
-            self.titles.append(title)
-            time.sleep(self.desk.pause)
-            for action in actions:
-                if said.done():
-                    break
-                if not self.desk.press(action):
-                    raise Wrong('%s could not be pressed' % (action,))
-                time.sleep(0.3)
+    def answer(self, said, actions, kind, pause):
+        """Waits for a panel of a script and does this in it, as long as the script waits"""
+        end, title = time.time() + self.desk.to_open, None
+        while title is None and not said.done():
+            if time.time() > end:
+                self.engine.stop()
+                raise Wrong('no %s opened' % kind)
+            title = self.desk.opened(self.engine.proc.pid, kind)
+        self.titles.append(title)
+        time.sleep(pause)
+        for action in actions:
+            if said.done():
+                break
+            self.press(action)
+            time.sleep(0.3)
+
+    def press(self, action):
+        if not self.desk.press(action):
+            raise Wrong('%s could not be pressed' % (action,))
+
+
+def over(said, seconds):
+    """Whether a script has said what it got, so many seconds from now at the latest"""
+    return bool(wait([said], seconds).done)
 
 
 def rounds(actions):

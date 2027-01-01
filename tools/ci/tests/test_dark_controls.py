@@ -99,19 +99,19 @@ class TheDisabledLabel(unittest.TestCase):
                         ink.index('getcindex'))
 
     def test_the_label_uses_it(self):
-        draw = c_function(self.source, 'OXTButton::draw')
-        decided = ('t_flat_disabled = (flags & F_DISABLED) != 0 && !t_themed_menu && OXTThemeGetLook() == LF_WIN95\n'
-                   '\t\t\t                  && OXTButtonDisabledInkOnDarkTheme(this, dc, t_disabled_ink);')
+        draw = c_function(self.source, 'OXTButton::drawname')
+        decided = ('t_flat_disabled = (flags & F_DISABLED) != 0 && !d.themed_menu && OXTThemeGetLook() == LF_WIN95\n'
+                   '\t                  && OXTButtonDisabledInkOnDarkTheme(this, dc, t_disabled_ink);')
         self.assertIn(decided, draw)
         flat = ('if (t_flat_disabled)\n'
-                '\t\t\t\t\tdc -> setforeground(t_disabled_ink);\n'
-                '\t\t\t\telse if ((flags & F_DISABLED) != 0 && !t_themed_menu && OXTThemeGetLook() == LF_WIN95)\n'
-                '\t\t\t\t{\n'
-                '\t\t\t\t\tdrawlabel(dc, OXTRealToInteger<int2>(floorf(sx + 1 + loff)), '
-                'OXTRealToInteger<int>(floorf(sy + 1 + loff)),')
+                '\t\t\tdc -> setforeground(t_disabled_ink);\n'
+                '\t\telse if ((flags & F_DISABLED) != 0 && !d.themed_menu && OXTThemeGetLook() == LF_WIN95)\n'
+                '\t\t{\n'
+                '\t\t\tdrawlabel(dc, OXTRealToInteger<int2>(floorf(n.sx + 1 + d.loff)), '
+                'OXTRealToInteger<int>(floorf(n.sy + 1 + d.loff)),')
         self.assertIn(flat, draw)
         # decided once, before the lines are drawn
-        self.assertLess(draw.index(decided), draw.index('for (t_line = 0 ; t_line < nlines ; t_line++)'))
+        self.assertLess(draw.index(decided), draw.index('for (uindex_t t_line = 0 ; t_line < n.count ; t_line++)'))
 
     def test_the_ink_is_between(self):
         # Windows' dark button (32), Linux's plain dark theme (#353535) and
@@ -146,18 +146,16 @@ class TheHilitedLabel(unittest.TestCase):
 
     def test_the_mac_branch(self):
         source = read('engine', 'src', 'buttondraw.cpp')
-        start = source.index('bool t_should_use_white_text = false;')
-        branch = source[start:source.index('if (t_should_use_white_text)', start)]
+        branch = c_function(source, 'OXTButton::haswhitelabel')
         self.assertIn('(((state & CS_HILITED) && OXTOSVersionGetCurrent() < OXTOSVersionMake(10,16,0))\n'
-                      '                        || (state & CS_SHOW_DEFAULT))', branch)
+                      '\t\t\t|| (state & CS_SHOW_DEFAULT))', branch)
         self.assertNotIn('((state & CS_HILITED) || (state & CS_SHOW_DEFAULT))', branch)
         # a default button with no colour of its own keeps its white label
-        self.assertIn('if ((state & CS_SHOW_DEFAULT) && !(flags & F_DISABLED) && isstdbtn', branch)
-        # and it is the branch macOS builds
-        self.assertGreater(start, source.rindex('#if defined(_MACOSX) /* OXT-TOM: macOS */', 0, start))
-        self.assertLess(source.rindex('#if defined(_MACOSX) /* OXT-TOM: macOS */', 0, start),
-                        source.rindex('#ifdef _MACOSX', 0, start))
-        self.assertNotIn('#else', source[source.rindex('#if defined(_MACOSX) /* OXT-TOM: macOS */', 0, start):start])
+        self.assertIn('if ((state & CS_SHOW_DEFAULT) && !(flags & F_DISABLED) && d.isstdbtn', branch)
+        # and it is built, and asked, on macOS
+        for text in ('bool OXTButton::haswhitelabel(', 'if (haswhitelabel(d))'):
+            before = source[:source.index(text)]
+            self.assertEqual(re.findall(r'^#.*', before, re.M)[-1], '#if defined(_MACOSX)', text)
 
 
 class TheScrollbars(unittest.TestCase):

@@ -8,20 +8,21 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mac-trial-engine
-  cancel-in-progress: true
+  group: mac-trial-engine-${{ github.sha }}
 defaults:
   run:
     shell: bash
 jobs:
   engine:
-    name: engine ${{ matrix.arch }}
+    name: engine ${{ matrix.arch }} ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { arch: arm64, runner: macos-15 }
-          - { arch: x86_64, runner: macos-15-intel }
+          - { arch: arm64, runner: macos-15, part: checks }
+          - { arch: arm64, runner: macos-15, part: tests }
+          - { arch: x86_64, runner: macos-15-intel, part: checks }
+          - { arch: x86_64, runner: macos-15-intel, part: tests }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 300
     env:
@@ -54,14 +55,17 @@ jobs:
           thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
           gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
           echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+          echo "start=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-" >> "$GITHUB_OUTPUT"
       - name: Restore the libraries
         id: prebuilt-cache
         uses: actions/cache/restore@v6
         with:
           path: prebuilt/packaged
           key: ${{ steps.prebuilt-key.outputs.key }}
+          # (Those of an older thirdparty/ have the same OpenSSL and ICU)
+          restore-keys: ${{ steps.prebuilt-key.outputs.start }}
       - name: Build OpenSSL and ICU from source
-        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        if: steps.prebuilt-cache.outputs.cache-matched-key == ''
         working-directory: prebuilt
         run: |
           export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
@@ -99,35 +103,35 @@ jobs:
             | grep -E '(error|warning: unable|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |^ +[^ ].* in .*\.o$)' || true
           grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
       - name: Keep the engine for the short trial
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         uses: actions/cache/save@v6
         with:
           path: _build/mac/Release/Standalone-Community.app
           key: trial-engine-${{ matrix.arch }}-${{ github.sha }}
       - name: No new compiler warnings
-        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome != 'skipped' }}
         run: python3 tools/ci/compiler_warnings.py check --system mac --log "$RUNNER_TEMP/xcodebuild.log"
       - name: Calls that the Mac's headers name outdated, in this project's own files
-        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome != 'skipped' }}
         run: |
           grep -E 'warning: .*-Wdeprecated' "$RUNNER_TEMP/xcodebuild.log" | grep -v /thirdparty/ | sed "s,$PWD/,," | sort -u | head -n 200 || true
       - name: What the engine's files need of each other
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         run: python3 tools/ci/engine_links.py check --build _cache/mac
       - name: Clipboard exchange check
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 10
         run: python3 tools/ci/mac_exchange_check.py --engine "$E"
       - name: Print and print dialogs
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 10
         run: python3 tools/ci/mac_print_check.py --engine "$E"
       - name: Open and save panels
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 15
-        run: mkdir -p /tmp/w; python3 probe/trycheck.py "$E"
+        run: mkdir -p /tmp/w; python3 tools/ci/mac_panels_check.py --engine "$E"
       - name: Drawing diff with the newest release
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 15
         env:
           GH_TOKEN: ${{ github.token }}
@@ -146,30 +150,30 @@ jobs:
           python3 tools/ci/drawing_diff.py check --old "$base/$engine" --new "_build/mac/$engine" --out drawing-diff \
             --changed tools/ci/drawing-changed-macos.txt
       - name: A desktop that stays as it is
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         run: |
           defaults write com.apple.dock autohide -bool true
           defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
           killall Dock WindowManager || true
           sleep 5
       - name: Keys and mouse check
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 10
         run: python3 tools/ci/input_check.py --engine "$E"
       - name: Windows of stacks check
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
         timeout-minutes: 15
         run: python3 tools/ci/window_check.py --engine "$E"
       - name: Screens check
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
         timeout-minutes: 10
         run: python3 tools/ci/screen_check.py --engine "$E"
       - name: Snapshot check
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
         timeout-minutes: 10
         run: python3 tools/ci/snapshot_check.py --engine "$E"
       - name: C++ unit tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
         timeout-minutes: 45
         run: |
           git submodule update --init libcpptest/googletest
@@ -184,12 +188,12 @@ jobs:
             exit 1
           }
       - name: Engine tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
         timeout-minutes: 90
         run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --log engine-tests.log
       - name: The newest release
         id: release
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
@@ -201,13 +205,13 @@ jobs:
           echo "The release compared with: ${found%% *} of $REPO"
           tar -xJf "${found#* }" -C "$RUNNER_TEMP/newest-release"
       - name: Exported names, the newest release and this build
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.release.outcome == 'success' }}
         timeout-minutes: 5
         run: python3 tools/ci/binary_compare.py --before "$RUNNER_TEMP/newest-release/Release"
           --after _build/mac/Release --processor "$ARCH"
           --title "Exported names, the newest release and this build"
           --removed tools/ci/removed-exports.txt --fail-on-missing
       - name: Old externals
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 10
         run: python3 tools/ci/old_externals_check.py --bin _build/mac/Release --out old-externals

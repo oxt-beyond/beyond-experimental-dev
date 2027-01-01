@@ -1952,6 +1952,271 @@ void OXTObject::getlegacywords(uint2 p_di, OXTContextType p_type, OXTColor &x_wo
 	x_words = OXTscreen -> getblack();
 }
 
+// OXT-Beyond: getforecolor() is below, after its parts.
+
+// The kind of colour that an object is given (by its foregroundColor and so on) for what is
+// drawn: a field and a button have kinds of their own for their text
+static uint2 getforecolor_kind(uint2 p_di)
+{
+    switch (p_di)
+    {
+        case DI_PSEUDO_TEXT_COLOR:
+        case DI_PSEUDO_TEXT_COLOR_SEL_FORE:
+        case DI_PSEUDO_BUTTON_TEXT:
+            return DI_FORE;
+            
+        case DI_PSEUDO_TEXT_BACKGROUND:
+        case DI_PSEUDO_TEXT_COLOR_SEL_BACK:
+        case DI_PSEUDO_BUTTON_TEXT_SEL:
+            return DI_BACK;
+            
+        case DI_PSEUDO_TEXT_BACKGROUND_SEL:
+            return DI_HILITE;
+        
+        default:
+            return p_di;
+    }
+}
+
+// The property of the theme that says it. x_selected becomes true for what is only drawn of
+// something selected
+static Properties getforecolor_property(uint2 p_di, bool &x_selected)
+{
+    switch (p_di)
+    {
+        case DI_TOP:
+            return P_TOP_COLOR;
+            
+        case DI_BOTTOM:
+            return P_BOTTOM_COLOR;
+            
+        case DI_PSEUDO_TEXT_COLOR_SEL_FORE:
+        case DI_PSEUDO_TEXT_COLOR_SEL_BACK:
+        case DI_PSEUDO_BUTTON_TEXT_SEL:
+            x_selected = true;
+            return P_FORE_COLOR;
+            
+        case DI_FORE:
+        case DI_PSEUDO_TEXT_COLOR:
+        case DI_PSEUDO_BUTTON_TEXT:
+            return P_FORE_COLOR;
+            
+        case DI_BACK:
+        case DI_PSEUDO_TEXT_BACKGROUND:
+            return P_BACK_COLOR;
+            
+        case DI_HILITE:
+        case DI_PSEUDO_TEXT_BACKGROUND_SEL:
+            return P_HILITE_COLOR;
+            
+        case DI_FOCUS:
+            return P_FOCUS_COLOR;
+            
+        case DI_BORDER:
+            return P_BORDER_COLOR;
+            
+        case DI_SHADOW:
+            return P_SHADOW_COLOR;
+
+        default:
+            OXTUnreachableReturn(P_UNDEFINED);
+    }
+}
+
+// Whether what has no colour of its own takes the engine's dark ones: on a Mac, in the dark
+// appearance, but not on paper
+static bool getforecolor_dark(OXTContextType p_type)
+{
+#if defined(_MACOSX) && !defined(_SERVER)
+    extern bool OXTPlatformGetSystemAppearanceIsDark(void);
+    return p_type != CONTEXT_TYPE_PRINTER && OXTPlatformGetSystemAppearanceIsDark();
+#else
+    return false;
+#endif
+}
+
+// What they fill with, other than a button
+static void getforecolor_darkfill(OXTColor &r_color)
+{
+    r_color . red = 0x3d3d;
+    r_color . green = 0x3d3d;
+    r_color . blue = 0x3d3d;
+}
+
+// The theme's colour of a control's inside, whatever colour its owners have, so that controls
+// always have the appropriate one (particularly fields)
+void OXTObject::getinsidecolor(OXTContextType p_type, bool p_selected, OXTColor &r_color)
+{
+    OXTPlatformControlType t_control_type;
+    OXTPlatformControlPart t_control_part;
+    OXTPlatformControlState t_control_state;
+    OXTPlatformThemeProperty t_theme_prop;
+    OXTPlatformThemePropertyType t_theme_prop_type;
+    if (getthemeselectorsforprop(P_BACK_COLOR, t_control_type, t_control_part, t_control_state, t_theme_prop, t_theme_prop_type))
+    {
+        if (p_selected)
+            t_control_state |= kOXTPlatformControlStateSelected;
+        
+        if (OXTPlatformGetControlThemePropColor(t_control_type, t_control_part, t_control_state, t_theme_prop, r_color))
+            return;
+    }
+
+    // No themed colour available: white, or for the list of a combo box (tperry, 7-12-2025)
+    // the dark ones of a Mac
+    if (getforecolor_dark(p_type))
+        getforecolor_darkfill(r_color);
+    else
+        r_color = OXTscreen->getwhite();
+}
+
+// Whether the engine has a dark colour of its own for this, which is taken before the theme's
+// while getforecolor_dark() (tperry, 11-10-2025)
+bool OXTObject::hasdarkcolor(Properties p_which)
+{
+    if (p_which != P_BACK_COLOR && p_which != P_FORE_COLOR)
+        return false;
+
+    switch (gettype())
+    {
+        case CT_BUTTON:
+            // (a menu is drawn by the theme)
+            return getstyleint(flags) != F_MENU;
+
+        case CT_STACK:
+        case CT_CARD:
+            // OXT-Beyond: drawn in the Mac's own window and text colours, as
+            // the appearance shows them now, the ones the effective
+            // backgroundColor and foregroundColor read; before, a fixed
+            // 61,61,61 and white that a script could not read (bwmilby,
+            // openxtalk.org p=25665, p=25668). The legacy theme has no window
+            // colour, so it keeps 61,61,61 (getenginecolor)
+            return false;
+
+        case CT_FIELD:
+            // OXT-Beyond: nor what fills a field. With its border a field takes the
+            // theme's field colour (getinsidecolor); without one (or disabled, or an autoArm
+            // one) it inherits its colour, and where nothing above it has one either
+            // it takes the theme's too, in LiveCode Community and here in the light
+            // appearance. In the dark it was filled with a fixed 61,61,61, so a
+            // field changed colour as its showBorder was turned off (neville,
+            // openxtalk.org p=27935). The list a combo box shows is drawn as a menu
+            // and keeps 61,61,61 (OXTStack::createmenu)
+            return p_which != P_BACK_COLOR || getstate(CS_MENUFIELD);
+
+        default:
+            return true;
+    }
+}
+
+// The theme's colour, for an object where neither it nor an owner has one. False if the theme
+// has none either
+bool OXTObject::getthemecolor(Properties p_which, uint2 p_di, Boolean p_reversed, OXTContextType p_type, bool p_selected, OXTColor &r_color)
+{
+    if (getforecolor_dark(p_type) && hasdarkcolor(p_which))
+        return false;
+
+    OXTPlatformControlType t_control_type;
+    OXTPlatformControlPart t_control_part;
+    OXTPlatformControlState t_control_state;
+    OXTPlatformThemeProperty t_theme_prop;
+    OXTPlatformThemePropertyType t_theme_prop_type;
+    if (!getthemeselectorsforprop(p_which, t_control_type, t_control_part, t_control_state, t_theme_prop, t_theme_prop_type))
+        return false;
+
+    if (p_selected)
+        t_control_state |= kOXTPlatformControlStateSelected;
+#if defined(_MACOSX) && !defined(_SERVER)
+    // OXT-Beyond: a stack or card printed takes the light appearance's
+    // colours, as the dark ones leave the printer out. So do the
+    // words of the chosen tab, as the tab is light on paper
+    if (p_type == CONTEXT_TYPE_PRINTER &&
+        (gettype() == CT_STACK || gettype() == CT_CARD ||
+         (p_di == DI_PSEUDO_BUTTON_TEXT_SEL && gettype() == CT_BUTTON && static_cast<OXTButton *>(this)->getmenumode() == WM_TOP_LEVEL)))
+        t_control_state |= kOXTPlatformControlStateLightAppearance;
+#endif
+
+    if (!OXTPlatformGetControlThemePropColor(t_control_type, t_control_part, t_control_state, t_theme_prop, r_color))
+        return false;
+
+    // OXT-Beyond: the words of an old stack's field or button, on a
+    // light colour in the dark appearance (getlegacywords)
+    if (p_which == P_FORE_COLOR && !p_selected && !p_reversed)
+        getlegacywords(p_di, p_type, r_color);
+    return true;
+}
+
+// The engine's own colour, for an object where the theme has none either. False if it is a
+// pattern, which a Mac has for a window
+Boolean OXTObject::getenginecolor(uint2 p_di, Boolean p_reversed, OXTContextType p_type, OXTColor &r_color, OXTPatternRef &r_pattern, int2 &x, int2 &y)
+{
+	switch (p_di)
+	{
+	case DI_TOP:
+		p_reversed = !p_reversed;
+		[[fallthrough]];
+	case DI_BOTTOM:
+	case DI_FORE:
+		if (p_reversed || getforecolor_dark(p_type))
+			r_color = OXTscreen->getwhite();
+		else
+			r_color = OXTscreen->getblack();
+		break;
+	case DI_BACK:
+#if defined(_MACOSX) && !defined(_SERVER)
+		if (getforecolor_dark(p_type))
+		{
+			// (a menu does not come here: it takes the theme's colours)
+			if (gettype() == CT_BUTTON)
+			{
+				// Standard/rectangle/check/radio buttons use a dark gray background,
+				// rgb(86, 84, 93)
+				r_color.red = 0x5656;
+				r_color.green = 0x5454;
+				r_color.blue = 0x5D5D;
+			}
+			else
+				getforecolor_darkfill(r_color);
+			break;
+		}
+
+		// Light mode: buttons get white background, others use default
+		if (gettype() == CT_BUTTON)
+		{
+			r_color = OXTscreen->getwhite();
+			break;
+		}
+
+		if (IsMacLFAM() && p_type != CONTEXT_TYPE_PRINTER)
+		{
+			extern bool OXTMacThemeGetBackgroundPattern(Window_mode p_mode, bool p_active, OXTPatternRef &r_pattern);
+			x = 0;
+			y = 0;
+			
+			if (OXTMacThemeGetBackgroundPattern(getstack() -> getmode(), True, r_pattern))
+				return False;
+		}
+#endif
+		r_color = OXTscreen->getbg();
+		break;
+	case DI_HILITE:
+		r_color = gettype() == CT_BUTTON ? OXTInterfaceSystemColorSettings() . accent_color : OXTInterfaceSystemColorSettings() . hilite_color;
+		break;
+	case DI_FOCUS:
+		{
+			OXTColor *syscolors = OXTscreen->getaccentcolors();
+			if (syscolors != NULL)
+				r_color = syscolors[3];
+			else
+				r_color = OXTInterfaceSystemColorSettings() . accent_color;
+		}
+		break;
+	default:
+		r_color = OXTscreen->getblack();
+		break;
+	}
+	return True;
+}
+
 Boolean OXTObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
                                OXTColor &c, OXTPatternRef &r_pattern,
                                int2 &x, int2 &y, OXTContextType dc_type,
@@ -1971,29 +2236,7 @@ Boolean OXTObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
         }
     }
 
-    uint2 di;
-    switch (p_di)
-    {
-        case DI_PSEUDO_TEXT_COLOR:
-        case DI_PSEUDO_TEXT_COLOR_SEL_FORE:
-        case DI_PSEUDO_BUTTON_TEXT:
-            di = DI_FORE;
-            break;
-            
-        case DI_PSEUDO_TEXT_BACKGROUND:
-        case DI_PSEUDO_TEXT_COLOR_SEL_BACK:
-        case DI_PSEUDO_BUTTON_TEXT_SEL:
-            di = DI_BACK;
-            break;
-            
-        case DI_PSEUDO_TEXT_BACKGROUND_SEL:
-            di = DI_HILITE;
-            break;
-        
-        default:
-            di = p_di;
-            break;
-    }
+    uint2 di = getforecolor_kind(p_di);
     
     uint2 i;
     Boolean hasindex = getcindex(di, i);
@@ -2038,52 +2281,7 @@ Boolean OXTObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
                 && !(flags & F_DISABLED))
         {
             if (p_di == DI_BACK)
-            {
-                // Use the themed colours and ignore inheritance. We do
-                // this so that controls always have the appropriate
-                // background colour (particularly fields).
-                OXTPlatformControlType t_control_type;
-                OXTPlatformControlPart t_control_part;
-                OXTPlatformControlState t_control_state;
-                OXTPlatformThemeProperty t_theme_prop;
-                OXTPlatformThemePropertyType t_theme_prop_type;
-                if (o->getthemeselectorsforprop(P_BACK_COLOR, t_control_type, t_control_part, t_control_state, t_theme_prop, t_theme_prop_type))
-                {
-                    if (selected)
-                        t_control_state |= kOXTPlatformControlStateSelected;
-                    
-                    if (OXTPlatformGetControlThemePropColor(t_control_type, t_control_part, t_control_state, t_theme_prop, c))
-                        return True;
-                }
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-                
-                // tperry 7-12-2025 -- Check dark mode before falling back to white
-                // This fixes ComboBox menu background in dark mode
-#ifndef _SERVER
-                bool t_use_dark_mode_here = false;
-                extern bool OXTPlatformGetSystemAppearanceIsDark(void);
-                if (dc_type != CONTEXT_TYPE_PRINTER)
-                    t_use_dark_mode_here = OXTPlatformGetSystemAppearanceIsDark();
-                
-                if (t_use_dark_mode_here)
-                {
-                    // Use dark background for menu windows in dark mode
-                    c.red = 0x3d3d;
-                    c.green = 0x3d3d;
-                    c.blue = 0x3d3d;
-                }
-                else
-#endif
-                {
-                    // No themed colour available; fall back to white
-                    c = OXTscreen->getwhite();
-                }
-#else /* OXT-TOM: Windows */
-                
-                // No themed colour available; fall back to white
-                c = OXTscreen->getwhite();
-#endif /* OXT-TOM */
-            }
+                o->getinsidecolor(dc_type, selected, c);
             else
             {
                 // OXT-Beyond: a pattern of the stack, card or group is not
@@ -2092,8 +2290,8 @@ Boolean OXTObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
                 parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected, true);
             }
             return True;
-#if defined(_MACOSX) /* OXT-TOM: macOS */
         }
+#if defined(_MACOSX) /* OXT-TOM: macOS */
         //-- tperry 11th October 2025
         // Don't recurse to parent if parent is OXTdispatcher (stacks need to use default colors)
         // OXT-Beyond: and a stack with none of its own is drawn in the
@@ -2109,264 +2307,18 @@ Boolean OXTObject::getforecolor(uint2 p_di, Boolean rev, Boolean hilite,
         // button, and still takes the appearance's (OXTStack::createmenu)
         if (parent && parent != OXTdispatcher && (gettype() != CT_STACK || parent -> gettype() == CT_STACK))
 #else /* OXT-TOM: Windows */
-        }
         if (parent && parent != OXTdispatcher)
 #endif /* OXT-TOM */
             return parent->getforecolor(p_di, rev, hilite, c, r_pattern, x, y, dc_type, o, selected, past_patterns);
     }
-#if defined(_MACOSX) /* OXT-TOM: macOS */
 
-	//-- tperry 11th October 2025
-	// Apply dark mode colors for unset properties (desktop only)
-	// Check this BEFORE theme colors so dark mode overrides theme defaults
-#ifndef _SERVER
-	bool t_use_dark_mode = false;
-	extern bool OXTPlatformGetSystemAppearanceIsDark(void);
-	if (dc_type != CONTEXT_TYPE_PRINTER)
-		t_use_dark_mode = OXTPlatformGetSystemAppearanceIsDark();
-#endif
+    Properties t_which = getforecolor_property(p_di, selected);
+    if (o->getthemecolor(t_which, p_di, rev, dc_type, selected, c))
+        return True;
+    if (!o->getenginecolor(di, rev, dc_type, c, r_pattern, x, y))
+        return False;
 
-#else /* OXT-TOM: Windows */
-
-#endif /* OXT-TOM */
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-    // Try to get the colour from the system theme rather than these hard-coded values
-    // (but only if not in dark mode for background/foreground colors)
-#else /* OXT-TOM: Windows */
-    // Try to get the colour from the system theme rather than these hard-coded values
-#endif /* OXT-TOM */
-    OXTPlatformControlType t_control_type;
-    OXTPlatformControlPart t_control_part;
-    OXTPlatformControlState t_control_state;
-    OXTPlatformThemeProperty t_theme_prop;
-    OXTPlatformThemePropertyType t_theme_prop_type;
-    Properties which;
-    switch (p_di)
-    {
-        case DI_TOP:
-            which = P_TOP_COLOR;
-            break;
-            
-        case DI_BOTTOM:
-            which = P_BOTTOM_COLOR;
-            break;
-            
-        case DI_PSEUDO_TEXT_COLOR_SEL_FORE:
-        case DI_PSEUDO_TEXT_COLOR_SEL_BACK:
-        case DI_PSEUDO_BUTTON_TEXT_SEL:
-            selected = true;
-            /* FALLTHROUGH */
-            
-        case DI_FORE:
-        case DI_PSEUDO_TEXT_COLOR:
-        case DI_PSEUDO_BUTTON_TEXT:
-            which = P_FORE_COLOR;
-            break;
-            
-        case DI_BACK:
-        case DI_PSEUDO_TEXT_BACKGROUND:
-            which = P_BACK_COLOR;
-            break;
-            
-        case DI_HILITE:
-        case DI_PSEUDO_TEXT_BACKGROUND_SEL:
-            which = P_HILITE_COLOR;
-            break;
-            
-        case DI_FOCUS:
-            which = P_FOCUS_COLOR;
-            break;
-            
-        case DI_BORDER:
-            which = P_BORDER_COLOR;
-            break;
-            
-        case DI_SHADOW:
-            which = P_SHADOW_COLOR;
-            break;
-        default:
-            OXTUnreachableReturn(False);
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-    }
-    
-#ifndef _SERVER
-    // Skip theme colors for BACK/FORE in dark mode - use our dark mode colors instead
-    // EXCEPT for menu buttons which should always use native theme rendering
-    bool t_skip_theme = t_use_dark_mode && (which == P_BACK_COLOR || which == P_FORE_COLOR);
-    if (t_skip_theme && o->gettype() == CT_BUTTON)
-    {
-        OXTButton *t_button = (OXTButton *)o;
-        uint4 t_flags = t_button->getflags();
-        uint2 t_style = getstyleint(t_flags);
-        // Menu buttons should NOT skip theme - they need native rendering
-        if (t_style == F_MENU)
-            t_skip_theme = false;
-    }
-    // OXT-Beyond: nor a stack or card: drawn in the Mac's own window and
-    // text colours, as the appearance shows them now, the ones the
-    // effective backgroundColor and foregroundColor read (seth's choice 1A
-    // of 2026-10-31); before, a fixed 61,61,61 and white that a script
-    // could not read (bwmilby, openxtalk.org p=25665, p=25668). The
-    // legacy theme has no window colour, so it keeps 61,61,61 (below)
-    if (t_skip_theme && (o->gettype() == CT_STACK || o->gettype() == CT_CARD))
-        t_skip_theme = false;
-    // OXT-Beyond: nor what fills a field. With its border a field takes the
-    // theme's field colour (above); without one (or disabled, or an autoArm
-    // one) it inherits its colour, and where nothing above it has one either
-    // it takes the theme's too, in LiveCode Community and here in the light
-    // appearance. In the dark it was filled with a fixed 61,61,61, so a
-    // field changed colour as its showBorder was turned off (neville,
-    // openxtalk.org p=27935). The list a combo box shows is drawn as a menu
-    // and keeps 61,61,61 (OXTStack::createmenu)
-    if (t_skip_theme && which == P_BACK_COLOR && o->gettype() == CT_FIELD && !o->getstate(CS_MENUFIELD))
-        t_skip_theme = false;
-    if (!t_skip_theme &&
-#else
-    if (
-#endif
-        o->getthemeselectorsforprop(which, t_control_type, t_control_part, t_control_state, t_theme_prop, t_theme_prop_type))
-#else /* OXT-TOM: Windows */
-    }
-    if (o->getthemeselectorsforprop(which, t_control_type, t_control_part, t_control_state, t_theme_prop, t_theme_prop_type))
-#endif /* OXT-TOM */
-    {
-        if (selected)
-            t_control_state |= kOXTPlatformControlStateSelected;
-#if defined(_MACOSX) && !defined(_SERVER)
-        // OXT-Beyond: a stack or card printed takes the light appearance's
-        // colours, as the dark ones above leave the printer out. So do the
-        // words of the chosen tab, as the tab is light on paper
-        if (dc_type == CONTEXT_TYPE_PRINTER &&
-            (o->gettype() == CT_STACK || o->gettype() == CT_CARD ||
-             (p_di == DI_PSEUDO_BUTTON_TEXT_SEL && o->gettype() == CT_BUTTON && static_cast<OXTButton *>(o)->getmenumode() == WM_TOP_LEVEL)))
-            t_control_state |= kOXTPlatformControlStateLightAppearance;
-#endif
-
-        if (OXTPlatformGetControlThemePropColor(t_control_type, t_control_part, t_control_state, t_theme_prop, c))
-        {
-            // OXT-Beyond: the words of an old stack's field or button, on a
-            // light colour in the dark appearance (getlegacywords)
-            if (which == P_FORE_COLOR && !selected && !rev)
-                o -> getlegacywords(p_di, dc_type, c);
-            return True;
-        }
-    }
-    
-	switch (di)
-	{
-
-	case DI_TOP:
-		rev = !rev;
-		[[fallthrough]];
-	case DI_BOTTOM:
-	case DI_FORE:
-		if (rev)
-			c = OXTscreen->getwhite();
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-		else
-		{
-#ifndef _SERVER
-			// Dark mode: use white foreground for unset foreColor
-			if (t_use_dark_mode)
-				c = OXTscreen->getwhite();
-			else
-#endif
-				c = OXTscreen->getblack();
-		}
-#else /* OXT-TOM: Windows */
-		else
-			c = OXTscreen->getblack();
-#endif /* OXT-TOM */
-		break;
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-	case DI_BACK:
-#ifndef _SERVER
-		// Dark mode: use appropriate background for unset backColor
-		if (t_use_dark_mode)
-		{
-			// Buttons get a dark background (rgb 86,84,93) in dark mode
-			// Note: Menu buttons won't reach here - they use theme colors (handled above)
-			if (o->gettype() == CT_BUTTON)
-			{
-				// Standard/rectangle/check/radio buttons use dark gray background
-				// rgb(86, 84, 93) = 0x56, 0x54, 0x5D
-				// Convert to 16-bit: multiply by 257 (0x101)
-				c.red = 0x5656;
-				c.green = 0x5454;
-				c.blue = 0x5D5D;
-			}
-			else
-			{
-				// Stacks and other objects use darker gray
-				c.red = 0x3d3d;
-				c.green = 0x3d3d;
-				c.blue = 0x3d3d;
-			}
-		}
-		else
-#endif
-		{
-#ifndef _SERVER
-			// Light mode: buttons get white background, others use default
-			if (o->gettype() == CT_BUTTON)
-			{
-				c = OXTscreen->getwhite();
-			}
-			else
-			{
-#endif
-#else /* OXT-TOM: Windows */
-	case DI_BACK:
-#endif /* OXT-TOM */
-#if defined(_MACOSX) /* OXT-TOM: macOS */
-#ifdef _MAC_DESKTOP
-				if (IsMacLFAM() && dc_type != CONTEXT_TYPE_PRINTER)
-				{
-					extern bool OXTMacThemeGetBackgroundPattern(Window_mode p_mode, bool p_active, OXTPatternRef &r_pattern);
-					x = 0;
-					y = 0;
-					
-					if (OXTMacThemeGetBackgroundPattern(o -> getstack() -> getmode(), True, r_pattern))
-						return False;
-				}
-#endif
-				c = OXTscreen->getbg();
-#ifndef _SERVER
-			}
-#endif
-		}
-#else /* OXT-TOM: Windows */
-#ifdef _MAC_DESKTOP
-		if (IsMacLFAM() && dc_type != CONTEXT_TYPE_PRINTER)
-		{
-			extern bool OXTMacThemeGetBackgroundPattern(Window_mode p_mode, bool p_active, OXTPatternRef &r_pattern);
-			x = 0;
-			y = 0;
-			
-			if (OXTMacThemeGetBackgroundPattern(o -> getstack() -> getmode(), True, r_pattern))
-				return False;
-		}
-#endif
-		c = OXTscreen->getbg();
-#endif /* OXT-TOM */
-		break;
-	case DI_HILITE:
-		c = o->gettype() == CT_BUTTON ? OXTInterfaceSystemColorSettings() . accent_color : OXTInterfaceSystemColorSettings() . hilite_color;
-		break;
-	case DI_FOCUS:
-		{
-			OXTColor *syscolors = OXTscreen->getaccentcolors();
-			if (syscolors != NULL)
-				c = syscolors[3];
-			else
-				c = OXTInterfaceSystemColorSettings() . accent_color;
-		}
-		break;
-	default:
-		c = OXTscreen->getblack();
-		break;
-	}
-	// OXT-Beyond: as above, where no theme gave the words their colour (the
+	// OXT-Beyond: as the theme's, where no theme gave the words their colour (the
 	// Mac's dark appearance gives white here)
 	if (di == DI_FORE && !rev && !selected)
 		o -> getlegacywords(p_di, dc_type, c);
