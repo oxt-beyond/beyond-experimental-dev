@@ -492,6 +492,31 @@ OXTControl *OXTStack::getcontrolid(Chunk_term type, uint4 inid, bool p_recurse)
 	return NULL;
 }
 
+// (What is in a group can have the same id as what is on a card: the controls of a background
+// that was pasted keep their ids)
+OXTControl *OXTStack::getcontrolofcard(OXTObject *p_card, uint4 p_id)
+{
+	OXTControl *t_control = getcontrolid(CT_LAYER, p_id);
+	if (t_control == NULL)
+		return NULL;
+	if (editing == NULL && (t_control->getparent() == nullptr || t_control->getparent()->gettype() != CT_GROUP))
+		return t_control;
+
+	// (A shared group that is in another one as well is not in this list)
+	OXTControl *t_controls = editing == NULL || iscardofediting(p_card) ? controls : savecontrols;
+	if (t_controls == NULL)
+		return t_control;
+	OXTControl *t_on_card = t_controls;
+	do
+	{
+		if (t_on_card->getid() == p_id)
+			return t_on_card;
+		t_on_card = t_on_card->next();
+	}
+	while (t_on_card != t_controls);
+	return t_control;
+}
+
 OXTControl *OXTGroup::findchildwithid(Chunk_term type, uint4 p_id)
 {
 	if ((type == CT_GROUP || type == CT_LAYER) && (p_id == obj_id))

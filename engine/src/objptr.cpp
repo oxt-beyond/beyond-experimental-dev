@@ -64,7 +64,7 @@ void OXTObjptr::setparent(OXTObject *newparent)
     //
     // This is a relatively expensive assertion to check so should only be
     // enabled in debug builds.
-    OXTAssert(!m_objptr.IsBound() || newparent->getstack()->getcontrolid(CT_LAYER, m_id) == m_objptr);
+    OXTAssert(!m_objptr.IsBound() || newparent->getstack()->getcontrolofcard(newparent, m_id) == m_objptr);
     
     m_parent = newparent;
 }
@@ -73,7 +73,7 @@ void OXTObjptr::find()
 {
     // Note that this may return null if the control doesn't exist
     if (m_parent . IsValid())
-        m_objptr = m_parent->getstack()->getcontrolid(CT_LAYER, m_id);
+        m_objptr = m_parent->getstack()->getcontrolofcard(m_parent, m_id);
 }
 
 void OXTObjptr::setref(OXTControl *optr)

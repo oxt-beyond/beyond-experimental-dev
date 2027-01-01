@@ -30,6 +30,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-property.h"
 #include "exec-interface.h"
 
+#include <vector>
+
 #define SCROLL_RATE 100
 #define MAX_PASTE_MESSAGES 32
 
@@ -227,10 +229,14 @@ private:
     
 	friend class OXTHcfield;
 	OXTCdata *fdata;
-	OXTCdata *oldfdata;
 	OXTCdata *scrolls;
 	OXTParagraph *paragraphs;
-	OXTParagraph *oldparagraphs;
+	// The cards whose texts are open besides the one that is shown, by their ids: the one
+	// that the stack is just leaving, and more than one when a handler goes on to another
+	// card in the meantime
+	std::vector<uint4> m_other_texts;
+	// Whether it has come to the text that it shows from that of another card
+	bool m_has_left_text = false;
 	int4 textx;
 	int4 texty;
 	uint4 textheight;
@@ -450,6 +456,9 @@ public:
 	void resetparagraphs();
 
 	OXTCdata *getcarddata(OXTCdata *&list, uint4 parid, Boolean create);
+	void closetextof(uint4 p_card);
+	void closeothertext(void);
+	void resetcardid(uint4 p_from, uint4 p_to);
 	OXTCdata* getcarddata(uint4 parid) {return getcarddata(fdata, parid, False);}
 	
 	void openparagraphs();
