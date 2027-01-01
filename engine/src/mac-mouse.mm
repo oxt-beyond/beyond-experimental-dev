@@ -227,7 +227,7 @@ bool OXTPlatformGetMouseClick(uindex_t p_button, OXTPoint& r_location)
 	// Fetch its location.
 	NSPoint t_screen_loc;
 	if ([t_up_event window] != nil)
-		t_screen_loc = [[t_up_event window] convertBaseToScreen: [t_up_event locationInWindow]];
+		t_screen_loc = [[t_up_event window] convertPointToScreen: [t_up_event locationInWindow]];
 	else
 		t_screen_loc = [t_up_event locationInWindow];
 	
@@ -913,7 +913,7 @@ void OXTMacPlatformSyncMouseAfterModal(void)
 	NSPoint t_location;
 	t_location = [event locationInWindow];
 	if ([event window] != nil)
-		t_location = [[event window] convertBaseToScreen: t_location];
+		t_location = [[event window] convertPointToScreen: t_location];
 	
 	t_window -> ProcessMouseMove(t_location);
 }

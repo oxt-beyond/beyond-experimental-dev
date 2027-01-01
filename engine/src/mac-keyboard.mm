@@ -874,14 +874,14 @@ void OXTMacPlatformMapKeyEvent(NSEvent *event, OXTPlatformKeyCode& r_key_code, c
 	
     //OXTLog("firstRectForCharacterRange(%d, %d -> %d, %d) = [%d, %d, %d, %d]", aRange . location, aRange . length, t_actual_range . offset, t_actual_range . length, t_rect . x, t_rect . y, t_rect . width, t_rect . height);
 	
-	t_ns_rect . origin = [[self window] convertBaseToScreen: t_ns_rect . origin];
+	t_ns_rect . origin = [[self window] convertPointToScreen: t_ns_rect . origin];
 	
 	return t_ns_rect;
 }
 
 - (NSUInteger)characterIndexForPoint:(NSPoint)aPoint
 {
-	aPoint = [[self window] convertScreenToBase: aPoint];
+	aPoint = [[self window] convertPointFromScreen: aPoint];
 	
 	OXTPoint t_location;
 	t_location = [self mapNSPointToOXTPoint: aPoint];

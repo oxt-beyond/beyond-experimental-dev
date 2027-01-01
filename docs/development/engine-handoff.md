@@ -151,18 +151,23 @@ average, from opened to merged.
   `OPENSSL_NO_DEPRECATED` in the kernel `.gyp` files), so a new one is an error on every
   system. Only the code of MariaDB and PostgreSQL still has them.
 * **The Mac's old calls and Android's: done.** Where a new call gives the same answer, it
-  has the old one's place. The Mac's are in `dskmacfiles.cpp` and `dskmacprograms.mm`, and
-  `test_mac_files.cpp` and `test_mac_programs.cpp` ask both on every build. What has no
-  such replacement stays, with the reason beside it: `dskmac.cpp` and `dskmacprocess.cpp`
-  get a compiler warning for any other old call, and `tools/ci/android_java.py` has the
-  list for Android's Java. On the Mac, these stay:
+  has the old one's place. `test_mac_files.cpp`, `test_mac_programs.cpp` and
+  `test_mac_appkit.mm` ask both on every build. What has no such replacement stays, with the
+  reason beside it. Any other old call stops a build: the Mac's compiler warns of it, and
+  `tools/ci/android_java.py` has the list for Android's Java. On the Mac, these stay:
   * the Resource Manager (`getResource` and the other words for single resources);
   * Carbon's lists of folders on disks that are neither APFS nor HFS+ (FAT, network);
   * the Folder Manager, for the folder codes that `dskmacfiles.cpp` doesn't know;
   * the Process Manager's names of programs (`send ... to program`), which nothing else
     gives, and its call that brings the engine to the front after it was a background
     program;
-  * `AuthorizationExecuteWithPrivileges` (`open elevated process`).
+  * `AuthorizationExecuteWithPrivileges` (`open elevated process`);
+  * `dragImage`, as the newer call doesn't wait for the end of a drag;
+  * `NSDisableScreenUpdates`, which keeps all windows still while the run loop runs;
+  * four colors that scripts read as the effective colors of an object, as the newer ones
+    look different;
+  * WebView, in the browser widget and revBrowser. WKWebView, which Apple has in its place,
+    answers a script later and not at once, so changing to it is a project of its own.
 * GTK 3 becomes Linux's default right after the release whose update check knows the names
   of both downloads. The change is one constant (section 2.4 of the plan). The GTK 2
   download stays.

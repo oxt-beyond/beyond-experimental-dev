@@ -662,9 +662,27 @@ static OXTAutoArray<NSModalSession> s_running_modal_sessions;
 
 void OXTPlatformBringProgramToFront(void)
 {
-	ProcessSerialNumber t_psn = { 0, kCurrentProcess };
-	SetFrontProcess(&t_psn);
+	// OXT-Beyond: (-activate, which macOS 14 has for this, leaves another program
+	// in front that the user is at. This one does not)
+	[NSApp activateIgnoringOtherApps: YES];
 }
+
+// OXT-Beyond: these two stay. What Apple names in their place (NSAnimationContext)
+// is for changes that are made in one go, and between these the run loop may run.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+void OXTMacDisableScreenUpdates(void)
+{
+	NSDisableScreenUpdates();
+}
+
+void OXTMacEnableScreenUpdates(void)
+{
+	NSEnableScreenUpdates();
+}
+
+#pragma clang diagnostic pop
 
 void OXTMacPlatformWaitEventObserverCallback(CFRunLoopObserverRef observer, CFRunLoopActivity activity, void *info)
 {
