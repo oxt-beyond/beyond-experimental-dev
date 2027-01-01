@@ -32,7 +32,7 @@ mergeInto(LibraryManager.library, {
 	// list of functions, so the engine could only yield from its main
 	// loop; Asyncify instruments the whole engine, so a wait can yield
 	// from inside a handler too.)
-	$LiveCodeAsync__deps: ['$Asyncify'],
+	$LiveCodeAsync__deps: ['$Asyncify', '$stackSave'],
 	$LiveCodeAsync: {
 		// true if ensureInit() has ever been run
 		_initialised: false,
@@ -171,6 +171,13 @@ mergeInto(LibraryManager.library, {
 			}
 
 			var resume = LiveCodeAsync._continuation;
+			if (Asyncify.currData) {
+				var t_used = HEAPU32[Asyncify.currData >> 2] - Asyncify.currData - 12;
+				if (!(globalThis.oxtMostUsed > t_used)) {
+					globalThis.oxtMostUsed = t_used;
+					globalThis.oxtMostStack = globalThis.oxtYieldStack;
+				}
+			}
 
 			// Clear state
 			LiveCodeAsync._timeoutHandle = null;
@@ -213,6 +220,7 @@ mergeInto(LibraryManager.library, {
 				assert(!LiveCodeAsync._timeoutHandle);
 
 				LiveCodeAsync._continuation = resume;
+				globalThis.oxtYieldStack = stackSave();
 
 				// Make sure that we get restarted in time; if the
 				// timout is negative, never timeout
