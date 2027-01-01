@@ -21,6 +21,7 @@
 
 #include <core.h>
 #include <jni.h>
+#include <pthread.h>
 
 #include "libbrowser_internal.h"
 
@@ -372,32 +373,47 @@ extern void OXTAndroidObjectRemoteCall(jobject p_object, const char *p_method, c
 extern void OXTAndroidStaticRemoteCall(const char *p_class_name, const char *p_method, const char *p_signature, void *p_return_value, ...);
 extern JNIEnv *OXTJavaGetThreadEnv();
 
+// What other threads have for the engine (engine/src/notify.h)
+extern bool OXTNotifyPush(void (*callback)(void *), void *state, bool block, bool safe, bool required);
+extern bool OXTNotifyIsInitialized(void);
+
 class OXTAndroidWebViewBrowser : public OXTBrowserBase
 {
 private:
 	jobject m_view;
+	
+	// The browsers there are, each with a number that no other one gets. What Java says of a browser
+	// comes with its number, and the browser can be gone by then. (They come and go in the engine's
+	// thread. The lock, which has no end, is for the others')
+	static pthread_mutex_t s_lock;
+	static OXTAndroidWebViewBrowser *s_first;
+	static uint32_t s_last_number;
+	uint32_t m_number;
+	OXTAndroidWebViewBrowser *m_next;
 	
 	// The script that the page runs, until it has answered
 	OXTBrowserAutoString m_js_tag;
 	OXTBrowserAutoString m_js_result;
 
 public:
-	OXTAndroidWebViewBrowser() : m_view(nil)
+	OXTAndroidWebViewBrowser() : m_view(nil), m_number(0), m_next(nil)
 	{
-		OXTBrowserBase::BrowserListAdd(this);
 	}
 	
 	~OXTAndroidWebViewBrowser()
 	{
-		OXTBrowserBase::BrowserListRemove(this);
+		if (m_view == nil)
+			return;
 		
-		if (m_view != nil)
-		{
-			JNIEnv *env;
-			env = OXTJavaGetThreadEnv();
-			
-			env->DeleteGlobalRef(m_view);
-		}
+		pthread_mutex_lock(&s_lock);
+		OXTAndroidWebViewBrowser **t_link;
+		t_link = &s_first;
+		while (*t_link != this)
+			t_link = &(*t_link)->m_next;
+		*t_link = m_next;
+		pthread_mutex_unlock(&s_lock);
+		
+		OXTJavaGetThreadEnv()->DeleteGlobalRef(m_view);
 	}
 	
 	bool Init()
@@ -410,9 +426,39 @@ public:
 		if (t_view == nil)
 			return false;
 		
+		pthread_mutex_lock(&s_lock);
 		m_view = t_view;
+		m_number = ++s_last_number;
+		m_next = s_first;
+		s_first = this;
+		pthread_mutex_unlock(&s_lock);
 		
 		return true;
+	}
+	
+	// The number of the browser with a view, or 0 if it is gone. For any thread
+	static uint32_t GetNumberOfView(JNIEnv *env, jobject p_view)
+	{
+		uint32_t t_number;
+		t_number = 0;
+		
+		pthread_mutex_lock(&s_lock);
+		for (OXTAndroidWebViewBrowser *t_browser = s_first; t_browser != nil && t_number == 0; t_browser = t_browser->m_next)
+			if (env->IsSameObject(p_view, t_browser->m_view))
+				t_number = t_browser->m_number;
+		pthread_mutex_unlock(&s_lock);
+		
+		return t_number;
+	}
+	
+	// The browser with a number, or nil if it is gone. For the engine's thread
+	static OXTAndroidWebViewBrowser *FindByNumber(uint32_t p_number)
+	{
+		OXTAndroidWebViewBrowser *t_browser;
+		t_browser = s_first;
+		while (t_browser != nil && t_browser->m_number != p_number)
+			t_browser = t_browser->m_next;
+		return t_browser;
 	}
 	
 	virtual void *GetNativeLayer()
@@ -584,6 +630,8 @@ public:
 		char *t_js_tag;
 		t_js_tag = nil;
 		OXTAndroidObjectRemoteCall(m_view, "executeJavaScript", "tt", &t_js_tag, p_script);
+		if (t_js_tag == nil)
+			return false;
 		&m_js_tag = t_js_tag;
 		
 		// wait for result, timeout after 30 seconds    
@@ -608,15 +656,13 @@ public:
 		return true;
 	}
 	
-	void SetJavaScriptResult(const char *p_tag, const char *p_result)
+	// (Comes in the engine's wait, which ends with it)
+	void SetJavaScriptResult(const char *p_tag, OXTBrowserAutoString &x_result)
 	{
 		if (p_tag != nil && *m_js_tag != nil && OXTCStringEqual(*m_js_tag, p_tag))
 		{
 			m_js_tag.Clear();
-			if (!OXTCStringClone(p_result, &m_js_result))
-				OXTBrowserTellNoMemory();
-			
-			OXTBrowserRunloopBreakWait();
+			&m_js_result = x_result.Take();
 		}
 	}
 	
@@ -729,78 +775,117 @@ private:
 
 //////////
 
-struct __browser_find_with_java_view_context
+pthread_mutex_t OXTAndroidWebViewBrowser::s_lock = PTHREAD_MUTEX_INITIALIZER;
+OXTAndroidWebViewBrowser *OXTAndroidWebViewBrowser::s_first = nil;
+uint32_t OXTAndroidWebViewBrowser::s_last_number = 0;
+
+//////////
+
+// What Java says of a browser, on its way to the engine
+//
+// Java says it in threads of its own: what happens to a page in the one of the app's windows, and what
+// the page calls or answers in one of the WebView's, where the engine is at work meanwhile. Browsers and
+// the handlers of scripts are for the engine's thread alone, so that is where all of it goes, in the
+// order in which it was said. What Java has is for the calling thread alone, so this has its own copies.
+// (Java can lend its things to all threads, but ends the app at the 51,200th, and a page can call more
+// often than that while a script is busy)
+struct OXTAndroidBrowserEvent
 {
-	JNIEnv* env;
-	jobject view;
-	OXTBrowser *browser;
+	// Tells the browser
+	void (*tell)(OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event);
+	
+	// The browser's number
+	uint32_t browser;
+	
+	// Of a page
+	OXTBrowserAutoString url;
+	OXTBrowserAutoString error;
+	int32_t progress;
+	
+	// Of a handler that the page calls
+	OXTBrowserAutoString handler;
+	OXTBrowserAutoList params;
+	
+	// Of a script that the page was given
+	OXTBrowserAutoString tag;
+	OXTBrowserAutoString result;
+	
+	OXTAndroidBrowserEvent() : tell(nil), browser(0), progress(0)
+	{
+	}
 };
 
-static bool __browser_find_with_java_view_callback(OXTBrowser *p_browser, void *p_context)
-{
-	__browser_find_with_java_view_context *context;
-	context = (__browser_find_with_java_view_context*)p_context;
-	
-	if (context->env->IsSameObject(context->view, (jobject)p_browser->GetNativeLayer()))
-	{
-		context->browser = p_browser;
-		return false; // End iterator once browser found
-	}
-	
-	return true;
-}
+inline void OXTBrowserGiveBack(OXTAndroidBrowserEvent *p_event) { delete p_event; }
+typedef OXTBrowserAuto<OXTAndroidBrowserEvent *> OXTAndroidBrowserAutoEvent;
 
-bool OXTBrowserFindWithJavaView(JNIEnv *env, jobject p_view, OXTBrowser *&r_browser)
+// (An event is left out where there is no memory for it, and the script is told)
+
+// (False as well if the browser is gone)
+static bool OXTAndroidBrowserEventCreate(JNIEnv *env, jobject p_view, OXTAndroidBrowserAutoEvent &r_event)
 {
-	__browser_find_with_java_view_context context;
-	context.env = env;
-	context.view = p_view;
-	context.browser = nil;
-	
-	OXTBrowserBase::BrowserListIterate(__browser_find_with_java_view_callback, &context);
-	
-	if (context.browser == nil)
+	uint32_t t_browser;
+	t_browser = OXTAndroidWebViewBrowser::GetNumberOfView(env, p_view);
+	if (t_browser == 0)
 		return false;
-		
-	r_browser = context.browser;
+	
+	&r_event = new (nothrow) OXTAndroidBrowserEvent();
+	if (!OXTBrowserOrTellNoMemory(*r_event != nil))
+		return false;
+	
+	r_event->browser = t_browser;
 	return true;
 }
 
-// What Java says of a page is left out where there is no memory for it
-
-static bool OXTBrowserGetJavaText(JNIEnv *env, jstring p_text, OXTBrowserAutoString &r_text)
+static bool OXTAndroidBrowserGetText(JNIEnv *env, jstring p_text, OXTBrowserAutoString &r_text)
 {
 	return OXTBrowserOrTellNoMemory(OXTBrowserJavaStringToUtf8String(env, p_text, &r_text));
 }
 
-// The browser that Java's view is part of, and the address of the page that it means. False if there
-// is none yet, and if the page is the one that the browser makes for an HTML text
-static bool OXTBrowserGetJavaPage(JNIEnv *env, jobject p_view, jstring p_url, OXTAndroidWebViewBrowser *&r_browser, OXTBrowserAutoString &r_url)
+// (False as well before there is a page, and for the page that the browser makes for an HTML text)
+static bool OXTAndroidBrowserPageEventCreate(JNIEnv *env, jobject p_view, jstring p_url, OXTAndroidBrowserAutoEvent &r_event)
 {
-	if (!OXTBrowserGetJavaText(env, p_url, r_url) ||
-		*r_url == nil || OXTCStringBeginsWith(*r_url, LIBBROWSER_DUMMY_URL))
-		return false;
+	return OXTAndroidBrowserEventCreate(env, p_view, r_event) &&
+		OXTAndroidBrowserGetText(env, p_url, r_event->url) &&
+		*r_event->url != nil && !OXTCStringBeginsWith(*r_event->url, LIBBROWSER_DUMMY_URL);
+}
+
+// The engine has come to an event, or ends without it
+static void OXTAndroidBrowserEventArrive(void *p_event, int p_is_ending)
+{
+	OXTAndroidBrowserAutoEvent t_event;
+	&t_event = (OXTAndroidBrowserEvent *)p_event;
 	
-	OXTBrowser *t_browser;
-	if (!OXTBrowserFindWithJavaView(env, p_view, t_browser))
-		return false;
+	OXTAndroidWebViewBrowser *t_browser;
+	t_browser = OXTAndroidWebViewBrowser::FindByNumber(t_event->browser);
+	if (!p_is_ending && t_browser != nil)
+		t_event->tell(t_browser, **t_event);
+}
+
+static void OXTAndroidBrowserEventSend(OXTAndroidBrowserAutoEvent &x_event, void (*p_tell)(OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event))
+{
+	x_event->tell = p_tell;
 	
-	r_browser = (OXTAndroidWebViewBrowser*)t_browser;
-	return true;
+	OXTAndroidBrowserEvent *t_event;
+	t_event = x_event.Take();
+	if (OXTNotifyPush(reinterpret_cast<void (*)(void *)>(reinterpret_cast<void (*)(void)>(OXTAndroidBrowserEventArrive)), t_event, false, false, true))
+		return;
+	
+	// (Once the engine has ended it takes none)
+	if (OXTNotifyIsInitialized())
+		OXTBrowserTellNoMemory();
+	delete t_event;
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doCallJSHandler(JNIEnv *env, jobject object, jstring handler, jobject args) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doCallJSHandler(JNIEnv *env, jobject object, jstring handler, jobject args)
 {
-	OXTBrowserAutoString t_handler;
-	OXTBrowserAutoList t_args;
-	if (!OXTBrowserGetJavaText(env, handler, t_handler) ||
-		!OXTBrowserOrTellNoMemory(OXTBrowserJavaJSONArrayToOXTBrowserList(env, args, &t_args)))
-		return;
-	
-	OXTBrowser *t_browser;
-	if (OXTBrowserFindWithJavaView(env, object, t_browser))
-		((OXTAndroidWebViewBrowser*)t_browser)->OnJavaScriptCall(*t_handler, *t_args);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserEventCreate(env, object, t_event) &&
+		OXTAndroidBrowserGetText(env, handler, t_event->handler) &&
+		OXTBrowserOrTellNoMemory(OXTBrowserJavaJSONArrayToOXTBrowserList(env, args, &t_event->params)))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnJavaScriptCall(*x_event.handler, *x_event.params);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doJSExecutionResult(JNIEnv *env, jobject object, jstring tag, jstring result) __attribute__((visibility("default")));
@@ -808,77 +893,70 @@ JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doJSE
 {
 	OXTLog("doJSExecutionResult");
 	
-	OXTBrowserAutoString t_tag;
-	OXTBrowserAutoString t_result;
-	if (!OXTBrowserGetJavaText(env, tag, t_tag) ||
-		!OXTBrowserGetJavaText(env, result, t_result))
-		return;
-	
-	OXTBrowser *t_browser;
-	if (OXTBrowserFindWithJavaView(env, object, t_browser))
-		((OXTAndroidWebViewBrowser*)t_browser)->SetJavaScriptResult(*t_tag, *t_result);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserEventCreate(env, object, t_event) &&
+		OXTAndroidBrowserGetText(env, tag, t_event->tag) &&
+		OXTAndroidBrowserGetText(env, result, t_event->result))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->SetJavaScriptResult(*x_event.tag, x_event.result);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doStartedLoading(JNIEnv *env, jobject object, jstring url) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doStartedLoading(JNIEnv *env, jobject object, jstring url)
 {
-	OXTAndroidWebViewBrowser *t_browser;
-	OXTBrowserAutoString t_url;
-	if (!OXTBrowserGetJavaPage(env, object, url, t_browser, t_url))
-		return;
-	
-	t_browser->OnNavigationBegin(false, *t_url);
-	t_browser->OnDocumentLoadBegin(false, *t_url);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserPageEventCreate(env, object, url, t_event))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnNavigationBegin(false, *x_event.url);
+			p_browser->OnDocumentLoadBegin(false, *x_event.url);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doFinishedLoading(JNIEnv *env, jobject object, jstring url) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doFinishedLoading(JNIEnv *env, jobject object, jstring url)
 {
-	OXTAndroidWebViewBrowser *t_browser;
-	OXTBrowserAutoString t_url;
-	if (!OXTBrowserGetJavaPage(env, object, url, t_browser, t_url))
-		return;
-	
-	t_browser->OnDocumentLoadComplete(false, *t_url);
-	t_browser->OnNavigationComplete(false, *t_url);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserPageEventCreate(env, object, url, t_event))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnDocumentLoadComplete(false, *x_event.url);
+			p_browser->OnNavigationComplete(false, *x_event.url);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doLoadingError(JNIEnv *env, jobject object, jstring url, jstring error) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doLoadingError(JNIEnv *env, jobject object, jstring url, jstring error)
 {
-	OXTBrowserAutoString t_error;
-	if (!OXTBrowserGetJavaText(env, error, t_error))
-		return;
-	
-	OXTAndroidWebViewBrowser *t_browser;
-	OXTBrowserAutoString t_url;
-	if (!OXTBrowserGetJavaPage(env, object, url, t_browser, t_url))
-		return;
-	
-	t_browser->OnDocumentLoadFailed(false, *t_url, *t_error);
-	t_browser->OnNavigationFailed(false, *t_url, *t_error);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserPageEventCreate(env, object, url, t_event) &&
+		OXTAndroidBrowserGetText(env, error, t_event->error))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnDocumentLoadFailed(false, *x_event.url, *x_event.error);
+			p_browser->OnNavigationFailed(false, *x_event.url, *x_event.error);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doUnsupportedScheme(JNIEnv *env, jobject object, jstring url) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doUnsupportedScheme(JNIEnv *env, jobject object, jstring url)
 {
-	OXTAndroidWebViewBrowser *t_browser;
-	OXTBrowserAutoString t_url;
-	if (!OXTBrowserGetJavaPage(env, object, url, t_browser, t_url))
-		return;
-	
-	t_browser->OnNavigationRequestUnhandled(false, *t_url);
+	OXTAndroidBrowserAutoEvent t_event;
+	if (OXTAndroidBrowserPageEventCreate(env, object, url, t_event))
+		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+			p_browser->OnNavigationRequestUnhandled(false, *x_event.url);
+		});
 }
 
 extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doProgressChanged(JNIEnv *env, jobject object, jstring url, jint progress) __attribute__((visibility("default")));
 JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doProgressChanged(JNIEnv *env, jobject object, jstring url, jint progress)
 {
-	OXTAndroidWebViewBrowser *t_browser;
-	OXTBrowserAutoString t_url;
-	if (!OXTBrowserGetJavaPage(env, object, url, t_browser, t_url))
+	OXTAndroidBrowserAutoEvent t_event;
+	if (!OXTAndroidBrowserPageEventCreate(env, object, url, t_event))
 		return;
 	
-	t_browser->OnProgressChanged(*t_url, progress);
+	t_event->progress = progress;
+	OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
+		p_browser->OnProgressChanged(*x_event.url, x_event.progress);
+	});
 }
 
 ////////////////////////////////////////////////////////////////////////////////
