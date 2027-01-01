@@ -280,6 +280,16 @@ IO_stat OXTImage::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 	if (ncolors != 0 || npatterns != 0 ||
 		(m_rep != nil && m_rep -> GetType() == kOXTImageRepCompressed))
 	{
+		// (The names of the image's colors come first: without them nothing may be switched)
+		OXTImageCompressedBitmap *t_compressed = nil;
+		OXTStringRef *t_names = nil;
+		if (m_rep != nil && m_rep -> GetType() == kOXTImageRepCompressed)
+		{
+			t_compressed = static_cast<OXTCompressedImageRep*>(m_rep)->GetCompressed();
+			if (!OXTMemoryNewArray(t_compressed->color_count, t_names))
+				return IO_ERROR;
+		}
+
 		s_have_control_colors = true;
 		s_control_color_count = ncolors;
 		s_control_colors = colors;
@@ -288,16 +298,12 @@ IO_stat OXTImage::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 		s_control_pixmap_count = npatterns;
 		s_control_pixmapids = patterns;
 
-		if (m_rep != nil && m_rep -> GetType() == kOXTImageRepCompressed)
+		if (t_compressed != nil)
 		{
-			OXTImageCompressedBitmap *t_compressed;
-			t_compressed = static_cast<OXTCompressedImageRep*>(m_rep)->GetCompressed();
-			
 			ncolors = t_compressed->color_count;
 			colors = t_compressed->colors;
+			colornames = t_names;
 			dflags = OXTImage::cmasks[OXTMin(ncolors, MAX_CMASK)];
-			if (!OXTMemoryNewArray(ncolors, colornames))
-				return IO_ERROR;
 		}
 		else
 		{
