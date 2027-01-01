@@ -64,6 +64,15 @@ OXTExternalError OXTExternalVariableStoreSystemValue(OXTExternalVariableRef var,
         if (t_error != kOXTExternalErrorNone)
             return t_error;
         
+        // A yes or a no is an NSNumber for the Mac, but not a number here. It is 1 or 0, as where
+        // it is appended
+        if (OXTValueGetTypeCode(*t_value) == kOXTValueTypeCodeBoolean)
+            return var -> SetReal(*t_value == kOXTTrue ? 1 : 0);
+        
+        // (nil comes as empty)
+        if (OXTValueGetTypeCode(*t_value) != kOXTValueTypeCodeNumber)
+            return var -> SetValue(*t_value);
+        
         return var -> SetReal(OXTNumberFetchAsReal((OXTNumberRef)*t_value));
     }
     case kOXTExternalValueOptionAsNSString:
