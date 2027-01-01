@@ -144,8 +144,13 @@ Boolean OXTScreenDC::handle(Boolean& r_abort)
         if (pendingevents == NULL)
             break;
         
-        // OXT-Beyond: What an input method said has its turn among them
+        // OXT-Beyond: What an input method said has its turn among them. Another program says it
+        // some time after it was given a key, and what comes next waits for that
+        IME_AwaitAnswer();
+        if (pendingevents == NULL)
+            continue;
         m_im_had_key = pendingevents->had_by_input_method;
+        m_im_gave_key = pendingevents->is_answer;
         if (pendingevents->said != nullptr &&
             (pendingevents->event->type == GDK_NOTHING || IME_GetField() != nil))
         {
@@ -384,8 +389,8 @@ void OXTScreenDC::HandleKey(GdkEventKey& p_event, Boolean& x_abort)
     // Update the current modifier state
     setmods(p_event.state, t_keysym, 0, False);
     
-    // Check for the interrupt command
-    if (p_event.type == GDK_KEY_PRESS && OXTInputGetModifiers() & MS_CONTROL)
+    // Check for the interrupt command. (OXT-Beyond: not again when an input method gives it back)
+    if (p_event.type == GDK_KEY_PRESS && OXTInputGetModifiers() & MS_CONTROL && !m_im_had_key && !m_im_gave_key)
     {
         if (t_keysym == XK_Break || t_keysym == '.')
         {
@@ -401,11 +406,8 @@ void OXTScreenDC::HandleKey(GdkEventKey& p_event, Boolean& x_abort)
     // the IME ate it
     if (!m_im_had_key)
     {
-        bool t_was_asked = m_im_is_asked;
-        m_im_is_asked = true;
-        bool t_taken = IME_FilterKey(p_event, false);
-        m_im_is_asked = t_was_asked;
-        if (t_taken)
+        OXTLinuxInputMethodIsAsked t_asked(m_im_is_asked, m_im_has_said);
+        if (IME_FilterKey(p_event, false))
             return;
     }
     
@@ -416,7 +418,7 @@ void OXTScreenDC::HandleKey(GdkEventKey& p_event, Boolean& x_abort)
         t_codepoint = 0;
     OXTAutoStringRef t_text;
     if (t_codepoint != 0)
-        /* UNCHECKED */ OXTStringCreateWithBytes((byte_t*)&t_codepoint, sizeof(t_codepoint), kOXTStringEncodingUTF32, false, &t_text);
+        OXTMust(OXTStringCreateWithBytes((byte_t*)&t_codepoint, sizeof(t_codepoint), kOXTStringEncodingUTF32, false, &t_text));
     else
         t_text = OXTValueRetain(kOXTEmptyString);
     

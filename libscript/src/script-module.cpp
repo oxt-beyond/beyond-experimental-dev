@@ -446,6 +446,45 @@ __OXTScriptIsDefinitionWellFormed(OXTScriptModuleRef self,
 	}
 }
 
+// Whether the value, with all that is in it, is one that code can have. (A file can have a
+// type where a value is, and nothing knows what type that would be of.)
+static bool
+__OXTScriptIsValueWellFormed(OXTValueRef p_value)
+{
+	switch(OXTValueGetTypeCode(p_value))
+	{
+		case kOXTValueTypeCodeTypeInfo:
+			return false;
+		
+		case kOXTValueTypeCodeProperList:
+		{
+			auto t_list = static_cast<OXTProperListRef>(p_value);
+			for(uindex_t i = 0; i < OXTProperListGetLength(t_list); i++)
+			{
+				if (!__OXTScriptIsValueWellFormed(OXTProperListFetchElementAtIndex(t_list, i)))
+					return false;
+			}
+			return true;
+		}
+		
+		case kOXTValueTypeCodeArray:
+		{
+			uintptr_t t_iterator = 0;
+			OXTNameRef t_key;
+			OXTValueRef t_element;
+			while(OXTArrayIterate(static_cast<OXTArrayRef>(p_value), t_iterator, t_key, t_element))
+			{
+				if (!__OXTScriptIsValueWellFormed(t_element))
+					return false;
+			}
+			return true;
+		}
+		
+		default:
+			return true;
+	}
+}
+
 // The parts of a module refer to each other by their numbers. As its file may be damaged,
 // this is whether there is something with each of these numbers, and whether it is of a
 // kind that can be there. (What the bytecode refers to is checked when that is, in
@@ -480,6 +519,12 @@ __OXTScriptIsModuleWellFormed(OXTScriptModuleRef self)
 	for(uindex_t i = 0; i < self->definition_count; i++)
 	{
 		if (!__OXTScriptIsDefinitionWellFormed(self, self->definitions[i]))
+			return false;
+	}
+	
+	for(uindex_t i = 0; i < self->value_count; i++)
+	{
+		if (!__OXTScriptIsValueWellFormed(self->values[i]))
 			return false;
 	}
 	
@@ -1555,12 +1600,13 @@ static int s_current_indent = 0;
 static void __write(OXTStreamRef stream, int p_indent, bool p_newline, const char *p_format, va_list p_args)
 {
     OXTAutoStringRef t_formatted_string;
-    OXTStringFormatV(&t_formatted_string, p_format, p_args);
+    OXTMust(OXTStringFormatV(&t_formatted_string, p_format, p_args));
     OXTAutoStringRef t_string;
-    OXTStringFormat(&t_string, "%.*s%@%s", p_indent * 2, "          ", *t_formatted_string, p_newline ? "\n" : "");
+    OXTMust(OXTStringFormat(&t_string, "%.*s%@%s", p_indent * 2, "          ", *t_formatted_string, p_newline ? "\n" : ""));
     OXTAutoStringRefAsUTF8String t_utf8_string;
-    t_utf8_string . Lock(*t_string);
-    OXTStreamWrite(stream, *t_utf8_string, t_utf8_string . Size());
+    OXTMust(t_utf8_string . Lock(*t_string));
+    // (The interface is written into memory)
+    OXTMust(OXTStreamWrite(stream, *t_utf8_string, t_utf8_string . Size()));
 }
 
 static void __enterln(OXTStreamRef stream, const char *format, ...)
@@ -1606,9 +1652,9 @@ static void def_to_name(OXTScriptModuleRef self, uindex_t p_index, OXTStringRef&
         t_name = self -> definition_names[p_index];
     
     if (!OXTNameIsEqualToCaseless(t_name, OXTNAME("undefined")))
-        OXTStringFormat(r_string, "%@", t_name);
+        OXTMust(OXTStringFormat(r_string, "%@", t_name));
     else
-        OXTStringFormat(r_string, "nothing");
+        OXTMust(OXTStringFormat(r_string, "nothing"));
 }
 
 static void type_to_string(OXTScriptModuleRef self, uindex_t p_type, OXTStringRef& r_string)
@@ -1624,7 +1670,7 @@ static void type_to_string(OXTScriptModuleRef self, uindex_t p_type, OXTStringRe
         {
             OXTAutoStringRef t_target_name;
             type_to_string(self, static_cast<OXTScriptOptionalType *>(t_type) -> type, &t_target_name);
-            OXTStringFormat(r_string, "optional %@", *t_target_name);
+            OXTMust(OXTStringFormat(r_string, "optional %@", *t_target_name));
         }
         break;
         case kOXTScriptTypeKindForeignHandler:
@@ -1633,24 +1679,30 @@ static void type_to_string(OXTScriptModuleRef self, uindex_t p_type, OXTStringRe
             OXTAutoStringRef t_sig;
             OXTScriptHandlerType *t_htype;
             t_htype = static_cast<OXTScriptHandlerType *>(t_type);
-            OXTStringCreateMutable(0, &t_sig);
-            OXTStringAppendChar(*t_sig, '(');
+            OXTMust(OXTStringCreateMutable(0, &t_sig));
+            OXTMust(OXTStringAppendChar(*t_sig, '('));
             for(uindex_t i = 0; i < t_htype -> parameter_count; i++)
             {
                 if (i != 0)
-                    OXTStringAppendNativeChars(*t_sig, (const char_t *)", ", 2);
+                    OXTMust(OXTStringAppendNativeChars(*t_sig, (const char_t *)", ", 2));
+                if (t_htype -> parameters[i] . mode == kOXTScriptHandlerTypeParameterModeVariadic)
+                {
+                    // (It has no name and no type of its own)
+                    OXTMust(OXTStringAppendNativeChars(*t_sig, (const char_t *)"...", 3));
+                    continue;
+                }
                 static const char *s_mode_strings[] = {"in", "out", "inout"};
                 OXTAutoStringRef t_ptype;
                 type_to_string(self, t_htype -> parameters[i] . type, &t_ptype);
-                OXTStringAppendFormat(*t_sig, "%s %@ as %@", s_mode_strings[t_htype -> parameters[i] . mode], t_htype -> parameter_names[i], *t_ptype);
+                OXTMust(OXTStringAppendFormat(*t_sig, "%s %@ as %@", s_mode_strings[t_htype -> parameters[i] . mode], t_htype -> parameter_names[i], *t_ptype));
             }
             OXTAutoStringRef t_rtype;
             type_to_string(self, t_htype -> return_type, &t_rtype);
             if (OXTStringIsEqualToCString(*t_rtype, "undefined", kOXTStringOptionCompareCaseless))
-                OXTStringAppendFormat(*t_sig, ") returns nothing");
+                OXTMust(OXTStringAppendFormat(*t_sig, ") returns nothing"));
             else
-                OXTStringAppendFormat(*t_sig, ") returns %@", *t_rtype);
-            OXTStringCopy(*t_sig, r_string);
+                OXTMust(OXTStringAppendFormat(*t_sig, ") returns %@", *t_rtype));
+            OXTMust(OXTStringCopy(*t_sig, r_string));
         }
         break;
         default:

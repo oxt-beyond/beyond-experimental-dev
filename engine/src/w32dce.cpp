@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "redraw.h"
 
 #include "meta.h"
+#include "nomemory.h"
 
 #include <strsafe.h>
 
@@ -217,10 +218,13 @@ uint1 OXTScreenDC::fontnametocharset(OXTStringRef p_font)
 	LOGFONTW logfont;
 	memset(&logfont, 0, sizeof(LOGFONTW));
 
+	// (What is longer than the name of a font can be is cut off. Without a name it is
+	// the font that Windows takes for one that it does not have.)
 	OXTAutoStringRefAsWString t_font_wstr;
-	/* UNCHECKED */ t_font_wstr.Lock(p_font);
-
-	/* UNCHECKED */ StringCchCopyW(logfont.lfFaceName, LF_FACESIZE, *t_font_wstr);
+	if (t_font_wstr.Lock(p_font))
+		StringCchCopyW(logfont.lfFaceName, LF_FACESIZE, *t_font_wstr);
+	else
+		OXTNoMemoryTellScript();
 
 	//parse font and encoding
 	logfont.lfCharSet = DEFAULT_CHARSET;

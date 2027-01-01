@@ -289,7 +289,7 @@ static void windows_query_locale(LCTYPE p_type, OXTAutoStringRef& r_text)
 	OXTAutoArray<unichar_t> t_chars;
 	if (t_length > 1 && t_chars . New(t_length) &&
 		GetLocaleInfoW(LOCALE_USER_DEFAULT, p_type, (LPWSTR)t_chars . Ptr(), t_length) != 0)
-		/* UNCHECKED */ OXTStringCreateWithChars(t_chars . Ptr(), t_length - 1, &r_text);
+		OXTMust(OXTStringCreateWithChars(t_chars . Ptr(), t_length - 1, &r_text));
 	else
 		r_text = kOXTEmptyString;
 }
@@ -299,7 +299,7 @@ static void windows_query_format(LCTYPE p_type, OXTDateTimePattern p_kind, const
 {
 	OXTAutoStringRef t_pattern;
 	windows_query_locale(p_type, t_pattern);
-	/* UNCHECKED */ OXTDateTimeFormatFromPattern(p_kind, *t_pattern, p_exact, &r_format);
+	OXTMust(OXTDateTimeFormatFromPattern(p_kind, *t_pattern, p_exact, &r_format));
 }
 
 static void windows_fetch_locale(OXTDateTimeLocale& r_locale)
@@ -325,12 +325,10 @@ static void windows_fetch_locale(OXTDateTimeLocale& r_locale)
 
 	// The abbreviated date is the long one with the abbreviated names
 	OXTAutoStringRef t_abbreviated;
-	if (OXTStringMutableCopy(*r_locale . date_formats[2], &t_abbreviated))
-	{
-		/* UNCHECKED */ OXTStringFindAndReplaceChar(*t_abbreviated, 'A', 'a', kOXTStringOptionCompareExact);
-		/* UNCHECKED */ OXTStringFindAndReplaceChar(*t_abbreviated, 'B', 'b', kOXTStringOptionCompareExact);
-		/* UNCHECKED */ OXTStringCopy(*t_abbreviated, &r_locale . date_formats[1]);
-	}
+	OXTMust(OXTStringMutableCopy(*r_locale . date_formats[2], &t_abbreviated) &&
+		OXTStringFindAndReplaceChar(*t_abbreviated, 'A', 'a', kOXTStringOptionCompareExact) &&
+		OXTStringFindAndReplaceChar(*t_abbreviated, 'B', 'b', kOXTStringOptionCompareExact) &&
+		OXTStringCopy(*t_abbreviated, &r_locale . date_formats[1]));
 
 	// AL-2013-02-08: [[ Bug 9942 ]] Allow appropriate versions of Windows to retrieve the short time format.
 	LCTYPE t_short_time;
@@ -363,9 +361,12 @@ OXTLocaleRef OXTS_getsystemlocale()
 	LCID t_system_lcid;
 	t_system_lcid = GetUserDefaultLCID();
 
-	// Create a locale object
+	// Create a locale object. ICU does not know those that somebody has made on this computer,
+	// and the engine does not start without one: then it is the one that Linux falls back to.
 	OXTLocaleRef t_locale;
-	/* UNCHECKED */ OXTLocaleCreateWithLCID(t_system_lcid, t_locale);
+	if (!OXTLocaleCreateWithLCID(t_system_lcid, t_locale) &&
+		!OXTLocaleCreateWithName(OXTSTR("en_US"), t_locale))
+		return nil;
 	return t_locale;
 }
 

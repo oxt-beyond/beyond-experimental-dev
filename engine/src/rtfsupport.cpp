@@ -50,7 +50,7 @@ RTFStatus RTFState::Save(void)
 	{
 		t_new_entry = new (nothrow) Entry;
 		if (t_new_entry == NULL)
-			t_status = kRTFStatusOverflow;
+			t_status = kRTFStatusNoMemory;
 	}
 	
 	if (t_status == kRTFStatusSuccess)
@@ -221,14 +221,7 @@ RTFStatus RTFFontTable::Define(uint4 p_index, char *p_name, uint4 p_charset)
 
 bool RTFFontTable::Extend(void)
 {
-	Entry *t_new_entries;
-	t_new_entries = (Entry *)realloc(m_entries, sizeof(Entry) * (m_entry_count + 1));
-	if (t_new_entries == NULL)
-		return false;
-	
-	m_entries = t_new_entries;
-
-	return true;
+	return OXTMemoryReallocate(m_entries, sizeof(Entry) * (m_entry_count + 1), m_entries);
 }
 
 bool RTFFontTable::Find(uint4 p_index, uint4& r_location) const
@@ -307,14 +300,7 @@ bool RTFListTable::Get(int4 p_id, uint32_t p_level, OXTTextListStyle& r_style)
 
 bool RTFListTable::Extend(void)
 {
-	Entry *t_new_lists;
-	t_new_lists = (Entry *)realloc(m_lists, sizeof(Entry) * (m_list_count + 1));
-	if (t_new_lists == NULL)
-		return false;
-	
-	m_lists = t_new_lists;
-	
-	return true;
+	return OXTMemoryReallocate(m_lists, sizeof(Entry) * (m_list_count + 1), m_lists);
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -373,14 +359,7 @@ bool RTFListOverrideTable::Get(int4 p_id, int4& r_list_id)
 
 bool RTFListOverrideTable::Extend(void)
 {
-	Entry *t_new_overrides;
-	t_new_overrides = (Entry *)realloc(m_overrides, sizeof(Entry) * (m_override_count + 1));
-	if (t_new_overrides == NULL)
-		return false;
-	
-	m_overrides = t_new_overrides;
-	
-	return true;
+	return OXTMemoryReallocate(m_overrides, sizeof(Entry) * (m_override_count + 1), m_overrides);
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -410,14 +389,7 @@ RTFStatus RTFColorTable::Define(uint4 p_color)
 
 bool RTFColorTable::Extend(void)
 {
-	uint4 *t_new_colors;
-	t_new_colors = (uint4 *)realloc(m_colors, sizeof(uint4) * (m_color_count + 1));
-	if (t_new_colors == NULL)
-		return false;
-	
-	m_colors = t_new_colors;
-	
-	return true;
+	return OXTMemoryReallocate(m_colors, sizeof(uint4) * (m_color_count + 1), m_colors);
 }
 
 bool RTFText::Flush(void)

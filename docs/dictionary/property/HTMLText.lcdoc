@@ -165,29 +165,35 @@ attributes of the &lt;font&gt; tag.
 one each for red, green, and blue. E.g., "#FF9900" represents an orange
 color. 
 
-&lt;ol type="lower latin|upper latin|lower roman|upper roman"&gt;
-&lt;/ol&gt; Encloses lines of text whose <listStyle> <property> is one
-of the following:
+&lt;ol type="1|a|A|i|I" start="number"&gt; &lt;/ol&gt;
+Encloses lines of text whose <listStyle> <property> is one of the
+following:
 
-* lower latin
-* upper latin
-* lower roman
-* upper roman
+* "decimal" (type 1)
+* "lower latin" (type a)
+* "upper latin" (type A)
+* "lower roman" (type i)
+* "upper roman" (type I)
+
+The "start" attribute is read as the <listIndex> of the first item of the
+list.
 
 
-&lt;ul type="disc|circle|square|skip"&gt; &lt;/ul&gt; 
+&lt;ul type="disc|circle|square|none"&gt; &lt;/ul&gt; 
 Encloses lines of text whose <listStyle> <property> is one of the
 following: 
 
 * "disc"
 * "circle"
 * "square"
-* "skip"
+* "skip" (type none)
 
 
-&lt;li&gt; &lt;/li&gt;
+&lt;li&gt; &lt;/li&gt; or &lt;li value="number"&gt; &lt;/li&gt;
 Encloses a line of text whose <listStyle> <property> has been set to one
-of the <listStyle|listStyles> listed above.
+of the <listStyle|listStyles> listed above. The "value" attribute is the
+<listIndex> of the line. A line whose <listStyle> is "skip" is a further
+paragraph of the item before it, if there is one at the same depth.
 
 &lt;a&gt; &lt;/a&gt;
 Encloses text whose <textStyle> is "link" or whose <linkText> <property>
@@ -301,7 +307,8 @@ borderWidth (property), dontWrap (property), dragData (property),
 firstIndent (property),
 foregroundColor (property), hGrid (property), hidden (property),
 HTMLText (property), imageSource (property), leftIndent (property),
-linkText (property), listStyle (property), metadata (property),
+linkText (property), listIndex (property), listStyle (property),
+metadata (property),
 mimeText (property), padding (property), rightIndent (property),
 RTFText (property), spaceAbove (property), spaceBelow (property),
 tabAlign (property),

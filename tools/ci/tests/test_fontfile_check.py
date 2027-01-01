@@ -440,6 +440,7 @@ class UbuntuPango(unittest.TestCase):
             self.assertRegex(digest, r'^[0-9a-f]{64}$')
         names = ' '.join(path for path, _ in ubuntu_pango.PACKAGES)
         self.assertIn('libpangoft2-1.0-0_1.57.', names)
+        self.assertIn('libx11-6_1.8.13-', names)
 
     def test_a_wrong_digest_is_refused(self):
         import tempfile

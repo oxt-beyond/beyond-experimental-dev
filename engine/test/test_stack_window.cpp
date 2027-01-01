@@ -95,7 +95,7 @@ protected:
 	void DoSetTitle(OXTStringRef p_title) override
 	{
 		OXTAutoStringRefAsUTF8String t_title;
-		/* UNCHECKED */ t_title . Lock(p_title);
+		OXTMust(t_title . Lock(p_title));
 		*m_log += "title(" + std::string(*t_title) + ") ";
 	}
 
@@ -148,7 +148,7 @@ protected:
 	static OXTWindowShape *make_shape(int32_t p_width)
 	{
 		OXTWindowShape *t_shape = nullptr;
-		/* UNCHECKED */ OXTMemoryNew(t_shape);
+		OXTMust(OXTMemoryNew(t_shape));
 		t_shape -> width = p_width;
 		t_shape -> height = 10;
 		return t_shape;

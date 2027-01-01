@@ -50,7 +50,14 @@ the char properties. This means if you want to set the metadata on the
 char level for a whole line you must do 'set the metadata of char 1 to
 -1 of line .. of ...', rather than just 'of line'.
 
-References: styledText (property), flagged (property)
+The metadata of lines and of chars is in the <htmlText>, the <styledText>
+and the <rtfText> of a field, and comes back when one of them is set. Text
+that is copied from a field and pasted into another program can have it
+too. OXT-Beyond's engines write the metadata of lines into the <rtfText>
+since January 2027; those before leave it out and do not read it.
+
+References: styledText (property), flagged (property),
+htmlText (property), rtfText (property)
 
 Tags: text processing
 

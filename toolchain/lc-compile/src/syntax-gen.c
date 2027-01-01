@@ -1790,15 +1790,21 @@ void GenerateSyntaxRules(void)
 {
     FILE *t_template;
 	FILE *t_output;
+	const char *t_filename;
 	int t_index;
 	SyntaxRuleGroupRef t_group;
 
-    t_output = OpenOutputGrammarFile(NULL);
+    t_filename = NULL;
+    t_output = OpenOutputGrammarFile(&t_filename);
     
     if (t_output != NULL)
         s_output = t_output;
     else
+    {
+        if (t_filename != NULL)
+            Error_CouldNotWriteOutputFile(t_filename);
 	    return;
+    }
     
     t_template = OpenTemplateFile();
     if (t_template != NULL)
@@ -1858,6 +1864,10 @@ void GenerateSyntaxRules(void)
     
     GenerateInvokeLists();
     GenerateTokenList();
+
+    // What doesn't fit on the disk shows only when the last of it is written.
+    if (fflush(t_output) != 0 || ferror(t_output) != 0)
+        Error_CouldNotWriteOutputFile(t_filename);
 }
 
 void DumpSyntaxRules(void)

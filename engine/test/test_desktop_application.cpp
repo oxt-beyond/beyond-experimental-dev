@@ -219,7 +219,8 @@ protected:
 // control is not drawn for them
 static void expect_ticks(OpenStack *p_stack, OXTControl& p_control, OXTNameRef p_message)
 {
-	/* UNCHECKED */ p_stack -> take_redraw();
+	// (Nothing of before counts)
+	p_stack -> take_redraw();
 
 	p_control . timer(p_message, nil);
 	EXPECT_TRUE(OXTscreen -> hasmessages());
@@ -243,7 +244,8 @@ static void expect_ticks(OpenStack *p_stack, OXTControl& p_control, OXTNameRef p
 
 static void expect_no_ticks(OpenStack *p_stack, OXTControl& p_control, OXTNameRef p_message)
 {
-	/* UNCHECKED */ p_stack -> take_redraw();
+	// (Nothing of before counts)
+	p_stack -> take_redraw();
 	p_control . timer(p_message, nil);
 	EXPECT_FALSE(OXTscreen -> hasmessages());
 	EXPECT_FALSE(p_stack -> take_redraw());

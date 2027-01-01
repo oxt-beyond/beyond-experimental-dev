@@ -228,7 +228,6 @@ bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, uin
 }
 
 - (id)initWithInstance:(OXTWebViewBrowser*)instance;
-- (void)dealloc;
 
 - (void)webView:(WebView *)sender didStartProvisionalLoadForFrame:(WebFrame *)frame;
 - (void)webView:(WebView *)sender didCommitLoadForFrame:(WebFrame *)frame;

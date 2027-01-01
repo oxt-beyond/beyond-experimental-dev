@@ -103,15 +103,15 @@ typedef std::vector<integer_t> Elements;
 static OXTProperListRef make_list(const Elements& p_elements)
 {
 	OXTAutoProperListRef t_list;
-	/* UNCHECKED */ OXTProperListCreateMutable(&t_list);
+	OXTMust(OXTProperListCreateMutable(&t_list));
 	for (integer_t t_element : p_elements)
 	{
 		OXTAutoNumberRef t_number;
-		/* UNCHECKED */ OXTNumberCreateWithInteger(t_element, &t_number);
-		/* UNCHECKED */ OXTProperListPushElementOntoBack(*t_list, *t_number);
+		OXTMust(OXTNumberCreateWithInteger(t_element, &t_number));
+		OXTMust(OXTProperListPushElementOntoBack(*t_list, *t_number));
 	}
 	OXTProperListRef t_result;
-	/* UNCHECKED */ OXTProperListCopy(*t_list, t_result);
+	OXTMust(OXTProperListCopy(*t_list, t_result));
 	return t_result;
 }
 

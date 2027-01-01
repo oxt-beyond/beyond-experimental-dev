@@ -435,7 +435,7 @@ protected:
 	int width(const std::string& p_text)
 	{
 		OXTAutoStringRef t_string;
-		/* UNCHECKED */ OXTStringCreateWithCString(p_text . c_str(), &t_string);
+		OXTMust(OXTStringCreateWithCString(p_text . c_str(), &t_string));
 		return OXTFontMeasureText(m_font, *t_string, OXTGAffineTransformMakeIdentity());
 	}
 
@@ -450,7 +450,7 @@ protected:
 			p_y += 2;
 #endif
 		OXTAutoStringRef t_string;
-		/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)p_text . data() + 1, p_text . size() - 2, kOXTStringEncodingUTF8, false, &t_string);
+		OXTMust(OXTStringCreateWithBytes((const byte_t *)p_text . data() + 1, p_text . size() - 2, kOXTStringEncodingUTF8, false, &t_string));
 		double t_width = OXTFontMeasureTextFloat(p_font, *t_string, OXTGAffineTransformMakeIdentity());
 		if (p_whole_points)
 			t_width = std::floor(t_width);

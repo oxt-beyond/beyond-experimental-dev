@@ -210,9 +210,10 @@ on TestLongMenus
    get WhatWasSaid()
    UseMouse Opened("80,32") & "wait 300; key Down; key Next; key Prior;" && Over("80,60") & "; wait 20; down 5; up 5; wait 20; down 1; up 1; wait 50"
    TestAssert "a wheel over the list", abs(60 - the menuHistory of button "l") < 20 and the menuHistory of button "l" is not 60
-   -- its bar, by the middle of the thumb. (GTK 3 has a short one, and no arrows)
+   -- its bar: in the middle of the list the thumb is in the middle of the bar, whether that has arrows at its ends or not.
+   -- (A page is five lines, so that no click on the track comes as far)
    set the menuHistory of button "l" to 60
-   UseMouse Opened("80,32") & "wait 300;" && Over("132,90") & "; down 1;" && Over("132,110") & "; wait 20; up 1;" && \
+   UseMouse Opened("80,32") & "wait 300;" && Over("132,87") & "; down 1;" && Over("132,117") & "; wait 20; up 1;" && \
          Over("80,60") & "; wait 20; down 1; up 1; wait 50"
    TestAssert "further with its bar", the menuHistory of button "l" > 80
    -- two clicks beside the thumb, in the same place: as two single ones, and as a double click

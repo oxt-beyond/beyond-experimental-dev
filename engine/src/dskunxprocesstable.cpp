@@ -23,6 +23,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "osspec.h"
 #include "processtable.h"
+#include "startup.h"
 #include "system.h"
 
 #include "dskunxprocesstable.h"
@@ -34,7 +35,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTUnixCheckProcesses(void)
+void OXTUnixNoteEndedProcesses(void)
 {
 	if (OXTprocesses.PutOffCheck())
 		return;
@@ -50,12 +51,27 @@ void OXTUnixCheckProcesses(void)
 		if (waitpid(t_process.pid, &t_status, WNOHANG) != t_process.pid)
 			continue;
 
-		// What it has written can still be read, after an end that was seen
-		// too early
-		if (t_process.ihandle != nullptr)
-			clearerr(static_cast<FILE *>(t_process.ihandle->GetFilePointer()));
 		t_process.pid = 0;
 		t_process.retcode = WEXITSTATUS(t_status);
+		t_process.has_just_ended = true;
+	}
+}
+
+void OXTUnixCheckProcesses(void)
+{
+	OXTUnixNoteEndedProcesses();
+
+	for (uindex_t i = 0; i < OXTprocesses.GetCount(); i++)
+	{
+		Streamnode& t_process = OXTprocesses[i];
+		if (!t_process.has_just_ended)
+			continue;
+
+		// What it has written can still be read, after an end that was seen
+		// too early
+		t_process.has_just_ended = false;
+		if (t_process.ihandle != nullptr)
+			clearerr(static_cast<FILE *>(t_process.ihandle->GetFilePointer()));
 	}
 }
 
@@ -112,6 +128,47 @@ void OXTUnixKillProcessesAfterCrash(void)
 	__ForgetEnds();
 	for (uindex_t i = OXTprocesses.GetCount(); i > 0; i--)
 		__EndProcess(OXTprocesses[i - 1]);
+}
+
+// It takes no memory when it can do without: converting the engine's path to the
+// system's text allocates, and would wait for a lock of the heap that the crash
+// has left closed. A path in ASCII is the same in every encoding these systems
+// use, so it is copied as it is (reading a string's chars allocates nothing); any
+// other is converted.
+void OXTUnixPrintCrashMessage(int p_signal)
+{
+	OXTStringRef t_path = OXTStartupGetEnginePath();
+
+	// A crash after the engine has ended (X_close has released its path and
+	// cleared it): there is no path left to name, and the line says so
+	// rather than converting a string that is not there.
+	if (t_path == nullptr)
+	{
+		fprintf(stderr, "(engine closed) exiting on signal %d\n", p_signal);
+		return;
+	}
+
+	char t_ascii[1024];
+	uindex_t t_length = OXTStringGetLength(t_path);
+	bool t_is_ascii = t_length < sizeof(t_ascii);
+	for (uindex_t i = 0; t_is_ascii && i < t_length; i++)
+	{
+		unichar_t t_char = OXTStringGetCharAtIndex(t_path, i);
+		if (t_char == 0 || t_char >= 0x80)
+			t_is_ascii = false;
+		else
+			t_ascii[i] = char(t_char);
+	}
+
+	if (t_is_ascii)
+	{
+		t_ascii[t_length] = '\0';
+		fprintf(stderr, "%s exiting on signal %d\n", t_ascii, p_signal);
+		return;
+	}
+
+	OXTAutoStringRefAsSysString t_text;
+	fprintf(stderr, "%s exiting on signal %d\n", t_text.Lock(t_path) ? *t_text : "The engine", p_signal);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

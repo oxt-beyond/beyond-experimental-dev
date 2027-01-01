@@ -19,10 +19,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
    Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
 
 #include <stdio.h>
+#include <new>
 
 #include "Scanner.h"
 #include "Parser.h"
 #include "Interface.h"
+#include "Error.h"
 
 #define canvas_idl "/Users/mark/Workspace/revolution/externals/rrecanvas/rrecanvas.lcidl.txt"
 #define error_idl "/Users/mark/Workspace/revolution/trunk/lcidlc/interface_error_test.txt"
@@ -35,8 +37,10 @@ const char *g_input_filename = nil;
 
 int main(int argc, char *argv[])
 {
-    OXTInitialize();
-    
+	std::set_new_handler(OutOfMemory);
+	if (!OXTInitialize())
+		OutOfMemory();
+	
 	bool t_success;
 	t_success = true;
 

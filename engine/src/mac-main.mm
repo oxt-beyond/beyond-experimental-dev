@@ -71,35 +71,26 @@ int platform_main(int argc, char *argv[], char *envp[])
 		exit(-1);
     
 	// On OSX, argv and envp are encoded as UTF8
-	OXTStringRef *t_new_argv;
-	/* UNCHECKED */ OXTMemoryNewArray(argc, t_new_argv);
-	
+	// (The system gives a program less than a megabyte of them together. A program that can't
+	// have them can't start)
+	OXTAutoStringRefArray t_new_argv;
+	OXTMust(t_new_argv . New(argc));
 	for (int i = 0; i < argc; i++)
-	{
-		/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)argv[i], strlen(argv[i]), kOXTStringEncodingUTF8, false, t_new_argv[i]);
-	}
-	
-	OXTStringRef *t_new_envp;
-	/* UNCHECKED */ OXTMemoryNewArray(1, t_new_envp);
-	
-	int i = 0;
+		OXTMust(OXTStringCreateWithBytes((const byte_t *)argv[i], strlen(argv[i]), kOXTStringEncodingUTF8, false, t_new_argv[i]));
+
+	// (with a nil after the last)
 	uindex_t t_envp_count = 0;
-	
-	while (envp[i] != NULL)
-	{
+	while (envp[t_envp_count] != NULL)
 		t_envp_count++;
-		uindex_t t_count = i;
-		/* UNCHECKED */ OXTMemoryResizeArray(i + 1, t_new_envp, t_count);
-		/* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)envp[i], strlen(envp[i]), kOXTStringEncodingUTF8, false, t_new_envp[i]);
-		i++;
-	}
-	
-	/* UNCHECKED */ OXTMemoryResizeArray(i + 1, t_new_envp, t_envp_count);
-	t_new_envp[i] = nil;
-	
+
+	OXTAutoStringRefArray t_new_envp;
+	OXTMust(t_new_envp . New(t_envp_count + 1));
+	for (uindex_t i = 0; i < t_envp_count; i++)
+		OXTMust(OXTStringCreateWithBytes((const byte_t *)envp[i], strlen(envp[i]), kOXTStringEncodingUTF8, false, t_new_envp[i]));
+
 	// Setup our delegate
 	OXTApplicationDelegate *t_delegate;
-	t_delegate = [[OXTApplicationDelegate alloc] initWithArgc: argc argv: t_new_argv envp: t_new_envp];
+	t_delegate = [[OXTApplicationDelegate alloc] initWithArgc: argc argv: *t_new_argv envp: *t_new_envp];
 	
 	// Assign our delegate
 	[t_application setDelegate: t_delegate];
@@ -107,13 +98,8 @@ int platform_main(int argc, char *argv[], char *envp[])
 	// Run the application - this never returns!
 	[t_application run];    
 	
-	for (i = 0; i < argc; i++)
-		OXTValueRelease(t_new_argv[i]);
-	for (i = 0; i < (int)t_envp_count; i++)
-		OXTValueRelease(t_new_envp[i]);    
-	
-	OXTMemoryDeleteArray(t_new_argv);
-	OXTMemoryDeleteArray(t_new_envp);
+	t_new_argv . Reset();
+	t_new_envp . Reset();
 	
 	// Drain the autorelease pool.
 	[t_pool release];

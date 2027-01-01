@@ -103,7 +103,8 @@ OXTServerScript::File *OXTServerScript::FindFile(OXTStringRef p_filename, bool p
 	// First resolve the filename.
 
 	OXTAutoStringRef t_resolved_filename;
-	OXTsystem -> ResolvePath(p_filename, &t_resolved_filename);
+	if (!OXTsystem -> ResolvePath(p_filename, &t_resolved_filename))
+		return NULL;
 	
 	// Look through the file list...
 	File *t_file;
@@ -430,8 +431,11 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 	}
 
 	// Save the old default folder
+	// OXT-Beyond: there may be none, or none that has a name in the system's encoding. Every
+	// page that was asked for in such a folder ended the engine with a crash.
 	OXTAutoStringRef t_old_folder;
-	OXTsystem->GetCurrentFolder(&t_old_folder);
+	bool t_has_old_folder;
+	t_has_old_folder = OXTsystem->GetCurrentFolder(&t_old_folder);
 
 	if (m_current_file != nil)
     {
@@ -451,13 +455,20 @@ bool OXTServerScript::Include(OXTExecContext& ctxt, OXTStringRef p_filename, boo
 	// Look for the file
 	File *t_file;
 	t_file = FindFile(p_filename, true);
-	if (t_file -> index == 1)
+	if (t_file != NULL && t_file -> index == 1)
 	{
 		setfilename(*t_file -> filename);
 	}
 
 	// Set back the old default folder
-	OXTsystem->SetCurrentFolder(*t_old_folder);
+	if (t_has_old_folder)
+		OXTsystem->SetCurrentFolder(*t_old_folder);
+
+	if (t_file == NULL)
+	{
+		OXTeerror -> add(EE_INCLUDE_FILENOTFOUND, 0, 0, p_filename);
+		return false;
+	}
 
 	// If we are 'requiring' and the script is already loaded, we are done.
 	// OXT-Beyond: without deleting t_file. A file whose script is loaded is

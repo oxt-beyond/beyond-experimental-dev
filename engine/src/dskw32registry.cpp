@@ -242,7 +242,8 @@ bool OXTWindowsRegistry::QueryRegistry(OXTStringRef p_key, OXTValueRef& r_value,
     uint32_t t_access_mode = KEY_READ;
     
 	OXTAutoStringRefAsWString t_key_wstr;
-	/* UNCHECKED */ t_key_wstr.Lock(*t_key);
+	if (!t_key_wstr.Lock(*t_key))
+		return false;
 	
 	if (!OXTS_registry_root_to_hkey(*t_root, t_hkey, t_access_mode) ||
         (RegOpenKeyExW(t_hkey, *t_key_wstr, 0, t_access_mode, &t_regkey) != ERROR_SUCCESS))
@@ -258,7 +259,8 @@ bool OXTWindowsRegistry::QueryRegistry(OXTStringRef p_key, OXTValueRef& r_value,
     DWORD t_type;
     
 	OXTAutoStringRefAsWString t_value_wstr;
-	/* UNCHECKED */ t_value_wstr.Lock(*t_value);
+	if (!t_value_wstr.Lock(*t_value))
+		return false;
 
     //determine the size of value buffer needed
 	err = RegQueryValueExW(*t_regkey, *t_value_wstr, 0, NULL, NULL, &t_buffer_len);
@@ -339,9 +341,10 @@ bool OXTWindowsRegistry::QueryRegistry(OXTStringRef p_key, OXTValueRef& r_value,
         OXTAutoStringRefAsWString t_alt_key_wstr;
         if (OXTStringIsEmpty(*t_key))
             t_alt_key = *t_value;
-        else
-            /* UNCHECKED */ OXTStringFormat(&t_alt_key, "%@\\%@", *t_key, *t_value);
-        /* UNCHECKED */ t_alt_key_wstr.Lock(*t_alt_key);
+        else if (!OXTStringFormat(&t_alt_key, "%@\\%@", *t_key, *t_value))
+            return false;
+        if (!t_alt_key_wstr.Lock(*t_alt_key))
+            return false;
         
         OXTAutoRegistryKey t_alt_regkey;
         err = RegOpenKeyExW(t_hkey, *t_alt_key_wstr, 0, t_access_mode, &t_alt_regkey);
@@ -388,7 +391,8 @@ bool OXTWindowsRegistry::SetRegistry(OXTStringRef p_key, OXTValueRef p_value, OX
     DWORD t_keystate;
     
 	OXTAutoStringRefAsWString t_key_wstr;
-	/* UNCHECKED */ t_key_wstr.Lock(*t_key);
+	if (!t_key_wstr.Lock(*t_key))
+		return false;
 
     if (RegCreateKeyExW(t_root_hkey, *t_key_wstr, 0, NULL, REG_OPTION_NON_VOLATILE,
                         KEY_ALL_ACCESS, NULL, &t_regkey, &t_keystate) != ERROR_SUCCESS)
@@ -400,7 +404,8 @@ bool OXTWindowsRegistry::SetRegistry(OXTStringRef p_key, OXTValueRef p_value, OX
     }
     
 	OXTAutoStringRefAsWString t_value_wstr;
-	/* UNCHECKED */ t_value_wstr.Lock(*t_value);
+	if (!t_value_wstr.Lock(*t_value))
+		return false;
 
     if (OXTValueIsEmpty(p_value))
     {//delete this value
@@ -430,7 +435,8 @@ bool OXTWindowsRegistry::SetRegistry(OXTStringRef p_key, OXTValueRef p_value, OX
 					return false;
 
 				OXTAutoStringRefAsWString t_wstring;
-				/* UNCHECKED */ t_wstring.Lock((OXTStringRef)p_value);
+				if (!t_wstring.Lock((OXTStringRef)p_value))
+					return false;
 
 				// NOTE: for string types, the length *must* include the terminating NULL
 				if (RegSetValueExW(*t_regkey, *t_value_wstr, 0, t_type, 
@@ -508,7 +514,8 @@ bool OXTWindowsRegistry::DeleteRegistry(OXTStringRef p_key, OXTStringRef& r_erro
     }
 
 	OXTAutoStringRefAsWString t_key_wstr;
-	/* UNCHECKED */ t_key_wstr.Lock(*t_key);
+	if (!t_key_wstr.Lock(*t_key))
+		return false;
 
     LSTATUS t_error;
 	t_error = SHDeleteKeyW(hkey, *t_key_wstr);
@@ -537,7 +544,8 @@ bool OXTWindowsRegistry::ListRegistry(OXTStringRef p_path, OXTListRef& r_list, O
         return false;
 
 	OXTAutoStringRefAsWString t_key_wstr;
-	/* UNCHECKED */ t_key_wstr.Lock(*t_key);
+	if (!t_key_wstr.Lock(*t_key))
+		return false;
 
     if (!OXTS_registry_root_to_hkey(*t_root, t_hkey) ||
         RegOpenKeyExW(t_hkey, *t_key_wstr, 0, KEY_READ, &t_regkey) != ERROR_SUCCESS)

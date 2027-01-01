@@ -620,17 +620,25 @@ uint32_t OXTParagraph::getlistdepth(void) const
 	return 0;
 }
 
+// A space above or below a paragraph, of which 16 bits are kept. Scripts can set up to 65535
+// pixels. And a text with styles, such as html, can have a few pixels less than none, with
+// which a paragraph overlaps the one beside it: what is far below nothing is a large space.
+static int32_t OXTParagraphGetSpace(int16_t p_space)
+{
+	return p_space < -1000 ? p_space + 65536 : p_space;
+}
+
 int32_t OXTParagraph::getspaceabove(void) const
 {
 	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_ABOVE) != 0)
-		return attrs -> space_above;
+		return OXTParagraphGetSpace(attrs -> space_above);
 	return 0;
 }
 
 int32_t OXTParagraph::getspacebelow(void) const
 {
 	if (attrs != nil && (attrs -> flags & PA_HAS_SPACE_BELOW) != 0)
-		return attrs -> space_below;
+		return OXTParagraphGetSpace(attrs -> space_below);
 	return 0;
 }
 
@@ -691,9 +699,16 @@ int32_t OXTParagraph::getrightindent(void) const
 	return 0;
 }
 
+// A list of tab stops that has none in it, such as html's tabstops="" makes, counts as no list: the
+// field's are used. Everything that lays out or draws a line counts on at least one.
+bool OXTParagraph::hastabs(void) const
+{
+	return attrs != nil && (attrs -> flags & PA_HAS_TABS) != 0 && attrs -> tab_count != 0;
+}
+
 void OXTParagraph::gettabs(uint16_t*& r_tabs, uint16_t& r_tab_count, Boolean& r_fixed) const
 {
-	if (attrs != nil && (attrs -> flags & PA_HAS_TABS) != 0)
+	if (hastabs())
 	{
 		r_tabs = attrs -> tabs;
 		r_tab_count = attrs -> tab_count;

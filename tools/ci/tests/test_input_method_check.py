@@ -38,6 +38,8 @@ sys.path.insert(0, os.path.join(REPO, 'tools', 'ci'))
 import input_method_check as imc  # noqa: E402
 
 INSTALL, STEP = 'Install GNOME for its check', 'Input method check'
+FETCH, NEWER = "Font file check with Ubuntu 26.04's Pango", "Input method check with Ubuntu 26.04's libX11"
+WORKFLOWS = ('build-linux.yml', 'linux-gtk3.yml')
 
 
 def package_steps(name):
@@ -67,7 +69,8 @@ class TheCheck(unittest.TestCase):
     def test_each_is_known_and_has_words_of_its_own(self):
         # (what is no name of a key of X11's is done by the check)
         done = {part for _, _, keys, _ in imc.CASES for is_named, part in imc.parts(keys) if is_named and not part.isalpha()}
-        self.assertEqual(done, {'field two'} | set(imc.DOES))
+        self.assertEqual(done, {'field two', 'start of field one'} | set(imc.DOES))
+        self.assertLessEqual(done, set(imc.CLICKS) | set(imc.DOES))
         names = [what for how in ('a', 'b') for what, _ in imc.checks(how)]
         self.assertEqual(len(set(names)), len(names))
         # (every input method is used, and the text of both fields is looked at)
@@ -103,13 +106,23 @@ class TheCheck(unittest.TestCase):
 
 class TheWorkflows(unittest.TestCase):
     def test_both_builds_run_it_with_what_it_needs(self):
-        for workflow in ('build-linux.yml', 'linux-gtk3.yml'):
+        for workflow in WORKFLOWS:
             with self.subTest(workflow=workflow):
                 steps = package_steps(workflow)
                 self.assertIn('tools/ci/input_method_check.py --engine "$OXT_ROOT/', steps[STEP]['run'])
                 self.assertEqual(steps[STEP]['if'], steps[INSTALL]['if'])
                 self.assertLessEqual({'ibus', 'ibus-hangul', 'ibus-m17n', 'm17n-db'},
                                      set(re.split(r'[\s()\\]+', steps[INSTALL]['run'])))
+
+    def test_the_display_once_more_with_a_newer_libx11(self):
+        for workflow in WORKFLOWS:
+            with self.subTest(workflow=workflow):
+                steps = package_steps(workflow)
+                self.assertLess(list(steps).index(FETCH), list(steps).index(NEWER))
+                self.assertEqual(steps[NEWER]['if'], steps[FETCH]['if'])
+                folder = re.search(r'ubuntu_pango\.py --out "([^"]+)"', steps[FETCH]['run'])[1]
+                self.assertIn('"%s"/libX11.so*' % folder, steps[NEWER]['run'])
+                self.assertIn('--only "%s"' % imc.WAYS[1][1], steps[NEWER]['run'])
 
 
 if __name__ == '__main__':
