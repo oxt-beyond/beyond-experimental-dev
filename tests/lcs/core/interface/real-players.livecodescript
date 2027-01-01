@@ -85,6 +85,19 @@ private function Said pCount
    end repeat
 end Said
 
+-- The colors of these places of the card on the screen
+private function ColorsAt pPlaces
+   local tPlace, tData, tColors
+   wait 50 milliseconds with messages
+   repeat for each word tPlace in pPlaces
+      import snapshot from rect (globalLoc(tPlace), globalLoc((item 1 of tPlace + 1) & comma & (item 2 of tPlace + 1)))
+      put the imageData of the last image into tData
+      delete the last image
+      put byteToNum(byte 2 of tData) & comma & byteToNum(byte 3 of tData) & comma & byteToNum(byte 4 of tData) & space after tColors
+   end repeat
+   return word 1 to -1 of tColors
+end ColorsAt
+
 -- Linux plays movies with mplayer, or GStreamer, which may not be there. So this is a file that
 -- neither plays: it ends as soon as it begins
 on TestPlayersOfNothing
@@ -103,6 +116,10 @@ on TestPlayersOfNothing
    TestAssertIs "what it is", the filename of player "movie", tFolder & "/a.avi"
    TestAssertIs "how long it is", the duration of player "movie" && the timeScale of player "movie" && the currentTime of player "movie", "0 1000 0"
    TestAssertIs "how it is", the paused of player "movie" && the playRate of player "movie" && the playLoudness of player "movie" && the looping of player "movie", "true 1 100 false"
+   -- its bar, the button, the place where it is, and the way to the end
+   TestAssertIs "what its controller looks like", ColorsAt("25,245 34,245 53,245 200,245 200,252"), "34,34,34 255,255,255 255,255,255 0,0,0 34,34,34"
+   set the backgroundColor of player "movie" to "200,0,0"
+   TestAssertIs "with a color of its own", ColorsAt("25,245 34,245 53,245 200,245 200,252"), "34,34,34 200,0,0 200,0,0 0,0,0 34,34,34"
    start player "movie"
    TestAssertIs "started", Said(1), "playStopped movie"
    -- the controller is at its lower edge: a button, and the place where it is

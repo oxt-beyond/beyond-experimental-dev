@@ -166,8 +166,17 @@ on TestKeysGoFromControlToControl
    TestAssertIs "around", the short name of the focusedObject, "first"
    PressKeys "key Up; key space"
    TestAssertIs "and the space bar presses one", the hilitedButtonName of group "choices", the short name of the focusedObject
+   -- (an arrow key has been in the group, and it is left all the same)
    PressKeys "press Shift_L; key Tab; release Shift_L"
-   TestAssertIs "and back out of it", the short name of the focusedObject is among the items of "one,second,first", true
+   TestAssertIs "and back out of it", the short name of the focusedObject, "one"
+   PressKeys "key Tab; key Down; key Tab"
+   TestAssertIs "on into it, down and out of it", the short name of the focusedObject, "push"
+   PressKeys "press Shift_L; key Tab; release Shift_L"
+   TestAssertIs "back into it", the short name of the focusedObject, "third"
+   PressKeys "key Left"
+   TestAssertIs "and to the left", the short name of the focusedObject, "second"
+   PressKeys "press Shift_L; key Tab; release Shift_L"
+   TestAssertIs "and out of it", the short name of the focusedObject, "one"
 end TestKeysGoFromControlToControl
 
 on TestKeysInAField

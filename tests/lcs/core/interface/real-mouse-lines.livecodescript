@@ -18,16 +18,17 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
 Three clicks with a mouse on the screen select a line of a field, and with the third one held, lines. What a click with the
-shift key then adds to them or takes away.
+shift key then adds to them or takes away. Two clicks do the same with words.
 */
 
-local sLibrary, sInterval
+local sLibrary, sInterval, sBlink
 
 on TestSetup
    local tProblem, i, tText
    TestSkipIfNot "ui"
    TestSkipIfNot "platform", "Linux"
    put the doubleClickInterval into sInterval
+   put the blinkRate into sBlink
    put the effective filename of me into sLibrary
    set the itemDelimiter to slash
    put "_keys-and-mouse.livecodescript" into item -1 of sLibrary
@@ -36,6 +37,8 @@ on TestSetup
    if tProblem is not empty then
       throw "there is no mouse:" && tProblem
    end if
+   -- (see WhatIsNotDrawn)
+   set the blinkRate to 60000
    create stack "MouseOnLines"
    set the defaultStack to "MouseOnLines"
    set the rect of stack "MouseOnLines" to 100,100,500,400
@@ -56,6 +59,7 @@ on TestTeardown
       KeysAndMouseStop
    end if
    set the doubleClickInterval to sInterval
+   set the blinkRate to sBlink
    if there is a stack "MouseOnLines" then
       delete stack "MouseOnLines"
    end if
@@ -77,6 +81,12 @@ private function Over pLine, pChar
    put the formattedRect of char ((pLine - 1) * 10 + pChar) of field "text" into tRect
    return "move" && PlaceOnTheScreen(item 1 of tRect + 1 & comma & (item 2 of tRect + item 4 of tRect) div 2)
 end Over
+
+-- The place before the third character of a word, and then the one before the second: each line has two words
+-- (the first move to another line takes characters, and the next one in that line words)
+private function OverWord pWord
+   return Over((pWord + 1) div 2, 8 - pWord mod 2 * 5) & ";" && Over((pWord + 1) div 2, 7 - pWord mod 2 * 5)
+end OverWord
 
 -- How many characters are before the selection and up to its end
 private function WhatIsSelected
@@ -132,3 +142,21 @@ on TestLinesThatAreDraggedOver
       end repeat
    end repeat
 end TestLinesThatAreDraggedOver
+
+-- The mouse is moved on with the button down, so each move takes words in or lets them go, and the screen shows which
+on TestWordsThatAreDraggedOver
+   local tFirst, tWord, tExpected
+   set the defaultStack to "MouseOnLines"
+   repeat for each item tFirst in "5,6,7"
+      UseMouse OverWord(tFirst) & "; down; up; down"
+      repeat for each item tWord in "6,7,5,4,1,12,7,6,8,5"
+         UseMouse OverWord(tWord)
+         put (min(tFirst, tWord) - 1) * 5 & "-" & (max(tFirst, tWord) - 1) * 5 + 4 into tExpected
+         TestAssertIs "from word" && tFirst && "to" && tWord, WhatIsSelected(), tExpected
+         TestAssertIs "and the screen shows it", WhatIsNotDrawn(), empty
+      end repeat
+      UseMouse "up"
+      TestAssertIs "from word" && tFirst && "to the last one of them", WhatIsSelected(), tExpected
+      TestAssertIs "and the screen shows it", WhatIsNotDrawn(), empty
+   end repeat
+end TestWordsThatAreDraggedOver
