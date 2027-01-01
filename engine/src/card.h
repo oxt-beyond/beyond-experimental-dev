@@ -208,6 +208,7 @@ public:
 	Boolean removecontrol(OXTControl *cptr, Boolean needredraw, Boolean cf);
 	virtual void takecontrol(OXTControl *p_control) override;
 	virtual bool dropcontrol(OXTControl *p_control) override;
+	virtual void idchanges(uint4 p_new_id) override;
 	void clearfocus(OXTObjptr *oldptr, OXTObjptr *newptr);
 	void erasefocus(OXTObject *p_object);
 	OXTObjptr *newcontrol(OXTControl *cptr, Boolean needredraw);
