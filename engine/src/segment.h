@@ -63,10 +63,10 @@ private:
     OXTBlock *m_LastVisualBlock;
     
     // Boundaries within the line of this segment
-    int16_t m_LeftEdge;     // Also serves as x coordinate
-    int16_t m_RightEdge;
-    int16_t m_TopEdge;      // Also serves as y coordinate
-    int16_t m_BottomEdge;
+    int32_t m_LeftEdge;     // Also serves as x coordinate
+    int32_t m_RightEdge;
+    int32_t m_TopEdge;      // Also serves as y coordinate
+    int32_t m_BottomEdge;
     
     // Width of the contents of this segment
     coord_t m_ContentWidth;
@@ -118,7 +118,7 @@ public:
     void AddBlockRange(OXTBlock *first, OXTBlock *last);
     
     // Segment boundaries
-    void SetBoundaries(int16_t p_left, int16_t p_right, int16_t p_top, int16_t p_bottom)
+    void SetBoundaries(int32_t p_left, int32_t p_right, int32_t p_top, int32_t p_bottom)
     {
         m_LeftEdge = p_left;
         m_RightEdge = p_right;
@@ -132,32 +132,32 @@ public:
         return m_Padding;
     }
     
-    int16_t GetLeft() const
+    int32_t GetLeft() const
     {
         return m_LeftEdge;
     }
-    int16_t GetRight() const
+    int32_t GetRight() const
     {
         return m_RightEdge;
     }
-    int16_t GetTop() const
+    int32_t GetTop() const
     {
         return m_TopEdge;
     }
-    int16_t GetBottom() const
+    int32_t GetBottom() const
     {
         return m_BottomEdge;
     }
-    int16_t GetWidth() const
+    int32_t GetWidth() const
     {
         return m_RightEdge - m_LeftEdge;
     }
     // SN-2014-08-14: [[ Bug 13106 ]] Returns the width inside the cell, padding included
-    int16_t GetInnerWidth() const
+    int32_t GetInnerWidth() const
     {
         return m_RightEdge - m_LeftEdge - 2 * m_Padding;
     }
-    int16_t GetHeight() const
+    int32_t GetHeight() const
     {
         return m_BottomEdge - m_TopEdge;
     }
@@ -198,7 +198,7 @@ public:
     }
     
     // Draws the contents of the segment
-    void Draw(OXTDC *dc, coord_t line_origin_x, int16_t line_origin_y, findex_t si, findex_t ei, OXTStringRef p_text, uint16_t p_style, bool p_links);
+    void Draw(OXTDC *dc, coord_t line_origin_x, int32_t line_origin_y, findex_t si, findex_t ei, OXTStringRef p_text, uint16_t p_style, bool p_links);
     
     // Arranges the blocks of this segment into visual order for display
     void ResolveDisplayOrder();

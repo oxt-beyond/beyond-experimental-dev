@@ -119,7 +119,8 @@ jobs:
       - name: Clipboard exchange check
         if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 15
-        run: python3 tools/ci/mac_exchange_check.py --engine "$E"
+        # (the sanitizer keeps what was let go of, 256 MB of it, to see who still uses it. One of these measures memory)
+        run: ASAN_OPTIONS="$ASAN_OPTIONS:quarantine_size_mb=8:thread_local_quarantine_size_kb=64" python3 tools/ci/mac_exchange_check.py --engine "$E"
       - name: Print and print dialogs
         if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
         timeout-minutes: 15

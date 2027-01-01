@@ -64,8 +64,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void OXTX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region, GdkPixbuf *source, int2 sx, int2 sy,
-                          int2 dx, int2 dy, uint2 w, uint2 h)
+void OXTX11PutImage(GdkDisplay *p_dpy, GdkDrawable* d, GdkRegion* p_clip_region, GdkPixbuf *source, int32_t sx, int32_t sy,
+                          int32_t dx, int32_t dy, int32_t w, int32_t h)
 {
 	if (d == nil)
 		return;
@@ -172,7 +172,9 @@ void OXTLinuxStackWindow::DrawOnScreen(OXTRegionRef p_region)
         if (!t_update_region)
             OXTMust(OXTRegionCreate(&t_update_region));
         
-        OXTRegionIncludeRect(*t_update_region, OXTU_make_rect(t_event->expose.area.x, t_event->expose.area.y, t_event->expose.area.width, t_event->expose.area.height));
+        // OXT-Beyond: (a large window has places that an OXTRectangle has no room for)
+        const GdkRectangle& t_area = t_event->expose.area;
+        OXTGRegionAddRect((OXTGRegionRef)*t_update_region, OXTGIntegerRectangleMake(t_area.x, t_area.y, t_area.width, t_area.height));
     }
     
 	if (t_update_region)
