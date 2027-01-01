@@ -145,6 +145,32 @@ TEST_F(inputstate, buttons_go_down_and_up)
 	EXPECT_EQ(0, OXTInputGetButtons());
 }
 
+// Each click of a script is another one, and what the mouse itself does is none, also while a handler
+// of a script's click waits for it
+TEST_F(inputstate, who_presses)
+{
+	EXPECT_EQ(0u, OXTInputGetScriptClick());
+	uint32_t t_first;
+	{
+		OXTInputPress t_script(kOXTInputPresserScript);
+		t_first = OXTInputGetScriptClick();
+		EXPECT_NE(0u, t_first);
+		{
+			OXTInputPress t_mouse(kOXTInputPresserMouse);
+			EXPECT_EQ(0u, OXTInputGetScriptClick());
+			OXTInputPress t_inner(kOXTInputPresserScript);
+			EXPECT_NE(0u, OXTInputGetScriptClick());
+			EXPECT_NE(t_first, OXTInputGetScriptClick());
+		}
+		EXPECT_EQ(t_first, OXTInputGetScriptClick());
+	}
+	EXPECT_EQ(0u, OXTInputGetScriptClick());
+
+	OXTInputPress t_next(kOXTInputPresserScript);
+	EXPECT_NE(0u, OXTInputGetScriptClick());
+	EXPECT_NE(t_first, OXTInputGetScriptClick());
+}
+
 TEST_F(inputstate, stack_that_is_deleted_is_no_stack)
 {
 	OXTInputSetMouseStack(m_one);

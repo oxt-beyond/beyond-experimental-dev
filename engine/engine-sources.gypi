@@ -1547,6 +1547,7 @@
 			'test/test_undo.cpp',
 			'test/test_player_popups.cpp',
 			'test/test_w32_clipboard.cpp',
+			'test/test_w32_mouse.cpp',
 			'test/test_w32_text.cpp',
 			'test/test_w32_theme.cpp',
 			'test/test_w32_windows.cpp',

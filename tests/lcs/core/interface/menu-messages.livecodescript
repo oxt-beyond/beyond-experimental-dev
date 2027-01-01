@@ -36,7 +36,7 @@ constant kFront = "Menu messages front"
 
 global gMenuMessages
 
-local sTypingRate
+local sTypingRate, sMouse, sMouseRests
 
 on TestSetup
    TestSkipIfNot "ui"
@@ -45,12 +45,15 @@ on TestSetup
    put empty into gMenuMessages
    put the typingRate into sTypingRate
    set the typingRate to 0
+   put empty into sMouse
+   put false into sMouseRests
    _MakeFront
 end TestSetup
 
 on TestTeardown
    local tName
    if sTypingRate is not empty then set the typingRate to sTypingRate
+   if sMouse is not empty then set the screenMouseLoc to sMouse
    if the menuObject is not empty then type numToChar(27)
    lock messages
    if there is a stack kFront then remove script of button "Front" of stack kFront from front
@@ -205,6 +208,13 @@ private command _TestCases pMenus
          next repeat
       end if
       _Make tMenu
+      if sMouseRests then
+         -- (on the second item, when the menu is there)
+         if sMouse is empty then put the screenMouseLoc into sMouse
+         if tMenu begins with "popup" then set the screenMouseLoc to globalLoc("90,70")
+         else set the screenMouseLoc to globalLoc("50,90")
+         wait 50 milliseconds with messages
+      end if
       put empty into gMenuMessages
       click at 60,40
       TestAssertIs tMenu & "," && tWhat & ": it opens", _Logged(), tOpened
@@ -235,6 +245,40 @@ on TestMessagesOfAnOptionMenu
    TestSkipIf "platform", "android,iphone"
    _TestCases "option text"
 end TestMessagesOfAnOptionMenu
+
+-- Two clicks of a script: the first opens an option menu, and the second chooses an item of it. (On Windows
+-- the first one closed the menu again. Elsewhere the second one counted as a part of the first as long as
+-- the system had told of nothing new: nothing was chosen, and the menu stayed open.)
+on TestAnItemOfAnOptionMenuIsClicked
+   TestSkipIf "platform", "android,iphone"
+   local tLine, tLines, tChosen
+   repeat with tLine = 1 to 30
+      put "Line" && tLine & return after tLines
+   end repeat
+   _Make "option text"
+   set the text of button "Pop" to char 1 to -2 of tLines
+   set the menuHistory of button "Pop" to 1
+   put empty into gMenuMessages
+   click at 60,40
+   TestAssertIs "the first click opens the menu", _Logged(), "mouseDown Pop 1"
+   TestAssertIs "the menu stays open", the menuObject, "button" && quote & "Pop" & quote
+   set the defaultStack to kStack
+   click at 60,140
+   TestAssertIs "the second click closes it", the menuObject, empty
+   put the label of button "Pop" into tChosen
+   TestAssert "and chooses the item that is there:" && tChosen, \
+         word 1 of tChosen is "Line" and word 2 of tChosen > 1
+   TestAssertIs "the button hears of it", _Logged(), "menuPick Pop" && tChosen && "Line 1, mouseUp Pop 1"
+end TestAnItemOfAnOptionMenuIsClicked
+
+-- The mouse itself is somewhere while a script clicks: here it rests where the menu opens. What the script
+-- clicks and types is the same then. (On Windows the menu closed at once, or its item was chosen: Windows
+-- says where the mouse is when a window opens under it.)
+on TestTheMouseRestsWhereTheMenuOpens
+   TestSkipIf "platform", "android,iphone"
+   put true into sMouseRests
+   _TestCases "popup text" & return & "pulldown stack" & return & "popup stack"
+end TestTheMouseRestsWhereTheMenuOpens
 
 on TestMessagesOfAStackThatIsTheMenu
    TestSkipIf "platform", "android,iphone"

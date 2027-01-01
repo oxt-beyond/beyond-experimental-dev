@@ -119,6 +119,8 @@ static void OXTEventQueueCountClick(OXTEvent *p_event)
 
 static void OXTEventQueueDispatchMousePress(OXTEvent *p_event, OXTObject *p_menu)
 {
+	OXTInputPress t_press(kOXTInputPresserMouse);
+
 	if (p_event -> mouse . press . state == kOXTMousePressStateDown)
 		OXTInputAddButtons(1 << p_event -> mouse . press . button);
 	else
