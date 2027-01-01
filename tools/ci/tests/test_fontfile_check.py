@@ -674,7 +674,10 @@ class TheLinuxFonts(unittest.TestCase):
                      'bool OXTGContextMeasurePlatformTextImageBounds('):
             body = self.body(self.text, head)
             self.assertIn('lnx_pango_follow_font_config();', body, head)
-            self.assertLess(body.index('lnx_pango_follow_font_config();'), body.index('pango_layout_set_text'), head)
+            # (lnx_pango_lay_out gives the layout its text too)
+            laid_out = re.search(r'pango_layout_set_text\(|lnx_pango_lay_out\(', body)
+            self.assertIsNotNone(laid_out, head)
+            self.assertLess(body.index('lnx_pango_follow_font_config();'), laid_out.start(), head)
 
     def test_a_loaded_family_takes_the_spelling_it_already_has(self):
         # Issue #639: Pango 1.57 crashed on a family that differs only in case
