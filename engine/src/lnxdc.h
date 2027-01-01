@@ -422,6 +422,9 @@ public:
     bool GetFilteredEvent(event_filter, GdkEvent* &r_event, void *, bool p_may_block = false);
     // The same, for the events that are in the queue already
     bool TakeFilteredEvent(event_filter, GdkEvent* &r_event, void *);
+    // What the events that wait say is to be drawn of this window, added to the region,
+    // which is made with the first of them. They are done with then
+    void TakeExposed(GdkWindow *p_window, OXTRegionRef& x_region);
     
     // Queues an event as a pending event
     void EnqueueEvent(GdkEvent *);

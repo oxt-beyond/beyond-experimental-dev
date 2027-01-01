@@ -30,11 +30,16 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "field.h"
 
 #include "globals.h"
+#include "graphics_util.h"
 #include "inputstate.h"
+#include "region.h"
+#include "util.h"
 
 #include "lnxdc.h"
 
 #include "foundation-system.h"
+
+#include <dlfcn.h>
 
 #include <vector>
 
@@ -186,6 +191,61 @@ TEST_F(LinuxEvents, FlushEventsWithNothingThere)
 	Queue({GDK_KEY_PRESS, GDK_KEY_RELEASE, GDK_KEY_PRESS});
 	m_screen->flushevents(FE_KEYDOWN);
 	EXPECT_EQ(Kinds({GDK_KEY_RELEASE}), Left());
+}
+
+// What a stack is drawn anew for takes the events along that say what of its window is to be
+// drawn. An event has a hold on its window: one that nobody lets go of keeps the window
+// for ever, long after it has closed. (Each window that had been uncovered once stayed.)
+TEST_F(LinuxEvents, WhatIsToBeDrawnOfAWindow)
+{
+	// (There is no X server, and so no windows: what an event holds on to is any object)
+	void *t_gobject = dlopen("libgobject-2.0.so.0", RTLD_LAZY);
+	ASSERT_NE(nullptr, t_gobject);
+	auto t_new = reinterpret_cast<void *(*)(GType, const char *, ...)>(dlsym(t_gobject, "g_object_new"));
+	ASSERT_NE(nullptr, t_new);
+	GObject *t_window = static_cast<GObject *>(t_new(G_TYPE_OBJECT, nullptr));
+	GObject *t_other = static_cast<GObject *>(t_new(G_TYPE_OBJECT, nullptr));
+
+	auto t_queue = [this](GdkEventType p_kind, GObject *p_window, int p_x)
+	{
+		GdkEvent *t_event = gdk_event_new(p_kind);
+		t_event->expose.window = static_cast<GdkWindow *>(g_object_ref(p_window));
+		t_event->expose.area.x = p_x;
+		t_event->expose.area.y = 20;
+		t_event->expose.area.width = 30;
+		t_event->expose.area.height = 40;
+		m_screen->EnqueueEvent(t_event);
+	};
+	auto t_take = [this](GObject *p_window)
+	{
+		OXTRegionRef t_region = nil;
+		m_screen->TakeExposed(reinterpret_cast<GdkWindow *>(p_window), t_region);
+		if (t_region == nil)
+			return OXTU_make_rect(-1, -1, 0, 0);
+		OXTRectangle t_rect = OXTRectangleFromOXTGIntegerRectangle(OXTGRegionGetBounds(reinterpret_cast<OXTGRegionRef>(t_region)));
+		OXTRegionDestroy(t_region);
+		return t_rect;
+	};
+
+	t_queue(GDK_EXPOSE, t_window, 100);
+	Queue({GDK_KEY_PRESS});
+	t_queue(GDK_EXPOSE, t_other, 500);
+	t_queue(GDK_DAMAGE, t_window, 10);
+	t_queue(GDK_EXPOSE, t_window, 50);
+	EXPECT_EQ(4u, t_window->ref_count);
+	EXPECT_EQ(2u, t_other->ref_count);
+
+	EXPECT_TRUE(OXTU_equal_rect(OXTU_make_rect(10, 20, 120, 40), t_take(t_window)));
+	EXPECT_EQ(1u, t_window->ref_count);
+	EXPECT_EQ(2u, t_other->ref_count);
+
+	// (there is no region when there is nothing to be drawn)
+	EXPECT_TRUE(OXTU_equal_rect(OXTU_make_rect(-1, -1, 0, 0), t_take(t_window)));
+
+	EXPECT_EQ(Kinds({GDK_KEY_PRESS, GDK_EXPOSE}), Left());
+	EXPECT_EQ(1u, t_other->ref_count);
+	g_object_unref(t_window);
+	g_object_unref(t_other);
 }
 
 // An input method that answers when the field no longer has the focus (it is another
