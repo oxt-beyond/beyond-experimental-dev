@@ -656,7 +656,7 @@ void OXTStack::view_setacceleratedrendering(bool p_value)
 	
 	OXTTileCacheCreate(t_tile_size, t_cache_limit, m_view_tilecache);
 	view_updatetilecacheviewport();
-	OXTTileCacheSetCompositor(m_view_tilecache, t_compositor_type);
+	view_setcompositor(t_compositor_type);
 	
 	dirtyall();
 #endif /* !_SERVER */
@@ -688,10 +688,26 @@ void OXTStack::view_setcompositortype(OXTTileCacheCompositorType p_type)
 			view_updatetilecacheviewport();
 		}
 		
-		OXTTileCacheSetCompositor(m_view_tilecache, p_type);
+		view_setcompositor(p_type);
 	}
 	
 	dirtyall();
+}
+
+void OXTStack::view_setcompositor(OXTTileCacheCompositorType p_type)
+{
+#ifdef _ANDROID_MOBILE
+	// A phone's app draws with OpenGL or without it, and only the stack on the screen says
+	// which. One that is not there gets its compositor when it comes to the front: made
+	// before, it turned OpenGL on for the stack on the screen, and turned it off for that
+	// one when it went, which then drew with an OpenGL context that was gone.
+	if (!haswindow() || getextendedstate(ECS_DONTDRAW))
+	{
+		OXTTileCacheSetCompositorForLater(m_view_tilecache, p_type);
+		return;
+	}
+#endif
+	OXTTileCacheSetCompositor(m_view_tilecache, p_type);
 }
 
 //////////

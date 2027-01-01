@@ -701,6 +701,13 @@ lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsDrawn  # 9.6.3 draw
 lcs: core/graphics/text-behind-emoji: TestTextBehindAnEmojiIsMeasured  # 9.6.3 draws nothing for an emoji, and nothing of what comes behind it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/graphics/xpm-header: TestXPMNegativeColoursAreNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative number of colours taken as a huge one; fixed in #766
 lcs: core/graphics/xpm-header: TestXPMNegativeHeightIsNotTaken  # 9.6.3 crashes on this picture (the app stopped): a negative height taken as a huge one; fixed in #766
+- lcs: core/interface/accelerated-below: TestAStackThatIsNotOpen  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestBothAreAccelerated  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestGoIntoTheWindowOfAnother  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestGoToTheStackBelow  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackAboveCloses  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackAboveIsDeleted  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/interface/accelerated-below: TestTheStackBelowLosesIt  # 9.6.3 stops the app when a stack was given acceleratedRendering below another one and comes to the front; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/animated-gif: TestBadFrameDurations
 lcs: core/interface/animated-gif: TestBadPlayRate
 lcs: core/interface/animated-gif: TestCopyKeepsThePace
