@@ -1185,18 +1185,19 @@ Boolean OXTParagraph::finsertnew(OXTStringRef p_string)
 	//   are drawn (flow and noflow make them anew), so they need no marking.
 	if (lines != nil && (state & PS_LINES_NOT_SYNCHED) == 0)
 	{
-		// Make sure we mark the lines of the initial paragraph as zero width so they
-		// redraw on reflow.
+		// Make sure we mark the lines of the initial paragraph so they redraw on reflow.
+		// OXT-Beyond: (their width was set to 0 for that, and nobody knew any more
+		//   whether this had been the widest paragraph)
 		OXTLine *t_line;
 		t_line = lines;
 		do
 		{
 			// If the range of the line touches [focusedindex, focusedindex+length)
-			// then set the line's width to 0 to force it to be redrawn
+			// then force it to be redrawn
 			findex_t i, l;
 			t_line -> GetRange(i, l);
 			if ((uindex_t)i < focusedindex + t_length && i + l >= focusedindex)
-				t_line -> setwidth(0);
+				t_line -> setnewtext();
 			
 			t_line = t_line -> next();
 		}

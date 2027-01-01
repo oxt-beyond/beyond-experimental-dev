@@ -250,6 +250,20 @@ Places down a paragraph have 32 bits, and so have the keys' (`OXTParagraphCursor
 (`OXTParagraphFillRect`), as a canvas takes rectangles of 16 bits. Places along a line still
 have 16: a line that is not wrapped and wider than 65,535 pixels counts from 0 again there.
 
+### Beside the stages: faster fields
+
+A field lays out again only what an edit has changed. What it knows of its whole text is kept
+up by hand: how high it is (`textheight`), how wide (`gettextwidth()`, which looks for the
+widest line again when that one has changed or gone), how far letters and the labels of lists
+go beyond their lines (`gettextoverhang()`), and how far down the insertion point and the
+first selected line are (`findfocusedy()`). Call `uncountparagraph()` before a paragraph, or
+its lines, are taken out of an open field.
+
+The rule for all of it: after an edit, a field measures and looks as a fresh copy of it does.
+The test `core/field/layout-after-edits` holds it to that with edits by chance, and is the
+first one to run after a change there. A layout that gets faster also has to put each line's
+end where it was: `core/field/words-too-wide` looks at that.
+
 ## What stays as it is, on purpose
 
 * **Old behavior that stacks rely on.** Six old faults change what scripts get when they

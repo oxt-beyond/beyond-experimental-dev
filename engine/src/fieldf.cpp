@@ -781,7 +781,7 @@ Boolean OXTField::deleteselection(Boolean force)
 		while (firstparagraph != lastparagraph)
 		{
 			OXTParagraph *pgptr = firstparagraph->remove(firstparagraph);
-			textheight -= pgptr->getheight(fixedheight);
+			uncountparagraph(pgptr);
 			delete pgptr;
 		}
 		lastparagraph->deleteselection();
@@ -858,8 +858,8 @@ void OXTField::joinparagraphs()
 {
 	OXTScrollMessagesWait t_wait;
 
-	textheight -= focusedparagraph->getheight(fixedheight);
-	textheight -= ((focusedparagraph->next()))->getheight(fixedheight);
+	uncountparagraph(focusedparagraph);
+	uncountparagraph(focusedparagraph->next());
 	focusedparagraph->join();
 	updateparagraph(True, True);
 }
@@ -991,7 +991,6 @@ void OXTField::fdel(Field_translations function, OXTStringRef p_string, KeySym k
 	OXTRedrawLockScreen();
 
 	removecursor();
-	uint2 oldwidth = focusedparagraph->getwidth();
 	if (!deleteselection(False))
 	{
 		// OXT-Beyond: a style that was chosen for what will be typed is an empty
@@ -1060,12 +1059,6 @@ void OXTField::fdel(Field_translations function, OXTStringRef p_string, KeySym k
 		us->ud.text.index = si;
 		OXTUndoForget();
 		OXTUndoSave(this, us);
-	}
-	if (oldwidth == textwidth)
-	{
-		do_recompute(true);
-		// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
-		layer_redrawall();
 	}
 	replacecursor(True, True);
 	state |= CS_CHANGED;
@@ -1249,7 +1242,7 @@ void OXTField::freturn(Field_translations function, OXTStringRef p_string, KeySy
 		findex_t t_return_index, t_selection_end;
 		selectedmark(False, t_return_index, t_selection_end, False);
 
-		textheight -= focusedparagraph->getheight(fixedheight);
+		uncountparagraph(focusedparagraph);
 		focusedparagraph->split();
 		focusedparagraph->setselectionindex(PARAGRAPH_MAX_LEN, PARAGRAPH_MAX_LEN, False, False);
 		updateparagraph(True, False);
@@ -1490,7 +1483,7 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 			break;
 		case FT_END:
 		case FT_EOL:
-			drect.x = textwidth + leftmargin + indent + rect.width;
+			drect.x = gettextwidth() + leftmargin + indent + rect.width;
 			break;
 		case FT_BOF:
 			// (Above the text, wherever in it the caret is: it can be below the part that is seen)
@@ -1498,7 +1491,7 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 			drect.y = -texty - rect.height - focusedy;
 			break;
 		case FT_EOF:
-			drect.x = textwidth + leftmargin;
+			drect.x = gettextwidth() + leftmargin;
 			drect.y = textheight + topmargin;
 			break;
 		default:

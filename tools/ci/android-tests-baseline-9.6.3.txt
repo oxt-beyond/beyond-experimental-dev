@@ -405,6 +405,7 @@ lcs: core/field/layout-after-edits: TestHalfACaret  # 9.6.3 draws a line above a
 - lcs: core/field/layout-after-edits: TestHandlersWhenAPartIsSet  # 9.6.3 sends the messages about the focus when the lines of the field are gone, and crashes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestHiliteThatGoesAway  # 9.6.3 leaves the hilite of a list field on the screen; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestIndentAndMarginsOfTheField  # 9.6.3 does not wrap the text again after setting the firstIndent or wideMargins of a field; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/layout-after-edits: TestLargeLabelsOfAList  # 9.6.3 cuts off the label of a list that is larger than its line, when the line beside it is drawn again; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/layout-after-edits: TestLineWithAValueItCannotHave  # 9.6.3 keeps the lines of runs that are gone, after a value that a line cannot have, and can crash later; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestLinesBesideAnEdit  # a line with a box beside an edit is not drawn right at the scale of this screen (2.75); the same with OXT-Beyond's engine
 ? lcs: core/field/layout-after-edits: TestMoreEditsDrawn  # a line with a box beside an edit is not drawn right at the scale of this screen (2.75); the same with OXT-Beyond's engine
@@ -412,6 +413,7 @@ lcs: core/field/layout-after-edits: TestLinesBesideAnEdit  # a line with a box b
 lcs: core/field/layout-after-edits: TestPartOfTheTextOfAnotherCard  # 9.6.3 answers the text of another card, after a part of that was set; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/layout-after-edits: TestRectOfALineOfSpaces  # 9.6.3 crashes: the formattedRect of a line that has only white space; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestRightToLeftTextAfterAColor  # 9.6.3 loses the width of a run of text when only its color is set, and letters from right to left are off by it; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/layout-after-edits: TestSelectionBelowAColour  # 9.6.3 leaves a selection on the screen that a style above it has moved, where the font puts A and V closer together; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/layout-after-edits: TestSelectionInAFieldWithAutoTab  # 9.6.3 leaves the selection of other paragraphs on the screen; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestSelectionWhenAPartIsSet  # 9.6.3 leaves the selection of other paragraphs on the screen; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestSizeAfterATypedReturn  # 9.6.3 sets a size only up to the next run of text into which a return was typed; fixed in OXT-Beyond's engine (December 2026)
@@ -419,8 +421,12 @@ lcs: core/field/layout-after-edits: TestSizeOfTheTextAfterAStyle  # 9.6.3 keeps 
 ? lcs: core/field/layout-after-edits: TestStillMoreEditsDrawn  # a line with a box beside an edit is not drawn right at the scale of this screen (2.75); the same with OXT-Beyond's engine
 - lcs: core/field/layout-after-edits: TestStyleWithNothingToDelete  # 9.6.3 crashes: a style chosen at the start of a field, then Backspace; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestTextAfterTheSelection  # 9.6.3 draws the text after the selection in the color of selected text; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/layout-after-edits: TestTextLoweredBelowItsLine  # 9.6.3 has no formattedBaseline, and draws no line of a field whose lines have a fixed height when the textShift of one goes further down than that; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/field/layout-after-edits: TestTextThatIsHighNoMore  # 9.6.3 leaves what raised text had shown above its line on the screen; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/layout-after-edits: TestThumbAfterAnEdit  # 9.6.3 draws the thumb of a scrollbar as it was before an edit; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/layout-after-edits: TestWiderShadow  # 9.6.3 does not make room for a wider shadow at once; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/field/layout-after-edits: TestWidthOfAVeryWideLine  # 9.6.3 keeps the width of a line that was wider than 32,767 pixels; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/layout-after-edits: TestWidthWhenTheWidestLineChanges  # 9.6.3 keeps the width of the text when its widest line gets narrower; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/listStyle: TestLettersOfAListInItsText  # 9.6.3 takes the label of a list with letters from memory that nothing has set; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/listStyle: TestLettersOfALongList  # 9.6.3 takes the label of a list with letters from memory that nothing has set, and has "az." after "y."; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/listStyle: TestNumbersOfAListAreTheOnesShown  # 9.6.3 gives other numbers of a list than the field shows; fixed in OXT-Beyond's engine (December 2026)
@@ -544,6 +550,7 @@ lcs: core/field/undo-typed-return: TestUndoTextThenReturn
 lcs: core/field/words-too-wide: TestCentred  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/words-too-wide: TestDrawnWhereItIsMeasured  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/words-too-wide: TestIndents  # 9.6.3 moves the lines of a paragraph with a word that is wider than its field twice as far as it has to; fixed in OXT-Beyond's engine (December 2026)
+? lcs: core/field/words-too-wide: TestLastMarkThatFits  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026). It skips where no font joins the letter
 lcs: core/field/words-too-wide: TestMarkWithAStyleOfItsOwn  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
 lcs: core/field/words-too-wide: TestMarksInStyledText  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
 lcs: core/field/words-too-wide: TestMarksWhereALineCanEnd  # 9.6.3 has no place in a word that is wider than its field to end the line at: a zero width space or an Ethiopic wordspace, new in OXT-Beyond (December 2026)
