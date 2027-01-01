@@ -177,7 +177,10 @@ class Sample:
               stops=((1, 0, 0), (0, 0, 1)), along=(200, 20, 280, 20), beyond='true', covered=0.25, up_to=230,
               in_group=(0, 1, 0), group_alpha=0.5, extra='', inline=60, link=(20, 20, 120, 80), to='https://openxtalk.org/', other_to='chapter',
               place=(1, 20, 30), marks=(('One', 0, 10, True), ('Two', 1, 20, False)), title='The title', coloured=False,
-              low=0.25, finer=1, darkened=False, writer=None):
+              low=0.25, finer=1, darkened=False, writer=None, pattern=None, framed=None):
+        """pattern: 'page' or 'group' when the gradient is what an area of the page, or of a
+        group, is filled with, instead of all that is behind a box. framed: a box in the group
+        that is seen through, with a line around it."""
         pieces = ['1 0 0 -1 0 %g cm' % self.HEIGHT] if self.new else []
         # an area, a line around a triangle, and three letters
         pieces += ['q', self.colour(*box_colour), self.box(*box), 'f Q']
@@ -206,19 +209,32 @@ class Sample:
         pieces += ['q', self.matrix(10, 10, 260, 180) + ' cm', 'BI /W 2 /H 1 /CS /G /BPC 8 ID \xff%c EI' % inline, 'Q']
         # a gradient, an area that a mask covers a part of, and a group
         function = '<< /FunctionType 2 /Domain [0 1] /N 1 /C0 [%g %g %g] /C1 [%g %g %g] >>' % (stops[0] + stops[1])
-        shading = self.resource('Shading', self.add(
-            '<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [%g %g %g %g] /Domain [0 1] /Extend [%s %s] /Function %s >>'
-            % (along + (beyond, beyond, function))))
-        pieces += ['q', self.box(200, 20, 280, 60), 'W n', '1 0 0 1 0 0 cm' if self.new else '1 0 0 -1 0 200 cm',
-                   shading + ' sh Q']
+        shading = ('<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [%g %g %g %g] /Domain [0 1] /Extend [%s %s] /Function %s >>'
+                   % (along + (beyond, beyond, function)))
+        if pattern:
+            # (its places are those of the page as it is given, or of the group, not those of the drawing so far)
+            filled = self.add('<< /Type /Pattern /PatternType 2 /Matrix [1 0 0 -1 %s 200] /Shading %s >>' % (
+                '-40' if pattern == 'group' else '0', shading))
+            drawn = '/Pattern cs %s scn %s f'
+            if pattern == 'group':
+                filled = self.add('<< /Type /XObject /Subtype /Form /BBox [0 0 300 200] /Matrix [1 0 0 %s] '
+                                  '/Resources << /Pattern << /own %d 0 R >> >> >>' % ('-1 40 200' if self.new else '1 40 0', filled),
+                                  (drawn % ('/own', '160 140 80 40 re')).encode())
+                pieces += ['q', self.resource('XObject', filled) + ' Do Q']
+            else:
+                pieces += ['q', drawn % (self.resource('Pattern', filled), self.box(200, 20, 280, 60)), 'Q']
+        else:
+            pieces += ['q', self.box(200, 20, 280, 60), 'W n', '1 0 0 1 0 0 cm' if self.new else '1 0 0 -1 0 200 cm',
+                       self.resource('Shading', self.add(shading)) + ' sh Q']
         group = '<< /Type /XObject /Subtype /Form /BBox [0 0 300 200] /Group << /S /Transparency /I true /CS /%s >> >>'
         cover = self.add(group % 'DeviceGray', ' '.join(
             '%g g %s f' % (shade, self.box(left, 0, right, 200)) for left, right, shade in (
                 (0, up_to, covered), (up_to, 300, 1)) if left < right).encode())
         pieces += ['q', self.settings('/SMask << /S /Luminosity /G %d 0 R >>' % cover), self.colour(0, 0, 0),
                    self.box(210, 70, 250, 85), 'f Q']
-        inside = self.add(group % 'DeviceRGB', ('%s %s f %s %s f' % (
-            self.colour(*in_group), self.box(20, 90, 50, 110), self.colour(1, 1, 0), self.box(40, 90, 70, 110))).encode())
+        inside = self.add(group % 'DeviceRGB', ('%s %s f %s %s f%s' % (
+            self.colour(*in_group), self.box(20, 90, 50, 110), self.colour(1, 1, 0), self.box(40, 90, 70, 110),
+            ' %s S' % self.box(*framed) if framed else '')).encode())
         pieces += ['q', self.settings('/ca %g' % group_alpha), self.resource('XObject', inside) + ' Do Q', extra]
 
         # the pages, what is around them, and what the document says of itself
@@ -354,6 +370,26 @@ class TheSame(unittest.TestCase):
             marks = [m for m in pdf_page.Shown(document).pages[0].marks if m.kind == 'area' and m['colour'] == (0, 0, 0)]
             self.assertEqual([(m['mask'], round(m['alpha'], 6)) for m in marks], [(None, 0.25)])
 
+    def test_a_gradient_that_an_area_is_filled_with(self):
+        """What cairo writes instead of a gradient behind a path, when a line goes around the same
+        path: both at once."""
+        for a in (old, new):
+            for b in (old, new):
+                for pattern in ('page', 'group'):
+                    self.assertIsNone(pdf_page.compare(a(), b(pattern=pattern)), pattern)
+                    self.assertIsNone(pdf_page.compare(a(pattern=pattern), b()), pattern)
+        # the area of a path that is no box, and its line
+        path = '10 10 m 60 10 l 30 50 l h '
+        apart = 'q /Pattern cs /p0 scn %s f Q q 3 w %s S Q' % (path, path)
+        at_once = 'q /Pattern cs /p0 scn 3 w %s B Q' % path
+        page = pdf_page.Shown(new(pattern='page', extra=at_once)).pages[0]
+        self.assertEqual([m.kind for m in page.marks[-2:]], ['gradient', 'line'])
+        self.assertEqual([rule for rule, _ in page.marks[-2]['cut']], ['winding'])
+        self.assertIsNone(pdf_page.compare(new(pattern='page', extra=apart), new(pattern='page', extra=at_once)))
+        # and a colour again behind it
+        self.assertIsNone(pdf_page.compare(new(extra='1 0 0 rg 0 0 5 5 re f'),
+                                           new(pattern='page', extra='/Pattern cs /p0 scn 1 0 0 rg 0 0 5 5 re f')))
+
     def test_fonts_that_are_drawn_again_have_no_name(self):
         self.assertIsNone(pdf_page.compare(old(font='CairoFont-0-0'), new(font='Tiny')))
 
@@ -371,10 +407,28 @@ class Differences(unittest.TestCase):
                     self.assertIsNone(pdf_page.compare(old(**changes), new(**changes)))
                 self.assertIsNotNone(pdf_page.compare(old(**changes), new()))
 
+    def test_a_gradient_of_an_area_is_compared_as_any_other(self):
+        gradients = [x for x in CHANGES if x[0].startswith('a gradient ')]
+        self.assertEqual(len(gradients), 3)
+        for name, changes, says in gradients:
+            for pattern in ('page', 'group'):
+                with self.subTest(name, pattern=pattern):
+                    self.assertIn(says, pdf_page.compare(old(), new(pattern=pattern, **changes)))
+        # another path, and another way to fill it
+        path = '/Pattern cs /p0 scn 10 10 m 60 10 l 30 %d l h 20 12 5 5 re %s'
+        was = new(pattern='page', extra=path % (50, 'f'))
+        self.assertIn('what is cut away from it is', pdf_page.compare(was, new(pattern='page', extra=path % (51, 'f'))))
+        self.assertIn('what is cut away from it is', pdf_page.compare(was, new(pattern='page', extra=path % (50, 'f*'))))
+        # one that is seen through with its line as one thing is another thing than both of them
+        self.assertIn('together', pdf_page.compare(
+            new(pattern='page', extra='/e0 gs /Pattern cs /p0 scn 10 10 9 9 re f 10 10 9 9 re S'),
+            new(pattern='page', extra='/e0 gs /Pattern cs /p0 scn 10 10 9 9 re B')))
+
     def test_everything_that_can_be_otherwise_is_tried(self):
         """Each keyword of the sample is changed by one of the changes."""
         words = Sample.write.__code__.co_varnames[1:Sample.write.__code__.co_argcount]
-        self.assertEqual(sorted(set(words) - {key for _, changes, _ in CHANGES for key in changes}), ['darkened', 'writer'])
+        self.assertEqual(sorted(set(words) - {key for _, changes, _ in CHANGES for key in changes}),
+                         ['darkened', 'framed', 'pattern', 'writer'])
         named = ' '.join(says for _, _, says in CHANGES)
         # (a letter's place is that in its line where one's widths are cut, and
         # how an area is filled is below)
@@ -523,9 +577,22 @@ class Pictures(unittest.TestCase):
 class NotKnown(unittest.TestCase):
     def test_what_is_not_known_is_an_error(self):
         """A page with something that this cannot compare is not the same."""
-        for extra in ('0 0 5 5 re b', '1 0 0 1 k', '/x Do', '(a) Tj', '/g9 gs', '/Pattern cs', 'BT 1 Tr ET', 'q', '1 2'):
+        for extra in ('0 0 5 5 re b', '1 0 0 1 k', '/x Do', '(a) Tj', '/g9 gs', '/DeviceRGB cs', 'BT 1 Tr ET', 'q', '1 2'):
             with self.subTest(extra), self.assertRaises(pdf_page.UNREADABLE):
                 pdf_page.compare(old(), new(extra=extra))
+
+    def test_a_pattern_that_is_no_gradient_or_fills_something_else(self):
+        for extra in ('/Pattern cs', '/Pattern cs /p0 scn'):      # (which are known)
+            self.assertIsNone(pdf_page.compare(new(), new(pattern='page', extra=extra)))
+        for extra in ('/Pattern CS', '/Pattern cs /p9 scn', '/p0 scn', '/Pattern cs 1 0 0 scn', '/Pattern cs 0 0 5 5 re f',
+                      '/Pattern cs /p0 scn BT /f0 1 Tf (A) Tj ET',
+                      '/Pattern cs /p0 scn BI /IM true /W 8 /H 2 /BPC 1 ID \xf0\x0f EI'):
+            with self.subTest(extra), self.assertRaises(pdf_page.UNREADABLE):
+                pdf_page.compare(new(), new(pattern='page', extra=extra))
+        page = new(pattern='page')
+        for change in ((b'/PatternType 2', b'/PatternType 1'), (b'/Pattern /PatternType', b'/Pattern /ExtGState')):
+            with self.subTest(change), self.assertRaises(pdf_page.UNREADABLE):
+                pdf_page.compare(new(), page.replace(*change))
 
     def test_a_file_that_is_not_whole(self):
         whole = new()
