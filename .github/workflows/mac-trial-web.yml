@@ -1,0 +1,17 @@
+# The web engine of the trial's tree, and what it does in the browsers
+name: Web trial
+on:
+  push:
+    branches: [ claude/project-thread-wa3ylu ]
+    paths: [ "probe/web.txt" ]
+permissions:
+  contents: read
+concurrency:
+  group: web-trial
+  cancel-in-progress: true
+jobs:
+  web:
+    uses: ./.github/workflows/web.yml
+    with:
+      artifact: web-trial
+      check: true
