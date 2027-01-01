@@ -46,8 +46,15 @@ for named in sys.argv[1:]:
     said = p.stdout.splitlines()
     print('\n'.join(l[:600] for l in said[-12:]))
     for line in said:
-        if line.startswith('::error') or 'not ok' in line:
-            print(name + ' | ' + line[:900])
+        if line.startswith('::error'):
+            print(name + ' | ' + line[2:900])
+
+# all that the tests said that failed
+for name in found:
+    said = open(os.path.join('logs', 'ui-' + name + '.log'), encoding='utf-8', errors='replace').read()
+    for one in re.split(r'(?m)^(?=### )', said):
+        if re.match(r'### (?!PASS|SKIP)', one) and '(with windows)' in one.split('\n', 1)[0]:
+            print('%s | %s' % (name, one[:20000].replace('\n', '\n%s | ' % name)), flush=True)
 
 newest = list(found)[0]
 bad = []
