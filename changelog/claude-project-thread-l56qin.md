@@ -1,0 +1,7 @@
+- Linux: `answer files` no longer ends the program when a chosen file has a name that isn't valid in the system's encoding, and a single such file comes as its name with a mark in it. It counted as "cancel" (oxt-beyond/beyond-experimental-dev#NNN)
+- Linux: `answer file … with type` works with an empty type. The program could end (oxt-beyond/beyond-experimental-dev#NNN)
+- Android and iOS: a command that is given a text where it needs a number takes it as 0, and a command that is called without a parameter it needs gives an error. Both could end the app (oxt-beyond/beyond-experimental-dev#NNN)
+- Android and iOS: the array of a calendar event may have its numbers as texts, and `allday` as a comparison's result (oxt-beyond/beyond-experimental-dev#NNN)
+- Windows: the menu of a status icon, the address of the computer and the scripts of `do … as` no longer leave memory behind, and a script of `do … as` that has no result doesn't end the program (oxt-beyond/beyond-experimental-dev#NNN)
+- macOS: `do … as "JavaScript"`, the types of `answer file` and the texts of an input method give their memory back the right way (oxt-beyond/beyond-experimental-dev#NNN)
+- The parts of the engine that talk to Windows, macOS, Linux, Android and iOS tell the script "Running low on memory" too when the system has no memory for something a script asks for, such as a large text for the clipboard (oxt-beyond/beyond-experimental-dev#NNN)

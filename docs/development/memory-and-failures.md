@@ -131,6 +131,18 @@ no note.)
    extension may have no text, a file may be gone, a name may be wrong. A stack can bring that
    about, and somebody will. It gets its own answer, and a test.
 
+Where the system calls the engine, and where the engine calls the system, these come down to:
+
+- **A function that the system calls** (an input method, a window, Java) has nobody to tell.
+  What is small uses `OXTMust`. If what is large can't be had, no message is sent, or its
+  text is empty.
+- **A job that can't begin**, such as printing, gives back its own error, as for a printer
+  that is gone. Drawing that has begun leaves out the piece and goes on (4).
+- **A setting** makes the new value first, and lets go of the old one after that.
+- **What Java gives** may be nothing at all. That counts as an empty text.
+- **What the system gave, the system's function releases**, in an owner that knows it
+  (`OXTAutoCustomPointer<T, function>`).
+
 `/* UNCHECKED */` is for none of these. There were 1,857 in the engine when this was sorted, and
 CI fails if a pull request has more of them than the main branch.
 

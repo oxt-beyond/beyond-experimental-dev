@@ -131,6 +131,11 @@ average, from opened to merged.
 * Then one pull request each for the text of fields and what reads and writes it, for files
   and the network, and for pictures and drawing. After them the system's own files, printing,
   the browser and the externals, and the rest.
+* The system's own files (Windows, macOS, Linux, Android and iOS) are done, but for the
+  windows, files, processes and pictures of the screen, which went with other parts. Besides
+  the calls with a note, the compiler was asked for those without one: every function of a
+  header that gives back a `bool` got `warn_unused_result`, and what it then named was
+  answered too.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
