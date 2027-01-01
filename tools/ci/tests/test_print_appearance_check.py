@@ -811,9 +811,12 @@ class EngineSource(unittest.TestCase):
         self.assertIn('return !s_light_appearance_forced && OXTMacPlatformAppAppearanceIsDark();',
                       body(system, 'bool OXTPlatformGetSystemAppearanceIsDark(void)'))
         self.assertIn('if (OXTPlatformLightAppearanceIsForced() || !OXTMacPlatformSystemStyleIsDark())', system)
-        theme = body(source('mac-theme.mm'), 'static bool OXTMacThemeGetColor(')
-        self.assertRegex(theme, r'if \(OXTPlatformLightAppearanceIsForced\(\)\)\s*'
-                                r'p_state \|= kOXTPlatformControlStateLightAppearance;')
+        theme = source('mac-theme.mm')
+        self.assertRegex(body(theme, 'static bool OXTMacThemeGetColor('),
+                         r'if \(OXTPlatformLightAppearanceIsForced\(\)\)\s*'
+                         r'p_state \|= kOXTPlatformControlStateLightAppearance;')
+        self.assertIn('return OXTMacThemeGetColor(p_type, p_part, p_state, p_which, r_color);',
+                      body(theme, 'bool OXTPlatformGetControlThemePropColor('))
 
     def test_the_web_reads_its_colours_from_the_appearance(self):
         self.assertIn('if (!s_light_appearance_forced && OXTEmscriptenGetSystemAppearanceIsDark() != 0)',

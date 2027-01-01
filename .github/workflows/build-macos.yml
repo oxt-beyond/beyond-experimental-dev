@@ -217,6 +217,7 @@ on:
       - 'tools/ci/drawing_diff_android.py'
       - 'tools/ci/drawing-changed-android.txt'
       - 'tools/ci/android_java.py'
+      - 'tools/ci/android-calls-9.6.3.txt'
       - 'tools/ci/android_engine.py'
       - 'tools/ci/android_runs.py'
       - 'tools/ci/build-android.sh'
@@ -1067,7 +1068,7 @@ jobs:
       # seconds, as the machine is.
       - name: Engine tests
         timeout-minutes: 90
-        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --on-screen --log engine-tests.log
+        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --log engine-tests.log
 
       # The newest release (or release candidate), for the comparison below,
       # as the Linux and Windows builds have it. It is one of both

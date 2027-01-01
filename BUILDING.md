@@ -1583,8 +1583,8 @@ it; the lines of these tests end with `(on a screen)`.
 
 On Windows and macOS, `--on-screen` does the same on your own screen, one
 test after the other, however many files `--jobs` has side by side. Leave
-the mouse and the keyboard alone while they run. The Windows and macOS
-builds pass it.
+the mouse and the keyboard alone while they run. The Windows builds pass
+it.
 
 A Windows engine with windows hears of its sockets in another way than one
 with `-ui`: a message to one of them says what can be done with a socket.
@@ -2227,7 +2227,12 @@ where `<runtime>` is the runtimes asset's `Runtime/Android` folder.
   makes into Java (`OXTAndroid*Call` with its signature letters, and
   `GetMethodID`) finds its method with that signature in the jar or in
   Android's classes (`KNOWN_CALLS` names the calls that never found one,
-  in 9.6.3's jar too); every LCB binding to `com.runrev` classes; every
+  in 9.6.3's jar too), and so does every call that 9.6.3's engine makes
+  ([`tools/ci/android-calls-9.6.3.txt`](tools/ci/android-calls-9.6.3.txt)
+  lists them), because a release runs that engine with the same jar: a
+  method that it calls keeps its name and its signature, and what only this
+  tree's engine needs is a method of its own; every LCB binding to
+  `com.runrev` classes; every
   class the builder and the manifest name (bar a class the builder looks
   for in the jar before it names it, as it does `RelaunchActivity`, which
   a jar without it is said to lack and no more; `--every-named` asks for

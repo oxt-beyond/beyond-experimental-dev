@@ -883,6 +883,16 @@ def android_jar(path):
     return jar(path, [top, view, sv, obj])
 
 
+def declared(cls):
+    """Whether this tree's Java has a class of that name. (One that is not
+    public can be in the file of another, as LibBrowserWebView is)"""
+    package, name = os.path.join(aj.JAVA_ROOT, cls).rsplit('/', 1)
+    for file in os.listdir(package):
+        if file.endswith('.java') and re.search(r'(?m)^[\w ]*\bclass %s\b' % name, read(package, file)):
+            return True
+    return False
+
+
 class RepoPath(unittest.TestCase):
     def test_in_and_out_of_the_checkout(self):
         self.assertEqual(aj.repo_path(os.path.join(REPO, 'tools', 'ci', 'x.py')), 'tools/ci/x.py')
@@ -1058,6 +1068,105 @@ class Calls(unittest.TestCase):
     def test_the_real_sources_are_read(self):
         calls = aj.source_calls([os.path.join(REPO, 'engine', 'src', 'mblandroidnotification.cpp')])
         self.assertIn(('createLocalNotification', 'jxxxibi'), [(c.name, c.text) for c in calls])
+
+    def test_a_call_on_a_control_asks_its_class(self):
+        # the source holds a browser and does not say so: the method is
+        # looked for in the browser's class, and not in any that has it
+        browser = ClassWriter(aj.CONTROLS + 'BrowserControl', 'java/lang/Object')
+        other = ClassWriter('com/runrev/android/libraries/LibBrowserWebView', 'java/lang/Object')
+        other.method('reload', '()V', code=[RETURN])
+        path = os.path.join(self.tmp.name, 'mblandroidbrowser.cpp')
+        with open(path, 'w') as f:
+            f.write('OXTAndroidObjectRemoteCall(t_view, "reload", "v", nil);')
+        calls = aj.source_calls([path])
+        self.assertEqual([c.cls for c in calls], [aj.CONTROLS + 'BrowserControl'])
+        problems, _ = aj.check_calls(calls, aj.Classes({w.name: parse(w) for w in (browser, other)}, self.android),
+                                     None, {})
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('nativecontrol/BrowserControl has no such method', problems[0])
+        browser.method('reload', '()V', code=[RETURN])
+        problems, _ = aj.check_calls(calls, aj.Classes({w.name: parse(w) for w in (browser, other)}, self.android),
+                                     None, {})
+        self.assertEqual(problems, [])
+
+    def test_the_controls_sources_are_there(self):
+        for name, cls in aj.OBJECT_CLASSES.items():
+            folder = 'libbrowser' if name.startswith('libbrowser') else 'engine'
+            self.assertTrue(os.path.exists(os.path.join(REPO, folder, 'src', name)), name)
+            self.assertTrue(declared(cls), cls)
+
+
+class LiveCodesEngine(unittest.TestCase):
+    """A release runs LiveCode Community 9.6.3's engine with the Java layer
+    of this tree, and not only the engine of this tree"""
+
+    def check(self, *lines):
+        """check_calls of a list of these lines, against the made-up jar"""
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, 'calls.txt')
+            with open(path, 'w') as f:
+                f.write('# what this is\n\n' + ''.join(x + '\n' for x in lines))
+            calls = aj.livecode_calls(path)
+            classes = aj.Classes({w.name: parse(w) for w in engine_classes()}, android_jar(os.path.join(d, 'a.jar')))
+            try:
+                return aj.check_calls(calls, classes, None, {})
+            finally:
+                classes.android.close()
+
+    def test_found(self):
+        problems, lines = self.check('a.cpp:7 com/runrev/android/Engine showAlert vxi',
+                                     'a.cpp:8 com/runrev/android/Engine setVisibility (I)V',
+                                     'b.cpp:9 static:com/runrev/android/Engine current o')
+        self.assertEqual(problems, [])
+        self.assertIn('3 calls into Java checked', lines[-1])
+
+    def test_a_method_that_is_another_one_now(self):
+        # the trap: a method that says now how it went (V to Z) is no
+        # longer found by an engine that asks for the one without
+        problems, _ = self.check('a.cpp:7 com/runrev/android/Engine showAlert bxi',
+                                 'a.cpp:8 com/runrev/android/Engine showAlert vx',
+                                 'a.cpp:9 com/runrev/android/Engine shown vxi',
+                                 'a.cpp:10 com/runrev/android/Engine current o')
+        self.assertEqual(len(problems), 4, problems)
+        self.assertTrue(problems[0].startswith("LiveCode 9.6.3's a.cpp:7 calls showAlert with the signature bxi"),
+                        problems[0])
+
+    def test_a_line_that_says_something_else(self):
+        for line in ('a.cpp:7 com/runrev/android/Engine showAlert', 'a.cpp com/runrev/android/Engine showAlert vxi',
+                     'a.cpp:7 com/runrev/android/Engine showAlert vxi once'):
+            with self.assertRaisesRegex(aj.CheckError, r'calls\.txt:3 is not a source file and line'):
+                self.check(line)
+
+    def test_the_list(self):
+        calls = aj.livecode_calls()
+        listed = {(c.cls, c.name, c.text) for c in calls}
+        for name, text in (('launchUrl', 'vx'), ('putURL', 'bixxd')):
+            self.assertIn((aj.ENGINE_CLASS, name, text), listed)
+        self.assertEqual(len({(c.file, c.cls, c.name, c.text, c.static) for c in calls}), len(calls))
+        # every class of it is one of this tree's, and the Engine has each
+        # method that the list asks of it (jni looks at what it takes)
+        for cls in {c.cls for c in calls}:
+            self.assertTrue(declared(cls), cls)
+        engine = read('engine', 'src', 'java', 'com', 'runrev', 'android', 'Engine.java')
+        own = [c.name for c in calls if c.cls == aj.ENGINE_CLASS]
+        self.assertGreater(len(own), 100)
+        missing = [n for n in own if not re.search(r'(?m)^\s*(?!return )[\w.<>\[\], ]+ %s *\(' % n, engine)]
+        self.assertEqual(missing, [])
+
+    def test_jni_reads_it(self):
+        asked = []
+
+        def checked(calls, *rest):
+            asked.append([c.where for c in calls])
+            return [], []
+        with mock.patch.object(aj, 'check_calls', checked), mock.patch.object(aj, 'elf_dynamic', lambda d: ([], [])), \
+                mock.patch.object(aj, 'report', lambda s: 0), tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, 'x86'))
+            with open(os.path.join(d, 'x86', aj.ENGINE_NAME), 'w') as f:
+                f.write('an engine')
+            aj.main(['jni', '--classes', jar(os.path.join(d, 'Classes'), engine_classes()), '--runtime', d])
+        self.assertEqual(len(asked), 2)
+        self.assertIn("LiveCode 9.6.3's mblandroidurl.cpp:199", asked[1])
 
 
 class Bindings(unittest.TestCase):
@@ -2848,7 +2957,8 @@ class OneSystem(unittest.TestCase):
         # browsers, and the player
         loader = read('engine', 'src', 'java', 'com', 'runrev', 'android', 'URLLoader.java')
         self.assertRegex(loader, r'LocalNetwork\.askFor\(m_url\.getHost\(\)\);\s+m_connection\.connect\(\);')
-        self.assertRegex(loader, r'(?s)catch \(SocketTimeoutException e\)\s+\{\s+m_err_string = "timeout";\s+onURLError\(\);\s+'
+        self.assertRegex(loader, r'(?s)catch \(SocketTimeoutException e\)\s+\{\s+m_err_string = "timeout";\s+'
+                                 r'if \(!m_put_is_over\)\s+onURLError\(\);\s+'
                                  r'LocalNetwork\.explain\(m_url\.getHost\(\)\);\s+\}')
         # an engine that has finished is not asked for its app, here or there
         self.assertNotIn('Engine.getEngine()', loader)

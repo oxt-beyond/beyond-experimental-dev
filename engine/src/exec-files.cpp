@@ -32,7 +32,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "startup.h"
 #include "processtable.h"
 #include "osspec.h"
-#include "nomemory.h"
 #if defined(_MACOSX)
 #endif
 
@@ -169,10 +168,12 @@ OXTFilesEvalFileItemsOfDirectory(OXTExecContext& ctxt,
 	OXTAutoListRef t_list;
 	if (!OXTS_getentries(p_directory, p_files, p_detailed, p_utf8, &t_list))
 	{
-		// (A folder that can't be read has nothing in it. Where there is no memory for the
-		// list, the script has to know)
-		OXTOrTellIfNoMemory(false);
-		r_string = OXTValueRetain(kOXTEmptyString);
+		// (A folder that is not there has nothing in it. One that has more in it
+		// than there is memory for is not empty.)
+		if (OXTNoMemoryIsWhy())
+			ctxt . Throw();
+		else
+			r_string = OXTValueRetain(kOXTEmptyString);
 		return;
 	}
 
