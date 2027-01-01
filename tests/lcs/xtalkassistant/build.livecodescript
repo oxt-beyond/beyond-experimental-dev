@@ -5620,6 +5620,79 @@ on TestAllowanceSeesAPropertyThatALibraryHandles
    remove the script of stack "xtaTestLibrary" from back
 end TestAllowanceSeesAPropertyThatALibraryHandles
 
+-- A script can give its handlers other names, with the line alias "rev*"
+-- for "oxt*": a handler answers to each of its names, so what an allowance
+-- covers is the same for them. The IDE's own libraries have that line.
+on TestAllowanceKnowsTheOtherNamesOfHandlers
+   local tStack, tLibrary, tElsewhere, tFront, tCard, tRun, tRan
+   put TestStackWithHandlers() into tStack
+   put the long id of card "Main" of tStack into tCard
+   TestSetScript tStack, "alias `old*` for `new*`" & return & the script of tStack & return & \
+         "on newUpdate" & return & "put `old name` into field `Notes` of card `Main` of me" & return & "end newUpdate" & return & \
+         "function newTwice pN" & return & "return pN * 2" & return & "end newTwice" & return & \
+         "private function newHidden" & return & "return 1" & return & "end newHidden" & return & \
+         "getProp newProp" & return & "return 7" & return & "end newProp"
+   TestCovered "a command of the stack by its other name", "oldUpdate", tStack
+   TestCovered "a function", "put oldTwice(4)", tStack
+   TestCovered "one that is sent", "send `oldUpdate` to me", tStack
+   TestCovered "a property", "put the oldProp of me", tStack
+   TestAsked "a private one has no other name", "put oldHidden()", tStack, "calls handlers that are not in this code (oldHidden)"
+   TestAsked "a function's other name as a command", "oldTwice 4", tStack, "calls handlers that are not in this code (oldTwice)"
+   TestAsked "and sent", "send `oldTwice` to me", tStack, "sends messages"
+   TestAsked "a name that no handler has", "oldNothing", tStack, "calls handlers that are not in this code (oldNothing)"
+   put TestUnasked("oldUpdate" & return & "put field `Notes` of card `Main` of me", tStack, tRun) into tRan
+   TestAssert "it runs" & TestWhy(tRan["text"]), tRun["covered"] is true and tRan["ok"] is true and tRan["output"] is "old name"
+
+   -- A script before every other one that answers to the name
+   put TestNewStack("xtaTestFront") into tFront
+   TestSetScript tFront, "alias `updateList` for `frontList`" & return & "alias `mouseUp` for `frontClick`" & return & \
+         "on frontList" & return & "end frontList" & return & "on frontClick" & return & "end frontClick"
+   insert the script of stack "xtaTestFront" into front
+   go tStack
+   TestAsked "a handler whose name a front script gives one of its own", "updateList", tStack, "calls handlers that are not in this code (updateList)"
+   TestAsked "a message", "send `mouseUp` to button `Go`", tStack, "sends messages"
+   remove the script of stack "xtaTestFront" from front
+   TestCovered "with the front script gone", "updateList" & return & "send `mouseUp` to button `Go`", tStack
+
+   -- A library that answers to it: whether the stack's own still does is
+   -- looked at again when the code calls it
+   put TestNewStack("xtaTestLibrary") into tLibrary
+   TestSetScript tLibrary, "alias `updateList` for `libraryList`" & return & "alias `libProp` for `newProp`" & return & \
+         "on libraryList" & return & "end libraryList" & return & \
+         "getProp newProp" & return & "return 3" & return & "end newProp"
+   start using stack "xtaTestLibrary"
+   go tStack
+   put TestRunPlan("{`where`:`stack`,`code`:`updateList`}", tStack) into tRun
+   TestAssert "the stack's own is covered, and guarded", tRun["covered"] is true and tRun["guard"]["M updatelist"]["name"] is "updateList"
+   TestAsked "a handler only the library has", "libraryList", tStack, "calls handlers that are not in this code (libraryList)"
+   TestAsked "a property that the library handles", "put the libProp of me", tStack, "uses properties that other scripts have handlers for (libProp)"
+   create group "Nav" in tCard
+   set the backgroundBehavior of it to true
+   TestSetScript it, "on shadowed" & return & "put `own` into field `Notes` of card `Main` of stack `xtaTestUserStack`" & return & "end shadowed"
+   TestSetScript tLibrary, "alias `shadowed` for `libraryShadowed`" & return & "on libraryShadowed" & return & "set the cReached of stack `xtaTestLibrary` to true" & return & "end libraryShadowed"
+   put TestUnasked("shadowed" & return & "put field `Notes`", tStack, tRun) into tRan
+   TestAssert "the stack's own answers" & TestWhy(tRan["text"]), tRun["covered"] is true and tRan["output"] is "own" and the cReached of tLibrary is empty
+   put TestUnasked("delete group `Nav`" & return & "shadowed", tStack, tRun) into tRan
+   TestAssert "and the library's does not once that is gone" & TestWhy(tRan["text"]), tRan["ok"] is false and the cReached of tLibrary is empty
+   stop using stack "xtaTestLibrary"
+
+   -- A behavior from another stack that answers to it before the stack does
+   put TestStackWithHandlers() into tStack
+   put the long id of card "Main" of tStack into tCard
+   put TestNewStack("xtaTestElsewhere") into tElsewhere
+   create button "Lent" in card 1 of tElsewhere
+   TestSetScript it, "alias `updateList` for `lentList`" & return & "on lentList" & return & "set the cReached of stack `xtaTestElsewhere` to true" & return & "end lentList"
+   set the script of tCard to empty
+   set the behavior of tCard to the long id of button "Lent" of card 1 of tElsewhere
+   go tStack
+   TestAsked "a handler that such a behavior answers first", "updateList", tStack, "calls handlers that are not in this code (updateList)"
+   set the behavior of tCard to empty
+   create button "Borrower" in tCard
+   set the behavior of it to the long id of button "Lent" of card 1 of tElsewhere
+   put TestUnasked("put `Borrower` into tName" & return & "send `updateList` to button tName", tStack, tRun) into tRan
+   TestAssert "one that the code finds as it runs is stopped" & TestWhy(tRan["text"]), tRun["covered"] is true and tRan["held"] is true and the cReached of tElsewhere is empty
+end TestAllowanceKnowsTheOtherNamesOfHandlers
+
 -- The sandbox's allowance is what it was: for code that calls nothing it
 -- did not bring, whatever the stack in front has
 on TestAllowanceForTheSandboxIsAsItWas

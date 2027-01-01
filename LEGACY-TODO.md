@@ -41,15 +41,15 @@ Code its authors knew to be wrong or incomplete. 64 notes, by part of the reposi
 - [engine/src/em-preamble.js:69](engine/src/em-preamble.js#L69) `FIXME Should this be moved into the engine?`
 - [engine/src/em-preamble.js:93](engine/src/em-preamble.js#L93) `FIXME Can we cache the capsule locally?`
 - [engine/src/em-standalone.js:47](engine/src/em-standalone.js#L47) `FIXME maybe this needs a helper function in LiveCodeUtil`
-- [engine/src/em-system.cpp:416](engine/src/em-system.cpp#L416) `FIXME Implement CreateAlias() using symlink(2)`
-- [engine/src/em-system.cpp:427](engine/src/em-system.cpp#L427) `FIXME Implement ResolveAlias() using readlink(2)`
-- [engine/src/em-system.cpp:437](engine/src/em-system.cpp#L437) `FIXME use get_current_dir_name() once it's available in Emscripten's`
-- [engine/src/em-system.cpp:533](engine/src/em-system.cpp#L533) `FIXME use scandirat() once it's available in emscripten's libc`
-- [engine/src/em-system.cpp:746](engine/src/em-system.cpp#L746) `FIXME Implement GetFreeDiskSpace()`
-- [engine/src/em-system.cpp:755](engine/src/em-system.cpp#L755) `FIXME Implement GetDevices()`
-- [engine/src/em-system.cpp:764](engine/src/em-system.cpp#L764) `FIXME Implement GetDrives()`
-- [engine/src/em-system.cpp:924](engine/src/em-system.cpp#L924) `FIXME Implement OpenDevice()`
-- [engine/src/em-system.cpp:977](engine/src/em-system.cpp#L977) `FIXME Implement ResolvePath()`
+- [engine/src/em-system.cpp:417](engine/src/em-system.cpp#L417) `FIXME Implement CreateAlias() using symlink(2)`
+- [engine/src/em-system.cpp:428](engine/src/em-system.cpp#L428) `FIXME Implement ResolveAlias() using readlink(2)`
+- [engine/src/em-system.cpp:438](engine/src/em-system.cpp#L438) `FIXME use get_current_dir_name() once it's available in Emscripten's`
+- [engine/src/em-system.cpp:534](engine/src/em-system.cpp#L534) `FIXME use scandirat() once it's available in emscripten's libc`
+- [engine/src/em-system.cpp:747](engine/src/em-system.cpp#L747) `FIXME Implement GetFreeDiskSpace()`
+- [engine/src/em-system.cpp:756](engine/src/em-system.cpp#L756) `FIXME Implement GetDevices()`
+- [engine/src/em-system.cpp:765](engine/src/em-system.cpp#L765) `FIXME Implement GetDrives()`
+- [engine/src/em-system.cpp:925](engine/src/em-system.cpp#L925) `FIXME Implement OpenDevice()`
+- [engine/src/em-system.cpp:978](engine/src/em-system.cpp#L978) `FIXME Implement ResolvePath()`
 - [engine/src/em-url.js:63](engine/src/em-url.js#L63) `FIXME maybe this needs a helper function in LiveCodeUtil`
 - [engine/src/em-url.js:307](engine/src/em-url.js#L307) `FIXME this isn't quite correct; we don't correctly`
 - [engine/src/globals.cpp:354](engine/src/globals.cpp#L354) `FIXME use OXTProperListRef`
@@ -336,11 +336,11 @@ Work left for later. 383 notes, by part of the repository:
 - [engine/src/mblandroidcalendar.cpp:176](engine/src/mblandroidcalendar.cpp#L176) `TODO - IMPLEMENT SUPPORT FOR API LEVEL 14`
 - [engine/src/mblandroidcalendar.cpp:195](engine/src/mblandroidcalendar.cpp#L195) `TODO - IMPLEMENT SUPPORT FOR API LEVEL 14`
 - [engine/src/mblandroiddialog.cpp:148](engine/src/mblandroiddialog.cpp#L148) `TODO - java -> stringref conversion`
-- [engine/src/mblandroidjava.cpp:802](engine/src/mblandroidjava.cpp#L802) `TODO: check for exceptions`
-- [engine/src/mblandroidjava.cpp:849](engine/src/mblandroidjava.cpp#L849) `TODO: check for exceptions`
-- [engine/src/mblandroidjava.cpp:1326](engine/src/mblandroidjava.cpp#L1326) `TODO`
-- [engine/src/mblandroidjava.cpp:1331](engine/src/mblandroidjava.cpp#L1331) `TODO`
-- [engine/src/mblandroidjava.cpp:1336](engine/src/mblandroidjava.cpp#L1336) `TODO`
+- [engine/src/mblandroidjava.cpp:805](engine/src/mblandroidjava.cpp#L805) `TODO: check for exceptions`
+- [engine/src/mblandroidjava.cpp:852](engine/src/mblandroidjava.cpp#L852) `TODO: check for exceptions`
+- [engine/src/mblandroidjava.cpp:1329](engine/src/mblandroidjava.cpp#L1329) `TODO`
+- [engine/src/mblandroidjava.cpp:1334](engine/src/mblandroidjava.cpp#L1334) `TODO`
+- [engine/src/mblandroidjava.cpp:1339](engine/src/mblandroidjava.cpp#L1339) `TODO`
 - [engine/src/mblandroidstore.cpp:466](engine/src/mblandroidstore.cpp#L466) `TODO - handle errors`
 - [engine/src/mblandroidstore.cpp:580](engine/src/mblandroidstore.cpp#L580) `TODO - handle errors`
 - [engine/src/mixin-refcounted.h:58](engine/src/mixin-refcounted.h#L58) `TODO: atomic ops`
@@ -387,7 +387,7 @@ Work left for later. 383 notes, by part of the repository:
 - [engine/src/paragraf.cpp:1218](engine/src/paragraf.cpp#L1218) `TODO: find out if ICU break iterator makes this redundant`
 - [engine/src/paragraf.cpp:1263](engine/src/paragraf.cpp#L1263) `TODO: is this necessary with the ICU break iterator?`
 - [engine/src/paragraf.cpp:1274](engine/src/paragraf.cpp#L1274) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:905](engine/src/paragraf.h#L905) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.h:906](engine/src/paragraf.h#L906) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
@@ -401,7 +401,7 @@ Work left for later. 383 notes, by part of the repository:
 - [engine/src/player-popups.cpp:418](engine/src/player-popups.cpp#L418) `TODO: This popup_closed is for the volume, not the rate`
 - [engine/src/player-popups.cpp:480](engine/src/player-popups.cpp#L480) `TODO: Update this ugly way of adding the inner shadow 'manually'`
 - [engine/src/processtable.cpp:115](engine/src/processtable.cpp#L115) `TODO - update processes to use OXTNameRef`
-- [engine/src/segment.cpp:549](engine/src/segment.cpp#L549) `TODO: toggle the "reversed" flag on the block or is the encoding enough?`
+- [engine/src/segment.cpp:552](engine/src/segment.cpp#L552) `TODO: toggle the "reversed" flag on the block or is the encoding enough?`
 - [engine/src/sha1.cpp:24](engine/src/sha1.cpp#L24) `TODO: can we do this in an endian-proof way?`
 - [engine/src/socket_events-win32.cpp:118](engine/src/socket_events-win32.cpp#L118) `TODO - look in to this further:`
 - [engine/src/srvcgi.cpp:1100](engine/src/srvcgi.cpp#L1100) `TODO: currently we assume that urlencoded form data is small enough to fit into memory,`
@@ -600,7 +600,7 @@ Work left for later. 383 notes, by part of the repository:
 - [libgraphics/src/context.cpp:928](libgraphics/src/context.cpp#L928) `TODO: Handle sub-pixel case!`
 - [libgraphics/src/graphics-internal.h:454](libgraphics/src/graphics-internal.h#L454) `TODO: Shift coordinate appropriately`
 - [libgraphics/src/graphics-internal.h:460](libgraphics/src/graphics-internal.h#L460) `TODO: Shift coordinate appropriately`
-- [libgraphics/src/lnxtext.cpp:657](libgraphics/src/lnxtext.cpp#L657) `TODO: RTL`
+- [libgraphics/src/lnxtext.cpp:890](libgraphics/src/lnxtext.cpp#L890) `TODO: RTL`
 - [libgraphics/src/w32text.cpp:484](libgraphics/src/w32text.cpp#L484) `TODO: RTL`
 
 <a id="todo-stack-scripts"></a>

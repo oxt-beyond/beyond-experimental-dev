@@ -1,4 +1,8 @@
 ﻿script "MessageBoxExecution"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2027); its Git history and CHANGELOG.md say what changed.
+
 /*
 Copyright (C) 2015 LiveCode Ltd.
 
@@ -157,6 +161,46 @@ on TestIntelligenceObject
 	TestAssert "intelligence object function in msg box", msg is "value"
 	TestAssert "intelligence object function executed", tValidScript is "put valueFunction()"
 end TestIntelligenceObject
+
+-- OXT-Beyond: a script can give its handlers other names. "put" in front of a name with
+-- nothing after it compiles too, so the message box has to know that it is a command
+on TestACommandByItsOtherName
+	local tScript
+	put "alias" && quote & "old*" & quote && "for" && quote & "new*" & quote into tScript
+	put return & "on newCommand; set the cValue of me to" && quote & "value" & quote & "; end newCommand" after tScript
+	put return & "function newFunction; return" && quote & "value" & quote & "; end newFunction" after tScript
+
+	local tStack
+	create stack
+	put it into tStack
+	set the script of tStack to tScript
+
+	local tValidScript
+	ideExecuteScript "oldCommand", tStack, false, tValidScript
+	TestAssert "command by its other name, result", the cValue of tStack is "value"
+	TestAssert "command by its other name, executed", tValidScript is "oldCommand"
+
+	put empty into msg
+	ideExecuteScript "oldFunction()", tStack, false, tValidScript
+	TestAssert "function by its other name, in msg box", msg is "value"
+	TestAssert "function by its other name, executed", tValidScript is "put oldFunction()"
+
+	ideExecuteScript "oldNothing", tStack, false, tValidScript
+	TestAssert "no such handler", tValidScript is "put oldNothing"
+end TestACommandByItsOtherName
+
+-- The same of the IDE's own libraries, whose handlers had names that began with rev
+on TestALibrarysCommandByTheNameItHad
+	local tStack
+	create stack
+	put it into tStack
+
+	local tValidScript, tName
+	repeat for each item tName in "revUpdateGeometry,oxtUpdateGeometry"
+		ideExecuteScript tName, tStack, false, tValidScript
+		TestAssert "executed as a command:" && tName, tValidScript is tName
+	end repeat
+end TestALibrarysCommandByTheNameItHad
 
 on TestIntelligenceObjectMultipleCommand
 	local tScript

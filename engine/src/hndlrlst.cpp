@@ -1015,4 +1015,19 @@ bool OXTHandlerlist::listhandlers(OXTHandlerlistListHandlersCallback p_callback,
 	return true;
 }
 
+bool OXTHandlerlist::listothernames(OXTHandlerlistListOtherNamesCallback p_callback, void *p_context)
+{
+	for(uint32_t i = 0; i < 6; i++)
+		for(uint32_t j = 0; j < handlers[i] . othercount(); j++)
+		{
+			OXTHandler *t_handler;
+			OXTNameRef t_other;
+			t_other = handlers[i] . getother(j, t_handler);
+			if (!p_callback(p_context, t_other, t_handler))
+				return false;
+		}
+
+	return true;
+}
+
 ////////////////////////////////////////////////////////////////////////////////

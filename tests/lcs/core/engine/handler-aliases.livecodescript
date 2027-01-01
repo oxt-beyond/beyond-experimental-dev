@@ -176,6 +176,24 @@ on TestOneNameForOneHandler
    TestAssertIs "is of that handler alone", it, "unhandled"
 end TestOneNameForOneHandler
 
+-- What the script editor finds a handler by
+on TestTheDescriptionOfTheScript
+   local tDescription
+   set the script of button "Library" to _Script("alias 'rev*' for 'oxt*';;alias 'other' for 'oxtOne';;" & \
+         "command oxtOne;;end oxtOne;;private command oxtTwo;;end oxtTwo;;function oxtThree;;end oxtThree;;command revFour;;end revFour;;command oxtFour;;end oxtFour")
+   put the revScriptDescription of button "Library" into tDescription
+   TestAssertIs "each name that is not a handler's own", tDescription["aliases"]["revOne"], "oxtOne"
+   TestAssertIs "   of a function", tDescription["aliases"]["REVTHREE"], "oxtThree"
+   TestAssertIs "   and of one handler alone", tDescription["aliases"]["other"], "oxtOne"
+   TestAssertIs "but for private handlers and names that there are", the number of elements of tDescription["aliases"], 3
+   TestAssertIs "and the handlers have the names they are written with", tDescription["handlers"]["revOne"], empty
+   put the effective revScriptDescription of button "Library" into tDescription
+   TestAssertIs "along the message path", tDescription[1]["description"]["aliases"]["revOne"], "oxtOne"
+   set the script of button "Library" to _Script("command oxtOne;;end oxtOne")
+   put the revScriptDescription of button "Library" into tDescription
+   TestAssertIs "a script without such a line has none", "aliases" is among the keys of tDescription, false
+end TestTheDescriptionOfTheScript
+
 on TestTheScriptIsSetAgain
    set the script of button "Library" to _Script("alias 'rev*' for 'oxt*';;command oxtOne;;end oxtOne")
    dispatch "revOne" to button "Library"

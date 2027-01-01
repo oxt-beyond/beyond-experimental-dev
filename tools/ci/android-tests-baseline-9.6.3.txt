@@ -179,6 +179,7 @@ lcs: core/engine-lcb/async-native: TestWakeFromAnotherThread  # 9.6.3 has no MCA
 lcs: core/engine-lcb/async-native: TestWakeOfADeletedObject  # 9.6.3 has no MCAsyncNative* to bind to (the native-thread helpers, #649); the beyond engine passes it
 lcs: core/engine-lcb/callbacks: TestHandlerReturnsAComparison  # 9.6.3 gives C code false for a comparison that a handler returns; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/engine/android-ads: TestAdThatIsNotThere  # 9.6.3 ends when an ad that is not there is shown or hidden, and reads its place as two parameters; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/engine/android-ads: TestAdsWithoutAKey  # 9.6.3 reads the place of an ad as two parameters; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/engine/default-stack: TestAHandlerDeletesAStackThatCannotBeMade  # 9.6.3 stops when a closeCard or closeStack handler deletes the stack that create stack cannot make
 lcs: core/engine/default-stack: TestAStackThatCannotBeMade  # 9.6.3 leaves another defaultStack behind when create stack cannot make a stack
 - lcs: core/engine/default-stack: TestGoing  # 9.6.3 keeps a stack whose window another one took ("go ... in window of") among those below the front one, and writes to it after it is deleted; fixed in OXT-Beyond's engine (December 2026)
@@ -1056,6 +1057,7 @@ lcs: core/network/network: TestPeerAddressIsEmptyOnMobile # 9.6.3's engine stops
 ? lcs: core/network/socket-of-deleted-object: TestSeveral  # 9.6.3's engine can stop the app when one delete names an object twice; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/network/socket-reopen: TestListenInPlaceOfOneThatHasEnded # 9.6.3's engine can lose its socket thread's wake-up, and a connection to a listener in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/socket-reopen: TestOpenInPlaceOfOneThatHasEnded # 9.6.3's engine tells a new socket what was yet to be said of the one that had its descriptor before (fixed in OXT-Beyond's, #837)
+? lcs: core/network/socket: TestAcceptOnAnyPort  # 9.6.3's engine can lose its socket thread's wake-up, and a connection to a listener in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 ? lcs: core/network/socket: TestMessagesComeDuringAWait  # 9.6.3's engine can lose its socket thread's wake-up, and a socket's message then comes only when the script's wait ends (fixed in OXT-Beyond's: Engine.breakWait)
 lcs: core/network/socket: TestOpenABadName  # 9.6.3's engine stops the app: open socket to a name with no host (fixed in OXT-Beyond's, #583)
 ? lcs: core/network/socket: TestOpenAnUnknownHost  # 9.6.3 gives whatever was in memory as the hostAddress of a socket that is not connected yet; fixed in OXT-Beyond's engine (January 2027)

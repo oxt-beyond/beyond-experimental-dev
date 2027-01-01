@@ -296,10 +296,12 @@ const char *OXTCharsetToName(uint1 p_charset)
 
 uint32_t OXTAndroidSystem::TextConvert(const void *p_string, uint32_t p_string_length, void *p_buffer, uint32_t p_buffer_length, uint32_t p_from_charset, uint32_t p_to_charset)
 {
+	// OXT-Beyond: (these two count in bytes on both sides, unlike those below. What came
+	// behind the text in memory was taken for more of it)
 	if (p_from_charset == LCH_UTF8 && p_to_charset == LCH_UNICODE)
-		return UTF8ToUnicode((const char *)p_string, p_string_length, (unichar_t*)p_buffer, p_buffer_length / 2) * 2;
+		return UTF8ToUnicode((const char *)p_string, p_string_length, (unichar_t*)p_buffer, p_buffer_length);
 	else if (p_from_charset == LCH_UNICODE && p_to_charset == LCH_UTF8)
-		return UnicodeToUTF8((unichar_t*)p_string, p_string_length / 2, (char *)p_buffer, p_buffer_length);
+		return UnicodeToUTF8((unichar_t*)p_string, p_string_length, (char *)p_buffer, p_buffer_length);
 	else if ((p_from_charset == LCH_ENGLISH || p_from_charset == LCH_ROMAN) && p_to_charset == LCH_UNICODE)
 		return NativeToUnicode((const char *)p_string, p_string_length, (unichar_t*)p_buffer, p_buffer_length / 2) * 2;
 	else if (p_from_charset == LCH_UNICODE && (p_to_charset == LCH_ENGLISH || p_to_charset == LCH_ROMAN))
@@ -324,10 +326,17 @@ uint32_t OXTAndroidSystem::TextConvert(const void *p_string, uint32_t p_string_l
 	{
 		OXTAndroidEngineCall("convertCharset", "ddss", &(&t_to_data), *t_from_data, t_from_charset, t_to_charset);
 
-		if (OXTDataGetLength(*t_to_data) > 0)
-			OXTMemoryCopy(p_buffer, OXTDataGetBytePtr(*t_to_data), OXTDataGetLength(*t_to_data));
+		// OXT-Beyond: Java gives nothing for a text that it can not read, and no more than
+		// there is room for is taken
+		if (*t_to_data == nil)
+			return 0;
 
-		return OXTDataGetLength(*t_to_data);
+		uindex_t t_length;
+		t_length = OXTMin(OXTDataGetLength(*t_to_data), p_buffer_length);
+		if (t_length > 0)
+			OXTMemoryCopy(p_buffer, OXTDataGetBytePtr(*t_to_data), t_length);
+
+		return t_length;
 	}
 }
 
@@ -502,21 +511,16 @@ bool OXTAndroidSystem::TextConvertToUnicode(uint32_t p_input_encoding, const voi
     
     OXTTextEncodingEnumToAndroidSystemEncodingEnum(p_input_encoding, t_android_encoding);
     
-    // SN-2015-06-18: [[ Bug 11803 ]] There is no way to know whether TextConvert
-    //  did a conversion or only returned the number of bytes needed
-    if (p_output_length == 0)
+    // OXT-Beyond: how much room there has to be. No byte of these makes more than one unit of
+    // UTF-16. With less than the text takes, the rest of it was left out.
+    if (p_output_length < p_input_length * 2)
     {
-        // If there is no input length, then no conversion occurred - that's
-        //  what this function returns.
-        // We pass no input to be sure that no conversion is intended.
-        r_used = TextConvert(p_input, p_input_length, NULL, 0, t_android_encoding, LCH_UNICODE);
+        r_used = p_input_length * 2;
         return false;
     }
-    else
-    {
-        r_used = TextConvert(p_input, p_input_length, p_output, p_output_length, t_android_encoding, LCH_UNICODE);
-        return true;
-    }
+    
+    r_used = p_input_length == 0 ? 0 : TextConvert(p_input, p_input_length, p_output, p_output_length, t_android_encoding, LCH_UNICODE);
+    return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
