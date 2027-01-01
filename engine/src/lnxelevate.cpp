@@ -266,8 +266,9 @@ bool OXTSystemOpenElevatedProcess(OXTStringRef p_command, int32_t& r_pid, int32_
 		t_argv[2] = *t_command_line;
 		t_argv[3] = nil;
 
-		// Shouldn't return.
-		execvp(t_argv[0], (char * const *) t_argv);
+		// Shouldn't return. (Without a command gksu would ask the user for one)
+		if (t_success)
+			execvp(t_argv[0], (char * const *) t_argv);
 
 		// If we get here an error occurred. We just exit with '-1' since the parent
 		// will detect termination of the child.
@@ -424,8 +425,9 @@ int OXTSystemElevatedMain(int argc, char* argv[])
 	write_uint32_to_fd(fileno(stdout), getpid());
 
 	// And exec to the new process image
-	execvp(t_args[0], t_args . Ptr());
+	if (t_args[0] != nil)
+		execvp(t_args[0], t_args . Ptr());
 
-	// we will only reach here if the execvp call fails
+	// we will only reach here if there is no command, or the execvp call fails
 	return -1;
 }

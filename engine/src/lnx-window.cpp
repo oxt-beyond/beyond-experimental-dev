@@ -321,10 +321,11 @@ void OXTScreenDC::LookAtWindow(GdkWindow *p_window, real8 p_now, real8& x_next)
 	OXTLinuxWindowRequests& t_requests = window_requests(p_window);
 	if (t_requests.get_believed_at() == 0)
 		return;
-	OXTRectangle t_rect;
-	if (p_now >= t_requests.get_believed_at() && !device_getwindowgeometry(p_window, t_rect))
+	const bool t_is_time = p_now >= t_requests.get_believed_at();
+	OXTRectangle t_rect = {0, 0, 0, 0};
+	if (t_is_time && !device_getwindowgeometry(p_window, t_rect))
 		return;
-	if (p_now < t_requests.get_believed_at() || !t_requests.believe(t_rect, p_now))
+	if (!t_is_time || !t_requests.believe(t_rect, p_now))
 	{
 		m_looks_at_windows = true;
 		x_next = OXTMin(x_next, t_requests.get_believed_at());
