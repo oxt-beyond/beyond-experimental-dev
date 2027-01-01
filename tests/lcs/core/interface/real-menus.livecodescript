@@ -192,7 +192,7 @@ on TestTabs
 end TestTabs
 
 on TestLongMenus
-   local tText, i, tFirst
+   local tText, i, tFirst, tPicked
    set the defaultStack to "RealMenus"
    repeat with i = 1 to 120
       put "item" && i & return after tText
@@ -215,6 +215,17 @@ on TestLongMenus
    UseMouse Opened("80,32") & "wait 300;" && Over("132,90") & "; down 1;" && Over("132,110") & "; wait 20; up 1;" && \
          Over("80,60") & "; wait 20; down 1; up 1; wait 50"
    TestAssert "further with its bar", the menuHistory of button "l" > 80
+   -- two clicks beside the thumb, in the same place: as two single ones, and as a double click
+   repeat for each item i in "1,1000"
+      set the menuHistory of button "l" to 1
+      UseMouse Opened("80,32") & "wait 300"
+      set the doubleClickInterval to i
+      UseMouse Over("132,110") & "; down 1; up 1; down 1; up 1; wait 20;" && Over("80,60") & "; wait 20; down 1; up 1; wait 50"
+      put the menuHistory of button "l" into tPicked[i]
+   end repeat
+   set the doubleClickInterval to 40
+   TestAssert "two clicks in its bar", tPicked[1] > 5
+   TestAssertIs "a double click in its bar is two clicks", tPicked[1000], tPicked[1]
 end TestLongMenus
 
 on TestStacksAsMenus

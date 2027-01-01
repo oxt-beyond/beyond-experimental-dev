@@ -132,6 +132,36 @@ on TestTabs
    end repeat
 end TestTabs
 
+-- A tab that is disabled is as wide as it would be without the ( that says so, which is not shown: the one after it begins
+-- in the same place
+on TestWidthOfATabThatIsDisabled
+   local tThird, tX, tStep, tPlace
+   set the defaultStack to "MouseInOldLooks"
+   set the lookAndFeel to "Windows 95"
+   create button "Tabs"
+   set the style of button "Tabs" to "menu"
+   set the menuMode of button "Tabs" to "tabbed"
+   set the rect of button "Tabs" to 20,20,420,120
+   repeat for each item tThird in "(Three,Three"
+      put "One" & return & "Two" & return & tThird & return & "Fourth" into button "Tabs"
+      put 60 into tX
+      -- (on with long steps until it is picked, and then back with short ones until it is not)
+      repeat for each item tStep in "20,-1"
+         repeat while tX < 410
+            set the menuHistory of button "Tabs" to 1
+            get SaidBy("over" && tX & ",30;down;up")
+            if (the menuHistory of button "Tabs" is 4) is (tStep > 0) then
+               exit repeat
+            end if
+            add tStep to tX
+         end repeat
+      end repeat
+      put tX into tPlace[tThird]
+   end repeat
+   TestAssert "it begins somewhere", tPlace["Three"] > 60 and tPlace["Three"] < 400
+   TestAssertIs "after one that is disabled", tPlace["(Three"], tPlace["Three"]
+end TestWidthOfATabThatIsDisabled
+
 -- What the first button of a family says, and then the hilites of both, as 1 and 0
 private function SaidByTheFirst pWhat
    local tSaid
