@@ -25,6 +25,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 #endif
 
+#include "nomemory.h"
+
 // A meta-context is an implementation of the OXTContext interface which records
 // all drawing primitives allowing global analysis to be done before rendering.
 // This is necessary for printing, since such target devices will not support the
@@ -123,7 +125,11 @@ private:
 			f_chunks = t_chunk;
 		}
 		else
+		{
+			// (the page then lacks what had to be kept here)
+			OXTNoMemoryTellScript();
 			return false;
+		}
 			
 		return true;
 	}
