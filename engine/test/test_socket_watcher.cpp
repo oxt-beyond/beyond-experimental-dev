@@ -25,6 +25,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "socket_events.h"
 #include "sysunxsocketwatch.h"
+#include "unixthread.h"
 
 #include <arpa/inet.h>
 #include <dirent.h>
@@ -33,6 +34,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include <netinet/in.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
@@ -51,9 +53,18 @@ namespace
 // How often the thread said that it found something
 std::atomic<int> s_told(0);
 
-void Tell(void)
+// ...and could not say it, as there was nobody to tell it to
+std::atomic<int> s_not_told(0);
+
+bool Tell(void)
 {
+	if (s_not_told < 0)
+	{
+		s_not_told++;
+		return false;
+	}
 	s_told++;
+	return true;
 }
 
 const uint32_t kRead = kOXTSocketEventRead;
@@ -246,6 +257,31 @@ TEST_F(socket_watcher, waits_until_what_it_found_was_dealt_with)
 	EXPECT_EQ(Taken(50), "nothing");
 	m_watcher.LookAgain();
 	EXPECT_EQ(Taken(), "2:read");
+}
+
+// There can be no memory to tell the engine. It is told a moment later, and the
+// thread does not wait for an engine that knows nothing of it.
+TEST_F(socket_watcher, says_it_again_when_nobody_could_be_told)
+{
+	int t_a[2];
+	Connect(t_a);
+	s_not_told = -3;
+	Watch({{1, t_a[0], kRead}});
+	Write(t_a[1], "hello");
+	EXPECT_EQ(Found(), "1:read");
+	EXPECT_EQ(s_not_told, 0);
+	EXPECT_EQ(Read(t_a[0]), "hello");
+	EXPECT_EQ(Found(50), "nothing");
+
+	// (and it can be stopped meanwhile)
+	s_not_told = -1000000;
+	Write(t_a[1], "hello");
+	while (s_not_told == -1000000)
+		usleep(1000);
+	m_watcher.Stop();
+	EXPECT_LT(s_not_told, 0);
+	s_not_told = 0;
+	EXPECT_EQ(s_told, 0);
 }
 
 // What was found is there for the engine even when it changes the list before it
@@ -743,5 +779,49 @@ TEST_F(socket_watcher, loses_no_signal_when_it_starts)
 	EXPECT_GT(s_signals, 0);
 	EXPECT_EQ(s_signals_elsewhere, 0);
 }
+
+#if defined(__linux__) && !defined(__SANITIZE_ADDRESS__)
+namespace
+{
+
+void *Answer(void *x_answer)
+{
+	*static_cast<int *>(x_answer) = 7;
+	return nullptr;
+}
+
+// In a process that gets 4 MB more, which is not enough for the stack that a thread has on most
+// systems
+int StartWithLittleRoom(void)
+{
+	unsigned long t_pages = 0;
+	FILE *t_file = fopen("/proc/self/statm", "r");
+	if (t_file == nullptr)
+		return 1;
+	bool t_is_read = fscanf(t_file, "%lu", &t_pages) == 1;
+	fclose(t_file);
+	if (!t_is_read)
+		return 1;
+
+	struct rlimit t_limit;
+	t_limit.rlim_cur = t_limit.rlim_max = t_pages * sysconf(_SC_PAGESIZE) + 4 * 1024 * 1024;
+	if (setrlimit(RLIMIT_AS, &t_limit) != 0)
+		return 1;
+
+	int t_answer = 0;
+	pthread_t t_thread;
+	if (!OXTUnixStartThread(Answer, &t_answer, t_thread))
+		return 2;
+	pthread_join(t_thread, nullptr);
+	return t_answer == 7 ? 0 : 3;
+}
+
+} // namespace
+
+TEST(unix_thread, starts_with_little_room)
+{
+	EXPECT_EXIT(_exit(StartWithLittleRoom()), ::testing::ExitedWithCode(0), "");
+}
+#endif
 
 #endif
