@@ -36,7 +36,7 @@ OXTDeployToEmscripten(const OXTDeployParameters & p_params)
 
 	/* Open the output file */
 	OXTDeployFileRef t_output = nil;
-	if (t_success && !OXTDeployFileOpen(p_params . output, kOXTOpenFileModeCreate, t_output))
+	if (t_success && !OXTDeployFileOpen(*p_params . output, kOXTOpenFileModeCreate, t_output))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoOutput);
 
 	uint32_t t_project_size = 0;

@@ -52,120 +52,65 @@ struct OXTDeployParameters
 	// The path to the engine binaries to use. On Windows and Linux this should
 	// be just 'engine'. On OS X, set one other or both to form a single or
 	// universal architecture standalone.
-	OXTStringRef engine;
-	OXTStringRef engine_ppc;
-	OXTStringRef engine_x86;
+	OXTAutoStringRef engine {kOXTEmptyString};
+	OXTAutoStringRef engine_ppc {kOXTEmptyString};
+	OXTAutoStringRef engine_x86 {kOXTEmptyString};
 
 	// When building on Windows, this might contain an array with the versioninfo
 	// fields.
-	OXTArrayRef version_info;
+	OXTAutoArrayRef version_info {kOXTEmptyArray};
 
     // When building for Mac/iOS, you can specify a min os version per arch
     // slice.
-    OXTDeployMinOSVersion *min_os_versions;
-    uindex_t min_os_version_count;
+    OXTAutoArray<OXTDeployMinOSVersion> min_os_versions;
     
     // The root stackfile to be included in the standalone.
-	OXTStringRef stackfile;
+	OXTAutoStringRef stackfile {kOXTEmptyString};
 	
     // The array of auxiliary stackfiles to be included in the standalone.
-    OXTArrayRef auxiliary_stackfiles;
+    OXTAutoArrayRef auxiliary_stackfiles {kOXTEmptyArray};
 
 	// The array of externals to be loaded on startup by the standalone.
-	OXTArrayRef externals;
+	OXTAutoArrayRef externals {kOXTEmptyArray};
 
 	// The script to be executed on startup by the standalone.
-	OXTStringRef startup_script;
+	OXTAutoStringRef startup_script {kOXTEmptyString};
 	
     // The list of redirection mappings
-	OXTArrayRef redirects;
+	OXTAutoArrayRef redirects {kOXTEmptyArray};
 
     // The list of font mappings
-    OXTArrayRef fontmappings;
+    OXTAutoArrayRef fontmappings {kOXTEmptyArray};
 
     // AL-2015-02-10: [[ Standalone Inclusions ]] The list of resource mappings.
-    OXTArrayRef library;
+    OXTAutoArrayRef library {kOXTEmptyArray};
     
 	// On Windows, the icon files to be inserted into the resource directory.
-	OXTStringRef app_icon;
-	OXTStringRef doc_icon;
+	OXTAutoStringRef app_icon {kOXTEmptyString};
+	OXTAutoStringRef doc_icon {kOXTEmptyString};
 
 	// On Windows, the path to the manifest file to be included in the executable
 	// (optional).
-	OXTStringRef manifest;
+	OXTAutoStringRef manifest {kOXTEmptyString};
 
 	// When building an installer, the path to the payload to be inserted
-	OXTStringRef payload;
+	OXTAutoStringRef payload {kOXTEmptyString};
 
 	// If this is non-nil, it contains a file to be used to 'spill' data above
 	// 4K into. It is designed for use on OS X to reduce standalone file size.
-	OXTStringRef spill;
+	OXTAutoStringRef spill {kOXTEmptyString};
 
 	// The output path for the new executable.
-	OXTStringRef output;
+	OXTAutoStringRef output {kOXTEmptyString};
     
     // The list of modules to include.
-    OXTArrayRef modules;
+    OXTAutoArrayRef modules {kOXTEmptyArray};
     
     // List of architectures to retain when building universal binaries
     OXTAutoArray<OXTDeployArchitecture> architectures;
 	
     // When building for Mac/iOS, there is a UUID field which can be set.
-    OXTStringRef uuid;
-	
-	OXTDeployParameters()
-	{
-		engine			= OXTValueRetain(kOXTEmptyString);
-		engine_x86		= OXTValueRetain(kOXTEmptyString);
-		engine_ppc		= OXTValueRetain(kOXTEmptyString);
-		version_info	= OXTValueRetain(kOXTEmptyArray);
-		stackfile		= OXTValueRetain(kOXTEmptyString);
-        auxiliary_stackfiles = OXTValueRetain(kOXTEmptyArray);
-		externals		= OXTValueRetain(kOXTEmptyArray);
-		startup_script	= OXTValueRetain(kOXTEmptyString);
-		redirects		= OXTValueRetain(kOXTEmptyArray);
-		app_icon		= OXTValueRetain(kOXTEmptyString);
-		doc_icon		= OXTValueRetain(kOXTEmptyString);
-		manifest		= OXTValueRetain(kOXTEmptyString);
-		payload			= OXTValueRetain(kOXTEmptyString);
-		spill			= OXTValueRetain(kOXTEmptyString);
-        output			= OXTValueRetain(kOXTEmptyString);
-        modules         = OXTValueRetain(kOXTEmptyArray);
-        library         = OXTValueRetain(kOXTEmptyArray);
-        
-        // SN-2015-04-23: [[ Merge-6.7.5-rc-1 ]] Initialise fontmappings array
-        fontmappings    = OXTValueRetain(kOXTEmptyArray);
-        
-        // SN-2015-02-04: [[ Merge-6.7.2 ]] Init the versions pointer / count
-        min_os_versions = nil;
-        min_os_version_count = 0;
-        
-        uuid = OXTValueRetain(kOXTEmptyString);
-	}
-	
-	~OXTDeployParameters()
-    {
-        OXTValueRelease(engine);
-        OXTValueRelease(engine_x86);
-        OXTValueRelease(engine_ppc);
-        OXTValueRelease(version_info);
-        OXTValueRelease(stackfile);
-        OXTValueRelease(auxiliary_stackfiles);
-        OXTValueRelease(externals);
-        OXTValueRelease(startup_script);
-        OXTValueRelease(redirects);
-        OXTValueRelease(app_icon);
-        OXTValueRelease(doc_icon);
-        OXTValueRelease(manifest);
-        OXTValueRelease(payload);
-        OXTValueRelease(spill);
-        OXTValueRelease(output);
-        OXTValueRelease(modules);
-        OXTValueRelease(library);
-        OXTValueRelease(fontmappings);
-        OXTMemoryDeleteArray(min_os_versions);
-        OXTValueRelease(uuid);
-	}
+    OXTAutoStringRef uuid {kOXTEmptyString};
 	
 	// Creates using an array of parameters
 	bool InitWithArray(OXTExecContext &ctxt, OXTArrayRef p_array);
@@ -254,53 +199,20 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params);
 struct OXTDeployDietParameters
 {
 	// The input engine to process
-	OXTStringRef input;
+	OXTAutoStringRef input;
 
 	// Which architectures to keep (if present)
-	OXTBooleanRef keep_x86;
-	OXTBooleanRef keep_x86_64;
-	OXTBooleanRef keep_ppc;
-	OXTBooleanRef keep_ppc64;
-	OXTBooleanRef keep_arm;
+	OXTAutoBooleanRef keep_x86;
+	OXTAutoBooleanRef keep_x86_64;
+	OXTAutoBooleanRef keep_ppc;
+	OXTAutoBooleanRef keep_ppc64;
+	OXTAutoBooleanRef keep_arm;
 
 	// Whether to keep symbols
-	OXTBooleanRef keep_debug_symbols;
+	OXTAutoBooleanRef keep_debug_symbols;
 
 	// Where to put the output
-	OXTStringRef output;
-	
-	OXTDeployDietParameters()
-	{
-		input		= nil;
-		output		= nil;
-		keep_x86	= nil;
-		keep_x86_64	= nil;
-		keep_ppc	= nil;
-		keep_ppc64	= nil;
-		keep_arm	= nil;
-		keep_debug_symbols = nil;
-	}
-	
-	~OXTDeployDietParameters()
-	{
-		if (input != nil)
-			OXTValueRelease(input);
-		if (output != nil)
-			OXTValueRelease(output);
-		
-		if (keep_x86 != nil)
-			OXTValueRelease(keep_x86);
-		if (keep_x86_64 != nil)
-			OXTValueRelease(keep_x86_64);
-		if (keep_ppc != nil)
-			OXTValueRelease(keep_ppc);
-		if (keep_ppc64 != nil)
-			OXTValueRelease(keep_ppc64);
-		if (keep_arm != nil)
-			OXTValueRelease(keep_arm);
-		if (keep_debug_symbols != nil)
-			OXTValueRelease(keep_debug_symbols);
-	}
+	OXTAutoStringRef output;
 };
 
 Exec_stat OXTDeployDietMacOSX(const OXTDeployDietParameters& p_params);
@@ -440,6 +352,9 @@ bool OXTDeployFileSeekSet(OXTDeployFileRef p_file, long p_offset);
 bool OXTDeployFileCopy(OXTDeployFileRef p_dst, uint32_t p_at, OXTDeployFileRef p_src, uint32_t p_from, uint32_t p_amount);
 bool OXTDeployFileWriteAt(OXTDeployFileRef p_dst, const void *p_buffer, uint32_t p_size, uint32_t p_at);
 bool OXTDeployFileMeasure(OXTDeployFileRef p_file, uint32_t& r_size);
+
+// On the systems that ask for it, this lets what was built be started as a program.
+bool OXTDeployFileMakeExecutable(OXTStringRef p_path);
 
 ////////////////////////////////////////////////////////////////////////////////
 
