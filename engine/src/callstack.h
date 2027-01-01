@@ -45,8 +45,12 @@ uint32_t OXTCallStackGetTaken(void *p_here);
 bool OXTHandlersAreTooDeep(void *p_here);
 
 #if defined(__EMSCRIPTEN__)
-// (in a page, the browser's stack can be full before that: em-callstack.cpp)
-bool OXTEmscriptenIsCallStackFull(uint32_t p_taken, bool p_in_a_handler);
+// (in a page, the browser's stack can be full before that: em-callstack.cpp. What was found
+// to be left of it lasts until the C stack has grown by g_call_stack_can_grow bytes from
+// where it was, g_call_stack_grows_from)
+bool OXTEmscriptenIsCallStackFull(const void *p_here, bool p_in_a_handler);
+extern uintptr_t g_call_stack_grows_from;
+extern uint32_t g_call_stack_can_grow;
 #endif
 
 // The recursionLimit, in bytes. It is never set to so little that no handler could
@@ -78,9 +82,8 @@ private:
 bool OXTCallStackIsNearlyFull(void *p_here);
 
 // The same for the function that asks, where nothing but the thread that runs scripts
-// comes. A running script asks it for each expression. So there is nothing to call for it,
-// and it is one comparison (but in a page, where the browser's stack can be full before
-// the other).
+// comes. A running script asks it for each expression. So there is nothing to call for it
+// while there is room, and it is one comparison.
 //
 // (What asks it for its own caller is OXT_ASKS_FOR_ITS_CALLER: in a page it has to be a
 // part of that one.)
@@ -94,6 +97,10 @@ OXT_ASKS_FOR_ITS_CALLER bool OXTCallStackIsNearlyFullHere(void)
 	// functions that keep hundreds of bytes on the one and next to nothing on the other:
 	// em-callstack.cpp)
 	char t_here[64];
+	// (When less is taken than there was, this is a very large number, and the function
+	// below notes that)
+	if (g_call_stack_grows_from - reinterpret_cast<uintptr_t>(t_here) < g_call_stack_can_grow)
+		return false;
 	return OXTCallStackIsNearlyFull(t_here);
 }
 #else

@@ -128,7 +128,9 @@ template <class T, class U> inline T OXTMax(T a, U b) { return a > b ? a : T(b);
 extern "C" void OXTEmscriptenAsyncTryStack(uint32_t p_calls);
 void OXTEmscriptenAsyncYielded(void);
 uint32_t OXTCallStackGetTaken(void *p_here);
-bool OXTEmscriptenIsCallStackFull(uint32_t p_taken, bool p_in_a_handler);
+bool OXTEmscriptenIsCallStackFull(const void *p_here, bool p_in_a_handler);
+extern uintptr_t g_call_stack_grows_from;
+extern uint32_t g_call_stack_can_grow;
 '''
 
 # Reads numbers: how much of the engine's stack a handler finds taken, and how
@@ -155,8 +157,76 @@ int main(void)
 	uint32_t t_taken, t_in_a_handler;
 	while (scanf("%u %u %u", &t_taken, &s_left, &t_in_a_handler) == 3)
 	{
-		bool t_full = OXTEmscriptenIsCallStackFull(t_taken, t_in_a_handler != 0);
+		// (the stack begins at a gigabyte, and grows down)
+		const void *t_here = reinterpret_cast<const void *>(uintptr_t(1 << 30) - t_taken);
+		bool t_full = OXTEmscriptenIsCallStackFull(t_here, t_in_a_handler != 0);
 		printf("%d %d\n", t_full ? 1 : 0, s_tries);
+	}
+	return 0;
+}
+'''
+
+# The question as the engine's functions ask it, with their own frames and the
+# engine's own callstack.h. Reads how many bytes deeper than main() a function
+# asks, and how much of the browser's stack is left there. Says whether the stack
+# is full, and how often that function had to call one to know it, and how often
+# the browser was tried so far.
+HERE_HARNESS = r'''
+#include "prefix.h"
+#include "callstack.h"
+#include <alloca.h>
+#include <stdio.h>
+#include <string.h>
+extern "C" void OXTEmscriptenAsyncFillStack(uint32_t p_calls);
+static uint32_t s_left = 0;
+static int s_tries = 0;
+static int s_calls = 0;
+extern "C" void OXTEmscriptenAsyncTryStack(uint32_t p_calls)
+{
+	uint32_t t_fit = s_left / 3840;
+	s_tries++;
+	if (t_fit > 0)
+		OXTEmscriptenAsyncFillStack(t_fit < p_calls ? t_fit : p_calls);
+}
+static char *s_bottom = nullptr;
+uint32_t OXTCallStackGetTaken(void *p_here) { return uint32_t(s_bottom - static_cast<char *>(p_here)); }
+bool OXTCallStackIsNearlyFull(void *p_here)
+{
+	s_calls++;
+	return OXTEmscriptenIsCallStackFull(p_here, true);
+}
+__attribute__((noinline)) bool asks(void)
+{
+	return OXTCallStackIsNearlyFullHere();
+}
+__attribute__((noinline)) bool deeper(uint32_t p_bytes)
+{
+	volatile char *t_taken = static_cast<volatile char *>(alloca(p_bytes + 1));
+	t_taken[0] = 1;
+	bool t_full = asks();
+	return t_full && t_taken[0] == 1;
+}
+__attribute__((noinline)) void yields(uint32_t p_bytes)
+{
+	volatile char *t_taken = static_cast<volatile char *>(alloca(p_bytes + 1));
+	t_taken[0] = 1;
+	OXTEmscriptenAsyncYielded();
+	t_taken[0] = 2;
+}
+int main(void)
+{
+	char t_bottom;
+	s_bottom = &t_bottom;
+	char t_what[16];
+	uint32_t t_bytes;
+	while (scanf("%15s %u %u", t_what, &t_bytes, &s_left) == 3)
+	{
+		bool t_full = false;
+		if (strcmp(t_what, "wait") == 0)
+			yields(t_bytes);
+		else
+			t_full = deeper(t_bytes);
+		printf("%d %d %d\n", t_full ? 1 : 0, s_calls, s_tries);
 	}
 	return 0;
 }
@@ -232,6 +302,75 @@ class HowMuchIsKeptFree(unittest.TestCase):
 
     def test_an_empty_stack_is_full(self):
         self.assertEqual(self.ask((2000, 0))[0], [True])
+
+
+class WhatTheEnginesFunctionsAsk(unittest.TestCase):
+    """OXTCallStackIsNearlyFullHere, which every expression of a script asks."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = None
+        cxx = shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
+        if not cxx or os.name == 'nt':
+            return
+        cls.work = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.work.cleanup)
+        for name, text in (('prefix.h', PREFIX), ('em-async.h', ''), ('globdefs.h', ''), ('typedefs.h', ''),
+                           ('harness.cpp', HERE_HARNESS)):
+            with open(os.path.join(cls.work.name, name), 'w', encoding='utf-8') as f:
+                f.write(text)
+        for name in ('em-callstack.cpp', 'callstack.h'):
+            shutil.copy(os.path.join(REPO, 'engine', 'src', name), cls.work.name)
+        cls.program = os.path.join(cls.work.name, 'harness')
+        proc = subprocess.run([cxx, '-std=c++17', '-O1', '-D__EMSCRIPTEN__', '-I', cls.work.name, '-o', cls.program,
+                               os.path.join(cls.work.name, 'harness.cpp'),
+                               os.path.join(cls.work.name, 'em-callstack.cpp')],
+                              capture_output=True, text=True, timeout=120)
+        if proc.returncode != 0:
+            raise AssertionError(proc.stdout + proc.stderr)
+
+    def setUp(self):
+        if self.work is None:
+            self.skipTest('no C++ compiler')
+
+    def ask(self, *places):
+        """For each (what, bytes deeper, left): whether the stack is full, how
+        often a function was called for it, and how often the browser was tried."""
+        proc = subprocess.run([self.program], input='\n'.join('%s %d %d' % p for p in places),
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        lines = [[int(word) for word in line.split()] for line in proc.stdout.splitlines()]
+        self.assertEqual(len(lines), len(places))
+        return [line[0] == 1 for line in lines], [line[1] for line in lines], [line[2] for line in lines]
+
+    def test_it_calls_nothing_while_there_is_room(self):
+        # (512 KB found less 64 KB, a sixteenth of it: 28 KB. And one that has less
+        # taken than there was is noted once)
+        full, calls, tries = self.ask(
+            ('ask', 2000, 984 * KB), ('ask', 2000, 984 * KB), ('ask', 2000 + 27 * KB, 800 * KB),
+            ('ask', 1000, 984 * KB), ('ask', 1000, 984 * KB), ('ask', 2000, 984 * KB),
+            ('ask', 1000 + 29 * KB, 800 * KB), ('ask', 2000 + 29 * KB, 800 * KB))
+        self.assertEqual(full, [False] * 8)
+        self.assertEqual(calls, [1, 1, 1, 2, 2, 2, 3, 3])
+        self.assertEqual(tries, [1, 1, 1, 1, 1, 1, 2, 2])
+
+    def test_it_stops_where_there_is_none(self):
+        full, calls, tries = self.ask(
+            ('ask', 2000, 984 * KB), ('ask', 60000, 60 * KB), ('ask', 70000, 55 * KB), ('ask', 70000, 55 * KB),
+            ('ask', 2000, 984 * KB), ('ask', 2000, 984 * KB))
+        self.assertEqual(full, [False, False, True, True, False, False])
+        # (where it is full, and where it was found full further down, it is tried each time)
+        self.assertEqual(calls, [1, 2, 3, 4, 5, 5])
+        self.assertEqual(tries, [1, 2, 3, 4, 5, 5])
+
+    def test_it_is_tried_again_after_a_wait(self):
+        # (not when nothing but what waits for the next event was there)
+        full, calls, tries = self.ask(
+            ('ask', 2000, 984 * KB), ('wait', 2000, 984 * KB), ('ask', 2000, 984 * KB),
+            ('wait', 20 * KB, 984 * KB), ('ask', 20 * KB, 984 * KB), ('ask', 20 * KB, 984 * KB))
+        self.assertEqual(full, [False] * 6)
+        self.assertEqual(tries, [1, 1, 1, 1, 2, 2])
+        self.assertEqual(calls, [1, 1, 1, 1, 2, 2])
 
 
 if __name__ == '__main__':
