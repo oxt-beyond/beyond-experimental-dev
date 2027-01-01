@@ -233,6 +233,7 @@ static bool OXTPickleReadTypeInfoRefContents(OXTStreamRef stream, uint8_t p_kind
         {
             uint8_t t_mode;
             t_success = OXTStreamReadUInt8(stream, t_mode) &&
+                        t_mode <= kOXTHandlerTypeFieldModeVariadic &&
                         OXTPickleReadTypeInfoRef(stream, p_depth + 1, t_param_info[i] . type);
             if (t_success)
                 t_param_info[i] . mode = (OXTHandlerTypeFieldMode)t_mode;

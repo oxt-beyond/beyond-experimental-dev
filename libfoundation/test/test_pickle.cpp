@@ -362,6 +362,32 @@ TEST(pickle, types_that_have_no_bytes_are_refused)
 	OXTErrorReset();
 }
 
+// The mode of a handler's parameter is one of those that there are. (The last
+// one may be "any number of them", which the only one may not.)
+TEST(pickle, a_parameter_of_a_mode_that_is_none)
+{
+	OXTHandlerTypeFieldInfo t_parameters[] =
+	{
+		{ kOXTStringTypeInfo, kOXTHandlerTypeFieldModeIn },
+		{ kOXTDataTypeInfo, kOXTHandlerTypeFieldModeInOut },
+	};
+	OXTAutoTypeInfoRef t_handler;
+	ASSERT_TRUE(OXTHandlerTypeInfoCreate(t_parameters, 2, kOXTNullTypeInfo, &t_handler));
+	Bytes t_bytes = WrittenValue(*t_handler);
+	// (Its kind, the number of parameters, then the mode and the type of each)
+	size_t t_second = 3 + WrittenValue(kOXTStringTypeInfo).size();
+	ASSERT_EQ(t_bytes[2], kOXTHandlerTypeFieldModeIn);
+	ASSERT_EQ(t_bytes[t_second], kOXTHandlerTypeFieldModeInOut);
+	for (unsigned t_mode = 0; t_mode < 256; t_mode++)
+	{
+		t_bytes[t_second] = uint8_t(t_mode);
+		OXTAutoValueRef t_read;
+		&t_read = ReadValue(t_bytes);
+		EXPECT_EQ(*t_read != nullptr, t_mode <= kOXTHandlerTypeFieldModeVariadic) << t_mode;
+	}
+	OXTErrorReset();
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // Makes values and records up
