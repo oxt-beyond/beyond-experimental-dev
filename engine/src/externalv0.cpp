@@ -1718,9 +1718,10 @@ static char *convert_to_native_from_utf8(const char *arg1, const char *arg2,
     char *t_native_string;
     
 	// Return a string owned by the engine, to avoid the release issue
+	// (It is what a handler gets that isn't declared for UTF-8: a letter and its accent are one)
     if (arg1 == NULL
             || !string_from_utf8(arg1, &t_input)
-            || !OXTStringConvertToCString(*t_input, t_native_string)
+            || !OXTStringNormalizeAndConvertToCString(*t_input, t_native_string)
             || !OXTExternalAllocPool::Take(t_native_string))
         return failed(retval);
     
