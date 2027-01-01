@@ -519,3 +519,143 @@ on TestEditedGroupDoesNotGoIntoItself
 	stop editing
 	TestAssert "and so does what is in them", _Names(1) is "h g g1 h1"
 end TestEditedGroupDoesNotGoIntoItself
+
+private command _RelayerFails pWhat, pWhere
+	local tError
+	try
+		do "relayer" && pWhat && pWhere
+	catch tError
+	end try
+	TestAssert pWhat && "has no place" && pWhere, TestErrorMatches(tError, "EE_RELAYER_CARDNOTSAME")
+end _RelayerFails
+
+// The stack is at another card than the group, which was looked for on the stack's card.
+// Behind it there was no place then, and the engine ended
+on TestRelayerBesideAGroupOfAnotherCard
+	_Start
+	_SharedGroup "bg", "1"
+	create button "a"
+	create button "b" in card 3
+	go card 3
+	relayer button "b" after background "bg"
+	TestAssertIs "it comes to the card of the group, after it", _Names(1), "bg bg1 b a"
+	TestAssertIs "and from its own", _Names(3), empty
+	create button "c"
+	relayer button "c" before background "bg"
+	TestAssertIs "also before it", _Names(1), "c bg bg1 b a"
+	relayer background "bg" after background "bg"
+	TestAssertIs "the group itself stays where it is", _Names(1), "c bg bg1 b a"
+	go card 1
+	TestAssertIs "the card is what it was when it is open", _Names(1), "c bg bg1 b a"
+end TestRelayerBesideAGroupOfAnotherCard
+
+// A background can be on no card: then it is with the stack alone
+private command _BackgroundOnNoCard
+	go card 2
+	create group "gone"
+	create button "gone1" in group "gone"
+	set the backgroundBehavior of group "gone" to true
+	remove group "gone" from card 2
+end _BackgroundOnNoCard
+
+on TestRelayerWithABackgroundOnNoCard
+	local tCard, tWhere
+	_Start
+	create group "bg"
+	create button "bg1" in group "bg"
+	create button "a"
+	repeat for each item tCard in "1,3"
+		_BackgroundOnNoCard
+		go card tCard
+		// (The button was gone from its card)
+		repeat for each item tWhere in "before,after"
+			_RelayerFails "button" && quote & "a" & quote && "of card 1", tWhere && "background" && quote & "gone" & quote
+			_RelayerFails "background" && quote & "gone" & quote, tWhere && "background" && quote & "gone" & quote
+		end repeat
+		TestAssertIs "the card is what it was, at card" && tCard, _Names(1), "bg bg1 a"
+
+		relayer background "gone" after background "bg"
+		TestAssertIs "it can come to a card, at card" && tCard, _Names(1), "bg bg1 gone gone1 a"
+		delete group "gone" of card 1
+		TestAssertIs "and be deleted there, at card" && tCard, _Names(1), "bg bg1 a"
+
+		_BackgroundOnNoCard
+		go card tCard
+		relayer background "gone" to front of background "bg"
+		TestAssertIs "or into a group, at card" && tCard, _Names(1), "bg bg1 gone gone1 a"
+		TestAssertIs "which has it then, at card" && tCard, the short name of the owner of button "gone1" of card 1, "gone"
+		delete background "gone"
+		TestAssertIs "until it is deleted, at card" && tCard, _Names(1), "bg bg1 a"
+	end repeat
+end TestRelayerWithABackgroundOnNoCard
+
+// Another card goes on to name a group that is ungrouped, and is saved like that. When the
+// stack comes from its file there is no such group
+on TestCardThatNamesAGroupThatIsNotInTheFile
+	local tFile
+	_Start
+	_SharedGroup "bg", "1,2"
+	create button "a" in card 2
+	set the rect of button "a" of card 2 to 10,20,110,45
+	ungroup group "bg"
+	put the tempName into tFile
+	save stack "Shared" as tFile
+	delete stack "Shared"
+	go stack tFile
+	set the defaultStack to "Shared"
+	TestAssertIs "its size is that of what it has", the formattedRect of card 2, "10,20,110,45"
+	delete stack "Shared"
+	go stack tFile
+	set the defaultStack to "Shared"
+	copy card 2
+	paste
+	TestAssertIs "a copy of it has what it has", _Names(2), "a"
+	TestAssertIs "and it is a card of the stack", the number of cards of stack "Shared", 4
+	delete stack "Shared"
+	go stack tFile
+	set the defaultStack to "Shared"
+	cut card 2
+	TestAssertIs "it can be cut", the number of cards of stack "Shared", 2
+	go last card
+	paste
+	TestAssertIs "and come back", _Names(3), "a"
+	delete stack "Shared"
+	delete file tFile
+end TestCardThatNamesAGroupThatIsNotInTheFile
+
+// Which card handles a message that a button of the background and the background do not
+private function _WhoHandles
+	set the uWho of stack "Shared" to "nobody"
+	send "mouseUp" to button "bg1"
+	return the uWho of stack "Shared"
+end _WhoHandles
+
+// What the card that is open doesn't handle went to the other card until the stack changed cards
+on TestTheOpenCardKeepsABackgroundThatIsPlacedOnAnother
+	local tCard
+	_Start
+	_SharedGroup "bg", "1"
+	repeat with tCard = 1 to 3
+		set the script of card tCard to "on mouseUp" & return & "set the uWho of this stack to" && tCard & return & "end mouseUp"
+		set the backgroundColor of card tCard to item tCard of "red,green,blue"
+	end repeat
+	TestAssertIs "a message of a button of the background", _WhoHandles(), 1
+	place background "bg" onto card 2
+	TestAssertIs "the background is on the other card", _Names(2), _Names(1)
+	TestAssertIs "its owner is the card that is open", the number of the owner of background "bg", 1
+	TestAssertIs "what it does not handle goes there", _WhoHandles(), 1
+	TestAssertIs "and it has its colors", the effective backgroundColor of group "bg", "red"
+	place background "bg" onto card 3
+	TestAssertIs "with a third card, too", _WhoHandles(), 1
+	go card 3
+	TestAssertIs "the third card gets it when it is open", _WhoHandles(), 3
+	go card 2
+	TestAssertIs "and the second one, too", _WhoHandles(), 2
+	TestAssertIs "with its colors", the effective backgroundColor of group "bg", "green"
+	remove background "bg" from card 3
+	TestAssertIs "also when the third one no longer has it", _WhoHandles(), 2
+	place background "bg" onto card 3
+	delete card 2
+	go card 2
+	TestAssertIs "and when the second one is gone", _WhoHandles(), 3
+end TestTheOpenCardKeepsABackgroundThatIsPlacedOnAnother

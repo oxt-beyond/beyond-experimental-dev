@@ -708,6 +708,22 @@ void OXTStack::clearmark()
 	state &= ~CS_MARKED;
 }
 
+// Whether a control is one of a list of a stack or a group
+static bool isinlist(OXTControl *p_control, OXTControl *p_list)
+{
+	if (p_list == NULL)
+		return false;
+	OXTControl *t_control = p_list;
+	do
+	{
+		if (t_control == p_control)
+			return true;
+		t_control = t_control->next();
+	}
+	while (t_control != p_list);
+	return false;
+}
+
 void OXTStack::ungroup(OXTGroup *source)
 {
 	// A handler of the messages about the selection may go to another card, or
@@ -730,6 +746,13 @@ void OXTStack::ungroup(OXTGroup *source)
 	if (source->isshared() && getgroupwith(source) != nullptr)
 	{
 		removecontrol(source);
+		appendcontrol(source);
+	}
+	// (What is in a background that was placed beside the controls of a group that is
+	// edited becomes part of that group)
+	else if (editing != NULL && isinlist(source, savecontrols))
+	{
+		static_cast<OXTControl *>(source)->remove(savecontrols);
 		appendcontrol(source);
 	}
 
@@ -865,22 +888,6 @@ void OXTStack::startedit(OXTGroup *group)
 	dirtywindowname();
 }
 
-// Whether a control is one of a list of a stack or a group
-static bool isinlist(OXTControl *p_control, OXTControl *p_list)
-{
-	if (p_list == NULL)
-		return false;
-	OXTControl *t_control = p_list;
-	do
-	{
-		if (t_control == p_control)
-			return true;
-		t_control = t_control->next();
-	}
-	while (t_control != p_list);
-	return false;
-}
-
 void OXTStack::stopedit()
 {
 	if (editing == NULL)
@@ -917,11 +924,13 @@ void OXTStack::stopedit()
 		{
 			OXTControl *t_control = t_ref->getref();
 			// (A shared group can be on it, and in a group or with the other cards)
-			if (t_control != NULL && (t_control->gettype() != CT_GROUP || !static_cast<OXTGroup *>(t_control)->isshared() || isinlist(t_control, controls)))
+			if (isinlist(t_control, controls))
 			{
 				t_control->remove(controls);
 				t_control->appendto(t_controls);
 			}
+			else if (t_control != NULL && t_control->getparent() == curcard)
+				t_control->setparent(this);
 			t_ref = t_ref->next();
 		}
 		while (t_ref != t_refs);

@@ -113,6 +113,30 @@ on TestACardKeepsWhatItsFieldsHold
    _TestTheCardsHoldTheirOwn "saved"
 end TestACardKeepsWhatItsFieldsHold
 
+-- Where its fields are scrolled to is the card's own, too
+on TestACardKeepsWhereItsFieldIsScrolledTo
+   local tLine, tLines, tCard, tShown
+   set the defaultStack to kStack
+   repeat with tLine = 1 to 60
+      put "Line" && tLine & return after tLines
+   end repeat
+   set the rect of field "Own" to "10,10,200,110"
+   set the vScrollbar of field "Own" to true
+   repeat with tCard = 1 to 3
+      go card tCard of stack kStack
+      set the text of field "Own" to tLines
+      set the vScroll of field "Own" to 20 * tCard
+   end repeat
+   repeat for each item tShown in "1,2"
+      go card tShown of stack kStack
+      set the id of card 2 of stack kStack to the short id of stack kStack + 10
+      repeat with tCard = 1 to 3
+         go card tCard of stack kStack
+         TestAssertIs "card" && tShown && "is shown: the scroll on card" && tCard, the vScroll of field "Own", 20 * tCard
+      end repeat
+   end repeat
+end TestACardKeepsWhereItsFieldIsScrolledTo
+
 on TestAControlIsFoundByItsNewId
    local tButton, tOld, tNew, tLayers
    set the defaultStack to kStack
@@ -187,6 +211,57 @@ on TestTheIdOfAControlInAGroup
    get the short name of button id tId
    TestAssertThrow "it is when that id was used", "_SetTheId", the long id of me, "EE_OBJECT_IDINUSE", tId
 end TestTheIdOfAControlInAGroup
+
+-- Each card knows the group by its id
+private command _TestTheGroupIsOnEachCard pWhen, pId
+   local tCard
+   repeat with tCard = 1 to 3
+      TestAssertIs pWhen & ": the group of card" && tCard, the backgroundIds of card tCard of stack kStack, pId
+   end repeat
+   _TestTheCardsHoldTheirOwn pWhen
+end _TestTheGroupIsOnEachCard
+
+on TestTheIdOfAGroupOfSeveralCards
+   local tShown, tOld, tNew, tWhen
+   set the defaultStack to kStack
+   repeat for each item tShown in "1,2,3"
+      go card tShown of stack kStack
+      put the short id of group "Shared" of card 2 into tOld
+      put the short id of stack kStack + 10 into tNew
+      put "card" && tShown && "is shown" into tWhen
+      set the id of group "Shared" of card 2 to tNew
+      _TestTheGroupIsOnEachCard tWhen, tNew
+      TestAssertIs tWhen & ": it is found by its new id", the short name of group id tNew of stack kStack, "Shared"
+      TestAssert tWhen & ": and not by the old one", there is not a group id tOld of stack kStack
+      TestAssertIs tWhen & ": it is told once", _Logged(), "Shared" & comma & tOld & comma & tNew & comma & tNew & comma & 2
+   end repeat
+
+   put the tempName into sFile
+   save stack kStack as sFile
+   delete stack kStack
+   TestAssertIs "the saved stack opens", the short name of stack sFile, kStack
+   _TestTheGroupIsOnEachCard "saved", tNew
+end TestTheIdOfAGroupOfSeveralCards
+
+-- The other cards keep it, with nothing in it
+on TestTheIdOfAnUngroupedGroup
+   local tShown, tCard, tNew
+   repeat for each item tShown in "1,2"
+      set the defaultStack to kStack
+      go card 1 of stack kStack
+      ungroup group "Shared" of card 1
+      go card tShown of stack kStack
+      put the short id of stack kStack + 10 into tNew
+      set the id of group "Shared" of card 2 to tNew
+      repeat for each item tCard in "2,3"
+         TestAssertIs "card" && tShown && "is shown: the group of card" && tCard, the backgroundIds of card tCard of stack kStack, tNew
+         go card tCard of stack kStack
+         TestAssertIs "card" && tShown && "is shown: card" && tCard && "opens with it", the number of controls of this card of stack kStack, 1
+      end repeat
+      TestTeardown
+      TestSetup
+   end repeat
+end TestTheIdOfAnUngroupedGroup
 
 -- An id has 32 bits. (The highest one of the card's id of a field's text said how that was kept: the fields of a card
 -- with such an id were empty and stayed so, and the engine ended after the card had got a smaller id again)

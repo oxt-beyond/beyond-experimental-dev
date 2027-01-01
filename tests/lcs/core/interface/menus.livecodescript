@@ -495,6 +495,25 @@ private function _Menus
    return char 1 to -2 of tMenus
 end _Menus
 
+-- Nothing would close a menu that the press of a "drag" opens while the mouse is elsewhere, and its
+-- button and its stack could not be deleted. (Where there are no windows the mouse is in none)
+on TestADragOfAScriptWithTheMouseInNoWindow
+   local tMode, tError
+   TestSkipIf "ui"
+   repeat for each item tMode in "pulldown,popup,option,comboBox,cascade"
+      _MakeMenuButton tMode
+      drag from the loc of button "Pop" to 115,40
+      TestAssertIs tMode & ": no menu is open", the menuObject, empty
+      put empty into tError
+      try
+         delete button "Pop"
+         delete stack kNone
+      catch tError
+      end try
+      TestAssertIs tMode & ": the button and the stack can go", item 1 of tError & "," & (there is a stack kNone), ",false"
+   end repeat
+end TestADragOfAScriptWithTheMouseInNoWindow
+
 -- A menu opens beside another only while the mouse is in a stack. (A script cannot move the
 -- mouse of a web page)
 private command _PointerIn pStack
