@@ -43,6 +43,10 @@ void OXTAndroidBreakWait();
 //
 bool OXTAndroidWaitForAnswer(bool p_dispatch, double p_seconds = 60.0);
 
+// The engine has finished, and nobody is told any more of the URLs that are still on their way
+// (mblandroidurl.cpp). What was kept for them goes.
+void OXTAndroidForgetUrls(void);
+
 // This method executes a (non-static) Java method of the Engine instance
 // to be invoked. The Remote form does a context switch to the UI thread.
 // The non-Remote form may or may not do a context-switch :o)

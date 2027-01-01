@@ -183,6 +183,7 @@ static void *mobile_main(void *arg)
 
 	OXTLog("Calling X_close");
 	X_close();
+	OXTAndroidForgetUrls();
 
 	// IM-2013-05-01: [[ BZ 10586 ]] signal java ui thread
 	// and wait for it to exit
