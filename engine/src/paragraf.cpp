@@ -266,6 +266,19 @@ bool OXTParagraph::TextIsSentenceBreak(codepoint_t p_codepoint)
 	return t_break == kOXTUnicodeSentenceBreakFullStop || t_break == kOXTUnicodeSentenceBreakTerminal;
 }
 
+// Whether a sentence ends with the char at this index: a full stop in a number or a name (3.14, example.com) ends none
+bool OXTParagraph::IsSentenceEnd(findex_t p_index)
+{
+	if (!TextIsSentenceBreak(GetCodepointAtIndex(p_index)))
+		return false;
+
+	findex_t t_next = IncrementIndex(p_index);
+	if (t_next >= gettextlength())
+		return true;
+	codepoint_t t_char = GetCodepointAtIndex(t_next);
+	return !OXTUnicodeIsAlphabetic(t_char) && !OXTUnicodeIsDigit(t_char);
+}
+
 bool OXTParagraph::TextIsParagraphBreak(codepoint_t p_codepoint)
 {
 	return p_codepoint == '\n' || p_codepoint == 0x2029;    // Paragraps Separator (PSEP)
@@ -335,8 +348,11 @@ void OXTParagraph::SetBlockDirectionLevel(findex_t si, findex_t ei, uint8_t leve
         bptr = bptr->next();
     }
 	// PM-2016-01-19: [[ Bug 16741]] If bptr == bptr->next() then LC never exits this endless loop and hangs
+	//
+	// OXT-Beyond: The same with more than one block, which went round for ever
+	//   when they do not reach ei.
     while (t_block_index + t_block_length < gettextlength()
-           && t_block_index + t_block_length < ei && bptr != bptr->next());
+           && t_block_index + t_block_length < ei && bptr != blocks);
 }
 
 void OXTParagraph::resolvetextdirections()
@@ -1269,13 +1285,7 @@ int2 OXTParagraph::fdelete(Field_translations type, OXTParagraph *&undopgptr)
 	case FT_DELBWORD:
 		if (focusedindex == 0)
 			return -1;
-		si = DecrementIndex(focusedindex);
-		
-        // TODO: find out if ICU break iterator makes this redundant
-        while (si && TextIsWordBreak(GetCodepointAtIndex(si)))
-			si = DecrementIndex(si);
-
-        si = PrevWord(si);
+		si = StartOfPrevWord(focusedindex);
 		break;
 	case FT_DELFCHAR:
 		if (focusedindex == gettextlength())
@@ -1285,13 +1295,7 @@ int2 OXTParagraph::fdelete(Field_translations type, OXTParagraph *&undopgptr)
 	case FT_DELFWORD:
 		if (focusedindex == gettextlength())
 			return 1;
-		ei = IncrementIndex(focusedindex);
-            
-        // TODO: find out if ICU break iterator makes this redundant
-		while (ei < gettextlength() && TextIsWordBreak(GetCodepointAtIndex(ei)))
-			ei = IncrementIndex(ei);
-
-        ei = NextWord(ei);
+		ei = EndOfNextWord(focusedindex);
 		break;
 	case FT_DELBOL:
 		{
@@ -1327,8 +1331,30 @@ int2 OXTParagraph::fdelete(Field_translations type, OXTParagraph *&undopgptr)
 	return 0;
 }
 
+// Whether the char at this index belongs to a word, with letters or digits in it
+bool OXTParagraph::IsInWord(findex_t p_index)
+{
+    if (p_index >= gettextlength())
+        return false;
+
+    findex_t t_end = NextWord(p_index);
+    for (findex_t i = PrevWord(NextChar(p_index)); i < t_end; i = IncrementIndex(i))
+    {
+        codepoint_t t_char = GetCodepointAtIndex(i);
+        if (OXTUnicodeIsAlphabetic(t_char) || OXTUnicodeIsDigit(t_char))
+            return true;
+    }
+    return false;
+}
+
+// OXT-Beyond: the word that the index is in, or at, is the next one and the previous one as well. From before its
+// last letter the keys went to the end of the word after it, and deleted that too, and from behind its first letter
+// to the end of the word before it. So a word of one letter was none to them (inherited from LiveCode).
 findex_t OXTParagraph::EndOfNextWord(findex_t p_in)
 {
+    if (IsInWord(p_in))
+        return NextWord(p_in);
+
     findex_t t_length = gettextlength();
     findex_t t_index = NextChar(p_in);
 
@@ -1347,7 +1373,7 @@ findex_t OXTParagraph::StartOfPrevWord(findex_t p_in)
     while (t_index != 0 && TextIsWordBreak(GetCodepointAtIndex(t_index)))
         t_index = PrevChar(t_index);
 
-    return PrevWord(t_index);
+    return PrevWord(IsInWord(t_index) ? NextChar(t_index) : t_index);
 }
 
 // Whether the text is seen from left to right in its own order, all of it
@@ -1423,11 +1449,13 @@ bool OXTParagraph::MoveOver(bool p_to_right, bool p_by_words, OXTBlock*& x_block
 bool OXTParagraph::MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there, OXTBlock *p_block, findex_t p_index)
 {
     uindex_t t_places = 0;
+    bool t_same_place = false;
     for (;;)
     {
         if (!p_block->IsSeenInNextSegment(p_index))
         {
-            t_places++;
+            if (!t_same_place)
+                t_places++;
             focusedindex = p_index;
             moving_forward = p_index == p_block->GetEdge(true);
             if (p_is_there)
@@ -1443,11 +1471,18 @@ bool OXTParagraph::MoveAsSeen(bool p_to_right, bool p_by_words, bool p_is_there,
             // (From one cell or line to the next is a move by itself, as it is over the tab between them)
             if (!p_by_words && t_beside->GetSegment() != p_block->GetSegment())
                 p_is_there = true;
+            // (Where only the style changes, the two blocks have one place there)
+            findex_t t_index = t_beside->GetEdge(p_to_right == t_beside->is_rtl());
+            t_same_place = t_index == p_index && t_beside->is_rtl() == p_block->is_rtl()
+                    && t_beside->GetSegment() == p_block->GetSegment();
             p_block = t_beside;
-            p_index = p_block->GetEdge(p_to_right == p_block->is_rtl());
+            p_index = t_index;
         }
         else
+        {
             p_is_there = MoveOver(p_to_right, p_by_words, p_block, p_index) || p_is_there;
+            t_same_place = false;
+        }
     }
     return t_places > 1;
 }
@@ -1490,6 +1525,48 @@ void OXTParagraph::EnterAsSeen(bool p_to_right, bool p_from_above)
 
     OXTBlock *t_block = (p_from_above ? segments : segments->prev())->GetBlockAtEdge(!p_to_right);
     MoveAsSeen(p_to_right, false, true, t_block, t_block->GetEdge(p_to_right == t_block->is_rtl()));
+}
+
+// Whether a key to the right or to the left goes from a selection, which starts here, to the end of it in the text
+// and not to its start: it goes to the one that is seen on its side. Where the text turns, an end is seen at two
+// places. It comes to the one at the edge of what is selected.
+bool OXTParagraph::GoesToEndOfSelection(bool p_to_right, bool p_ends_here)
+{
+    // (From one line to another, what counts is the way that they are read)
+    bool t_to_end = p_to_right == IsReadToRight();
+    if (!p_ends_here || IsSeenInOrder())
+        return t_to_end;
+
+    if (lines == NULL)
+        noflow();
+
+    findex_t t_start, t_end;
+    getselectionindex(t_start, t_end);
+    OXTLine *t_line = indextoline(t_start);
+    coord_t t_left, t_right;
+    bool t_right_to_left;
+    if (indextoline(t_end) != t_line || !t_line->GetExtents(t_start, t_end, t_left, t_right, t_right_to_left))
+        return t_to_end;
+
+    // (Two places that are less than this apart are one)
+    const coord_t kNear = 0.5f;
+    bool t_found = false, t_found_end = t_to_end;
+    coord_t t_farthest = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        bool t_is_end = (i < 2) == t_to_end;
+        bool t_forward = (i % 2 == 0) == t_is_end;
+        coord_t t_x = t_line->GetCursorXPrimary(t_is_end ? t_end : t_start, t_forward);
+        if (t_x < t_left - kNear || t_x > t_right + kNear)
+            continue;
+        if (t_found && (p_to_right ? t_x < t_farthest + kNear : t_x > t_farthest - kNear))
+            continue;
+        t_found = true;
+        t_farthest = t_x;
+        t_found_end = t_is_end;
+        moving_forward = t_forward;
+    }
+    return t_found_end;
 }
 
 uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
@@ -1568,7 +1645,7 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
             focusedindex = DecrementIndex(focusedindex);
 
         // Skip all the sequence of sentence delimiters
-        while (focusedindex && TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
+        while (focusedindex && IsSentenceEnd(focusedindex))
             focusedindex = DecrementIndex(focusedindex);
 
         for(;;)
@@ -1579,7 +1656,7 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
             findex_t t_previous_focusedindex;
             t_previous_focusedindex = focusedindex;
             focusedindex = DecrementIndex(focusedindex);
-            if (TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
+            if (IsSentenceEnd(focusedindex))
             {
                 focusedindex = t_previous_focusedindex;
                 break;
@@ -1595,10 +1672,10 @@ uint1 OXTParagraph::fmovefocus(Field_translations type, bool p_force_logical)
 		break;
 	case FT_EOS:
         // (At the end of a sentence already, it goes to that of the next)
-        while ((uindex_t)focusedindex < t_length && TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
+        while ((uindex_t)focusedindex < t_length && IsSentenceEnd(focusedindex))
             focusedindex = IncrementIndex(focusedindex);
 
-        while ((uindex_t)focusedindex < t_length && !TextIsSentenceBreak(GetCodepointAtIndex(focusedindex)))
+        while ((uindex_t)focusedindex < t_length && !IsSentenceEnd(focusedindex))
             focusedindex = IncrementIndex(focusedindex);
 
 		if (focusedindex == oldfocused)

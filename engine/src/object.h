@@ -753,6 +753,11 @@ public:
 	// (object.cpp)
 	bool getreadablewords(uint2 p_di, OXTContextType p_type, const OXTColor *p_theme_words, OXTColor &r_words);
 	OXTObject *getcolorsource(uint2 p_di, bool &r_from_owner);
+	// OXT-Beyond: the parts of getforecolor (object.cpp)
+	void getinsidecolor(OXTContextType p_type, bool p_selected, OXTColor &r_color);
+	bool hasdarkcolor(Properties p_which);
+	bool getthemecolor(Properties p_which, uint2 p_di, Boolean p_reversed, OXTContextType p_type, bool p_selected, OXTColor &r_color);
+	Boolean getenginecolor(uint2 p_di, Boolean p_reversed, OXTContextType p_type, OXTColor &r_color, OXTPatternRef &r_pattern, int2 &x, int2 &y);
 	void setforeground(OXTDC *dc, uint2 di, Boolean rev, Boolean hilite = False, bool selected = false);
 	Boolean setcolor(uint2 index, const OXTString &eptr);
 	Boolean setcolors(const OXTString &data);

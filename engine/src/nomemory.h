@@ -33,6 +33,10 @@ class OXTExecContext;
 // memory for it. The script gets the error once the statement is over.
 void OXTNoMemoryTellScript(void);
 
+// The same from a thread that isn't the engine's. (The statement that runs at that time gets the
+// error.)
+void OXTNoMemoryTellScriptFromThread(void);
+
 // How often something was left out since the program began. What is of no use unless it is whole,
 // as a script that is compiled, looks at this before and after
 uint32_t OXTNoMemoryGetCount(void);

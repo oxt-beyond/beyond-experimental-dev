@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "field.h"
 #include "font.h"
 #include "object.h"
+#include "paragraf.h"
 #include "styledtext.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -82,7 +83,16 @@ public:
 	{
 		// Record the current font atts for the field, in case blocks need to
 		// inherit them.
-		p_styled_text -> getfontattsnew(m_current_textfont, m_current_textsize, m_current_textstyle);
+		// OXT-Beyond: (and they look for their fonts with those of the field that
+		// their paragraphs are of. The styled text can have others: on a Mac each
+		// kind of control has its own. None was found then, and all of the text
+		// got the font, size and style of its last part)
+		OXTParagraph *t_paragraphs;
+		t_paragraphs = p_styled_text -> getparagraphs();
+		if (t_paragraphs != nil && t_paragraphs -> getparent() != nil)
+			t_paragraphs -> getparent() -> getfontattsnew(m_current_textfont, m_current_textsize, m_current_textstyle);
+		else
+			p_styled_text -> getfontattsnew(m_current_textfont, m_current_textsize, m_current_textstyle);
 
 		return true;
 	}

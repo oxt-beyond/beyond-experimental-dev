@@ -24,7 +24,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 
 #include "dbdrivercommon.h"
-#include "large_buffer.h"
 
 // MariaDB Connector/C (thirdparty/libmysql): mysql.h brings in what
 // MySQL Connector/C's mysql_com.h and mysql_version.h gave
@@ -57,7 +56,6 @@ protected:
 class DBConnection_MYSQL: public CDBConnection
 {
 public:
-    DBConnection_MYSQL(): m_internal_buffer(nullptr) {}
 	~DBConnection_MYSQL() {disconnect();}
 	Bool connect(char **args, int numargs);
 	void disconnect();
@@ -78,7 +76,5 @@ protected:
 	bool ExecuteQuery(char *p_query, DBString *p_arguments, int p_argument_count);
 	Bool connectFailed();
 	MYSQL mysql;
-private:
-    large_buffer_t *m_internal_buffer;
 };
 #endif

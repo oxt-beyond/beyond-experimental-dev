@@ -50,6 +50,18 @@ on TestUniDecodeWithAnEncoding
    end repeat
 end TestUniDecodeWithAnEncoding
 
+-- Letters that an encoding has no sign for (a face, and a letter of Hindi), in a text of
+-- some length. What is around them comes out
+on TestUniDecodeOfLettersThatAreNotThere
+   local tName, tText, tResult
+   put "before" & numToCodepoint(0x1F600) & "and" & numToCodepoint(0x0905) & "after them, and a few words more" into tText
+   repeat for each item tName in "Japanese,Korean,Chinese,Russian,Polish,Greek,Turkish,Hebrew,Arabic,Thai"
+      put uniDecode(__Utf16(tText), tName) into tResult
+      TestAssert tName && "(" & tResult & ")", \
+            tResult begins with "before" and tResult ends with "after them, and a few words more"
+   end repeat
+end TestUniDecodeOfLettersThatAreNotThere
+
 on TestAccentsInANSI
    TestAssertIs "to UTF-16", uniEncode("caf" & numToCodepoint(233), "ANSI"), __Utf16("caf" & numToCodepoint(233))
    TestAssertIs "from UTF-16", uniDecode(__Utf16("caf" & numToCodepoint(233)), "ANSI"), "caf" & numToCodepoint(233)

@@ -51,12 +51,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "revdb.h"
 
-void OXTU_path2std(char *p_path);
-void OXTU_path2native(char *p_path);
-void OXTU_fix_path(char *cstr);
-char *OXTS_getcurdir(void);
-char *OXTS_resolvepath(const char *path);
-
 #include <pwd.h>
 #include <unistd.h>
 #include <fcntl.h>

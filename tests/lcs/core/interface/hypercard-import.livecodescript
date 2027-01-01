@@ -1036,6 +1036,62 @@ on TestHyperCardImportAddColor
    _DeleteFolder tFolder
 end TestHyperCardImportAddColor
 
+-- The card order is in PAGE blocks, whose own order is in the LIST block. What is made of a
+-- stack without a LIST, with one that names a PAGE that there is none of, without a PAGE, and
+-- with a card that is in no PAGE (each of them 16 bytes here, from the 24th on)
+on TestHyperCardImportWithoutAWholeCardOrder
+   local tFolder, tWhole, tData, tList, tPage, tWhat, tStack, tI, tIds, tLog
+   put _NewFolder("order") into tFolder
+   put url ("binfile:" & TestGetInputFile("hypercard/TestCardsBackgrounds.stack")) into tWhole
+   put byteOffset("LIST", tWhole) into tList
+   put byteOffset("PAGE", tWhole) into tPage
+   repeat for each item tWhat in "no list,a list of another page,no page,a card in no page,a list of another page and a card in no page"
+      put tWhole into tData
+      if tWhat is "no list" then put "FREE" into byte tList to tList + 3 of tData
+      if tWhat begins with "a list of another page" then put numToByte(99) into byte tList + 44 of tData
+      if tWhat is "no page" then put "FREE" into byte tPage to tPage + 3 of tData
+      if tWhat contains "a card in no page" then
+         repeat with tI = 0 to 3
+            put numToByte(0) into byte tPage + 20 + 16 + tI of tData
+         end repeat
+      end if
+      put tData into url ("binfile:" & tFolder & "Order")
+      put _ImportPath(tFolder & "Order") into tStack
+      put empty into tIds
+      repeat with tI = 1 to the number of cards of stack tStack
+         put "," & the id of card tI of stack tStack after tIds
+      end repeat
+      put tWhat & ":" && char 2 to -1 of tIds after tLog
+      if "cards that are in no page were left out" is in the hcImportStat then put " (and others)" after tLog
+      put return after tLog
+      _Close tStack
+   end repeat
+   TestAssertIs "the cards, in their order", tLog, \
+         "no list: 2842,3767,4162,4585,4660,5225" & return & \
+         "a list of another page: 2842,3767,4162,4585,4660,5225" & return & \
+         "no page: 2842,3767,4162,4585,4660,5225" & return & \
+         "a card in no page: 2842,4162,4585,4660,5225 (and others)" & return & \
+         "a list of another page and a card in no page: 2842 (and others)" & return
+   _DeleteFolder tFolder
+end TestHyperCardImportWithoutAWholeCardOrder
+
+-- The colours of a background that has nothing on it: they are its first and only part
+on TestHyperCardImportAddColorOfAnEmptyBackground
+   local tFolder, tFork, tStack
+   put _NewFolder("addcolor-empty") into tFolder
+   _CopyInput "TestCardsBackgrounds.stack", tFolder & "HC Empty"
+   put url ("binfile:" & TestGetInputFile("hypercard/forks/AddColor.rsrc")) into tFork
+   -- (the number of background 2670's colours becomes that of this stack's first background)
+   put binaryEncode("n", 2769) into byte 1878 to 1879 of tFork
+   put tFork into url ("binfile:" & tFolder & "HC Empty.rsrc")
+   put _ImportPath(tFolder & "HC Empty") into tStack
+   TestAssertIs "the background's parts", the number of controls of bkgnd id 2769 of stack tStack, 1
+   TestAssertIs "what it is", the short name of control 1 of bkgnd id 2769 of stack tStack, "HC AddColor"
+   TestAssertIs "a rectangle", _Pixel(the long id of image 1 of bkgnd id 2769 of stack tStack, 450, 315), "0,0,255"
+   _Close tStack
+   _DeleteFolder tFolder
+end TestHyperCardImportAddColorOfAnEmptyBackground
+
 on TestHyperCardImportDamagedStacks
    -- Stacks damaged by a mutation fuzzer, from the test stacks above (see
    -- hypercard/damaged/README.md): each one crashed the engine, in a text

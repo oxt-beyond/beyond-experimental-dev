@@ -49,27 +49,21 @@ class TheLabelIsLevelWithItsBox(unittest.TestCase):
         self.src = read('engine', 'src', 'buttondraw.cpp')
 
     def test_lift_is_two_pixels_except_beside_a_native_box(self):
-        helper = self.src[self.src.index('static coord_t OXTButtonMacLabelLift('):]
+        # on a Mac: Windows and Linux have no lift
+        helper = self.src[self.src.index('static coord_t OXTButtonLabelLift('):]
         helper = helper[:helper.index('\n}\n')]
-        self.assertIn('return p_beside_native_box ? 0 : 2;', helper)
+        self.assertTrue(helper.endswith('#if defined(_MACOSX)\n\treturn p_beside_native_box ? 0 : 2;\n'
+                                        '#else\n\treturn 0;\n#endif'), helper)
 
     def test_only_a_check_box_or_radio_button_with_its_box_is_level(self):
-        self.assertIn('OXTButtonMacLabelLift(indicator && !(flags & F_SHOW_ICON) '
+        self.assertIn('OXTButtonLabelLift(d.indicator && !(flags & F_SHOW_ICON) '
                       '&& !(flags & F_AUTO_ARM) && IsMacLFAM())', self.src)
 
     def test_both_label_layouts_use_the_lift(self):
         # One line and several lines: the same lift, nothing else changed
-        self.assertIn('sy = floorf(centery + (fascent-fdescent)/2 + 0.5f) - t_mac_label_lift;', self.src)
-        self.assertIn('sy = centery - (nlines * fheight / 2) + fleading/2 + fascent - t_mac_label_lift;',
-                      self.src)
-        self.assertNotIn('(fascent-fdescent)/2 + 0.5f) - 2;', self.src)
-        # Windows and Linux keep their own line, with no lift
-        self.assertIn('sy = floorf(centery + (fascent-fdescent)/2 + 0.5f);', self.src)
-
-    def test_the_lift_is_the_macs_alone(self):
-        start = self.src.index('static coord_t OXTButtonMacLabelLift(')
-        self.assertEqual(self.src.rfind('#if defined(_MACOSX)', 0, start),
-                         self.src.rfind('#if', 0, start))
+        self.assertIn('n.sy = floorf(d.centery + (n.ascent-n.descent)/2 + 0.5f) - t_lift;', self.src)
+        self.assertIn('n.sy = d.centery - (n.count * n.height / 2) + fleading/2 + n.ascent - t_lift;', self.src)
+        self.assertEqual(self.src.count('(n.ascent-n.descent)/2 + 0.5f)'), 1)
 
 
 # Rows measured from 0.2.8 on macOS 26 (box, label), 23 pixels high

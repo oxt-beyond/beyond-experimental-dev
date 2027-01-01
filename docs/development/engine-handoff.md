@@ -37,7 +37,7 @@ numbers are those of 1 January 2027.
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |
 | Calls whose failure is not looked at (`UNCHECKED`) | 1,829 | 0 |
 | Memory released by hand | About 2,100 places | Only in classes whose job it is |
-| Functions longer than 400 lines | 17, the longest 876 | 0 |
+| Functions longer than 400 lines | None (there were 18, the longest 878) | Done, `test_function_lengths.py` holds it |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
 | Lines that the tests run | 78.7% (1 January 2027; 73% on 28 December) | 85% |
 
@@ -134,11 +134,14 @@ average, from opened to merged.
   fails the statement with an error that the script can catch, and a small one comes from
   memory that the engine keeps back. `nomemory.h` has what the engine's code needs for it.
 * The core of the engine is done: libfoundation, fields, files and the network, pictures and
-  the canvas, and all the rest that is not one system's or a window's. Some 2,050 calls were
-  noted as `UNCHECKED`, about 940 are left. `python3 tools/ci/unchecked_calls.py count` says
-  how many, and CI fails if a pull request adds one.
-* What is left is one pull request each for the files that talk to the system, for printing,
-  players, externals and the builders, and for stacks, windows and buttons.
+  the canvas, and all the rest that is not one system's or a window's. So are stacks, their
+  windows and files, and buttons. Some 2,050 calls were noted as `UNCHECKED`, about 520 are
+  left. `python3 tools/ci/unchecked_calls.py count` says how many, and CI fails if a pull
+  request adds one.
+* Printing, clips, sensors, dates, the players, externals, databases (`revdb`), the browser
+  (`libbrowser`), the installer's mode and the builders (`deploy*.cpp`) are done. A build that
+  fails has one reason, and no memory stays the reason (`OXTDeployThrow` in `deploy_file.cpp`).
+* What is left is the files that talk to the system.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
@@ -171,12 +174,13 @@ average, from opened to merged.
   more in the engine: a script is told "alternate language not found". More of these dates
   are in section 2.9 of the [plan](engine-modernization-plan.md).
 
-### 5. The longest functions (about 4)
+### 5. The longest functions (done)
 
-The 17 functions of more than 400 lines are taken apart after tests cover them:
-`exec-property.cpp`, `property.cpp`, `buttondraw.cpp`, `stack2.cpp`, `chunk.cpp`,
-`scriptpt.cpp` and `osxprinter-drawing.cpp` have the longest. This gains
-the least, so it is the stage to drop if something more useful comes up.
+There were 18 functions of more than 400 lines. One, for the disk images of a Mac, was never
+compiled and is gone. The others were taken apart after tests covered them, with a function for
+each thing that they did, and what the engine does stayed the same.
+`tools/ci/tests/test_function_lengths.py` stops a new one, and lists those over any length:
+`python3 tools/ci/tests/test_function_lengths.py 300`.
 
 ### Beside the stages: tests for 85% of the lines
 
@@ -217,8 +221,10 @@ Arabic, cells and lines (`fmovefocus_visual` and `MoveAsSeen` in `paragraf.cpp`)
 places in the text are seen at one point, a key keeps the one that it went to (`keepfocus`).
 Two things were looked at and stay: a stack can't be deleted while one of its groups is edited
 and says so with an error, and a scrollbar's thumb that is let go outside of it says `mouseUp`.
-One is left: to the keys, a word of one letter and the one behind it are one word
-(`EndOfNextWord`).
+To the keys by words, the word that the insertion point is in, or at, is the next one and the
+one before (`IsInWord`). A key out of a selection goes to the end that is seen on its side
+(`GoesToEndOfSelection`). The press of a scrollbar ends with the button whatever a handler did
+(`ispressed` in `scrolbar.cpp`), and a key opens a menu wherever the mouse is (`openmenu`).
 
 ## What stays as it is, on purpose
 

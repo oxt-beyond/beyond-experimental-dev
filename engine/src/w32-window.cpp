@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "startup.h"
 #include "interface-settings.h"
 #include "region.h"
+#include "nomemory.h"
 #include "redraw.h"
 
 #include "w32-appearance.h"
@@ -326,7 +327,7 @@ void OXTWindowsStackWindow::SetOpacity(uint8_t p_level)
 			t_is_xp_menu = (m_stack.getrealmode() == WM_PULLDOWN || m_stack.getrealmode() == WM_POPUP || m_stack.getrealmode() == WM_CASCADE) && (OXTThemeGetCurrent() && OXTThemeGetCurrent()->getthemeid() == LF_NATIVEWIN);
 
             OXTAutoStringRefAsWString t_window_name;
-            /* UNCHECKED */ t_window_name.Lock(OXTNameGetString(m_stack.getname()));
+            OXTOrTellScript(t_window_name.Lock(OXTNameGetString(m_stack.getname())));
             m_handle -> handle . window = (OXTSysWindowHandle)CreateWindowExW(t_ex_style, OXT_WIN_CLASS_NAME_W, *t_window_name, t_style | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, t_rect . left, t_rect . top, t_rect . right - t_rect . left, t_rect . bottom - t_rect . top, NULL, NULL, OXThInst, NULL);
 			
 			//-- tperry 11th October 2025
@@ -455,7 +456,7 @@ void OXTWindowsStackWindow::Make(void)
 	HWND t_parenthwnd = NULL;
 
         OXTAutoStringRefAsWString t_window_name;
-        /* UNCHECKED */ t_window_name.Lock(OXTNameGetString(m_stack.getname()));
+        OXTOrTellScript(t_window_name.Lock(OXTNameGetString(m_stack.getname())));
         m_handle -> handle . window = (OXTSysWindowHandle)CreateWindowExW(exstyle, OXT_WIN_CLASS_NAME_W, *t_window_name, wstyle | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, x, y, width, height,
                                                                        t_parenthwnd, NULL, OXThInst, NULL);
 	
@@ -561,7 +562,8 @@ void OXTWindowsStackWindow::Constrain(intptr_t lp)
 	int4 dy = wrect.bottom - wrect.top - t_rect.height;
 	LPMINMAXINFO mmptr = (LPMINMAXINFO)lp;
 	OXTDisplay t_display;
-	/* UNCHECKED */ OXTscreen -> getnearestdisplay(m_stack.getrect(), t_display);
+	if (!OXTscreen -> getnearestdisplay(m_stack.getrect(), t_display))
+		return;
 	OXTGFloat t_screenPixelScale = t_display . pixel_scale;
 
 	// AB-2018-10-23: We no longer support Windows 98 -> remove clamping
@@ -753,8 +755,12 @@ void OXTWindowsStackWindow::DoSetTitle(OXTStringRef p_title)
         OXTAutoStringRef t_title;
         if (OXTBidiFirstStrongIsolate(p_title, 0) != 0)
         {
-            /* UNCHECKED */ OXTStringMutableCopy(p_title, &t_title);
-            /* UNCHECKED */ OXTStringPrependChar(*t_title, 0x202B);
+            if (!OXTStringMutableCopy(p_title, &t_title) ||
+                !OXTStringPrependChar(*t_title, 0x202B))
+            {
+                OXTNoMemoryTellScript();
+                return;
+            }
         }
         else
         {
@@ -762,13 +768,21 @@ void OXTWindowsStackWindow::DoSetTitle(OXTStringRef p_title)
         }
         
         OXTAutoStringRefAsWString t_title_w;
-		/* UNCHECKED */ t_title_w . Lock(*t_title);
+		if (!t_title_w . Lock(*t_title))
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
 		SetWindowTextW((HWND)m_handle -> handle . window, *t_title_w);
 	}
 	else
 	{
 		OXTAutoStringRefAsCString t_title_a;
-		/* UNCHECKED */ t_title_a . Lock(p_title);
+		if (!t_title_a . Lock(p_title))
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
 		SetWindowTextA((HWND)m_handle->handle.window, *t_title_a);
 	}
 }
@@ -871,7 +885,8 @@ void OXTScreenDC::platform_boundrect(OXTRectangle &rect, Boolean title, Window_m
 	if (m >= WM_MODAL)
 	{
 		OXTDisplay t_display;
-		/* UNCHECKED */ getnearestdisplay(rect, t_display);
+		if (!getnearestdisplay(rect, t_display))
+			return;
 		srect = t_display . workarea;
 	}
 	else

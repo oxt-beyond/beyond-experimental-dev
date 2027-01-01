@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 
 #include "exec.h"
+#include "nomemory.h"
 #include "stack.h"
 #include "stack-host.h"
 #include "dispatch.h"
@@ -356,7 +357,11 @@ OXTStack *OXTStack::findstackname(OXTNameRef p_name)
 OXTStack *OXTStack::findstackname_string(OXTStringRef p_string)
 {
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTNameCreate(p_string, &t_name);
+	if (!OXTNameCreate(p_string, &t_name))
+	{
+		OXTNoMemoryTellScript();
+		return NULL;
+	}
 	return findstackname(*t_name);
 }
 
@@ -365,9 +370,10 @@ OXTStack *OXTStack::findsubstackname(OXTNameRef p_name)
 	if (findname(CT_STACK, p_name) != nil)
 		return this;
     
+	// OXT-Beyond: (the templateStack is no main stack, and in no other stack either)
 	OXTStack *sptr = this;
 	uint2 num = 0;
-	if (!OXTdispatcher->ismainstack(this) && !OXTU_stoui2(OXTNameGetString(p_name), num))
+	if (parent && !OXTdispatcher->ismainstack(this) && !OXTU_stoui2(OXTNameGetString(p_name), num))
 		sptr = parent->getstack();
 	if (sptr->substacks != NULL)
 	{
@@ -413,7 +419,7 @@ OXTStack *OXTStack::findsubstackid(uint4 fid)
 		return this;
 
 	OXTStack *sptr = this;
-	if (!OXTdispatcher->ismainstack(this))
+	if (parent && !OXTdispatcher->ismainstack(this))
 		sptr = parent->getstack();
 	if (substacks != NULL)
 	{
@@ -441,7 +447,8 @@ OXTObject *OXTStack::getobjname(Chunk_term type, OXTNameRef p_name)
 	}
 	if (type == CT_AUDIO_CLIP || type == CT_VIDEO_CLIP)
 	{
-		/* UNCHECKED */ getAVname(type, p_name, optr);
+		if (getAVname(type, p_name, optr))
+			return optr;
 	}
 	else
 	{
@@ -506,17 +513,30 @@ public:
 	OXTStackCardsWalk(OXTStack *p_stack, OXTCard *p_first)
 		: m_stack(p_stack), m_keeper(p_stack), m_own_card(p_stack -> curcard),
 		  m_is_inner(p_stack -> m_own_card != nil), m_editing(p_stack -> editing),
-		  m_next(0), m_is_finished(false)
+		  m_count(0), m_next(0), m_is_ready(true), m_is_finished(false)
 	{
 		if (p_first == nil)
 			return;
+		uindex_t t_count = 0;
 		OXTCard *t_card = p_first;
 		do
 		{
-			m_cards . emplace_back(t_card);
+			t_count++;
 			t_card = t_card -> next();
 		}
 		while (t_card != p_first);
+
+		m_cards = new (nothrow) OXTCardHandle[t_count];
+		if (*m_cards == nil)
+		{
+			m_is_ready = OXTErrorThrowOutOfMemory();
+			return;
+		}
+		for (; m_count < t_count; m_count++)
+		{
+			m_cards[m_count] = t_card -> GetHandle();
+			t_card = t_card -> next();
+		}
 	}
 
 	~OXTStackCardsWalk(void)
@@ -524,10 +544,22 @@ public:
 		Finish();
 	}
 
+	// False when there was no memory for the list of the cards: none is looked at then.
+	bool IsReady(void) const
+	{
+		return m_is_ready;
+	}
+
+	// How many cards there were at the beginning.
+	uindex_t GetCount(void) const
+	{
+		return m_count;
+	}
+
 	// Look at the next card. False when there is none, or no stack any more.
 	bool Next(void)
 	{
-		while (!m_stack -> isdeleted() && m_next < m_cards . size())
+		while (!m_stack -> isdeleted() && m_next < m_count)
 			if (m_cards[m_next++] . IsValid())
 			{
 				m_stack -> lookatcard(m_cards[m_next - 1] . Get());
@@ -568,8 +600,10 @@ private:
 	OXTCardHandle m_own_card;
 	bool m_is_inner;
 	OXTGroup *m_editing;
-	std::vector<OXTCardHandle> m_cards;
+	OXTAutoPointer<OXTCardHandle[]> m_cards;
+	uindex_t m_count;
 	uindex_t m_next;
+	bool m_is_ready;
 	bool m_is_finished;
 };
 
@@ -621,11 +655,15 @@ bool OXTStack::sort(OXTExecContext &ctxt, Sort_type dir, Sort_type form,
 		return false;
 	leaveedit();
 
-	OXTDefaultStackBefore t_default_before;
-	OXTDefaultStackSet(this);
+	// (There is one for each card at most)
 	OXTStackCardsWalk t_walk(this, curcard);
 	OXTAutoArrayZeroedNonPod<OXTSortnode> items;
 	uint4 nitems = 0;
+	if (!t_walk.IsReady() || !items.New(t_walk.GetCount()))
+		return false;
+
+	OXTDefaultStackBefore t_default_before;
+	OXTDefaultStackSet(this);
     
     extern void OXTStringsSortAddItem(OXTExecContext &ctxt, OXTSortnode *items, uint4 &nitems, int form, OXTValueRef p_input, OXTExpression *by, OXTErrorKeyCapture *p_capture);
     extern void OXTStringsSort(OXTSortnode *p_items, uint4 nitems, Sort_type p_dir, Sort_type p_form, OXTStringOptions p_options);
@@ -635,7 +673,6 @@ bool OXTStack::sort(OXTExecContext &ctxt, Sort_type dir, Sort_type form,
 		while (t_walk.Next())
 		{
 			// OXT-Beyond: (the number of the card, as it can be deleted meanwhile)
-			items.Extend(nitems + 1);
 			items[nitems].data = (void *)(uintptr_t)t_walk.GetNumber();
 
             if (!marked || curcard->getmark())
@@ -644,12 +681,13 @@ bool OXTStack::sort(OXTExecContext &ctxt, Sort_type dir, Sort_type form,
 
                 // OXT-Beyond: an error for this card (it has no such field) is not one
                 //   for the next. It stayed, so all cards after it counted as empty.
+                OXTOrTellIfNoMemory(!ctxt . HasError());
                 ctxt . IgnoreLastError();
             }
             else
             {
                 if (form == ST_DATETIME || form == ST_NUMERIC)
-                    /* UNCHECKED */ OXTNumberCreateWithReal(-MAXREAL8, items[nitems].nvalue);
+                    OXTMust(OXTNumberCreateWithReal(-MAXREAL8, items[nitems].nvalue));
                 else if (form == ST_BINARY)
                     items[nitems] . dvalue = OXTValueRetain(kOXTEmptyData);
                 else
@@ -692,10 +730,8 @@ bool OXTStack::sort(OXTExecContext &ctxt, Sort_type dir, Sort_type form,
 	return true;
 }
 
-void OXTStack::breakstring(OXTStringRef source, OXTStringRef*& dest, uindex_t &nstrings, Find_mode fmode)
+bool OXTStack::breakstring(OXTStringRef source, OXTAutoStringRefArray& r_strings, Find_mode fmode)
 {
-    OXTAutoArray<OXTStringRef> t_strings;
-    nstrings = 0;
 	switch (fmode)
 	{
 	case FM_NORMAL:
@@ -720,12 +756,12 @@ void OXTStack::breakstring(OXTStringRef source, OXTStringRef*& dest, uindex_t &n
                     remaining_chars--;
                 }
                 
-                OXTStringRef t_word;
+                OXTAutoStringRef t_word;
                 uindex_t t_word_length;
                 t_word_length = l - t_word_start;
-                nstrings++;
-                /* UNCHECKED */ OXTStringCopySubstring(source, OXTRangeMake(t_word_start, t_word_length), t_word);
-				t_strings . Push(t_word);
+                if (!OXTStringCopySubstring(source, OXTRangeMake(t_word_start, t_word_length), &t_word) ||
+                    !r_strings . Push(*t_word))
+                    return false;
         
                 uindex_t t_space_start, t_spaces_length;
                 t_space_start = l;
@@ -739,22 +775,18 @@ void OXTStack::breakstring(OXTStringRef source, OXTStringRef*& dest, uindex_t &n
 	case FM_STRING:
 	case FM_WHOLE:
 	default:
-        nstrings = 0;
 		break;
     }
 
-    if (nstrings == 0)
-        t_strings . Push(OXTValueRetain(source));
-
-    t_strings . Take(dest, nstrings);
+    return r_strings . Count() != 0 || r_strings . Push(source);
 }
 
 Boolean OXTStack::findone(OXTExecContext &ctxt, Find_mode fmode,
-                         OXTStringRef *strings, uint2 nstrings,
+                         OXTAutoStringRefArray& strings,
                          OXTChunk *field, Boolean firstcard)
 {
 	Boolean firstword = True;
-	uint2 i = 0;
+	uindex_t i = 0;
 	if (field != NULL)
 	{
 		OXTObject *optr;
@@ -771,7 +803,7 @@ Boolean OXTStack::findone(OXTExecContext &ctxt, Find_mode fmode,
 			if (optr->gettype() == CT_FIELD)
 			{
 				OXTField *searchfield = (OXTField *)optr;
-				while (i < nstrings)
+				while (i < strings.Count())
 					if (!searchfield->find(t_context, curcard->getid(), fmode, strings[i], firstword))
 						return False;
 					else
@@ -786,7 +818,7 @@ Boolean OXTStack::findone(OXTExecContext &ctxt, Find_mode fmode,
 	}
 	else
 	{
-		while (i < nstrings)
+		while (i < strings.Count())
 			if (!curcard->find(ctxt, fmode, strings[i], firstcard, firstword))
 				return False;
 			else
@@ -801,24 +833,23 @@ Boolean OXTStack::findone(OXTExecContext &ctxt, Find_mode fmode,
 void OXTStack::find(OXTExecContext &ctxt, Find_mode fmode,
                    OXTStringRef tofind, OXTChunk *field)
 {
-	OXTStringRef *strings = NULL;
-	uindex_t nstrings;
-	breakstring(tofind, strings, nstrings, fmode);
+	OXTAutoStringRefArray strings;
 	OXTFieldHandle oldfound(OXTField::getfound());
 	Boolean firstcard = oldfound.IsValid();
 	
 	// A handler of the messages about the cards may delete the stack
 	OXTObjectKeeper t_keeper(this);
 	OXTStackCardsWalk t_walk(this, curcard);
+	if (!breakstring(tofind, strings, fmode) || !t_walk.IsReady())
+	{
+		// (The statement takes an error of the context for "not found")
+		OXTNoMemoryTellScript();
+		return;
+	}
 	while (t_walk.Next())
 	{
-		if (findone(ctxt, fmode, strings, nstrings, field, firstcard))
+		if (findone(ctxt, fmode, strings, field, firstcard))
 		{
-			for (uindex_t i = 0; i < nstrings; i++)
-                OXTValueRelease(strings[i]);
-            // OXT-Beyond: breakstring's array is an OXTAutoArray's (malloc)
-            OXTMemoryDeleteArray(strings);
-            
 			OXTField *newfound = OXTField::getfound();
 			OXTCard *newcard = curcard;
 			t_keeper.keep(newcard);
@@ -857,9 +888,6 @@ void OXTStack::find(OXTExecContext &ctxt, Find_mode fmode,
 	// MW-2011-08-17: [[ Redraw ]] Tell the stack to dirty all of itself.
 	if (!isdeleted())
 		dirtyall();
-    for (uindex_t i = 0 ; i < nstrings ; i++)
-        OXTValueRelease(strings[i]);
-	OXTMemoryDeleteArray(strings);
 	OXTScriptResultSet(OXTnotfoundstring);
 }
 
@@ -867,20 +895,20 @@ void OXTStack::markfind(OXTExecContext &ctxt, Find_mode fmode,
                        OXTStringRef tofind, OXTChunk *field, Boolean mark)
 {
 	OXTField::forgetfound();
-	OXTStringRef *strings = NULL;
-	uindex_t nstrings;
-	breakstring(tofind, strings, nstrings, fmode);
+	OXTAutoStringRefArray strings;
 	OXTStackCardsWalk t_walk(this, curcard);
+	if (!breakstring(tofind, strings, fmode) || !t_walk.IsReady())
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
 	while (t_walk.Next())
-		if (findone(ctxt, fmode, strings, nstrings, field, False))
+		if (findone(ctxt, fmode, strings, field, False))
 		{
 			OXTField::forgetfound();
 			curcard->setmark(mark);
 		}
 	t_walk.Finish();
-    for (uint4 i = 0 ; i < nstrings ; i++)
-        OXTValueRelease(strings[i]);
-	OXTMemoryDeleteArray(strings);
 	OXTField::forgetfound();
 }
 
@@ -899,6 +927,11 @@ void OXTStack::mark(OXTExecContext& ctxt, OXTExpression *p_where, bool p_mark)
 	else
 	{
 		OXTStackCardsWalk t_walk(this, cards);
+		if (!t_walk.IsReady())
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
 		OXTErrorsLocked t_locked;
 		while (t_walk.Next())
 		{
@@ -913,6 +946,7 @@ void OXTStack::mark(OXTExecContext& ctxt, OXTExpression *p_where, bool p_mark)
             {
                 // OXT-Beyond: an error for this card (it has no such field) is not
                 //   one for the next. It stayed, so no card after it was marked.
+                OXTOrTellIfNoMemory(false);
                 ctxt . IgnoreLastError();
             }
 		}

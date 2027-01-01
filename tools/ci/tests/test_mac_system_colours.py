@@ -117,35 +117,35 @@ class TheDrawing(unittest.TestCase):
     def setUp(self):
         self.obj = read('engine', 'src', 'object.cpp')
 
+    def kind(self, case):
+        """What OXTObject::hasdarkcolor says for a kind of object: whether the
+        engine has a dark colour of its own for it."""
+        dark = between(self.obj, '\nbool OXTObject::hasdarkcolor(', '\n}\n')
+        return re.search(r'return .*?;', dark[dark.index(case):]).group(0)
+
     def test_stacks_and_cards_take_the_theme_in_the_dark(self):
-        self.assertIn('if (t_skip_theme && (o->gettype() == CT_STACK || o->gettype() == CT_CARD))\n'
-                      '        t_skip_theme = false;', self.obj)
-        # after the menu buttons' exception, before the theme is asked
-        i = self.obj.index('if (t_skip_theme && (o->gettype() == CT_STACK')
-        self.assertLess(self.obj.index('bool t_skip_theme = t_use_dark_mode'), i)
-        self.assertLess(i, self.obj.index('if (!t_skip_theme &&'))
+        self.assertEqual(self.kind('case CT_STACK:\n        case CT_CARD:\n'), 'return false;')
+        # only what has one leaves the theme out, before it is asked
+        theme = between(self.obj, '\nbool OXTObject::getthemecolor(', '\n}\n')
+        own = theme.index('if (getforecolor_dark(p_type) && hasdarkcolor(p_which))\n        return false;')
+        self.assertLess(own, theme.index('OXTPlatformGetControlThemePropColor('))
 
     def test_what_fills_a_field_takes_the_theme_in_the_dark(self):
-        exempt = ('if (t_skip_theme && which == P_BACK_COLOR && o->gettype() == CT_FIELD && !o->getstate(CS_MENUFIELD))\n'
-                  '        t_skip_theme = false;')
-        self.assertEqual(self.obj.count(exempt), 1)
-        # inside getforecolor, after the theme is ruled out and before it is
-        # asked for the colour of the field that inherits (o)
-        drawing = between(self.obj, '\nBoolean OXTObject::getforecolor(', '\n}\n')
-        i = drawing.index(exempt)
-        self.assertLess(drawing.index('bool t_skip_theme = t_use_dark_mode'), i)
-        self.assertLess(i, drawing.index('if (!t_skip_theme &&'))
-        # only where the field and everything above it have no colour: the
+        self.assertEqual(self.kind('case CT_FIELD:\n'), 'return p_which != P_BACK_COLOR || getstate(CS_MENUFIELD);')
+        # the theme is asked for the colour of the field that inherits (o),
+        # and only where the field and everything above it have no colour: the
         # owners are asked first
-        self.assertLess(drawing.index('return parent->getforecolor(p_di, rev, hilite,'), i)
+        drawing = between(self.obj, '\nBoolean OXTObject::getforecolor(', '\n}\n')
+        self.assertLess(drawing.index('return parent->getforecolor(p_di, rev, hilite,'),
+                        drawing.index('if (o->getthemecolor(t_which, p_di, rev, dc_type, selected, c))'))
 
     def test_printed_in_the_light(self):
         # a stack, a card, and the words of the chosen tab
-        self.assertIn('if (dc_type == CONTEXT_TYPE_PRINTER &&\n'
-                      '            (o->gettype() == CT_STACK || o->gettype() == CT_CARD ||\n'
-                      '             (p_di == DI_PSEUDO_BUTTON_TEXT_SEL && o->gettype() == CT_BUTTON && '
-                      'static_cast<OXTButton *>(o)->getmenumode() == WM_TOP_LEVEL)))\n'
-                      '            t_control_state |= kOXTPlatformControlStateLightAppearance;', self.obj)
+        self.assertIn('if (p_type == CONTEXT_TYPE_PRINTER &&\n'
+                      '        (gettype() == CT_STACK || gettype() == CT_CARD ||\n'
+                      '         (p_di == DI_PSEUDO_BUTTON_TEXT_SEL && gettype() == CT_BUTTON && '
+                      'static_cast<OXTButton *>(this)->getmenumode() == WM_TOP_LEVEL)))\n'
+                      '        t_control_state |= kOXTPlatformControlStateLightAppearance;', self.obj)
 
     def test_the_effective_colours_ask_the_same_theme(self):
         getter = between(read('engine', 'src', 'exec-interface-object.cpp'),

@@ -59,8 +59,8 @@ struct OXTMultimediaQTVRConstraints;
 class OXTPlayerInterface
 {
 protected:
-	OXTStringRef filename;
-    OXTStringRef resolved_filename;
+	OXTAutoStringRef filename;
+    OXTAutoStringRef resolved_filename;
 	uint2 framerate;
 	Boolean disposable;
 	Boolean istmpfile;
@@ -68,7 +68,7 @@ protected:
 	real8 rate;
 	OXTPlayerDuration starttime;
 	OXTPlayerDuration endtime;
-	OXTStringRef userCallbackStr;  //string contains user movie callbacks
+	OXTAutoStringRef userCallbackStr;  //string contains user movie callbacks
 	uint2 formattedwidth;
 	uint2 formattedheight;
 	uint2 loudness;

@@ -58,8 +58,8 @@ enum
 
 struct OXTPlayerCallback
 {
-    OXTNameRef message;
-    OXTNameRef parameter;
+    OXTNewAutoNameRef message;
+    OXTNewAutoNameRef parameter;
     OXTPlayerDuration time;
 };
 
@@ -81,8 +81,7 @@ private:
     OXTPlayerHandle nextplayer;
     
 	OXTPlatformPlayerRef m_platform_player;
-    OXTPlayerCallback *m_callbacks;
-    uindex_t m_callback_count;
+    OXTAutoArrayZeroedNonPod<OXTPlayerCallback> m_callbacks;
     
     int m_grabbed_part;
     bool m_was_paused : 1;
@@ -396,7 +395,7 @@ public:
 
     bool hasfilename()
     {
-        return !OXTStringIsEmpty(filename);
+        return !OXTStringIsEmpty(*filename);
     }
     
     OXTRectangle resize(OXTRectangle rect);

@@ -93,7 +93,7 @@ private:
 	CefRefPtr<OXTCefBrowserClient> m_client;
 	
 	CefString m_user_agent;
-	char *m_javascript_handlers;
+	OXTBrowserAutoString m_javascript_handlers;
 	
 	CefRefPtr<CefListValue> m_js_handler_list;
 	// OXT-Beyond: guards the user agent and the handler list. A script sets
@@ -106,10 +106,10 @@ private:
 	int m_instance_id;
 	
 	CefRefPtr<CefListValue> GetJavaScriptHandlerList();
-	bool SyncJavaScriptHandlers();
+	void SyncJavaScriptHandlers();
 	// OXT-Beyond: the handler list through one frame (the frame a navigation
 	// committed in, or the main frame whose render process asked for it)
-	bool SyncJavaScriptHandlers(CefRefPtr<CefFrame> p_frame);
+	void SyncJavaScriptHandlers(CefRefPtr<CefFrame> p_frame);
 	
 	bool GetMessageResult(CefProcessId p_target, CefRefPtr<CefProcessMessage> p_message, CefRefPtr<OXTCefMessageResult> &r_result);
 	bool EvalJavaScript(const CefString &p_script, CefRefPtr<OXTCefMessageResult> &r_result);
@@ -135,7 +135,7 @@ public:
 	
 	// Browser Properties
 	
-	virtual char *GetSource(void);
+	virtual bool GetSource(char *&r_source);
 	virtual void SetSource(const char *p_source);
 	
 	virtual bool GetVerticalScrollbarEnabled(void);
@@ -144,7 +144,7 @@ public:
 	virtual bool GetHorizontalScrollbarEnabled(void);
 	virtual void SetHorizontalScrollbarEnabled(bool p_scrollbars);
 	
-	virtual char *GetUserAgent(void);
+	virtual bool GetUserAgent(char *&r_user_agent);
 	virtual void SetUserAgent(const char *p_user_agent);
 	
 	virtual bool GetAllowNewWindow(void);
@@ -153,7 +153,7 @@ public:
 	virtual bool GetEnableContextMenu(void);
 	virtual void SetEnableContextMenu(bool p_enable);
 	
-	virtual char *GetURL(void);
+	virtual bool GetURL(char *&r_url);
 	virtual bool GetImage(void*& r_data, int& r_length);
 
 	virtual bool GetIsSecure();
@@ -221,8 +221,10 @@ bool OXTCefStringFromUtf8String(const char *p_u8_string, CefString &r_cef_string
 
 bool OXTCefAuthSchemeFromCefString(const CefString &p_string, OXTCefAuthScheme &r_scheme);
 
-bool OXTCefListToBrowserList(CefRefPtr<CefListValue> p_list, OXTBrowserListRef &r_list);
-bool OXTCefDictionaryToBrowserDictionary(CefRefPtr<CefDictionaryValue> p_dict, OXTBrowserDictionaryRef &r_dict);
+// If these fail there was no memory, or there is a value of a type that no list here has: then
+// x_has_unknown_type is true
+bool OXTCefListToBrowserList(CefRefPtr<CefListValue> p_list, OXTBrowserListRef &r_list, bool &x_has_unknown_type);
+bool OXTCefDictionaryToBrowserDictionary(CefRefPtr<CefDictionaryValue> p_dict, OXTBrowserDictionaryRef &r_dict, bool &x_has_unknown_type);
 
 //////////
 

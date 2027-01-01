@@ -106,6 +106,9 @@ bool OXTEffectsAreWaiting(void);
 // None waits from then on.
 OXTEffectList *OXTEffectsTake(void);
 
+// p_effect and the others behind it
+void OXTEffectsDelete(OXTEffectList *p_effect);
+
 void OXTEffectsForget(void);
 
 // The part of the card in which "unlock screen" shows them, as the last "lock screen

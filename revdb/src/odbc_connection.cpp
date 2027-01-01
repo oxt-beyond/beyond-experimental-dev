@@ -31,6 +31,10 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #endif
 
 char DBConnection_ODBC::errmsg[512];
+
+// What ExecuteQuery gives beside ODBC's own results
+static const SQLRETURN k_no_memory = -1000;
+
 typedef unsigned short uint2;
 
 int UTF8ToUnicode(const char * lpSrcStr, int cchSrc, uint2 * lpDestStr, int cchDest);
@@ -176,12 +180,21 @@ void DBConnection_ODBC::disconnect()
 
 bool queryCallback(void *p_context, int p_placeholder, DBBuffer &p_output)
 {
-	p_output . append("?", 1);
-
 	PlaceholderMap *t_placeholder_map;
 	t_placeholder_map = (PlaceholderMap *)p_context;
 
-	t_placeholder_map -> elements = (int *)realloc(t_placeholder_map -> elements, sizeof(int) * (t_placeholder_map -> length + 1));
+	int *t_elements;
+	t_elements = (int *)realloc(t_placeholder_map -> elements, sizeof(int) * (t_placeholder_map -> length + 1));
+	if (t_elements == NULL)
+	{
+		p_output . setFailed();
+		return false;
+	}
+	t_placeholder_map -> elements = t_elements;
+
+	if (!p_output . append("?", 1))
+		return false;
+
 	t_placeholder_map -> elements[t_placeholder_map -> length] = p_placeholder;
 	t_placeholder_map -> length += 1;
 
@@ -247,7 +260,9 @@ Bool DBConnection_ODBC::sqlExecute(char *p_query, DBString *p_arguments, int p_a
 	}
 
 	// OK-2007-09-10 : Bug 5360
-	if (!t_result) 
+	if (t_query_result == k_no_memory)
+		SetNoMemory();
+	else if (!t_result)
 		SetError(t_statement);
 	else
 		SetError(NULL);
@@ -281,24 +296,38 @@ DBCursor *DBConnection_ODBC::sqlQuery(char *p_query, DBString *p_arguments, int 
 		if (t_column_count != 0)
 		{
 			t_cursor = new (nothrow) DBCursor_ODBC();
-			if (!t_cursor -> open((DBConnection *)this, t_statement, p_rows))
-			{
-				delete t_cursor;
-				t_cursor = NULL;
-
-				SetError(t_statement);
-				SQLFreeStmt(t_statement, SQL_DROP);
-				t_statement = NULL;
-			}
+			if (t_cursor == NULL)
+				SetNoMemory();
 			else
 			{
-				addCursor(t_cursor);
-				SetError(NULL);
+				// (the statement is the cursor's from here)
+				bool t_opened;
+				t_opened = t_cursor -> open((DBConnection *)this, t_statement, p_rows);
+				if (t_opened)
+				{
+					addCursor(t_cursor);
+					SetError(NULL);
+				}
+				else
+				{
+					if (t_cursor -> isOutOfMemory())
+						SetNoMemory();
+					else
+						SetError(t_statement);
+					delete t_cursor;
+					t_cursor = NULL;
+				}
+				t_statement = SQL_NULL_HSTMT;
 			}
 		}
 	}
+	else if (t_result == k_no_memory)
+		SetNoMemory();
 	else
 		SetError(t_statement);
+
+	if (t_statement != SQL_NULL_HSTMT)
+		SQLFreeStmt(t_statement, SQL_DROP);
 
 	return (DBCursor *)t_cursor;
 }
@@ -340,18 +369,20 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 		t_result = SQLSetStmtAttr(t_statement, SQL_ATTR_CURSOR_TYPE, (SQLPOINTER)(SQLULEN)t_cursor_type, 0);
 		if (t_result != SQL_SUCCESS && t_result != SQL_SUCCESS_WITH_INFO)
 		{
-			SQLFreeStmt(t_statement, SQL_CLOSE);
+			SQLFreeStmt(t_statement, SQL_DROP);
 			return false;
 		}
 	}
 
 	char *t_parsed_query;
 	t_parsed_query = p_query;
+	ExternalOwned<char> t_made_query;
 
 	// The placeholder map contains a mapping from bind to argument.
 	PlaceholderMap t_placeholder_map;
 	t_placeholder_map . length = 0;
 	t_placeholder_map . elements = NULL;
+	ExternalOwned<int> t_placeholders;
 
 	if (t_success)
 	{
@@ -359,9 +390,13 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 		{
 			DBBuffer t_query_buffer(t_query_length + 1);
 			t_success = processQuery(p_query, t_query_buffer, queryCallback, &t_placeholder_map);
-				
+			t_placeholders . reset(t_placeholder_map . elements);
+			if (!t_success)
+				t_result = k_no_memory;
+
 			t_query_length = t_query_buffer . getSize();
-			t_parsed_query = t_query_buffer . grab();
+			t_made_query . reset(t_query_buffer . grab());
+			t_parsed_query = t_made_query . get();
 		}
 	}
 
@@ -370,8 +405,13 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 		t_result = SQLPrepareA(t_statement, (SQLCHAR *)t_parsed_query , t_query_length);
 		if (t_result == SQL_SUCCESS || t_result == SQL_SUCCESS_WITH_INFO)
 		{
-			SQLLEN *t_argument_sizes = new (nothrow) SQLLEN[t_placeholder_map . length];
-			if (BindVariables(t_statement, p_arguments, p_argument_count, t_argument_sizes, &t_placeholder_map))
+			// (one at least: without placeholders there is nothing to allocate, which may give NULL)
+			ExternalOwned<SQLLEN> t_argument_sizes((SQLLEN *)calloc(t_placeholder_map . length + 1, sizeof(SQLLEN)));
+			if (!t_argument_sizes)
+			{
+				t_result = k_no_memory;
+			}
+			else if (BindVariables(t_statement, p_arguments, p_argument_count, t_argument_sizes . get(), &t_placeholder_map))
 			{
 				t_result = SQLExecute(t_statement);
 			}
@@ -379,7 +419,6 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 			{
 				t_result = SQL_ERROR;
 			}
-			delete[] t_argument_sizes;
 		}
 		
 		if (t_result == SQL_NEED_DATA && useDataAtExecution())
@@ -394,12 +433,6 @@ bool DBConnection_ODBC::ExecuteQuery(char *p_query, DBString *p_arguments, int p
 			// OK-2008-01-16 : Bug 5725. Multi-line SQL statements would previously have appeared to fail
 			t_success = false;
 		}
-	}
-
-	if (p_argument_count != 0)
-	{
-		free(t_parsed_query);
-		free(t_placeholder_map . elements);
 	}
 
 	p_statement = t_statement;
@@ -480,6 +513,11 @@ void DBConnection_ODBC::SetError(SQLHSTMT p_statement)
 		SQLRETURN err = SQLErrorA(henv, hdbc, p_statement, t_state, &t_error, (SQLCHAR *)errmsg, SQL_MAX_MESSAGE_LENGTH-1, &t_errormsgsize);
 		if (err != SQL_SUCCESS)
 			errmsg[0] = '\0';
+}
+
+void DBConnection_ODBC::SetNoMemory()
+{
+	strcpy(errmsg, DBNoMemory);
 }
 
 /*getErrorMessage- return error string*/
@@ -580,9 +618,9 @@ void DBConnection_ODBC::getTables(char *buffer, int *bufsize)
 	if (!buffer)
 		*bufsize = 0;
 
-	SQLHSTMT querycursor;
+	SQLHSTMT querycursor = SQL_NULL_HSTMT;
 	SQLAllocStmt(hdbc,&querycursor);
-	DBCursor_ODBC *newcursor = NULL;
+	bool t_out_of_memory = false;
 	SQLRETURN err;
     err = SQLTablesA(querycursor, NULL ,0, NULL ,0, (SQLCHAR *)"%" , SQL_NTS, (SQLCHAR *)"TABLE" ,SQL_NTS);
 	if (err == SQL_SUCCESS || err == SQL_SUCCESS_WITH_INFO)
@@ -593,40 +631,46 @@ void DBConnection_ODBC::getTables(char *buffer, int *bufsize)
 		char *resultptr = result;
 		if (ncolumns)
 		{
-			newcursor = new (nothrow) DBCursor_ODBC();
-			if (newcursor->open((DBConnection *)this, querycursor, 1))
+			std::unique_ptr<DBCursor_ODBC> newcursor(new (nothrow) DBCursor_ODBC());
+			bool t_opened = false;
+			if (newcursor)
+			{
+				// (the statement is the cursor's from here)
+				t_opened = newcursor->open((DBConnection *)this, querycursor, 1);
+				querycursor = SQL_NULL_HSTMT;
+			}
+			t_out_of_memory = !newcursor || newcursor->isOutOfMemory();
+			if (t_opened)
 			{
 				if (!newcursor->getEOF())
 				{
 					while (True)
 					{
-						unsigned int colsize;
+						unsigned int colsize = 0;
 						char *coldata = newcursor -> getFieldDataBinary(3, colsize);
-						if (newcursor -> getFieldType(3) == FT_WSTRING)
+						ExternalOwned<char> t_converted;
+						if (coldata != NULL && newcursor -> getFieldType(3) == FT_WSTRING)
 						{
-							coldata = string_from_utf16((unsigned short *)coldata, colsize);
+							t_converted . reset(string_from_utf16((unsigned short *)coldata, colsize));
+							coldata = t_converted . get();
 							colsize = colsize / 2;
 						}
-						else
-							coldata = strdup(coldata);
-
-						if (buffer != NULL && ((resultptr - result) + (int)colsize + rowseplen ) > *bufsize)
+						if (coldata == NULL)
 						{
-							free(coldata);
+							t_out_of_memory = true;
 							break;
 						}
+
+						if (buffer != NULL && ((resultptr - result) + (int)colsize + rowseplen ) > *bufsize)
+							break;
 
 						if (buffer != NULL)
 							memcpy(resultptr, coldata, colsize);
 						resultptr += colsize;
 						newcursor -> next();
 						if (newcursor -> getEOF())
-						{
-							free(coldata);
 							break;
-						}
 
-						free(coldata);
 						if (buffer != NULL)
 							memcpy(resultptr, rowsep, rowseplen);
 						resultptr += rowseplen;
@@ -638,14 +682,12 @@ void DBConnection_ODBC::getTables(char *buffer, int *bufsize)
 				*resultptr++ = '\0';
 			else
 				resultptr += 1;
-			*bufsize = resultptr-result;
-			delete newcursor;
-			newcursor = NULL;
-			querycursor = NULL;
+			*bufsize = !t_out_of_memory ? (int)(resultptr-result) : -1;
 		}
 	}
+	if (querycursor != SQL_NULL_HSTMT)
+		SQLFreeStmt(querycursor, SQL_DROP);
 }
-
 
 
 #define ASCII             0x007f

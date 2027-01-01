@@ -369,6 +369,419 @@ bool OXTQuartzMetaContext::candomark(OXTMark *p_mark)
 	return true;
 }
 
+// OXT-Beyond: how the line of a shape is drawn
+void OXTQuartzMetaContext::domark_stroke(const OXTMarkStroke *p_stroke)
+{
+	float t_line_width;
+	t_line_width = p_stroke -> width == 0 ? 1.0f : p_stroke -> width;
+	
+	CGLineCap t_line_cap;
+	switch(p_stroke -> cap)
+	{
+		case CapButt:
+			t_line_cap = kCGLineCapButt;
+		break;
+		
+		case CapRound:
+			t_line_cap = kCGLineCapRound;
+		break;
+		
+		case CapProjecting:
+			t_line_cap = kCGLineCapSquare;
+		break;
+	}
+
+	CGLineJoin t_line_join;
+	switch(p_stroke -> join)
+	{
+		case JoinRound:
+			t_line_join = kCGLineJoinRound;
+		break;
+		
+		case JoinMiter:
+			t_line_join = kCGLineJoinMiter;
+		break;
+		
+		case JoinBevel:
+			t_line_join = kCGLineJoinBevel;
+		break;
+	}
+	
+	CGContextSetLineWidth(m_context, t_line_width);
+	CGContextSetLineCap(m_context, t_line_cap);
+	CGContextSetLineJoin(m_context, t_line_join);
+	// OXT-Beyond: how long a corner can be is for the graphic to say
+	CGContextSetMiterLimit(m_context, p_stroke -> width == 0 ? 10.0f : p_stroke -> miter_limit);
+	
+	// OXT-Beyond: (one length is that of the dashes and of the gaps)
+	if (p_stroke -> dash . length != 0)
+	{
+		CGFloat *t_lengths = new (nothrow) CGFloat[p_stroke -> dash . length];
+		for(uint4 i = 0; i < p_stroke -> dash . length; i++)
+			t_lengths[i] = p_stroke -> dash . data[i];
+		CGContextSetLineDash(m_context, p_stroke -> dash . offset, t_lengths, p_stroke -> dash . length);
+		delete[] t_lengths;
+	}
+}
+
+// OXT-Beyond: the pattern that a shape is filled with, or its line drawn with
+void OXTQuartzMetaContext::domark_pattern(const OXTMarkFill *p_fill, bool p_is_stroke)
+{
+	static CGPatternCallbacks s_pattern_callbacks =
+	{
+		0,
+		CGImagePatternDrawCallback,
+		(CGPatternReleaseInfoCallback)CGImageRelease
+	};
+
+	CGAffineTransform t_cg_transform;
+	t_cg_transform = CGContextGetCTM(m_context);
+	
+	OXTGImageRef t_image;
+	t_image = nil;
+	OXTGAffineTransform t_pattern_transform;
+	
+	// IM-2014-05-14: [[ HiResPatterns ]] Update pattern access to use lock function
+	/* UNCHECKED */ OXTPatternLockForContextTransform(p_fill->pattern, OXTGAffineTransformFromCGAffineTransform(t_cg_transform), t_image, t_pattern_transform);
+	
+	// OXT-Beyond: in the colour space of all other pictures. (In another one, a pattern had
+	//   other colours than on the screen.)
+	CGImageRef t_tile_image;
+	/* UNCHECKED */ OXTGImageToCGImage(t_image, OXTGIntegerRectangleMake(0, 0, OXTGImageGetWidth(t_image), OXTGImageGetHeight(t_image)), true, t_tile_image);
+	
+	// IM-2013-08-14: [[ ResIndependence ]] Append pattern image scale to pattern transform
+	
+	t_cg_transform = CGAffineTransformConcat(CGAffineTransformMakeTranslation(p_fill -> origin . x, p_fill -> origin . y), t_cg_transform);
+	t_cg_transform = CGAffineTransformConcat(OXTGAffineTransformToCGAffineTransform(t_pattern_transform), t_cg_transform);
+	
+	CGPatternRef t_pattern;
+	t_pattern = CGPatternCreate(
+		t_tile_image,
+		CGRectMake(0, 0, CGImageGetWidth(t_tile_image), CGImageGetHeight(t_tile_image)),
+		t_cg_transform,
+		CGImageGetWidth(t_tile_image), CGImageGetHeight(t_tile_image),
+		kCGPatternTilingNoDistortion,
+		true,
+		&s_pattern_callbacks);
+	
+	OXTPatternUnlock(p_fill->pattern, t_image);
+	
+	CGColorSpaceRef t_pattern_space;
+	t_pattern_space = CGColorSpaceCreatePattern(NULL);
+	
+	CGFloat t_components[1];
+	t_components[0] = 1.0f;
+	
+	if (p_is_stroke)
+	{
+		CGContextSetStrokeColorSpace(m_context, t_pattern_space);
+		CGContextSetStrokePattern(m_context, t_pattern, t_components);
+	}
+	else
+	{
+		CGContextSetFillColorSpace(m_context, t_pattern_space);
+		CGContextSetFillPattern(m_context, t_pattern, t_components);
+	}
+		
+	CGColorSpaceRelease(t_pattern_space);
+	CGPatternRelease(t_pattern);
+}
+
+// OXT-Beyond: the colour that a shape is filled with, or its line drawn with
+void OXTQuartzMetaContext::domark_colour(const OXTMarkFill *p_fill, bool p_is_stroke)
+{
+	CGFloat t_red;
+	t_red = p_fill -> colour . red / 65535.0f;
+	
+	CGFloat t_green;
+	t_green = p_fill -> colour . green / 65535.0f;
+	
+	CGFloat t_blue;
+	t_blue = p_fill -> colour . blue / 65535.0f;
+	
+	if (m_color)
+	{
+		if (p_is_stroke)
+			CGContextSetRGBStrokeColor(m_context, t_red, t_green, t_blue, 1.0f);
+		else
+			CGContextSetRGBFillColor(m_context, t_red, t_green, t_blue, 1.0f);
+	}
+	else
+	{
+		float t_level;
+		t_level = GRAYSCALE(t_red, t_green, t_blue);
+		
+		if (p_is_stroke)
+			CGContextSetGrayStrokeColor(m_context, t_level, 1.0f);
+		else
+			CGContextSetGrayFillColor(m_context, t_level, 1.0f);
+	}
+}
+
+void OXTQuartzMetaContext::domark_polygon(const OXTMarkPolygon& p_polygon, bool p_is_stroke)
+{
+	CGContextMoveToPoint(m_context, p_polygon . vertices[0] . x + 0.5f, p_polygon . vertices[0] . y + 0.5f);
+	for(uint2 i = 1; i < p_polygon . count; ++i)
+		CGContextAddLineToPoint(m_context, p_polygon . vertices[i] . x + 0.5f, p_polygon . vertices[i] . y + 0.5f);
+	// OXT-Beyond: the line around a closed polygon is closed as well
+	if (!p_is_stroke || p_polygon . closed)
+		CGContextClosePath(m_context);
+	CGContextDrawPath(m_context, p_is_stroke ? kCGPathStroke : kCGPathFill);
+}
+
+void OXTQuartzMetaContext::domark_text_background(const OXTMarkText& p_text, OXTStringRef p_string)
+{
+	OXTFontStruct *f;
+	f = OXTFontGetFontStruct(p_text . font);
+
+	CGContextSaveGState(m_context);
+	if (m_color)
+		CGContextSetRGBFillColor(m_context,
+			p_text . background -> colour . red / 65535.0f,
+			p_text . background -> colour . green / 65535.0f,
+			p_text . background -> colour . blue / 65535.0f,
+			1.0f);
+	else
+		CGContextSetGrayFillColor(m_context,
+			GRAYSCALE(p_text . background -> colour . red / 65535.0f,
+				p_text . background -> colour . green / 65535.0f,
+				p_text . background -> colour . blue / 65535.0f),
+			1.0f);
+
+	// MM-2014-04-16: [[ Bug 11964 ]] Prototype for OXTFontMeasureText now takes transform param. Pass through identity.
+	CGContextFillRect(m_context,
+		CGRectMake(p_text . position . x, p_text . position . y - f -> m_ascent - f -> m_leading,
+                   OXTFontMeasureText(p_text . font, p_string, OXTGAffineTransformMakeIdentity()), f -> m_ascent + f -> m_descent + f -> m_leading));
+	CGContextRestoreGState(m_context);
+}
+
+static CTTypesetterRef typesetter_from_text(OXTStringRef p_text, CTFontRef p_font)
+{
+    CFStringRef t_string;
+    /* UNCHECKED */ OXTStringConvertToCFStringRef(p_text, t_string);
+	
+	// Attributed strings, by default, assume a black text color (if no color
+	// attribute is present) and this overrides the current foreground color
+	// in the CGContext. To ensure that the CGContext's current foreground is
+	// used, the kCTForegroundColorFromContextAttributeName attribute must be
+	// set to true for the string.
+	
+	CFStringRef t_attr_names[2] =
+	{
+		kCTFontAttributeName,
+		kCTForegroundColorFromContextAttributeName,
+	};
+	
+	void *t_attr_values[2] =
+	{
+		(void *)p_font,			/* kCTFontAttributeName */
+		(void *)kCFBooleanTrue, /* kCTForegroundColorFromContextAttributeName */
+	};
+	
+	OXTStaticAssert(sizeof(t_attr_names) / sizeof(t_attr_names[0]) ==
+				   sizeof(t_attr_values) / sizeof(t_attr_values[0]));
+	
+    CFDictionaryRef t_attributes;
+    t_attributes = CFDictionaryCreate(NULL,
+									  (const void **)t_attr_names,
+									  (const void **)t_attr_values,
+									  sizeof(t_attr_names) / sizeof(t_attr_names[0]),
+									  &kCFTypeDictionaryKeyCallBacks,
+									  &kCFTypeDictionaryValueCallBacks);
+    
+    CFAttributedStringRef t_attributed_string;
+    t_attributed_string = CFAttributedStringCreate(NULL, t_string, t_attributes);
+    CFRelease(t_string);
+    CFRelease(t_attributes);
+    
+    CTTypesetterRef t_typesetter;
+    t_typesetter = CTTypesetterCreateWithAttributedString(t_attributed_string);
+    CFRelease(t_attributed_string);
+	return t_typesetter;
+}
+
+void OXTQuartzMetaContext::domark_text(const OXTMarkText& p_text)
+{
+	CGFloat x;
+	x = p_text . position . x;
+	
+	CGFloat y;
+	y = p_text . position . y;
+
+	OXTFontStruct *f;
+	f = OXTFontGetFontStruct(p_text . font);
+	
+    OXTAutoStringRef t_text;
+    if (p_text . unicode_override)
+        /* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)p_text . data, p_text . length, &t_text);
+    else
+        /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)p_text . data, p_text . length, &t_text);
+	
+	if (p_text . background != NULL)
+		domark_text_background(p_text, *t_text);
+	
+    bool t_success;
+    t_success = true;
+    
+    // Make the font
+    CTFontRef t_font = nil;
+    if (t_success)
+    {
+        extern CTFontRef ctfont_from_fontstruct(OXTFontStruct *p_font_struct);
+        t_font = ctfont_from_fontstruct(f);
+        if (t_font == nil)
+            t_success = false;
+    }
+    
+    // Build the typesetter
+    CTTypesetterRef t_typesetter = nil;
+    if (t_success)
+    {
+        t_typesetter = typesetter_from_text(*t_text, t_font);
+        t_success = (t_typesetter != nil);
+    }
+    
+    CTLineRef t_line;
+    t_line = nil;
+    if (t_success)
+    {
+        t_line = CTTypesetterCreateLine(t_typesetter, CFRangeMake(0, 0));
+        if (t_line == nil)
+            t_success = false;
+    }
+    
+    // Draw the line at the correct coordinates. Because we are drawing
+    // with a reversed y-axis, we need to apply a scale, too.
+    if (t_success)
+    {
+        CGContextConcatCTM(m_context, CGAffineTransformMake(1, 0, 0, -1, 0, m_page_height));
+        CGContextSetTextPosition(m_context, x, m_page_height - y);
+        CGContextSetTextDrawingMode(m_context, kCGTextFill);
+        CTLineDraw(t_line, m_context);
+    }
+    
+    if (t_line != nil)
+        CFRelease(t_line);
+    if (t_typesetter != nil)
+        CFRelease(t_typesetter);
+}
+
+void OXTQuartzMetaContext::domark_rectangle(const OXTMarkRectangle& p_rectangle, bool p_is_stroke)
+{
+    // MM-2014-04-23: [[ Bug 11884 ]] Inset the bounds.
+	CGRect t_bounds;
+	t_bounds = CGRectMake(p_rectangle . bounds . x + p_rectangle . inset / 2.0f, p_rectangle . bounds . y + p_rectangle . inset / 2.0f,
+						  p_rectangle . bounds . width - p_rectangle . inset, p_rectangle . bounds . height - p_rectangle . inset);
+	
+	CGContextAddRect(m_context, t_bounds);
+	if (p_is_stroke)
+		CGContextDrawPath(m_context, kCGPathStroke);
+	else
+		CGContextDrawPath(m_context, kCGPathFill);
+}
+
+void OXTQuartzMetaContext::domark_round_rectangle(const OXTMarkRoundRectangle& p_rectangle, bool p_is_stroke)
+{
+    // MM-2014-04-23: [[ Bug 11884 ]] Inset the bounds.
+	CGRect t_bounds;
+	t_bounds = CGRectMake(p_rectangle . bounds . x + p_rectangle . inset / 2.0f, p_rectangle . bounds . y + p_rectangle . inset / 2.0f,
+						  p_rectangle . bounds . width - p_rectangle . inset, p_rectangle . bounds . height - p_rectangle . inset);
+	
+	OSX_CGContextAddRoundedRect(m_context, t_bounds, p_rectangle . radius);
+	if (p_is_stroke)
+		CGContextDrawPath(m_context, kCGPathStroke);
+	else
+		CGContextDrawPath(m_context, kCGPathFill);
+}
+
+void OXTQuartzMetaContext::domark_arc(const OXTMarkArc& p_arc, bool p_is_stroke)
+{
+    // MM-2014-04-23: [[ Bug 11884 ]] Inset the bounds.
+	CGRect t_bounds;
+	t_bounds = CGRectMake(p_arc . bounds . x + p_arc . inset / 2.0f, p_arc . bounds . y + p_arc . inset / 2.0f,
+						  p_arc . bounds . width - p_arc . inset, p_arc . bounds . height - p_arc . inset);
+	
+	if (p_is_stroke)
+	{
+		if (p_arc . complete)
+			OSX_CGContextAddSegment(m_context, t_bounds, p_arc . start, p_arc . angle);
+		else
+			OSX_CGContextAddArc(m_context, t_bounds, p_arc . start, p_arc . angle);
+		CGContextDrawPath(m_context, kCGPathStroke);
+	}
+	else
+	{
+		OSX_CGContextAddSegment(m_context, t_bounds, p_arc . start, p_arc . angle);
+		CGContextDrawPath(m_context, kCGPathFill);
+	}
+}
+
+void OXTQuartzMetaContext::domark_image(const OXTMarkImage& p_image)
+{
+	int32_t t_dst_x, t_dst_y;
+	uint32_t t_dst_width, t_dst_height;
+
+	t_dst_x = p_image.dx - p_image.sx;
+	t_dst_y = p_image.dy - p_image.sy;
+	
+	// MW-2013-11-11: [[ Bug ]] Make sure we get the correct size of the image.
+	t_dst_width = OXTGImageGetWidth(p_image . descriptor . image);
+	t_dst_height = OXTGImageGetHeight(p_image . descriptor . image);
+
+	// MW-2013-10-01: [[ ImprovedPrint ]] First attempt to create a CGImage with the input data (PNG etc.)
+	CGImageRef t_image = nil;
+	if (p_image . descriptor . data_type != kOXTImageDataNone)
+		/* UNCHECKED */ OXTImageDataToCGImage(p_image . descriptor . data_type, p_image . descriptor . data_bits, p_image . descriptor . data_size, t_image);
+	
+	// MW-2013-10-01: [[ ImprovedPrint ]] If we didn't manage to use the input data, use the bitmap instead.
+	if (t_image == nil)
+		/* UNCHECKED */ OXTGImageToCGImage(p_image.descriptor.image, OXTGIntegerRectangleMake(0, 0, t_dst_width, t_dst_height), false, t_image);
+
+	CGContextClipToRect(m_context, CGRectMake(p_image . dx, p_image . dy, p_image . sw, p_image . sh));
+	
+	if (p_image.descriptor.has_transform)
+	{
+		CGAffineTransform t_transform = OXTGAffineTransformToCGAffineTransform(p_image.descriptor.transform);
+		CGContextTranslateCTM(m_context, t_dst_x, t_dst_y);
+		CGContextConcatCTM(m_context, t_transform);
+		CGContextTranslateCTM(m_context, -t_dst_x, -t_dst_y);
+	}
+
+	// OXT-Beyond: an image with two pixels to a point was printed twice as large
+	CGRect t_dst_rect;
+	t_dst_rect = CGRectMake(t_dst_x, t_dst_y, t_dst_width / p_image . xscale(), t_dst_height / p_image . yscale());
+	
+	CGContextScaleCTM(m_context, 1.0f, -1.0f);
+	t_dst_rect . origin . y = -(t_dst_rect . origin . y + t_dst_rect . size . height);
+	CGContextDrawImage(m_context, t_dst_rect, t_image);
+
+	// In theory this code should render hi-res including rotation, however something
+	// is slightly wrong with the transform logic somewhere...
+	/*CGContextSaveGState(m_context);
+	CGContextTranslateCTM(m_context, t_dst_rect . origin . x + t_dst_rect . size . width / 2.0f, -(t_dst_rect . origin . y + t_dst_rect . size . height / 2.0f));
+	CGContextScaleCTM(m_context, t_dst_width / CGImageGetWidth(t_image), t_dst_height / CGImageGetHeight(t_image));
+	CGContextRotateCTM(m_context, p_image . descriptor . angle * M_PI / 180.0f);
+	CGContextScaleCTM(m_context, 1.0f, -1.0f);
+	CGContextDrawImage(m_context, CGRectMake(-CGImageGetWidth(t_image) / 2.0f, -CGImageGetHeight(t_image) / 2.0f, CGImageGetWidth(t_image), CGImageGetHeight(t_image)), t_image);
+	CGContextRestoreGState(m_context);*/
+
+	CGImageRelease(t_image);
+}
+
+void OXTQuartzMetaContext::domark_group(OXTMark *p_mark)
+{
+	if (p_mark -> group . opacity != 255)
+	{
+		CGContextSetAlpha(m_context, p_mark -> group . opacity / 255.0f);
+		CGContextBeginTransparencyLayer(m_context, NULL);
+		executegroup(p_mark);
+		CGContextEndTransparencyLayer(m_context);
+		CGContextSetAlpha(m_context, 1.0f);
+	}
+	else
+		executegroup(p_mark);
+}
+
 void OXTQuartzMetaContext::domark(OXTMark *p_mark)
 {
 	CGContextSaveGState(m_context);
@@ -376,156 +789,16 @@ void OXTQuartzMetaContext::domark(OXTMark *p_mark)
 	CGContextClipToRect(m_context, CGRectMake(p_mark -> clip . x, p_mark -> clip . y, p_mark -> clip . width, p_mark -> clip . height));
 	
 	bool t_is_stroke;
-	if (p_mark -> stroke != NULL)
-	{
-		float t_line_width;
-		t_line_width = p_mark -> stroke -> width == 0 ? 1.0f : p_mark -> stroke -> width;
-		
-		CGLineCap t_line_cap;
-		switch(p_mark -> stroke -> cap)
-		{
-			case CapButt:
-				t_line_cap = kCGLineCapButt;
-			break;
-			
-			case CapRound:
-				t_line_cap = kCGLineCapRound;
-			break;
-			
-			case CapProjecting:
-				t_line_cap = kCGLineCapSquare;
-			break;
-		}
-	
-		CGLineJoin t_line_join;
-		switch(p_mark -> stroke -> join)
-		{
-			case JoinRound:
-				t_line_join = kCGLineJoinRound;
-			break;
-			
-			case JoinMiter:
-				t_line_join = kCGLineJoinMiter;
-			break;
-			
-			case JoinBevel:
-				t_line_join = kCGLineJoinBevel;
-			break;
-		}
-		
-		CGContextSetLineWidth(m_context, t_line_width);
-		CGContextSetLineCap(m_context, t_line_cap);
-		CGContextSetLineJoin(m_context, t_line_join);
-		// OXT-Beyond: how long a corner can be is for the graphic to say
-		CGContextSetMiterLimit(m_context, p_mark -> stroke -> width == 0 ? 10.0f : p_mark -> stroke -> miter_limit);
-		
-		// OXT-Beyond: (one length is that of the dashes and of the gaps)
-		if (p_mark -> stroke -> dash . length != 0)
-		{
-			CGFloat *t_lengths = new (nothrow) CGFloat[p_mark -> stroke -> dash . length];
-			for(uint4 i = 0; i < p_mark -> stroke -> dash . length; i++)
-				t_lengths[i] = p_mark -> stroke -> dash . data[i];
-			CGContextSetLineDash(m_context, p_mark -> stroke -> dash . offset, t_lengths, p_mark -> stroke -> dash . length);
-			delete[] t_lengths;
-		}
-		
-		t_is_stroke = true;
-	}
-	else
-		t_is_stroke = false;
+	t_is_stroke = p_mark -> stroke != NULL;
+	if (t_is_stroke)
+		domark_stroke(p_mark -> stroke);
 	
 	if (p_mark -> fill != NULL)
 	{
 		if (p_mark -> fill -> style == FillTiled)
-		{
-			static CGPatternCallbacks s_pattern_callbacks =
-			{
-				0,
-				CGImagePatternDrawCallback,
-				(CGPatternReleaseInfoCallback)CGImageRelease
-			};
-		
-			CGAffineTransform t_cg_transform;
-			t_cg_transform = CGContextGetCTM(m_context);
-			
-			OXTGImageRef t_image;
-			t_image = nil;
-			OXTGAffineTransform t_pattern_transform;
-			
-			// IM-2014-05-14: [[ HiResPatterns ]] Update pattern access to use lock function
-			/* UNCHECKED */ OXTPatternLockForContextTransform(p_mark->fill->pattern, OXTGAffineTransformFromCGAffineTransform(t_cg_transform), t_image, t_pattern_transform);
-			
-			// OXT-Beyond: in the colour space of all other pictures. (In another one, a pattern had
-			//   other colours than on the screen.)
-			CGImageRef t_tile_image;
-			/* UNCHECKED */ OXTGImageToCGImage(t_image, OXTGIntegerRectangleMake(0, 0, OXTGImageGetWidth(t_image), OXTGImageGetHeight(t_image)), true, t_tile_image);
-			
-			// IM-2013-08-14: [[ ResIndependence ]] Append pattern image scale to pattern transform
-			
-			t_cg_transform = CGAffineTransformConcat(CGAffineTransformMakeTranslation(p_mark -> fill -> origin . x, p_mark -> fill -> origin . y), t_cg_transform);
-			t_cg_transform = CGAffineTransformConcat(OXTGAffineTransformToCGAffineTransform(t_pattern_transform), t_cg_transform);
-			
-			CGPatternRef t_pattern;
-			t_pattern = CGPatternCreate(
-				t_tile_image,
-				CGRectMake(0, 0, CGImageGetWidth(t_tile_image), CGImageGetHeight(t_tile_image)),
-				t_cg_transform,
-				CGImageGetWidth(t_tile_image), CGImageGetHeight(t_tile_image),
-				kCGPatternTilingNoDistortion,
-				true,
-				&s_pattern_callbacks);
-			
-			OXTPatternUnlock(p_mark->fill->pattern, t_image);
-			
-			CGColorSpaceRef t_pattern_space;
-			t_pattern_space = CGColorSpaceCreatePattern(NULL);
-			
-			CGFloat t_components[1];
-			t_components[0] = 1.0f;
-			
-			if (t_is_stroke)
-			{
-				CGContextSetStrokeColorSpace(m_context, t_pattern_space);
-				CGContextSetStrokePattern(m_context, t_pattern, t_components);
-			}
-			else
-			{
-				CGContextSetFillColorSpace(m_context, t_pattern_space);
-				CGContextSetFillPattern(m_context, t_pattern, t_components);
-			}
-				
-			CGColorSpaceRelease(t_pattern_space);
-			CGPatternRelease(t_pattern);
-		}
+			domark_pattern(p_mark -> fill, t_is_stroke);
 		else
-		{
-			CGFloat t_red;
-			t_red = p_mark -> fill -> colour . red / 65535.0f;
-			
-			CGFloat t_green;
-			t_green = p_mark -> fill -> colour . green / 65535.0f;
-			
-			CGFloat t_blue;
-			t_blue = p_mark -> fill -> colour . blue / 65535.0f;
-			
-			if (m_color)
-			{
-				if (t_is_stroke)
-					CGContextSetRGBStrokeColor(m_context, t_red, t_green, t_blue, 1.0f);
-				else
-					CGContextSetRGBFillColor(m_context, t_red, t_green, t_blue, 1.0f);
-			}
-			else
-			{
-				float t_level;
-				t_level = GRAYSCALE(t_red, t_green, t_blue);
-				
-				if (t_is_stroke)
-					CGContextSetGrayStrokeColor(m_context, t_level, 1.0f);
-				else
-					CGContextSetGrayFillColor(m_context, t_level, 1.0f);
-			}
-		}
+			domark_colour(p_mark -> fill, t_is_stroke);
 	}
 	
 	switch(p_mark -> type)
@@ -537,13 +810,7 @@ void OXTQuartzMetaContext::domark(OXTMark *p_mark)
 		break;
 		
 		case MARK_TYPE_POLYGON:
-			CGContextMoveToPoint(m_context, p_mark -> polygon . vertices[0] . x + 0.5f, p_mark -> polygon . vertices[0] . y + 0.5f);
-			for(uint2 i = 1; i < p_mark -> polygon . count; ++i)
-				CGContextAddLineToPoint(m_context, p_mark -> polygon . vertices[i] . x + 0.5f, p_mark -> polygon . vertices[i] . y + 0.5f);
-			// OXT-Beyond: the line around a closed polygon is closed as well
-			if (!t_is_stroke || p_mark -> polygon . closed)
-				CGContextClosePath(m_context);
-			CGContextDrawPath(m_context, t_is_stroke ? kCGPathStroke : kCGPathFill);	
+			domark_polygon(p_mark -> polygon, t_is_stroke);
 		break;
 		
 		// OXT-Beyond: a shape with a fillRule, which can have holes. It was not printed.
@@ -553,251 +820,29 @@ void OXTQuartzMetaContext::domark(OXTMark *p_mark)
 		break;
 		
 		case MARK_TYPE_TEXT:
-		{
-			CGFloat x;
-			x = p_mark -> text . position . x;
-			
-			CGFloat y;
-			y = p_mark -> text . position . y;
-		
-			OXTFontStruct *f;
-			f = OXTFontGetFontStruct(p_mark -> text . font);
-			
-            OXTAutoStringRef t_text;
-            if (p_mark -> text . unicode_override)
-                /* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)p_mark -> text . data, p_mark -> text . length, &t_text);
-            else
-                /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_text);
-			
-			if (p_mark -> text . background != NULL)
-			{
-				CGContextSaveGState(m_context);
-				if (m_color)
-					CGContextSetRGBFillColor(m_context,
-						p_mark -> text . background -> colour . red / 65535.0f,
-						p_mark -> text . background -> colour . green / 65535.0f,
-						p_mark -> text . background -> colour . blue / 65535.0f,
-						1.0f);
-				else
-					CGContextSetGrayFillColor(m_context,
-						GRAYSCALE(p_mark -> text . background -> colour . red / 65535.0f,
-							p_mark -> text . background -> colour . green / 65535.0f,
-							p_mark -> text . background -> colour . blue / 65535.0f),
-						1.0f);
-
-				// MM-2014-04-16: [[ Bug 11964 ]] Prototype for OXTFontMeasureText now takes transform param. Pass through identity.
-				CGContextFillRect(m_context,
-					CGRectMake(x, y - f -> m_ascent - f -> m_leading,
-                               OXTFontMeasureText(p_mark -> text . font, *t_text, OXTGAffineTransformMakeIdentity()), f -> m_ascent + f -> m_descent + f -> m_leading));
-				CGContextRestoreGState(m_context);
-			}
-			
-            bool t_success;
-            t_success = true;
-            
-            // Make the font
-            CTFontRef t_font = nil;
-            if (t_success)
-            {
-                extern CTFontRef ctfont_from_fontstruct(OXTFontStruct *p_font_struct);
-                t_font = ctfont_from_fontstruct(f);
-                if (t_font == nil)
-                    t_success = false;
-            }
-            
-            // Build the typesetter
-            CTTypesetterRef t_typesetter = nil;
-            if (t_success)
-            {
-                CFStringRef t_string;
-                /* UNCHECKED */ OXTStringConvertToCFStringRef(*t_text, t_string);
-				
-				// Attributed strings, by default, assume a black text color (if no color
-				// attribute is present) and this overrides the current foreground color
-				// in the CGContext. To ensure that the CGContext's current foreground is
-				// used, the kCTForegroundColorFromContextAttributeName attribute must be
-				// set to true for the string.
-				
-				CFStringRef t_attr_names[2] =
-				{
-					kCTFontAttributeName,
-					kCTForegroundColorFromContextAttributeName,
-				};
-				
-				void *t_attr_values[2] =
-				{
-					(void *)t_font,			/* kCTFontAttributeName */
-					(void *)kCFBooleanTrue, /* kCTForegroundColorFromContextAttributeName */
-				};
-				
-				OXTStaticAssert(sizeof(t_attr_names) / sizeof(t_attr_names[0]) ==
-							   sizeof(t_attr_values) / sizeof(t_attr_values[0]));
-				
-                CFDictionaryRef t_attributes;
-                t_attributes = CFDictionaryCreate(NULL,
-												  (const void **)t_attr_names,
-												  (const void **)t_attr_values,
-												  sizeof(t_attr_names) / sizeof(t_attr_names[0]),
-												  &kCFTypeDictionaryKeyCallBacks,
-												  &kCFTypeDictionaryValueCallBacks);
-                
-                CFAttributedStringRef t_attributed_string;
-                t_attributed_string = CFAttributedStringCreate(NULL, t_string, t_attributes);
-                CFRelease(t_string);
-                CFRelease(t_attributes);
-                
-                t_typesetter = CTTypesetterCreateWithAttributedString(t_attributed_string);
-                CFRelease(t_attributed_string);
-                t_success = (t_typesetter != nil);
-            }
-            
-            CTLineRef t_line;
-            t_line = nil;
-            if (t_success)
-            {
-                t_line = CTTypesetterCreateLine(t_typesetter, CFRangeMake(0, 0));
-                if (t_line == nil)
-                    t_success = false;
-            }
-            
-            // Draw the line at the correct coordinates. Because we are drawing
-            // with a reversed y-axis, we need to apply a scale, too.
-            if (t_success)
-            {
-                CGContextConcatCTM(m_context, CGAffineTransformMake(1, 0, 0, -1, 0, m_page_height));
-                CGContextSetTextPosition(m_context, x, m_page_height - y);
-                CGContextSetTextDrawingMode(m_context, kCGTextFill);
-                CTLineDraw(t_line, m_context);
-            }
-            
-            if (t_line != nil)
-                CFRelease(t_line);
-            if (t_typesetter != nil)
-                CFRelease(t_typesetter);
-		}
+			domark_text(p_mark -> text);
 		break;
 		
 		case MARK_TYPE_RECTANGLE:
-		{
-            // MM-2014-04-23: [[ Bug 11884 ]] Inset the bounds.
-			CGRect t_bounds;
-			t_bounds = CGRectMake(p_mark -> rectangle . bounds . x + p_mark -> rectangle . inset / 2.0f, p_mark -> rectangle . bounds . y + p_mark -> rectangle . inset / 2.0f,
-								  p_mark -> rectangle . bounds . width - p_mark -> rectangle . inset, p_mark -> rectangle . bounds . height - p_mark -> rectangle . inset);
-			
-			CGContextAddRect(m_context, t_bounds);
-			if (t_is_stroke)
-				CGContextDrawPath(m_context, kCGPathStroke);
-			else
-				CGContextDrawPath(m_context, kCGPathFill);
-			break;
-		}
+			domark_rectangle(p_mark -> rectangle, t_is_stroke);
+		break;
 		
 		case MARK_TYPE_ROUND_RECTANGLE:
-		{
-            // MM-2014-04-23: [[ Bug 11884 ]] Inset the bounds.
-			CGRect t_bounds;
-			t_bounds = CGRectMake(p_mark -> round_rectangle . bounds . x + p_mark -> round_rectangle . inset / 2.0f, p_mark -> round_rectangle . bounds . y + p_mark -> round_rectangle . inset / 2.0f,
-								  p_mark -> round_rectangle . bounds . width - p_mark -> round_rectangle . inset, p_mark -> round_rectangle . bounds . height - p_mark -> round_rectangle . inset);
-			
-			OSX_CGContextAddRoundedRect(m_context, t_bounds, p_mark -> round_rectangle . radius);
-			if (t_is_stroke)
-				CGContextDrawPath(m_context, kCGPathStroke);
-			else
-				CGContextDrawPath(m_context, kCGPathFill);
-			break;
-		}
+			domark_round_rectangle(p_mark -> round_rectangle, t_is_stroke);
+		break;
 		
 		case MARK_TYPE_ARC:
-		{
-            // MM-2014-04-23: [[ Bug 11884 ]] Inset the bounds.
-			CGRect t_bounds;
-			t_bounds = CGRectMake(p_mark -> arc . bounds . x + p_mark -> arc . inset / 2.0f, p_mark -> arc . bounds . y + p_mark -> arc . inset / 2.0f,
-								  p_mark -> arc . bounds . width - p_mark -> arc . inset, p_mark -> arc . bounds . height - p_mark -> arc . inset);
-			
-			if (t_is_stroke)
-			{
-				if (p_mark -> arc . complete)
-					OSX_CGContextAddSegment(m_context, t_bounds, p_mark -> arc . start, p_mark -> arc . angle);
-				else
-					OSX_CGContextAddArc(m_context, t_bounds, p_mark -> arc . start, p_mark -> arc . angle);
-				CGContextDrawPath(m_context, kCGPathStroke);
-			}
-			else
-			{
-				OSX_CGContextAddSegment(m_context, t_bounds, p_mark -> arc . start, p_mark -> arc . angle);
-				CGContextDrawPath(m_context, kCGPathFill);
-			}
-			break;
-		}
+			domark_arc(p_mark -> arc, t_is_stroke);
+		break;
 		
 		case MARK_TYPE_IMAGE:
-		{
-			int32_t t_dst_x, t_dst_y;
-			uint32_t t_dst_width, t_dst_height;
-
-			t_dst_x = p_mark->image.dx - p_mark->image.sx;
-			t_dst_y = p_mark->image.dy - p_mark->image.sy;
-			
-			// MW-2013-11-11: [[ Bug ]] Make sure we get the correct size of the image.
-			t_dst_width = OXTGImageGetWidth(p_mark -> image . descriptor . image);
-			t_dst_height = OXTGImageGetHeight(p_mark -> image . descriptor . image);
-
-			// MW-2013-10-01: [[ ImprovedPrint ]] First attempt to create a CGImage with the input data (PNG etc.)
-			CGImageRef t_image = nil;
-			if (p_mark -> image . descriptor . data_type != kOXTImageDataNone)
-				/* UNCHECKED */ OXTImageDataToCGImage(p_mark -> image . descriptor . data_type, p_mark -> image . descriptor . data_bits, p_mark -> image . descriptor . data_size, t_image);
-			
-			// MW-2013-10-01: [[ ImprovedPrint ]] If we didn't manage to use the input data, use the bitmap instead.
-			if (t_image == nil)
-				/* UNCHECKED */ OXTGImageToCGImage(p_mark->image.descriptor.image, OXTGIntegerRectangleMake(0, 0, t_dst_width, t_dst_height), false, t_image);
-
-			CGContextClipToRect(m_context, CGRectMake(p_mark -> image . dx, p_mark -> image . dy, p_mark -> image . sw, p_mark -> image . sh));
-			
-			if (p_mark->image.descriptor.has_transform)
-			{
-				CGAffineTransform t_transform = OXTGAffineTransformToCGAffineTransform(p_mark->image.descriptor.transform);
-				CGContextTranslateCTM(m_context, t_dst_x, t_dst_y);
-				CGContextConcatCTM(m_context, t_transform);
-				CGContextTranslateCTM(m_context, -t_dst_x, -t_dst_y);
-			}
-
-			// OXT-Beyond: an image with two pixels to a point was printed twice as large
-			CGRect t_dst_rect;
-			t_dst_rect = CGRectMake(t_dst_x, t_dst_y, t_dst_width / p_mark -> image . xscale(), t_dst_height / p_mark -> image . yscale());
-			
-			CGContextScaleCTM(m_context, 1.0f, -1.0f);
-			t_dst_rect . origin . y = -(t_dst_rect . origin . y + t_dst_rect . size . height);
-			CGContextDrawImage(m_context, t_dst_rect, t_image);
+			domark_image(p_mark -> image);
+		break;
 		
-			// In theory this code should render hi-res including rotation, however something
-			// is slightly wrong with the transform logic somewhere...
-			/*CGContextSaveGState(m_context);
-			CGContextTranslateCTM(m_context, t_dst_rect . origin . x + t_dst_rect . size . width / 2.0f, -(t_dst_rect . origin . y + t_dst_rect . size . height / 2.0f));
-			CGContextScaleCTM(m_context, t_dst_width / CGImageGetWidth(t_image), t_dst_height / CGImageGetHeight(t_image));
-			CGContextRotateCTM(m_context, p_mark -> image . descriptor . angle * M_PI / 180.0f);
-			CGContextScaleCTM(m_context, 1.0f, -1.0f);
-			CGContextDrawImage(m_context, CGRectMake(-CGImageGetWidth(t_image) / 2.0f, -CGImageGetHeight(t_image) / 2.0f, CGImageGetWidth(t_image), CGImageGetHeight(t_image)), t_image);
-			CGContextRestoreGState(m_context);*/
-	
-			CGImageRelease(t_image);
-		}
-		break;
-			
 		case MARK_TYPE_GROUP:
-		{
-			if (p_mark -> group . opacity != 255)
-			{
-				CGContextSetAlpha(m_context, p_mark -> group . opacity / 255.0f);
-				CGContextBeginTransparencyLayer(m_context, NULL);
-				executegroup(p_mark);
-				CGContextEndTransparencyLayer(m_context);
-				CGContextSetAlpha(m_context, 1.0f);
-			}
-			else
-				executegroup(p_mark);
-		}
+			domark_group(p_mark);
 		break;
-			
+		
 		default:
 			break;
 	}

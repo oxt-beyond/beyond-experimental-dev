@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "graphics_util.h"
 #include "interface-settings.h"
+#include "nomemory.h"
 #include "player.h"
 #include "redraw.h"
 #include "stack.h"
@@ -80,14 +81,13 @@ bool OXTPlayer::system_prepare(void)
         m_player = new (nothrow) MPlayer();
     
     // OK-2009-01-09: [[Bug 1161]] - File resolving code standardized between image and player.
-    // OXTPlayer::init appears to duplicate the filename buffer, so freeing it after the call should be ok.
+    // (MPlayer::init makes a copy of the name)
     OXTAutoStringRef t_filename;
-    getstack() -> resolve_filename(filename, &t_filename);
-    
-    Boolean t_success;
     OXTAutoStringRefAsCString t_filename_cstring;
-    /* UNCHECKED */ t_filename_cstring . Lock(*t_filename);
-    t_success = (m_player -> init(*t_filename_cstring, getstack(), x11_getvideorect()));
+    bool t_success;
+    t_success = OXTOrTellScript(getstack() -> resolve_filename(*filename, &t_filename) &&
+                                t_filename_cstring . Lock(*t_filename)) &&
+                m_player -> init(*t_filename_cstring, getstack(), x11_getvideorect());
     
     m_controller_time = 0;
     m_controller_duration = 0;
@@ -212,7 +212,7 @@ void OXTPlayer::setselection(bool notify)
 
 void OXTPlayer::setcallbacks(OXTStringRef p_callbacks)
 {
-    OXTValueAssign(userCallbackStr, p_callbacks);
+    userCallbackStr . Reset(p_callbacks);
 }
 
 void OXTPlayer::setlooping(Boolean loop)
