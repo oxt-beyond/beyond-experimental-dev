@@ -6562,7 +6562,8 @@ class OneSystem(unittest.TestCase):
                         workflow.index('- name: Run the size probe on Android 13'))
         engine = read('.github', 'workflows', 'android-engine.yml')
         self.assertIn('--no-units --builds debug --probe size \\\n            --android-engine beyond\n'
-                      '          for probe in app java size; do\n', engine)
+                      '          python3 tools/ci/android_check.py ide ', engine)
+        self.assertIn('          for probe in app java size sound; do\n', engine)
         self.assertIn('$([ "$probe" = size ] && echo --fills-large-screens)\n', engine)
         self.assertEqual(engine.count('--apk "$WORK/size/out/debug.apk" --serial emulator-5554'), 2)
         self.assertEqual(engine.count('--within-bars --sizes\n'), 2)
