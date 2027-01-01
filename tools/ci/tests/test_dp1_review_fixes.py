@@ -15,11 +15,11 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """What the review of the IDE's screenshots for 0.2.8-dp.1 found, read from
-the files without an engine: the text colours that seven stacks' controls
-no longer keep, the Preferences window's note for a machine with no JDK
-and its Debug Properties names, the script editor's handler menu on a Mac
-in the dark, and the tour's checks of them (tools/ci/ui-tour.livecodescript
-looks at the windows themselves, on every platform's build).
+the files without an engine: the text colours that six stacks' controls
+no longer keep, what Preferences says of the JDK, and the script editor's
+handler menu on a Mac in the dark, with the tour's check of it
+(tools/ci/ui-tour.livecodescript looks at the windows themselves, on every
+platform's build).
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -36,7 +36,7 @@ sys.path.insert(0, CI)
 import check_ide_stacks as cis  # noqa: E402
 
 PATCHES = os.path.join(REPO, 'tools', 'oxt', 'ide-stack-patches')
-PREFS = os.path.join(REPO, 'stack-scripts', 'ide', 'Toolset', 'palettes', 'revpreferencesgui.rev.bst', 'scripts')
+PREFERENCES = os.path.join(REPO, 'ide', 'Toolset', 'palettes', 'preferences')
 
 # patch file: (stack, the controls whose own text colour it clears)
 CLEARED = {
@@ -48,15 +48,10 @@ CLEARED = {
          'field id 3617 of card "iOS"', 'field id 3618 of card "iOS"', 'field id 3619 of card "iOS"']),
     'revimagelibrary-library-menu-text-colour.txt': (
         'Toolset/palettes/revimagelibrary.rev', ['button "library chooser" of card "Objects"']),
-    'revplugineditor-list-menu-text-colour.txt': (
-        'Toolset/palettes/revplugineditor.rev', ['button "list" of card 1']),
     'report-builder-font-menu-text-colour.txt': (
         'Plugins/Report Builder.livecode', ['button "Font" of card 1']),
     'nudge-editor-increment-text-colour.txt': (
         'Toolset/palettes/inspector/editors/com.livecode.pi.nudge.livecode', ['button "Increment" of card 1']),
-    'revpreferencesgui-start-center-text-colours.txt': (
-        'Toolset/palettes/revpreferencesgui.rev',
-        ['button "ReloadStartCenter" of card "General"', 'button "StartCenterClassicPref" of card "General"']),
     'revscripteditor-handler-menu-text-colour.txt': (
         'Toolset/palettes/script editor/revscripteditor.8.rev',
         ['button "Fake Handler Menu" of card "Main" of stack "revNewScriptEditor 1"']),
@@ -123,45 +118,18 @@ class TestScriptEditorHandlerMenu(unittest.TestCase):
 
 
 class TestPreferences(unittest.TestCase):
-    def card(self):
-        return read(PREFS, 'stack_revPreferencesGUI_card_id_1254.livecodescript')
+    """Preferences > Mobile Support names the JDK that the builder's Android
+    tools need. It sent a machine that has none to Java 8's installers, which
+    those tools do not run on."""
 
-    def test_the_note_for_no_jdk_names_jdk_17_on_every_platform(self):
-        body = handler(self.card(), 'updateJDK')
-        notes = re.findall(r'put "([^"]*)" into cd fld "fmobtip"', body)
-        self.assertEqual(len(notes), 1, notes)
-        self.assertIn('JDK 17', notes[0])
-        # one line of the note's 468 pixels (its field is 36 high, with room for one)
-        self.assertLessEqual(len(notes[0]), 70)
-        before = body[:body.index('into cd fld "fmobtip"')]
-        self.assertIn('if tJDK is empty then', before)
-        self.assertNotRegex(before.split('if tJDK is empty then')[-1], r'the platform')
+    def test_the_row_for_java_names_jdk_17(self):
+        rows = re.findall(r'^ *psRow "androidJdk", .*$', read(PREFERENCES, 'revpreferencessettings.livecodescript'), re.M)
+        self.assertEqual(len(rows), 1)
+        self.assertIn('"Java (JDK 17)"', rows[0])
 
-    def test_nothing_of_the_mobile_support_pane_names_java_8(self):
-        self.assertNotRegex(code(self.card()), r'(?i)jdk-?8|8u\d|java 8')
-
-    def test_the_patch_is_the_cards(self):
-        patch = cis.read_patch(os.path.join(PATCHES, 'revpreferencesgui-mobile-jdk-tip.txt'))
-        self.assertEqual(patch[:3], ('script', 'Toolset/palettes/revpreferencesgui.rev', 'card "Mobile Support"'))
-        old, new = (text.decode('utf-8') for text in patch[3:5])
-        self.assertIn('jdk-8u202', old)
-        self.assertIn('JDK 17', new)
-        self.assertIn(new, self.card())
-
-    def test_debug_properties_names_are_in_the_colour_of_a_selected_rows_words(self):
-        body = code(handler(read(PREFS, 'stack_revPreferencesGUI_field_id_1475.livecodescript'), 'fFormatCols'))
-        self.assertIn('set the backgroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" '
-                      'to oxtIDEColor("dataView_hiliteColor")', body)
-        self.assertIn('set the foregroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" '
-                      'to oxtIDEHilitedTextColor(oxtIDEColor("dataView_hiliteColor"))', body)
-        # the accentColor, which is what dataView_TextHiliteColor gives: blue on that blue
-        self.assertNotIn('dataView_TextHiliteColor', body)
-        self.assertNotIn('the accentColor', body)
-
-    def test_the_ide_library_has_what_the_pane_calls(self):
-        library = read('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript')
-        self.assertRegex(library, r'(?m)^function oxtIDEHilitedTextColor pHiliteColor')
-        self.assertIn('"dataView_hiliteColor"', library)
+    def test_nothing_of_preferences_names_java_8(self):
+        for name in sorted(os.listdir(PREFERENCES)):
+            self.assertNotRegex(code(read(PREFERENCES, name)), r'(?i)jdk-?8|8u\d|java 8', name)
 
 
 class TestTour(unittest.TestCase):
@@ -174,39 +142,20 @@ class TestTour(unittest.TestCase):
         self.assertIn('put the foregroundColor of button "Fake Handler Menu" of stack tSE into tInk', body)
         self.assertRegex(body, r'if tInk is not empty then\s+throw ')
 
-    def test_the_preferences_step_looks_at_the_two_panes_and_fails_without_them(self):
+    def test_the_preferences_step_looks_at_every_page(self):
         body = code(handler(self.tour, 'tour_preferences'))
-        self.assertIn('put tourDebugPropertyNames(tStack) after tFails', body)
-        self.assertIn('put tourJDKTip(tStack) after tFails', body)
-        self.assertRegex(body, r'repeat for each item tPane in "debug-properties,mobile-support"\s+'
-                               r'if tSeen\[tPane\] is not true then put .* after tFails')
+        pages = body[body.index('repeat for each line tSection in tSections'):body.index('tourStartWatchdog')]
+        self.assertIn('click at the loc of button ("nav_" & tSection) of stack tStack', pages)
+        self.assertIn('put tourKitWords(tStack) after tFails', pages)
+        self.assertIn('put tourFieldsWhole(tStack) after tFails', pages)
+        self.assertRegex(body, r'if the number of lines of tSections < 10 then\s+put "')
         self.assertIn('if tFails is not empty then throw', body)
 
-    def test_the_names_must_stand_out_from_what_is_behind_them(self):
-        body = code(handler(self.tour, 'tourDebugPropertyNames'))
-        self.assertIn('the foregroundColor of char tFrom of line tLine of tField', body)
-        self.assertIn('the backgroundColor of char tFrom of line tLine of tField', body)
-        self.assertIn('put tourContrast(tInk, tBack) into tRatio', body)
-        self.assertRegex(body, r'if tRatio < 2\.5 then\s+return "')
-        # a list with no name, or a name with no colours, fails too
-        self.assertRegex(body, r'if tLine is empty then return "')
-        self.assertRegex(body, r'if the number of items of tInk is not 3 or the number of items of tBack is not 3 then\s+return "')
-
-    def test_the_note_must_name_jdk_17_and_fit_where_it_shows(self):
-        body = code(handler(self.tour, 'tourJDKTip'))
-        self.assertIn('if not the visible of tField then return empty', body)
-        self.assertRegex(body, r'if "JDK 17" is not in tText or "8u" is in tText then\s+return "')
-        self.assertRegex(body, r'if tNeed > the height of tField then\s+return "')
-
-    def test_what_the_pictures_of_0_2_7_showed_would_fail(self):
-        # The names' colours in the pictures of 0.2.7 (the accentColor on the
-        # selection blue), by the tour's own measure, and after
-        import stack_inks
-        blue = (48, 160, 209)
-        for name, ink in (('Windows', (0, 120, 215)), ('macOS', (0, 122, 255))):
-            self.assertLess(stack_inks.contrast(ink, blue), 2.5, name)
-        self.assertGreater(stack_inks.contrast((255, 255, 255), blue), 2.5)
-        self.assertGreater(stack_inks.contrast((0, 0, 0), blue), 2.5)
+    def test_words_without_room_are_a_fault(self):
+        body = code(handler(self.tour, 'tourKitWords'))
+        self.assertIn('put item 1 of measureText(the label of tObj, tObj, "size") into tNeed', body)
+        self.assertIn('put the formattedHeight of tObj into tNeed', body)
+        self.assertRegex(body, r'if tNeed > tHas then\s+put tWhat .* after tFails')
 
 
 if __name__ == '__main__':

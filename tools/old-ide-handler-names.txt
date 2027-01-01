@@ -20,7 +20,6 @@ revAddDialogIcons
 revAddExternal
 revAddMapping
 revAddToField
-revAdjustText
 revAllSameType
 revAllSameType2
 revAnswerDialogOnScreen
@@ -277,7 +276,6 @@ revDownloadEngine
 revEditImage
 revEditMenubar
 revEditScriptInNewWindow
-revEnabler
 revEngineCheck
 revEnumerateIcons
 revEnvironmentBinariesPath
@@ -1081,7 +1079,6 @@ revListMenuHandlers
 revListScriptEditors
 revLookUpPackage
 revMainStackChanged
-revMatchScript
 revMenubarAdditionalContextMenu
 revMenubarAppBrowserIsOpen
 revMenubarAutoCheckForUpdates
@@ -1179,7 +1176,6 @@ revRecursiveRemoveStackFiles
 revRedirectMacOSResources
 revRedirectMacOSResourcesIsExecutable
 revRedirectMacOSResourcesRecurse
-revRefreshABprefs
 revRefreshAudio
 revRefreshContentsOfMenu
 revRefreshControls
@@ -1200,7 +1196,6 @@ revResizeBrowser
 revResizeWidget
 revResourceExists
 revRestoreRate
-revRetainLabel
 revRetainStacks
 revReturnSelectionDescription
 revReturnSpaces
@@ -1373,7 +1368,6 @@ revSelectRenameText
 revSelectTree
 revSelectTyped
 revSelLineID
-revSelObjectType
 revSelvideoClips
 revSelvideoIDs
 revSEMainstackChanged
@@ -1473,7 +1467,6 @@ revTestEnvironment
 revTextbar
 revTimeMove
 revToggleScreenSharedMemory
-revToggleShowStacks
 revToolsConfigurePaint
 revToolsConfigurePolygon
 revToolsConfigureTemplateGraphic
@@ -1496,7 +1489,6 @@ revUpdateControlsField
 revUpdateDescription
 revUpdateDisabling
 revUpdateField
-revUpdateLanguageNamePref
 revUpdatePalette
 revUpdatePaletteStack
 revUpdateRecentFiles

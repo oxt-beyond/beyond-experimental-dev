@@ -836,6 +836,12 @@ function ideMessageBoxFormatErrorForDisplay pErrorTrace, pErrorType
 end ideMessageBoxFormatErrorForDisplay
 
 private command __UpdateIntelligenceDisplay
+   -- OXT-Beyond: a Message Box that is closed shows none of this, and does it
+   -- when it opens (openStack). It took 20 milliseconds and more each time a
+   -- stack came to the front, an object was selected or one got another name
+   if the mode of me is 0 then
+      exit __UpdateIntelligenceDisplay
+   end if
    lock screen
    local tIntelligence
    put oxtIDEGetPreference("ideMessageBox_intelligenceobject") into tIntelligence

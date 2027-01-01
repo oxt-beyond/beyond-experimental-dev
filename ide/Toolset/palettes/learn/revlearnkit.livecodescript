@@ -1431,10 +1431,15 @@ command lkEnter pScope
    end repeat
 end lkEnter
 
--- Forgets the lit things of scope pScope, before its controls are deleted
-command lkForget pScope
-   local tName
+-- Forgets the lit things of scope pScope, or pOnly alone of them, before
+-- its controls are deleted
+command lkForget pScope, pOnly
+   local tName, tLeft
    repeat for each line tName in sLiveList[pScope]
+      if pOnly is not empty and tName is not pOnly then
+         put tName & return after tLeft
+         next repeat
+      end if
       delete variable sCfg[tName]
       delete variable sHoverAmt[tName]
       delete variable sEnterAmt[tName]
@@ -1442,7 +1447,8 @@ command lkForget pScope
          lkHoverOn empty
       end if
    end repeat
-   delete variable sLiveList[pScope]
+   delete the last char of tLeft
+   put tLeft into sLiveList[pScope]
 end lkForget
 
 -- Changes one part of a lit thing's look (its "ink0" when it is chosen,
@@ -1621,30 +1627,77 @@ on rawKeyDown pKey
    if pKey is not 65308 and pKey is not 65309 then
       pass rawKeyDown
    end if
+   put lkScrollerAt(the mouseLoc, pKey is 65308) into tName
+   if tName is empty then
+      pass rawKeyDown
+   end if
+   put sScroll[tName]["target"] into tTarget
+   put lkScrollGoal(tName) into tGoal
+   if pKey is 65308 then
+      add 40 to tGoal
+   else
+      subtract 40 from tGoal
+   end if
+   put max(0, min(lkScrollRoom(tTarget), tGoal)) into sScroll[tName]["goal"]
+   put the vScroll of tTarget into sScroll[tName]["at"]
+   lkWake kWake
+end rawKeyDown
+
+-- Where a target is, or is gliding to
+private function lkScrollGoal pName
+   if sScroll[pName]["goal"] is not empty then
+      return sScroll[pName]["goal"]
+   end if
+   return the vScroll of sScroll[pName]["target"]
+end lkScrollGoal
+
+-- The thumb whose target the wheel scrolls with the pointer at pPoint, and
+-- empty when there is none. A list may be on a page that scrolls too: the
+-- list does first, and when it is at its end that way, or has no more lines
+-- than are seen, the page does.
+function lkScrollerAt pPoint, pDown
+   local tName, tTarget, tSize, tCan, tFound, tLeast, tFoundCan
+   put false into tFoundCan
    repeat for each key tName in sScroll
       put sScroll[tName]["target"] into tTarget
-      if tTarget is empty or there is no tTarget or not the visible of tTarget then
+      if tTarget is empty or there is no tTarget or not lkIsUnder(pPoint, tTarget) then
          next repeat
       end if
-      if the mouseLoc is not within the rect of tTarget then
-         next repeat
-      end if
-      put sScroll[tName]["goal"] into tGoal
-      if tGoal is empty then
-         put the vScroll of tTarget into tGoal
-      end if
-      if pKey is 65308 then
-         add 40 to tGoal
+      if pDown is true then
+         put lkScrollGoal(tName) < lkScrollEnd(tTarget) into tCan
       else
-         subtract 40 from tGoal
+         put lkScrollGoal(tName) > 0 into tCan
       end if
-      put max(0, min(lkScrollRoom(tTarget), tGoal)) into sScroll[tName]["goal"]
-      put the vScroll of tTarget into sScroll[tName]["at"]
-      lkWake kWake
-      exit rawKeyDown
+      put the width of tTarget * the height of tTarget into tSize
+      if tFound is empty or (tCan and not tFoundCan) or (tCan is tFoundCan and tSize < tLeast) then
+         put tName into tFound
+         put tSize into tLeast
+         put tCan into tFoundCan
+      end if
    end repeat
-   pass rawKeyDown
-end rawKeyDown
+   return tFound
+end lkScrollerAt
+
+-- Where a target's scroll is at its end. The engine stops a field's before
+-- its room is used up: 13 to 18 points, as its lines are set (lkListLines)
+private function lkScrollEnd pTarget
+   if word 1 of pTarget is "field" then
+      return max(0, lkScrollRoom(pTarget) - 24)
+   end if
+   return lkScrollRoom(pTarget)
+end lkScrollEnd
+
+-- Whether a control is seen at pPoint: what is on a page that is scrolled
+-- can be above or below what the page shows
+private function lkIsUnder pPoint, pObj
+   repeat while word 1 of pObj is among the items of "field,group"
+      if not the visible of pObj or pPoint is not within the rect of pObj then
+         return false
+      end if
+      put the long owner of pObj into pObj
+   end repeat
+   return true
+end lkIsUnder
 
 -- Dragging a thumb
 on mouseDown pButton

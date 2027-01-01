@@ -7,7 +7,7 @@ script "stack_aboutstack_button_id_1011"
 on mouseup
    local tDestStack
    put the short name of this stack into tDestStack
-   send "tOpenReleaseNotes" to card "Automatic Updates" of stack "revPreferencesGUI"
+   oxtIDEShowReleaseNotes
    set the destroyStack of stack tDestStack to true
    close stack tDestStack
 end mouseup

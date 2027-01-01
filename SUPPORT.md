@@ -28,7 +28,7 @@ project's release threads are and where most of the community is.
 - **A bug:** open a
   [bug report](https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/issues/new?template=bug_report.yml).
   Please give the version and build number (the menubar window's title
-  and *Preferences > Automatic Updates*), your system, and the steps or
+  and *Preferences > Updates*), your system, and the steps or
   a small stack that shows it.
 - **A build problem** (building from source): use the
   [build problem form](https://github.com/SethMorrowSoftware/OpenXTalk-Beyond/issues/new?template=build_problem.yml).

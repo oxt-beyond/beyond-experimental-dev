@@ -85,7 +85,11 @@ class Messages(unittest.TestCase):
     def test_the_binary_stacks_are_among_them(self):
         # (their scripts are read from their text copies, stack-scripts/)
         messages = {m for m, p in sent_to_home() if p.startswith('stack-scripts/')}
-        self.assertLessEqual({'oxtUpdBrowseCursors', 'oxtToggleScreenSharedMemory'}, messages)
+        self.assertLessEqual({'oxtUpdBrowseCursors'}, messages)
+
+    def test_the_preferences_are_among_them(self):
+        messages = {m for m, p in sent_to_home() if p.endswith('/preferences/revpreferencessettings.livecodescript')}
+        self.assertLessEqual({'oxtToggleScreenSharedMemory'}, messages)
 
     def test_every_message_home_sends_itself_has_a_handler(self):
         text = home()
@@ -140,8 +144,11 @@ class TheCheckOfAStart(unittest.TestCase):
     TITLES = {2: 'OXT-Beyond 0.2.10', 3: 'Tools', 4: starts.PLUGIN}
 
     def test_its_plugins_are_where_the_ide_looks(self):
+        # (unless another folder is chosen in Preferences)
         paths = handler(home(), 'oxtInternal__SetupCustomizationPath')
-        self.assertIn('put the folder & slash & "%s" into sCustomizationPath' % starts.USER_FOLDER, paths)
+        self.assertIn('put oxtInternal__DefaultCustomizationPath() into sCustomizationPath', paths)
+        folder = handler(home(), 'oxtInternal__DefaultCustomizationPath')
+        self.assertIn('"%s"' % starts.USER_FOLDER, folder)
 
     def start(self, *events):
         return [(float(i), e[0], int(e[1:]), '') for i, e in enumerate(events)]

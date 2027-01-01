@@ -1231,8 +1231,8 @@ property with the value the file has and the new one, for example a colour
 saved into a dialog by mistake:
 
 ```
-file: Toolset/palettes/revsearch.rev
-object: button "Search In" of card 1
+file: Toolset/palettes/reviconchooser.rev
+object: button "library chooser" of card 1
 property: foregroundColor
 from: black
 to:

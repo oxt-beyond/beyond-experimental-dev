@@ -39,7 +39,6 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 TOOLSET = os.path.join(REPO, 'ide', 'Toolset')
 PATCHES = os.path.join(REPO, 'tools', 'oxt', 'ide-stack-patches')
-MODEL = os.path.join(REPO, 'stack-scripts', 'ide', 'Toolset', 'palettes')
 
 LISTS = {
     'the Extension Manager': ('extension manager/revideextensionmanagerlistbehavior', 'setUpExtensionList'),
@@ -102,8 +101,6 @@ class Frames(unittest.TestCase):
     def test_the_windows_with_fields_in_a_frame(self):
         text = read(TOOLSET, 'palettes', 'message box', 'behaviors', 'revmessageboxbehavior.livecodescript')
         self.assertIn('oxtIDEPlainFieldFrames the long id of me', code(handler(text, 'openStack')))
-        text = read(MODEL, 'revpreferencesgui.rev.bst', 'scripts', 'stack_revPreferencesGUI.livecodescript')
-        self.assertIn('oxtIDEPlainFieldFrames the long id of me', code(handler(text, 'preOpenStack')))
 
     def test_the_extension_builders_pictures(self):
         text = read(PATCHES, 'revextensionbuilder-picture-frames.txt')

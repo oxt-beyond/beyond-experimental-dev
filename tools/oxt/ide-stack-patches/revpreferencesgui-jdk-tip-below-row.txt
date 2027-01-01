@@ -1,8 +1,0 @@
-# Preferences, Mobile Support: the yellow "No JDK found" note sat three
-# pixels over the JDK row, cutting the bottom of its "..." button and
-# touching the row's words. It is moved down seven pixels, under the row.
-file: Toolset/palettes/revpreferencesgui.rev
-object: field id 1500 of card id 1254
-property: rect
-from: 195,363,663,399
-to: 195,370,663,406

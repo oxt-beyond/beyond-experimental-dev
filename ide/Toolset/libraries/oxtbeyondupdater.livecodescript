@@ -433,25 +433,11 @@ private command oxtbRecordCheck pInfo
    if pInfo["status"] is among the items of "error,busy" then exit oxtbRecordCheck
    if not oxtbPreferencesAvailable() then exit oxtbRecordCheck
    set the tAutoUpdatesLastChecked of stack "revPreferences" to the seconds
-   oxtbShowLastCheck
-end oxtbRecordCheck
-
--- Show the time of the last successful check on the Preferences window's
--- "Automatic Updates" card, when that window is open (the card has a field
--- for it that OpenXTalk Lite's updater used to fill in).
-private command oxtbShowLastCheck
-   local tLast
+   -- (Preferences > Updates shows when that was)
    try
-      if "revPreferencesGUI" is not among the lines of the openStacks then exit oxtbShowLastCheck
-      put the tAutoUpdatesLastChecked of stack "revPreferences" into tLast
-      if tLast is a number then
-         convert tLast to short date and short time
-      else
-         put "not checked" into tLast
-      end if
-      put "Last checked for updates:" & return & tLast into field "tlastchecked" of card "Automatic Updates" of stack "revPreferencesGUI"
+      ideMessageSend "idePreferenceChanged:tAutoUpdatesLastChecked", the tAutoUpdatesLastChecked of stack "revPreferences"
    end try
-end oxtbShowLastCheck
+end oxtbRecordCheck
 
 private function oxtbPreferencesAvailable
    try
@@ -460,47 +446,6 @@ private function oxtbPreferencesAvailable
       return false
    end try
 end oxtbPreferencesAvailable
-
---------------------------------------------------------------------------------
--- Messages from the Preferences window
---
--- The "Automatic Updates" card of revPreferencesGUI.rev (a binary stack, not
--- changed yet) opens OpenXTalk Lite's updates.livecode, which downloads and
--- installs files from openxtalk.net. While this library is a front script it
--- receives those messages first and handles them itself, so that stack is
--- never opened: "Check now" runs this check, and opening the card shows when
--- this library last checked instead of starting a check (the automatic check
--- runs once at IDE startup).
-
-on tCheckForUpdates
-   if not oxtbIsPreferencesUpdatesCard(the long id of the target) then pass tCheckForUpdates
-   oxtBeyondCheckForUpdates true
-end tCheckForUpdates
-
-on tCheckForUpdatesVis
-   if not oxtbIsPreferencesUpdatesCard(the long id of the target) then pass tCheckForUpdatesVis
-   oxtBeyondCheckForUpdates true
-end tCheckForUpdatesVis
-
-on tAutoUpdatesHook
-   if not oxtbIsPreferencesUpdatesCard(the long id of the target) then pass tAutoUpdatesHook
-   -- Sent when the card opens: show when this library last checked.
-   oxtbShowLastCheck
-end tAutoUpdatesHook
-
-on tLastAutomaticUpdateCheck
-   if not oxtbIsPreferencesUpdatesCard(the long id of the target) then pass tLastAutomaticUpdateCheck
-end tLastAutomaticUpdateCheck
-
-private function oxtbIsPreferencesUpdatesCard pTarget
-   try
-      return word 1 of pTarget is "card" \
-            and the short name of pTarget is "Automatic Updates" \
-            and the short name of the owner of pTarget is "revPreferencesGUI"
-   catch tError
-      return false
-   end try
-end oxtbIsPreferencesUpdatesCard
 
 --------------------------------------------------------------------------------
 -- HTTP

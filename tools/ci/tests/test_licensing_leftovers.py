@@ -173,15 +173,12 @@ class RevOnline(unittest.TestCase):
         patch = read(os.path.join(REPO, 'tools', 'oxt', 'ide-stack-patches', 'resource-center-no-revonline.txt'))
         self.assertIn('file: Toolset/palettes/revresourcecenter.rev', patch)
 
-    def test_the_preferences_have_no_card_for_it(self):
-        scripts = os.path.join(REPO, 'stack-scripts', 'ide', 'Toolset', 'palettes', 'revpreferencesgui.rev.bst',
-                               'scripts')
-        for name in os.listdir(scripts):
-            self.assertNotIn('card "RevOnline"', read(os.path.join(scripts, name)), name)
-        with open(os.path.join(REPO, 'ide', 'Toolset', 'palettes', 'revpreferencesgui.rev'), 'rb') as f:
-            stack = f.read()
-        self.assertTrue(stack.startswith(b'REVO7000'))
-        self.assertNotIn(b'revOnlinePrefLoad', stack)
+    def test_the_preferences_have_no_page_for_it(self):
+        folder = os.path.join(REPO, 'ide', 'Toolset', 'palettes', 'preferences')
+        names = os.listdir(folder)
+        self.assertIn('revpreferencessettings.livecodescript', names)
+        for name in names:
+            self.assertNotIn('revonline', read(os.path.join(folder, name)).lower(), name)
 
 
 class UpgradeLinks(unittest.TestCase):

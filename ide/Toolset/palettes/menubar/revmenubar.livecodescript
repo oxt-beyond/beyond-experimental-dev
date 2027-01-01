@@ -346,9 +346,26 @@ on ideSelectedObjectChanged
    updateButtonState
 end ideSelectedObjectChanged
 
+-- OXT-Beyond: once for all that happens in one go. The message comes for
+-- each object that is made, renamed or deleted, and the buttons took some
+-- milliseconds each time: with a thousand objects renamed by Find and
+-- Replace that was most of the time it took.
+local sButtonsDue  --when they were put off, in milliseconds
 on ideActiveStacksChanged
-   updateButtonState
+   local tSince
+   put the milliseconds - sButtonsDue into tSince
+   --(the message can have been canceled, as the Message Box can: then the next
+   --change puts them off anew)
+   if sButtonsDue is empty or tSince > 1000 or tSince < 0 then
+      put the milliseconds into sButtonsDue
+      send "mbButtonsDue" to me in 0 milliseconds
+   end if
 end ideActiveStacksChanged
+
+on mbButtonsDue
+   put empty into sButtonsDue
+   updateButtonState
+end mbButtonsDue
 
 on ideTutorialProgressChanged
    highlightObject empty
@@ -3347,10 +3364,9 @@ on oxtMenubarFileMenuPick pWhich
                end if
                break
             case "Browse Recent Files..."
+               -- OXT-Beyond: a window of its own now, not a part of Preferences
                choose browse tool
-               open stack "RecentStacksAsGallery" of stack "revPreferencesGUI"
-               set the backgroundColor of btn "test" of cd 1 of stack "RecentStacksAsGallery" to "green"
-               send "mouseDown" to button "test" of card 1 of stack "RecentStacksAsGallery"               
+               oxtIDEOpenPalette "recent stacks"
                break
             case "Import As Control"
                put item 2 of pWhich into tType
@@ -3966,7 +3982,7 @@ on oxtMenubarHelpMenuPick pWhich
          send "mbOpenAcademy" to this stack
          break
       case "Release Notes"
-         send "tOpenReleaseNotes" to card "Automatic Updates" of stack "revPreferencesGUI"
+         oxtIDEShowReleaseNotes
          break
       case "Check For Updates"
          mbCheckForUpdatesPreference
@@ -4039,6 +4055,9 @@ on mbFullyCloseStack pStackName, pDelay
    end if
 end mbFullyCloseStack
 
+-- OXT-Beyond: the dots of the handle, 13 points wide
+constant kDragDots = "iVBORw0KGgoAAAANSUhEUgAAAA0AAAAGCAYAAAAYLBS/AAAAH0lEQVR42mNgGDDQ0DZhX0PbhH24+AwMDAxMDIMaAACuJglTYN0aqwAAAABJRU5ErkJggg=="
+
 on mbMakeDragHandle  --tp 24-2, topleft draggable area of the revMenubar
    set the left of group "toolbar" of stack "revMenubar" to the left of stack "revMenubar" +12  --position 12 px left
    set the cantmodify of stack "revMenubar" to false
@@ -4055,7 +4074,12 @@ on mbMakeDragHandle  --tp 24-2, topleft draggable area of the revMenubar
       set the height of graphic "draghandle" of stack "revMenubar" to the height of stack "revMenubar"
       set the topleft of graphic "draghandle" of stack "revMenubar" to 0, the bottom of group "revMenuBar" of stack "revMenubar" stack "revMenubar" -1
    end if	
-   set the backgroundPattern of graphic "draghandle" of stack "revMenubar" to the id of image "dragbar" of cd "Appearance" of wd "revPreferencesGUI"
+   -- OXT-Beyond: its dots are an image here, not one of Preferences
+   if there is no image "dragbar" of card 1 of me then
+      create invisible image "dragbar" in card 1 of me
+      set the text of image "dragbar" of card 1 of me to base64Decode(kDragDots)
+   end if
+   set the backgroundPattern of graphic "draghandle" of stack "revMenubar" to the id of image "dragbar" of card 1 of me
    set the blendlevel of graphic "draghandle" of stack "revMenubar" to "0"
    set the ink of graphic "draghandle" of stack "revMenubar" to "srcCopy"
    -------------------------------------------------------------------
@@ -4542,10 +4566,9 @@ function oxtMenubarClearOfDock pLeft, pWidth, pWorkingRect
 end oxtMenubarClearOfDock
 
 on mbOpenThemePrefs  --tp 24-1, appearance theme preferences from view menu
-   open stack "revPreferencesGUI"
-   go card "Extras" of stack "revPreferencesGUI"
-   set the hilitedLine of fld "menu" of stack "revPreferencesGUI" to "4"
-   send "tchkblendlvl" to graphic "redborder" of card "Extras" of stack "revPreferencesGUI"
+   -- OXT-Beyond: in the window of Preferences that there is now
+   oxtIDEOpenPalette "preferences"
+   send "oxtPrefsGoSection appearance" to stack "revPreferencesGUI"
 end mbOpenThemePrefs
 
 on mbOpenReplicate  ----tp 24-1, open replicate palette
@@ -4556,17 +4579,15 @@ on mbOpenReplicate  ----tp 24-1, open replicate palette
 end mbOpenReplicate
 
 on mbShowOffsets  --tp 24-1, visually update offsets
-   if there is a stack "revPreferencesGUI" then
-      set the hilite of btn "cMenuBarOffset" of cd "compatibility" of stack "revPreferencesGUI" to true
-      put the top of this stack into fld "tweakR" of cd "compatibility" of stack "revPreferencesGUI"
-      put the left of this stack into fld "tweakL" of cd "compatibility" of stack "revPreferencesGUI"
-   end if
+   -- OXT-Beyond: nothing to do while it moves. Preferences, which showed
+   -- each step and was loaded for that, hears of the place when it is kept.
 end mbShowOffsets
 
 on mbSetOffsets  --tp 24-1, save offset just set
-   set the cTweakMenuBarOffset of stack "revPreferences" to true
-   set the cTweakMenuBarL of stack "revPreferences" to fld "tweakL" of cd "compatibility" of stack "revPreferencesGUI"
-   set the cTweakMenuBarT of stack "revPreferences" to fld "tweakR" of cd "compatibility"of stack "revPreferencesGUI"
+   -- OXT-Beyond: where it is now, not what Preferences shows
+   oxtIDESetPreference "cTweakMenuBarL", the left of me
+   oxtIDESetPreference "cTweakMenuBarT", the top of me
+   oxtIDESetPreference "cTweakMenuBarOffset", true
 end mbSetOffsets
 
 ################################################################################
@@ -4576,11 +4597,6 @@ on mbSetThemeDefault  --set theme to default
    set the cUseThemeDefault of stack "revPreferences" to true
    set the cUseThemeDark of stack "revPreferences" to false
    set the cUseThemelight of stack "revPreferences" to false
-   if there is a stack "revPreferencesGUI" then  --change button hilites if prefs window is loaded
-      set the hilite of btn "themeDefault" of card "Extras" of stack "revPreferencesGUI" to true
-      set the hilite of btn "themeDark" of card "Extras" of stack "revPreferencesGUI" to false
-      set the hilite of btn "themeLight" of card "Extras" of stack "revPreferencesGUI" to false
-   end if
    send "tApplyTheme_nullify" to stack "home"  --apply theme
 end mbSetThemeDefault
 
@@ -4588,11 +4604,6 @@ on mbSetThemeDark  --set theme to dark
    set the cUseThemeDefault of stack "revPreferences" to false
    set the cUseThemeDark of stack "revPreferences" to true
    set the cUseThemelight of stack "revPreferences" to false
-   if there is a stack "revPreferencesGUI" then  --change button hilites if prefs window is loaded
-      set the hilite of btn "themeDefault" of card "Extras" of stack "revPreferencesGUI" to false
-      set the hilite of btn "themeDark" of card "Extras" of stack "revPreferencesGUI" to true
-      set the hilite of btn "themeLight" of card "Extras" of stack "revPreferencesGUI" to false
-   end if
    send "IDEToDarkMode" to stack "home"  --apply theme
 end mbSetThemeDark
 
@@ -4600,11 +4611,6 @@ on mbSetThemeLight  --set theme to light
    set the cUseThemeDefault of stack "revPreferences" to false
    set the cUseThemeDark of stack "revPreferences" to false
    set the cUseThemelight of stack "revPreferences" to true
-   if there is a stack "revPreferencesGUI" then  --change button hilites if prefs window is loaded
-      set the hilite of btn "themeDefault" of card "Extras" of stack "revPreferencesGUI" to false
-      set the hilite of btn "themeDark" of card "Extras" of stack "revPreferencesGUI" to false
-      set the hilite of btn "themeLight" of card "Extras" of stack "revPreferencesGUI" to true
-   end if
    send "IDEToLightMode" to stack "home"  --apply theme
 end mbSetThemeLight
 
@@ -4631,7 +4637,8 @@ on mbIDEGetBuildVersion  --tp 23-11, dynamically change title & build version
    put tForkName & " " & tVersionNumber into tTitle
    set the title of me to tTitle  --OXT-Beyond x.y.z (product name from line 1 of about.dat)
    -----automatic updates, build number, write build number to file in case user resets preferences
-   put tTitle into fld "tPrefFootnote" of cd "Automatic Updates" of stack "revPreferencesGUI"  --display title in prefs
+   -- OXT-Beyond: Preferences reads the name and the build when it shows them;
+   -- here they were written into its window, which loaded it at every start
    put item 1 to -3 of the filename of stack "home" & "/.buildnumber" into tBuildNumberfile  --update build number from this file
    -- OXT-Beyond: read the file without opening it for writing ("open file"
    -- without a mode opens it for update), so .buildnumber can stay read-only
@@ -4642,9 +4649,8 @@ on mbIDEGetBuildVersion  --tp 23-11, dynamically change title & build version
    -----sanity check in case of permissions
    if tBuildNumber is "" then put "202311240000" into tBuildNumber  --if couldn't read file, assume lowest build number
    set the cBuildNumber of stack "revPreferences" to tBuildNumber  --store build number in prefs
-   put tBuildNumber into line 2 of fld "tPrefFootnote" of cd "Automatic Updates" of stack "revPreferencesGUI"  --display build number in prefs
    -- OXT-Beyond: the automatic update check now goes to the oxtBeyondUpdater
-   -- library (off unless enabled in Preferences > Automatic Updates).
+   -- library (off unless enabled in Preferences > Updates).
    if not (the pendingmessages contains "oxtMenubarAutoCheckForUpdates") then  --check for updates
       send "oxtMenubarAutoCheckForUpdates" to me in 10 seconds  --time to load everything else
    end if
@@ -4905,16 +4911,7 @@ on mbApplyCardScript
    "on mbRecordOffsets" & return &¬
    "   --this records the revmenubar stack offsets when it's being dragged" & return &¬
    "   if the pendingmessages contains " & QUOTE & "mbRecordOffsets" & QUOTE & " then exit mbRecordOffsets" & return &¬
-   "   set the cTweakMenuBarOffset of stack " & QUOTE & "revPreferences" & QUOTE & " to true" & return &¬
-   "   set the cTweakMenuBarL of stack " & QUOTE & "revPreferences" & QUOTE & " to the left of this stack" & return &¬
-   "   set the cTweakMenuBarT of stack " & QUOTE & "revPreferences" & QUOTE & " to the top of this stack" & return &¬
-   "if there is a stack " & QUOTE & "revPreferencesGUI" & QUOTE & " then" & return &¬
-   "   if there is a btn "& QUOTE & "cMenuBarOffset" & QUOTE & " of card " & QUOTE & "Compatibility" & QUOTE &  " of stack " & QUOTE & "revPreferencesGUI" & QUOTE & " then" & return &¬
-   "      set the hilite of btn " & QUOTE & "cMenuBarOffset" & QUOTE & " of card " & QUOTE & "Compatibility" & QUOTE & " of stack " & QUOTE & "revPreferencesGUI" & QUOTE & " to true" & return &¬
-   "      put the left of this stack into fld " & QUOTE & "tweakL" & QUOTE & " of card " & QUOTE & "Compatibility" & QUOTE & " of stack " & QUOTE & "revPreferencesGUI" & QUOTE & return &¬
-   "      put the top of this stack into fld "& QUOTE & "tweakR" & QUOTE & " of card " & QUOTE & "Compatibility" & QUOTE & " of stack " & QUOTE & "revPreferencesGUI" & QUOTE & return &¬
-   "      end if" & return &¬
-   "   end if" & return &¬
+   "   mbSetOffsets" & return &¬
    "end mbRecordOffsets" into tNewCardScript
    set the script of card 1 of stack "revMenubar" to tNewCardScript
 end mbApplyCardScript

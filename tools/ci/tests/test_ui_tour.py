@@ -1493,8 +1493,8 @@ class TheErrorWindowOverTheWideSearch(unittest.TestCase):
     def test_it_is_closed_before_the_picture(self):
         step = handler(self.tour, 'on', 'tour_search_wide')
         closed = step.index('put tourErrorClosed() into tSaid')
-        # (at its width, once the search and the new stack are there)
-        self.assertLess(step.index('set the width of stack tStack to i'), closed)
+        # (at its size, once the search and the new stack are there)
+        self.assertLess(step.index('set the rect of stack tStack to 60, 60, 60 + word 1 of tSize, 60 + word 2 of tSize'), closed)
         self.assertLess(closed, step.index('tourShotStack tStack, "20b-search-wide"'))
 
     def test_it_is_told_and_no_other_error_is_passed_over(self):

@@ -24,7 +24,7 @@ Please include:
 - the OXT-Beyond version and build number (the version is in the title
   of the menubar window, for example "OXT-Beyond 0.2.8-dp.3", and in
   `ide/.version` of a source checkout; the build number is under
-  *Preferences > Automatic Updates*), and your operating system and
+  *Preferences > Updates*), and your operating system and
   version (Windows; macOS, Apple Silicon or Intel; or your Linux
   distribution);
 - which package you use (the installer or the portable zip on Windows;
@@ -93,7 +93,7 @@ them), and have not been rebuilt or updated. See
 ## Updates
 
 OXT-Beyond's update check (*Help > Check for Updates*, and the
-automatic check if you turn it on in *Preferences > Automatic Updates*;
+automatic check if you turn it on in *Preferences > Updates*;
 it is off by default):
 
 - asks GitHub's API (`api.github.com`) over HTTPS for this repository's

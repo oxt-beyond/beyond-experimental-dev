@@ -2100,7 +2100,9 @@ function tPopulateWithScript tNewObject
    put toLower(tShortScriptFN) into tShortScriptFN -- make sure it's always lowercase, as MacOS and Linux are case sensitive File systems
    -- set the script
    -- changed this, so instead of loading from files, it loads from stored custom properties instead (tperry 17-4-24)
-   put the tShortScriptFN of btn "prePopulateScripts" of cd "Dictionary" of stack "revPreferencesGUI" into tScriptData
+   -- OXT-Beyond: and now from a stack of their own, not a button of Preferences
+   dispatch function "oxtToolsFirstScript" to stack "revToolsSnippets" with tShortScriptFN
+   put the result into tScriptData
    if tScriptData is not "" then
       set the script of  tNewObject to tScriptData
    else

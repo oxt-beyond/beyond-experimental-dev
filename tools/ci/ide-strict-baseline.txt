@@ -67,14 +67,6 @@ Toolset/palettes/revpagesetup.rev | stack "Page Setup" > card "Print Setup Card"
 Toolset/palettes/revpagesetup.rev | stack "Page Setup" > card "Print Setup Card" (id 1001) > group "Margins" (id 1135) > button "Little Arrows" (id 1166) | 1
 Toolset/palettes/revpagesetup.rev | stack "Page Setup" > card "Print Setup Card" (id 1001) > group "Margins" (id 1135) > button "Little Arrows" (id 1167) | 1
 Toolset/palettes/revpagesetup.rev | stack "Page Setup" > card "Print Setup Card" (id 1001) > group "Margins" (id 1135) > button "Little Arrows" (id 1168) | 1
-Toolset/palettes/revpreferencesgui.rev | stack "revPreferencesGUI" > card "Appearance" (id 1008) | 1
-Toolset/palettes/revpreferencesgui.rev | stack "revPreferencesGUI" > card "Script Editor" (id 1010) > group "Script Editor" (id 1142) > button "Colorization Scheme" (id 1156) | 1
-Toolset/palettes/revpreferencesgui.rev | stack "revPreferencesGUI" > card "Script Editor" (id 1010) > group "Script Editor" (id 1142) > button "editorsList" (id 1505) | 7
-Toolset/palettes/revpreferencesgui.rev | stack "revPreferencesGUI" > card "App Browser" (id 1013) > field "object type" (id 1215) | 1
-Toolset/palettes/revpreferencesgui.rev | stack "revPreferencesGUI" > card "Automatic Updates" (id 1404) | 5
-Toolset/palettes/revpreferencesgui.rev | stack "revPreferencesGUI" > card "Debug Properties" (id 1473) > group "propgroup" (id 1474) > field "fPREFFS" (id 1475) | 3
-Toolset/palettes/revpreferencesgui.rev | stack "revPreferencesGUI" > substack "CustomScriptCol" > card (id 1002) > group (id 1009) > button "update" (id 1005) | 1
-Toolset/palettes/revpreferencesgui.rev | stack "revPreferencesGUI" > substack "RecentStacksAsGallery" > card (id 1002) | 2
 Toolset/palettes/revreplicate.rev | stack "revReplicate" > card (id 1002) > button "OK" (id 1041) | 3
 Toolset/palettes/revresourcecenter.rev | stack "revResourceCenter" > card "Textmenu:populatingwithcontent" (id 82654) > group "mainContent" (id 82665) > group (id 579841) > group "Example" (id 577029) > button "Populate Menu..." (id 579838) | 2
 Toolset/palettes/revresourcecenter.rev | stack "revResourceCenter" > card "FindingCommonLinesInTwoContainers" (id 113650) > group "mainContent" (id 113665) > group (id 579835) > group "Example" (id 577027) > button "Common Lines" (id 579827) | 2
@@ -90,7 +82,6 @@ Toolset/palettes/revresourcecenter.rev | stack "revResourceCenter" > card "Updat
 Toolset/palettes/revresourcecenter.rev | stack "revResourceCenter" > card "Respondingtoachoiceinawindowmenu" (id 100301) > group "mainContent" (id 100314) > group (id 584260) > group "Example" (id 577035) > group "Menubar" (id 579858) | 2
 Toolset/palettes/revresourcecenter.rev | stack "revResourceCenter" > card "Printingallthefieldsonacard" (id 78001) > group "mainContent" (id 78015) > group (id 579890) > group "Example" (id 577044) > button "Print This Card" (id 579884) | 1
 Toolset/palettes/revsaving.livecode | stack "revSaving" > card (id 1001) | 2
-Toolset/palettes/revsearch.rev | stack "revSearch" > substack "revObjectProperties" > card (id 1002) > group "Object Properties to Search In:" (id 1029) > button "specific property selector" (id 1035) | 11
 Toolset/palettes/revvariablewatcher.rev | stack "revVariableWatcher" > card "home" (id 1002) > button "Execution Contexts" (id 1033) | 1
 Toolset/palettes/standalone settings/revstandalonesettings.8.rev | stack "revStandaloneSettings" > card "Copy Files" (id 1027) > button "Add File..." (id 1051) | 1
 Toolset/palettes/standalone settings/revstandalonesettings.8.rev | stack "revStandaloneSettings" > card "OS X" (id 1015) > group "OSX" (id 1221) > group "choose" (id 1284) > button "Choose..." (id 1107) | 1

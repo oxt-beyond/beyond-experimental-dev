@@ -318,7 +318,7 @@ on oxtInternal__openStack
    if the cReplaceSECol of stack "revPreferences" is empty then set the cReplaceSECol of stack "revPreferences" to false
    -- (cDictionaryDisplayMethod: oxtInternal__InitialiseDictionary)
    -- OXT-Beyond: the automatic update check (oxtBeyondUpdater library) is off
-   -- unless the user turns it on in Preferences > Automatic Updates.
+   -- unless the user turns it on in Preferences > Updates.
    if the cUseAutoUpdates of stack "revPreferences" is empty then set the cUseAutoUpdates of stack "revPreferences" to false
    -- OXT-Beyond: stacks on the Mac in the system's window colour instead of
    -- white (Preferences > Appearance, which sets the global
@@ -796,6 +796,36 @@ private function oxtInternal__LinuxUserFolderName
    return kLinuxUserFolderName
 end oxtInternal__LinuxUserFolderName
 
+-- OXT-Beyond: where the user's additions are while no other folder was chosen
+-- (Preferences shows it, and goes back to it).
+-- OXT-Beyond: default to our own folder in Documents instead of OpenXTalk
+-- Lite's "xTalk extensions", so user extensions and plugins are not shared.
+-- beyond-experimental: and not OXT-Beyond's either (~/OXT-Beyond_extensions,
+-- Documents\OXT-Beyond extensions, Documents/OXT-Beyond), bar the web
+-- IDE's, which keeps the one it had (kWebCustomizationFolderName)
+function oxtInternal__DefaultCustomizationPath
+   local tPath, tOldFolder
+   switch oxtEnvironmentPlatform()
+      case "Linux"
+         put the folder into tOldFolder
+         set the folder to "~"
+         if the platform is "HTML5" then
+            put the folder & slash & kWebCustomizationFolderName into tPath
+         else
+            put the folder & slash & "OXT-Beyond_Experimental_extensions" into tPath
+         end if
+         set the folder to tOldFolder
+         break
+      case "Windows"
+         put specialFolderPath(0x0005) & "/OXT-Beyond Experimental extensions" into tPath
+         break
+      case "MacOS X"
+         put specialFolderPath("docs") & "/OXT-Beyond Experimental" into tPath
+         break
+   end switch
+   return tPath
+end oxtInternal__DefaultCustomizationPath
+
 command oxtInternal__SetupCustomizationPath
    oxtInternal__Log "Enter", "Customization Path Setup"
    
@@ -810,30 +840,7 @@ command oxtInternal__SetupCustomizationPath
    if tUserCustomizationPath is not empty then
       put tUserCustomizationPath into sCustomizationPath
    else
-      -- OXT-Beyond: default to our own folder in Documents instead of OpenXTalk
-      -- Lite's "xTalk extensions", so user extensions and plugins are not shared.
-      -- beyond-experimental: and not OXT-Beyond's either (~/OXT-Beyond_extensions,
-      -- Documents\OXT-Beyond extensions, Documents/OXT-Beyond), bar the web
-      -- IDE's, which keeps the one it had (kWebCustomizationFolderName)
-      switch oxtEnvironmentPlatform()
-         case "Linux"
-            local tOldFolder
-            put the folder into tOldFolder
-            set the folder to "~"
-            if the platform is "HTML5" then
-               put the folder & slash & kWebCustomizationFolderName into sCustomizationPath
-            else
-               put the folder & slash & "OXT-Beyond_Experimental_extensions" into sCustomizationPath
-            end if
-            set the folder to tOldFolder
-            break
-         case "Windows"
-            put specialFolderPath(0x0005) & "/OXT-Beyond Experimental extensions" into sCustomizationPath
-            break
-         case "MacOS X"
-            put specialFolderPath("docs") & "/OXT-Beyond Experimental" into sCustomizationPath
-            break
-      end switch
+      put oxtInternal__DefaultCustomizationPath() into sCustomizationPath
       set the cCustomizationPath of stack "revPreferences" to sCustomizationPath -- make sure it actually gets set! (tperry 20-1-25)
       oxtInternal__Log "Message", "Customization Path = " & sCustomizationPath
    end if

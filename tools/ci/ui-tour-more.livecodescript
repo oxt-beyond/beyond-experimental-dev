@@ -1141,35 +1141,43 @@ on tour_more_mb_add_library
 end tour_more_mb_add_library
 
 ----------------------------------------------------------------
--- g07: the windows Preferences have, and File > Browse Recent Files...,
--- an item of the menu's when Preferences ask for it
+-- g07: the Script Editor's colors in Preferences, and File > Browse Recent
+-- Files..., an item of the menu's when Preferences ask for it
 
 on tour_more_prefs_colours
-   local tError, tStack, tMenu
+   local tError, tStack, tMenu, tOwn
    put revIDEPaletteToStackName("preferences") into tStack
    revIDEOpenPalette "preferences"
    tourWait 1200
-   dispatch "revPrefsGoSection" to stack tStack with "Script Editor"
-   tourWait 600
+   tourPrefsRow tStack, "editor", "editorTheme"
+   tourWait 300
    try
       tourOnScreen tStack
-      put the long id of button "Colorization Scheme" of card "Script Editor" of stack tStack into tMenu
+      put the long id of button "editorTheme" of stack tStack into tMenu
       moreMenuAt moreOnScreen(tStack, item 1 of the loc of tMenu, item 2 of the loc of tMenu), "g07-script-colours-menu"
-      -- its last item, Custom, opens a window, which colours its sample a
-      -- moment later, when it is idle: once it has the keyboard, that is
-      send "menuPick" && quote & "Custom" & quote to tMenu in 0 milliseconds
-      if not tourWaitOpen("CustomScriptCol", 4000) then throw "CustomScriptCol did not open"
-      moreRaise "CustomScriptCol"
-      repeat 20 times
-         if the hasFired of card 1 of stack "CustomScriptCol" is true then exit repeat
-         tourWait 200
-      end repeat
-      moreShotAndClose "CustomScriptCol", "g07-script-colours"
+      -- its last item brings the colors of the user's own, each with its
+      -- button, and a piece of a script that is drawn in them
+      put lineOffset("Your own colors", tourMenuWords(tMenu)) into tOwn
+      if tOwn is 0 then throw "the menu has no colors of the user's own"
+      set the menuHistory of tMenu to tOwn
+      tourWait 300
+      dispatch "skReveal" to stack tStack with "editorColors"
+      tourWait 300
+      if not the visible of group "editorColors_own" of stack tStack then throw "the colors of the user's own are not shown"
+      moreShotStack tStack, "g07-script-colours"
    catch tError
    end try
-   -- (choosing Custom is choosing its colours, for every script after it)
-   if tMenu is not empty then send "menuPick" && quote & "Follow System Appearance" & quote to tMenu
-   moreClose "CustomScriptCol" & return & tStack
+   -- (to choose them is to have them in every script after it)
+   if tMenu is not empty then
+      try
+         put the long id of button "editorTheme" of stack tStack into tMenu
+         set the menuHistory of tMenu to 1
+         tourWait 100
+      catch tOwn
+         put return & "the colors were not put back:" && tourJoin(tOwn) after tError
+      end try
+   end if
+   moreClose tStack
    if tError is not empty then throw tError
 end tour_more_prefs_colours
 
@@ -1179,11 +1187,11 @@ on tour_more_recent_gallery
    set the cRecentstacksAsGallery of stack "revPreferences" to true
    send "menuPick" && quote & "Browse Recent Files..." & quote to button "File" of group "revMenuBar" of stack "revMenuBar" in 0 milliseconds
    try
-      moreShotAndClose "RecentStacksAsGallery", "g07-recent-files"
+      moreShotAndClose "revRecentStacks", "g07-recent-files"
    catch tError
    end try
    set the cRecentstacksAsGallery of stack "revPreferences" to tWas
-   moreClose "RecentStacksAsGallery"
+   moreClose "revRecentStacks"
    if tError is not empty then throw tError
 end tour_more_recent_gallery
 
@@ -1290,13 +1298,14 @@ on tour_more_suppress
    put revIDEPaletteToStackName("message watcher") into tMW
    revIDEOpenPalette "message watcher"
    tourWait 1200
-   moreModalNext "g09-message-watcher-suppress", 1500
    try
+      -- (the list of what is left out, in the window's own place for it)
       send "mouseUp" to button "Suppress..." of stack tMW
-      moreModalEnd
+      tourWait 600
+      if not the visible of field "Suppressed Messages" of stack tMW then throw "what is left out is not shown"
+      tourShotStack tMW, "g09-message-watcher-suppress"
    catch tError
    end try
-   moreClose "revSuppressMessages"
    -- the Message Watcher with the messages that moreClose holds back: it
    -- ends the watching in one of them. A function of the IDE's that is
    -- called while the engine reports every message can answer for another

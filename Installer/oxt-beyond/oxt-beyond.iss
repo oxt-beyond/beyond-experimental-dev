@@ -286,8 +286,7 @@ Source: "{#StageDir}\*"; DestDir: "{app}"; Excludes: "\Toolset\palettes\updates\
 ; compressed once and installed in both places, as before.
 Source: "{#StageDir}\{#SharedCefSource}\*"; DestDir: "{app}\Externals\CEF"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
-; Opened in update mode by the Preferences window (readLastUpd in
-; revpreferencesgui.rev) and by Help > Release Notes
+; Read by the classic Release Notes window
 ; (Toolset/palettes/updates/ReleaseNotes.oxtstack). whatsnew.txt, OpenXTalk
 ; Lite's notes of its own last update, is no longer in the package (since
 ; 0.2.7-rc.6.12); its entry stays for a package that has one.

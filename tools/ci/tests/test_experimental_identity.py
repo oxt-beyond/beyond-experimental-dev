@@ -160,7 +160,12 @@ class UserFolders(unittest.TestCase):
         self.assertNotIn('toLower(kUserFolderName)', self.home)
 
     def test_its_own_user_folder(self):
-        fn = re.search(r'^command oxtInternal__SetupCustomizationPath\b.*?^end oxtInternal__SetupCustomizationPath',
+        # (Preferences goes back to the same folder, so it has a function of
+        # its own)
+        setup = re.search(r'^command oxtInternal__SetupCustomizationPath\b.*?^end oxtInternal__SetupCustomizationPath',
+                          self.home, re.M | re.S).group(0)
+        self.assertIn('put oxtInternal__DefaultCustomizationPath() into sCustomizationPath', setup)
+        fn = re.search(r'^function oxtInternal__DefaultCustomizationPath\b.*?^end oxtInternal__DefaultCustomizationPath',
                        self.home, re.M | re.S).group(0)
         code = '\n'.join(l for l in fn.split('\n') if not l.strip().startswith('--'))
         self.assertIn('"OXT-Beyond_Experimental_extensions"', code)
@@ -171,7 +176,7 @@ class UserFolders(unittest.TestCase):
         # the desktop's Linux folder, and the web IDE's (below) only on the web
         linux = code[code.index('case "Linux"'):code.index('case "Windows"')]
         self.assertRegex(linux, r'if the platform is "HTML5" then\n\s*put the folder & slash & '
-                                r'kWebCustomizationFolderName into sCustomizationPath\n\s*else\n\s*'
+                                r'kWebCustomizationFolderName into tPath\n\s*else\n\s*'
                                 r'put the folder & slash & "OXT-Beyond_Experimental_extensions"')
 
     def test_the_web_ide_keeps_its_folders(self):

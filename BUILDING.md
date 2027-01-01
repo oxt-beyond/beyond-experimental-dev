@@ -598,7 +598,7 @@ complete checkout. This is the *development layout*; see
 for how it differs from an installed OXT-Beyond.
 
 The menubar window's title shows "OXT-Beyond" and the version in
-`ide/.version`; the build number (*Preferences > Automatic Updates*) is
+`ide/.version`; the build number (*Preferences > Updates*) is
 the placeholder `0` from `ide/.buildnumber`. The IDE uses the same
 preference, cache and log folders as an installed OXT-Beyond
 (`%APPDATA%\OXT-Beyond`, `%LOCALAPPDATA%\OXT-Beyond`).

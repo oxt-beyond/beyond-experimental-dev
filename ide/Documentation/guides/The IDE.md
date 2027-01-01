@@ -31,7 +31,7 @@ and incorporate files into your stack.
 | **Script only Stack**					 | Creates a stack to be used for script only. You will be prompted for a stack name, and the script editor for the new stack will launch automatically																										 |
 | **New Substack of (main stack name)**  | Creates a new untitled stack in the same file as the active main stack. When you save the substack, it is saved in the main stack’s file. This item is disabled if the active window is not a main stack.                                                 |
 | **Open Stack...**                      | Opens the main stack whose file you select. If you select a HyperCard file, it is automatically converted into a main stack.                                                                                                                     |
-| **Open Recent Stack**                  | Opens a cascading menu containing the names of the 30 main stacks you have most recently closed. Choose a name to open the stack. You can change the number of items displayed using Preferences.                                                         |
+| **Open Recent Stack**                  | Opens a cascading menu containing the names of the 30 main stacks you have most recently closed. Choose a name to open the stack. You can change the number of items displayed in **Preferences**, under *Files & Memory*, and also have **Browse Recent Files...** here: a window with a picture of each stack and a search.                                                         |
 | **Import Stack**                       | Opens a cascading menu of the kinds of stack you can import. **HyperCard Stack...** converts the HyperCard stack you select (the stack itself, or a MacBinary or BinHex copy) into a main stack with messages locked, so none of its scripts run while it is imported. Save asks where to save the new stack; the HyperCard file is not changed. You can select a Mac disk image too: a dialog lists the stacks on it, and you import one, several (hold Shift, or Control or Command), or all of those listed, such as a set of stacks that go to each other. |
 | **Close**                              | Closes the active window. This item is disabled if no window is open.                                                                                                                                                                                     |
 | **Close and Remove from Memory...**    | Closes the current stack and all stacks in the same stack file as the current stack, and removes all stacks in the file from memory. This item is disabled if the active window is not a user stack.                                                      |
@@ -171,8 +171,8 @@ custom tool stacks.
 
 | Menu Item | Action |
 |---------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Plugins**               | Opens a cascading menu you can use to open custom tool stacks stored in the Plugins folder.                                                                                                                                                                                                                                                                    |
-| **Plugin Settings**       | Customizes which messages are handled by the custom tool stacks stored in the Plugins folder.                                                                                                                                                                                                                                                                  |
+| **Plugins**               | Opens a cascading menu with your plugins: stacks that help you work. See the section *Plugin Settings*.                                                                                                                                                                                                                                                        |
+| **Plugin Settings**       | Shows your plugins, when and how each of them opens, and which messages it gets from the IDE. Plugins are added here too. See the section *Plugin Settings*.                                                                                                                                                                                                   |
 | **Test**                  | Simulates deployment to the selected test target.                                                                                                                                                                                                                                                                                                              |
 | **Test Target**           | Opens a cascading menu you can use to select what device or simulator to use when simulating deployment.                                                                                                                                                                                                                                                       |
 | **Script Debug Mode**     | If this item is checked, the debugger is enabled: the debugger window appears when a breakpoint is encountered during script execution, and you can enter the debugger when an execution error occurs. If unchecked, the debugger is disabled. For more details, see the section on *Debugging*.                                                               |
@@ -730,39 +730,124 @@ Toolbar completely, uncheck both options.
 
 ## Find and Replace
 
-The Find and Replace dialog allows you to search your entire
+The Find and Replace window allows you to search your entire
 application, a portion of the application, multiple files in a
 directory, or stacks specified in your application’s **stackFiles**
 property. You can search for object names, scripts, field & button text,
-custom properties, and other properties. After performing a search you
-can replace the search term with a replacement term, either in all of
-the results or on a selection of the results.
+custom properties, and other properties. What is found is listed, and
+each place is shown with what it would be after replacing. You can then
+replace all of it, or only some of the objects or places, and take that
+back again.
 
 ![](images/image53.png)
 
 Figure 12 – Find and Replace
 
 | &nbsp;| &nbsp;|
-|--------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Find field**     | Enter a search term.                                                                                                                                                                                         |
-| **Search In menu** | A menu with the following options:<br><br>**The current selection** – Searches the currently selected objects<br><br>**This card** – Searches the current card of the front most editable stack<br><br>**This stack** – Searches the front-most editable stack<br><br>**This stack File** – Searches the mainStack and all of the subStacks within the stack file associated with the current front most editable stack<br><br>**This stack file and its stack files** – Includes the stacks referenced in this stacks stackFiles property. For more details on the stackFiles property, see the section on *Structuring Your Application*.<br><br> > **Important:** StackFiles are normally set on the mainStack of your application. Ensure that you bring the mainStack to the front before searching its stackFiles. If you search using this option when a subStack is in front, your search will not include any stackFiles.<br><br>**All open stacks** – Searches all open stack files that are currently on screen<br><br>**All open stack files** – Searches all open stacks, including all mainStacks and subStacks in each file<br><br>**Specific open stack file** – Allows you to select a specific open stack file to search<br><br>**All stack files in a folder** – Searches all the stacks in a folder you specify<br><br>**Global variable contents** – Searches the contents of currently declared global variables |
-| **Find button**    | Performs the search |
+|--------------------|------------------------|
+| **Find**           | What to look for. Press Return, or click **Find**, to start the search. Shift-Return begins a new line: what you look for can have several lines. Words that are selected when you open the window are entered here. |
+| **Replace**        | What to put in its place. If this is empty, what was found is taken out. |
+| **Keep Capitals**  | Gives the replacement the capitals of the words that it replaces: with *receipt* in **Replace**, *Invoice* becomes *Receipt*, and *invoice* becomes *receipt*. |
+| **In**             | A menu with the following options:<br><br>**The current selection** – Searches the currently selected objects<br><br>**This card** – Searches the current card of the front most editable stack<br><br>**This stack** – Searches the front-most editable stack<br><br>**This stack file** – Searches the mainStack and all of the subStacks within the stack file associated with the current front most editable stack<br><br>**This stack file and its stack files** – Includes the stacks referenced in the stackFiles property of its mainStack. For more details on the stackFiles property, see the section on *Structuring Your Application*.<br><br>**All open stacks** – Searches all stacks that are currently on screen<br><br>**All open stack files** – Searches the files of all stacks that are on screen, including all mainStacks and subStacks in each file<br><br>**All stacks in memory** – Searches all stacks that are loaded, also those that are not on screen<br><br>**One of the open stack files** – Allows you to select a specific open stack file to search<br><br>**All stack files in a folder** – Searches all the stacks in a folder you specify, and if you want in the folders in it<br><br>**Global variables** – Searches the contents of currently declared global variables |
+| **All cards**      | A menu that restricts the search to either marked or unmarked cards. For more details on marked and unmarked cards, see *mark* in the Dictionary. |
+| **Look at**        | Which parts of an object to search: |
+| **Name**           | Searches an object’s *short name* property. |
+| **Script**         | Searches an object’s *script* property. |
+| **Field Text**     | Searches within field text. |
+| **Button Text**    | Searches button text. This includes text in menus. For more information on buttons and menus, see the section on *Control Types*. |
+| **Custom**         | Searches an object’s custom properties and custom property sets. For more details on Custom properties, see the section on *Custom Properties*. |
+| **All Other**      | Searches all other commonly used object properties. For more details on exactly what is included, see the *properties* entry in the Dictionary. |
 | **Case Sensitive** | Specifies that the search should be case sensitive (e.g. "a" and "A" are treated as different characters) |
-| **Regular Expression**                   | Specifies that the Find Field contains a regular expression instead of plain text. A regular expression allows you to describe a pattern of text to match. For more details on using regular expressions, see the section on *Using Regular Expressions* below. |
-| **Obey dontSearch properties**           | Specifies that fields, cards or groups with their dontSearch property set to true should be excluded from the search. For more details on the *dontSearch* property, see the Dictionary.                                                               |
-| **Search marked or unmarked cards only** | Specified that the search should be restricted to either marked or unmarked cards. For more details on marked and unmarked cards, see *mark* in the Dictionary.                                                                                        |
-| **Search in…**                           | Allows you to specific which object properties to search:                                                                                                                                                                                                       |
-| **Name**                                 | Searches an object’s *short name* property.                                                                                                                                                                                                                     |
-| **Script**                               | Searches an object’s *script* property.                                                                                                                                                                                                                         |
-| **Custom**                               | Searches and objects custom properties and custom property sets. For more details on Custom properties, see the section on *Custom Properties*.                                                                                                                 |
-| **Field Text**                           | Searches within field text.                                                                                                                                                                                                                                     |
-| **Button Text**                          | Searches button text. This includes text in menus. For more information on buttons and menus, see the section on *Control Types*.                                                                                                                               |
-| **All Other**                            | Searches all other commonly used object properties. For more details on exactly what is included, see the *properties* entry in the Dictionary.                                                                                                        |
-| **Results column header**                | Allows you to sort search results by clicking. Drag between the column headers to change column widths. A wider window gives the columns Name, Card and Stack more room.                                                                                        |
-| **Search Results Area**                  | Displays a list of objects that match the search parameters.                                                                                                                                                                                                    |
-| **Remove from List**                     | Removes the currently selected search result in the Search Results area from the list. Once removed, the object will no longer be included in any replace operation.                                                                                            |
-| **Replace With**                         | Specifies a term to use to replace the search term with.                                                                                                                                                                                                        |
-| **Replace in All**                       | Replaces the Find Field with the Replace With field in all objects currently listed in the Search Results Area.                                                                                                                                                 |
+| **Whole Words**    | Finds only what is a word of its own: *card* is not found in *discard*. |
+| **Regular Expression** | Specifies that **Find** contains a regular expression instead of plain text. A regular expression allows you to describe a pattern of text to match. In **Replace**, \\1 stands for what the first part in parentheses found. For more details on regular expressions, see *matchText* in the Dictionary. |
+| **Obey dontSearch** | Specifies that fields, cards or groups with their dontSearch property set to true should be excluded from the search. For more details on the *dontSearch* property, see the Dictionary. |
+| **The upper list** | The objects in which something was found, with their card, their stack and how many places there are. Click a column header to sort by it, and click it again for the opposite order. Drag between the column headers to change column widths, or double-click there to make the columns as wide as their words. A wider window gives the columns Name, Card and Stack more room. |
+| **The lower list** | The places in the object that is selected in the upper list: where each of them is, the words around it, and, if there is something in **Replace**, what it would be. Drag the line between the lists to give one of them more room. |
+| **Go There**       | Goes to the selected place, as a double-click on it does: to the line in the Script Editor, to the text in the field, or to the Property Inspector. |
+| **Inspect**        | Opens the Property Inspector on the selected object. |
+| **Remove from List** | Removes what is selected, objects or places, from the list, as the Delete key does. What is not in the list is not included in any replace operation. |
+| **Replace All**    | Replaces everything that is currently listed. |
+| **Replace in This Object** | Replaces only what is selected. The words of the button change with the selection: **Replace in 3 Objects**, **Replace This Place** or **Replace 2 Places**. |
+| **Undo**           | At the top of the window after something was replaced. Takes the last replacing back; click it again for the one before. |
+| **Save Them**      | Stacks that are not open, such as those in a folder, are changed in memory. The window names them, and this button saves them. |
+
+## Preferences
+
+Preferences is where the IDE is made to work the way you do. Choose
+**Edit -\> Preferences**; on macOS it is in the application menu. A
+change is kept as soon as you make it, and open windows take it at once.
+Where the IDE has to start again for it, the setting says so.
+
+![](images/image136.png)
+
+Preferences
+
+| &nbsp;| &nbsp;|
+|--------------------|------------------------|
+| **Search all settings** | Shows the settings of every section that have the words you type in their name, their explanation or their section. Names from scripts are found too, such as *explicitVariables*. Press Escape to have the section back. |
+| **General**        | Which stacks the lists show, keys and the mouse, what opens when the IDE starts, and the programs that the IDE works with. |
+| **Files & Memory** | New stacks, the list of stacks that you opened last, saving and the copies that it keeps, and the folder for your own plugins and extensions. |
+| **Appearance**     | The colors of the IDE, the menu bar and the Tools palette, the grid, the backdrop and the handles of what is selected, and the Property Inspector. |
+| **Script Editor**  | The font and the size of scripts, their colors, with a sample, and what the editor does while you type. Choose *Your own colors* in **Theme** to give each part of a script a color of its own. |
+| **New Objects**    | How large the objects are that you make with the Object menu and the Tools palette, and whether they begin with a script. |
+| **Property Profiles** | See the section on *Property Profiles*. |
+| **Browsers**       | The Project Browser and the App Browser. |
+| **Dictionary**     | What **Help -\> Dictionary** opens. |
+| **Mobile Support** | The programs that the IDE needs to build apps for phones and tablets. |
+| **Compatibility**  | For computers and stacks that need the IDE to be different, and for importing HyperCard stacks. |
+| **Updates**        | Whether the IDE looks for new releases by itself, and which one you have. |
+| **Troubleshooting** | For when something is not as it should be: where the settings are kept, and all of them as they are kept. |
+| **The round arrow** | Beside a setting that you have changed: puts it back to what it was in a new install. |
+| **Reset Section**, **Reset All** | Puts a whole section, or everything, back. You are asked first. |
+
+## Plugin Settings
+
+A plugin is a stack that helps you work: a tool of your own, or one that
+somebody has shared. It is a file in the folder of your plugins, and
+opens from **Development -\> Plugins**, or by itself when the IDE starts
+or quits. Choose **Development -\> Plugin Settings** to say how. A change
+is kept as soon as you make it.
+
+![](images/image137.png)
+
+Plugin Settings
+
+| &nbsp;| &nbsp;|
+|--------------------|------------------------|
+| **Search plugins** | Shows the plugins that have the words you type in their name, or in one of their settings. The up and down arrow keys go through the list. |
+| **Opens**          | When you choose it, when the IDE starts, or when the IDE quits. |
+| **Opens as**       | A palette, a window, a dialog, or not visible. |
+| **In the menu too** | Whether a plugin that opens by itself can also be chosen in the menu. |
+| **Open**           | Opens the plugin now. |
+| **Messages it gets** | What the IDE tells the plugin while it is open. See the table below. |
+| **Its file**       | Where the plugin is, and where its settings are kept: in the file itself, or in your preferences when the file cannot hold them, such as the file of a script-only stack. |
+| **Add a Plugin**   | Copies a stack that you choose into the folder of your plugins. It is in the menu at once. |
+| **Open the Folder** | Shows the folder of your plugins. Files that you put into it or take out of it are noticed when you come back to this window. |
+
+The IDE sends these messages to the card of an open plugin, for what
+happens in any window. Each is sent only when it is turned on for the
+plugin. In the plugin's card script, for example:
+
+    on revSelectedObjectChanged
+       put the selectedObjects into field "What Is Selected" of me
+    end revSelectedObjectChanged
+
+| Message | Is sent when |
+|--------------------|------------------------|
+| **revSelectedObjectChanged** | something else is selected |
+| **revNewTool**     | another tool is chosen |
+| **revNameChanged** *pNewName, pOldName* | an object gets another name |
+| **revIDChanged** *pOldID, pNewID* | an object gets another ID |
+| **revMoveControl** | a control is moved |
+| **revResizeControl** | a control gets another size |
+| **revEditScript** *pObject* | a script is opened in the Script Editor |
+| **revPreOpenStack** | a stack opens |
+| **revPreOpenCard** | a card opens |
+| **revResumeStack** | another window comes to the front |
+| **revResizeStack** | a window gets another size |
+| **revSaveStackRequest** | a stack is going to be saved |
+| **revCloseStack**  | a stack is closed |
+| **revShutdown**    | the IDE quits |
 
 ## Keyboard Shortcuts
 

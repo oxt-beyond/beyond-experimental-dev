@@ -21,7 +21,7 @@ body:
         Shown in the title of the menubar window (for example "OXT-Beyond
         0.2.0"), in the name of the file you downloaded, or in `ide/.version`
         of a source checkout. Add the build number from Preferences >
-        Automatic Updates if you can. If you built it yourself, add the
+        Updates if you can. If you built it yourself, add the
         commit (`git rev-parse --short HEAD`).
       placeholder: 0.2.7-rc.6.16, build 202611051900
     validations:

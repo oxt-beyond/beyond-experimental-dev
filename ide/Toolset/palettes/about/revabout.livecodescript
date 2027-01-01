@@ -543,11 +543,11 @@ on abForgetCopied
    end if
 end abForgetCopied
 
--- As the classic window's Release Notes button does
+-- As Help > Release Notes does
 private command abReleaseNotes
    local tError
    try
-      send "tOpenReleaseNotes" to card "Automatic Updates" of stack "revPreferencesGUI"
+      oxtIDEShowReleaseNotes
    catch tError
       exit abReleaseNotes
    end try

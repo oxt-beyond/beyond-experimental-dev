@@ -65,9 +65,8 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 IDELIB = os.path.join('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript')
 FRONT = os.path.join('ide', 'Toolset', 'libraries', 'revfrontscriptlibrary.livecodescript')
-COMPAT = os.path.join('stack-scripts', 'ide', 'Toolset', 'palettes', 'revpreferencesgui.rev.bst', 'scripts',
-                      'stack_revPreferencesGUI_card_id_1015.livecodescript')
-PATCH = os.path.join('tools', 'oxt', 'ide-stack-patches', 'revpreferencesgui-raise-palettes-default.txt')
+PREFERENCES = os.path.join('ide', 'Toolset', 'palettes', 'preferences')
+SETTINGS = os.path.join(PREFERENCES, 'revpreferencessettings.livecodescript')
 STANDALONE = os.path.join('ide-support', 'revsaveasstandalone.livecodescript')
 GEOMETRY = os.path.join('ide', 'Toolset', 'libraries', 'revgeometrylibrary.livecodescript')
 TOOLS = os.path.join('ide', 'Toolset', 'palettes', 'tools', 'revtools.livecodescript')
@@ -175,19 +174,19 @@ class WindowLayers(unittest.TestCase):
             self.assertEqual(model(body, prop, 'true'), 'true', prop)
             self.assertEqual(model(body, prop, 'false'), 'false', prop)
 
-    def test_the_compatibility_card_only_shows_them(self):
-        card = code(handler(read(COMPAT), 'on', 'opencard'))
-        self.assertNotIn('set the raisePalettes', card)
-        self.assertNotIn('set the raiseWindows', card)
-        self.assertIn('set the hilite of btn "tPalWD" of this card to '
-                      '(the CRaisePalettes of stack "revPreferences" is not false)', card)
-        self.assertIn('set the hilite of btn "tRaiseWD" of this card to '
-                      '(the CRaiseWindows of stack "revPreferences" is true)', card)
-
-    def test_the_patch_is_kept(self):
-        patch = read(PATCH)
-        self.assertIn('file: Toolset/palettes/revpreferencesgui.rev', patch)
-        self.assertIn('object: card "Compatibility"', patch)
+    def test_preferences_sets_them_only_when_their_switches_are_changed(self):
+        # (ide/tests/preferences/settings changes them, and window opens
+        # every page and compares every preference before and after)
+        settings = code(read(SETTINGS))
+        shown = handler(settings, 'function', 'psValue')
+        applied = handler(settings, 'private command', 'psApply')
+        for prop in ('raisePalettes', 'raiseWindows'):
+            self.assertIn('      case "%s"\n         return the %s\n' % (prop, prop), shown)
+            self.assertIn('set the %s to ' % prop, applied)
+            everywhere = ''.join(code(read(os.path.join(PREFERENCES, name)))
+                                 for name in sorted(os.listdir(os.path.join(REPO, PREFERENCES))))
+            self.assertEqual(everywhere.count('set the %s to ' % prop), 1, prop)
+        self.assertNotIn('psApply', handler(settings, 'function', 'psSettings') + shown)
 
 
 class MacAppNames(unittest.TestCase):

@@ -238,66 +238,69 @@ on startup
    dispatch "seColorizationLoadScheme" to stack "ownColours" with "Custom", tOwnPrefs
    check tOwnPrefs["colorization,config"], tVibrant["colorization,config"], "the person's own colours load"
    delete stack "ownColours"
-   revDeleteFolder tOwnFolder
-   stop using stack (tRoot & "/ide/Toolset/libraries/revcommonlibrary.livecodescript")
 
-   -- Model the real message path: utilities are the editor's behavior,
-   -- never a global library for Preferences. A fresh Preferences card and
-   -- the Follow menu must work without access to sePrefInit/sePrefGet.
+   -- Preferences > Script Editor: the stack revPreferencesSettings has what
+   -- its settings are and do (ide/tests/preferences/settings tests the
+   -- rest). Model the real message path: utilities are the editor's
+   -- behavior, never a global library for it, and it must work without
+   -- access to sePrefInit/sePrefGet. Its file of the person's own colours
+   -- is in the same new folder.
+   local tSettings
    stop using stack (tRoot & "/ide/Toolset/palettes/script editor/behaviors/revseutilities.livecodescript")
    create invisible stack "revNewScriptEditor"
    set the behavior of stack "revNewScriptEditor" to the long id of stack "revseutilities"
-   get the short name of stack (tRoot & "/ide/Toolset/palettes/revpreferencesgui.rev")
-   dispatch "sePrefInit" to stack "revPreferencesGUI"
+   put the script of stack (tRoot & "/ide/Toolset/palettes/preferences/revpreferencessettings.livecodescript") into tSettings
+   replace "specialFolderPath(0x001a)" with quote & tOwnFolder & quote in tSettings
+   replace "specialFolderPath(" & quote & "Preferences" & quote & ")" with quote & tOwnFolder & quote in tSettings
+   replace "specialFolderPath(" & quote & "home" & quote & ")" with quote & tOwnFolder & quote in tSettings
+   check tSettings contains "specialFolderPath", false, "the person's own folders are left alone"
+   lock messages
+   create invisible stack "ownSettings"
+   set the script of stack "ownSettings" to tSettings
+   unlock messages
+   dispatch "sePrefInit" to stack "ownSettings"
    check it, "unhandled", "utilities are outside Preferences message path"
+   oxtIDESetPreference "cScriptEditor,colorization,scheme", "default"
+   oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty
    oxtIDESetPreference "cScriptEditor,editor,backgroundcolor", empty
    oxtIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", empty
-   oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty
    put true into sDark
-   dispatch "update" to group "Script Editor" of card "Script Editor" of stack "revPreferencesGUI"
-   check the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI", "30,30,30", "fresh Preferences resolves dark background"
-   dispatch "menuPick" to button "Colorization Scheme" of card "Script Editor" of stack "revPreferencesGUI" with "Follow System Appearance"
-   check sPrefs["cScriptEditor,editor,backgroundcolor"], empty, "Follow menu saves compatible mode"
-   check sPrefs["cScriptEditor,editor,debugBackgroundcolor"], empty, "Follow menu resets debugger mode"
-   check the cColor of button "Debug Background Color" of card "Script Editor" of stack "revPreferencesGUI", "30,30,30", "Follow menu resolves debugger swatch"
-   put false into sDark
-   dispatch "update" to group "Script Editor" of card "Script Editor" of stack "revPreferencesGUI"
-   check the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI", "255,255,255", "Preferences resolves light background"
+   check setting("editorTheme"), "Follow System Appearance", "with no background of its own the editor follows the system"
+   check setting("editorBack"), empty, "and Preferences shows no background as chosen"
    oxtIDESetPreference "cScriptEditor,editor,backgroundcolor", "12,34,56"
-   dispatch "update" to group "Script Editor" of card "Script Editor" of stack "revPreferencesGUI"
-   check the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI", "12,34,56", "Preferences preserves explicit RGB"
+   check setting("editorTheme"), "default", "a background of its own follows nothing"
+   check setting("editorBack"), "12,34,56", "Preferences shows an explicit RGB"
+   pick "editorTheme", "Follow System Appearance"
+   check sPrefs["cScriptEditor,editor,backgroundcolor"], empty, "following the system saves compatible mode"
+   check sPrefs["cScriptEditor,editor,debugBackgroundcolor"], empty, "and resets debugger mode"
    -- A scheme picked from the menu is the one shown in light and dark, so
    -- picking it clears the dark scheme an early build saved (p=25776).
    oxtIDESetPreference "cScriptEditor,colorization,schemedark", "dark mode"
-   put true into sDark
-   dispatch "menuPick" to button "Colorization Scheme" of card "Script Editor" of stack "revPreferencesGUI" with "vibrant"
-   check sPrefs["cScriptEditor,colorization,scheme"], "vibrant", "menu picks vibrant"
+   pick "editorTheme", "vibrant"
+   check sPrefs["cScriptEditor,colorization,scheme"], "vibrant", "the theme vibrant"
    check sPrefs["cScriptEditor,colorization,schemedark"], empty, "picking a scheme clears the old dark scheme"
    check sPrefs["cScriptEditor,editor,backgroundcolor"], "0,0,0", "vibrant's background"
    dispatch "sePrefInit" to stack "revNewScriptEditor"
    dispatch function "sePrefGet" to stack "revNewScriptEditor" with "colorization,config"
    check the result, tVibrant["colorization,config"], "the editor shows vibrant in dark mode after the pick"
-   -- The Custom popup makes Custom the scheme the same way.
-   oxtIDESetPreference "cScriptEditor,colorization,schemedark", "dark mode"
-   dispatch "defaultAll" to graphic id 1012 of card id 1002 of stack "CustomScriptCol"
-   check it, "handled", "Custom popup's defaultAll"
-   check sPrefs["cScriptEditor,colorization,scheme"], "Custom", "Custom popup makes Custom the scheme"
-   check sPrefs["cScriptEditor,colorization,schemedark"], empty, "Custom clears the old dark scheme"
-   put false into sDark
+   -- The colours of one's own: a background that was chosen stays, and one
+   -- that follows the system gets the one it has now, as they are drawn on
+   -- no other. The editor reads them from the file made then.
    oxtIDESetPreference "cScriptEditor,colorization,scheme", "default"
+   oxtIDESetPreference "cScriptEditor,colorization,schemedark", "dark mode"
    oxtIDESetPreference "cScriptEditor,editor,backgroundcolor", "12,34,56"
-   oxtIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", "12,34,56"
-   -- Suppress only the popup's UI in memory; exercise its real menuPick.
-   local tMenu, tScript, tStart
-   put the long id of button "Colorization Scheme" of card "Script Editor" of stack "revPreferencesGUI" into tMenu
-   put the script of tMenu into tScript
-   put offset("on doCustomPopup", tScript) into tStart
-   delete char tStart to -1 of tScript
-   put "on doCustomPopup" & return & "end doCustomPopup" after tScript
-   set the script of tMenu to tScript
-   dispatch "menuPick" to tMenu with "Custom"
-   check sPrefs["cScriptEditor,editor,backgroundcolor"], "12,34,56", "opening Custom preserves background"
-   check sPrefs["cScriptEditor,colorization,scheme"], "default", "opening Custom preserves active scheme"
+   oxtIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", empty
+   delete file tOwnFile
+   pick "editorTheme", "Custom"
+   check sPrefs["cScriptEditor,colorization,scheme"], "Custom", "one's own colours are the scheme"
+   check sPrefs["cScriptEditor,colorization,schemedark"], empty, "Custom clears the old dark scheme"
+   check sPrefs["cScriptEditor,editor,backgroundcolor"], "12,34,56", "Custom preserves the background"
+   check sPrefs["cScriptEditor,editor,debugBackgroundcolor"], "30,30,30", "Custom gives the other one what it had in the dark"
+   check there is a file tOwnFile, true, "there is a file of one's own colours"
+   put false into sDark
+   delete stack "ownSettings"
+   revDeleteFolder tOwnFolder
+   stop using stack (tRoot & "/ide/Toolset/libraries/revcommonlibrary.livecodescript")
    if sFailed then quit 1
    write "PASS editor theme preferences" & return to stdout
    quit
@@ -308,6 +311,15 @@ end oxtIDEAppearanceIsDark
 function oxtIDEGetPreference pKey
    return sPrefs[pKey]
 end oxtIDEGetPreference
+-- A setting of Preferences as its row shows it, and a new value for it
+function setting pKey
+   dispatch function "psValue" to stack "ownSettings" with pKey
+   return the result
+end setting
+command pick pKey, pValue
+   dispatch function "psSet" to stack "ownSettings" with pKey, pValue
+   check the result, empty, pKey && pValue
+end pick
 command check pActual, pExpected, pName
    if pActual is not pExpected then
       write "FAIL " & pName & ": " & pActual & return to stdout
@@ -319,6 +331,16 @@ command oxtIDESetPreference pKey, pValue
    put pValue into sPrefs[pKey]
    set the pKey of stack "revPreferences" to pValue
 end oxtIDESetPreference
+-- (what Preferences asks for as it describes its settings)
+function oxtEnvironmentIsWeb
+   return false
+end oxtEnvironmentIsWeb
+function oxtIDELookAccents
+   return "Default"
+end oxtIDELookAccents
+function oxtIDEDialogTextSizes
+   return "Default"
+end oxtIDEDialogTextSizes
 function oxtScriptEditorMain
    return the long id of stack "revNewScriptEditor"
 end oxtScriptEditorMain
