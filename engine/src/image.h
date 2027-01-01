@@ -463,7 +463,7 @@ public:
 	// with the paint tools goes on as long as something else has the image open, or when it is
 	// opened again at once. (A field does that with each image of a text that it lays out anew,
 	// which can be because the painting has just begun)
-	void closeshown(bool p_opened_again);
+	virtual void closeshown(bool p_opened_again);
 
 	// The same for a button that had it as its icon. What was done to the picture and is over,
 	// such as a flip, is compressed then, as by anything else that closes the image: so its
