@@ -468,7 +468,6 @@ lcs: core/field/right-to-left-places: TestRectOfAPicture  # in text from right t
 lcs: core/field/right-to-left-places: TestRectOfEachLetter  # in text from right to left, the formattedRect of 9.6.3 has no width; fixed in OXT-Beyond's engine (December 2026)
 - lcs: core/field/rtf-documents: TestRtfDamaged  # 9.6.3 never ends at an RTF document that breaks off; fixed in OXT-Beyond's engine
 lcs: core/field/rtf-documents: TestRtfEncodings  # an RTF document's letters of another code page (a Mac's, a PC's, Cyrillic, Greek) come out as those of Latin 1 on Android; fixed in OXT-Beyond's engine (January 2027)
-- lcs: core/field/rtf-texts: TestRtfTexts  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtf-round-trips: TestRtfLineAndParagraphSeparators  # 9.6.3 leaves the "?" behind a line separator in RTF; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfListsFromBeforeWord97  # 9.6.3 reads such lists a level too deep; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfListsOfAnyKind  # 9.6.3 loses a list beside another in the rtfText; fixed in OXT-Beyond's engine (January 2027)
@@ -476,6 +475,7 @@ lcs: core/field/rtf-round-trips: TestRtfListsOfSeveralKinds  # 9.6.3 loses a lis
 lcs: core/field/rtf-round-trips: TestRtfNumbersOfLists  # 9.6.3 writes the numbers of lists without their backslashes; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfRaisedAndLoweredText  # 9.6.3 writes raised text as lowered in the rtfText, and lowered text as neither; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtf-round-trips: TestRtfSpaceInsideOfABorder  # 9.6.3 does not know RTF's word for the space inside a border; fixed in OXT-Beyond's engine (January 2027)
+- lcs: core/field/rtf-texts: TestRtfTexts  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfBytesThatAreNoCharacter  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfInCodePages  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
