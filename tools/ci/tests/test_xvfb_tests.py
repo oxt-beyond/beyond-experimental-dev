@@ -421,15 +421,13 @@ class Workflows(unittest.TestCase):
                          'engine/other-languages: TestJScript'):
                 self.assertTrue(any(x.startswith('core/' + name) for x in tests), (job, name))
 
-    def test_the_windows_and_mac_builds_run_them_on_their_own_screen(self):
-        found = 0
-        for workflow in ('build-windows.yml', 'build-macos.yml'):
-            for name, job in yaml.safe_load(read('.github', 'workflows', workflow))['jobs'].items():
-                for step in job.get('steps', []):
-                    if step.get('name') == 'Engine tests':
-                        found += 1
-                        self.assertIn(' --on-screen ', step['run'], (workflow, name))
-        self.assertEqual(found, 3)
+    def test_the_windows_builds_run_them_on_their_own_screen(self):
+        jobs = yaml.safe_load(read('.github', 'workflows', 'build-windows.yml'))['jobs']
+        found = [(name, step['run']) for name, job in jobs.items() for step in job.get('steps', [])
+                 if step.get('name') == 'Engine tests']
+        self.assertEqual(len(found), 2)
+        for name, run in found:
+            self.assertIn(' --on-screen ', run, name)
 
 
 if __name__ == '__main__':

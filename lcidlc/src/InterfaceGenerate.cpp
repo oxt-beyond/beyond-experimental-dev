@@ -992,7 +992,7 @@ static void InterfaceGenerateVariant(InterfaceRef self, CoderRef p_coder, Handle
         {
 			if (k > 0 || t_variant -> return_type_indirect)
 				CoderWrite(p_coder, ", ");
-            CoderWrite(p_coder, "%s", t_mapped_params[k] . var_name);
+            CoderWrite(p_coder, "%s%s", t_mapped_params[k] . mode != kParameterTypeIn ? t_ref_char : "", t_mapped_params[k] . var_name);
 		}
 			
         CoderWrite(p_coder, ")");

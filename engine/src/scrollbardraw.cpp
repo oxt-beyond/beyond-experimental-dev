@@ -81,11 +81,7 @@ void OXTScrollbar::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated,
 	OXTRectangle dirty;
 	dirty = p_dirty;
 
-	flags &= ~F_STYLE;
-	if (rect.width > rect.height)
-		flags |= F_HORIZONTAL;
-	else
-		flags |= F_VERTICAL;
+	updateorientation();
 
 	if (!p_isolated)
 	{

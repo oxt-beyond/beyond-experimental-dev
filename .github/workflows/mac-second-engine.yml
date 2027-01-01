@@ -1,6 +1,6 @@
 # For this branch only, not for main: the standalone engine of the second joint
 # state for Macs with Apple's processor, compiled at once with the libraries
-# that are in the cache, for the tests with windows (2).
+# that are in the cache, for the tests with windows (3).
 name: Mac engine of the second joint state
 
 on:
