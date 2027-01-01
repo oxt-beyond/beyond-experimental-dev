@@ -425,6 +425,8 @@ extern OXTExternalInterface g_external_interface;
 
 ////////////////////////////////////////////////////////////////////////////////
 
+class OXTElementExternalVariable;
+
 // MW-2014-01-22: [[ CompatV1 ]] Shim classes that emulate the old OXTVariableValue
 //   semantics using the new OXTValueRef imp.
 class OXTExternalVariable
@@ -440,6 +442,7 @@ public:
     Value_format GetFormat(void);
     
     OXTExternalError Set(OXTExternalVariable *other);
+    OXTExternalError SetValue(OXTValueRef value);
     OXTExternalError SetBoolean(bool value);
     OXTExternalError SetInteger(int32_t value);
     OXTExternalError SetCardinal(uint32_t value);
@@ -474,26 +477,46 @@ public:
     virtual bool IsTemporary(void) = 0;
     virtual bool IsTransient(void) = 0;
     
+    // The value itself. An array is changed where it is, so what is to be kept of it is a
+    // copy (OXTValueCopy)
     virtual OXTValueRef GetValueRef(void) = 0;
-    virtual void SetValueRef(OXTValueRef value) = 0;
+    
+    // The variable gets a copy of the value. For this one and the next, false is that there is
+    // no memory for it, and that the variable has what it had
+    [[nodiscard]] virtual bool SetValueRef(OXTValueRef value) = 0;
+    
+    // The array of a variable that has one, to change it where it is: no other variable has it
+    [[nodiscard]] virtual bool GetArrayToChange(OXTArrayRef& r_array) = 0;
+    
+    // This one if it is an element of another, or has been, and nil if it isn't
+    virtual OXTElementExternalVariable *AsElement(void);
+    
+protected:
+    // Its elements that were looked up keep what they have, and are variables of their own
+    void LetElementsGo(void);
     
 private:
+    friend class OXTElementExternalVariable;
+    
     uint32_t m_references;
     OXTAutoMallocPointer<char> m_string_conversion;
+    OXTElementExternalVariable *m_elements;
 };
 
 class OXTTransientExternalVariable: public OXTExternalVariable
 {
 public:
+    // (An array is one that nobody changes)
     OXTTransientExternalVariable(OXTValueRef value);
     ~OXTTransientExternalVariable(void);
     
     virtual bool IsTemporary(void);
     virtual bool IsTransient(void);
     virtual OXTValueRef GetValueRef(void);
-    virtual void SetValueRef(OXTValueRef value);
+    virtual bool SetValueRef(OXTValueRef value);
+    virtual bool GetArrayToChange(OXTArrayRef& r_array);
     
-private:
+protected:
     OXTAutoValueRef m_value;
 };
 
@@ -505,6 +528,39 @@ public:
     virtual bool IsTemporary(void);
 };
 
+// What a key of a variable's array has, as it was when it was looked up. What is stored in it is
+// stored in the array, as long as the key is there. When it isn't any more, or the variable has
+// another value or is gone, this is a variable of its own.
+// (It was that from the start, so what an external stored in it was in no array)
+class OXTElementExternalVariable: public OXTTemporaryExternalVariable
+{
+public:
+    OXTElementExternalVariable(OXTExternalVariable *variable, bool case_sensitive, OXTNameRef key, OXTValueRef value);
+    ~OXTElementExternalVariable(void);
+    
+    virtual bool SetValueRef(OXTValueRef value);
+    virtual bool GetArrayToChange(OXTArrayRef& r_array);
+    virtual OXTElementExternalVariable *AsElement(void);
+    
+private:
+    friend class OXTExternalVariable;
+    
+    // It keeps what it has, and is a variable of its own from then on
+    void LetGo(void);
+    // The same without a copy of its value. What comes back is for the caller to release
+    OXTExternalVariable *Leave(void);
+    
+    // The variable that it is an element of, or nil. If that is an element too, it stays as long
+    // as this one: who has looked up the two can release that one first
+    OXTExternalVariable *m_variable;
+    OXTNewAutoNameRef m_key;
+    bool m_case_sensitive;
+    
+    // The next element of the variable, and what points to this one
+    OXTElementExternalVariable *m_next;
+    OXTElementExternalVariable **m_link;
+};
+
 class OXTReferenceExternalVariable: public OXTExternalVariable
 {
 public:
@@ -514,7 +570,8 @@ public:
     virtual bool IsTemporary(void);
     virtual bool IsTransient(void);
     virtual OXTValueRef GetValueRef(void);
-    virtual void SetValueRef(OXTValueRef value);
+    virtual bool SetValueRef(OXTValueRef value);
+    virtual bool GetArrayToChange(OXTArrayRef& r_array);
     
 private:
     OXTContainer& m_container;

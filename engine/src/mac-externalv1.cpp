@@ -97,9 +97,7 @@ OXTExternalError OXTExternalVariableStoreSystemValue(OXTExternalVariableRef var,
         if (t_error != kOXTExternalErrorNone)
             return t_error;
         
-        var -> SetValueRef(*t_array);
-        
-        return kOXTExternalErrorNone;
+        return var -> SetValue(*t_array);
     }
     case kOXTExternalValueOptionAsNSDictionary:
     {
@@ -110,9 +108,7 @@ OXTExternalError OXTExternalVariableStoreSystemValue(OXTExternalVariableRef var,
         if (t_error != kOXTExternalErrorNone)
             return t_error;
         
-        var -> SetValueRef(*t_array);
-        
-        return kOXTExternalErrorNone;
+        return var -> SetValue(*t_array);
     }
 	default:
 		return kOXTExternalErrorInvalidValueType;
