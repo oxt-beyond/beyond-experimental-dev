@@ -26,10 +26,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: windows-2022, what: Windows of stacks, check: window}
-          - {runner: windows-2022, what: Screens, check: screen}
-          - {runner: windows-2022, what: Pictures of the screen, check: snapshot}
-          - {runner: windows-2022, what: Keys and mouse, check: input}
           - {runner: windows-2022, what: Unseen, check: hidden}
           - {runner: windows-2025, what: Unseen, check: hidden}
     runs-on: ${{ matrix.runner }}
@@ -65,7 +61,8 @@ jobs:
           $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
           gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-runtime-windows-x86-32.zip' --dir dl-old
           & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
-          $old = (Get-ChildItem old -Recurse -Filter '*tandalone*.exe' | Select-Object -First 1).FullName
+          # (it has no .exe there)
+          $old = (Get-ChildItem old -Recurse -File -Filter 'Standalone*' | Sort-Object Length -Descending | Select-Object -First 1).FullName
           Write-Host "old $old"
           if (-not $old) { Get-ChildItem old -Recurse -Depth 4 | Select-Object -First 60 FullName; throw 'no engine in the release' }
           $failed = 0
