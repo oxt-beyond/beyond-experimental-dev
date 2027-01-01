@@ -669,6 +669,18 @@ static const char *kOutputCDefinitions =
 
 static void BuildBuiltinModule(void);
 
+// Closes x_file, and says whether all that was written to it is there. What
+//   doesn't fit on the disk shows only when the last of it is written.
+static bool CloseFile(FILE*& x_file)
+{
+    bool t_written;
+    t_written = ferror(x_file) == 0;
+    if (fclose(x_file) != 0)
+        t_written = false;
+    x_file = nil;
+    return t_written;
+}
+
 void EmitStart(void)
 {
     OXTMust(OXTInitialize());
@@ -727,8 +739,8 @@ EmitCompiledModules (void)
         s_compiled_modules = s_compiled_modules->next;
     }
     
-    fflush (t_file);
-    fclose (t_file);
+    if (!CloseFile(t_file))
+        goto error_cleanup;
     
     return true;
     
@@ -744,6 +756,9 @@ void EmitFinish(void)
     if (s_compiled_modules != NULL &&
         !EmitCompiledModules())
     {
+        // It has said so itself.
+        if (nil == s_output_code_file)
+            return;
         goto error_cleanup;
     }
     
@@ -757,11 +772,8 @@ void EmitFinish(void)
         goto error_cleanup;
     }
 
-	if (nil != s_output_code_file)
-    {
-		fclose (s_output_code_file);
-        s_output_code_file = NULL;
-    }
+	if (nil != s_output_code_file && !CloseFile(s_output_code_file))
+        goto error_cleanup;
     
     return;
     
@@ -954,11 +966,9 @@ EmitEndModuleOutputInterface (const char *p_module_name,
 
 	size_t t_written;
 	t_written = fwrite (p_interface, sizeof(byte_t), p_interface_len, t_import);
-	if (t_written != p_interface_len)
+	if (t_written != p_interface_len || !CloseFile(t_import))
 		goto error_cleanup;
 
-	fflush (t_import);
-	fclose (t_import);
 	free (t_filename);
 
 	return true;
@@ -2222,7 +2232,9 @@ void EmitPosition(PositionRef p_position)
 
 void OutputBeginManifest(void)
 {
-	OutputFileBegin(OpenManifestOutputFile());
+	const char *t_filename;
+	FILE *t_file = OpenManifestOutputFile(&t_filename);
+	OutputFileBegin(t_file, t_filename);
 }
 
 //////////

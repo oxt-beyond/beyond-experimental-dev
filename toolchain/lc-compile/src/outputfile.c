@@ -266,8 +266,9 @@ FILE *OpenOutputGrammarFile(const char **r_filename)
     return fopen(s_output_grammar_file, "w");
 }
 
-FILE *OpenManifestOutputFile(void)
+FILE *OpenManifestOutputFile(const char **r_filename)
 {
+    *r_filename = s_manifest_output_file;
     if (s_manifest_output_file == NULL)
         return NULL;
     return fopen(s_manifest_output_file, "w");
