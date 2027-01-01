@@ -69,12 +69,11 @@ pull requests that are in it as merged.
 | [103](https://github.com/oxt-beyond/beyond-experimental-dev/pull/103) | The fault finder's results outside `engine/`: 99 of the 101 are gone | In 108 |
 | [105](https://github.com/oxt-beyond/beyond-experimental-dev/pull/105) | The engine is as fast as Experimental 4: two places that had become slower are not any more | In 108 |
 | [106](https://github.com/oxt-beyond/beyond-experimental-dev/pull/106) | A run of everything under the sanitizer for undefined behavior, and what it found | In 108 |
-| [107](https://github.com/oxt-beyond/beyond-experimental-dev/pull/107) | Stage 3: one answer for when no memory is left, and all of libfoundation. Four more parts of the engine are written and follow it one at a time | 108 |
+| [107](https://github.com/oxt-beyond/beyond-experimental-dev/pull/107) | Stage 3: one answer for when no memory is left, in libfoundation, fields, files and the network, pictures and the canvas, and the rest of the engine's core. It has the fault finder's results in those files in it too | 108 |
 | Not open yet | Stage 3: memory and failures in the files that talk to the system, and in printing, players, externals and the builders | 108 and 107 |
 | Not open yet | Stage 3: memory and failures in stacks, windows and buttons | 108 and 107 |
 | Written, not open yet | Stage 4: the Mac's names of today for about 100 constants, and about 60 more old calls | 108 |
 | Not open yet | Stage 5: the longest functions | 108 |
-| Begun | The fault finder's results in `engine/` | 108, and the last part of 107's |
 | After the next release | GTK 3 as Linux's default. It is decided: one release after the next. The next one's update check has to know both file names first, and does | That release |
 
 The pull requests that went in before these are 79 (the engine's files have OXT names), 82
@@ -132,19 +131,18 @@ average, from opened to merged.
   and `async.cpp`; those of `sysdefs.h` stay, as it is the place for them.
 * **What nothing uses** is gone: 210 functions and the files that had nothing else in them.
 
-### 3. Memory and failures (about 7, one part of the engine at a time)
+### 3. Memory and failures (about 3, one part of the engine at a time)
 
 * The answer is there, and so is the page that says who owns what: [Memory: who owns it, and
   what happens when there is none](memory-and-failures.md). A large block that can't be had
   fails the statement with an error that the script can catch, and a small one comes from
   memory that the engine keeps back. `nomemory.h` has what the engine's code needs for it.
-* The `UNCHECKED` calls are sorted: about 1,000 are for something large, 500 for something
-  small, and 320 can fail for another reason too, which a stack can cause. libfoundation is
-  done. `python3 tools/ci/unchecked_calls.py count` says how many are left, and CI fails if a
-  pull request adds one.
-* Then one pull request each for the text of fields and what reads and writes it, for files
-  and the network, and for pictures and drawing. After them the system's own files, printing,
-  the browser and the externals, and the rest.
+* The core of the engine is done: libfoundation, fields, files and the network, pictures and
+  the canvas, and all the rest that is not one system's or a window's. Some 2,050 calls were
+  noted as `UNCHECKED`, about 940 are left. `python3 tools/ci/unchecked_calls.py count` says
+  how many, and CI fails if a pull request adds one.
+* What is left is one pull request each for the files that talk to the system, for printing,
+  players, externals and the builders, and for stacks, windows and buttons.
 * `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
   or the network sets the size, it needs a look too.
 
