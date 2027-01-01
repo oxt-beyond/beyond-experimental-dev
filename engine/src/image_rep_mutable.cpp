@@ -78,9 +78,6 @@ void OXTImageFreeMask(OXTGRaster &p_mask)
 
 #define MIN_SELRECT 3
 
-#define PEMPTY MAXINT2
-#define PSTACKSIZE 4096
-
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTMutableImageRep::LockImageFrame(uindex_t p_frame, OXTGFloat p_density, OXTGImageFrame& r_frame)
@@ -1055,211 +1052,85 @@ OXTRectangle OXTMutableImageRep::drawbrush(Tool which)
 	return newrect;
 }
 
-void OXTMutableImageRep::fill_line(OXTGRaster &plane, int2 left, int2 right, int2 y)
+// A run of points next to each other in a row, which the bucket has filled
+struct OXTBucketRun
 {
-	uint1 *sptr = (uint1 *)plane.pixels + y * plane.stride + left;
-	uint1 *eptr = (uint1 *)plane.pixels + y * plane.stride + right;
+	uindex_t y;
+	uindex_t left;
+	uindex_t right;
+};
 
-	while (sptr <= eptr)
-		*sptr++ = 0xFF;
+// Fills all of the run that the point x of row y is in
+static OXTBucketRun bucket_run(const OXTImageBitmap *p_src, uint32_t p_color, OXTGRaster &x_mask, uindex_t x, uindex_t y)
+{
+	const uint32_t *t_row = (const uint32_t*)((const uint8_t*)p_src->data + y * p_src->stride);
+
+	OXTBucketRun t_run = { y, x, x };
+	while (t_run.left > 0 && t_row[t_run.left - 1] == p_color)
+		t_run.left--;
+	while (t_run.right + 1 < p_src->width && t_row[t_run.right + 1] == p_color)
+		t_run.right++;
+
+	memset((uint8_t*)x_mask.pixels + y * x_mask.stride + t_run.left, 0xFF, t_run.right - t_run.left + 1);
+	return t_run;
 }
 
-bool OXTMutableImageRep::bucket_line(OXTImageBitmap *p_src, uint4 color,
-                             int2 x, int2 y, int2 &l, int2 &r)
+// Fills, in the mask, every point of the picture that has the color of the one at x, y and
+// hangs together with it, corners not counted.
+//
+// OXT-Beyond: the runs whose neighbors are still to be looked at were in a list of 4096, and
+//   a picture with more of them at once (a large one with many small parts) was read and
+//   filled past the end of the list. It is as long as it has to be now.
+static void bucket_fill(const OXTImageBitmap *p_src, OXTGRaster &x_mask, uindex_t x, uindex_t y)
 {
-	l = r = x;
-	if (y < 0 || (uint32_t)y >= p_src->height || x < 0 || (uint32_t)x >= p_src->width)
-		return false;
-
-	uint32_t *t_src_row = (uint32_t*)((uint8_t*)p_src->data + y * p_src->stride) + x ;
-	if (*t_src_row != color)
-		return false;
-	if (l)
-	{
-		uint32_t *t_left_ptr = t_src_row;
-		while (l-- && *--t_left_ptr == color)
-			;
-		l++;
-	}
-	if ((uint32_t)r < p_src->width - 1)
-	{
-		uint32_t *t_right_ptr = t_src_row;
-		while ((uint32_t)r++ < p_src->width - 1 && *++t_right_ptr == color)
-			;
-		r--;
-	}
-
-	return true;
-}
-
-bool OXTMutableImageRep::bucket_point(OXTImageBitmap *p_src, uint4 color, OXTGRaster &dimage,
-                              OXTstacktype pstack[], uint2 &pstacktop,
-                              uint2 &pstackptr, int2 xin, int2 yin,
-                              int2 direction, int2 &xleftout, int2 &xrightout,
-                              bool &collide)
-{
-	collide = false;
-	uint2 pstacktmp;
-	uint2 pstackhole;
-
-	if (bucket_line(p_src, color, xin, yin, xleftout, xrightout))
-	{
-		for (pstacktmp = 0, pstackhole = PEMPTY ;
-		        pstacktmp < pstacktop ; pstacktmp++)
-		{
-			if (pstack[pstacktmp].lx == xleftout
-			        && pstack[pstacktmp].y == yin)
-			{
-				fill_line(dimage, xleftout, xrightout, yin);
-				pstack[pstacktmp].y = PEMPTY;
-				if ((pstacktmp + 1) == pstacktop)
-				{
-					while (pstacktop && pstack[pstacktop - 1].y == PEMPTY)
-						pstacktop--;
-					if (pstackptr >= pstacktop)
-						pstackptr = 0;
-				}
-				collide = true;
-				return false;
-			}
-			if (pstack[pstacktmp].y == PEMPTY && pstackhole == PEMPTY)
-				pstackhole = pstacktmp;
-		}
-
-		if (pstackhole == PEMPTY)
-		{
-			if (++pstacktop >= PSTACKSIZE)
-				return false;
-		}
-		else
-			pstacktmp = pstackhole;
-		pstack[pstacktmp].y = yin;
-		pstack[pstacktmp].lx = xleftout;
-		pstack[pstacktmp].rx = xrightout;
-		pstack[pstacktmp].direction = direction;
-		return true;
-	}
-	else
-		return false;
-}
-
-void OXTMutableImageRep::bucket_fill(OXTImageBitmap *p_src, uint4 scolor, OXTGRaster &dimage,
-                          int2 xleft, int2 oldy)
-{
-	int2 oldxleft;
-	int2 oldxright;
-
-	bool gotpoint = bucket_line(p_src, scolor, xleft, oldy, oldxleft, oldxright);
-	if (!gotpoint)
+	if (x >= p_src->width || y >= p_src->height)
 		return;
 
-	OXTstacktype *pstack = new (nothrow) OXTstacktype[PSTACKSIZE];
-	uint2 pstackptr = 0;
-	uint2 pstacktop = 1;
-	bool collision;
+	uint32_t t_color = ((const uint32_t*)((const uint8_t*)p_src->data + y * p_src->stride))[x];
 
-	pstack[0].y = oldy;
-	pstack[0].lx = oldxleft;
-	pstack[0].rx = oldxright;
-	pstack[0].direction = 1;
-	int2 direction = -1;
+	OXTAutoArray<OXTBucketRun> t_runs;
+	if (!t_runs.Push(bucket_run(p_src, t_color, x_mask, x, y)))
+		return;
 
-	bool getpoint = false;
-
-	do
+	OXTBucketRun t_run;
+	while (t_runs.Pop(t_run))
 	{
-		if (getpoint)
+		for (int t_side = -1; t_side <= 1; t_side += 2)
 		{
-			while (pstack[pstackptr].y == PEMPTY)
-			{
-				pstackptr++;
-				if (pstackptr == pstacktop)
-					pstackptr = 0;
-			}
+			if (t_side < 0 ? t_run.y == 0 : t_run.y + 1 == p_src->height)
+				continue;
 
-			oldy = pstack[pstackptr].y;
-			direction = pstack[pstackptr].direction;
-			pstack[pstackptr].y = PEMPTY;
-			oldxleft = pstack[pstackptr].lx;
-			oldxright = pstack[pstackptr++].rx;
-			if (pstackptr == pstacktop)
+			uindex_t t_y = t_run.y + t_side;
+			const uint32_t *t_row = (const uint32_t*)((const uint8_t*)p_src->data + t_y * p_src->stride);
+			const uint8_t *t_mask_row = (const uint8_t*)x_mask.pixels + t_y * x_mask.stride;
+			for (uindex_t t_x = t_run.left; t_x <= t_run.right; t_x++)
 			{
-				while (pstacktop && pstack[pstacktop - 1].y == PEMPTY)
-					pstacktop--;
-				if (pstackptr >= pstacktop)
-					pstackptr = 0;
-			}
-			fill_line(dimage, oldxleft, oldxright, oldy);
-		}
-		getpoint = True;
-		int2 newxleft;
-		int2 newxright;
-		int2 xright;
-		gotpoint = bucket_point(p_src, scolor, dimage, pstack,
-			pstacktop, pstackptr,
-			oldxleft, oldy + direction, direction,
-			newxleft, newxright, collision);
+				if (t_row[t_x] != t_color || t_mask_row[t_x] != 0)
+					continue;
 
-		int2 leftdirection = direction;
-		bool leftpoint = gotpoint;
-		bool leftcollision = collision;
-		int2 leftoldy = oldy;
-		while (newxleft < (oldxleft - 1) && (leftpoint || leftcollision))
-		{
-			xleft = oldxleft;
-			while (xleft > newxleft)
-				leftpoint = bucket_point(p_src, scolor, dimage, pstack, pstacktop,
-				pstackptr, --xleft, leftoldy, -leftdirection,
-				xleft, xright, leftcollision);
-			oldxleft = newxleft;
-			if ((xleft < (newxleft - 1)) && (leftpoint || leftcollision))
-			{
-				newxleft = xleft;
-				leftoldy += leftdirection;
-				leftdirection = -leftdirection;
-			}
-		}
-		while (newxright < oldxright)
-		{
-			gotpoint = bucket_point(p_src, scolor, dimage, pstack, pstacktop,
-				pstackptr, ++newxright, oldy + direction,
-				direction, xleft, newxright, collision);
-		}
-		while ((newxright > (oldxright + 1)) && (gotpoint || collision))
-		{
-			xright = oldxright;
-			while (xright < newxright)
-			{
-				gotpoint = bucket_point(p_src, scolor, dimage, pstack, pstacktop,
-					pstackptr, ++xright, oldy, -direction,
-					xleft, xright, collision);
-			}
-			oldxright = newxright;
-			if ((xright > (newxright + 1)) && (gotpoint || collision))
-			{
-				newxright = xright;
-				oldy += direction;
-				direction = -direction;
+				OXTBucketRun t_next = bucket_run(p_src, t_color, x_mask, t_x, t_y);
+				if (!t_runs.Push(t_next))
+					return;
+				t_x = t_next.right;
 			}
 		}
 	}
-	while (pstacktop);
-	delete[] pstack;
 }
 
 void OXTMutableImageRep::drawbucket()
 {
 	OXTU_watchcursor(m_owner->getstack(), True);
-	uint32_t t_color = OXTImageBitmapGetPixel(m_bitmap, mx - rect.x, my - rect.y);
 	OXTRectangle trect;
 	OXTU_set_rect(trect, 0, 0, rect.width, rect.height);
-	/* UNCHECKED */ OXTImageAllocMask(rect.width, rect.height, m_draw_mask);
-	bucket_fill(m_bitmap, t_color, m_draw_mask, mx - rect.x, my - rect.y);
-	if (erasing)
-		eraseimage(trect);
-	else
-		fillimage(trect);
-	OXTImageFreeMask(m_draw_mask);
+	if (OXTImageAllocMask(m_bitmap->width, m_bitmap->height, m_draw_mask))
+	{
+		bucket_fill(m_bitmap, m_draw_mask, mx - rect.x, my - rect.y);
+		if (erasing)
+			eraseimage(trect);
+		else
+			fillimage(trect);
+		OXTImageFreeMask(m_draw_mask);
+	}
 	OXTU_unwatchcursor(m_owner->getstack(), True);
 }
 

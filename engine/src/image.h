@@ -35,14 +35,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 typedef struct
 {
-	int2 y;
-	int2 lx;
-	int2 rx;
-	int2 direction;
-} OXTstacktype;
-
-typedef struct
-{
 	OXTGImageRef image;
 	int32_t xhot;
 	int32_t yhot;
@@ -214,15 +206,6 @@ public:
 	void endsel();
 
 	void put_brush(int2 x, int2 y, OXTBrush *which);
-	void fill_line(OXTGRaster &plane, int2 left, int2 right, int2 y);
-	bool bucket_line(OXTImageBitmap *simage, uint4 color,
-	                    int2 x, int2 y, int2 &l, int2 &r);
-	bool bucket_point(OXTImageBitmap *simage, uint4 color, OXTGRaster &dimage,
-	                     OXTstacktype pstack[], uint2 &pstacktop,
-	                     uint2 &pstackptr, int2 xin, int2 yin, int2 direction,
-	                     int2 &xleftout, int2 &xrightout, bool &collide);
-	void bucket_fill(OXTImageBitmap *simage, uint4 scolor, OXTGRaster &dimage,
-	                 int2 xleft, int2 oldy);
 
 	OXTRectangle drawbrush(Tool which);
 	void drawbucket();
