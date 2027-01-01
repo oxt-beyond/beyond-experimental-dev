@@ -728,6 +728,7 @@ glib libglib-2.0.so.0
 	g_main_context_find_source_by_id: (pointer, integer) -> (pointer)
 	g_source_destroy: (pointer) -> ()
 	g_slist_free: (pointer) -> ()
+	g_get_system_data_dirs: () -> (pointer)
 	g_get_user_special_dir: (integer) -> (pointer)
 	g_filename_from_uri: (pointer, pointer, pointer) -> (pointer)
 	g_variant_get_child_value: (pointer, intsize) -> (pointer)
@@ -742,6 +743,7 @@ glib libglib-2.0.so.0
 # useDesktopAppearance (lnx-appearance.cpp), and what the desktop's
 # portal is asked for (lnx-portal.cpp)
 gio libgio-2.0.so.0
+	g_content_type_guess: (pointer, pointer, intsize, pointer) -> (pointer)
 	g_dbus_address_get_for_bus_sync: (integer, pointer, pointer) -> (pointer)
 	g_dbus_connection_call: (pointer, pointer, pointer, pointer, pointer, pointer, pointer, integer, integer, pointer, pointer, pointer) -> ()
 	g_dbus_connection_call_finish: (pointer, pointer, pointer) -> (pointer)

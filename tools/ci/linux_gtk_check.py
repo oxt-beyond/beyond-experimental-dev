@@ -63,7 +63,10 @@ And once more with memory in which nothing is left of what was freed (FREED):
   * the parts of the dialogs are drawings in one window, as in every program that
     uses GTK. The engine asked which of its stacks a part was the window of, and
     GDK made a window of the display's of each part it was asked about: with GTK 3
-    the names in the file dialogs' list of places were drawn over themselves.
+    the names in the file dialogs' list of places were drawn over themselves;
+  * they open with an XDG_DATA_DIRS that leaves out the system's own folders, as
+    a user has it who adds one to a variable that was not set. GTK 3 found no
+    types of files there, and ended the program.
 
 And once more for a name that is typed into the dialog to save a file, fast:
 
@@ -146,7 +149,7 @@ KNOWN = ('GtkSpinButton: setting an adjustment with non-zero page size is deprec
          'Attempting to freeze the notification queue for object GtkSettings',
          'Attempting to thaw the notification queue for object GtkSettings')
 # What a user can have in the environment for the other programs of the desktop
-GIVEN = {'GDK_BACKEND': 'wayland', 'GDK_SCALE': '1'}
+GIVEN = {'GDK_BACKEND': 'wayland', 'GDK_SCALE': '1', 'XDG_DATA_DIRS': ':/opt/oxt-check/share'}
 # With these a program that uses what it has freed ends at once: glibc writes
 # something else over it, and GLib leaves its small pieces to glibc
 FREED = {'MALLOC_PERTURB_': '165', 'G_SLICE': 'always-malloc'}
@@ -671,7 +674,9 @@ def run_dialogs(engine):
     screen = None
     try:
         # (GTK keeps a list of the files that were chosen in there)
-        env, lines_file = start_engine(engine, work, procs, dict(FREED, OXT_GTK_CHECK_DIALOGS=','.join(DIALOGS)),
+        env, lines_file = start_engine(engine, work, procs,
+                                       dict(FREED, OXT_GTK_CHECK_DIALOGS=','.join(DIALOGS),
+                                            XDG_DATA_DIRS=GIVEN['XDG_DATA_DIRS']),
                                        lambda display: os.makedirs(os.path.join(work, 'home', '.local', 'share')))
         proc = procs[0]
         if wait_for(lines_file, 'READY', proc):

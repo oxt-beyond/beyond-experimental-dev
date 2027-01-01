@@ -103,6 +103,12 @@ class JudgeTest(unittest.TestCase):
         for alpha, said in ((0x40, window % 0x213), (None, window % 0x21), (0x40, 'xwininfo: error: No window'), (0x4, window % 0x40)):
             self.assertFalse(lgc.composited_check(alpha, said)[0])
 
+    def test_the_folders_it_is_given_leave_out_the_systems(self):
+        folders = lgc.GIVEN['XDG_DATA_DIRS'].split(':')
+        self.assertIn('', folders)
+        for system in ('/usr/share', '/usr/local/share'):
+            self.assertNotIn(system, [folder.rstrip('/') for folder in folders])
+
 
 RECTS = {
     'Field': (10, 10, 70, 40), 'Coloured': (80, 10, 140, 40), 'List': (150, 10, 210, 40), 'Combo': (220, 10, 280, 40),
