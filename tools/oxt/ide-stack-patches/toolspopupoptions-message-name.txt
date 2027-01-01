@@ -12,4 +12,4 @@ with:
 |on mouseup|
 |   send "tSaveToolViews" to this card|
 |   |
-|   send "revUpdBrowseCursors" to stack "home" in 1 second|
+|   send "oxtUpdBrowseCursors" to stack "home" in 1 second|

@@ -3,7 +3,7 @@
 # IDE next saved its preferences, and nothing told the Tools palette, which
 # went on showing the tool, or not, as it was when the IDE started (forum,
 # rc.6.3: a player could not be made after the tool was turned
-# on). Set with revIDESetPreference, the setting is saved at once and the
+# on). Set with oxtIDESetPreference, the setting is saved at once and the
 # palette, which listens for it (revtools), shows or hides the tool. The
 # IDE now reads the player's properties when the tool is off too
 # (revidelibrary), so the tool works as soon as it is shown. Setting it to
@@ -24,8 +24,8 @@ with:
 |   -- Tools palette shows or hides the tool (revtools)|
 |   if the hilite of me is true then|
 |      set the hilite of me to false|
-|      revIDESetPreference "cDisablePlayerTool", false -- enable player tool|
+|      oxtIDESetPreference "cDisablePlayerTool", false -- enable player tool|
 |   else|
 |      set the hilite of me to true|
-|      revIDESetPreference "cDisablePlayerTool", true -- disable player tool|
+|      oxtIDESetPreference "cDisablePlayerTool", true -- disable player tool|
 |   end if|

@@ -113,7 +113,10 @@ coord_t OXTSegment::GetContentLength()
 // Ethiopic does, with a mark between its words (U+1361). Such a word goes on in
 // the next line at the last of those that fits. A word that fits, or has none,
 // is laid out as it always was.
-bool OXTSegment::FindBreakInWord(coord_t p_max_width, OXTBlock*& r_block, findex_t& r_index) const
+// (Only the word is looked through. What is left of the paragraph stands in the
+// same block, and to look through that for each line takes four times as long
+// for a text that is twice as long.)
+bool OXTSegment::FindBreakInWord(coord_t p_max_width, OXTBlock*& x_block, findex_t& x_index) const
 {
     bool t_found;
     t_found = false;
@@ -121,19 +124,36 @@ bool OXTSegment::FindBreakInWord(coord_t p_max_width, OXTBlock*& r_block, findex
     coord_t t_width;
     t_width = 0;
 
+    OXTBlock *t_word_block;
+    t_word_block = x_block;
+    findex_t t_word_end;
+    t_word_end = x_index;
+
+    // Where a block has no end of a word, fit gives the place behind the spaces
+    // that the block begins with. The word goes on behind it
+    findex_t t_spaces_end;
+    t_spaces_end = t_word_block->GetOffset();
+    while(t_spaces_end < t_word_end && OXTParagraph::TextIsWordBreak(m_Parent->getparent()->GetCodepointAtIndex(t_spaces_end)))
+        t_spaces_end++;
+    if (t_spaces_end == t_word_end)
+        t_word_block = NULL;
+
     OXTBlock *t_block;
     t_block = m_FirstBlock;
     while(t_width <= p_max_width)
     {
+        findex_t t_end;
+        t_end = t_block == t_word_block ? t_word_end : t_block->GetOffset() + t_block->GetLength();
+
         findex_t t_index;
-        if (t_block->fitinword(p_max_width - t_width, t_block != m_LastBlock, t_index))
+        if (t_block->fitinword(p_max_width - t_width, t_end, t_block != m_LastBlock, t_index))
         {
-            r_block = t_block;
-            r_index = t_index;
+            x_block = t_block;
+            x_index = t_index;
             t_found = true;
         }
 
-        if (t_block == m_LastBlock)
+        if (t_block == t_word_block || t_block == m_LastBlock)
             break;
 
         t_width += t_block->getwidth(NULL, t_width);
@@ -141,6 +161,48 @@ bool OXTSegment::FindBreakInWord(coord_t p_max_width, OXTBlock*& r_block, findex
     }
 
     return t_found;
+}
+
+// A text that is written without spaces is one word, as long as its paragraph.
+// Fit measures a word as a whole, and would do so again for each line with all
+// that is left. But a word is too wide as soon as one of its marks is, and the
+// line ends at the mark before that one: what comes behind makes no difference.
+bool OXTSegment::FindBreakAtMark(coord_t p_max_width, OXTBlock*& r_block, findex_t& r_index)
+{
+    OXTBlock *t_break_block;
+    t_break_block = NULL;
+    findex_t t_break_index;
+    t_break_index = 0;
+
+    coord_t t_width;
+    t_width = 0;
+
+    OXTBlock *t_block;
+    t_block = m_FirstBlock;
+    for(;;)
+    {
+        t_block->reset();
+
+        bool t_found;
+        t_found = false;
+        OXTBlock::WordEnd t_end;
+        t_end = t_block->followword(p_max_width - t_width, t_break_index, t_found);
+        if (t_found)
+            t_break_block = t_block;
+
+        if (t_end == OXTBlock::kWordTooWide && t_break_block != NULL)
+        {
+            r_block = t_break_block;
+            r_index = t_break_index;
+            return true;
+        }
+
+        if (t_end != OXTBlock::kWordGoesOn || t_block == m_LastBlock)
+            return false;
+
+        t_width += t_block->getwidth(NULL, t_width);
+        t_block = t_block->next();
+    }
 }
 
 OXTLine *OXTSegment::Fit(coord_t p_max_width)
@@ -160,7 +222,18 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
     // Whether the segment begins with a word that is wider than the line
     bool t_word_too_wide;
     t_word_too_wide = false;
+
+    // Whether it may have a mark at which such a word can go on in the next line.
+    // (Behind a tab, the whole word goes to the next line first: see below)
+    bool t_may_have_marks;
+    t_may_have_marks = this == m_Parent->GetFirstSegment()
+                        && m_Parent->getparent()->HasMarksInWords();
+
+    bool t_broken_at_mark;
+    t_broken_at_mark = t_may_have_marks
+                        && FindBreakAtMark(p_max_width, t_break_block, t_break_index);
     
+    if (!t_broken_at_mark)
     do
     {
         t_block->reset();
@@ -172,6 +245,11 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
 		bool t_break_fits, t_block_fits;
 		t_block_fits = t_block -> fit(t_frontier_width, p_max_width < t_frontier_width ? 0 : p_max_width - t_frontier_width, t_new_break_index, t_break_fits);
         
+        // (what has no width, such as a zero width space in a block of its own,
+        // fits behind any word, even behind one that is too wide)
+        if (t_break_block == NULL && t_frontier_width > p_max_width)
+            t_word_too_wide = true;
+
         bool t_continue;
 		if (t_block_fits)
 		{
@@ -250,9 +328,8 @@ OXTLine *OXTSegment::Fit(coord_t p_max_width)
 		t_word_too_wide = t_frontier_width > p_max_width;
 	}
 
-	// (behind a tab, the whole word goes to the next line first: see below)
 	if (t_word_too_wide && this == m_Parent->GetFirstSegment()
-		&& !FindBreakInWord(p_max_width, t_break_block, t_break_index))
+		&& !(t_may_have_marks && FindBreakInWord(p_max_width, t_break_block, t_break_index)))
 		m_Parent->m_word_too_wide = true;
     
     // MW-2014-01-06: [[ Bug 11628 ]] We have a break block and index, so now extend the
@@ -498,4 +575,12 @@ void OXTSegment::ResolveDisplayOrder()
     
     m_FirstVisualBlock = t_visual_order[0];
     m_LastVisualBlock = t_visual_order[t_block_count - 1];
+}
+
+OXTBlock* OXTSegment::GetBlockAtEdge(bool p_right) const
+{
+    OXTBlock *t_block = p_right ? m_LastVisualBlock : m_FirstVisualBlock;
+    if (t_block->GetEdge(false) == t_block->GetEdge(true))
+        t_block = t_block->GetBlockBeside(!p_right);
+    return t_block != nil ? t_block : m_FirstBlock;
 }

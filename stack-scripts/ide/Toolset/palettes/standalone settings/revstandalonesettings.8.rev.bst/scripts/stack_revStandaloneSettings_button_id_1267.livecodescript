@@ -11,6 +11,6 @@ on mouseUp
   set the hilitedButtonName of group "include profiles" to "all"
   set the cRevStandaloneSettings["includeProfiles"] of stack the cRevTargetStack of this stack to "*"
    set the cRevStandaloneSettings["setToProfile"] of stack the cRevTargetStack of this stack to ""
-  revSetEdit
-  revGetProfileList
+  oxtSetEdit
+  oxtGetProfileList
 end mouseUp

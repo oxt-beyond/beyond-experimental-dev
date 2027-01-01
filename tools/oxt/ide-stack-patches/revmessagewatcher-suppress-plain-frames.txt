@@ -1,6 +1,6 @@
 # OXT-Beyond: the groups "Action" and "Handler Type" of Suppress Messages
 # have a plain frame where the system's does not show: macOS draws none any
-# more (revIDEPlainGroupFrames in revidelibrary.8.livecodescript).
+# more (oxtIDEPlainGroupFrames in revidelibrary.8.livecodescript).
 file: Toolset/palettes/revmessagewatcher.rev
 object: card id 1002 of stack "revSuppressMessages"
 replace:
@@ -8,5 +8,5 @@ replace:
 |  repeat with i = 1 to the number of buttons|
 with:
 |on preOpenCard|
-|  revIDEPlainGroupFrames the long id of this stack|
+|  oxtIDEPlainGroupFrames the long id of this stack|
 |  repeat with i = 1 to the number of buttons|

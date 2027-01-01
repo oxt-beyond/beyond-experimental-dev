@@ -47,8 +47,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <openssl/x509.h>
 #include <openssl/pkcs7.h>
 #include <openssl/asn1t.h>
-#include <openssl/bn.h>
-#include <openssl/rsa.h>
+#include <openssl/core_names.h>
+#include <openssl/params.h>
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -488,10 +488,11 @@ static bool OXTDeployPrivateKeyLoad(OXTStringRef p_passphrase, OXTStringRef p_pr
 	return OXTDeploySignLoadPVK(p_privatekey, p_passphrase, r_private_key);
 }
 
-// This method loads a PKCS#12 privatekey/certificate pair.
+// This method would load a PKCS#12 privatekey/certificate pair. Nothing has
+// ever read one here, so it only says so.
 static bool OXTDeployCertStoreLoad(OXTStringRef p_passphrase, OXTStringRef p_store, PKCS7*& r_certificate, EVP_PKEY*& r_private_key)
 {
-	return false;
+	return OXTDeployThrow(kOXTDeployErrorNoCertificateStore);
 }
 
 static bool OXTDeployBuildSpcString(const char *p_value, bool p_is_ascii, SpcString*& r_string)
@@ -1063,9 +1064,6 @@ bool OXTDeploySignWindows(const OXTDeploySignParameters& p_params)
 	bool t_success;
 	t_success = true;
 
-	// Make sure OpenSSL knows about the SHA1 digest.
-    EVP_add_digest(EVP_sha1());
-
 	// First open input and output executable files
 	OXTDeployFileRef t_input;
 	t_input = nil;
@@ -1398,28 +1396,14 @@ struct PVK_RSAKEY
 	uint32_t exponent;
 };
 
-static bool read_le_bignum(uint8_t*& x_data, uint32_t p_bytes, BIGNUM*& r_bignum)
+// The next number of the key, which p_bytes at x_data hold with the lowest byte first.
+// OpenSSL takes a number as the processor has it, and that is the order of each one that
+// the engine runs on.
+static OSSL_PARAM next_number(const char *p_name, uint8_t*& x_data, uint32_t p_bytes)
 {
-	uint8_t *t_be_data;
-	t_be_data = (uint8_t *)OPENSSL_malloc(p_bytes);
-	if (t_be_data == nil)
-		return false;
-
-	for(uint32_t i = 0; i < p_bytes; i++)
-		t_be_data[i] = x_data[p_bytes - i - 1];
-
-	BIGNUM *t_bignum;
-	t_bignum = BN_bin2bn(t_be_data, p_bytes, nil);
-
-	OPENSSL_free(t_be_data);
-	
-	if (t_bignum == nil)
-		return false;
-
+	OSSL_PARAM t_number = OSSL_PARAM_BN(p_name, x_data, p_bytes);
 	x_data += p_bytes;
-	r_bignum = t_bignum;
-
-	return true;
+	return t_number;
 }
 
 bool OXTDeploySignLoadPVK(OXTStringRef p_filename, OXTStringRef p_passphrase, EVP_PKEY*& r_key)
@@ -1569,15 +1553,7 @@ bool OXTDeploySignLoadPVK(OXTStringRef p_filename, OXTStringRef p_passphrase, EV
 			OXTMemoryDeleteArray(t_new_key_data);
 	}
 
-	// At this point we have decrypted the key so now must convert it to an OpenSSL RSA struct.
-	RSA *t_rsa;
-	t_rsa = nil;
-	if (t_success)
-	{
-		t_rsa = RSA_new();
-		if (t_rsa == nil)
-			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
-	}
+	// At this point we have decrypted the key so now must convert it to one of OpenSSL's.
 
 	// The first 12 bytes of the key data are (magic, length, exponent) all as 32-bit words.
 	PVK_RSAKEY t_rsa_header;
@@ -1591,74 +1567,50 @@ bool OXTDeploySignLoadPVK(OXTStringRef p_filename, OXTStringRef p_passphrase, EV
 	else if (t_success)
 		t_success = OXTDeployThrow(kOXTDeployErrorBadPrivateKey);
 
-	// The size of the key in the header is stored in bits, so convert to bytes
-	uint32_t t_key_byte_length;
-	if (t_success)
-		t_key_byte_length = t_rsa_header . length >> 3;
-
-	// Now check that we have enough data for all the parts of the key.
-	if (t_success && t_key_length < 12 + (t_key_byte_length / 2) * 9)
-		t_success = OXTDeployThrow(kOXTDeployErrorBadPrivateKey);
-
-	// Now we can happily start extracting all the numbers. These are stored as
-	// byte sequences in little-endian order.
-
-	// The exponent is first - this is just a 32-bit number, so we deal with it explicitly.
-    typedef OXTAutoCustomPointer<BIGNUM, BN_free> OXTAutoBignum;
-    OXTAutoBignum t_rsa_e;
+	// The size of the key in the header is stored in bits. Five of the numbers have half
+	// of them. (Both are rounded up, or a key of 1032 bit, say, was taken apart in the
+	// wrong places, and what it signed was worth nothing.)
+	uint32_t t_whole = 0, t_half = 0;
 	if (t_success)
 	{
-        t_rsa_e = BN_new();
-		if (!t_rsa_e || !BN_set_word(*t_rsa_e, t_rsa_header.exponent))
-			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
+		t_whole = t_rsa_header . length / 8 + (t_rsa_header . length % 8 != 0);
+		t_half = t_rsa_header . length / 16 + (t_rsa_header . length % 16 != 0);
 	}
-	
-	// The rest of the numbers for the RSA2 key need special processing.
-    OXTAutoBignum t_rsa_n;
-    OXTAutoBignum t_rsa_p;
-    OXTAutoBignum t_rsa_q;
-    OXTAutoBignum t_rsa_dmp1;
-    OXTAutoBignum t_rsa_dmq1;
-    OXTAutoBignum t_rsa_iqmp;
-    OXTAutoBignum t_rsa_d;
-	if (t_success)
-		if (!read_le_bignum(t_rsa_data, t_key_byte_length, &t_rsa_n) ||
-			!read_le_bignum(t_rsa_data, t_key_byte_length / 2, &t_rsa_p) ||
-			!read_le_bignum(t_rsa_data, t_key_byte_length / 2, &t_rsa_q) ||
-			!read_le_bignum(t_rsa_data, t_key_byte_length / 2, &t_rsa_dmp1) ||
-			!read_le_bignum(t_rsa_data, t_key_byte_length / 2, &t_rsa_dmq1) ||
-			!read_le_bignum(t_rsa_data, t_key_byte_length / 2, &t_rsa_iqmp) ||
-			!read_le_bignum(t_rsa_data, t_key_byte_length, &t_rsa_d))
-			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
-    
-    // OXT-Beyond: (without the key's file or its password there is no t_rsa)
-    if (t_success)
-    {
-        RSA_set0_key(t_rsa, t_rsa_n.Release(), t_rsa_e.Release(), t_rsa_d.Release());
-        RSA_set0_factors(t_rsa, t_rsa_p.Release(), t_rsa_q.Release());
-        RSA_set0_crt_params(t_rsa, t_rsa_dmp1.Release(), t_rsa_dmq1.Release(), t_rsa_iqmp.Release());
-    }
 
-	// We now have the RSA key, so wrap it in an EVP_PKEY and return.
+	// Now check that we have enough data for all the parts of the key.
+	if (t_success && t_key_length - 12 < 2 * t_whole + 5 * t_half)
+		t_success = OXTDeployThrow(kOXTDeployErrorBadPrivateKey);
+
+	// Now we can happily name all the numbers. These are stored as byte sequences in
+	// little-endian order, but for the exponent, which is just a 32-bit number. OpenSSL
+	// makes the key of them, and copies them for that.
 	EVP_PKEY *t_pkey;
 	t_pkey = nil;
 	if (t_success)
 	{
-		t_pkey = EVP_PKEY_new();
-		if (t_pkey == nil ||
-			!EVP_PKEY_assign_RSA(t_pkey, t_rsa))
+		OSSL_PARAM t_numbers[] =
+		{
+			OSSL_PARAM_uint32(OSSL_PKEY_PARAM_RSA_E, &t_rsa_header . exponent),
+			next_number(OSSL_PKEY_PARAM_RSA_N, t_rsa_data, t_whole),
+			next_number(OSSL_PKEY_PARAM_RSA_FACTOR1, t_rsa_data, t_half),
+			next_number(OSSL_PKEY_PARAM_RSA_FACTOR2, t_rsa_data, t_half),
+			next_number(OSSL_PKEY_PARAM_RSA_EXPONENT1, t_rsa_data, t_half),
+			next_number(OSSL_PKEY_PARAM_RSA_EXPONENT2, t_rsa_data, t_half),
+			next_number(OSSL_PKEY_PARAM_RSA_COEFFICIENT1, t_rsa_data, t_half),
+			next_number(OSSL_PKEY_PARAM_RSA_D, t_rsa_data, t_whole),
+			OSSL_PARAM_END
+		};
+
+		OXTAutoCustomPointer<EVP_PKEY_CTX, EVP_PKEY_CTX_free> t_context = EVP_PKEY_CTX_new_from_name(nil, "RSA", nil);
+		if (!t_context)
 			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorNoMemory);
+		else if (EVP_PKEY_fromdata_init(*t_context) <= 0 ||
+				 EVP_PKEY_fromdata(*t_context, &t_pkey, EVP_PKEY_KEYPAIR, t_numbers) <= 0)
+			t_success = OXTDeployThrowOpenSSL(kOXTDeployErrorBadPrivateKey);
 	}
 
 	if (t_success)
 		r_key = t_pkey;
-	else
-	{
-		if (t_pkey != nil)
-			EVP_PKEY_free(t_pkey);
-		if (t_rsa != nil)
-			RSA_free(t_rsa);
-	}
 
 	// Cleanup
 	OXTMemoryDeleteArray(t_key_data);

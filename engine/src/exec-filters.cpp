@@ -890,61 +890,61 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 					{
 					case 'c':
 						{
-							int1 c = (int1)(int4)t_number;
+							int1 c = OXTRealToInteger<int1>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(int1));
 							break;
 						}
 					case 'C':
 						{
-							uint1 c = (uint1)(int4)t_number;
+							uint1 c = OXTRealToInteger<uint1>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(uint1));
 							break;
 						}
 					case 's':
 						{
-							int2 c = (int2)(int4)t_number;
+							int2 c = OXTRealToInteger<int2>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(int2));
 							break;
 						}
 					case 'S':
 						{
-							uint2 c = (uint2)t_number;
+							uint2 c = OXTRealToInteger<uint2>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(uint2));
 							break;
 						}
 					case 'i':
 						{
-							int4 c = (int4)t_number;
+							int4 c = OXTRealToInteger<int4>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(int4));
 							break;
 						}
 					case 'I':
 						{
-							uint4 c = (uint4)t_number;
+							uint4 c = OXTRealToInteger<uint4>(t_number);
 							t_success = append_to_array(t_buffer, &c, sizeof(uint4));
 							break;
 						}
 					case 'm':
 						{
-							int2 c = OXTSwapInt16HostToNetwork((uint2)t_number);
+							int2 c = OXTSwapInt16HostToNetwork(OXTRealToInteger<uint2>(t_number));
 							t_success = append_to_array(t_buffer, &c, sizeof(int2));
 							break;
 						}
 					case 'M':
 						{
-							uint4 c = OXTSwapInt32HostToNetwork((uint4)t_number);
+							uint4 c = OXTSwapInt32HostToNetwork(OXTRealToInteger<uint4>(t_number));
 							t_success = append_to_array(t_buffer, &c, sizeof(uint4));
 							break;
 						}
 					case 'n':
 						{
-							int2 c = OXTSwapInt16HostToNetwork((int2)(int4)t_number);
+							int2 c = OXTSwapInt16HostToNetwork(OXTRealToInteger<int2>(t_number));
 							t_success = append_to_array(t_buffer, &c, sizeof(int2));
 							break;
 						}
 					case 'N':
 						{
-							int4 c = OXTSwapInt32HostToNetwork((int4)t_number);
+							int4 c = OXTSwapInt32HostToNetwork(OXTRealToInteger<int4>(t_number));
 							t_success = append_to_array(t_buffer, &c, sizeof(int4));
 							break;
 						}

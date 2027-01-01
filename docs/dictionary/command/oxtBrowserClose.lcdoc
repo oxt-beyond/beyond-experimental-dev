@@ -1,0 +1,49 @@
+Name: oxtBrowserClose
+
+Synonyms: revBrowserClose, xbrowser_close
+
+Type: command
+
+Syntax: oxtBrowserClose <instanceId>
+
+Syntax: XBrowser_Close [ <instanceId>]
+
+Summary:
+Destroy the specified browser
+
+Introduced: 2.8.1
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+oxtBrowserClose tBrowserId
+
+Parameters:
+instanceId:
+The integer identifier of a browser object
+
+The result:
+The <oxtBrowserClose> command puts empty into the <result>.
+
+Description:
+The <oxtBrowserClose> command destroys the browser specified by the
+<instanceId>. The browser is closed and removed from memory.
+
+>*Note:* For general information on using the browser library, see the
+> notes in the <oxtBrowserOpen> <function> reference.
+
+>*Note:* The word <oxtBrowserClose> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtBrowserSnapshot (command), oxtBrowserStop (command),
+result (function), function (glossary),
+oxtBrowserInstances (function), oxtBrowserOpen (function),
+browserNewInstance (message), browserClosing (message)
+

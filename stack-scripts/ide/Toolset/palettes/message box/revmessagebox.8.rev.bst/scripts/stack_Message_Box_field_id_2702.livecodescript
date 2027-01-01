@@ -4,7 +4,10 @@ script "stack_Message_Box_field_id_2702"
 -- Made from the stack by tools/oxt/stack-scripts.sh; the stack holds
 -- the script that runs, so change it there, not here.
 
-command revDisplayGlobals
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+command oxtDisplayGlobals
    local tSelectedText, tDoString
    
    put line (the hilitedLine of me) of me into tSelectedText
@@ -13,10 +16,10 @@ command revDisplayGlobals
       do tDoString              
    end if
    if the hilitedLine of me is empty then disableFrameItem "removeSelected"
-end revDisplayGlobals
+end oxtDisplayGlobals
 
 on arrowKey
-  send "revDisplayGlobals" to me in 10 milliseconds
+  send "oxtDisplayGlobals" to me in 10 milliseconds
   pass arrowKey
 end arrowKey
 
@@ -24,6 +27,6 @@ on mouseUp
    if the hilitedLine of field "type" is empty 
    then disableFrameItem "removeSelected"
    else enableFrameItem "removeSelected"
-  revDisplayGlobals
+  oxtDisplayGlobals
   pass mouseUp
 end mouseUp

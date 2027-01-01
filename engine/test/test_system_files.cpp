@@ -351,21 +351,9 @@ TEST_F(system_files, a_list_of_files)
 	EXPECT_EQ("a.txt\nb, c%u\xcc\x88\xe2\x82\xac", Entries(true, false, false));
 	EXPECT_EQ("..\nfolder", Entries(false, false, false));
 
-	// What follows a name depends on the system
-	std::string t_ends[2];
-#if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
-	std::string t_times = ",,1000000001,5000000002,5000000003,,,,644,";
-	t_ends[0] = ",10" + t_times;
-	t_ends[1] = ",5368709120" + t_times;
-#elif defined(_MACOSX)
-	std::string t_times = ",5,1000000001,5000000002,5000000003,4,501,20,644,ttxtTEXT";
-	t_ends[0] = ",10" + t_times;
-	t_ends[1] = ",5368709120" + t_times;
-#else
+	// (what this system in memory says of an entry is what one with owners and groups says)
 	std::string t_times = ",,,5000000002,5000000003,,501,20,644,";
-	t_ends[0] = ",10" + t_times;
-	t_ends[1] = ",5368709120" + t_times;
-#endif
+	std::string t_ends[2] = {",10" + t_times, ",5368709120" + t_times};
 	// (native text: the euro sign is there on Windows and on a Mac, but not in ISO 8859-1)
 #if defined(__WINDOWS_1252__)
 	const char *t_native = "b%2C+c%25%FC%80";
@@ -376,6 +364,24 @@ TEST_F(system_files, a_list_of_files)
 #endif
 	EXPECT_EQ("a.txt" + t_ends[0] + "\n" + t_native + t_ends[1], Entries(true, true, false));
 	EXPECT_EQ("a.txt" + t_ends[0] + "\nb%2C+c%25%C3%BC%E2%82%AC" + t_ends[1], Entries(true, true, true));
+}
+
+// The line of "the detailed files" that the system itself writes, for an entry that no
+// test file has: larger than 4 GB, with a resource fork and times after 2038
+TEST_F(system_files, what_the_system_says_of_a_file)
+{
+	// (never deleted, as the engine's own is not)
+	static OXTSystemInterface *s_system = OXTSystemCreate();
+	OXTAutoStringRef t_name, t_line;
+	Give("a.txt", t_name);
+	ASSERT_TRUE(s_system->DescribeFolderEntry(*t_name, Entry(*t_name, int64_t(5) << 30, false), &t_line));
+#if defined(_WINDOWS_DESKTOP) || defined(_WINDOWS_SERVER)
+	EXPECT_EQ("a.txt,5368709120,,1000000001,5000000002,5000000003,,,,644,", SystemInMemory::Text(*t_line));
+#elif defined(_MACOSX)
+	EXPECT_EQ("a.txt,5368709120,5,1000000001,5000000002,5000000003,4,501,20,644,ttxtTEXT", SystemInMemory::Text(*t_line));
+#else
+	EXPECT_EQ("a.txt,5368709120,,,5000000002,5000000003,,501,20,644,", SystemInMemory::Text(*t_line));
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////

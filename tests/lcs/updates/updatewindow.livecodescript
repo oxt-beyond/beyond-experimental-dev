@@ -1,10 +1,10 @@
 script "TestUpdateWindow"
 -- OXT-Beyond Experimental: tests of what the update check
 -- (ide/Toolset/libraries/oxtbeyondupdater.livecodescript) says of a release:
--- its window's words, and that a copy which uses GTK 3 on Linux is told the
--- release's file that keeps it on GTK 3, and no other copy is told of a
--- file. (Which release a copy is offered is held by updatecheck, beside this
--- file.)
+-- its window's words, and that on Linux a copy is told the release's file that
+-- keeps it on the GTK it uses, where the release's first download for Linux
+-- uses the other one, and that no other copy is told of a file. (Which release
+-- a copy is offered is held by updatecheck, beside this file.)
 --
 -- The library runs from a made-up install (TestMakeFolder), whose .version
 -- and linux/libraries.txt each test writes. Only what asks GitHub is stood
@@ -52,10 +52,10 @@ on TestSetup
          "if pUrl ends with `/latest` then return the cLatest of me" & return & \
          "return the cList of me" & return & "end testUpdateWindowAnswer" & return & \
          "function oxtComponentsIsCore" & return & "return the cCore of me" & return & "end oxtComponentsIsCore" & return & \
-         "function revIDEKitDialog pSpec, @rChoice" & return & \
+         "function oxtIDEKitDialog pSpec, @rChoice" & return & \
          "set the cAsked of me to pSpec" & return & \
          "put `Later` into rChoice" & return & \
-         "return true" & return & "end revIDEKitDialog" & return into tStub
+         "return true" & return & "end oxtIDEKitDialog" & return into tStub
    replace "`" with quote in tStub
    if there is a stack kStub then
       delete stack kStub
@@ -128,11 +128,17 @@ private function __Release pTag, pPrerelease, pKinds
    return tOut
 end __Release
 
-private function __LinuxFiles
-   local tOut, tProcessor, tKind
+-- (pSecond: what the second download for Linux has in its names)
+private function __LinuxFiles pSecond
+   local tOut, tProcessor, tKind, tWhich
+   if pSecond is empty then
+      put "-gtk3" into pSecond
+   end if
    repeat for each item tProcessor in "x86_64,arm64"
-      repeat for each item tKind in ".tar.xz,-core.tar.xz,.AppImage,-gtk3.tar.xz,-gtk3-core.tar.xz,-gtk3.AppImage"
-         put "linux-" & tProcessor & tKind & comma after tOut
+      repeat for each item tWhich in comma & pSecond
+         repeat for each item tKind in ".tar.xz,-core.tar.xz,.AppImage"
+            put "linux-" & tProcessor & tWhich & tKind & comma after tOut
+         end repeat
       end repeat
    end repeat
    return "windows-x86_64-setup.exe," & char 1 to -2 of tOut
@@ -174,8 +180,8 @@ on TestWhatIsKnownOfARelease
    TestAssertIs "GitHub answers with an error", tInfo["status"], "error"
 end TestWhatIsKnownOfARelease
 
--- Every copy but a GTK 3 one: no file is named, and the window's words are
--- the ones they were before there were two downloads
+-- A copy that uses the GTK of the first download: no file is named, and the
+-- window's words are the ones they were before there were two downloads
 on TestNoFileNamed
    local tInfo, tAsked
    __GitHub __Release("v1.2.4", false, __LinuxFiles()), empty
@@ -242,6 +248,39 @@ on TestGTK3
    put __Latest() into tInfo
    TestAssert "nor another release's", tInfo["download"] is empty
 end TestGTK3
+
+-- A release whose first download for Linux uses GTK 3: now a copy that uses
+-- GTK 2 is told of its own file, and one that uses GTK 3 is not
+on TestGTK3First
+   local tInfo, tAsked, tFile
+   TestSkipIfNot "platform", "Linux"
+   TestSkipIfNot "processor", "x86_64,arm64"
+   put "OXT-Beyond-1.2.4-linux-" & the processor & "-gtk2" into tFile
+   put empty into $APPDIR
+   __GitHub __Release("v1.2.4", false, __LinuxFiles("-gtk2")), empty
+   __Install "1.2.3", 2, false
+   put __Latest() into tInfo
+   TestAssertIs "the GTK 2 download", tInfo["download"], tFile & ".tar.xz"
+   put __Window() into tAsked
+   TestAssertIs "the window names it, first of all", tAsked["text"], \
+         "This copy uses GTK 2, and the first download for Linux uses GTK 3 now. To stay on GTK 2, take" && \
+         tFile & ".tar.xz from the release page." & return & return & \
+         "What's new:" & return & "One fix" & return & return & kDownloads
+   __Install "1.2.3", 2, true
+   put __Latest() into tInfo
+   TestAssertIs "a Core copy's", tInfo["download"], tFile & "-core.tar.xz"
+   put __Folder(sFolder) into $APPDIR
+   __Install "1.2.3", 2, false
+   put __Latest() into tInfo
+   TestAssertIs "an AppImage's", tInfo["download"], tFile & ".AppImage"
+   put empty into $APPDIR
+
+   __Install "1.2.3", 3, false
+   put __Latest() into tInfo
+   TestAssert "no file for a copy that uses GTK 3", tInfo["download"] is empty
+   put __Window() into tAsked
+   TestAssertIs "nor a word about one", tAsked["text"], "What's new:" & return & "One fix" & return & return & kDownloads
+end TestGTK3First
 
 -- The folder that a folder is in
 private function __Folder pPath

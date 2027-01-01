@@ -78,6 +78,8 @@ TEST(name, index_every_length)
                 OXTNewAutoNameRef t_name;
                 ASSERT_TRUE(OXTNameCreateWithIndex(index_t(t_signed), &t_name));
                 EXPECT_TRUE(OXTStringIsEqualToCString(OXTNameGetString(*t_name), t_chars, kOXTStringOptionCompareExact)) << t_chars;
+                // and it is found again by the number
+                EXPECT_EQ(OXTNameLookupIndex(index_t(t_signed)), *t_name) << t_chars;
             }
         }
     }
@@ -91,6 +93,7 @@ TEST(name, index_every_length)
         OXTNewAutoNameRef t_name;
         ASSERT_TRUE(OXTNameCreateWithIndex(t_end, &t_name));
         EXPECT_TRUE(OXTStringIsEqualToCString(OXTNameGetString(*t_name), t_chars, kOXTStringOptionCompareExact)) << t_chars;
+        EXPECT_EQ(OXTNameLookupIndex(t_end), *t_name) << t_chars;
     }
 }
 

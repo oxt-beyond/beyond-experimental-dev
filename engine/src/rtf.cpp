@@ -328,8 +328,10 @@ RTFStatus RTFReader::Parse(void)
 
 			if (t_was_list)
 			{
+				// OXT-Beyond: \pnlvl counts from 1 and the state from 0, as \ilvl
+				// does. Such a list came one level too deep.
 				m_state . SetListStyle(m_list_style);
-				m_state . SetListLevel(m_list_level);
+				m_state . SetListLevel(m_list_level > 0 ? m_list_level - 1 : 0);
 			}
 			else if (t_was_list_text)
 			{
@@ -899,6 +901,7 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 	case kRTFTokenStrikethrough:
 	case kRTFTokenSuperscript:
 	case kRTFTokenSubscript:
+	case kRTFTokenNoSuperSub:
 	{
 		bool t_turn_off;
 		t_turn_off = t_has_parameter && p_value == 0;
@@ -921,12 +924,24 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 			t_mask = kRTFFontStyleSuperscript;
 		else if (t_token == kRTFTokenSubscript)
 			t_mask = kRTFFontStyleSubscript;
+		else if (t_token == kRTFTokenNoSuperSub)
+		{
+			t_mask = kRTFFontStyleSuperscript | kRTFFontStyleSubscript;
+			t_turn_off = true;
+		}
 
 		RTFFontStyle t_new_style;
+		t_new_style = m_state . GetFontStyle();
+
+		// OXT-Beyond: text is either above the line or below it: each of the
+		// two ends the other.
+		if (!t_turn_off && (t_token == kRTFTokenSuperscript || t_token == kRTFTokenSubscript))
+			t_new_style &= ~(kRTFFontStyleSuperscript | kRTFFontStyleSubscript);
+
 		if (t_turn_off)
-			t_new_style = m_state . GetFontStyle() & ~t_mask;
+			t_new_style &= ~t_mask;
 		else
-			t_new_style = m_state . GetFontStyle() | t_mask;
+			t_new_style |= t_mask;
 
 		m_state . SetFontStyle(t_new_style);
 		m_attributes_changed = true;
@@ -976,9 +991,12 @@ RTFStatus RTFReader::ParseDocument(RTFToken p_token, int4 p_value)
 					t_status = Flush();
 				if (t_status == kRTFStatusSuccess)
 					t_status = m_text . Output(p_value & 0xFFFF, kOXTTextEncodingUTF16);
-				if (t_status == kRTFStatusSuccess)
-					m_input_skip_count = m_state . GetUnicodeSkip();
 			}
+
+			// OXT-Beyond: what stands for the character in a reader without
+			// Unicode follows a separator too. It was taken for text.
+			if (t_status == kRTFStatusSuccess)
+				m_input_skip_count = m_state . GetUnicodeSkip();
 		}
 	}
 	break;
@@ -1380,7 +1398,8 @@ RTFStatus RTFReader::ParseListTable(RTFToken p_token, int4 p_value)
 		m_listtable_level_count += 1;
 		break;
 	case kRTFTokenLevelFormat:
-		if (m_listtable_level_count < 9)
+		// OXT-Beyond: (a list has nine levels. The ninth was left out)
+		if (m_listtable_level_count <= 9)
 		{
 			OXTTextListStyle t_style;
 			switch(p_value)
@@ -1786,6 +1805,9 @@ RTFStatus RTFReader::LookupKeyword(const char *p_keyword, int4 p_keyword_length,
 		{ "cbpat", kRTFTokenParagraphBackgroundColor },
 		{ "brdrw", kRTFTokenParagraphBorderWidth },
 		{ "brdrcf", kRTFTokenParagraphBorderColor },
+		// OXT-Beyond: the word of RTF is "brsp". Engines before this one wrote,
+		// and knew, only "brdsp".
+		{ "brsp", kRTFTokenParagraphPadding },
 		{ "brdsp", kRTFTokenParagraphPadding },
 		{ "fi", kRTFTokenFirstIndent },
 		{ "li", kRTFTokenLeftIndent },

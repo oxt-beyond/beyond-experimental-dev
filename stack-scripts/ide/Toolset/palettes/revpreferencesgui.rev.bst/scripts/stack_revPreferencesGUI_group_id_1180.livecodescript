@@ -6,7 +6,7 @@ script "stack_revPreferencesGUI_group_id_1180"
 
 command singleColumnView
       resetVisibleColumns
-      revDocumentationPrefSet "mode", "vertical"
+      oxtDocumentationPrefSet "mode", "vertical"
       set the hilite of button "Keyword" of group "VisibleColumns" of me to true
       set the disabled of group "VisibleColumns" of me to "true"
 end singleColumnView
@@ -16,7 +16,7 @@ command multipleColumnView
    set the disabled of group "VisibleColumns" of me to "false"
    set the disabled of button "Keyword" of group "VisibleColumns" of me to "true"
    unlock screen
-   revDocumentationPrefSet "mode", "horizontal"
+   oxtDocumentationPrefSet "mode", "horizontal"
 end multipleColumnView
 
 on mouseUp
@@ -28,7 +28,7 @@ on mouseUp
    
    if the owner of the target is the name of group "VisibleColumns" of me then
       local tColumnVisibility
-      repeat for each item tColumnName in revDocumentationDefaultPref("columns")
+      repeat for each item tColumnName in oxtDocumentationDefaultPref("columns")
          if the hilite of button tColumnName of group "VisibleColumns" of me then
             put true after tColumnVisibility
          else
@@ -37,10 +37,10 @@ on mouseUp
          put comma after tColumnVisibility
       end repeat
       delete the last char of tColumnVisibility
-      revDocumentationPrefSet "columnVisibility", tColumnVisibility
+      oxtDocumentationPrefSet "columnVisibility", tColumnVisibility
    end if
    
-   revDocumentationPrefSave
+   oxtDocumentationPrefSave
    update
    send "revDictionaryUpdate" to revDocumentationDictionaryStack()
 end mouseUp
@@ -50,8 +50,8 @@ command update
    lock screen
    
    local tMode, tColumnVisibility, tButton
-   put revDocumentationPrefGet("mode") into tMode
-   put revDocumentationPrefGet("columnVisibility") into tColumnVisibility
+   put oxtDocumentationPrefGet("mode") into tMode
+   put oxtDocumentationPrefGet("columnVisibility") into tColumnVisibility
    switch tMode
       case "vertical"
          set the hilite of button "SingleColumn" of group "ColumnView" of card "Documentation" to true
@@ -64,7 +64,7 @@ command update
          multipleColumnView
          local tVisibility, tCounter
          put 1 into tCounter
-         repeat for each item tButton in revDocumentationDefaultPref("columns")
+         repeat for each item tButton in oxtDocumentationDefaultPref("columns")
             put item tCounter of tColumnVisibility into tVisibility
             set the hilite of button tButton of me to tVisibility
             put tCounter + 1 into tCounter
@@ -76,9 +76,9 @@ end update
 
 command resetVisibleColumns
    local tColumns
-   put revDocumentationDefaultPref("columns") into tColumns
+   put oxtDocumentationDefaultPref("columns") into tColumns
    set the itemDelimiter to comma
-   repeat with x=1 to the number of items of revDocumentationDefaultPref("columns")
+   repeat with x=1 to the number of items of oxtDocumentationDefaultPref("columns")
       set the hilite of button (item x of tColumns) to "false"
    end repeat
 end resetVisibleColumns

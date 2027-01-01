@@ -341,7 +341,7 @@ DAMAGED_SAID = 'A file in standalone.zip is damaged: '
 # of its resources folder that it reads when it starts (svgSpecLoad): the
 # builder carries the folder into standalone.zip as
 # boot/standalone/extension<N>/ and maps the library's resources to it
-# (revSBUpdateSettingsForExtensions). Without the file, the library
+# (oxtSBUpdateSettingsForExtensions). Without the file, the library
 # compiles no SVG in the standalone.
 DRAWING_EXTENSION = 'com.livecode.library.drawing'
 DRAWING_SPEC = 'drawing-svg-specification.txt'
@@ -1117,7 +1117,7 @@ def mobile_web_found_problem(found, json_found=None):
         return ('"Search for required inclusions" did not find the Mobile Web library in a stack that '
                 'calls mwStart: is <handler> in its manifest.xml (extension-utils '
                 'kLibrariesFoundByHandlers), kept by the IDE (revideextensionlibrary) and kept by '
-                'the builder (revsblibrary revCheckObject)?')
+                'the builder (revsblibrary oxtCheckObject)?')
     if found['plain'] or found['json']:
         return '"Search for required inclusions" put the Mobile Web library in a stack that does not call it'
     if any(json_found.values()):

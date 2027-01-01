@@ -132,13 +132,17 @@ jobs:
           # for the package servers: tools/ci/apt-install.sh)
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" --update
           pkgs=(xvfb xauth fonts-dejavu-core)
+          # (the package's own list, as ui-tour.yml takes it: it has GTK 2 or
+          # GTK 3, as its engine does)
+          tar -xJOf "$PACKAGE" --wildcards --occurrence=1 '*/linux/libraries.txt' > "$RUNNER_TEMP/libraries.txt" ||
+            cp Installer/linux/libraries.txt "$RUNNER_TEMP/libraries.txt"
           while read -r soname use deb rpm rest; do
             case $soname in ''|'#'*) continue ;; esac
             if apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
               deb="${deb}t64"
             fi
             case " ${pkgs[*]} " in *" $deb "*) ;; *) pkgs+=("$deb") ;; esac
-          done < Installer/linux/libraries.txt
+          done < "$RUNNER_TEMP/libraries.txt"
           bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" "${pkgs[@]}"
 
       # As android.yml sets them up, with an image of Android 17, whose exact

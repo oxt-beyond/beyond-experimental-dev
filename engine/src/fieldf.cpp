@@ -812,7 +812,7 @@ void OXTField::centerfound()
 
 	// MW-2012-01-25: [[ FieldMetrics ]] Convert x and y to card co-ords.
 	x += getcontentx();
-	int4 y = getcontenty() + paragraphtoy(foundpgptr) + smally;
+	int4 y = OXTRealToInteger<int4>(getcontenty() + paragraphtoy(foundpgptr) + smally);
 	OXTRectangle mrect = getfrect();
 
 	if (y < mrect.y - rect.y)
@@ -830,7 +830,7 @@ void OXTField::centerfound()
 		y -= offset;
 	}
 
-	setfocus(x, y);
+	setfocus(OXTRealToInteger<int2>(x), y);
 
 	// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 	layer_redrawall();
@@ -1455,6 +1455,8 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 	// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect including any space above
 	//   and below.
 	OXTRectangle drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
+	// (The paragraph that a key goes to a place in, rather than to a point)
+	OXTParagraph *t_moved_to = NULL;
 	switch (function)
 	{
 		case FT_UP:
@@ -1493,7 +1495,9 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 			uint1 moved = focusedparagraph->fmovefocus(function);
 			// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect including any space.
 			drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
-			OXTParagraph *tptr;
+			OXTParagraph *tptr = focusedparagraph;
+			bool t_to_right = function == FT_RIGHTCHAR || function == FT_RIGHTWORD;
+			bool t_as_seen = (t_to_right || function == FT_LEFTCHAR || function == FT_LEFTWORD) && IsCursorMovementVisual();
 			OXTRectangle trect;
 			switch (moved)
 			{
@@ -1508,6 +1512,8 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
                         // AL_2014-07-29: [[ Bug 12896 ]] FT_LEFTCHAR is now FT_BACKCHAR here
 						if (moved != FT_BACKCHAR)
 							tptr->fmovefocus((Field_translations)moved);
+						else if (t_as_seen)
+							tptr->EnterAsSeen(t_to_right, false);
 						// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect including any space.
 						trect = tptr->getcursorrect(-1, fixedheight, true);
 						drect.y -= tptr->getheight(fixedheight) - trect.y;
@@ -1528,6 +1534,8 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
                         // AL_2014-07-29: [[ Bug 12896 ]] FT_RIGHTCHAR is now FT_FORWARDCHAR here
 						if (moved != FT_FORWARDCHAR)
 							tptr->fmovefocus((Field_translations)moved);
+						else if (t_as_seen)
+							tptr->EnterAsSeen(t_to_right, true);
 
 						// MW-2012-01-25: [[ ParaStyles ]] Fetch the cursor rect including any space.
 						trect = tptr->getcursorrect(-1, fixedheight, true);
@@ -1538,12 +1546,17 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 				default:
 					break;
 			}
-				break;
+			t_moved_to = tptr;
+			break;
 	}
 	// MW-2012-01-25: [[ FieldMetrics ]] Convert the cursor rect to card co-ords.
 	drect.y += getcontenty() + focusedy;
 	drect.x += getcontentx();
+	if (t_moved_to != NULL)
+		t_moved_to->keepfocus(true);
 	setfocus(drect.x, drect.y);
+	if (t_moved_to != NULL)
+		t_moved_to->keepfocus(false);
 	replacecursor(True, function != FT_UP && function != FT_DOWN);
 	
 	// PM-2015-07-20: [[ Bug 7217 ]] Send selectionChanged on arrow navigation, regardless of whether Shift key is held down

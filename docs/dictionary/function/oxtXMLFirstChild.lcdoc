@@ -1,0 +1,80 @@
+Name: oxtXMLFirstChild
+
+Synonyms: revXMLFirstChild
+
+Type: function
+
+Syntax: oxtXMLFirstChild(<treeID>, <parentNode>, [ incText ])
+
+Summary:
+<return|Returns> the path to a node's first <child node>.
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLFirstChild(1,"/State/City")
+
+Example:
+put oxtXMLFirstChild(thisTree,thisNode) into thisNode
+
+Parameters:
+treeID:
+The number returned by the oxtXMLCreateTree or oxtXMLCreateTreeFromFile
+function when you created the XML tree.
+
+parentNode:
+The path to the node whose child node you want to find.
+
+Returns:
+The <oxtXMLFirstChild> <function> returns a <string> consisting of the
+path to the first child node.
+
+Description:
+Use the <oxtXMLFirstChild> <function> to begin scanning the 
+<child node|child nodes> of a <parent node>.
+
+If the <oxtXMLFirstChild> <function> encounters an error, it
+<return|returns> an error message starting with "xmlerr".
+
+>*Note:* If the incText form is specified and is true the function will
+> return text nodes in processing. Text nodes can be accessed using the
+> oxtXMLNodeContents function with the extended path format where text
+> only nodes are numerically indexed eg summary/command/[1] is the first
+> text node of the summary/command node.
+
+>*Important:* The incText form is experimental.
+
+>*Important:*  The <oxtXMLFirstChild> <function> is part of the 
+> <XML library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLFirstChild> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: function (control structure), oxtXMLNextSibling (function),
+oxtXMLChildNames (function), oxtXMLNumberOfChildren (function),
+oxtXMLPreviousSibling (function), oxtXMLParent (function),
+oxtXMLRootNode (function), OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary),
+standalone application (glossary), return (glossary),
+parent node (glossary), child node (glossary), string (keyword),
+XML library (library)
+
+Tags: text processing
+

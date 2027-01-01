@@ -6,7 +6,7 @@ script "stack_toolsPopupOptions_card_id_1002"
 
 
 -- update the views for the tools palette
--- revIDESetPreference "revTools_columns", 3 -- (why does this crash the IDE?)
+-- oxtIDESetPreference "revTools_columns", 3 -- (why does this crash the IDE?)
 
 on tUpdateViews -- read what is currently turned on or off
    local tShownOptions, tBtnCount, tBtnName, tPrevSetColCount
@@ -90,11 +90,11 @@ on tSaveToolViews -- save and apply the current tool selections
    
    --if the shiftkey is down then put tToolOptionsToSave -- debug
    
-   put "revIDESetPreference " & QUOTE & "revTools_show" & QUOTE & ",  " & QUOTE & tToolOptionsToSave & QUOTE into tString
+   put "oxtIDESetPreference " & QUOTE & "revTools_show" & QUOTE & ",  " & QUOTE & tToolOptionsToSave & QUOTE into tString
    do tString
    put the tSelectedColumn of group "colGroup" into cSelectedColumns
    if isNumber(cSelectedColumns) then
-      put "revIDESetPreference " & QUOTE & "revTools_columns" & QUOTE & ", " & QUOTE & cSelectedColumns & QUOTE into tString
+      put "oxtIDESetPreference " & QUOTE & "revTools_columns" & QUOTE & ", " & QUOTE & cSelectedColumns & QUOTE into tString
       do tString
    end if
    
@@ -105,11 +105,11 @@ on tSaveToolViews -- save and apply the current tool selections
       set the cToolsSectionNames of stack "revPreferences" to false
    end if
    
-   revIDETogglePalette "tools" -- hide
-   revIDETogglePalette "tools"  -- show
+   oxtIDETogglePalette "tools" -- hide
+   oxtIDETogglePalette "tools"  -- show
    --set the destroystack of stack "revTools" to true
    --close stack "revTools"
-   --revIDESetPreference "revTools_show", tToolOptionsToSave
+   --oxtIDESetPreference "revTools_show", tToolOptionsToSave
    --open stack "revTools"
    unlock screen
    

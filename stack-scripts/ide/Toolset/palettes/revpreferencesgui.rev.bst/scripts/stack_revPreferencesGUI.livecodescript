@@ -18,18 +18,18 @@ on preOpenStack
   send "updPrefPath" to field "Menu"
    # OK-2008-06-23 : Bug 6604 - Preferences GUI doesn't remember its location
    local tLoc
-   put revIDEGetPreference("cPreferencesLoc") into tLoc
+   put oxtIDEGetPreference("cPreferencesLoc") into tLoc
    
    local tMenubarStack
-   put revIDEPaletteToStackName("menubar") into tMenubarStack
+   put oxtIDEPaletteToStackName("menubar") into tMenubarStack
    
    --! TODO we need the screen the user has used the menubar on on mac not the screen the menubar is on
    local tScreenRect
-   put revIDEStackScreenRect(tMenubarStack, true) into tScreenRect
+   put oxtIDEStackScreenRect(tMenubarStack, true) into tScreenRect
    
    if tLoc is empty or tLoc is not within tScreenRect then
-      set the loc of me to revIDEStackScreenLoc(tMenubarStack)
-      revIDESetPreference "cPreferencesLoc", the loc of me
+      set the loc of me to oxtIDEStackScreenLoc(tMenubarStack)
+      oxtIDESetPreference "cPreferencesLoc", the loc of me
    else
       set the loc of me to tLoc
    end if
@@ -39,8 +39,8 @@ on preOpenStack
       set the textHeight of fld "Menu" of cd 1 to 20
       -- OXT-Beyond: on macOS, frames that are seen all round; and the cross
       -- that empties a field, without a white square in the dark
-      revIDEPlainFieldFrames the long id of me
-      revIDEIconsForAppearance the long id of card "Mobile Support" of me
+      oxtIDEPlainFieldFrames the long id of me
+      oxtIDEIconsForAppearance the long id of card "Mobile Support" of me
       put true into lAlreadyBeenOpened
    end if
    
@@ -70,62 +70,65 @@ on closeStack
       exit closeStack
    end if
    
-   revInternal__SavePreferences
+   oxtInternal__SavePreferences
 end closeStack
 
 # OK-2008-06-23 : Bug 6604 - Preferences GUI doesn't remember its location
 on moveStack
-   revIDESetPreference "cPreferencesLoc", the loc of me
+   oxtIDESetPreference "cPreferencesLoc", the loc of me
 end moveStack
 
 private command log pMsg
    put pMsg & return after msg
 end log
 
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
 # OK-2008-05-28 
 # Parameters
 #   pSection : the name of the section of preferences to open
 # Description
 #   Switches to the specified section, as if the user had clicked in the navigation field on the left
-command revPrefsGoSection pSection
+command oxtPrefsGoSection pSection
    local tLineNumber
    put lineOffset(pSection, the text of field "Menu") into tLineNumber
    if tLineNumber = 0 then
-      exit revPrefsGoSection
+      exit oxtPrefsGoSection
    end if
    
    set the hilitedLines of field "Menu" to tLineNumber
    --send "mouseUp" to field "Menu"
    send "sectionChange" to field "Menu"
-end revPrefsGoSection
+end oxtPrefsGoSection
 
 on mousedown
    global gREVCurrentWidget
    if the short name of the target is "scrollbar widget" then
       put the long id of the target into gREVcurrentWidget
       send "extensionInitialise" to stack "revWidgetTrackerLibrary"
-      revStartMouse
+      oxtStartMouse
    end if
 end mousedown
 
-on revUpdateAB
+on oxtUpdateAB
    if there is a stack "revApplicationOverview" then
       if the mode of stack "revApplicationOverview" is not 0 then
          send "revRetainStacks" to stack "revApplicationOverview"
          send "revInitAppBrowser" to stack "revApplicationOverview"
       end if
    end if
-end revUpdateAB
+end oxtUpdateAB
 
 # OK-2008-05-27 : New script editor changes
 # Description
 #   Updates all open script editors in response to their preferences changing
 command updateOpenScriptEditors
    local tScriptEditors
-   put revListScriptEditors() into tScriptEditors
+   put oxtListScriptEditors() into tScriptEditors
    lock screen
    repeat for each line tScriptEditor in tScriptEditors
-      send "revSEUpdate" to tScriptEditor
+      send "oxtSEUpdate" to tScriptEditor
    end repeat
    unlock screen
 end updateOpenScriptEditors

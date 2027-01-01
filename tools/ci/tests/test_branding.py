@@ -173,7 +173,7 @@ class TheSplash(unittest.TestCase):
     def test_a_dark_desktop_has_the_dark_splash_on_linux_too(self):
         # There the systemAppearance is always "light": the behavior reads
         # how dark the GTK theme's window colour is, as the IDE's library
-        # does (revIDEAppearanceIsDark), which is not loaded yet.
+        # does (oxtIDEAppearanceIsDark), which is not loaded yet.
         # ide/tests/core/startup/splashappearance.livecodescript opens it
         script = self.script()
         open_stack = handler(script, 'on', 'preOpenStack')
@@ -184,7 +184,7 @@ class TheSplash(unittest.TestCase):
         self.assertIn('& "/splash-light.png" into tSplashPath', light)
         library = read('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript')
         for text in (handler(script, 'private function', 'splashIsDark'),
-                     handler(library, 'function', 'revIDEAppearanceIsDark')):
+                     handler(library, 'function', 'oxtIDEAppearanceIsDark')):
             self.assertIn('if the platform contains "linux" then', text)
             self.assertIn('set the backgroundColor of me to empty', text)
             self.assertIn('the effective backgroundColor of me into', text)
@@ -210,7 +210,7 @@ class TheSplash(unittest.TestCase):
 
     def test_the_bar_has_a_step_for_each_status(self):
         home = read('ide', 'Toolset', 'home.livecodescript')
-        steps = len(re.findall(r'^\s*revInternal__setSplashStatus "', home, re.M))
+        steps = len(re.findall(r'^\s*oxtInternal__setSplashStatus "', home, re.M))
         self.assertGreater(steps, 10)
         self.assertIn('constant kSplashSteps = %d\n' % steps, self.script())
 

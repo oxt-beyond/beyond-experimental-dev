@@ -1,0 +1,74 @@
+Name: oxtXMLAttribute
+
+Synonyms: revXMLAttribute
+
+Type: function
+
+Syntax: oxtXMLAttribute(<treeID>, <node>, <attributeName>)
+
+Summary:
+<return|Returns> the value of the specified <attribute> of the specified
+<node> of an <XML tree>.
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLAttribute(2,"/","Timestamp")
+
+Example:
+put oxtXMLAttribute(currTree,currNode,the short name of field x) \
+   into field x
+
+Parameters:
+treeID:
+The number returned by the <oxtXMLCreateTree> or <oxtXMLCreateTreeFromFile>
+function when you created the <XML tree>.
+
+node:
+The path to the node whose attribute value you want to get.
+
+attributeName:
+The name of the attribute.
+
+Returns:
+The <oxtXMLAttribute> <function> returns a <string>.
+
+Description:
+Use the <oxtXMLAttribute> <function> to get an attribute's value.
+
+If the <oxtXMLAttribute> <function> encounters an error, it
+<return|returns> an error message starting with "xmlerr".
+
+>*Important:*  The <oxtXMLAttribute> <function> is part of the 
+> <XML library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLAttribute> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: function (control structure), oxtXMLAttributes (function),
+oxtXMLNodeContents (function), oxtXMLCreateTree (function),
+oxtXMLCreateTreeFromFile (function), OpenXTalk custom library (glossary),
+node (glossary), Standalone Application Settings (glossary),
+standalone application (glossary), return (glossary),
+attribute (glossary), XML tree (glossary), string (keyword),
+XML library (library)
+
+Tags: text processing
+

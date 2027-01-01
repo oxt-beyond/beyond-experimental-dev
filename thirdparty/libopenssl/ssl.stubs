@@ -40,6 +40,25 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 
 	EVP_PKEY_new: () -> (pointer)
 	EVP_PKEY_assign: (pointer, integer, pointer) -> (pointer)
+
+	# "encrypt" and "decrypt ... using rsa", and the key that an app for
+	# Windows is signed with. (EVP_PKEY_get1_RSA and EVP_PKEY_assign above,
+	# and what is under <openssl/rsa.h>, did these before OpenSSL 3. The
+	# engine calls them no more; they stay for an external that does.)
+	EVP_PKEY_CTX_new_from_name: (pointer, pointer, pointer) -> (pointer)
+	EVP_PKEY_CTX_new_from_pkey: (pointer, pointer, pointer) -> (pointer)
+	EVP_PKEY_decrypt: (pointer, pointer, pointer, pointer, intsize) -> (integer)
+	EVP_PKEY_decrypt_init: (pointer) -> (integer)
+	EVP_PKEY_fromdata: (pointer, pointer, integer, pointer) -> (integer)
+	EVP_PKEY_fromdata_init: (pointer) -> (integer)
+	EVP_PKEY_is_a: (pointer, pointer) -> (integer)
+	EVP_PKEY_sign: (pointer, pointer, pointer, pointer, intsize) -> (integer)
+	EVP_PKEY_sign_init: (pointer) -> (integer)
+	EVP_PKEY_todata: (pointer, integer, pointer) -> (integer)
+	EVP_PKEY_verify_recover: (pointer, pointer, pointer, pointer, intsize) -> (integer)
+	EVP_PKEY_verify_recover_init: (pointer) -> (integer)
+	OSSL_PARAM_free: (pointer) -> ()
+	d2i_PublicKey: (integer, pointer, pointer, intsize) -> (pointer)
 	
 	EVP_CIPHER_get_key_length: (pointer) -> (integer)
 	EVP_CIPHER_CTX_new: () -> (pointer)
@@ -104,6 +123,7 @@ crypto ./revsecurity ./revsecurity ./revsecurity
 	GENERAL_NAMES_free: (pointer) -> ()
 
 	# <openssl/pem.h>
+	PEM_bytes_read_bio: (pointer, pointer, pointer, pointer, pointer, pointer, pointer) -> (integer)
 	PEM_read_bio_X509_AUX: (pointer, pointer, pointer, pointer) -> (pointer)
 	PEM_read_bio_PUBKEY: (pointer, pointer, pointer, pointer) -> (pointer)
 	PEM_read_bio_RSAPublicKey: (pointer, pointer, pointer, pointer) -> (pointer)

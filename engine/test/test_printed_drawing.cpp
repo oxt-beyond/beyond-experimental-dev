@@ -995,7 +995,8 @@ TEST_F(printed_drawing, pictures)
 	OXTGImageRelease(t_clear);
 }
 
-// What a widget draws comes as a picture of its own size
+// What a widget draws comes as a picture with four dots for each of its own, as other pictures
+// have on paper
 TEST_F(printed_drawing, what_draws_on_a_picture_itself)
 {
 	paper . clear_pictures = true;
@@ -1009,11 +1010,11 @@ TEST_F(printed_drawing, what_draws_on_a_picture_itself)
 		OXTGContextFill(t_context);
 		p_card . unlockgcontext(t_context);
 		EXPECT_EQ(p_card . getclip() . width, 10);
-	}), Lines({"picture 10,8 clear at 5,6 in 5,6,15,14"}));
+	}), Lines({"picture 40,32 clear by 0.25,0,0,0.25 at 5,6 in 5,6,15,14"}));
 	ASSERT_EQ(paper . pictures . size(), 1u);
-	EXPECT_EQ(paper . pictures[0] . Cover(0, 0), 0);
-	EXPECT_EQ(paper . pictures[0] . Cover(1, 1), 127);
-	EXPECT_EQ(paper . pictures[0] . Cover(9, 7), 127);
+	EXPECT_EQ(paper . pictures[0] . Cover(3, 3), 0);
+	EXPECT_EQ(paper . pictures[0] . Cover(4, 4), 127);
+	EXPECT_EQ(paper . pictures[0] . Cover(39, 31), 127);
 }
 
 // Pictures for screens with more pixels ("name@2x.png") are as large as the plain ones, and one

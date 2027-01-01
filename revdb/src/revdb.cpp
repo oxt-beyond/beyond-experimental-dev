@@ -649,16 +649,13 @@ void GetColumnByNumber(DBCursor *thecursor, char *&result, int columnid, char *v
 	colsize = 0;
 
 	// OK-2007-06-18 : Part of fix for bug 4211
+	// (a cursor without records has no data to give, and then it is empty)
+	char t_no_data[1] = { '\0' };
 	char *coldata;
-	coldata = NULL;
-
 	if (thecursor -> getRecordCount() != 0)
 		coldata = thecursor -> getFieldDataBinary(columnid, colsize);
 	else
-	{
-		coldata = (char *)malloc(sizeof(char) * 1);
-		*coldata = '\0';
-	}
+		coldata = t_no_data;
 	
 	if (colsize == 0xFFFFFFFF)
 		colsize = (unsigned int)strlen(coldata);
@@ -695,10 +692,6 @@ void GetColumnByNumber(DBCursor *thecursor, char *&result, int columnid, char *v
 	}
 	else 
 		result = istrdup(errors[REVDBERR_BADCOLUMNNUM]);
-
-	if (thecursor -> getRecordCount() == 0)
-		free(coldata);
-
 }
 
 
@@ -1294,8 +1287,11 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 
 	// Make sure we null terminate the buffer at the last byte - we need to do this
 	// in case the memory allocation in t_result fails (and so subsequent appends
-	// fail).
-	((char *)t_data)[t_data_length - 1] = '\0';
+	// fail). If there was no memory for anything, the result is empty.
+	if (t_data_length != 0)
+		((char *)t_data)[t_data_length - 1] = '\0';
+	else
+		t_data = calloc(1, 1);
 
 	*p_return_string = (char *)t_data;
 }
@@ -2284,6 +2280,90 @@ void shutdownXtable(void)
 }
 
 EXTERNAL_BEGIN_DECLARATIONS("revDB")
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_init", REVDB_Init)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_connect", REVDB_Connect)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_disconnect", REVDB_Disconnect)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_connectionerr", REVDB_ConnectionErr)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_commit", REVDB_Commit)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_rollback", REVDB_Rollback)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_execute", REVDB_Execute)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_query", REVDB_Query)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_queryblob", REVDB_Query)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_closecursor", REVDB_CloseCursor)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_movenext", REVDB_MoveNext)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_moveprev", REVDB_MovePrev)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_movefirst", REVDB_MoveFirst)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_movelast", REVDB_MoveLast)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_iseof", REVDB_IsEOF)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_isbof", REVDB_IsBOF)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_recordcount", REVDB_RecordCount)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_currentrecord", REVDB_CurrentRecord)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_columncount", REVDB_ColumnCount)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_cursorerr", REVDB_CursorErr)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_columnnames", REVDB_ColumnNames)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_columnbynumber", REVDB_ColumnByNumber)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_columnlengths", REVDB_ColumnLengths)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_cursorconnection", REVDB_CursorConnection)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_columnbyname", REVDB_ColumnByName)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_connections", REVDB_Connections)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_cursors", REVDB_Cursors)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_dbtype", REVDB_DBType)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_columntypes", REVDB_ColumnTypes)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_columnisnull", REVDB_ColumnIsNull)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinadbref", REVDB_ValentinaConnectionRef)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinacursorref", REVDB_ValentinaCursorRef)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_querylist", REVDB_QueryList)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinadbreftoconnection", REVDB_ValentinaDBRefToConnection)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_getvalentinadbref", REVDB_GetValentinaDBRef)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentina", REVDB_Valentina)
+	EXTERNAL_DECLARE_COMMAND("oxtdb_setdriverpath", REVDB_SetDriverPath)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_tablenames", REVDB_TableNames)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_version", REVDB_Version)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtOpenDatabase", REVDB_Connect)
+	EXTERNAL_DECLARE_COMMAND("oxtCloseDatabase", REVDB_Disconnect)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseConnectResult", REVDB_ConnectionErr)
+	EXTERNAL_DECLARE_COMMAND("oxtCommitDatabase", REVDB_Commit)
+	EXTERNAL_DECLARE_COMMAND("oxtRollBackDatabase", REVDB_Rollback)
+	EXTERNAL_DECLARE_COMMAND("oxtExecuteSQL", REVDB_Execute)
+	EXTERNAL_DECLARE_FUNCTION("oxtQueryDatabase", REVDB_Query)
+	EXTERNAL_DECLARE_FUNCTION("oxtQueryDatabaseBLOB", REVDB_Query)
+	EXTERNAL_DECLARE_COMMAND("oxtCloseCursor", REVDB_CloseCursor)
+	EXTERNAL_DECLARE_COMMAND("oxtMoveToNextRecord", REVDB_MoveNext)
+	EXTERNAL_DECLARE_COMMAND("oxtMoveToPreviousRecord", REVDB_MovePrev)
+	EXTERNAL_DECLARE_COMMAND("oxtMoveToFirstRecord", REVDB_MoveFirst)
+	EXTERNAL_DECLARE_COMMAND("oxtMoveToLastRecord", REVDB_MoveLast)
+	EXTERNAL_DECLARE_COMMAND("oxtMoveToRecord", REVDB_MoveTo)
+	EXTERNAL_DECLARE_FUNCTION("oxtCurrentRecordIsFirst", REVDB_CurrentRecordIsFirst)
+	EXTERNAL_DECLARE_FUNCTION("oxtCurrentRecordIsLast", REVDB_CurrentRecordIsLast)
+	EXTERNAL_DECLARE_FUNCTION("oxtQueryIsAtEnd", REVDB_IsEOF)
+	EXTERNAL_DECLARE_FUNCTION("oxtQueryIsAtStart", REVDB_IsBOF)
+	EXTERNAL_DECLARE_FUNCTION("oxtNumberOfRecords", REVDB_RecordCount)
+	EXTERNAL_DECLARE_FUNCTION("oxtCurrentRecord", REVDB_CurrentRecord)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnCount", REVDB_ColumnCount)
+	EXTERNAL_DECLARE_FUNCTION("oxtQueryResult", REVDB_CursorErr)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnNames", REVDB_ColumnNames)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseTableNames", REVDB_TableNames)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnNumbered", REVDB_ColumnByNumber)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnLengths", REVDB_ColumnLengths)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseID", REVDB_CursorConnection)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnNamed", REVDB_ColumnByName)
+	EXTERNAL_DECLARE_FUNCTION("oxtOpenDatabases", REVDB_Connections)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseCursors", REVDB_Cursors)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseType", REVDB_DBType)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnTypes", REVDB_ColumnTypes)
+	EXTERNAL_DECLARE_FUNCTION("oxtDatabaseColumnIsNull", REVDB_ColumnIsNull)
+	EXTERNAL_DECLARE_COMMAND("oxtSetDatabaseDriverPath", REVDB_SetDriverPath)
+	EXTERNAL_DECLARE_FUNCTION("oxtGetDatabaseDriverPath", REVDB_GetDriverPath)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinadbref", REVDB_ValentinaConnectionRef)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinacursorref", REVDB_ValentinaCursorRef)
+	EXTERNAL_DECLARE_FUNCTION("oxtDataFromQuery", REVDB_QueryList)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentinadbreftoconnection", REVDB_ValentinaDBRefToConnection)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_getvalentinadbref", REVDB_GetValentinaDBRef)
+	EXTERNAL_DECLARE_FUNCTION("oxtdb_valentina", REVDB_Valentina)
+
+	// OXT-Beyond: the same by the names they had before, which go on working
 	EXTERNAL_DECLARE_FUNCTION("revdb_init", REVDB_Init)
 	EXTERNAL_DECLARE_FUNCTION("revdb_connect", REVDB_Connect)
 	EXTERNAL_DECLARE_FUNCTION("revdb_disconnect", REVDB_Disconnect)

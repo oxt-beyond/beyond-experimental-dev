@@ -15,6 +15,8 @@
 			'src/cxml.h',
 			'src/revxml.h',
 			'src/revxml.cpp',
+			'src/revxml_posix.cpp',
+			'src/revxml_w32.cpp',
 			'src/xmlattribute.cpp',
 			'src/xmldoc.cpp',
 			'src/xmlelement.cpp',

@@ -220,7 +220,7 @@ class ArrowKeysNudgeNoLesson(unittest.TestCase):
 
     def setUp(self):
         self.library = read(REPO, 'ide', 'Toolset', 'libraries', 'revshortcutslibrary.livecodescript')
-        self.able = handler(self.library, 'function', 'revShortcutsNudgeable')
+        self.able = handler(self.library, 'function', 'oxtShortcutsNudgeable')
 
     def test_a_build_marks_the_highest_id_it_gave(self):
         save = handler(read(EXAMPLES, 'builder.livecodescript'), 'command', 'exSave')
@@ -237,10 +237,10 @@ class ArrowKeysNudgeNoLesson(unittest.TestCase):
 
     def test_the_arrow_keys_nudge_only_what_may_be(self):
         keys = handler(self.library, 'on', 'arrowKey')
-        self.assertIn('put revShortcutsNudgeable(the selObj, tStack) into tNudge\n'
+        self.assertIn('put oxtShortcutsNudgeable(the selObj, tStack) into tNudge\n'
                       '         if tNudge is not empty then\n'
-                      '            revIDENudgeControls tNudge, pDirection, tDistance', keys)
-        self.assertNotIn('revIDENudgeControls the selobj', keys)
+                      '            oxtIDENudgeControls tNudge, pDirection, tDistance', keys)
+        self.assertNotIn('oxtIDENudgeControls the selobj', keys)
 
     def test_a_stack_without_the_mark_is_nudged_as_before(self):
         self.assertIn('if tTop is not an integer or tTop < 1 then\n         return pObjects', self.able)

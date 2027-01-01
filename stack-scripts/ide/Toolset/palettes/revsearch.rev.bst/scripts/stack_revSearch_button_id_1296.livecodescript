@@ -9,7 +9,7 @@ on mouseDown
   global gREVShowStacks
   set the wholeMatches to true
   put the openStacks into tOpenStacks
-  if not gREVShowStacks then put revFilterStacksList(tOpenStacks) into tOpenStacks
+  if not gREVShowStacks then put oxtFilterStacksList(tOpenStacks) into tOpenStacks
   set the text of me to tOpenStacks
   hilite me
 end mouseDown

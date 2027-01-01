@@ -1253,3 +1253,33 @@ TEST(string, copies_do_not_share_the_room)
     EXPECT_EQ('x', OXTStringGetCharAtIndex(*t_string, t_times * 7));
     EXPECT_EQ('y', OXTStringGetCharAtIndex(*t_string, t_times * 7 + 1));
 }
+
+// A type of its own can say that it cannot describe its values. What is written
+// with one of them had no text at all there, and the program ended.
+TEST(string, a_value_that_cannot_be_described_has_a_text)
+{
+	OXTValueCustomCallbacks t_callbacks = {};
+	t_callbacks.destroy = [](OXTValueRef) {};
+	t_callbacks.describe = [](OXTValueRef, OXTStringRef&) { return false; };
+	OXTAutoTypeInfoRef t_type;
+	ASSERT_TRUE(OXTCustomTypeInfoCreate(kOXTNullTypeInfo, &t_callbacks, &t_type));
+	OXTAutoValueRef t_value;
+	ASSERT_TRUE(OXTValueCreateCustom(*t_type, 0, &t_value));
+
+	OXTAutoStringRef t_text;
+	ASSERT_TRUE(OXTStringFormat(&t_text, "[%@]", *t_value));
+	EXPECT_TRUE(OXTStringBeginsWithCString(*t_text, (const char_t *)"[<custom", kOXTStringOptionCompareExact));
+	EXPECT_TRUE(OXTStringEndsWithCString(*t_text, (const char_t *)">]", kOXTStringOptionCompareExact));
+	EXPECT_FALSE(OXTErrorIsPending());
+
+	// One that runs into an error has none, and neither has the text around it
+	t_callbacks.describe = [](OXTValueRef, OXTStringRef&) { return OXTErrorThrowGeneric(OXTSTR("no")); };
+	OXTAutoTypeInfoRef t_failing_type;
+	ASSERT_TRUE(OXTCustomTypeInfoCreate(kOXTNullTypeInfo, &t_callbacks, &t_failing_type));
+	OXTAutoValueRef t_failing_value;
+	ASSERT_TRUE(OXTValueCreateCustom(*t_failing_type, 0, &t_failing_value));
+	OXTAutoStringRef t_no_text;
+	EXPECT_FALSE(OXTStringFormat(&t_no_text, "[%@]", *t_failing_value));
+	EXPECT_TRUE(OXTErrorIsPending());
+	OXTErrorReset();
+}

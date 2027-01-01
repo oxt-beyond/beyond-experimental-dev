@@ -187,9 +187,9 @@ The following script libraries are available by default:
 | **DataGrid**         | DataGrid object.                                                     |
 | **Geometry**         | Geometry properties or commands.                                     |
 | **Internet**         | Internet access, including URL, ftp & POST                           |
-| **Printing**         | `revPrintField`, `revShowPrintDialog` and `revPrintText`             |
+| **Printing**         | `oxtPrintField`, `oxtShowPrintDialog` and `oxtPrintText`             |
 | **Zip**              | All `revZip` commands (but not required for `compress`/`decompress`) |
-| **Speech**           | `revSpeak` and revSpeechVoices                                       |
+| **Speech**           | `oxtSpeak` and oxtSpeechVoices                                       |
 | **Table**            | Use of the table object                                              |
 | **XMLRPC**           | Any `revXMLRPC` commands                                             |
 
@@ -766,14 +766,14 @@ cipher of the desktop engines but the four `aes-...-cbc-hmac-sha...`
 ones, which need an x86 processor's AES instructions. `md5Digest`,
 `sha1Digest`, `messageDigest` and `randomBytes` work too.
 * **Speech.** revSpeech speaks with the browser's speech synthesis, and
-the voices of the system the browser runs on: `revSpeak`,
-`revStopSpeech`, `revIsSpeaking()`, `revSpeechVoices()`,
-`revSetSpeechVoice`, `revSetSpeechSpeed`, `revSetSpeechPitch` and
-`revSetSpeechVolume`, on the scales they have on Windows, and `revSpeak`
+the voices of the system the browser runs on: `oxtSpeak`,
+`oxtStopSpeech`, `oxtIsSpeaking()`, `oxtSpeechVoices()`,
+`oxtSetSpeechVoice`, `oxtSetSpeechSpeed`, `oxtSetSpeechPitch` and
+`oxtSetSpeechVolume`, on the scales they have on Windows, and `oxtSpeak`
 stops what is being said first, as on a Mac. Include it as on the
 desktop. A browser speaks only once the user has clicked or typed in the
 page, as it plays sound, and it does not tell a voice's gender:
-`revSpeechVoices("male")` and `revSpeechVoices("female")` list the
+`oxtSpeechVoices("male")` and `oxtSpeechVoices("female")` list the
 voices whose names say so.
 * **Printing.** `open printing`, `print`, `print break`, `cancel
 printing` and `close printing` work, with the page settings (`the

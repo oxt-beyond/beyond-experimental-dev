@@ -5,7 +5,7 @@ Type: message
 Syntax: revEndXMLNode <pNodeName>
 
 Summary:
-Sent to the <current card> when the <revXMLCreateTreeFromFile>
+Sent to the <current card> when the <oxtXMLCreateTreeFromFile>
 <function> encounters a closing <tag> while parsing an <XML> file.
 
 Associations: card
@@ -33,7 +33,7 @@ Description:
 Handle the <revEndXMLNode> <message> if you want to build your own
 subset of an <XML document>.
 
-The revXMLCreateTree or <revXMLCreateTreeFromFile>
+The oxtXMLCreateTree or <oxtXMLCreateTreeFromFile>
 <function(glossary)|functions> take <XML> data and parse it. When you
 <call> either of these <function(glossary)|functions>, you can specify
 whether or not to send <message|messages> during the parsing operation.
@@ -43,8 +43,8 @@ If you have specified that you want the function to send messages, the
 encounters a close tag. If you have specified that you don't want
 <message|messages> sent, no <revEndXMLNode> <message|messages> are sent.
 
-References: call (command), revXMLDeleteNode (command),
-function (control structure), revXMLCreateTreeFromFile (function),
+References: call (command), oxtXMLDeleteNode (command),
+function (control structure), oxtXMLCreateTreeFromFile (function),
 current card (glossary), tag (glossary), message (glossary),
 function (glossary), XML (glossary), XML document (glossary)
 

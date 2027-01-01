@@ -1,0 +1,22 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/dictionary/revdictionary.livecode
+object: stack
+replace:
+|   set the cantModify of me to false	|
+|   dispatch  "setAsBehavior" to  stack  (revEnvironmentToolsetPath() & "/palettes/dictionary/behaviors/revdictionarybehavior.livecodescript") with the long id of me|
+|   -- dispatch "setAsBehavior" to stack revIDEPaletteResourcePath("behaviors/revdictionarybehavior.livecodescript") with the long id of me|
+with:
+|   set the cantModify of me to false	|
+|   dispatch  "setAsBehavior" to  stack  (oxtEnvironmentToolsetPath() & "/palettes/dictionary/behaviors/revdictionarybehavior.livecodescript") with the long id of me|
+|   -- dispatch "setAsBehavior" to stack oxtIDEPaletteResourcePath("behaviors/revdictionarybehavior.livecodescript") with the long id of me|
+replace:
+|on goToEntry pLibrary, pName, pType|
+|   dispatch  "setAsBehavior" to  stack  (revEnvironmentToolsetPath() & "/palettes/dictionary/behaviors/revdictionarybehavior.livecodescript") with the long id of me|
+|   -- dispatch "setAsBehavior" to stack revIDEPaletteResourcePath("behaviors/revdictionarybehavior.livecodescript") with the long id of me|
+with:
+|on goToEntry pLibrary, pName, pType|
+|   dispatch  "setAsBehavior" to  stack  (oxtEnvironmentToolsetPath() & "/palettes/dictionary/behaviors/revdictionarybehavior.livecodescript") with the long id of me|
+|   -- dispatch "setAsBehavior" to stack oxtIDEPaletteResourcePath("behaviors/revdictionarybehavior.livecodescript") with the long id of me|

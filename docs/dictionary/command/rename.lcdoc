@@ -57,7 +57,7 @@ the rename command was introduced in version 1.1.1. In previous
 versions, the rename command could be used only to change the name, not
 the location.
 
-References: revCopyFile (command), create alias (command),
+References: oxtCopyFile (command), create alias (command),
 tempName (function), files (function), folders (function),
 command (glossary), file (glossary), folder (glossary), file (keyword),
 stack (object), fileType (property)

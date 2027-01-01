@@ -57,7 +57,7 @@ end updateSwatches
 # Description
 #   Applies the specified value to the specified script editor preference.
 private command applyPref pPref, pValue
-   revIDESetPreference kPropPrefix & pPref, pValue
+   oxtIDESetPreference kPropPrefix & pPref, pValue
   
    updateOpenScriptEditors
 end applyPref
@@ -98,7 +98,7 @@ private command setValue pTarget, pValue
    else
       local tPref
       put the cPref of pTarget into tPref
-      send "revSEGetDefaultPreference tPref" to revScriptEditorMain()
+      send "oxtSEGetDefaultPreference tPref" to oxtScriptEditorMain()
       put the result into tValue
    end if
    
@@ -108,14 +108,14 @@ private command setValue pTarget, pValue
    -- OXT-Beyond: the saved default is a mode, never a literal color.
    if (the cPref of pTarget is "editor,backgroundcolor" or the cPref of pTarget is "editor,debugBackgroundcolor") and tValue is "default" then
       -- Preferences is outside the editor utilities' message path.
-      if revIDEAppearanceIsDark() then
+      if oxtIDEAppearanceIsDark() then
          put "30,30,30" into tValue
       else
          put "255,255,255" into tValue
       end if
    end if
    if the cPref of pTarget is "colorization,scheme" then
-      if revIDEGetPreference("cScriptEditor,editor,backgroundcolor") is among the items of ",default" then
+      if oxtIDEGetPreference("cScriptEditor,editor,backgroundcolor") is among the items of ",default" then
          put "Follow System Appearance" into tValue
       end if
    end if

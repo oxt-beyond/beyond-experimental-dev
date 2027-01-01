@@ -92,6 +92,28 @@ TEST(typeconvert, string_integer)
 	t_value = 0;
 	EXPECT_FALSE(OXTTypeConvertStringToLongInteger(OXTSTR("0x"), t_value));
 	EXPECT_EQ(t_value, 0);
+
+	// OXT-Beyond: of more than eight digits, a number with 0x keeps the last 32 bits. (It
+	// grew past the end of its type on the way, which C++ does not allow.)
+	static const struct { const char *text; integer_t value; } s_long[] =
+	{
+		{ "0x7fffffff", INTEGER_MAX },
+		{ "0x80000000", INTEGER_MIN },
+		{ "-0x80000000", INTEGER_MIN },
+		{ "0xffffffff", -1 },
+		{ "-0xffffffff", 1 },
+		{ "0x100000000", 0 },
+		{ "0x123456789", 0x23456789 },
+		{ "0xfedcba9876543210", 0x76543210 },
+	};
+	for (const auto& t_long : s_long)
+	{
+		OXTAutoStringRef t_text;
+		ASSERT_TRUE(OXTStringCreateWithCString(t_long.text, &t_text));
+		t_value = 7;
+		EXPECT_TRUE(OXTTypeConvertStringToLongInteger(*t_text, t_value)) << t_long.text;
+		EXPECT_EQ(t_value, t_long.value) << t_long.text;
+	}
 }
 
 TEST(typeconvert, string_real)

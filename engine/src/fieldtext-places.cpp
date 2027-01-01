@@ -304,9 +304,9 @@ OXTRectangle OXTField::firstRectForCharacterRange(int32_t& si, int32_t& ei)
 	sptr -> getxextents(t_si, t_ei, minx, maxx);
 	
 	OXTRectangle t_rect;
-	t_rect . x = minx + getcontentx();
-	t_rect . y = y + yoffset;
-	t_rect . width = maxx - minx;
+	t_rect . x = OXTRealToInteger<int2>(minx + getcontentx());
+	t_rect . y = OXTRealToInteger<int2>(y + yoffset);
+	t_rect . width = OXTRealToInteger<uint2>(maxx - minx);
 	t_rect . height = sptr -> heightoflinewithindex(t_si, fixedheight);
 	
 	return t_rect;
@@ -359,7 +359,7 @@ OXTRectangle OXTParagraph::getcursorrect(findex_t fi, uint2 fixedheight, bool p_
 	while (fi >= i + l && lptr->next() != lines)
 	{
 		if (fixedheight == 0)
-			drect.y += ceilf(lptr->GetHeight());
+			drect.y = OXTRealToInteger<int2>(drect.y + ceilf(lptr->GetHeight()));
 		else
 			drect.y += fixedheight;
 		lptr = lptr->next();
@@ -367,17 +367,17 @@ OXTRectangle OXTParagraph::getcursorrect(findex_t fi, uint2 fixedheight, bool p_
 		t_first_line = false;
 	};
 	if (fixedheight == 0)
-		drect.height = uint2(ceilf(lptr->GetHeight()) - 2);
+		drect.height = OXTRealToInteger<uint2>(ceilf(lptr->GetHeight()) - 2);
 	else
 		drect.height = fixedheight - 2;
     if (p_type == kOXTParagraphCursorTypeFull ||
         p_type == kOXTParagraphCursorTypePrimary)
     {
-        drect.x = int2(lptr->GetCursorXPrimary(fi, moving_forward));
+        drect.x = OXTRealToInteger<int2>(lptr->GetCursorXPrimary(fi, moving_forward));
 	}
     else
     {
-        drect.x = int2(lptr->GetCursorXSecondary(fi, moving_forward));
+        drect.x = OXTRealToInteger<int2>(lptr->GetCursorXSecondary(fi, moving_forward));
     }
     
 	// MW-2012-01-08: [[ ParaStyles ]] If we want the 'full height' of the
@@ -482,7 +482,7 @@ uint2 OXTParagraph::getyextent(findex_t tindex, uint2 fixedheight)
 	do
 	{
 		if (fixedheight == 0)
-            y += ceilf(lptr->GetHeight());
+            y = OXTRealToInteger<uint2>(y + ceilf(lptr->GetHeight()));
 		else
 			y += fixedheight;
 		lptr->GetRange(i, l);
@@ -608,7 +608,7 @@ void OXTParagraph::getclickindex(int2 x, int2 y,
 {
 	uint2 theight;
 	if (fixedheight == 0)
-        theight = ceilf(lines->GetHeight());
+        theight = OXTRealToInteger<uint2>(ceilf(lines->GetHeight()));
 	else
 		theight = fixedheight;
 
@@ -621,7 +621,7 @@ void OXTParagraph::getclickindex(int2 x, int2 y,
 		ty += theight;
 		lptr = lptr->next();
 		if (fixedheight == 0)
-            theight = ceilf(lptr->GetHeight());
+            theight = OXTRealToInteger<uint2>(ceilf(lptr->GetHeight()));
 	};
 
 	// MW-2012-01-08: [[ ParaStyles ]] Text finishes before spacing below.
@@ -703,7 +703,9 @@ coord_t OXTLine::GetCursorXHelper(findex_t fi, bool prefer_forward)
     while (bptr != lastblock
            // SN-2014-08-11: [[ Bug 13124 ]] If we are the last visual block of the segment,
            //  we don't split the cursor
-           && (((bptr == sgptr -> GetLastVisualBlock() || prefer_forward) && fi >= i + l)
+           // OXT-Beyond: the last block, which is where the next segment starts. In text from right to left
+           //  the one that is seen last is another, and the end of that was drawn at the far side of the next.
+           && (((bptr == sgptr -> GetLastBlock() || prefer_forward) && fi >= i + l)
            || (!prefer_forward && fi > i + l)))
     {
         bptr = bptr -> next();

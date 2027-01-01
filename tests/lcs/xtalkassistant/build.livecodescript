@@ -3779,6 +3779,32 @@ on TestRiskScanReadsEachWayItIsWritten
    TestAssert "debugDo", "code it builds as it runs" is among the lines of TestRisks("debugDo tText")
 end TestRiskScanReadsEachWayItIsWritten
 
+-- The libraries' commands and the engine's words that begin with rev can be
+-- written with oxt too, and are the same risk
+on TestRiskScanReadsBothBeginningsOfAName
+   local tCode, tRisk, tCodes, tLine
+   put "revCopyFile tFrom, tTo|files" & return & \
+         "revDeleteFolder tFolder|files" & return & \
+         "revZipOpenArchive tPath, `write`|files" & return & \
+         "get revXMLCreateTreeFromFile(tPath, false, true, false)|files" & return & \
+         "get revBrowserOpen(the windowId of this stack, tAddress)|the network" & return & \
+         "revGoURL tAddress|other programs" & return & \
+         "revMail tAddress|other programs" & return & \
+         "revExecuteSQL tID, tText|databases" & return & \
+         "get revdb_execute(tID, tText)|databases" & return & \
+         "revPrintText tText|printing" & return & \
+         "put the revLoadedStacks into tX|other stacks" & return & \
+         "set the revLibraryMapping[tName] to tPath|settings that stay changed" into tCodes
+   set the itemDelimiter to "|"
+   repeat for each line tLine in tCodes
+      put item 1 of tLine into tCode
+      put item 2 of tLine into tRisk
+      TestAssert tCode, tRisk is among the lines of TestRisks(tCode)
+      put replaceText(tCode, "\brev(?=[A-Zd])", "oxt") into tCode
+      TestAssert tCode, tCode contains "oxt" and tRisk is among the lines of TestRisks(tCode)
+   end repeat
+end TestRiskScanReadsBothBeginningsOfAName
+
 -- The note that a run's stack was not used, when only one of the two
 -- members that name it is given
 on TestRunSaysWhenTheStackOrTheTargetAloneWasNotUsed

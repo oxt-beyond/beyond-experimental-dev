@@ -294,7 +294,7 @@ class TheIconChooser(unittest.TestCase):
     """The Inspector's SVG icon chooser on Linux with a dark GTK theme: the
     systemAppearance is light there (unless Preferences > Appearance follows
     the desktop), so the widget drew black icons on the dark card. The IDE,
-    which reads the desktop as dark (revIDEAppearanceIsDark), sets the
+    which reads the desktop as dark (oxtIDEAppearanceIsDark), sets the
     widget's darkIcons there, and only there: wherever the systemAppearance
     is dark the widget decides for itself, and in the light darkIcons is
     false, the default, so macOS and Windows draw what they did. The tour's
@@ -312,7 +312,7 @@ class TheIconChooser(unittest.TestCase):
         self.assertLess(opening.index('set the selectedIcon'), opening.index('svgIconFilterShowAppearance'))
         show = handler(self.behavior, 'command', 'svgIconFilterShowAppearance')
         self.assertIn('set the darkIcons of widget "iconList" of me to \\\n'
-                      '         svgIconFilterNeedsDark(revIDEAppearanceIsDark(), the systemAppearance)', show)
+                      '         svgIconFilterNeedsDark(oxtIDEAppearanceIsDark(), the systemAppearance)', show)
 
     def test_only_where_the_widget_would_draw_black_on_dark(self):
         needs = handler(self.behavior, 'function', 'svgIconFilterNeedsDark')

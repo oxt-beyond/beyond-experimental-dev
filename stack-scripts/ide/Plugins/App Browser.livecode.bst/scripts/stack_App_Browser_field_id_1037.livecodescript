@@ -8,15 +8,15 @@ constant kTabs="Type,Visible,Selectable,Layer,Control,ID,Script Lines"
 local lTypeText, lClearTimerID
 
 on mouseDown pButton
-  revSelectInListField the long id of me, pButton
+  oxtSelectInListField the long id of me, pButton
   if the num of words in the text of me > 0 then selectionChanged
-  if the platform is "MacOS" and pButton is 3 then revControlFieldPopup
+  if the platform is "MacOS" and pButton is 3 then oxtControlFieldPopup
 end mouseDown
 
 on mouseUp pButton
    global gREVControls, gREVStackName
    if the platform is not "MacOS" and pButton is 3 then 
-      revControlFieldPopup
+      oxtControlFieldPopup
       pass mouseUp
    end if
    
@@ -24,7 +24,7 @@ on mouseUp pButton
    put the clickH into tClickH
    
    local tLine
-   put revFieldMouseLine(the long id of me) into tLine
+   put oxtFieldMouseLine(the long id of me) into tLine
    
    local tLayer
    put item itemOffset("Layer", kTabs) of line tLine of gREVControls into tLayer
@@ -32,7 +32,7 @@ on mouseUp pButton
    # OK-2010-04-19: Use tOwner instead of card when accessing control because of edit group mode.
    local tOwner
    if there is a card id (the cCardID of this stack) of stack gREVStackName then
-      put revGetOwnerReference(the long id of card id (the cCardID of this stack) of stack gREVStackName) into tOwner
+      put oxtGetOwnerReference(the long id of card id (the cCardID of this stack) of stack gREVStackName) into tOwner
    end if
    
    local tControl
@@ -51,7 +51,7 @@ on mouseUp pButton
          local tNewVis
          put not item tVisibleOffset of line tLine of gREVControls into tNewVis
          put tNewVis into item tVisibleOffset of line tLine of gREVControls
-         revSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName
+         oxtSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName
          lock screen
          set the visible of tControl to tNewVis
          set the itemDel to tab
@@ -72,7 +72,7 @@ on mouseUp pButton
          local tNewSelectable
          put not item tSelectableOffset of line tLine of gREVControls into tNewSelectable
          put tNewSelectable into item tSelectableOffset of line tLine of gREVControls
-         revSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName
+         oxtSetControlCache gREVControls, the long id of card id (the cCardID of this stack) of stack gREVStackName
          lock screen
          set the cantSelect of tControl to not tNewSelectable
          
@@ -95,14 +95,14 @@ end mouseUp
 
 on mouseDoubleUp
   local tObjects
-  put revSelControls() into tObjects
+  put oxtSelControls() into tObjects
   if tObjects is empty then exit mouseDoubleUp
   
   local tAction
-  put revShortCutAction("controls") into tAction 
+  put oxtShortCutAction("controls") into tAction 
   switch tAction
   case "Property Inspector"
-    send "revIDEOpenInspectorForObjects tObjects" to "stack" revidelibrary
+    send "oxtIDEOpenInspectorForObjects tObjects" to "stack" revidelibrary
     break
   case "Edit Script"
     repeat for each line l in tObjects
@@ -112,12 +112,15 @@ on mouseDoubleUp
   end switch
 end mouseDoubleUp
 
-on revControlFieldPopup
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtControlFieldPopup
   global gREVStackName
   
   local tText
   if the num of words in the text of me is 0 or the hilitedLines of me is empty \
-      or revFieldMouseLine(the long id of me) is empty then
+      or oxtFieldMouseLine(the long id of me) is empty then
     put the text of button "No selection control popup" into tText
     if the clipboard is "objects" and the mode of stack gREVStackName is 1
     then put "Paste" into line 1 of tText
@@ -126,7 +129,7 @@ on revControlFieldPopup
     popup button "No selection control popup" at the clickLoc
   else
     put the text of button "Control popup" into tText
-    if revCardOpen() then
+    if oxtCardOpen() then
       put "Cut" & cr & "Copy" & cr & "Paste" & cr & "Clear" into line 4 to 7 of tText
       if the clipboard is "objects" and the mode of stack gREVStackName is 1
       then put "Paste" into line -4 of tText
@@ -137,28 +140,28 @@ on revControlFieldPopup
     put tText into button "Control popup"    
     popup button "Control popup" at the clickLoc
   end if
-end revControlFieldPopup
+end oxtControlFieldPopup
 
 on selectionChanged
   global gREVControls, gREVStackName
   if the num of words in the text of me = 0 then exit selectionChanged
   if there is not a card id (the cCardID of this stack) of stack gREVStackName then
     lock screen
-    revRefreshTree
+    oxtRefreshTree
     unlock screen
     exit selectionChanged
   end if
   
   local tHilitedLines
   put the hilitedLines of me into tHilitedLines
-  if tHilitedLines is not empty and revCardOpen() then
+  if tHilitedLines is not empty and oxtCardOpen() then
     local tDo
     put "select " into tDo
     repeat for each item i in tHilitedLines
       local tID
       put item 9 of line i of gREVControls into tID
       if there is not a control id tID of card id (the cCardID of this stack) of stack gREVStackName then 
-        revRefreshControls true, false
+        oxtRefreshControls true, false
         exit selectionChanged
       end if
       put the long id of control id tID of card id (the cCardID of this stack) \
@@ -177,14 +180,14 @@ on mouseEnter
 end mouseEnter
 
 on mouseMove
-  if "revShowControlTips" is not among the items of the pendingMessages
-  then send "revShowControlTips" to me in 500 milliseconds
+  if "oxtShowControlTips" is not among the items of the pendingMessages
+  then send "oxtShowControlTips" to me in 500 milliseconds
 end mouseMove
 
-on revShowControlTips
+on oxtShowControlTips
    global gREVControls, gREVStackName
    local tLine
-   put revFieldMouseLine(the long id of me) into tLine
+   put oxtFieldMouseLine(the long id of me) into tLine
    
    local tLayer
    put item 4 of line tLine of gREVControls into tLayer
@@ -195,7 +198,7 @@ on revShowControlTips
       # edit group mode, the stack needs to be used instead.
       local tOwner
       if there is a card id (the cCardID of this stack) of stack gREVStackName then
-         put revGetOwnerReference(the long id of card id (the cCardID of this stack) of stack gREVStackName) into tOwner
+         put oxtGetOwnerReference(the long id of card id (the cCardID of this stack) of stack gREVStackName) into tOwner
       end if
       
       local tLongID
@@ -205,7 +208,7 @@ on revShowControlTips
       end if
    end if
    unlock screen
-end revShowControlTips
+end oxtShowControlTips
 
 on scrollbarDrag
   local tHScroll
@@ -222,12 +225,12 @@ on keyDown pKey
   if lClearTimerID is not empty then cancel lClearTimerID
   put pKey after lTypeText
   put lTypeText into fld "Control Info"
-  if "revSelectTyped" is not among the items of the pendingMessages
-  then send "revSelectTyped" to me in 500 milliseconds
+  if "oxtSelectTyped" is not among the items of the pendingMessages
+  then send "oxtSelectTyped" to me in 500 milliseconds
 end keyDown
 
-on revSelectTyped
-  if the short name of this card is not "Cards and Controls" then exit revSelectTyped
+on oxtSelectTyped
+  if the short name of this card is not "Cards and Controls" then exit oxtSelectTyped
   
   local tLine
   put 0 into tLine
@@ -245,17 +248,17 @@ on revSelectTyped
       exit repeat
     end if
   end repeat
-  send "revClearTyped" to me in 1500 milliseconds
+  send "oxtClearTyped" to me in 1500 milliseconds
   put the result into lClearTimerID
-end revSelectTyped
+end oxtSelectTyped
 
-on revClearTyped
+on oxtClearTyped
   global gREVStackName, gREVControls
-  if the short name of this card is not "Cards and Controls" then exit revClearTyped
+  if the short name of this card is not "Cards and Controls" then exit oxtClearTyped
   
   put empty into lTypeText
   put (the num of lines in gREVControls) && "Controls (" \
       & the num of items in the hilitedLines of me && "selected)" into fld "Control Info"
-end revClearTyped
+end oxtClearTyped
 
 -----------------------------------------------

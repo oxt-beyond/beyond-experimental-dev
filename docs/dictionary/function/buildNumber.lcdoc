@@ -39,7 +39,7 @@ version may be released to provide fixes to specific problems.
 When reporting a problem with OpenXTalk, please include the <buildNumber>
 and <version> of the <application>.
 
-References: function (control structure), revAppVersion (function),
+References: function (control structure), oxtAppVersion (function),
 version (function), environment (function), platform (function),
 systemVersion (function), QTVersion (function), application (glossary),
 OpenXTalk (glossary), standalone application (glossary), return (glossary),

@@ -15,80 +15,80 @@ with:
 |   local tTopStack, tMenubar|
 |   --window positioning|
 replace:
-|on revInitialiseFieldIcons|
+|on oxtInitialiseFieldIcons|
 |   --clone foldout triangles according to size of Items fld|
 with:
-|on revInitialiseFieldIcons|
+|on oxtInitialiseFieldIcons|
 |   local tNumOldButtons, tNumLines, tTopLeft|
 |   --clone foldout triangles according to size of Items fld|
 replace:
-|on revLayoutMenuButtons|
+|on oxtLayoutMenuButtons|
 |   lock screen|
 with:
-|on revLayoutMenuButtons|
+|on oxtLayoutMenuButtons|
 |   local tMenuButtonIDs, tMenuID, tCardID, tNextLeft, tOriginalRelayerGroupedControls, tOriginalMenuBar, tOriginalDefaultMenuBar, tNumLines, tLayer, tMenuButtonID|
 |   lock screen|
 replace:
-|on revInitialise|
+|on oxtInitialise|
 |   lock screen|
 with:
-|on revInitialise|
+|on oxtInitialise|
 |   local tNumControls, tNumButtons|
 |   lock screen|
 replace:
-|on revFilterItemName|
+|on oxtFilterItemName|
 |   --filter out special characters from the menu item to show it as it would appear in its menu|
 with:
-|on revFilterItemName|
+|on oxtFilterItemName|
 |   local tHilitedLine, tMenuLine, tText, tItemName, tOrigItemName, tCommandKeyShortcut, tItemTag, tSkip, tOffset, tMnemonic, tTabCount|
 |   --filter out special characters from the menu item to show it as it would appear in its menu|
 replace:
-|on revResetTriangles|
+|on oxtResetTriangles|
 |   lock screen|
 with:
-|on revResetTriangles|
+|on oxtResetTriangles|
 |   local tLine, tNumTriangles, tIcon|
 |   lock screen|
 replace:
-|on revUpdateField pUnicode|
+|on oxtUpdateField pUnicode|
 |   lock screen|
 with:
-|on revUpdateField pUnicode|
+|on oxtUpdateField pUnicode|
 |   local tMenuItems, tCr, tTab|
 |   lock screen|
 replace:
-|on revGenerateItemsField|
+|on oxtGenerateItemsField|
 |   --set the contents of the menu Items fld, its variable and initialise the foldout triangles|
 with:
-|on revGenerateItemsField|
+|on oxtGenerateItemsField|
 |   local tMenuItems, tCounter, tMenuItemsField, tMenuItem, tWidgetLine, tNumButtons, tIcon|
 |   --set the contents of the menu Items fld, its variable and initialise the foldout triangles|
 replace:
-|on revNewMenuItem pItem|
+|on oxtNewMenuItem pItem|
 |   global gREVActiveMenuButton, gREVMMMenuItems, gREVTextHeight|
 with:
-|on revNewMenuItem pItem|
+|on oxtNewMenuItem pItem|
 |   local tTab, tCr, tUnicode, tHilitedLines, tScroll, tText, tFieldLine, tMenuLine, tNextMenuLine, tItemNum, tItemContents, tNumTabs, tTabIndent, tNewItem2, tStartLine, tFinishLine, tWidgetLoc|
 |   global gREVActiveMenuButton, gREVMMMenuItems, gREVTextHeight|
 replace:
-|on revEditMenubar|
+|on oxtEditMenubar|
 |   put the cREVMenubar of this stack into tMenubar|
 with:
-|on revEditMenubar|
+|on oxtEditMenubar|
 |   local tMenubar, tDefaultStack, tMenuID, tHCAddressing, tNumButtons, tMenuButtonsList, tMenuButtonIDs, tMenuButtonNames, tNumMenus, tMenuButton, tMnemonic|
 |   put the cREVMenubar of this stack into tMenubar|
 replace:
-|function revMenuDescription|
+|function oxtMenuDescription|
 |   global gREVActiveMenuButton|
 with:
-|function revMenuDescription|
+|function oxtMenuDescription|
 |   local tReturn, tHtml, tOffset|
 |   global gREVActiveMenuButton|
 replace:
-|function revNewMenuName pMenuGroup, pMinNum|
+|function oxtNewMenuName pMenuGroup, pMinNum|
 |   put the num of btns in pMenuGroup into tNumBtns|
 with:
-|function revNewMenuName pMenuGroup, pMinNum|
+|function oxtNewMenuName pMenuGroup, pMinNum|
 |   local tNumBtns, tName|
 |   put the num of btns in pMenuGroup into tNumBtns|
 replace:
@@ -126,13 +126,13 @@ object: button id 4875 of card id 1002
 replace:
 |on mouseUp|
 |  lock screen|
-|  revCheckNameChanged|
+|  oxtCheckNameChanged|
 |  --move selected menu button one up the list|
 with:
 |on mouseUp|
 |  local tHtml, tMenuButtonIds, tHilitedLine|
 |  lock screen|
-|  revCheckNameChanged|
+|  oxtCheckNameChanged|
 |  --move selected menu button one up the list|
 object: button id 4874 of card id 1002
 replace:
@@ -168,10 +168,10 @@ with:
 |  global gREVTextHeight|
 object: field id 4877 of card id 1002
 replace:
-|on revChangeMenuName|
+|on oxtChangeMenuName|
 |  global gREVActiveMenuButton|
 with:
-|on revChangeMenuName|
+|on oxtChangeMenuName|
 |  local tHilitedLine, tScroll, tDefaultStack, tUnicode, tNumChars, tNewMenu, tText, tMnemonic, tOffset|
 |  global gREVActiveMenuButton|
 object: button id 4882 of card id 1002
@@ -183,10 +183,10 @@ with:
 |   local tFilteredMenuItems, tCounter, tNumLines, tCommandKeyShortcut, tOffset, tSkip, tMnemonic, tScript, tCommentedScript, tScriptLine, tNextScriptLine, tHtml|
 |   --auto generate script with menuPick handler and switch statement for all menu items|
 replace:
-|function revMenuPickCode pMenuItems, pLastMenuItem|
+|function oxtMenuPickCode pMenuItems, pLastMenuItem|
 |  global gREVActiveMenuButton|
 with:
-|function revMenuPickCode pMenuItems, pLastMenuItem|
+|function oxtMenuPickCode pMenuItems, pLastMenuItem|
 |  local tPrefsMenuItemExists, tIndentLevel, tCounter, tScript, tBackCounter, tLastLineNumTabs, tTabExists, tFirstLine, tNextLine, tMenuPickParameter2|
 |  global gREVActiveMenuButton|
 object: button id 4880 of card id 1002
@@ -208,26 +208,26 @@ object: button id 4884 of card id 1002
 replace:
 |on mouseUp|
 |  global gREVActiveMenuButton|
-|  revCheckNameChanged|
+|  oxtCheckNameChanged|
 |  put the hilitedLine of fld "Menu Buttons" into tHilitedLine|
 with:
 |on mouseUp|
 |  local tHilitedLine, tMnemonic|
 |  global gREVActiveMenuButton|
-|  revCheckNameChanged|
+|  oxtCheckNameChanged|
 |  put the hilitedLine of fld "Menu Buttons" into tHilitedLine|
 object: group id 1199 of card id 1002
 replace:
 |end mouseMove|
 ||
-|on revMouseReleased|
+|on oxtMouseReleased|
 |  global gREVTextHeight|
 |  put the mouseV - lTop into tMouseV|
 |  if the scroll of fld "Menu Items" is 0 then subtract 5 from tMouseV -- adjustment factor|
 with:
 |end mouseMove|
 ||
-|on revMouseReleased|
+|on oxtMouseReleased|
 |  local tMouseV, tLineScroll, tVertical|
 |  global gREVTextHeight|
 |  put the mouseV - lTop into tMouseV|
@@ -247,14 +247,14 @@ object: group id 1200 of card id 1002
 replace:
 |end mouseMove|
 ||
-|on revMouseReleased|
+|on oxtMouseReleased|
 |  global gREVTextHeight|
 |  put the mouseV - lTop into tMouseV|
 |  if the scroll of fld "Menu Buttons" is 0 then |
 with:
 |end mouseMove|
 ||
-|on revMouseReleased|
+|on oxtMouseReleased|
 |  local tMouseV, tVertical|
 |  global gREVTextHeight|
 |  put the mouseV - lTop into tMouseV|
@@ -316,10 +316,10 @@ with:
 |  local tHilitedLine, tMenuLine, tMenuButtonIDs, tMenuID, tAllMenuItems, tShortCutList|
 |  global gREVActiveMenuButton, gREVMMMenuItems|
 replace:
-|on revSetShortCut  --keyboard shortcut|
+|on oxtSetShortCut  --keyboard shortcut|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 with:
-|on revSetShortCut  --keyboard shortcut|
+|on oxtSetShortCut  --keyboard shortcut|
 |   local tHilitedLine, tMenuLine, tMenuItem, tScroll, tText|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 object: button id 4851 of card id 1002
@@ -336,7 +336,7 @@ replace:
 |   --increase item nesting|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 |   lock screen|
-|   revCheckNameChanged|
+|   oxtCheckNameChanged|
 |   |
 |   --if comma is in the effective textFont of gREVActiveMenuButton then|
 |   put true into tUnicode|
@@ -346,7 +346,7 @@ with:
 |   --increase item nesting|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 |   lock screen|
-|   revCheckNameChanged|
+|   oxtCheckNameChanged|
 |   |
 |   --if comma is in the effective textFont of gREVActiveMenuButton then|
 |   put true into tUnicode|
@@ -363,20 +363,20 @@ replace:
 |on mouseUp|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 |   lock screen|
-|   revCheckNameChanged|
+|   oxtCheckNameChanged|
 with:
 |on mouseUp|
 |   local tUnicode, tCr, tHilitedLine, tScroll, tText, tMenuItems, tNextLine, tNextAgainLine, tPrevLine, tCurrentMenuItem, tNextMenuItem, tNextAgainMenuItem, tPrevMenuItem, tCurrentRef, tNextRef, tNextAgainRef, tPrevRef, tCurrentTriangle, tNextTriangle, tNextAgainTriangle, tPrevTriangle|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 |   lock screen|
-|   revCheckNameChanged|
+|   oxtCheckNameChanged|
 object: button id 4853 of card id 1002
 replace:
 |on mouseUp|
 |   --increase item nesting|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 |   lock screen|
-|   revCheckNameChanged|
+|   oxtCheckNameChanged|
 |   |
 |   --if comma is in the effective textFont of gREVActiveMenuButton then|
 |      put true into tUnicode|
@@ -386,47 +386,47 @@ with:
 |   --increase item nesting|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 |   lock screen|
-|   revCheckNameChanged|
+|   oxtCheckNameChanged|
 |   |
 |   --if comma is in the effective textFont of gREVActiveMenuButton then|
 |      put true into tUnicode|
 object: field id 4847 of card id 1002
 replace:
-|on revChangeMenuItemName|
+|on oxtChangeMenuItemName|
 |   global gREVMMMenuItems, gREVActiveMenuButton|
 with:
-|on revChangeMenuItemName|
+|on oxtChangeMenuItemName|
 |   local tUnicode, tHilitedLine, tNewItemName, tCommandKeyShortcut, tTag, tTabCount, tScroll, tOffset|
 |   global gREVMMMenuItems, gREVActiveMenuButton|
 object: field id 4837 of card id 1002
 replace:
-|function revMenuItemHilitedLines|
+|function oxtMenuItemHilitedLines|
 |  if the num of words in the text of me is 0 or the mouseLine is empty then return empty|
 with:
-|function revMenuItemHilitedLines|
+|function oxtMenuItemHilitedLines|
 |  local tMouseLine, tHilitedLines|
 |  if the num of words in the text of me is 0 or the mouseLine is empty then return empty|
 replace:
-|on revSetHilite|
+|on oxtSetHilite|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 with:
-|on revSetHilite|
+|on oxtSetHilite|
 |   local tHilitedLines, tText, tAllSame, tFirstLine, tItemContents, tItemContentsWithoutTabs, tNumTabs, tItemLine, tPrevItemContents, tNextItemContents, tSkip, tOffset, tPrevTabCount, tNextTabCount, tTheHilitedLines|
 |   global gREVActiveMenuButton, gREVMMMenuItems|
 replace:
-|on revSetEnabled|
+|on oxtSetEnabled|
 |   global gREVMMMenuItems, gREVActiveMenuButton|
 with:
-|on revSetEnabled|
+|on oxtSetEnabled|
 |   local tHilitedLines, tMenuLine|
 |   global gREVMMMenuItems, gREVActiveMenuButton|
 replace:
-|on revSetWidgetPosition|
-|  if the hilitedLines of me is empty then exit revSetWidgetPosition|
+|on oxtSetWidgetPosition|
+|  if the hilitedLines of me is empty then exit oxtSetWidgetPosition|
 with:
-|on revSetWidgetPosition|
+|on oxtSetWidgetPosition|
 |  local tBottomHilitedLine, tTop|
-|  if the hilitedLines of me is empty then exit revSetWidgetPosition|
+|  if the hilitedLines of me is empty then exit oxtSetWidgetPosition|
 object: group id 4839 of card id 1002
 replace:
 |on mouseUp|
@@ -447,13 +447,13 @@ object: button id 4898 of card id 1002
 replace:
 |on mouseUp|
 |  if the cAnswerDialog of fld "Menu Name" or the cAnswerDialog of fld "Item Name" then exit mouseUp|
-|  revCheckNameChanged|
+|  oxtCheckNameChanged|
 |  beep|
 with:
 |on mouseUp|
 |  local tStack, tNumControls, tRect|
 |  if the cAnswerDialog of fld "Menu Name" or the cAnswerDialog of fld "Item Name" then exit mouseUp|
-|  revCheckNameChanged|
+|  oxtCheckNameChanged|
 |  beep|
 object: field id 4856 of card id 1002
 replace:

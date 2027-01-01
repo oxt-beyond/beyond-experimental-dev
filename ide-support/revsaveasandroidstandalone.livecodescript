@@ -13,20 +13,23 @@ local sShellStatus
 
 ################################################################################
 
-command revSaveAsMobileStandalone pStack, pApkFile, pTarget, pSettings
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
+command oxtSaveAsMobileStandalone pStack, pApkFile, pTarget, pSettings
    local tPath
    put the cMobileSupport["android.sdk"] of stack "revPreferences" into tPath
    
    if tPath is empty then
-      throw revIDELocalise("In order to build Android standalones" & \ 
+      throw oxtIDELocalise("In order to build Android standalones" & \ 
             " you need to choose the location of your Android development SDK" & \
             " in Preferences -> Mobile Support")
    end if
-   if not revIDEDeployAndroidIsValidSDK(tPath) then
+   if not oxtIDEDeployAndroidIsValidSDK(tPath) then
       -- OXT-Beyond: and what it lacks
-      throw revIDELocalise("The chosen folder in Preferences -> Mobile Support" & \
+      throw oxtIDELocalise("The chosen folder in Preferences -> Mobile Support" & \
             " is not a valid Android SDK. Please ensure you have installed it correctly," & \
-            " and enabled support for") && revIDEDeployAndroidRequiredSDK() & ":" && checkSDK(tPath)
+            " and enabled support for") && oxtIDEDeployAndroidRequiredSDK() & ":" && checkSDK(tPath)
    end if
    
    local tTargetType
@@ -56,7 +59,7 @@ command revSaveAsMobileStandalone pStack, pApkFile, pTarget, pSettings
    if tError is not empty then
       throw tError
    end if
-end revSaveAsMobileStandalone
+end oxtSaveAsMobileStandalone
 
 private function pathIsRelative pPath
    if pPath is empty then throw "empty path"
@@ -82,14 +85,14 @@ private command buildAPK pUnalignedApkFile, pAssetArchive, pClassesFile, pLibsBu
       return "could not copy" && pAssetArchive & ":" && the result
    end if
    
-   revZipOpenArchive pUnalignedApkFile, "update"
+   oxtZipOpenArchive pUnalignedApkFile, "update"
    if the result is not empty then
       return "could not open" && pUnalignedApkFile & ":" && the result
    end if
    
    local tError, tFiles, tFile
    -- Add classes.dex at root
-   revZipAddItemWithFile pUnalignedApkFile, "classes.dex", pClassesFile
+   oxtZipAddItemWithFile pUnalignedApkFile, "classes.dex", pClassesFile
    if the result is not empty then
       put "could not add classes.dex:" && the result into tError
    end if
@@ -98,7 +101,7 @@ private command buildAPK pUnalignedApkFile, pAssetArchive, pClassesFile, pLibsBu
    if tError is empty and there is a folder pLibsBuildFolder then
       put filesUnder(pLibsBuildFolder, empty) into tFiles
       repeat for each line tFile in tFiles
-         revZipAddItemWithFile pUnalignedApkFile, "lib/" & tFile, pLibsBuildFolder & slash & tFile
+         oxtZipAddItemWithFile pUnalignedApkFile, "lib/" & tFile, pLibsBuildFolder & slash & tFile
          if the result is not empty then
             put "could not add lib/" & tFile & ":" && the result into tError
             exit repeat
@@ -106,7 +109,7 @@ private command buildAPK pUnalignedApkFile, pAssetArchive, pClassesFile, pLibsBu
       end repeat
    end if
    
-   revZipCloseArchive pUnalignedApkFile
+   oxtZipCloseArchive pUnalignedApkFile
    if tError is empty and the result is not empty then
       put "could not write" && pUnalignedApkFile & ":" && the result into tError
    end if
@@ -203,7 +206,7 @@ end revSBAndroidNoEngineMessage
 
 private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettings
    local tArchABIs, tArchs
-   repeat for each item tItem in revSBPlatformArchitectures("Android")
+   repeat for each item tItem in oxtSBPlatformArchitectures("Android")
       if pSettings["android",tItem] then
          put true into tArchABIs[__ArchABI(tItem)]
          put true into tArchs[tItem]
@@ -222,7 +225,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
    combine tArchABIs by comma as set
    combine tArchs by comma as set
    
-   dispatch "revIDEDeployAndroidInitialize" to stack "revDeployLibrary"
+   dispatch "oxtIDEDeployAndroidInitialize" to stack "revDeployLibrary"
    
    -- If we're searching for inclusions, do it here 
    local tConfirm, tResult
@@ -231,25 +234,25 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       put false into tConfirm
       -- search for inclusions when building for simulator
       if pTarget contains "test" then
-         revSBSearchForInclusions pStack, pSettings
+         oxtSBSearchForInclusions pStack, pSettings
       end if
       
    end if
    
    -- Make sure all dependencies are included
-   revSBUpdateForDependencies "android", tArchs, , pSettings
-   revSBEnsurePerExtensionSettings "android", pSettings
+   oxtSBUpdateForDependencies "android", tArchs, , pSettings
+   oxtSBEnsurePerExtensionSettings "android", pSettings
    put the result into tResult
    if tResult is not empty then
       throw tResult
    end if
    
    -- Manually remove built-in implementations from detected script library inclusions
-   revSBRemoveInclusions pStack, "android", tConfirm, pSettings
+   oxtSBRemoveInclusions pStack, "android", tConfirm, pSettings
    
    -- Make sure old-style keys are retained, and updated with new information
    -- from inclusions pane of standalone settings GUI
-   revSBConvertSettingsForPlatform pSettings, "android"
+   oxtSBConvertSettingsForPlatform pSettings, "android"
    
    -- Compute the base folder
    local tBaseFolder
@@ -292,8 +295,8 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
    // SN-2015-05-13: [[ AndroidVersions ]] Make sure that the minimum version is
    // the minimum version that we can use.
    local tMinimumVersion, tMaximumVersion
-   put item 1 of revIDEDeployAndroidGetApisList() into tMinimumVersion
-   put last item of revIDEDeployAndroidGetApisList() into tMaximumVersion
+   put item 1 of oxtIDEDeployAndroidGetAPIsList() into tMinimumVersion
+   put last item of oxtIDEDeployAndroidGetAPIsList() into tMaximumVersion
    
    if pSettings["android,minimum version"] is empty then
       put tMinimumVersion into pSettings["android,minimum version"]
@@ -389,7 +392,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
    -- Compute the stackfiles list
    lock messages
    local tStackFiles
-   revSBRelativeStackFilesList pStack, tStackFiles
+   oxtSBRelativeStackFilesList pStack, tStackFiles
    unlock messages
    
    -- Make sure the app-bundle isn't already there
@@ -429,7 +432,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
          end if
       end repeat
       
-      revSBEnsureFolder tResBuildFolder
+      oxtSBEnsureFolder tResBuildFolder
       if there is no folder tDrawableResBuildFolder then
          create folder tDrawableResBuildFolder
       end if
@@ -453,7 +456,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       -------- Unpack all the files used by the externals
       local tManifestFile, tManifest
       
-      revStandaloneProgress "Integrating externals..."
+      oxtStandaloneProgress "Integrating externals..."
       
       if tExternals is not empty then
          put return after tExternals
@@ -461,8 +464,8 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       set the itemDelimiter to "."
       
       local tResolvedFileData
-      revSBUpdateSettingsForExtensions "android", pSettings
-      revSBResolveCopyFilesList tBaseFolder, "android", pSettings, tResolvedFileData
+      oxtSBUpdateSettingsForExtensions "android", pSettings
+      oxtSBResolveCopyFilesList tBaseFolder, "android", pSettings, tResolvedFileData
       
       addPlayServiceAARsToSettings pSettings
       expandAARsAndComputeSettings tBuildFolder, pSettings
@@ -501,7 +504,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       set the itemDelimiter to comma
       
       -------- Create the Manifest
-      revStandaloneProgress "Writing manifest..."
+      oxtStandaloneProgress "Writing manifest..."
       
       if tManifestFile is empty then
          put tBuildFolder & slash & "AndroidManifest.xml" into tManifestFile
@@ -547,6 +550,8 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       if pTarget contains "build" then
          androidWarnLocalNetwork tTargetAPI, pSettings["android,application permissions"], tStackFiles["full"]
       end if
+      -- Whoever is trying the app has to know of this one, too
+      androidWarnNewNames pSettings["android,engine"], tStackFiles["full"]
       
       local tUsesFeature, tUsesPermission, tFeatures, tPermissions, tAd
       repeat for each key tFeature in pSettings["android,device capabilities"]
@@ -603,7 +608,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
          if it is "Samsung" then
             put "  <uses-permission android:name="&quote&"com.sec.android.iap.permission.BILLING"&quote&" />" & return after tPermissions
          end if
-         if it is "Amazon" and revLicenseType() is "commercial" then
+         if it is "Amazon" and oxtLicenseType() is "commercial" then
             local tAmazonReceiver
             put "<receiver android:name="&quote&"com.amazon.inapp.purchasing.ResponseReceiver"&quote&">" into tAmazonReceiver
             put "<intent-filter>" & return after tAmazonReceiver
@@ -760,14 +765,14 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       -- android:exported). Whether it should be exported is the extension's
       -- call, so the manifest is left as it is and the build names it.
       repeat for each line tComponent in androidComponentsWithoutExported(androidManifestToArray(tManifestFile))
-         revStandaloneAddWarning "Android: the" && tComponent && \
+         oxtStandaloneAddWarning "Android: the" && tComponent && \
                "in the app's manifest has an intent-filter and no android:exported," && \
                "so Android 12 and newer will refuse to install the app;" && \
                "the extension that adds it needs to set android:exported"
       end repeat
       
       -------- Build the Classes
-      revStandaloneProgress "Building classes..."
+      oxtStandaloneProgress "Building classes..."
       
       -- MW-2012-07-05: Make sure we record all classes we build so we can clean up.
       local tCompiledClassFilePath, tBuiltClassFiles
@@ -1041,7 +1046,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       if there is a folder tDexOutFolder then delete folder tDexOutFolder
       
       ------- Compile the Standalone
-      revStandaloneProgress "Building executable..."
+      oxtStandaloneProgress "Building executable..."
       
       put tExternals into pSettings["externals"]
       
@@ -1092,7 +1097,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       
       local tDeploy
       -- Update the deploy params with script library and extension inclusions
-      revSBUpdateDeployParams pStack, "android", pSettings, tDeploy
+      oxtSBUpdateDeployParams pStack, "android", pSettings, tDeploy
       
       -- Stackfile to use
       put the effective filename of stack pStack into tDeploy["stackfile"]
@@ -1125,7 +1130,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       end repeat
       
       -------- Assembling Assets
-      revStandaloneProgress "Assembling assets..."
+      oxtStandaloneProgress "Assembling assets..."
       
       -- Make sure we include the res folders for each aar when packaging
       local tAarResFolderOpts
@@ -1154,20 +1159,20 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
          throw "could not generate package manifest"
       end if
       
-      revZipOpenArchive tAssetArchive, "update"
+      oxtZipOpenArchive tAssetArchive, "update"
       if the result is not empty then
          throw "could not open asset archive"
       end if
       
       addAssetsToArchive tResolvedFileData, tBaseFolder, tAssetArchive
       
-      revZipCloseArchive tAssetArchive
+      oxtZipCloseArchive tAssetArchive
       if the result is not empty then
          throw "asset archive creation failed"
       end if
       
       ------- Prepare the Package
-      revStandaloneProgress "Preparing package..."
+      oxtStandaloneProgress "Preparing package..."
       
       local tUnalignedApkFile
       put tBuildFolder & slash & "lcandroid-unaligned.apk" into tUnalignedApkFile
@@ -1230,7 +1235,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
          else
             put "none" into tSigning
             if pSettings["android,signing"] is "sign with my key" then
-               revStandaloneAddWarning "Android: no keystore is chosen in the Android standalone settings, so the package is not signed, and Android will not install it"
+               oxtStandaloneAddWarning "Android: no keystore is chosen in the Android standalone settings, so the package is not signed, and Android will not install it"
             end if
          end if
       else
@@ -1239,11 +1244,11 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       -- OXT-Beyond: the App Bundle is signed as the package is, and Google
       -- Play takes it only signed with the app's upload key
       if tBundleFile is not empty and tSigning is "debug" then
-         revStandaloneAddWarning "Android: the App Bundle is signed with the debug key (" & quote & \
+         oxtStandaloneAddWarning "Android: the App Bundle is signed with the debug key (" & quote & \
                "Sign for development only" & quote & "); Google Play takes it only signed with your upload key (" & \
                quote & "Sign with my key" & quote & ")"
       else if tBundleFile is not empty and tSigning is "none" then
-         revStandaloneAddWarning "Android: the App Bundle is not signed; Google Play takes it only signed with your" && \
+         oxtStandaloneAddWarning "Android: the App Bundle is not signed; Google Play takes it only signed with your" && \
                "upload key (" & quote & "Sign with my key" & quote & ")"
       end if
       
@@ -1257,7 +1262,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       -- OXT-Beyond: the App Bundle, from the package's files before
       -- zipalign and signing
       if tBundleFile is not empty then
-         revStandaloneProgress "Making the App Bundle..."
+         oxtStandaloneProgress "Making the App Bundle..."
          put tBuildFolder & slash & "lcandroid-unsigned.aab" into tUnsignedBundleFile
          androidBuildBundle tUnalignedApkFile, tUnsignedBundleFile, tBuildFolder, androidBundletoolForBuild()
       end if
@@ -1268,7 +1273,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       -- after left only the old JAR signature, and Android refused the
       -- package. zipalign -p also aligns uncompressed native libraries to
       -- pages (the libraries here are compressed, so it changes nothing yet).
-      revStandaloneProgress "Finalizing package..."
+      oxtStandaloneProgress "Finalizing package..."
       
       local tAlignedApkFile
       if tSigning is "none" then
@@ -1283,7 +1288,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
       
       ------- Signing the Package
       if tSigning is not "none" then
-         revStandaloneProgress "Signing package..."
+         oxtStandaloneProgress "Signing package..."
          
          local tKeystoreAlias, tKeystorePassword, tPrivateKeyPassword
          if tSigning is "debug" then
@@ -1364,7 +1369,7 @@ private command revSaveAsMobileStandaloneMain pStack, pApkFile, pTarget, pSettin
          
          -- OXT-Beyond: the App Bundle, with the same key and passwords
          if tBundleFile is not empty then
-            revStandaloneProgress "Signing the App Bundle..."
+            oxtStandaloneProgress "Signing the App Bundle..."
             put tKeystorePassword into $OXT_ANDROID_KS_PASS
             put tPrivateKeyPassword into $OXT_ANDROID_KEY_PASS
             androidSignBundle tUnsignedBundleFile, tBundleFile, tKey, tKeystoreAlias
@@ -1488,7 +1493,7 @@ private command generateResourceClasses pBuildFolder, pResBuildFolder, \
    
    local tOutputFolder, tAaptResult, tManifest, tPackage, tPackages, tParams, tRes
    put pBuildFolder & slash & "gen" into tOutputFolder
-   revSBEnsureFolder tOutputFolder
+   oxtSBEnsureFolder tOutputFolder
    appendToList "package", tParams
    appendToList "-f", tParams
    appendToList "-M", tParams
@@ -1536,7 +1541,7 @@ private command generateResourceClasses pBuildFolder, pResBuildFolder, \
    -- only the libraries' R classes, as before: aapt writes one for the
    -- app's own package too, which no class of the app was compiled against
    local tGenerated, tLinePackage
-   put revSBEnumerateFolder(tOutputFolder) into tGenerated
+   put oxtSBEnumerateFolder(tOutputFolder) into tGenerated
    filter tGenerated with "*/R.java"
    if tGenerated is not empty then
       repeat for each line tLine in tGenerated
@@ -1613,7 +1618,7 @@ private command expandAARsAndComputeSettings tBuildFolder, @xSettingsA
       add 1 to tCount
       put tBuildFolder & slash & tCount \
             into tExtractFolder
-      revSBEnsureFolder tExtractFolder
+      oxtSBEnsureFolder tExtractFolder
       set the folder to tExtractFolder
       executeShellCommand pathToJar(), "xf", tAAR
       updateSettingsForExtractedAAR tExtractFolder, xSettingsA
@@ -1669,7 +1674,7 @@ private command addAssetsToArchive pFileData, pBaseFolder, pArchive
          if tConfigFile is not empty and tFile["name"] ends with "lc_device_config.txt" then
             // need to merge config files
             put tFile["resolved"] into tCustomConfigFile
-         else if revSBFileIsFontFile(tFile["name"]) then
+         else if oxtSBFileIsFontFile(tFile["name"]) then
             -- MM-2012-03-07: [[ Custom fonts ]] If any fonts are found, add to the list so that they are handled correctly
             put tFile["resolved"] & return after tFonts
          else if tFile["name"] ends with ".lcext" or tFile["name"] ends with ".dylib" then
@@ -1677,7 +1682,7 @@ private command addAssetsToArchive pFileData, pBaseFolder, pArchive
          else if tFile["name"] ends with "AndroidManifest.xml" then
             -- MW-2015-04-24: [[ TemplateAppMetadata ]] If an template manifest is found then we ignore it.
          else
-            revZipAddUncompressedItemWithFile pArchive, "assets/" & tFile["name"], tFile["resolved"]
+            oxtZipAddUncompressedItemWithFile pArchive, "assets/" & tFile["name"], tFile["resolved"]
          end if
       else if there is a folder tFile["resolved"] then
          if not (tFile["resolved"] ends with ".lcextd") then
@@ -1690,19 +1695,19 @@ private command addAssetsToArchive pFileData, pBaseFolder, pArchive
    
    if tCustomConfigFile is empty then
       if tConfigFile is not empty then
-         revZipAddUncompressedItemWithFile pArchive, "assets/lc_device_config.txt", tConfigFile
+         oxtZipAddUncompressedItemWithFile pArchive, "assets/lc_device_config.txt", tConfigFile
       end if
    else
       put url ("binfile:" & tConfigFile) & return into tDeviceConfig
       put url ("binfile:" & tCustomConfigFile) after tDeviceConfig
-      revZipAddUncompressedItemWithData pArchive, "assets/lc_device_config.txt", "tDeviceConfig"
+      oxtZipAddUncompressedItemWithData pArchive, "assets/lc_device_config.txt", "tDeviceConfig"
    end if
    
    -- MM-2012-03-07: [[ Custom fonts ]] Add any fonts found to the assets/fonts folder
    set the itemDel to slash
    repeat for each line tFont in tFonts
       if tFont is not empty then
-         revZipAddUncompressedItemWithFile pArchive, "assets/fonts/" & item -1 of tFont, tFont
+         oxtZipAddUncompressedItemWithFile pArchive, "assets/fonts/" & item -1 of tFont, tFont
       end if
    end repeat
    set the itemDel to comma   
@@ -1728,13 +1733,13 @@ private command addAssetsFromFolderToArchive pFolder, pBaseName, pArchive, @pFon
    end if
    
    repeat for each line tFile in the files
-      if revSBFileIsFontFile(tFile) then
+      if oxtSBFileIsFontFile(tFile) then
          -- MM-2012-03-07: [[ Custom fonts ]] If any fonts are found, add to the list so that they are handled correctly
          put the folder & slash & tFile & return after pFonts
       else if tFile ends with ".lcext" or tFile ends with ".dylib" then
          -- MW-2012-07-05: [[ Externals ]] If an 'lcext' file or dylib file is found then we ignore it.
       else
-         revZipAddUncompressedItemWithFile pArchive, pBaseName & slash & tFile, the folder & slash & tFile
+         oxtZipAddUncompressedItemWithFile pArchive, pBaseName & slash & tFile, the folder & slash & tFile
       end if
    end repeat
    
@@ -1785,23 +1790,23 @@ private function addExternalFromFile pExternal, pClassesFolder, pArchLibsFolders
    put pClassesFolder & slash & "lib" & tExternalName & ".jar" into tClassesFile
    
    -- Otherwise open the archive and check for appropriate android components
-   revZipOpenArchive pExternal, "read"
+   oxtZipOpenArchive pExternal, "read"
    if the result is empty then
       
       -- MERG-2015-10-14: [[ ThirdpartyLibs ]] Add support for thirdparty librares
       local tZipItems
-      put revZipEnumerateItems(pExternal) into tZipItems
+      put oxtZipEnumerateItems(pExternal) into tZipItems
       filter tZipItems with "Android/*"
       
       local tZipItemsFiltered
       filter tZipItems with regex pattern ".*(\.jar|Classes)$" into tZipItemsFiltered
       repeat for each line tZipItem in tZipItemsFiltered
          if tZipItem ends with ".jar" then
-            revZipExtractItemToFile pExternal, tZipItem, \
+            oxtZipExtractItemToFile pExternal, tZipItem, \
                   pClassesFolder & slash & the last item of tZipItem 
          else 
             # will be Classes file
-            revZipExtractItemToFile pExternal, tZipItem, tClassesFile
+            oxtZipExtractItemToFile pExternal, tZipItem, tClassesFile
          end if
       end repeat
       
@@ -1813,16 +1818,16 @@ private function addExternalFromFile pExternal, pClassesFolder, pArchLibsFolders
          
          repeat for each line tZipItem in tZipItemsFiltered
             if tZipItem ends with ".so" then
-               revZipExtractItemToFile pExternal, tZipItem, \
+               oxtZipExtractItemToFile pExternal, tZipItem, \
                      pArchLibsFolders[tArch] & slash & the last item of tZipItem 
             else 
                # will be External-<Arch> file
-               revZipExtractItemToFile pExternal, tZipItem, tLibFileA[tArch]
+               oxtZipExtractItemToFile pExternal, tZipItem, tLibFileA[tArch]
             end if
          end repeat
       end repeat
       
-      revZipCloseArchive pExternal
+      oxtZipCloseArchive pExternal
    end if
    
    if there is a file tClassesFile then
@@ -1856,11 +1861,11 @@ private function addExternalFromFolder pExternal, pClassesFolder, pArchLibsFolde
    filter tItems with regex pattern ".*(\.jar|Classes)$" into tItemsFiltered
    repeat for each line tItem in tItemsFiltered
       if tItem ends with ".jar" then
-         revSBCopyFile pExternal & "/Android/" & tItem, \
+         oxtSBCopyFile pExternal & "/Android/" & tItem, \
                pClassesFolder & slash & the last item of tItem 
       else 
          # will be Classes file
-         revSBCopyFile pExternal & "/Android/" & tItem, \
+         oxtSBCopyFile pExternal & "/Android/" & tItem, \
                tClassesFile
       end if
    end repeat
@@ -1872,11 +1877,11 @@ private function addExternalFromFolder pExternal, pClassesFolder, pArchLibsFolde
       put pArchLibsFolders[tArch] & slash & "lib" & tExternalName & ".so" into tLibFileA[tArch]
       repeat for each line tItem in tItemsFiltered
          if tItem ends with ".so" then
-            revSBCopyFile pExternal & "/Android/" & tItem, \
+            oxtSBCopyFile pExternal & "/Android/" & tItem, \
                   pClassesFolder & slash & the last item of tItem 
          else 
             # will be External-<Arch> file
-            revSBCopyFile pExternal & "/Android/" & tItem, \
+            oxtSBCopyFile pExternal & "/Android/" & tItem, \
                   tLibFileA[tArch]
          end if
       end repeat
@@ -1899,16 +1904,16 @@ function revMobileRuntimeFolder pTarget
    local tOverridePath, tUserPath
    
    // IM-2013-12-16: [[ Bug 11594 ]] Check override is not empty to avoid accidentally detecting "/Android" path
-   if revOverrideRuntimePath() is not empty then
-      put revOverrideRuntimePath() & slash & "Android" into tOverridePath
+   if oxtOverrideRuntimePath() is not empty then
+      put oxtOverrideRuntimePath() & slash & "Android" into tOverridePath
       if there is a folder tOverridePath then
          return tOverridePath
       end if
    end if
    
    // IM-2013-12-16: [[ Bug 11594 ]] Check override is not empty to avoid accidentally detecting "/Android" path
-   if revEnvironmentUserRuntimePath() is not empty then
-      put revEnvironmentUserRuntimePath() & slash & "Android" into tUserPath
+   if oxtEnvironmentUserRuntimePath() is not empty then
+      put oxtEnvironmentUserRuntimePath() & slash & "Android" into tUserPath
       if there is a folder tUserPath then
          return tUserPath
       end if
@@ -1918,7 +1923,7 @@ function revMobileRuntimeFolder pTarget
    -- IDE, only when the program's Runtime folder has no Android runtime,
    -- so a runtime found before is still the one used
    local tSystemPath, tPackPath
-   put revEnvironmentRuntimePath() & slash & "Android" into tSystemPath
+   put oxtEnvironmentRuntimePath() & slash & "Android" into tSystemPath
    if there is no folder tSystemPath then
       put revMobileRuntimePackFolder() into tPackPath
       if tPackPath is not empty and there is a folder tPackPath then
@@ -1929,14 +1934,14 @@ function revMobileRuntimeFolder pTarget
 end revMobileRuntimeFolder
 
 -- OXT-Beyond: the Android folder of the runtime pack installed for this
--- version of the IDE (revEnvironmentUserRuntimePackPath, under the user
+-- version of the IDE (oxtEnvironmentUserRuntimePackPath, under the user
 -- Runtime folder), or empty. The builder's files are also run in a
 -- released IDE that has no runtime packs (tools/ci/android_check.py
 -- overlay), where the function is not there: then empty, as no pack
 function revMobileRuntimePackFolder
    local tPack
    try
-      put revEnvironmentUserRuntimePackPath() into tPack
+      put oxtEnvironmentUserRuntimePackPath() into tPack
    catch tError
       put empty into tPack
    end try
@@ -1992,7 +1997,7 @@ function androidEngineOnFirstTarget pSettings
    if pSettings["android,engine"] is not empty or "android" is among the keys of pSettings then
       return pSettings["android,engine"]
    end if
-   repeat for each item tArch in revSBPlatformArchitectures("Android")
+   repeat for each item tArch in oxtSBPlatformArchitectures("Android")
       if ("Android," & tArch) is among the keys of pSettings then
          return pSettings["android,engine"]
       end if
@@ -2214,7 +2219,7 @@ command androidWarnLocalNetwork pTargetAPI, pPermissions, pStackFiles
    end if
    repeat for each line tFile in pStackFiles
       if androidUsesSockets(url ("binfile:" & tFile)) then
-         revStandaloneAddWarning "Android: the app's scripts use sockets, and Android 17 keeps an app that targets API 37" && \
+         oxtStandaloneAddWarning "Android: the app's scripts use sockets, and Android 17 keeps an app that targets API 37" && \
                "from the devices on the local network;" && \
                "tick Local Network in the Android standalone settings if the app talks to one"
          exit repeat
@@ -2228,6 +2233,37 @@ end androidWarnLocalNetwork
 function androidUsesSockets pStackFile
    return matchText(pStackFile, "(?i)\b(open\s+((secure|datagram)\s+)?socket|accept\s+((secure|datagram)\s+)?connections)\b")
 end androidUsesSockets
+
+-- OXT-Beyond: LiveCode Community 9.6.3's engine for Android and its externals
+-- have the names that begin with "rev", and not the newer ones for the same
+-- (oxtXMLCreateTree), so an app with that engine stops at the first of them.
+-- The builder says it. Warns, never changes the build.
+command androidWarnNewNames pEngine, pStackFiles
+   local tFile, tName
+   if pEngine is not among the items of ",9.6.3" then exit androidWarnNewNames
+   repeat for each line tFile in pStackFiles
+      put androidNewName(url ("binfile:" & tFile)) into tName
+      if tName is not empty then
+         oxtStandaloneAddWarning "Android: the app's scripts use" && tName & ", which the LiveCode 9.6.3 engine that" && \
+               "this stack is built with does not know; write" && "rev" & char 4 to -1 of tName & "," && \
+               "or tick the OXT-Beyond engine in the Android standalone settings"
+         exit repeat
+      end if
+   end repeat
+end androidWarnNewNames
+
+-- The first word in a stack's file that begins as the newer names do and is
+-- not the name of a handler in it, or empty
+function androidNewName pStackFile
+   local tRest, tName, tFrom, tTo
+   put pStackFile into tRest
+   repeat while matchChunk(tRest, "\b(oxt(?:[A-Z]|db_)\w+)", tFrom, tTo)
+      put char tFrom to tTo of tRest into tName
+      if not matchText(pStackFile, "(?i)\b(?:on|command|function|getProp|setProp)\s+" & tName & "\b") then return tName
+      delete char 1 to tTo of tRest
+   end repeat
+   return empty
+end androidNewName
 
 -- OXT-Beyond: whether the runtime's Java layer (its Classes jar) is ready
 -- for the default target: it sends the back callback to the stack's backKey
@@ -2617,7 +2653,7 @@ end androidBundlePath
 
 -- Where the builder keeps the bundletool it downloads
 function androidBundletoolCacheFile
-   return revEnvironmentUserCachePath() & "/Android/bundletool-all-" & kBundletoolVersion & ".jar"
+   return oxtEnvironmentUserCachePath() & "/Android/bundletool-all-" & kBundletoolVersion & ".jar"
 end androidBundletoolCacheFile
 
 -- The bundletool a build runs (androidBundletool, with the Preferences'
@@ -2652,7 +2688,7 @@ function androidBundletool pPreference, pCacheFile, pURL, pSHA256, pJava
    end if
 
    local tData, tResult, tError, tTimeout, tHex, tFolder, tTries, tPart, tJavaResult
-   revStandaloneProgress "Downloading Google's bundletool, which makes the App Bundle (once)..."
+   oxtStandaloneProgress "Downloading Google's bundletool, which makes the App Bundle (once)..."
    put the socketTimeoutInterval into tTimeout
    -- libURL gives up on a server that sends nothing for this long
    set the socketTimeoutInterval to 60000
@@ -2670,7 +2706,7 @@ function androidBundletool pPreference, pCacheFile, pURL, pSHA256, pJava
       add 1 to tTries
       if tTries > 1 then
          wait 2 seconds with messages
-         revStandaloneProgress "Downloading Google's bundletool again (try" && tTries && "of" && kBundletoolTries & ")..."
+         oxtStandaloneProgress "Downloading Google's bundletool again (try" && tTries && "of" && kBundletoolTries & ")..."
       end if
       put empty into tData
       put empty into tResult
@@ -2720,7 +2756,7 @@ function androidBundletool pPreference, pCacheFile, pURL, pSHA256, pJava
    set the itemDelimiter to slash
    put item 1 to -2 of pCacheFile into tFolder
    set the itemDelimiter to comma
-   revSBEnsureFolder tFolder
+   oxtSBEnsureFolder tFolder
    put tData into url ("binfile:" & pCacheFile)
    if the result is not empty then
       throw "could not keep bundletool at" && pCacheFile & ":" && the result
@@ -2883,12 +2919,12 @@ private command androidBuildBundle pApkFile, pBundleFile, pBuildFolder, pBundlet
       end if
 
       -- the base module, every file stored (bundletool compresses the bundle)
-      revZipOpenArchive tProtoFile, "read"
+      oxtZipOpenArchive tProtoFile, "read"
       if the result is not empty then
          throw "could not open" && tProtoFile & ":" && the result
       end if
-      put revZipEnumerateItems(tProtoFile) into tItems
-      revZipOpenArchive tModuleFile, "write"
+      put oxtZipEnumerateItems(tProtoFile) into tItems
+      oxtZipOpenArchive tModuleFile, "write"
       if the result is not empty then
          put "could not make" && tModuleFile & ":" && the result into tError
       end if
@@ -2904,19 +2940,19 @@ private command androidBuildBundle pApkFile, pBundleFile, pBuildFolder, pBundlet
             next repeat
          end if
          put empty into tData
-         revZipExtractItemToVariable tProtoFile, tItem, "tData"
+         oxtZipExtractItemToVariable tProtoFile, tItem, "tData"
          if the result is not empty then
             put "could not read" && tItem && "from the package:" && the result into tError
             exit repeat
          end if
-         revZipAddUncompressedItemWithData tModuleFile, tPath, "tData"
+         oxtZipAddUncompressedItemWithData tModuleFile, tPath, "tData"
          if the result is not empty then
             put "could not add" && tPath && "to the base module:" && the result into tError
          end if
       end repeat
       put empty into tData
-      revZipCloseArchive tProtoFile
-      revZipCloseArchive tModuleFile
+      oxtZipCloseArchive tProtoFile
+      oxtZipCloseArchive tModuleFile
       if tError is empty and the result is not empty then
          put "could not write" && tModuleFile & ":" && the result into tError
       end if
@@ -3015,12 +3051,12 @@ end pathToZipAlign
 // SN-2015-07-02: [[ GypifiedAndroid ]] Get the right folder for android binaries
 private function pathToRepoAndroidBinaries pArch
    local tBuild
-   if revEnvironmentBinariesPath() contains "/Debug" then
+   if oxtEnvironmentBinariesPath() contains "/Debug" then
       put "Debug" into tBuild
    else
       put "Release" into tBuild
    end if
-   return revEnvironmentRepositoryPath() & "/build-android-" & pArch & "/livecode/out/" & tBuild
+   return oxtEnvironmentRepositoryPath() & "/build-android-" & pArch & "/livecode/out/" & tBuild
 end pathToRepoAndroidBinaries
 
 private function pathToDex pRoot
@@ -3076,7 +3112,7 @@ private command ensureDebugKeystore pKeystore
    put item 1 to -2 of pKeystore into tFolder
    set the itemDelimiter to comma
    if there is no folder tFolder then
-      revSBEnsureFolder tFolder
+      oxtSBEnsureFolder tFolder
    end if
    executeShellCommand pathToKeytool(), "-genkeypair", "-keystore", pKeystore, \
          "-storepass", "android", "-keypass", "android", "-alias", "androiddebugkey", \
@@ -3102,7 +3138,7 @@ end pathToPlayServices
 -- MW-2013-06-13: [[ CloneAndRun ]] Map a file path from where the sb expects them to be to local
 --   files in the build folder.
 function mapFilePath pPath
-   if revEnvironmentIsInstalled() then
+   if oxtEnvironmentIsInstalled() then
       // SN-2015-01-19: [[ Bug 13213 ]] Linux filepaths are case-sensitive.
       //   so we try to caselessly match the targetted file, with the actual files.
       set the itemDelimiter to slash
@@ -3131,7 +3167,7 @@ function mapFilePath pPath
    local tPath
    local tBinariesFolder, tComponent, tSuffix
    local tArch, tFoundArch
-   repeat for each item tItem in revSBPlatformArchitectures("Android")
+   repeat for each item tItem in oxtSBPlatformArchitectures("Android")
       if pPath contains ("/" & __ArchABI(tItem) & "/") then
          put tItem into tArch
       end if
@@ -3357,12 +3393,12 @@ end androidComponentsWithoutExported
 -- pArchABIsA is keyed by ABI folder name. Warns, never changes the build.
 command androidWarnMissing64Bit pArchABIsA
    if pArchABIsA["armeabi-v7a"] and not pArchABIsA["arm64-v8a"] then
-      revStandaloneAddWarning "Android: the app is built for armv7 and not arm64," && \
+      oxtStandaloneAddWarning "Android: the app is built for armv7 and not arm64," && \
             "and Google Play only accepts it with its 64-bit build;" && \
             "tick arm64 in the Android standalone settings"
    end if
    if pArchABIsA["x86"] and not pArchABIsA["x86_64"] then
-      revStandaloneAddWarning "Android: the app is built for x86 and not x86_64," && \
+      oxtStandaloneAddWarning "Android: the app is built for x86 and not x86_64," && \
             "and Google Play only accepts it with its 64-bit build;" && \
             "tick x86_64 in the Android standalone settings"
    end if
@@ -3401,7 +3437,7 @@ command androidWarnMissingExtensionCode pArchs, pCodeResources
       if tMissing is not empty then
          delete char -2 to -1 of tMissing
          set the itemDelimiter to slash
-         revStandaloneAddWarning "Android: the extension" && item -1 of tExtension && \
+         oxtStandaloneAddWarning "Android: the extension" && item -1 of tExtension && \
                "has no native code for" && tMissing & \
                ", so the app will fail on devices that use it;" && \
                "untick it in the Android standalone settings or update the extension"
@@ -3495,7 +3531,7 @@ function ConvertXMLToArray pXML, pStoreEncodedAs
    local theXMLEncoding, tVersion
    
    ## Create an XML tree from XML text
-   put revCreateXMLTreeWithNamespaces(pXML, true, true, false) into theTreeID
+   put oxtCreateXMLTreeWithNamespaces(pXML, true, true, false) into theTreeID
    
    if theTreeID is an integer then
       ## Determine the encoding of the XML, default to UTF-8
@@ -3504,14 +3540,14 @@ function ConvertXMLToArray pXML, pStoreEncodedAs
       
       ## Now convert to array. 
       ## The 1st dimension has one key which is the name of the root node.
-      put revXMLRootNode(theTreeID) into theRootNode
+      put oxtXMLRootNode(theTreeID) into theRootNode
       if theRootNode is not empty and not(theRootNode begins with "xmlerr,") then
          put ConvertXMLNodeToArray(theTreeID, theRootNode, theXMLEncoding, pStoreEncodedAs) \
                into theArray[1]
          put theRootNode into theArray[1]["@name"]
       end if
       
-      revDeleteXMLTree theTreeID
+      oxtDeleteXMLTree theTreeID
    end if
    
    return theArray
@@ -3528,7 +3564,7 @@ Description:
 See docs for ConvertXMLToArray.
 */
 function ConvertXMLTreeToArray pXMLTree, pStoreEncodedAs
-   return ConvertXMLToArray(revXMLText(pXMLTree), pStoreEncodedAs)
+   return ConvertXMLToArray(oxtXMLText(pXMLTree), pStoreEncodedAs)
 end ConvertXMLTreeToArray
 
 
@@ -3567,7 +3603,7 @@ function ConvertArrayToXML pArray, pArrayEncoding, pStoreEncodedAs
    put format("<?xml version=\"1.0\" encoding=\"%s\"?>", \
          pStoreEncodedAs) into tEncoding
    put tEncoding before theXML
-   put revCreateXMLTreeWithNamespaces(theXML, true, true, false) into theXMLTree
+   put oxtCreateXMLTreeWithNamespaces(theXML, true, true, false) into theXMLTree
    
    if theXMLTree is an integer then
       ## Loop over all nodes at root level
@@ -3585,7 +3621,7 @@ function ConvertArrayToXML pArray, pArrayEncoding, pStoreEncodedAs
       
       if theError is not empty then
          ## something went wrong, clean bad tree
-         revDeleteXMLTree theXMLTree
+         oxtDeleteXMLTree theXMLTree
       end if
    else
       put theXMLTree into theError
@@ -3595,7 +3631,7 @@ function ConvertArrayToXML pArray, pArrayEncoding, pStoreEncodedAs
       return theError for error
    else
       return tEncoding & return & \
-            revXMLText(theXMLTree, theRootNode, true) \
+            oxtXMLText(theXMLTree, theRootNode, true) \
             for value
    end if
 end ConvertArrayToXML
@@ -3612,7 +3648,7 @@ private command ConvertArrayDimensionToXML pArray, pTreeID, pNode, pName, pArray
             put theKey into theAttr
             replace space with "-" in theAttr
             
-            revSetXMLAttribute pTreeID, pNode, theAttr, \
+            oxtSetXMLAttribute pTreeID, pNode, theAttr, \
                   EncodeString(pArray[tKey][theKey], \
                   pArrayEncoding, pStoreEncodedAs)
             if the result begins with "xmlerr," then 
@@ -3624,7 +3660,7 @@ private command ConvertArrayDimensionToXML pArray, pTreeID, pNode, pName, pArray
          
       else if tKey is "@value" then
          ## This XML tree is using complex structure. Node is the value of the parent node
-         revPutIntoXMLNode pTreeID, pNode, EncodeString(pArray[tKey], pArrayEncoding, pStoreEncodedAs)
+         oxtPutIntoXMLNode pTreeID, pNode, EncodeString(pArray[tKey], pArrayEncoding, pStoreEncodedAs)
          if the result begins with "xmlerr," then
             put the result && "(adding child node" && tName && "to node" && pNode & ")" into theError
          end if
@@ -3634,7 +3670,7 @@ private command ConvertArrayDimensionToXML pArray, pTreeID, pNode, pName, pArray
          repeat for each element tChildNode in pArray[tKey]
             add 1 to tCounts[tChildNode["@name"]]
             ## Node has children. Add node to XML tree then call self recursivly to create children nodes. 
-            revAddXMLNode pTreeID, pNode, tChildNode["@name"], empty
+            oxtAddXMLNode pTreeID, pNode, tChildNode["@name"], empty
             if the result begins with "xmlerr," then
                put the result && "(adding node" && tName & ")" into theError
             end if
@@ -3648,7 +3684,7 @@ private command ConvertArrayDimensionToXML pArray, pTreeID, pNode, pName, pArray
          end repeat
       else
          ## Node has no children but possibly a value. Create node and add value (which may be empty).
-         revAddXMLNode pTreeID, pNode, tKey, \
+         oxtAddXMLNode pTreeID, pNode, tKey, \
                EncodeString(pArray[tKey], pArrayEncoding, pStoreEncodedAs)
          if the result begins with "xmlerr," then
             put the result && "(adding child node" && tKey && "to node" && pNode & ")" into theError
@@ -3664,7 +3700,7 @@ private function ConvertXMLNodeToArray pTreeID, pNode, pXMLTreeEncoding, pStoreE
    local theArrayA,theAttributes,theChildNode,theKey
    
    ## Look for attributes of the node. Store as array in "@attributes" key
-   put revXMLAttributes(pTreeID, pNode, tab, cr) into theAttributes
+   put oxtXMLAttributes(pTreeID, pNode, tab, cr) into theAttributes
    if theAttributes is not empty then
       put EncodeString(theAttributes, pXMLTreeEncoding, pStoreEncodedAs) into theAttributes
       split theAttributes by cr and tab -- create array
@@ -3673,10 +3709,10 @@ private function ConvertXMLNodeToArray pTreeID, pNode, pXMLTreeEncoding, pStoreE
    
    ## Look for children nodes. 
    set the itemDelimiter to slash
-   put revXMLFirstChild(pTreeID, pNode) into theChildNode
+   put oxtXMLFirstChild(pTreeID, pNode) into theChildNode
    if theChildNode is empty or theChildNode begins with "xmlerr," then
       local theValue
-      put EncodeString(revXMLNodeContents(pTreeID, pNode), pXMLTreeEncoding, pStoreEncodedAs) into theValue
+      put EncodeString(oxtXMLNodeContents(pTreeID, pNode), pXMLTreeEncoding, pStoreEncodedAs) into theValue
       if word 1 to -1 of theValue is empty and the keys of theArrayA is not empty then
          ## Empty node that has attributes
          return theArrayA
@@ -3698,7 +3734,7 @@ private function ConvertXMLNodeToArray pTreeID, pNode, pXMLTreeEncoding, pStoreE
          set the itemdelimiter to slash
          put ConvertXMLNodeToArray(pTreeID, theChildNode, pXMLTreeEncoding, pStoreEncodedAs) into theArrayA["@children"][tIndex]
          put theKey into theArrayA["@children"][tIndex]["@name"]
-         put revXMLNextSibling(pTreeID, theChildNode) into theChildNode
+         put oxtXMLNextSibling(pTreeID, theChildNode) into theChildNode
       end repeat
       
       return theArrayA

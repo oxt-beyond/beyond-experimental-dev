@@ -81,7 +81,7 @@ public:
 	virtual void draw(OXTDC *dc, const OXTRectangle &dirty, bool p_isolated, bool p_sprite);
 
 	// Eps functions
-	void setextents();
+	bool setextents();
 	void resetscale();
 	Boolean import(OXTStringRef fname, IO_handle stream);
 };

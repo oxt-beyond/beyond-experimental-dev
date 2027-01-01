@@ -71,7 +71,7 @@ Changes:
 The ability to set the angle of an image was introduced in version 2.0.
 In previous versions, the angle property applied only to graphics.
 
-References: rotate (command), revRotatePoly (command),
+References: rotate (command), oxtRotatePoly (command),
 property (glossary), referenced control (glossary), image (glossary),
 command (glossary), regular polygon (glossary), image (keyword),
 integer (keyword), graphic (keyword), image (object), graphic (object),

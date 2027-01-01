@@ -138,7 +138,7 @@ message (glossary), playDestination (property), player (object),
 playLoudness (property), playRate (property), playStarted (message),
 playStopped (message), prepare (command), QTVersion (function),
 QuickTime (glossary), result (function), return (glossary),
-revStopAnimation (command), showSelection (property), sound (function),
+oxtStopAnimation (command), showSelection (property), sound (function),
 start (command), stop (command), Unix (glossary), videoClip (object),
 hyperTalkCompatible (property), do (command), HyperCard (glossary)
 

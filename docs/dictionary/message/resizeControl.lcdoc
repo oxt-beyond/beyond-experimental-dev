@@ -35,7 +35,7 @@ The <resizeControl> <message> is sent after the resizing is finished.
 This means that you cannot prevent a <control(glossary)|control's> size
 from being changed by <trap|trapping> this <message>.
 
-References: revCacheGeometry (command), control (glossary),
+References: oxtCacheGeometry (command), control (glossary),
 handler (glossary), message (glossary), object (glossary),
 trap (glossary), control (keyword), moveStack (message),
 resizeStack (message), height (property), properties (property),

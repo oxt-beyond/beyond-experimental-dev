@@ -7,5 +7,5 @@ script "stack_revStandaloneSettings_button_id_3795"
 on mouseUp
    set the cRevStandaloneSettings[the short name of me] of stack the cRevTargetStack of this stack to the hilite of me
    buildForEnabled "emscripten"
-   revSetEdit
+   oxtSetEdit
 end mouseUp

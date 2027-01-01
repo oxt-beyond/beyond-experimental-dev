@@ -2,7 +2,7 @@
 # Release Notes and the other windows in their look, which draw their
 # buttons, marks and headings in purple (richmond62, openxtalk.org
 # p=27245). "Default" is the purple as it was, so nothing changes until
-# another is picked (revIDELookAccent in revidelibrary).
+# another is picked (oxtIDELookAccent in revidelibrary).
 #
 # This is its label, a copy of the "Selection handles:" label, in the free
 # space under the size of the palettes' header icons; patch -2 is the

@@ -1,0 +1,59 @@
+Name: oxtXMLRPC_GetSocket
+
+Synonyms: revXMLRPC_GetSocket
+
+Type: function
+
+Syntax: oxtXMLRPC_GetSocket(<XMLRPCdocumentID>)
+
+Summary:
+This function returns the socket of an XML-RPC document.
+
+Associations: xml-rpc library
+
+Introduced: 2.5
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, process
+
+Example:
+put oxtXMLRPC_GetSocket(theRequest) into theSocket
+
+Parameters:
+XMLRPCdocumentID (integer):
+The number returned by the <oxtXMLRPC_CreateRequest> when you created the
+<XML-RPC> request, or the successful <oxtXMLRPC_Execute> <function> when you
+executed an <XML-RPC> request.
+
+Returns (string):
+The <oxtXMLRPC_GetSocket> <function> returns the socket connection that
+is established with the <host>. By default, <XML-RPC> uses the 
+<post command> to execute an <XML-RPC> request, but this has the overhead 
+of opening and closing a new socket every time. You can avoid this by
+re-using an already opened <socket>.
+
+Description:
+Use the <oxtXMLRPC_GetSocket> <function> to retrieve the network socket
+used in the execution of an <XML-RPC> request.
+
+If the <oxtXMLRPC_GetSocket> <function> encounters an error, it
+<return|returns> an error message starting with "xmlrpcerr" ..
+
+>*Note:* The word <oxtXMLRPC_GetSocket> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLRPC_SetSocket (command), post command (command),
+function (control structure), return (glossary), host (glossary),
+XML-RPC (glossary), Standalone Application Settings (glossary),
+socket (glossary), standalone application (glossary), function (glossary),
+OpenXTalk custom library (glossary), XML-RPC library (library),
+oxtXMLRPC_CreateRequest (function), oxtXMLRPC_Execute (function)
+
+Tags: networking

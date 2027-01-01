@@ -1,7 +1,7 @@
 # Plugin Settings in an install for all users: show a plugin's settings
 # as the user's preferences keep them when its stack could not be saved
 # (revplugineditor-read-only-settings-1.txt), and change those, not the
-# ones in the read-only file. revIDEApplyPluginSettings does nothing when
+# ones in the read-only file. oxtIDEApplyPluginSettings does nothing when
 # the preferences keep none, as they never do where the stack can be saved.
 # A plugin changed in this session is left as it is: its changes are in
 # its stack until the window closes, and the kept settings would undo them.
@@ -17,6 +17,6 @@ with:
 |    -- the plugin's stack could not be saved; not over changes made since|
 |    -- this window opened, which are saved when it closes|
 |    if tFilePath is not among the lines of the changedStacksList of this stack then|
-|      revIDEApplyPluginSettings tFilePath|
+|      oxtIDEApplyPluginSettings tFilePath|
 |    end if|
 |    -- highlight in the list of messages:|

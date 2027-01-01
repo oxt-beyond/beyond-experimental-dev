@@ -1291,10 +1291,15 @@ void OXTMutableImageRep::apply_stroke_style(OXTGContextRef p_context, bool p_mit
 	OXTGContextSetStrokeWidth(p_context, t_tools . line_size == 0 ? 1 : t_tools . line_size);
 }
 
+// What is painted with the right button is taken away, as eraseimage does. (A clear
+// color alone is laid over what is there, and changes nothing)
 void OXTMutableImageRep::apply_fill_paint(OXTGContextRef p_context, OXTPatternRef p_pattern, const OXTColor &p_color)
 {
 	if (erasing)
-		OXTGContextSetFillRGBAColor(p_context, 0, 0, 0, 0);
+	{
+		OXTGContextSetBlendMode(p_context, kOXTGBlendModeClear);
+		OXTGContextSetFillRGBAColor(p_context, 1, 1, 1, 1);
+	}
 	else if (p_pattern == nil)
 		OXTGContextSetFillRGBAColor(p_context, p_color.red / 65535.0, p_color.green / 65535.0, p_color.blue / 65535.0, 1.0);
 	else
@@ -1316,7 +1321,10 @@ void OXTMutableImageRep::apply_fill_paint(OXTGContextRef p_context, OXTPatternRe
 void OXTMutableImageRep::apply_stroke_paint(OXTGContextRef p_context, OXTPatternRef p_pattern, const OXTColor &p_color)
 {
 	if (erasing)
-		OXTGContextSetStrokeRGBAColor(p_context, 0, 0, 0, 0);
+	{
+		OXTGContextSetBlendMode(p_context, kOXTGBlendModeClear);
+		OXTGContextSetStrokeRGBAColor(p_context, 1, 1, 1, 1);
+	}
 	else if (p_pattern == nil)
 		OXTGContextSetStrokeRGBAColor(p_context, p_color.red / 65535.0, p_color.green / 65535.0, p_color.blue / 65535.0, 1.0);
 	else
@@ -1547,12 +1555,16 @@ OXTRectangle OXTMutableImageRep::drawpencil()
 	OXTGContextRef t_context = nil;
 	/* UNCHECKED */ OXTGContextCreateWithPixels(m_bitmap->width, m_bitmap->height, m_bitmap->stride, m_bitmap->data, true, t_context);
 
-	if (erasing)
-		OXTGContextSetStrokeRGBAColor(t_context, 0, 0, 0, 0);
-	else
-		OXTGContextSetStrokeRGBAColor(t_context, OXTInterfacePaintToolSettings() . pen_color.red / 65535.0, OXTInterfacePaintToolSettings() . pen_color.green / 65535.0, OXTInterfacePaintToolSettings() . pen_color.blue / 65535.0, 1.0);
+	// (The pencil has the color of the pen, and never its pattern)
+	apply_stroke_paint(t_context, nil, OXTInterfacePaintToolSettings() . pen_color);
 	OXTGContextAddLine(t_context, OXTGPointMake(startx - rect.x, starty - rect.y), OXTGPointMake(mx - rect.x, my - rect.y));
 	OXTGContextStroke(t_context);
+
+	// A line ends before the dot it goes to, and one that goes nowhere is empty. So that dot
+	// is painted by itself, and a click paints one.
+	apply_fill_paint(t_context, nil, OXTInterfacePaintToolSettings() . pen_color);
+	OXTGContextAddRectangle(t_context, OXTGRectangleMake(mx - rect.x, my - rect.y, 1, 1));
+	OXTGContextFill(t_context);
 
 	OXTGContextRelease(t_context);
 

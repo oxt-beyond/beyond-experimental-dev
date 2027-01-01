@@ -3,6 +3,9 @@
 -- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
 -- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is me then
       insert the script of me into back
@@ -43,9 +46,9 @@ local sDeployActionInProgress
 
 -- This method is invoked by the menu bar when the user elects to test the
 -- current stack.
-command revIDEDeployAction
+command oxtIDEDeployAction
    if sDeployActionInProgress then
-      exit revIDEDeployAction
+      exit oxtIDEDeployAction
    end if
    
    -- Get the stack we are dealing with
@@ -54,13 +57,13 @@ command revIDEDeployAction
    
    -- Make sure we save the stack if it needs it
    set the defaultStack to tStack
-   if not revSaveCheck(tStack) then
-      exit revIDEDeployAction
+   if not oxtSaveCheck(tStack) then
+      exit oxtIDEDeployAction
    end if
    
    -- Get the target
    local tTarget
-   put revIDEDeployGetTarget() into tTarget
+   put oxtIDEDeployGetTarget() into tTarget
    
    -- Get the target platform
    local tPlatform
@@ -79,7 +82,7 @@ command revIDEDeployAction
    
    -- Report an error if one occurred
    if tError is not empty then
-      if revTestEnvironment() then
+      if oxtTestEnvironment() then
          return tError
       else
          answer error tError
@@ -87,23 +90,23 @@ command revIDEDeployAction
    end if
    
    put false into sDeployActionInProgress
-end revIDEDeployAction
+end oxtIDEDeployAction
 
 -- This method is invoked (currently) by the standalone builder to deploy a mobile
 -- platform (not currently used as more work is needed to extricate standalone
 -- building from the standalone settings main stack).
-command revIDEDeployBuild pPlatform, pTargetStack, pOutputFolder
+command oxtIDEDeployBuild pPlatform, pTargetStack, pOutputFolder
    -- Make sure we are dealing with main stack
    put the mainStack of stack pTargetStack into pTargetStack
    
    -- Dispatch the action to the platform-specific library
    dispatch "deployBuild" to stack ("revDeployLibrary" & pPlatform) with pTargetStack, pOutputFolder
-end revIDEDeployBuild
+end oxtIDEDeployBuild
 
 -- This method is invoked by the menu bar to construct the current list of targets.
 -- It returns an array, one element per platform; each element consisting of the list
 -- of possible targets.
-function revIDEDeployListTargets
+function oxtIDEDeployListTargets
    local tTargets
    repeat for each word tPlatform in kSupportedPlatforms
       if there is not a stack ("revDeployLibrary" & tPlatform) then
@@ -116,11 +119,11 @@ function revIDEDeployListTargets
       end if
    end repeat
    return tTargets
-end revIDEDeployListTargets
+end oxtIDEDeployListTargets
 
 -- This method is invoked by the menu bar when the user selects a different deploy
 -- target.
-command revIDEDeploySetTarget pTarget
+command oxtIDEDeploySetTarget pTarget
    local tPlatform
    put sDeployTargetPlatforms[pTarget] into tPlatform
    delete item itemOffset(tPlatform, sDeployPlatforms) of sDeployPlatforms
@@ -128,10 +131,10 @@ command revIDEDeploySetTarget pTarget
    put pTarget into sDeployTargets[tPlatform]
    set the cDeployPlatforms of stack "revPreferences" to sDeployPlatforms
    set the cDeployTargets of stack "revPreferences" to sDeployTargets
-end revIDEDeploySetTarget
+end oxtIDEDeploySetTarget
 
 -- This method returns the current target of the 'Deploy' action.
-function revIDEDeployGetTarget
+function oxtIDEDeployGetTarget
    if the mode of the topStack is 1 then
       local tStack
       put the mainStack of the topStack into tStack
@@ -156,11 +159,11 @@ function revIDEDeployGetTarget
    end if
    
    return empty
-end revIDEDeployGetTarget
+end oxtIDEDeployGetTarget
 
 -- This method returns true if deployment is possible with the given platform to the
 -- current top stack
-function revIDEDeployIsPossible pPlatform
+function oxtIDEDeployIsPossible pPlatform
    if the mode of the topStack is not 1 then
       return false
    end if
@@ -185,11 +188,11 @@ function revIDEDeployIsPossible pPlatform
    end if
    
    return false
-end revIDEDeployIsPossible
+end oxtIDEDeployIsPossible
 
 -- This method is called on startup to initialize the deployment library. This includes
 -- attempting to auto-configure any SDKs and such if necessary.
-command revIDEDeployInitialize
+command oxtIDEDeployInitialize
    repeat for each word tPlatform in kSupportedPlatforms
       if there is not a stack ("revDeployLibrary" & tPlatform) then
          next repeat
@@ -205,9 +208,9 @@ command revIDEDeployInitialize
       put tDeployPlatforms into sDeployPlatforms
       put tDeployTargets into sDeployTargets
    end if
-end revIDEDeployInitialize
+end oxtIDEDeployInitialize
 
-on revIDEDeployTargetsChanged
+on oxtIDEDeployTargetsChanged
    put empty into sDeployTargetPlatforms
    repeat for each word tPlatform in kSupportedPlatforms
       if there is not a stack ("revDeployLibrary" & tPlatform) then
@@ -221,7 +224,7 @@ on revIDEDeployTargetsChanged
          end repeat
       end if
    end repeat
-end revIDEDeployTargetsChanged
+end oxtIDEDeployTargetsChanged
 
 ////////////////////////////////////////////////////////////////////////////////
 //
@@ -234,57 +237,57 @@ end revIDEDeployTargetsChanged
 -- because the Preferences' Mobile Support card and other stacks call
 -- them, and answer as the library did on a computer with no usable Xcode:
 -- no SDKs and no simulators, so the card's iOS group stays disabled.
--- revIDEDeployIOSSanitizeSystemVersion answers 0, below the 10.7 the card
+-- oxtIDEDeployIOSSanitizeSystemVersion answers 0, below the 10.7 the card
 -- asks for, so that it never reaches the library's other handlers.
 
-function revIDEDeployIOSIsValidSDK pVersion, pPath
+function oxtIDEDeployIOSIsValidSDK pVersion, pPath
    return false
-end revIDEDeployIOSIsValidSDK
+end oxtIDEDeployIOSIsValidSDK
 
-function revIDEDeployIOSGetSimulatorVersions
+function oxtIDEDeployIOSGetSimulatorVersions
    return empty
-end revIDEDeployIOSGetSimulatorVersions
+end oxtIDEDeployIOSGetSimulatorVersions
 
-function revIDEDeployIOSGetSDKVersions
+function oxtIDEDeployIOSGetSDKVersions
    return empty
-end revIDEDeployIOSGetSDKVersions
+end oxtIDEDeployIOSGetSDKVersions
 
 // SN-2015-05-01: [[ Refactor iOS SDK Version ]] Wrappers added
-function revIDEDeployIOSGetMinimumVersions
+function oxtIDEDeployIOSGetMinimumVersions
    return empty
-end revIDEDeployIOSGetMinimumVersions
+end oxtIDEDeployIOSGetMinimumVersions
 
-function revIDEDeployIOSGetIphoneOSes
+function oxtIDEDeployIOSGetIphoneOSes
    return empty
-end revIDEDeployIOSGetIphoneOSes
+end oxtIDEDeployIOSGetIphoneOSes
 
-command revIDEDeployIOSUpdateSimulators
-end revIDEDeployIOSUpdateSimulators
+command oxtIDEDeployIOSUpdateSimulators
+end oxtIDEDeployIOSUpdateSimulators
 
-command revIDEDeployIOSUpdateSDKs
-end revIDEDeployIOSUpdateSDKs
+command oxtIDEDeployIOSUpdateSDKs
+end oxtIDEDeployIOSUpdateSDKs
 
-function revIDEDeployIOSUsableSDKs
+function oxtIDEDeployIOSUsableSDKs
    return empty
-end revIDEDeployIOSUsableSDKs
+end oxtIDEDeployIOSUsableSDKs
 
-function revIDEDeployIOSGetDeviceSDK pVersion
+function oxtIDEDeployIOSGetDeviceSDK pVersion
    return empty
-end revIDEDeployIOSGetDeviceSDK
+end oxtIDEDeployIOSGetDeviceSDK
 
-function revIDEDeployIOSSanitizeSystemVersion
+function oxtIDEDeployIOSSanitizeSystemVersion
    return 0
-end revIDEDeployIOSSanitizeSystemVersion
+end oxtIDEDeployIOSSanitizeSystemVersion
 
 //SN-2015-04-30: [[ Bug 15300 ]]  Refactor functions used from revDeployLibraryIOS
-function revIDEDeployIOSGetInvalidityMessage piOSXcodePairs
+function oxtIDEDeployIOSGetInvalidityMessage piOSXcodePairs
    return empty
-end revIDEDeployIOSGetInvalidityMessage
+end oxtIDEDeployIOSGetInvalidityMessage
 
-function revIDEDeployIOSGetLatestSDKInstalled @rVersion
+function oxtIDEDeployIOSGetLatestSDKInstalled @rVersion
    put empty into rVersion
    return false
-end revIDEDeployIOSGetLatestSDKInstalled
+end oxtIDEDeployIOSGetLatestSDKInstalled
 
 ////////////////////////////////////////////////////////////////////////////////
 //
@@ -292,47 +295,47 @@ end revIDEDeployIOSGetLatestSDKInstalled
 //  calls provide this in a sane manner.
 //
 
-function revIDEDeployAndroidRequiredSDK
+function oxtIDEDeployAndroidRequiredSDK
    dispatch function "deployRequiredSDK" to stack "revDeployLibraryAndroid"
    return the result
-end revIDEDeployAndroidRequiredSDK
+end oxtIDEDeployAndroidRequiredSDK
 
-function revIDEDeployAndroidIsValidSDK pPath
+function oxtIDEDeployAndroidIsValidSDK pPath
    dispatch function "deployIsValidSDK" to stack "revDeployLibraryAndroid" with pPath
    return the result
-end revIDEDeployAndroidIsValidSDK
+end oxtIDEDeployAndroidIsValidSDK
 
-function revIDEDeployAndroidIsValidJDK pPath
+function oxtIDEDeployAndroidIsValidJDK pPath
    dispatch function "deployIsValidJDK" to stack "revDeployLibraryAndroid" with pPath
    return the result
-end revIDEDeployAndroidIsValidJDK
+end oxtIDEDeployAndroidIsValidJDK
 
-function revIDEDeployAndroidGetJDK
+function oxtIDEDeployAndroidGetJDK
    dispatch function "deployGetJDK" to stack "revDeployLibraryAndroid"
    return the result
-end revIDEDeployAndroidGetJDK
+end oxtIDEDeployAndroidGetJDK
 
-command revIDEDeployAndroidInitialize
+command oxtIDEDeployAndroidInitialize
    dispatch "deployInitialize" to stack "revDeployLibraryAndroid"
-end revIDEDeployAndroidInitialize
+end oxtIDEDeployAndroidInitialize
 
 
 // SN-2015-05-13: [[ AndroidVersions ]] Make the available Android minimum versions
 //  something changeable from a script-only stack
-function revIDEDeployAndroidGetVersionsList
+function oxtIDEDeployAndroidGetVersionsList
    local tMap
    dispatch function "deployGetVersionsMap" to stack "revDeployLibraryAndroid"
    put the result into tMap
    combine tMap with return
    return tMap
-end revIDEDeployAndroidGetVersionsList
+end oxtIDEDeployAndroidGetVersionsList
 
-function revIDEDeployAndroidApiFromVersion pVersion
+function oxtIDEDeployAndroidApiFromVersion pVersion
    dispatch function "deployGetApiFromVersion" to stack "revDeployLibraryAndroid" with pVersion
    return the result
-end revIDEDeployAndroidApiFromVersion
+end oxtIDEDeployAndroidApiFromVersion
 
-function revIDEDeployAndroidGetAPIsList
+function oxtIDEDeployAndroidGetAPIsList
    local tMap,tAPIs
    dispatch function "deployGetVersionsMap" to stack "revDeployLibraryAndroid"
    put the result into tMap
@@ -340,6 +343,6 @@ function revIDEDeployAndroidGetAPIsList
    replace return with comma in tAPIs
    sort items of tAPIs numeric ascending
    return tAPIs
-end revIDEDeployAndroidGetAPIsList
+end oxtIDEDeployAndroidGetAPIsList
 
 ////////////////////////////////////////////////////////////////////////////////

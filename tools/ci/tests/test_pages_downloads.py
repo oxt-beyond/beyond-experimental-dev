@@ -56,6 +56,8 @@ GTK3 = ('linux-x86_64-gtk3.tar.xz', 'linux-arm64-gtk3.tar.xz', 'linux-x86_64-gtk
         'linux-arm64-gtk3.AppImage', 'linux-x86_64-gtk3-core.tar.xz', 'linux-arm64-gtk3-core.tar.xz')
 WEB = ('web-ide.zip', 'web-player.zip', 'web-bundle.zip', 'xtalk-assistant-plugin.lce', 'mcp-bridge-plugin.lce')
 # what no channel links: the release page has them
+# The same of a release whose first download for Linux uses GTK 3
+GTK2 = tuple(suffix.replace('-gtk3', '-gtk2') for suffix in GTK3)
 UNLINKED = ('win-x86_64-binaries.zip', 'linux-x86_64-symbols.tar.xz', 'linux-x86_64-gtk3-binaries.tar.xz',
             'linux-arm64-gtk3-symbols.tar.xz', 'xtalk-sources.zip', 'components.txt',
             'runtime-android.zip', 'extension-sodiumxt.zip')
@@ -122,24 +124,27 @@ class TheChannels(unittest.TestCase):
         for key in ('stable', 'nightly'):
             self.assertNotIn('core', blocks[key].lower().replace('score', ''), key)
 
-    def test_gtk_3_beside_the_download_to_take_first(self):
+    def test_the_second_linux_download(self):
         # a second row after Linux's, in the channels that have it, and
         # never the one that "Your computer" names
-        with_it = ('v0.2.9-experimental.2', files('0.2.9-experimental.2', DESKTOP, SERVER, CORE, GTK3, WEB, UNLINKED))
-        night = ('nightly-2026-12-26-0623', files('0.2.9-experimental.2', DESKTOP, SERVER, CORE, GTK3, UNLINKED))
-        self.assertEqual(build_pages.release_version(*night), '0.2.9-experimental.2')
-        blocks = {key: block for key, _, block in build_pages.downloads_blocks(
-            STABLE, None, experimental=with_it, nightly=NIGHTLY, experimental_nightly=night)}
-        for key in ('experimental', 'experimental-nightly'):
-            block = blocks[key]
-            for suffix in GTK3 + DESKTOP + CORE:
-                self.assertEqual(block.count('-%s"' % suffix), 1, (key, suffix))
-            self.assertLess(block.index('<h4>Linux</h4>'), block.index('<h4>Linux with GTK 3</h4>'))
-            rows = re.findall(r'<div class="platform"( data-os="[a-z]+")?>\s*<h4>([^<]*)</h4>', block)
-            self.assertEqual([name for os_name, name in rows if 'linux' in os_name], ['Linux'])
-            self.assertIn(('', 'Linux with GTK 3'), rows)
-        for key in ('stable', 'nightly'):
-            self.assertNotIn('GTK', blocks[key], key)
+        for second, title, other in ((GTK3, 'Linux with GTK 3', 'GTK 2</h4>'), (GTK2, 'Linux with GTK 2', 'GTK 3</h4>')):
+            with_it = ('v0.2.9-experimental.2',
+                       files('0.2.9-experimental.2', DESKTOP, SERVER, CORE, second, WEB, UNLINKED))
+            night = ('nightly-2026-12-26-0623', files('0.2.9-experimental.2', DESKTOP, SERVER, CORE, second, UNLINKED))
+            self.assertEqual(build_pages.release_version(*night), '0.2.9-experimental.2')
+            blocks = {key: block for key, _, block in build_pages.downloads_blocks(
+                STABLE, None, experimental=with_it, nightly=NIGHTLY, experimental_nightly=night)}
+            for key in ('experimental', 'experimental-nightly'):
+                block = blocks[key]
+                for suffix in second + DESKTOP + CORE:
+                    self.assertEqual(block.count('-%s"' % suffix), 1, (key, suffix))
+                self.assertLess(block.index('<h4>Linux</h4>'), block.index('<h4>%s</h4>' % title))
+                self.assertNotIn(other, block)
+                rows = re.findall(r'<div class="platform"( data-os="[a-z]+")?>\s*<h4>([^<]*)</h4>', block)
+                self.assertEqual([name for os_name, name in rows if 'linux' in os_name], ['Linux'])
+                self.assertIn(('', title), rows)
+            for key in ('stable', 'nightly'):
+                self.assertNotIn('GTK', blocks[key], key)
 
     def test_a_nightly_whose_files_say_no_one_version(self):
         mixed = files('0.2.10', DESKTOP) | files('0.2.11', DESKTOP)

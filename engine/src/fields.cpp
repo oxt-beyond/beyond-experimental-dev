@@ -953,15 +953,15 @@ void OXTField::getlinkdata(OXTRectangle &lrect, OXTBlock *&sb, OXTBlock *&eb)
 
     coord_t t_x, t_y;
 	sptr->indextoloc(si, fixedheight, t_x, t_y);
-    lrect.y = t_y;
+    lrect.y = OXTRealToInteger<int2>(t_y);
 
 	// MW-2012-01-25: [[ FieldMetrics ]] Compute the y-offset in card coords.
 	uint4 yoffset = getcontenty() + paragraphtoy(sptr);
 	lrect.height = sptr->getyextent(ei, fixedheight);
     coord_t minxf, maxxf;
 	sptr->getxextents(si, ei, minxf, maxxf);
-    lrect.x = minxf;
-    maxx = maxxf;
+    lrect.x = OXTRealToInteger<int2>(minxf);
+    maxx = OXTRealToInteger<int2>(maxxf);
 	// MW-2012-01-25: [[ FieldMetrics ]] Make sure the linkrect is in card coords.
 	lrect.height -= lrect.y;
 	lrect.y += yoffset;
@@ -1693,7 +1693,7 @@ bool OXTField::returnloc(findex_t si, OXTStringRef& r_string)
 
 	// MW-2012-01-25: [[ FieldMetrics ]] The x, y are in paragraph coords, so
 	//   translate to field, then card.
-	return OXTStringFormat(r_string, "%d,%d", int32_t(x + getcontentx()), int32_t(y + paragraphtoy(pgptr) + getcontenty()));
+	return OXTStringFormat(r_string, "%d,%d", OXTRealToInteger<int32_t>(x + getcontentx()), OXTRealToInteger<int32_t>(y + paragraphtoy(pgptr) + getcontenty()));
 }
 
 bool OXTField::returntext(findex_t p_si, findex_t p_ei, OXTStringRef& r_string)
@@ -2115,7 +2115,7 @@ findex_t OXTField::insertparagraph(OXTParagraph *newtext)
 	x += getcontentx();
 	y += getcontenty() + focusedy;
 	firstparagraph = lastparagraph = NULL;
-	setfocus(x, y);
+	setfocus(OXTRealToInteger<int2>(x), OXTRealToInteger<int2>(y));
 	state |= CS_CHANGED;
 	return t_index;
 }

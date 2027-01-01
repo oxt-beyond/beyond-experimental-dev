@@ -428,6 +428,31 @@ void REVSpeech_Version(char *args[], int nargs, char **retstring,
 }
 
 EXTERNAL_BEGIN_DECLARATIONS("revSpeech")
+	EXTERNAL_DECLARE_FUNCTION("oxtspeech_version", REVSpeech_Version)
+	EXTERNAL_DECLARE_COMMAND("oxtLoadSpeech", revSpeechLoad)
+	EXTERNAL_DECLARE_COMMAND("oxtUnloadSpeech", revSpeechUnload)
+	EXTERNAL_DECLARE_COMMAND("oxtSetSpeechVoice", revSpeechVoice)
+	EXTERNAL_DECLARE_COMMAND("oxtSetSpeechSpeed", revSpeechSpeed)
+	EXTERNAL_DECLARE_COMMAND("oxtSetSpeechPitch", revSpeechPitch)
+	EXTERNAL_DECLARE_COMMAND("oxtSetSpeechVolume", revSpeechSetVolume)
+	EXTERNAL_DECLARE_FUNCTION("oxtGetSpeechVolume", revSpeechGetVolume)
+    EXTERNAL_DECLARE_COMMAND("oxtSpeak", revSpeechSpeak)
+    EXTERNAL_DECLARE_COMMAND_UTF8("oxtSpeak", revSpeechSpeakUTF8)
+	EXTERNAL_DECLARE_COMMAND("oxtStopSpeech", revSpeechStop)
+	EXTERNAL_DECLARE_FUNCTION("oxtIsSpeaking", revSpeechBusy)
+	EXTERNAL_DECLARE_FUNCTION("oxtSpeechVoices", revSpeechVoices)
+#if defined(__EMSCRIPTEN__)
+	// OXT-Beyond: a browser's voices have names in any script (Chrome names
+	// its Japanese voice in Japanese), which the web engine's native
+	// encoding, ISO-8859-1, cannot hold: the names go to and from the script
+	// as UTF-8 (emscriptenspeech.cpp), so revSetSpeechVoice finds each voice
+	// that revSpeechVoices lists. The engine calls these, not the ones above.
+	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtSpeechVoices", revSpeechVoices)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtSetSpeechVoice", revSpeechVoice)
+#endif
+	EXTERNAL_DECLARE_COMMAND("oxtSetSpeechProvider", revSpeechProvider)
+
+	// OXT-Beyond: the same by the names they had before, which go on working
 	EXTERNAL_DECLARE_FUNCTION("revspeech_version", REVSpeech_Version)
 	EXTERNAL_DECLARE_COMMAND("revLoadSpeech", revSpeechLoad)
 	EXTERNAL_DECLARE_COMMAND("revUnloadSpeech", revSpeechUnload)

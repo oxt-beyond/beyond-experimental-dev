@@ -4,22 +4,25 @@ script "stack_Message_Box_field_id_2532"
 -- Made from the stack by tools/oxt/stack-scripts.sh; the stack holds
 -- the script that runs, so change it there, not here.
 
-on revSetDiscreteProperty
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtSetDiscreteProperty
    local tSelected, tProperty
    if the cREVFieldStyle of this card is "List" then
       put line (the hilitedLine of field "type") of field "type" into tSelected
       put line (the hilitedLine of field "contents") of field "contents" into tProperty
       do "set the" && tSelected && "to" && quote & tProperty & quote
    end if
-end revSetDiscreteProperty
+end oxtSetDiscreteProperty
 
 on mouseUp
-   revSetDiscreteProperty
+   oxtSetDiscreteProperty
    pass mouseUp
 end mouseUp
 
 on arrowKey
-   send "revSetDiscreteProperty" to me in 10 milliseconds
+   send "oxtSetDiscreteProperty" to me in 10 milliseconds
    pass arrowKey
 end arrowKey
 

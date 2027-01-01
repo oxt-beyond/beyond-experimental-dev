@@ -32,7 +32,7 @@ on mouseUp
     set the hilite of btn "encrypt" to tSettings["password"] <> ""
     put tSettings["password"] into fld "encrypt"
   end if
-  revSetEdit
+  oxtSetEdit
 end mouseUp
 
 getProp hilitedStacks

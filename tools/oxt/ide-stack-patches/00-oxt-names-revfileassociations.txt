@@ -1,0 +1,15 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/revfileassociations.livecode
+object: stack
+replace:
+|  revInternal__ConstrainStack the short name of me|
+with:
+|  oxtInternal__ConstrainStack the short name of me|
+object: card id 1002
+replace:
+|    revInternal__InstallFileAssociations|
+with:
+|    oxtInternal__InstallFileAssociations|

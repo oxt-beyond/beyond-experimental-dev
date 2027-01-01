@@ -641,7 +641,7 @@ end ideCoreTrim
 
 function ideColorGet pTag
    local tEdition
-   put revLicenseType() into tEdition
+   put oxtLicenseType() into tEdition
    
    switch pTag
       case "state_disabled"
@@ -749,12 +749,15 @@ function ideColorGet pTag
    end switch
 end ideColorGet
 
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
 ## array printer
-on revPutArray pArray
+on oxtPutArray pArray
    
    if (the keys of pArray) is empty then
       put "not an array"
-      exit revPutArray
+      exit oxtPutArray
    end if
    
    local pLevel, pCounter, pList
@@ -766,7 +769,7 @@ on revPutArray pArray
    put dumpArrayRecurse(pArray, pLevel, pCounter, pList) into pList
    
    put pList
-end revPutArray
+end oxtPutArray
 
 private function dumpArrayRecurse pArray, pLevel, @pCounter, @pList
    local tOrderedKeys
@@ -796,7 +799,7 @@ end dumpArrayRecurse
 
 function ideCoreFolderPath pFolder, pFileName
    local tPath, tEdition
-   put revLicenseType() into tEdition
+   put oxtLicenseType() into tEdition
    set the itemDel to "/"
    
    if pFilename is not empty then
@@ -862,7 +865,7 @@ end ideCoreFolderPath
 
 function ideCoreEditionColour
    local tEdition
-   put revLicenseType() into tEdition
+   put oxtLicenseType() into tEdition
    
    switch tEdition
       case "community"
@@ -880,7 +883,7 @@ end ideCoreEditionColour
 
 function ideCoreEditionHoverColour
    local tEdition
-   put revLicenseType() into tEdition
+   put oxtLicenseType() into tEdition
    
    switch tEdition
       case "community"

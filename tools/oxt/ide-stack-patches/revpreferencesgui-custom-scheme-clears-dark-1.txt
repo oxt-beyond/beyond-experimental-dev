@@ -6,12 +6,12 @@ file: Toolset/palettes/revpreferencesgui.rev
 object: graphic id 1012 of card id 1002 of stack "CustomScriptCol"
 replace:
 |on defaultAll|
-|   revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|   oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |   updateOpenScriptEditors|
 with:
 |on defaultAll|
-|   revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|   oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |   -- OXT-Beyond: Custom shows in light and dark; drop the second, dark|
 |   -- scheme early Beyond builds kept.|
-|   revIDESetPreference "cScriptEditor,colorization,schemedark", empty|
+|   oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty|
 |   updateOpenScriptEditors|

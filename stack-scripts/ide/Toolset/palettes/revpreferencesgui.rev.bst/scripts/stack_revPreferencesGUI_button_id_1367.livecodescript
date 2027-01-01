@@ -5,5 +5,5 @@ script "stack_revPreferencesGUI_button_id_1367"
 -- the script that runs, so change it there, not here.
 
 on menuPick pItemName   
-   revIDESetPBSortPreferences "pb_controlSort", the label of me, the label of button "controlSortOrder"
+   oxtIDESetPBSortPreferences "pb_controlSort", the label of me, the label of button "controlSortOrder"
 end menuPick

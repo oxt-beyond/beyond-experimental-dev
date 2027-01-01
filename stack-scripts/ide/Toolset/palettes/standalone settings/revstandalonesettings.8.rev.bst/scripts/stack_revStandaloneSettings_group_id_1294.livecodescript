@@ -9,6 +9,6 @@ on mouseUp
          stack the cRevTargetStack of this stack to \
          the hilitedButtonName of me
    
-   revSetEdit
+   oxtSetEdit
    send "preOpenCard" to this card
 end mouseUp

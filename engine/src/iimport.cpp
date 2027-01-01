@@ -84,8 +84,8 @@ bool OXTImageGetMetafileGeometry(IO_handle p_stream, uindex_t &r_width, uindex_t
         
         /* The engine deals with integer bounds on sub-pixel co-ords, so
          * take the ceiling of the computer (float) width/height. */
-        r_width = (uindex_t)ceilf(t_width);
-        r_height = (uindex_t)ceilf(t_height);
+        r_width = OXTRealToInteger<uindex_t>(ceilf(t_width));
+        r_height = OXTRealToInteger<uindex_t>(ceilf(t_height));
         
         t_is_meta = true;
     }

@@ -612,7 +612,7 @@ void OXTWidgetEventManager::event_cancel_touches(OXTWidgetRef p_widget)
         {
             if (m_touches[i].m_active)
             {
-                event_touch(OXTWidgetGetHost(p_widget), m_touches[i].m_id, kOXTEventTouchPhaseCancelled, m_touches[i].m_x, m_touches[i].m_y);
+                event_touch(OXTWidgetGetHost(p_widget), m_touches[i].m_id, kOXTEventTouchPhaseCancelled, OXTRealToInteger<int2>(m_touches[i].m_x), OXTRealToInteger<int2>(m_touches[i].m_y));
             }
         }
     }
@@ -624,7 +624,7 @@ void OXTWidgetEventManager::widget_appearing(OXTWidgetRef p_widget)
 {
     if (m_mouse_focus != nil &&
         OXTWidgetIsAncestorOf(m_mouse_focus, p_widget))
-        event_mfocus(OXTWidgetGetHost(p_widget), (int2)m_mouse_x, (int2)m_mouse_y);
+        event_mfocus(OXTWidgetGetHost(p_widget), OXTRealToInteger<int2>(m_mouse_x), OXTRealToInteger<int2>(m_mouse_y));
     
 }
 
@@ -632,7 +632,7 @@ void OXTWidgetEventManager::widget_disappearing(OXTWidgetRef p_widget)
 {
     if (m_mouse_focus != nil &&
         OXTWidgetIsAncestorOf(p_widget, m_mouse_focus))
-        event_mfocus(OXTWidgetGetHost(p_widget), (int2)m_mouse_x, (int2)m_mouse_y);
+        event_mfocus(OXTWidgetGetHost(p_widget), OXTRealToInteger<int2>(m_mouse_x), OXTRealToInteger<int2>(m_mouse_y));
     
     if (m_mouse_grab != nil &&
         OXTWidgetIsAncestorOf(p_widget, m_mouse_grab))
@@ -722,8 +722,8 @@ bool OXTWidgetEventManager::GetTouchPosition(integer_t p_index, OXTPoint& r_poin
         return false;
     }
     
-    r_point.x = m_touches[t_slot].m_x;
-    r_point.y = m_touches[t_slot].m_y;
+    r_point.x = OXTRealToInteger<int2>(m_touches[t_slot].m_x);
+    r_point.y = OXTRealToInteger<int2>(m_touches[t_slot].m_y);
     
     return true;
 }

@@ -19,7 +19,7 @@ on preOpenStack
   
   local tFilterStacksList
   put empty into tFilterStacksList
-  put revFilterStacksList(the openStacks) into tFilterStacksList
+  put oxtFilterStacksList(the openStacks) into tFilterStacksList
   
   local tFirstSelectedStack
   put the cREVFirstSelectedStack of stack "revMenuManager" into tFirstSelectedStack
@@ -39,7 +39,7 @@ on preOpenStack
       set the label of btn "Open stacks" to space
       disable fld "Menus"
       disable btn "OK"
-      send "revAnswerNoStacks" to me in 10 milliseconds
+      send "oxtAnswerNoStacks" to me in 10 milliseconds
       break
     default
       --operate on topmost non-revolution stack
@@ -76,9 +76,12 @@ on preOpenStack
   unlock screen
 end preOpenStack
 
-on revAnswerNoStacks
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtAnswerNoStacks
    answer information "No suitable stacks to create a new menu in.  Either open the stack you want to edit or turn on the" && quote & "UI stacks in lists" & quote && "preference."
-end revAnswerNoStacks
+end oxtAnswerNoStacks
 
 # OK-2007-09-19 : Bug 5410, Called when the user clicks the Ok button or presses enter
 command closeAccept

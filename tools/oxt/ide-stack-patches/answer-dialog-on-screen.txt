@@ -19,7 +19,7 @@ replace:
 with:
 |set the default of button 3 to true|
 |-- OXT-Beyond: the whole dialog on the screen|
-|revAnswerDialogOnScreen|
+|oxtAnswerDialogOnScreen|
 |end preOpenStack|
 ||
 |-- OXT-Beyond: moves the dialog into the working area of its screen when|
@@ -27,12 +27,12 @@ with:
 |-- area goes to its top left. The engine centred the dialog on the stack|
 |-- it was asked from before preOpenStack sized it to its text, so a long|
 |-- message asked from a window near the top of the screen grew past it.|
-|on revAnswerDialogOnScreen|
+|on oxtAnswerDialogOnScreen|
 |   local tArea, tRect, tFrame, tTitle, tEdge, tLeft, tTop|
 |   put line (the screen of this stack) of the working screenRects into tArea|
 |   if the number of items of tArea is not 4 then put the working screenRect into tArea|
 |   -- An engine with no screen (no user interface) leaves it alone|
-|   if item 3 of tArea <= item 1 of tArea or item 4 of tArea <= item 2 of tArea then exit revAnswerDialogOnScreen|
+|   if item 3 of tArea <= item 1 of tArea or item 4 of tArea <= item 2 of tArea then exit oxtAnswerDialogOnScreen|
 |   put the rect of this stack into tRect|
 |   put the effective rect of this stack into tFrame|
 |   -- The window's frame: its title bar above the card, a border round it|
@@ -44,4 +44,4 @@ with:
 |   if tLeft is not item 1 of tRect or tTop is not item 2 of tRect then|
 |      set the topLeft of this stack to tLeft, tTop|
 |   end if|
-|end revAnswerDialogOnScreen|
+|end oxtAnswerDialogOnScreen|

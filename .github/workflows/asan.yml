@@ -16,7 +16,10 @@
 
 
 # The LiveCode Script and extension tests on an engine built with
-# AddressSanitizer. A use of freed memory, or a read or write past a
+# AddressSanitizer, and once more, in a job of its own, on one built with
+# UndefinedBehaviorSanitizer (the last part below).
+#
+# AddressSanitizer: a use of freed memory, or a read or write past a
 # buffer, need not crash, so the test that reaches it can pass on a release
 # engine; under ASan it ends the engine with a report, and the test fails.
 # In December 2026 such a run found replacing text in a field reading the
@@ -63,9 +66,9 @@
 # tests, the server engine that some of the tests start (with the prebuilt
 # libraries built here, not the Linux builds', which are built in Ubuntu
 # 20.04), the externals whose tests free what the engine or libexternal
-# made, or the other way round (revdb, dbsqlite, revxml and revzip), and the
-# one that prints to a PDF (revpdfprinter), which reads the engine's text,
-# fonts and pictures. It takes the other externals and the extensions beside
+# made, or the other way round (revdb, dbsqlite, revxml, revzip and mergJSON),
+# and the one that prints to a PDF (revpdfprinter), which reads the engine's
+# text, fonts and pictures. It takes the other externals and the extensions beside
 # them from the newest Build (Linux) run on main, as the fuzzing does
 # (fuzz.yml), and the browser's (CEF) files its build links against and
 # copies from that run too. ASan checks that memory is freed with the
@@ -99,13 +102,37 @@
 #     the engines they start;
 #   detect_leaks=0: the engine does not free everything when it quits.
 #
+# UndefinedBehaviorSanitizer looks for what C++ leaves open: a number that
+# grows past the end of its type, or that is cast to a type that it does not
+# fit in, a shift by more bits than there are, a null pointer where the C
+# library wants none, a value that its enum does not have. Most of it gives
+# what somebody expected, until another processor or a newer compiler gives
+# something else. The first run, in January 2027, found some eighty places
+# where a number from a script was more than the engine has room for, and
+# functions of the Linux clipboard that were declared with another type than
+# they have. The engine goes on after a report, so its tests pass all the
+# same: what fails the run is the last step, which lists the reports. Only
+# a damaged script and a random program end at once, to be kept. Its flags:
+#
+#   -fsanitize=float-cast-overflow: for a number with a fraction that is made
+#     an integer that it does not fit in. -fsanitize=undefined leaves it out;
+#     what comes of it is up to the compiler. (OXTRealToInteger in
+#     libfoundation/include/foundation.h says what it is.)
+#   -fno-sanitize=vptr: this check needs RTTI, which the build turns off;
+#   print_stacktrace=1: a report says who called;
+#   halt_on_error=1, for the damaged scripts and the random programs, which
+#     the two tools set.
+#
+# The two are not one build, as GCC's runtimes of the two share a log file
+# badly: the one's reports went into the other's, or nowhere.
+#
 # A test that fails and is not in the baseline fails the run, as in Build
 # (Linux); tools/ci/asan_reports.py then lists the reports by kind, in the
-# job's summary, and the asan-reports artifact keeps them.
+# job's summary, and the artifact asan-reports (or ubsan-reports) keeps them.
 #
 # Permissions: actions: read for the build of another run.
 
-name: ASan engine tests
+name: ASan and UBSan engine tests
 
 on:
   schedule:
@@ -144,7 +171,22 @@ env:
 
 jobs:
   asan:
-    name: Engine tests under ASan (linux-x86_64)
+    name: Engine tests under ${{ matrix.name }} (linux-x86_64)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: asan
+            name: ASan
+            sanitize: -fsanitize=address -fno-omit-frame-pointer --param asan-instrument-allocas=0
+            link: -fsanitize=address
+            # what a program that was built so has in it
+            mark: __asan_init
+          - id: ubsan
+            name: UBSan
+            sanitize: -fsanitize=undefined -fsanitize=float-cast-overflow -fno-sanitize=vptr -fno-omit-frame-pointer
+            link: -fsanitize=undefined
+            mark: __ubsan_handle
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     permissions:
@@ -155,9 +197,12 @@ jobs:
       BUILDTYPE: Release
       # Every library the standalone engine links but the browser's (CEF)
       PREBUILT_LINUX_LIBS: Thirdparty OpenSSL Curl ICU
-      SANITIZE: -fsanitize=address -fno-omit-frame-pointer --param asan-instrument-allocas=0
-      # The externals built with ASan, each <target>.so but for "external-"
-      ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip external-revpdfprinter
+      SANITIZE: ${{ matrix.sanitize }}
+      SANITIZE_LINK: ${{ matrix.link }}
+      SANITIZE_MARK: ${{ matrix.mark }}
+      # The externals built with it, each <target>.so but for "external-"
+      # (mergJSON's file has the capitals of its name)
+      ASAN_EXTERNALS: external-revdb dbsqlite external-revxml external-revzip external-revpdfprinter external-mergjson
     steps:
       # First, for its commit
       - name: Find the build
@@ -302,48 +347,51 @@ jobs:
       # the server engine, which makes the stack that the development engine
       # starts with (and which ends every handler with a recursion error where
       # ASan moves its locals off the stack: docs/development/testing.md)
-      - name: Build the engines with ASan
+      - name: Build the engines with the sanitizer
         id: build
         env:
           ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0
+          UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ runner.temp }}/asan/ubsan
         run: |
+          mkdir -p "$RUNNER_TEMP/asan"
           make -C build-linux-"$ARCH"/livecode standalone server $ASAN_EXTERNALS test-kernel-standalone test-kernel-language development \
             BUILDTYPE=Release -j"$(nproc)" \
             CFLAGS="$SANITIZE" CXXFLAGS="$SANITIZE" \
-            LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
+            LDFLAGS="$SANITIZE_LINK" LDFLAGS.host="$SANITIZE_LINK"
           # (grep -c, which reads all of nm's output: grep -q would close the
           # pipe early, and pipefail would fail the step on nm's SIGPIPE)
           for engine in standalone-community server-community LiveCode-Community test-kernel-standalone test-kernel-language; do
-            if [ "$(nm build-linux-"$ARCH"/livecode/out/Release/"$engine" | grep -c __asan_init)" = 0 ]; then
-              echo "::error::$engine has no AddressSanitizer in it"
+            if [ "$(nm build-linux-"$ARCH"/livecode/out/Release/"$engine" | grep -c "$SANITIZE_MARK")" = 0 ]; then
+              echo "::error::$engine has no ${{ matrix.name }} in it"
               exit 1
             fi
           done
 
-      - name: Put the ASan engines in the build's bin folder
+      - name: Put these engines in the build's bin folder
         run: |
           out=build-linux-"$ARCH"/livecode/out/Release
           cp "$out"/standalone-community "$out"/server-community "$out"/LiveCode-Community linux-"$ARCH"-bin/
           for external in $ASAN_EXTERNALS; do
             file="${external#external-}.so"
+            [ "$external" != external-mergjson ] || file=mergJSON.so
             if [ ! -f "$out/$file" ]; then
               echo "::error::the build made no $file for $external"
               exit 1
             fi
-            if [ "$(nm -D "$out/$file" | grep -c __asan_init)" = 0 ]; then
-              echo "::error::$file has no AddressSanitizer in it"
+            if [ "$(nm -D "$out/$file" | grep -c "$SANITIZE_MARK")" = 0 ]; then
+              echo "::error::$file has no ${{ matrix.name }} in it"
               exit 1
             fi
             cp "$out/$file" linux-"$ARCH"-bin/"$file"
           done
-          mkdir -p "$RUNNER_TEMP/asan"
 
       # --timeout 900: an ASan engine is two or three times slower. --xvfb: the
       # tests that need a screen get one
-      - name: Engine tests under ASan
+      - name: Engine tests
         timeout-minutes: 90
         env:
           ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:exitcode=86:log_path=${{ runner.temp }}/asan/asan
+          UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ runner.temp }}/asan/ubsan
         run: |
           python3 tools/ci/run_engine_tests.py --bin linux-"$ARCH"-bin --suite lcs --suite ext \
             --jobs 4 --timeout 900 --xvfb --log asan-engine-tests.log
@@ -351,21 +399,23 @@ jobs:
       # The IDE's tests, as Build (Linux) runs them (one development engine
       # with -ui loads the IDE from this checkout and runs them all, so a
       # report ends the tests after it as well)
-      - name: IDE tests under ASan
+      - name: IDE tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 45
         env:
           ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:exitcode=86:log_path=${{ runner.temp }}/asan/asan
+          UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ runner.temp }}/asan/ubsan
         run: |
           python3 tools/ci/run_engine_tests.py --bin linux-"$ARCH"-bin --suite ide \
             --baseline tools/ci/ide-tests-baseline.txt --timeout 2400 --log asan-ide-tests.log
 
       # (from its own folder, as the build's target "check" runs it)
-      - name: C++ tests under ASan
+      - name: C++ tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 15
         env:
           ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:exitcode=86:log_path=${{ runner.temp }}/asan/asan
+          UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ runner.temp }}/asan/ubsan
         run: |
           cd build-linux-"$ARCH"/livecode/out/Release
           status=0
@@ -387,7 +437,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: fuzz-script-findings
+          name: fuzz-script-findings-${{ matrix.id }}
           path: ${{ runner.temp }}/fuzz-findings
           if-no-files-found: ignore
           retention-days: 30
@@ -415,12 +465,12 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: random-programs-findings
+          name: random-programs-findings-${{ matrix.id }}
           path: ${{ runner.temp }}/random-findings
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Sum up the ASan reports
+      - name: Sum up the reports
         if: ${{ !cancelled() }}
         run: python3 tools/ci/asan_reports.py "$RUNNER_TEMP/asan"
 
@@ -428,7 +478,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: asan-reports
+          name: ${{ matrix.id }}-reports
           path: |
             ${{ runner.temp }}/asan
             asan-engine-tests.log

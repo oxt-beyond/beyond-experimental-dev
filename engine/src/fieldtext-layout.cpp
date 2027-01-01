@@ -301,7 +301,7 @@ uint2 OXTField::getfwidth() const
 {
 	int4 width = rect.width;
 	if (borderwidth != 0)
-		width -= (borderwidth - DEFAULT_BORDER) << 1;
+		width -= (borderwidth - DEFAULT_BORDER) * 2;
 	if (flags & F_SHADOW)
 		width -= shadowoffset;
 	if (showsvscrollbar())
@@ -469,9 +469,9 @@ bool OXTParagraph::layout(bool p_force, bool p_check_redraw)
 		coord_t t_label_ascent, t_label_descent;
 		t_label_ascent = OXTFontGetAscent(parent -> getfontref());
 		t_label_descent = OXTFontGetDescent(parent -> getfontref());
-		t_ascent = OXTMax(t_ascent, (uint2)ceilf(t_label_ascent));
-		t_descent = OXTMax(t_descent, (uint2)ceilf(t_label_descent));
-		t_label_overhang = (uint2)ceilf(OXTMax(0.0f, OXTMax(t_label_ascent - lines -> GetAscent(), t_label_descent - lines -> GetDescent())));
+		t_ascent = OXTMax(t_ascent, OXTRealToInteger<uint2>(ceilf(t_label_ascent)));
+		t_descent = OXTMax(t_descent, OXTRealToInteger<uint2>(ceilf(t_label_descent)));
+		t_label_overhang = OXTRealToInteger<uint2>(ceilf(OXTMax(0.0f, OXTMax(t_label_ascent - lines -> GetAscent(), t_label_descent - lines -> GetDescent()))));
 	}
 	parent -> growtextheights(t_ascent, t_descent, t_label_overhang);
     
@@ -494,6 +494,25 @@ uindex_t OXTParagraph::countlines()
     return t_count;
 }
 
+// Whether a text has a zero width space or an Ethiopic wordspace. Few texts have,
+// and it is quicker to look once than for each line
+static bool OXTParagraphTextHasMarksInWords(OXTStringRef p_text)
+{
+	// (neither is in MacRoman, Latin 1 or Windows-1252)
+	if (OXTStringIsNative(p_text))
+		return false;
+
+	const unichar_t *t_chars;
+	t_chars = OXTStringGetCharPtr(p_text);
+	uindex_t t_length;
+	t_length = OXTStringGetLength(p_text);
+	for(uindex_t i = 0; i < t_length; i++)
+		if (t_chars[i] == 0x200B || t_chars[i] == 0x1361)
+			return true;
+
+	return false;
+}
+
 //reflow paragraph with wrapping
 void OXTParagraph::flow(void)
 {
@@ -508,6 +527,7 @@ void OXTParagraph::flow(void)
     computelayoutwidths(pwidth, twidth);
 
     has_word_too_wide = false;
+    has_marks_in_words = OXTParagraphTextHasMarksInWords(*m_text);
 
     // SN-2015-01-21: [[ Bug 14229 ]] We want to keep the former lines, to be able
     //  to update the dirtywidth of a newly empty line with the former line length.
@@ -671,8 +691,8 @@ void OXTParagraph::getmaxline(uint2 &width, uint2 &aheight, uint2 &dheight)
 				t_line_width -= OXTMin(0, t_first_indent);
 
 			width = OXTU_max(width, t_line_width);
-			aheight = OXTU_max(aheight, uint16_t(ceilf(lptr->GetAscent() + lptr->GetLeading())));
-			dheight = OXTU_max(dheight, uint16_t(ceilf(lptr->GetDescent())));
+			aheight = OXTU_max(aheight, OXTRealToInteger<uint16_t>(ceilf(lptr->GetAscent() + lptr->GetLeading())));
+			dheight = OXTU_max(dheight, OXTRealToInteger<uint16_t>(ceilf(lptr->GetDescent())));
 			lptr = lptr->next();
 		}
 		while (lptr != lines);
@@ -746,7 +766,7 @@ uint2 OXTParagraph::getheight(uint2 fixedheight) const
 	//   after.
 	height += computebottommargin();
 
-	return height;
+	return OXTRealToInteger<uint2>(height);
 }
 
 Boolean OXTParagraph::pageheight(uint2 fixedheight, uint2 &theight,
@@ -769,7 +789,7 @@ Boolean OXTParagraph::pageheight(uint2 fixedheight, uint2 &theight,
     
 	do
 	{
-        uint2 lheight = fixedheight == 0 ? ceilf(lptr->GetHeight()) : fixedheight;
+        uint2 lheight = OXTRealToInteger<uint2>(fixedheight == 0 ? ceilf(lptr->GetHeight()) : fixedheight);
 		if (lheight > theight)
 			return False;
 		theight -= lheight;
@@ -809,7 +829,7 @@ Boolean OXTParagraph::pagerange(uint2 fixedheight, uint2 &theight,
     
 	do
 	{
-		uint2 lheight = fixedheight == 0 ? ceilf(lptr->GetHeight()) : fixedheight;
+		uint2 lheight = OXTRealToInteger<uint2>(fixedheight == 0 ? ceilf(lptr->GetHeight()) : fixedheight);
 		if (lheight > theight)
 			return False;
 		theight -= lheight;
@@ -844,7 +864,7 @@ void OXTParagraph::restricttoline(findex_t& si, findex_t& ei)
 
 uint2 OXTParagraph::heightoflinewithindex(findex_t si, uint2 fixedheight)
 {
-	return fixedheight == 0 ? ceilf(indextoline(si) -> GetHeight()) : fixedheight;
+	return OXTRealToInteger<uint2>(fixedheight == 0 ? ceilf(indextoline(si) -> GetHeight()) : fixedheight);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1557,7 +1577,7 @@ bool OXTBlock::fit(coord_t x, coord_t maxwidth, findex_t& r_break_index, bool& r
     return t_whole_block;
 }
 
-bool OXTBlock::fitinword(coord_t p_max_width, bool p_at_end, findex_t& r_break_index)
+bool OXTBlock::fitinword(coord_t p_max_width, findex_t p_end, bool p_at_end, findex_t& r_break_index)
 {
 	if ((flags & F_HAS_IMAGE) && atts -> image != NULL)
 		return false;
@@ -1568,7 +1588,7 @@ bool OXTBlock::fitinword(coord_t p_max_width, bool p_at_end, findex_t& r_break_i
 	findex_t t_index, t_end;
 	t_index = m_index;
 	t_end = m_index + m_size;
-	while(t_index < t_end)
+	while(t_index < t_end && t_index < p_end)
 	{
 		codepoint_t t_char;
 		t_char = parent -> GetCodepointAtIndex(t_index);
@@ -1586,6 +1606,51 @@ bool OXTBlock::fitinword(coord_t p_max_width, bool p_at_end, findex_t& r_break_i
 	}
 
 	return t_found;
+}
+
+OXTBlock::WordEnd OXTBlock::followword(coord_t p_max_width, findex_t& x_break_index, bool& x_found)
+{
+	if ((flags & F_HAS_IMAGE) && atts -> image != NULL)
+		return kWordEnded;
+
+	// Spaces that begin a block can end a line, even where a word goes on behind
+	// them: fit has them as a place to break if it finds no other in the block
+	if (m_size != 0 && parent -> TextIsWordBreak(parent -> GetCodepointAtIndex(m_index)))
+		return kWordEnded;
+
+	findex_t t_index, t_end;
+	t_index = m_index;
+	t_end = m_index + m_size;
+	while(t_index < t_end)
+	{
+		codepoint_t t_char;
+		t_char = parent -> GetCodepointAtIndex(t_index);
+		t_index = parent -> IncrementIndex(t_index);
+		if (t_char == 0x200B || t_char == 0x1361)
+		{
+			coord_t t_width;
+			t_width = OXTFontMeasureTextSubstringFloat(m_font, parent -> GetInternalStringRef(), OXTRangeMakeMinMax(m_index, t_index), parent -> getparent() -> getstack() -> getdevicetransform());
+			if (t_width > p_max_width)
+				return kWordTooWide;
+
+			x_break_index = t_index;
+			x_found = true;
+		}
+
+		// As fit has it: what stands behind the last character of the block is
+		// the first one of the next, if there is one
+		if (t_index >= t_end)
+		{
+			OXTBlock *t_next;
+			t_next = next();
+			if (t_next == parent -> getblocks() || t_next -> GetLength() == 0)
+				return kWordEnded;
+		}
+		if (OXTUnicodeCanBreakBetween(t_char, parent -> GetCodepointAtIndex(t_index < t_end ? t_index : next() -> m_index)))
+			return kWordEnded;
+	}
+
+	return kWordGoesOn;
 }
 
 static int32_t OXTBlockGetJoining(codepoint_t p_codepoint)

@@ -5,7 +5,7 @@ script "stack_revMenuManager_button_id_4852"
 -- the script that runs, so change it there, not here.
 
 on mouseDown
-  revCheckNameChanged
+  oxtCheckNameChanged
   pass mouseDown
 end mouseDown
 
@@ -41,7 +41,7 @@ on menuPick pWhich
          if char 1 of tMenuItem = "!" then
             delete char 1 to (1 + tAdd) of tMenuItem
             put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
-            put revUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
+            put oxtUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
          end if  --TL 12/22, include tUnicode param in function to fix null chars added to non-unicode text
          break
       case "Checked"  --checkmark
@@ -52,11 +52,11 @@ on menuPick pWhich
          else if char 1 to (1 + tAdd) of tMenuItem = tDiamond then  --replace diamond
             put tCheck into char 1 to (1 + tAdd) of tMenuItem
             put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
-            put revUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
+            put oxtUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
          else  --add checkmark
             put tCheck before tMenuItem
             put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
-            put revUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
+            put oxtUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
          end if
          break
       case "Diamond"  --diamond
@@ -67,18 +67,18 @@ on menuPick pWhich
          else if char 1 to (1 + tAdd) of tMenuItem = tCheck then  --replace checkmark
             put tDiamond into char 1 to (1 + tAdd) of tMenuItem
             put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
-            put revUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
+            put oxtUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
          else  --add diamond
             put tDiamond before tMenuItem
             put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
-            put revUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
+            put oxtUniUpdateLine(tMenuItem, item 3 of line tHilitedLine of gREVMMMenuItems, tText, tUnicode) into tText
          end if
          break
    end switch
    
    set the text of gREVActiveMenuButton to tText  --update button contents
    put tText into btn "Preview"     
-   revUpdateField tUnicode
+   oxtUpdateField tUnicode
    set the hilitedLine of fld "Menu Items" to tHilitedLine
    set the vScroll of fld "Menu Items" to tScroll
    send "mouseUp" to fld "Menu Items" in 10 milliseconds

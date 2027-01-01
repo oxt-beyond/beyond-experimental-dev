@@ -16,6 +16,15 @@ do field "Statements" as "AppleScript"
 Example:
 do "document.location" as "JavaScript"
 
+Example:
+-- On Windows
+if "VBScript" is among the lines of the alternateLanguages then
+   do "result = 1 + 1" as "VBScript"
+else
+   do "result = 1 + 1" as "JScript"
+end if
+answer the result
+
 Parameters:
 script (string): A script written in a non-XTalk programming
 language.
@@ -24,7 +33,9 @@ alternateLanguage (string): The name of one of the
 <alternateLanguages>.
 
 The result: How the <result> is set depends on the <platform> and
-the selected <alternateLanguage>.
+the selected <alternateLanguage>. When the system does not have that
+language, the <result> is "alternate language not found" on every
+<platform>, and the <script> is not run.
 
 Description:
 Use the <do as alternateLanguage> variant of the <do> <command> to
@@ -41,19 +52,27 @@ The behavior of the <do as alternateLanguage> command is
   is placed into the <result>.
 
 - On Windows systems, the <alternateLanguage> is an "active
-  scripting" language (such as VBScript) supported by the Windows
-  Scripting Host.  The <result> is set to the value of any global
-  variable called `result` in the <script>, or empty if no such
+  scripting" language (such as JScript or VBScript) supported by the
+  Windows Scripting Host.  The <result> is set to the value of any
+  global variable called `result` in the <script>, or empty if no such
   variable was defined.  For example, the following code will show a
   dialog box containing "2":
 
-      do "result = 1 + 1" as "vbscript"
+      do "result = 1 + 1" as "jscript"
       answer the result
+
+  If there is a mistake in the <script>, or it stops with an error, the
+  <result> is empty too. To tell this from a <script> that has done its
+  work, give `result` a value in its last line.
 
   Any <script> which contains a reference to `WScript` will
   fail to run, because `WScript` objects do not exist in the XTalk
   environment.  Put return values in a global `result` variable
   instead of using `WScript.Echo`.
+
+  A script that runs without windows (with the option `-ui`, or in the
+  server engine) has none of these languages on Windows, though the
+  <alternateLanguages> lists them.
 
 - In HTML5 applications, "JavaScript" is the only supported
   <alternateLanguage>.  The <result> is set to the value returned
@@ -64,6 +83,42 @@ The behavior of the <do as alternateLanguage> command is
 On other platforms, the <alternateLanguage> is not supported, and
 the <do as alternateLanguage> command will set the <result> to
 "alternate language not found".
+
+**VBScript is leaving Windows.** Microsoft takes it away in steps:
+
+- From Windows 11 version 24H2 and Windows Server 2025 on it is an
+  optional feature. It is turned on, but can be turned off.
+- In the versions of Windows 11 that come out from 2027 on, and in
+  Windows Server 2028, it is turned off until somebody turns it on.
+- Later versions will not have it at all. Microsoft has not named a
+  date for that.
+
+Where VBScript is turned off or gone, `do ... as "VBScript"` sets the
+<result> to "alternate language not found", and VBScript is not among
+the lines of the <alternateLanguages>. Nothing else tells the user, so
+look at the <result> after the command, or ask the
+<alternateLanguages> before it.
+
+To turn VBScript on, open Settings > System > Optional features, choose
+"View features" and add VBSCRIPT. An administrator can also do it in
+PowerShell:
+
+    Add-WindowsCapability -Online -Name 'VBSCRIPT~~~~'
+
+For scripts that are to go on working, JScript is the nearest language.
+Windows 10 and 11 have it, Microsoft's plan for VBScript leaves it
+alone, and it uses the same objects of Windows. Write `new ActiveXObject` where VBScript has `CreateObject`,
+and two backslashes for each one in a path:
+
+    put "var tFiles = new ActiveXObject('Scripting.FileSystemObject');" & return & \
+        "result = tFiles.GetFileName('C:\\folder\\name.txt');" into tScript
+    do tScript as "JScript"
+    answer the result -- name.txt
+
+Objects that are part of VBScript itself, such as `VBScript.RegExp`, go
+with it. JScript has regular expressions of its own.
+
+Another way is PowerShell, which the <shell> function can start.
 
 >*Important:* Any <file path> used in the <script> must be in the
 > native format of the current system. In particular this means that
@@ -82,4 +137,4 @@ Changes:
 References: alternateLanguages (function), result (function),
 platform (function), command (glossary), file path (glossary),
 as (keyword),
-do (command)
+do (command), shell (function)

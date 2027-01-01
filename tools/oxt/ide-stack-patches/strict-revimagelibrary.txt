@@ -78,10 +78,10 @@ with:
 |   local tEnvironmentIcons, tUserIcons, tFiles|
 |   |
 replace:
-|on revUpdatePalette|
+|on oxtUpdatePalette|
 |  set the defaultStack to "revImageLibrary"|
 with:
-|on revUpdatePalette|
+|on oxtUpdatePalette|
 |  local tSelobj|
 |  set the defaultStack to "revImageLibrary"|
 object: button id 1142 of card id 1150

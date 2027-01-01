@@ -892,6 +892,19 @@ bool OXTClipboard::CopyAsText(OXTStringRef& r_text) const
     if (CopyAsFileList(r_text))
         return true;
     
+    // OXT-Beyond: another program may have copied a page or RTF only. The text
+    // is among the keys then, and it is the words of that.
+    OXTAutoDataRef t_styled;
+    if (CopyAsLiveCodeStyledTextOrCompatible(&t_styled))
+    {
+        OXTStringRef t_words = ConvertStyledTextToText(*t_styled);
+        if (t_words != NULL)
+        {
+            r_text = t_words;
+            return true;
+        }
+    }
+    
     // None of the text representations existed
     return false;
 }
@@ -901,8 +914,9 @@ bool OXTClipboard::CopyAsLiveCodeObjects(OXTDataRef& r_objects) const
     return CopyAsData(kOXTRawClipboardKnownTypeLiveCodeObjects, r_objects);
 }
 
-bool OXTClipboard::CopyAsLiveCodeStyledText(OXTDataRef& r_pickled_text) const
+bool OXTClipboard::CopyAsLiveCodeStyledTextOrCompatible(OXTDataRef& r_pickled_text) const
 {
+    // Note that plain text is *not* up-converted to styled text
     AutoLock t_lock(this);
     
     // First, try to get the data directly as styled text
@@ -936,6 +950,16 @@ bool OXTClipboard::CopyAsLiveCodeStyledText(OXTDataRef& r_pickled_text) const
 			return true;
 		}
     }
+    
+    return false;
+}
+
+bool OXTClipboard::CopyAsLiveCodeStyledText(OXTDataRef& r_pickled_text) const
+{
+    AutoLock t_lock(this);
+    
+    if (CopyAsLiveCodeStyledTextOrCompatible(r_pickled_text))
+        return true;
     
     // Finally, try plain text.
     OXTAutoStringRef t_plain_text;

@@ -189,13 +189,13 @@ class FoundForStandalones(unittest.TestCase):
 
     def test_the_builder_keeps_what_it_found(self):
         sb = read('ide-support', 'revsblibrary.livecodescript')
-        check = sb[sb.index('private command revCheckObject'):sb.index('end revCheckObject')]
+        check = sb[sb.index('private command oxtCheckObject'):sb.index('end oxtCheckObject')]
         # (the handlers of each library the search looks in, asked for once
         # a search by __SBCacheSearchExtensions)
         found = check[check.index('put sSBSearchLibrariesA[tLibrary] into tHandlers'):]
-        # revSmartChecking makes the "extensions" setting from xWidgetKinds
+        # oxtSmartChecking makes the "extensions" setting from xWidgetKinds
         self.assertIn('put the keys of tExtensionIDs into tNewSettings["extensions"]', sb)
-        self.assertRegex(found, r'revSBAddInclusion tLibrary, "extensions", xSettings\s+'
+        self.assertRegex(found, r'oxtSBAddInclusion tLibrary, "extensions", xSettings\s+'
                                 r'if tLibrary is among the items of kSBLibrariesKeptWhenFound then\s+'
                                 r'put true into xWidgetKinds\[tLibrary\]\s+end if')
         # every other library found by its handlers (the JSON library, Canvas

@@ -6,7 +6,7 @@
 
 on preOpenStack
    lock screen
-   dispatch "setAsBehavior" to revIDEFrameBehavior() with the long id of this me
+   dispatch "setAsBehavior" to oxtIDEFrameBehavior() with the long id of this me
    
    set the behavior of card "web" of me to the long id of stack "revIDEExtensionManagerStoreBehavior"
    set the behavior of card "list" of me to the long id of stack "revIDEExtensionManagerListBehavior"
@@ -21,10 +21,10 @@ on preOpenStack
    -- OXT-Beyond: the Sample Stacks and Snippets tabs are blank unless an
    -- extension of that type is installed, so they are shown only then;
    -- someone who has one keeps the tab they had.
-   if revIDEExtensions("sample") is an array then
+   if oxtIDEExtensions("sample") is an array then
       addFrameItem "sample","header", "navigation", "Sample Stacks", "", "","showList", the long id of me,"sample"
    end if
-   if revIDEExtensions("snippet") is an array then
+   if oxtIDEExtensions("snippet") is an array then
       addFrameItem "snippet","header", "navigation", "Snippets", "", "","showList", the long id of me,"snippet"
    end if
    -- OXT-Beyond: no Repo or Playground tab. Both showed a web stack from
@@ -98,7 +98,7 @@ on showWebPlaygound
 end showWebPlaygound
 
 on preferenceChanged pPreference, pValue
-   revIDESetPreference pPreference, pValue
+   oxtIDESetPreference pPreference, pValue
 end preferenceChanged
 
 on installNew
@@ -117,7 +117,7 @@ on installExtension pExtensionPathOrURL, pTypeID, pType
    -- went to the local-file install and failed)
    if pExtensionPathOrURL begins with "http" then
       // get from extensions store
-      revIDEExtensionDownloadAndInstall pExtensionPathOrURL, pType
+      oxtIDEExtensionDownloadAndInstall pExtensionPathOrURL, pType
    else if pExtensionPathOrURL begins with "data:" then -- data:application/octet-stream;base64,...
       -- OXT-Beyond: a package handed over as a base64 data URI
       set the itemDelimiter to comma
@@ -128,7 +128,7 @@ on installExtension pExtensionPathOrURL, pTypeID, pType
       end if
    else
       // get from local .lce file
-      revIDEExtensionInstall pExtensionPathOrURL, pType
+      oxtIDEExtensionInstall pExtensionPathOrURL, pType
    end if
    unlock screen
 end installExtension
@@ -152,7 +152,7 @@ on installExtensionB64Decode pExtensionB64Encoded, pResID, pExtensionType
       if pResID ends with ".lce" then
          delete char -4 to -1 of pResID
       end if
-      put revIDESpecialFolderPath("downloading extensions") & slash & pResID & ".lce" into tFile
+      put oxtIDESpecialFolderPath("downloading extensions") & slash & pResID & ".lce" into tFile
    else
       answer error "Not an extension identifier:" && pResID
       exit installExtensionB64Decode

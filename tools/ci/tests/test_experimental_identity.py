@@ -152,15 +152,15 @@ class UserFolders(unittest.TestCase):
         self.assertIn('constant kLinuxUserFolderName = "oxt-beyond-experimental"', self.home)
         self.assertNotIn('constant kUserFolderName = "OXT-Beyond"\n', self.home)
         for sub in ('preferences', 'cache', 'crashlogs', 'documentationcache'):
-            self.assertIn('put the folder & slash & "." & revInternal__LinuxUserFolderName() & "/%s"' % sub,
+            self.assertIn('put the folder & slash & "." & oxtInternal__LinuxUserFolderName() & "/%s"' % sub,
                           self.home)
-        self.assertIn('put "~/." & revInternal__LinuxUserFolderName() & "/logs/"', self.home)
+        self.assertIn('put "~/." & oxtInternal__LinuxUserFolderName() & "/logs/"', self.home)
         self.assertNotIn('"." & kLinuxUserFolderName', self.home)
         self.assertNotIn('toLower(tForkName)', self.home)
         self.assertNotIn('toLower(kUserFolderName)', self.home)
 
     def test_its_own_user_folder(self):
-        fn = re.search(r'^command revInternal__SetupCustomizationPath\b.*?^end revInternal__SetupCustomizationPath',
+        fn = re.search(r'^command oxtInternal__SetupCustomizationPath\b.*?^end oxtInternal__SetupCustomizationPath',
                        self.home, re.M | re.S).group(0)
         code = '\n'.join(l for l in fn.split('\n') if not l.strip().startswith('--'))
         self.assertIn('"OXT-Beyond_Experimental_extensions"', code)
@@ -181,14 +181,14 @@ class UserFolders(unittest.TestCase):
         # experimental.1 kept them (web-ide.yml's upgrade job, kept step)
         self.assertIn('constant kWebUserFolderName = "oxt-beyond"', self.home)
         self.assertIn('constant kWebCustomizationFolderName = "OXT-Beyond_extensions"', self.home)
-        fn = re.search(r'^private function revInternal__LinuxUserFolderName\n(.*?)^end revInternal__LinuxUserFolderName',
+        fn = re.search(r'^private function oxtInternal__LinuxUserFolderName\n(.*?)^end oxtInternal__LinuxUserFolderName',
                        self.home, re.M | re.S)
         self.assertIsNotNone(fn)
         body = [l.strip() for l in fn.group(1).split('\n') if l.strip()]
         self.assertEqual(body, ['if the platform is "HTML5" then return kWebUserFolderName',
                                 'return kLinuxUserFolderName'])
-        # (the web IDE's folders are Linux's: revEnvironmentPlatform)
-        platform = re.search(r'function revEnvironmentPlatform\b.*?end revEnvironmentPlatform', self.home, re.S).group(0)
+        # (the web IDE's folders are Linux's: oxtEnvironmentPlatform)
+        platform = re.search(r'function oxtEnvironmentPlatform\b.*?end oxtEnvironmentPlatform', self.home, re.S).group(0)
         self.assertRegex(platform, r'case "HTML5"\n\s*case "Linux"\n\s*put "Linux" into tPlatform')
 
     def test_oxt_beyond_s_mac_folder_is_never_moved(self):

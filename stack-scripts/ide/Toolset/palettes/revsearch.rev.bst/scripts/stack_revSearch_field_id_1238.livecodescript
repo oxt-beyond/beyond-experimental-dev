@@ -5,32 +5,35 @@ script "stack_revSearch_field_id_1238"
 -- the script that runs, so change it there, not here.
 
 on keyDown
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
   pass keyDown
 end keyDown
 
 on deleteKey
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
   pass deleteKey
 end deleteKey
 
 on backSpaceKey
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
   pass backSpaceKey
 end backSpaceKey
 
 on cutKey
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
   pass cutKey
 end cutKey
 
 on closeField
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
 end closeField
 
-on revEnabler
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtEnabler
    -- MM-2011-08-08: Always enable replace button allowing for replace with empty
    enable btn "Replace" of cd 1 of stack "revSearch"
    --if the text of fld "Replace" of cd 1 of stack "revSearch" is empty then disable btn "Replace" of cd 1 of stack "revSearch"
    --else enable btn "Replace" of cd 1 of stack "revSearch"
-end revEnabler
+end oxtEnabler

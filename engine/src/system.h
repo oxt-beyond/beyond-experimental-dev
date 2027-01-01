@@ -94,6 +94,14 @@ struct OXTSystemFileHandle
 	virtual bool Truncate(void) = 0;
 	virtual bool Sync(void) = 0;
 	virtual bool Flush(void) = 0;
+
+	// Writes what the file still holds back, before it is closed. (The files
+	// of Windows hold nothing back, and a flush there waits for the disk
+	// itself: they do nothing here.)
+	virtual bool EndWriting(void)
+	{
+		return Flush();
+	}
 	
 	virtual bool PutBack(char p_char) = 0;
 	
@@ -561,6 +569,7 @@ struct OXTWindowsSystemServiceInterface: public OXTServiceInterface
     virtual bool SetRegistry(OXTStringRef p_key, OXTValueRef p_value, OXTSRegistryValueType p_type, OXTStringRef& r_error) = 0;
     virtual bool DeleteRegistry(OXTStringRef p_key, OXTStringRef& r_error) = 0;
     virtual bool ListRegistry(OXTStringRef p_path, OXTListRef& r_list, OXTStringRef& r_error) = 0;
+    virtual OXTSRegistryValueType RegistryTypeFromString(OXTStringRef p_type) = 0;
     
     virtual void ResetTime() = 0;
 };
@@ -649,16 +658,31 @@ struct OXTSystemInterface
 	virtual bool GetTemporaryFileName(OXTStringRef& r_tmp_name) = 0;
 	
 	virtual bool ListFolderEntries(OXTStringRef p_folder, OXTSystemListFolderEntriesCallback p_callback, void *x_context) = 0;
+	// The line of "the detailed files" for an entry, with its name as given. What a
+	// system does not know of it is empty there. (This one is for a system that
+	// has owners and groups, and no time of creation.)
+	virtual bool DescribeFolderEntry(OXTStringRef p_name, const OXTSystemFolderEntry& p_entry, OXTStringRef& r_details);
     
     // ST-2014-12-18: [[ Bug 14259 ]] Returns the executable from the system tools, not from argv[0]
 	virtual bool PathToNative(OXTStringRef p_path, OXTStringRef& r_native) = 0;
 	virtual bool PathFromNative(OXTStringRef p_native, OXTStringRef& r_path) = 0;
 	virtual bool ResolvePath(OXTStringRef p_path, OXTStringRef& r_resolved_path) = 0;
+	// Whether ResolvePath puts what a link points to in the link's place
+	// (Windows resolves a path by its letters alone)
+	virtual bool ResolvePathFollowsLinks(void)
+	{
+		return true;
+	}
 	
 	virtual bool LongFilePath(OXTStringRef p_path, OXTStringRef& r_long_path) = 0;
 	virtual bool ShortFilePath(OXTStringRef p_path, OXTStringRef& r_short_path) = 0;
 
 	virtual bool Shell(OXTStringRef filename, OXTDataRef& r_data, int& r_retcode) = 0;
+	// Whether programs end the lines that they write with a return and a line feed
+	virtual bool ShellEndsLinesWithReturn(void)
+	{
+		return false;
+	}
 
 	virtual uint32_t TextConvert(const void *p_string, uint32_t p_string_length, void *r_buffer, uint32_t p_buffer_length, uint32_t p_from_charset, uint32_t p_to_charset) = 0;
 	virtual bool TextConvertToUnicode(uint32_t p_input_encoding, const void *p_input, uint4 p_input_length, void *p_output, uint4& p_output_length, uint4& r_used) = 0;

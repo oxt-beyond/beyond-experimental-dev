@@ -212,7 +212,7 @@ class AcademyTest(unittest.TestCase):
     def test_stages_that_were_are_as_they_were(self):
         arg = handler(self.script, 'acStageArg')
         self.assertIn('return pStage is true or pStage is "yes"', arg)
-        self.assertIn('acStageArg(pStage)', handler(self.script, 'revAcademyRun'))
+        self.assertIn('acStageArg(pStage)', handler(self.script, 'oxtAcademyRun'))
         self.assertIn('acStageArg(sCourses[sCourse]["lesson"][sLesson[sCourse]]["stage"])',
                       handler(self.script, 'acStageLesson'))
         self.assertIn('return pKind is "box2d" or pKind is "box3d"', handler(self.script, 'acIsGameKind'))

@@ -293,7 +293,8 @@ public:
     
     virtual bool Write(const void *p_buffer, uint32_t p_length)
     {
-        if (fwrite(p_buffer, 1, p_length, m_fptr) != p_length)
+        // (An empty value may have no memory)
+        if (p_length != 0 && fwrite(p_buffer, 1, p_length, m_fptr) != p_length)
             return false;
         
         return true;
@@ -1113,6 +1114,24 @@ IO_handle OXTLinuxFiles::OpenFd(uint32_t p_fd, intenum_t p_mode)
     return t_handle;
 }
 
+// OXT-Beyond: a port that is opened does not become the engine's terminal. It did where the engine
+// had none (begun by a desktop, by a service, or by setsid), and then the engine was ended, or its
+// scripts were stopped, as soon as the port was gone: when an adapter was unplugged, say
+static FILE *open_device(const char *p_path, int p_flags, const char *p_mode)
+{
+    int t_fd;
+    t_fd = open(p_path, p_flags | O_NOCTTY, 0666);
+    if (t_fd == -1)
+        return NULL;
+
+    FILE *t_file;
+    t_file = fdopen(t_fd, p_mode);
+    if (t_file == NULL)
+        close(t_fd);
+
+    return t_file;
+}
+
 IO_handle OXTLinuxFiles::OpenDevice(OXTStringRef p_path, intenum_t p_mode)
 {
     IO_handle t_handle = NULL;
@@ -1122,16 +1141,16 @@ IO_handle OXTLinuxFiles::OpenDevice(OXTStringRef p_path, intenum_t p_mode)
     /* UNCHECKED */ t_path_sys.Lock(p_path);
 
     if (p_mode == kOXTOpenFileModeRead)
-        t_fptr = fopen(*t_path_sys, IO_READ_MODE);
+        t_fptr = open_device(*t_path_sys, O_RDONLY, IO_READ_MODE);
     else if (p_mode == kOXTOpenFileModeWrite)
-        t_fptr = fopen(*t_path_sys, IO_WRITE_MODE);
+        t_fptr = open_device(*t_path_sys, O_WRONLY | O_CREAT | O_TRUNC, IO_WRITE_MODE);
     else if (p_mode == kOXTOpenFileModeUpdate)
-        t_fptr = fopen(*t_path_sys, IO_UPDATE_MODE);
+        t_fptr = open_device(*t_path_sys, O_RDWR, IO_UPDATE_MODE);
     else if (p_mode == kOXTOpenFileModeAppend)
-        t_fptr = fopen(*t_path_sys, IO_APPEND_MODE);
+        t_fptr = open_device(*t_path_sys, O_WRONLY | O_CREAT | O_APPEND, IO_APPEND_MODE);
 
     if (t_fptr == NULL && p_mode != kOXTOpenFileModeRead)
-        t_fptr = fopen(*t_path_sys, IO_CREATE_MODE);
+        t_fptr = open_device(*t_path_sys, O_RDWR | O_CREAT | O_TRUNC, IO_CREATE_MODE);
 
     if (t_fptr != NULL)
     {

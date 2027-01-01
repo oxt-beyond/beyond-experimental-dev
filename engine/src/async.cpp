@@ -285,9 +285,7 @@ static bool OXTAsyncEventData(OXTAsyncEvent& x_event, OXTDataRef& r_data)
 	return true;
 }
 
-/* The output of a shell command as shell() gives it (OXTS_runcmd): the
- * bytes as native text, with line endings made line feeds where shell()
- * makes them so */
+/* The output of a shell command as shell() gives it */
 static bool OXTAsyncEventShellText(const OXTAsyncEvent& p_event, OXTStringRef& r_text)
 {
 	if (p_event.length == 0 || p_event.data == nullptr)
@@ -296,22 +294,7 @@ static bool OXTAsyncEventShellText(const OXTAsyncEvent& p_event, OXTStringRef& r
 		return true;
 	}
 
-	OXTAutoStringRef t_text;
-	if (!OXTStringCreateWithNativeChars(
-				reinterpret_cast<const char_t *>(p_event.data),
-				(uindex_t)p_event.length, &t_text))
-		return false;
-
-#if defined(_SERVER) || defined(_WINDOWS)
-	return OXTStringNormalizeLineEndings(
-			*t_text, kOXTStringLineEndingStyleLF,
-			kOXTStringLineEndingOptionNormalizePSToLineEnding |
-					kOXTStringLineEndingOptionNormalizeLSToVT,
-			r_text, nullptr);
-#else
-	r_text = OXTValueRetain(*t_text);
-	return true;
-#endif
+	return OXTS_shelltext(p_event.data, p_event.length, r_text);
 }
 
 /* A folder's listing as text. The names are as the system gave them:

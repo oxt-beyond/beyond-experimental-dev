@@ -71,14 +71,14 @@ command spShellMark pLine
    end if
 end spShellMark
 
--- The builder's progress steps (revStandaloneProgress sends them to the
+-- The builder's progress steps (oxtStandaloneProgress sends them to the
 -- Standalone Settings stack when its dialogs are on), as they come
-on revUpdateStandaloneProgress pMessage
+on oxtUpdateStandaloneProgress pMessage
    if sCase is not empty then
       spRecord "PROGRESS" && sCase && the milliseconds - sCaseStart && pMessage
    end if
-   pass revUpdateStandaloneProgress
-end revUpdateStandaloneProgress
+   pass oxtUpdateStandaloneProgress
+end oxtUpdateStandaloneProgress
 
 on spRun
    local tError, tTargets, tCase
@@ -111,7 +111,7 @@ end spRun
 function spTargets
    local tTarget, tTargets
    repeat for each item tTarget in "MacOSX x86-64,Windows x86-64,Linux x64"
-      if there is a file revSBEnginePath(tTarget) or there is a folder revSBEnginePath(tTarget) then
+      if there is a file oxtSBEnginePath(tTarget) or there is a folder oxtSBEnginePath(tTarget) then
          put tTarget & comma after tTargets
       end if
    end repeat
@@ -131,7 +131,7 @@ command spBuild pCase, pTargets
    create button "Go"
    if pCase is "scripts" then spAddScriptedButtons
    put tStack into tSet["name"]
-   repeat for each item tTarget in revSBDesktopTargets()
+   repeat for each item tTarget in oxtSBDesktopTargets()
       put tTarget is among the items of pTargets into tSet[tTarget]
    end repeat
    if pCase is "browser" then
@@ -155,17 +155,17 @@ command spBuild pCase, pTargets
    spRecord "CASE" && pCase && "start"
    -- the builder's dialogs on, as a person has them, with its success
    -- message left out (pSuppressSuccessMsg)
-   dispatch "revSetTestEnvironment" to stack "Home" with false
+   dispatch "oxtSetTestEnvironment" to stack "Home" with false
    try
       dispatch "revSaveAsStandalone" to stack "revSaveAsStandalone" with tStack, tOut, false, true
       put the result into tResult
    finally
-      dispatch "revSetTestEnvironment" to stack "Home" with true
+      dispatch "oxtSetTestEnvironment" to stack "Home" with true
    end try
    spRecord "CASE" && pCase && "end" && the milliseconds - sCaseStart
    spShellMark "CASE" && pCase && "end"
    put empty into sCase
-   put revStandaloneGetWarnings() into tWarnings
+   put oxtStandaloneGetWarnings() into tWarnings
    if there is a stack "revBuildResults" then close stack "revBuildResults"
    if there is a stack "revStandaloneProgress" then close stack "revStandaloneProgress"
 

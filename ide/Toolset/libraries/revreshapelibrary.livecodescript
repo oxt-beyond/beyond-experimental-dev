@@ -3,6 +3,9 @@
 -- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
 -- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    // SN-2015-05-13: [[ Bug 15365 ]] Make sure that we don't catch
    //  extensionInitialize message if we are not the target
@@ -19,30 +22,30 @@ end extensionFinalize
 on revNewTool
    if the long id of me is among the lines of the frontScripts then
       select empty
-      revSetMarkers true
+      oxtSetMarkers true
       remove script of me from front
    end if
 end revNewTool
 
-on revReshapeGraphic
+on oxtReshapeGraphic
    local gREVObjectsList
    if the long id of me is not among the lines of the frontScripts then
       choose pointer tool
       insert script of me into front
       put empty into gREVObjectsList
-      revSetMarkers
+      oxtSetMarkers
    else
-      revSetMarkers true
+      oxtSetMarkers true
       remove script of me from front
    end if
-end revReshapeGraphic
+end oxtReshapeGraphic
 
 on mouseDown
   local tClickedLoc, tOriginalPoints, tClickedX, tClickedY, tMinDistance, tPrevDistance, tAfterDistance, tPrevDistance2, tAfterDistance2, tEarlierPointMoved, tAfterPointMoved
   local tDistance
   if word 1 of the name of the target is not "graphic" then pass mouseDown
   if the tool is not "pointer tool" then
-    revSetMarkers
+    oxtSetMarkers
     remove the script of me from front
     pass mouseDown
   end if
@@ -144,15 +147,15 @@ on selectedObjectChanged
     end if
   end repeat
   if tReshapableGrc then
-    revSetMarkers
+    oxtSetMarkers
   else
-    send "revSetMarkers true" to me
+    send "oxtSetMarkers true" to me
     remove the script of me from front
   end if
   pass selectedObjectChanged
 end selectedObjectChanged
 
-on revSetMarkers pRemove
+on oxtSetMarkers pRemove
   local tObjectsList, tCustomKeysList
   global gREVObjectsList
   put (the selObj) into tObjectsList
@@ -211,4 +214,4 @@ on revSetMarkers pRemove
       put l & cr after gREVObjectsList
     end repeat
   end if
-end revSetMarkers
+end oxtSetMarkers

@@ -1,14 +1,21 @@
 ﻿script "revStandaloneSettingsNew"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 local sSelectedStack
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
 on preOpenStack
    local tSelected
-   put revIDESelectedObjects() into tSelected
+   put oxtIDESelectedObjects() into tSelected
    if tSelected is empty then
       exit preOpenStack
    end if
    
-   put revIDEStackOfObject(line 1 of tSelected) into sSelectedStack
+   put oxtIDEStackOfObject(line 1 of tSelected) into sSelectedStack
    
    if the cRevStandaloneSettings of sSelectedStack is empty then
       dispatch "revDefaultStandaloneSettings" to stack "revSBLibrary" with sSelectedStack
@@ -17,19 +24,19 @@ on preOpenStack
    inspectorTitleUpdate
    
    # Set the inspector behaviour
-   dispatch "setAsBehavior" to revIDEInspectorBehavior() with the long id of me
+   dispatch "setAsBehavior" to oxtIDEInspectorBehavior() with the long id of me
 end preOpenStack
 
 on openStack   
    lock screen
    # Register of IDE messages
-   revIDESubscribe "ideSelectedObjectChanged"
+   oxtIDESubscribe "ideSelectedObjectChanged"
    inspectorMessagesRegister
    
    set the navigationDisplayStyle of me to "names"
    
    # Get a list of the properties and groups we'll be displaying
-   set the inspectorData of me to revIDEStandaloneSettingsInfo()
+   set the inspectorData of me to oxtIDEStandaloneSettingsInfo()
    
    set the visible of me to true
    unlock screen
@@ -38,7 +45,7 @@ end openStack
 on closeStack
    ## Unsubscribe from all messges
    inspectorMessagesDeRegister
-   revIDEUnsubscribe "ideNameChanged"
+   oxtIDEUnsubscribe "ideNameChanged"
 end closeStack
 
 on resizeStack
@@ -50,21 +57,21 @@ end resizeStack
 #####################
 
 on inspectorMessagesRegister
-   revIDESubscribe "ideSelectedObjectChanged"
-   revIDESubscribe "ideResumeStack"
-   revIDESubscribe "ideNewStack"
-   revIDESubscribe "ideInspectObjects"
-   revIDESubscribe "ideCloseStack"
-   revIDESubscribe "ideNameChanged"
+   oxtIDESubscribe "ideSelectedObjectChanged"
+   oxtIDESubscribe "ideResumeStack"
+   oxtIDESubscribe "ideNewStack"
+   oxtIDESubscribe "ideInspectObjects"
+   oxtIDESubscribe "ideCloseStack"
+   oxtIDESubscribe "ideNameChanged"
 end inspectorMessagesRegister
 
 on inspectorMessagesDeRegister
-   revIDEUnsubscribe "ideSelectedObjectChanged"
-   revIDEUnsubscribe "ideResumeStack"
-   revIDEUnsubscribe "ideInspectObjects"
-   revIDEUnsubscribe "ideNewStack"
-   revIDEUnsubscribe "ideCloseStack"
-   revIDEUnsubscribe "ideNameChanged"
+   oxtIDEUnsubscribe "ideSelectedObjectChanged"
+   oxtIDEUnsubscribe "ideResumeStack"
+   oxtIDEUnsubscribe "ideInspectObjects"
+   oxtIDEUnsubscribe "ideNewStack"
+   oxtIDEUnsubscribe "ideCloseStack"
+   oxtIDEUnsubscribe "ideNameChanged"
 end inspectorMessagesDeRegister 
 
 private on inspectorTitleUpdate
@@ -81,7 +88,7 @@ end inspectorTitleUpdate
 
 # Sent by an editor when a property value is being changed
 on editorValueChanged pProperty, pValue, pLockUpdates
-   revIDEStandaloneSettingsSet sSelectedStack, pProperty, pValue
+   oxtIDEStandaloneSettingsSet sSelectedStack, pProperty, pValue
    inspectorFill
 end editorValueChanged
 
@@ -97,7 +104,7 @@ on ideInspectObjects pStack
    end if
    
    # Get a list of the properties and groups we'll be displaying
-   set the inspectorData of me to revIDEStandaloneSettingsInfo()
+   set the inspectorData of me to oxtIDEStandaloneSettingsInfo()
    inspectorTitleUpdate
 end ideInspectObjects
 
@@ -121,7 +128,7 @@ on ideSelectedObjectChanged
    
    # Get the selected objects
    local tSelectedStack
-   put revIDEStackOfObject(line 1 of revIDESelectedObjects()) into tSelectedStack
+   put oxtIDEStackOfObject(line 1 of oxtIDESelectedObjects()) into tSelectedStack
    if tSelectedStack is sSelectedStack then exit ideSelectedObjectChanged
    if tSelectedStack is empty then
       inspectorClear
@@ -141,18 +148,18 @@ end idePreferenceChanged
    
 
 # Sent by the IDE when a property has changed
-on revIDEPropertyChanged
+on oxtIDEPropertyChanged
    # Get values for properties in given group
    
    # Set values for all editors
    
    # Layout
-end revIDEPropertyChanged
+end oxtIDEPropertyChanged
 
 getProp displayData
    local tSettingsA, tSectionName
    put inspectorSectionGetName() into tSectionName
-   put revIDEStandaloneSettings(sSelectedStack, tSectionName) into tSettingsA
+   put oxtIDEStandaloneSettings(sSelectedStack, tSectionName) into tSettingsA
    
    # Handle the disabled / enabled state of editors
    local tBuildFor
@@ -218,16 +225,16 @@ getProp showSubSections [pSection]
 end showSubSections
 
 function inspectorSectionIcon pSection
-   return revIDEStandaloneSectionNameToIconName(pSection)
+   return oxtIDEStandaloneSectionNameToIconName(pSection)
 end inspectorSectionIcon
 
-function revStandaloneSettingsStackFiles
+function oxtStandaloneSettingsStackFiles
    
-end revStandaloneSettingsStackFiles
+end oxtStandaloneSettingsStackFiles
 
-function revStandaloneSettingsRelativePath pPath
-   return revIDERelativeStackPath(sSelectedStack, pPath)
-end revStandaloneSettingsRelativePath
+function oxtStandaloneSettingsRelativePath pPath
+   return oxtIDERelativeStackPath(sSelectedStack, pPath)
+end oxtStandaloneSettingsRelativePath
 
 on inspectorAddActions
    addFrameItem "inspectorTarget", "header", "action", "Select stack to inspect", "bullseye", "bullseye", "inspectorTreeMenuDisplay", the long id of me 
@@ -254,7 +261,7 @@ on inspectorTreeMenuDisplay
    set the defaultStack to tDefaultStack
    
    if gREVShowStacks then put the openStacks into tOpenStacks
-   else put revFilterStacksList(the openStacks) into tOpenStacks
+   else put oxtFilterStacksList(the openStacks) into tOpenStacks
    put empty into tStacks
    local tCheck
    repeat for each line l in tOpenStacks

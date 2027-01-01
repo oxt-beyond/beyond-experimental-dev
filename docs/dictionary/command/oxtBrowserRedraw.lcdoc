@@ -1,0 +1,48 @@
+Name: oxtBrowserRedraw
+
+Synonyms: revBrowserRedraw, xbrowser_redraw
+
+Type: command
+
+Syntax: oxtBrowserRedraw <instanceId>
+
+Syntax: XBrowser_Redraw [<instanceId>]
+
+Summary:
+Redraws the specified browser.
+
+Introduced: 2.8.1
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+oxtBrowserRedraw tBrowserId
+
+Parameters:
+instanceId:
+The integer identifier of a browser object
+
+The result:
+The <oxtBrowserRedraw> command puts empty into the <result>.
+
+Description:
+The <oxtBrowserRedraw> command redraws the current page in the browser
+specified by the <instanceId>. Redrawing the page does not require the
+page to be refreshed.
+
+>*Note:* For general information on using the browser library, see the
+> notes in the <oxtBrowserOpen> <function> reference.
+
+>*Note:* The word <oxtBrowserRedraw> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtBrowserNavigate (command), result (function),
+oxtBrowserOpen (function), function (glossary)
+

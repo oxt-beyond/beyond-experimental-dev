@@ -16,8 +16,8 @@
 
 """A new HyperCard import looks like HyperCard (the HyperCard roadmap's
 decisions A and B): white paper and black-and-white buttons
-(revHyperCardClassicLook), and the Mac fonts it names shown in look-alikes
-(revHyperCardMacFonts: Chicago in the public-domain ChicagoFLF, Geneva,
+(oxtHyperCardClassicLook), and the Mac fonts it names shown in look-alikes
+(oxtHyperCardMacFonts: Chicago in the public-domain ChicagoFLF, Geneva,
 New York, Monaco and Palatino in faces of their kind). Each can be turned
 off: File > Import Stack's "Classic HyperCard Look" and "Mac Font
 Look-alikes" on the desktop, and a box on the web Stack Player's page for
@@ -66,12 +66,12 @@ class ImportMenu(unittest.TestCase):
 
     def test_mac_fonts_item_follows_its_preference(self):
         self.assertIn('toggleMenuItem("Mac Font Look-alikes/|hypercardfonts", '
-                      'revIDEGetPreference("cHyperCardMacFonts") is not false)', self.menubar)
+                      'oxtIDEGetPreference("cHyperCardMacFonts") is not false)', self.menubar)
 
     def test_mac_fonts_item_turns_its_preference_over(self):
         self.assertRegex(self.menubar, r'if item 2 of pWhich is "hypercardfonts" then\s+'
-                         r'revIDESetPreference "cHyperCardMacFonts", '
-                         r'\(revIDEGetPreference\("cHyperCardMacFonts"\) is false\)')
+                         r'oxtIDESetPreference "cHyperCardMacFonts", '
+                         r'\(oxtIDEGetPreference\("cHyperCardMacFonts"\) is false\)')
 
     def test_classic_look_item_is_still_there(self):
         self.assertIn('"Classic HyperCard Look/|hypercardlook"', self.menubar)
@@ -80,7 +80,7 @@ class ImportMenu(unittest.TestCase):
         tour = read('tools', 'ci', 'web-ide-tour.livecodescript')
         m = re.search(r'constant kImportStackPrefs = "([^"]*)"', tour)
         prefs = m.group(1).split(',')
-        for pref in re.findall(r'revIDEGetPreference\("(cHyperCard\w+)"\) is not false\) & return after tFile',
+        for pref in re.findall(r'oxtIDEGetPreference\("(cHyperCard\w+)"\) is not false\) & return after tFile',
                                self.menubar):
             self.assertIn(pref, prefs)
 
@@ -88,15 +88,15 @@ class ImportMenu(unittest.TestCase):
 class ImportStack(unittest.TestCase):
     def setUp(self):
         self.importer = handler(read('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript'),
-                                'revIDEImportHyperCardStack')
+                                'oxtIDEImportHyperCardStack')
 
     def test_mac_fonts_unless_turned_off(self):
-        self.assertRegex(self.importer, r'revIDEGetPreference\("cHyperCardMacFonts"\) is not false then\s+'
-                         r'try\s+revHyperCardUseMacFonts\s+revHyperCardMacFonts tStack\s+catch')
+        self.assertRegex(self.importer, r'oxtIDEGetPreference\("cHyperCardMacFonts"\) is not false then\s+'
+                         r'try\s+oxtHyperCardUseMacFonts\s+oxtHyperCardMacFonts tStack\s+catch')
 
     def test_after_the_classic_look(self):
-        self.assertLess(self.importer.index('revHyperCardClassicLook tStack'),
-                        self.importer.index('revHyperCardMacFonts tStack'))
+        self.assertLess(self.importer.index('oxtHyperCardClassicLook tStack'),
+                        self.importer.index('oxtHyperCardMacFonts tStack'))
 
 
 class ChicagoFLF(unittest.TestCase):
@@ -114,12 +114,12 @@ class ChicagoFLF(unittest.TestCase):
         # revIDELibrary loads the *.ttf files of the fonts folder itself
         # (files(), which does not look into the folders inside it)
         ide = read('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript')
-        self.assertIn('put files(revIDESpecialFolderPath("fonts")) into tFonts', ide)
+        self.assertIn('put files(oxtIDESpecialFolderPath("fonts")) into tFonts', ide)
         self.assertNotIn('ChicagoFLF.ttf', os.listdir(FONTS))
 
     def test_library_finds_it(self):
         library = handler(read('ide', 'Toolset', 'libraries', 'revhypercardscriptlibrary.livecodescript'),
-                          'revHyperCardMacFontFile')
+                          'oxtHyperCardMacFontFile')
         self.assertIn('/resources/supporting_files/fonts/hypercard/ChicagoFLF.ttf', library)
         # the library sits two folders below Toolset
         self.assertTrue(os.path.isfile(os.path.join(TOOLSET, 'libraries', 'revhypercardscriptlibrary.livecodescript')))
@@ -127,9 +127,9 @@ class ChicagoFLF(unittest.TestCase):
     def test_front_script_loads_it_for_an_imported_stack_only(self):
         front = handler(read('ide', 'Toolset', 'libraries', 'revfrontscriptlibrary.livecodescript'), 'preOpenStack')
         self.assertRegex(front, r'if "ChicagoFLF" is in the uHyperCard\["fonts"\] of tOpening then\s+'
-                         r'revHyperCardUseMacFonts')
+                         r'oxtHyperCardUseMacFonts')
         # inside a try: an error there must not stop a stack opening
-        load = front.index('revHyperCardUseMacFonts')
+        load = front.index('oxtHyperCardUseMacFonts')
         self.assertLess(front.rindex('try', 0, load), load)
         self.assertGreater(front.index('end try', load), load)
 

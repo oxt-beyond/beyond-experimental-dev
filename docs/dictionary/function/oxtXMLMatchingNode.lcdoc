@@ -1,0 +1,95 @@
+Name: oxtXMLMatchingNode
+
+Synonyms: revXMLMatchingNode
+
+Type: function
+
+Syntax: oxtXMLMatchingNode(<treeID>, <startNode>, <childName>, <attributeName>, <attributeValue>, <depth> [, <caseSensitive>])
+
+Summary:
+Finds the <node> in an <XML tree> where the specified attribute of the
+<node> has the specified value.
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLMatchingNode(1,oxtXMLRootNode(1),,"PubYear","2001",-1)
+
+Example:
+put oxtXMLMatchingNode(thisTree,it,field "Category",thisAttr,"Yes",4) after tFoundNodePaths
+
+Parameters:
+treeID:
+The number returned by the oxtXMLCreateTree or oxtXMLCreateTreeFromFile
+function when you created the XML tree.
+
+startNode:
+The path to the node where you want to start.
+
+childName (string):
+A string specifying which child nodes to scan. If it is empty, all child
+nodes are scanned. Otherwise, only child nodes whose name matches the
+childName are scanned.
+
+attributeName:
+The name of the attribute you want to examine.
+
+attributeValue:
+The value that the attributeName must have to be found.
+
+depth:
+The depth specifies how many generations to scan. If you specify 1, the
+parentNode's child nodes are scanned, but not their child nodes. To scan
+all generations, specify -1 as the depth.
+
+caseSensitive (bool):
+True or false and determines whether the attributeValue should be
+compared in a case-sensitive manner or not. If caseSensitive is not
+specified, then case is ignored when comparing attribute values (i.e.
+defaults to false).
+
+Returns:
+The <oxtXMLMatchingNode> <function> returns a string consisting of the
+path to the first node containing the specified attribute with the
+specified value.
+
+Description:
+Use the <oxtXMLMatchingNode> function to search for a <node> by its
+<attribute|attributes>. 
+
+If the <oxtXMLMatchingNode> <function> encounters an error, it
+<return|returns> an error message starting with "xmlerr".
+
+>*Important:*  The <oxtXMLMatchingNode> <function> is part of the 
+> <XML library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLMatchingNode> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: function (control structure),
+oxtXMLAttributeValues (function), oxtXMLChildNames (function),
+oxtXMLTree (function), oxtXMLAttributes (function),
+OpenXTalk custom library (glossary), node (glossary),
+Standalone Application Settings (glossary),
+standalone application (glossary), XML tree (glossary), return (glossary),
+attribute (glossary), XML library (library)
+
+Tags: text processing
+

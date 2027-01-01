@@ -111,7 +111,7 @@ private function tOpenBeyondReleaseNotes
    set the itemDelimiter to comma
    if there is no file tPath then return false
    try
-      dispatch "revReleaseNotesShow" to stack tPath
+      dispatch "oxtReleaseNotesShow" to stack tPath
       put it into tHow
    catch tError
       return false

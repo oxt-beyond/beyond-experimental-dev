@@ -54,7 +54,7 @@ Apple's <resource fork> format and its relationship with the <data fork>.
 > needed data to its <resource fork>.
 
 
-References: get (command), load (command), revCopyFile (command),
+References: get (command), load (command), oxtCopyFile (command),
 function (control structure), result (function), setResource (function),
 keyword (glossary), resource fork (glossary), resource (glossary),
 Mac OS (glossary), URL scheme (glossary), data fork (glossary),

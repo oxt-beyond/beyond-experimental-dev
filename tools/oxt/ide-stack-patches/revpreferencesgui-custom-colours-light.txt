@@ -17,13 +17,13 @@ replace:
 |      write mySECols to file myTmpVar|
 |      close file myTmpVar|
 |      -- finished writing|
-|      revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|      oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |      updateOpenScriptEditors|
 |      send colourScript to button "update" of stack "CustomScriptCol"|
 with:
 |      -- OXT-Beyond: those are for a dark background, and a light one starts|
 |      -- with the colours of the light scheme (revSEUtilities)|
-|      dispatch function "revSECustomSchemeStart" to stack "revseutilities" with fld "defaultCustom"|
+|      dispatch function "oxtSECustomSchemeStart" to stack "revseutilities" with fld "defaultCustom"|
 |      put the result into mySECols|
 |      -- write the file|
 |      put sFilePath & "customScriptColours.dat" into myTmpVar |
@@ -32,7 +32,7 @@ with:
 |      write mySECols to file myTmpVar|
 |      close file myTmpVar|
 |      -- finished writing|
-|      revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|      oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |      updateOpenScriptEditors|
 |      send colourScript to button "update" of stack "CustomScriptCol"|
 replace:
@@ -44,13 +44,13 @@ replace:
 |      write mySECols to file myTmpVar|
 |      close file myTmpVar|
 |      -- finished writing|
-|      revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|      oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |      updateOpenScriptEditors|
 |      send "colourScript" to button "update" of stack "CustomScriptCol"|
 with:
 |      -- OXT-Beyond: those are for a dark background, and a light one starts|
 |      -- with the colours of the light scheme (revSEUtilities)|
-|      dispatch function "revSECustomSchemeStart" to stack "revseutilities" with fld "defaultCustom"|
+|      dispatch function "oxtSECustomSchemeStart" to stack "revseutilities" with fld "defaultCustom"|
 |      put the result into mySECols|
 |      -- write the file|
 |      put sFilePath & "customScriptColours.dat" into myTmpVar |
@@ -59,7 +59,7 @@ with:
 |      write mySECols to file myTmpVar|
 |      close file myTmpVar|
 |      -- finished writing|
-|      revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
+|      oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"|
 |      updateOpenScriptEditors|
 |      send "colourScript" to button "update" of stack "CustomScriptCol"|
 replace:
@@ -73,9 +73,9 @@ with:
 |   repeat with tLine = 1 to the number of lines of field "iHateArrays"|
 |      put the textColor of line tLine of field "iHateArrays" & return after tNameCols|
 |   end repeat|
-|   dispatch function "revSENamesBackground" to stack "revseutilities" with pBkgndCol, tNameCols|
+|   dispatch function "oxtSENamesBackground" to stack "revseutilities" with pBkgndCol, tNameCols|
 |   put the result into pBkgndCol|
 |   set the backgroundColor of field "iHateArrays" to pBkgndCol|
-|   dispatch function "revSEChosenNameColor" to stack "revseutilities" with pBkgndCol|
+|   dispatch function "oxtSEChosenNameColor" to stack "revseutilities" with pBkgndCol|
 |   set the hiliteColor of field "iHateArrays" to the result|
 |end getSEBkgndCol|

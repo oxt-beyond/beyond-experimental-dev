@@ -395,6 +395,7 @@ end TestOpenABadName
 on TestOpenAnUnknownHost
    open socket to "no-such-host.invalid:80" with message "skOpened"
    TestAssertIs "the result, before anybody was asked", the result, empty
+   TestAssertIs "it has no address of this computer yet", hostAddress("no-such-host.invalid:80"), "0.0.0.0"
    _Expect "socketError tells it", "socketError no-such-host.invalid:80 [can't resolve hostname]"
    TestAssert "the socket is gone", _WaitUntilGone("no-such-host.invalid:80")
 end TestOpenAnUnknownHost

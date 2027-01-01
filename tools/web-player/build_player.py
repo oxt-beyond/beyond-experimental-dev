@@ -950,7 +950,7 @@ def check(site, samples, work):
         wait_for(third, lambda: any(x.startswith('PLAYER library') for x in third_lines[before:]), 'going home', 15)
 
         # HyperCard: a stack file with no extension, imported and its
-        # scripts fixed (revHyperCardFixScripts), and a disk image whose
+        # scripts fixed (oxtHyperCardFixScripts), and a disk image whose
         # stacks the player lists, one of them then copied out and opened
         hc_dir = os.path.join(work, 'hypercard')
         shutil.rmtree(hc_dir, ignore_errors=True)

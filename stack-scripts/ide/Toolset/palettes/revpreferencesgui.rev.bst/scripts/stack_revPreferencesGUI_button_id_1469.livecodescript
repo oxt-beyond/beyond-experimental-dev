@@ -13,5 +13,5 @@ on mouseUp
    set the hilite of btn "MsgboxTopLevel" to false
    set the hilite of btn "MsgboxDontMess" to true
    --
-   revUpdateAB
+   oxtUpdateAB
 end mouseUp

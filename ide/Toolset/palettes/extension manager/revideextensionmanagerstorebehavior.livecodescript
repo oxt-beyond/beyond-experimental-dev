@@ -82,7 +82,7 @@ on browserGoToExtensionPage pExtensionID
    nudgeBrowser
    unlock screen
    -- browserSetURL "https://openxtalk-org.github.io/OpenXTalk-Playground/Widgets/index.html"
-   -- browserSetURL revIDEWebPageURL("extensions") & pExtensionTypeID & slashs
+   -- browserSetURL oxtIDEWebPageURL("extensions") & pExtensionTypeID & slashs
    browserShow
 end browserGoToExtensionPage
 
@@ -100,12 +100,12 @@ on browserGoToExtensionStore
       -- doXTscriptInWidget "go last"
    end if
    -- browserSetURL "https://openxtalk-org.github.io/OpenXTalk-Playground/Widgets/index.html"
-   -- browserSetURL revIDEWebPageURL("extensions") & pExtensionTypeID & slashs
+   -- browserSetURL oxtIDEWebPageURL("extensions") & pExtensionTypeID & slashs
    
    -- if the url of widget "browser" of me is empty then
    -- impersonate Browser:
    -- set the userAgent of widget "browser" of card "web" of me to "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.77 Safari/537.36" -- was "LiveCode"
-   -- browserSetURL revIDEWebPageURL("extensions")
+   -- browserSetURL oxtIDEWebPageURL("extensions")
    nudgeBrowser
    unlock screen
    browserShow

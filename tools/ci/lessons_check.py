@@ -49,7 +49,7 @@ under the example (see "The stage" below); data-needs names the extensions the
 example uses (each a folder of --extensions with its module.lcm) and the
 externals ("external:revdb", from --externals), as the IDE loads them
 when it starts. The examples run with the Academy's own
-runner (tools/ci/lessons-check.livecodescript runs them with revAcademyRun
+runner (tools/ci/lessons-check.livecodescript runs them with oxtAcademyRun
 of --toolset, by default this checkout's ide/Toolset) on the engine
 --engine without the IDE (-ui), or the development engine of a build
 output (--bin). The extensions, the externals and lc-compile are looked

@@ -5,5 +5,5 @@ script "stack_revPreferencesGUI_button_id_1348"
 -- the script that runs, so change it there, not here.
 
 on mouseUp
-   revIDECheckForUpdates
+   oxtIDECheckForUpdates
 end mouseUp

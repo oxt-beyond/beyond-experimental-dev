@@ -8,7 +8,7 @@ script "stack_revRestore_button_id_1005"
 on menuPick pWhich
   switch pWhich
   case "Restore Development Tools"
-    revIDERestoreDevelopmentTools
+    oxtIDERestoreDevelopmentTools
     break
   end switch
 end menuPick

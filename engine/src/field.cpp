@@ -1974,12 +1974,12 @@ void OXTField::readscrollbars()
 	if (flags & F_HSCROLLBAR || getstate(CS_FOREIGN_HSCROLLBAR))
 	{
 		hscrollbar->getthumb(pos);
-		hscroll((int4)pos - textx, True);
+		hscroll(OXTRealToInteger<int4>(pos) - textx, True);
 	}
 	if (flags & F_VSCROLLBAR || getstate(CS_FOREIGN_VSCROLLBAR))
 	{
 		vscrollbar->getthumb(pos);
-		vscroll((int4)pos - texty, True);
+		vscroll(OXTRealToInteger<int4>(pos) - texty, True);
 	}
 	replacecursor(False, True);
 }

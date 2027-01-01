@@ -1,0 +1,30 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/reviconchooser.rev
+object: card id 1002
+replace:
+|   put revAbsoluteFolderListing(revEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons|
+|   put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons|
+|   put revCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList|
+with:
+|   put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons|
+|   put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons|
+|   put oxtCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList|
+object: scrollbar id 1004 of card id 1002
+replace:
+|  send "revRestoreRate" to me in 500 milliseconds|
+with:
+|  send "oxtRestoreRate" to me in 500 milliseconds|
+replace:
+|on revRestoreRate|
+|  set the repeatRate to lRestore|
+|end revRestoreRate|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtRestoreRate|
+|  set the repeatRate to lRestore|
+|end oxtRestoreRate|

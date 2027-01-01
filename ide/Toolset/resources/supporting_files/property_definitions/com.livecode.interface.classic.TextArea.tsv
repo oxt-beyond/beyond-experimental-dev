@@ -65,8 +65,8 @@ fixedLineHeight
 textHeight												
 margins							8					
 lockLoc							false					
-width::revIDESetRectProperty			com.livecode.pi.dimension				250					
-height::revIDESetRectProperty			com.livecode.pi.dimension				56					
+width::oxtIDESetRectProperty			com.livecode.pi.dimension				250					
+height::oxtIDESetRectProperty			com.livecode.pi.dimension				56					
 basicTableObject							false					
 maxEditableColumns												
 cellFormatting							false					

@@ -64,7 +64,7 @@ function getFriendlyObjectReference pObject
    put the long name of pObject into tReference
    
    local tStack
-   put revTargetStack(pObject) into tStack
+   put oxtTargetStack(pObject) into tStack
    
    if the mainstack of stack tStack is not tStack then
       put the mainstack of stack tStack into tStack

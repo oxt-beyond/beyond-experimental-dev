@@ -24,7 +24,7 @@ end closeReject
 #   various properties that may affect it.
 command update
    local tObject
-   send "revSEGetCurrentObject" to the cCaller of me
+   send "oxtSEGetCurrentObject" to the cCaller of me
    put the result into tObject
    
    # Obtain the handler list for the current object and put it into the Handler button.
@@ -59,11 +59,11 @@ command applySettings
    delete the last char of tParameters
    
    local tObject
-   send "revSEGetCurrentObject" to the cCaller of me
+   send "oxtSEGetCurrentObject" to the cCaller of me
    put the result into tObject
    
-   revMetadataSet tObject, "general", "debugEntryHandler", tHandler
-   revMetadataSet tObject, "general", "debugParameters", tParameters
+   oxtMetadataSet tObject, "general", "debugEntryHandler", tHandler
+   oxtMetadataSet tObject, "general", "debugParameters", tParameters
 end applySettings
 
 on preOpenStack
@@ -75,14 +75,14 @@ end preOpenStack
 
 on menuPick pItemName
    local tObject
-   send "revSEGetCurrentObject" to the cCaller of me
+   send "oxtSEGetCurrentObject" to the cCaller of me
    put the result into tObject
    updateParameters tObject
 end menuPick
 
 private command updateHandlerList pObject
    local tHandlers
-   send "revSEGetHandlerList" to the cCaller of me
+   send "oxtSEGetHandlerList" to the cCaller of me
    put the result into tHandlers
    
    local tDisplayHandlers, tStoreHandlers
@@ -103,7 +103,7 @@ end updateHandlerList
 
 private command updateCurrentHandler pObject
    local tHandler
-   put revMetadataGet(pObject, "general", "debugEntryHandler") into tHandler
+   put oxtMetadataGet(pObject, "general", "debugEntryHandler") into tHandler
    if tHandler is empty or tHandler is not among the lines of the cHandlers of button "Handler" of me then
       put seDefaultEntryPoint(pObject) into tHandler
       if tHandler is empty then
@@ -128,7 +128,7 @@ private command updateParameters pObject
    --log "tAvailableParameters: " & tAvailableParameters
    
    local tParameters
-   put revMetadataGet(pObject, "general", "debugParameters") into tParameters
+   put oxtMetadataGet(pObject, "general", "debugParameters") into tParameters
    
    local tList
    repeat for each item tParameter in tAvailableParameters
@@ -182,11 +182,11 @@ end ensureListObject
 
 function seDefaultEntryPoint pObject
    local tHandlers
-   send "revSEGetHandlerList" to the cCaller of me
+   send "oxtSEGetHandlerList" to the cCaller of me
    put the result into tHandlers
    
    local tBreakpoints
-   put revDebuggerListBreakpoints(pObject) into tBreakpoints
+   put oxtDebuggerListBreakpoints(pObject) into tBreakpoints
    
    local tPublicHandlers, tPublicHandlersWithBreakpoints
    repeat for each line tHandler in tHandlers

@@ -251,8 +251,8 @@ Boolean OXTGraphic::mfocus(int2 x, int2 y)
 				real8 t_angle = atan2(dy, dx);
 				real8 quanta = M_PI * 2.0 / (real8)OXTInterfacePaintToolSettings() . slices;
 				t_angle = floor((t_angle + quanta / 2.0) / quanta) * quanta;
-                mx = startx + (int2)(cos(t_angle) * length);
-				my = starty + (int2)(sin(t_angle) * length);
+                mx = startx + OXTRealToInteger<int2>(cos(t_angle) * length);
+				my = starty + OXTRealToInteger<int2>(sin(t_angle) * length);
 			}
 			// OXT-Beyond: (a script can take all the points away meanwhile)
 			if (nrealpoints != 0)
@@ -615,8 +615,8 @@ bool OXTGraphic::get_points_for_regular_polygon(OXTPoint *&r_points, uindex_t &r
 	for (i = 0 ; i < nsides ; i++)
 	{
 		real8 iangle = rangle + (real8)i * factor;
-		t_points[i].x = cx + (int2)(cos(iangle) * dx);
-		t_points[i].y = cy + (int2)(sin(iangle) * dy);
+		t_points[i].x = cx + OXTRealToInteger<int2>(cos(iangle) * dx);
+		t_points[i].y = cy + OXTRealToInteger<int2>(sin(iangle) * dy);
 	}
     
     // SN-2014-11-11: [[ Bug 13974 ]] The last side is linked to the first point, for a
@@ -784,12 +784,12 @@ void OXTGraphic::draw_arrow(OXTDC *dc, OXTPoint &p1, OXTPoint &p2)
 	real8 a1 = t_angle + 3.0 * M_PI / 4.0;
 	real8 a2 = t_angle - 3.0 * M_PI / 4.0;
 	real8 size = get_arrow_size();
-	pts[0].x = p2.x + (int2)(cos(t_angle) * size);
-	pts[0].y = p2.y + (int2)(sin(t_angle) * size);
-	pts[1].x = p2.x + (int2)(cos(a1) * size);
-	pts[1].y = p2.y + (int2)(sin(a1) * size);
-	pts[2].x = p2.x + (int2)(cos(a2) * size);
-	pts[2].y = p2.y + (int2)(sin(a2) * size);
+	pts[0].x = p2.x + OXTRealToInteger<int2>(cos(t_angle) * size);
+	pts[0].y = p2.y + OXTRealToInteger<int2>(sin(t_angle) * size);
+	pts[1].x = p2.x + OXTRealToInteger<int2>(cos(a1) * size);
+	pts[1].y = p2.y + OXTRealToInteger<int2>(sin(a1) * size);
+	pts[2].x = p2.x + OXTRealToInteger<int2>(cos(a2) * size);
+	pts[2].y = p2.y + OXTRealToInteger<int2>(sin(a2) * size);
 	dc->fillpolygon(pts, 3);
 }
 
@@ -893,11 +893,11 @@ OXTRectangle OXTGraphic::expand_minrect(const OXTRectangle &srect)
 		case F_POLYGON:
 		case F_CURVE:
 			if (getjoinstyle() == JoinMiter && m_stroke_miter_limit > 1)
-				t_linesize = (uint2)ceil(t_linesize * m_stroke_miter_limit);
+				t_linesize = OXTRealToInteger<uint2>(ceil(t_linesize * m_stroke_miter_limit));
 			[[fallthrough]];
 		case F_LINE:
 			if (getcapstyle() == CapProjecting)
-				t_linesize = OXTU_max(t_linesize, (uint2)ceil(t_linesize * 1.414213562));
+				t_linesize = OXTU_max(t_linesize, OXTRealToInteger<uint2>(ceil(t_linesize * 1.414213562)));
 			[[fallthrough]];
 		case F_REGULAR:
 			if (flags & (F_START_ARROW | F_END_ARROW))
@@ -973,11 +973,11 @@ OXTRectangle OXTGraphic::reduce_minrect(const OXTRectangle &srect)
 		case F_CURVE:
 		case F_POLYGON:
 			if (getjoinstyle() == JoinMiter && m_stroke_miter_limit > 1)
-				t_linesize = (uint2)ceil(t_linesize * m_stroke_miter_limit);
+				t_linesize = OXTRealToInteger<uint2>(ceil(t_linesize * m_stroke_miter_limit));
 			[[fallthrough]];
 		case F_LINE:
 			if (getcapstyle() == CapProjecting)
-				t_linesize = OXTU_max(t_linesize, (uint2)ceil(t_linesize * 1.414213562));
+				t_linesize = OXTU_max(t_linesize, OXTRealToInteger<uint2>(ceil(t_linesize * 1.414213562)));
 			[[fallthrough]];
 		case F_REGULAR:
 			if (flags & (F_START_ARROW | F_END_ARROW))
@@ -1165,7 +1165,7 @@ void OXTGraphic::drawlabel(OXTDC *dc, int2 sx, int sy, uint2 twidth, const OXTRe
 	if (fstyle & FA_UNDERLINE)
 		dc->drawline(sx, sy + 1, sx + twidth, sy + 1);
 	if (fstyle & FA_STRIKEOUT)
-		dc->drawline(sx, sy - (OXTFontGetAscent(m_font) / 2), sx + twidth, sy - (OXTFontGetAscent(m_font) / 2));
+		dc->drawline(sx, OXTRealToInteger<int2>(sy - (OXTFontGetAscent(m_font) / 2)), sx + twidth, OXTRealToInteger<int2>(sy - (OXTFontGetAscent(m_font) / 2)));
 }
 
 // MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.
@@ -1443,16 +1443,16 @@ void OXTGraphic::draw(OXTDC *dc, const OXTRectangle& p_dirty, bool p_isolated, b
 			}
 			if (flags & F_DISABLED && OXTThemeGetLook() != LF_MOTIF)
 			{
-				drawlabel(dc, floorf(sx + 1), floorf(sy + 1), twidth, trect, line, fontstyle);
+				drawlabel(dc, OXTRealToInteger<int2>(floorf(sx + 1)), OXTRealToInteger<int>(floorf(sy + 1)), twidth, trect, line, fontstyle);
 				setforeground(dc, DI_BOTTOM, False);
 			}
-			drawlabel(dc, floorf(sx), floorf(sy), twidth, trect, line, fontstyle);
+			drawlabel(dc, OXTRealToInteger<int2>(floorf(sx)), OXTRealToInteger<int>(floorf(sy)), twidth, trect, line, fontstyle);
 			sy += fheight;
 		}
 		if (state & CS_KFOCUSED)
 		{
 			if (nlines == 1)
-				OXTU_set_rect(trect, sx - 1, sy - fascent - fheight, twidth + 2, fascent + fdescent);
+				OXTU_set_rect(trect, OXTRealToInteger<int2>(sx - 1), OXTRealToInteger<int2>(sy - fascent - fheight), twidth + 2, OXTRealToInteger<uint2>(fascent + fdescent));
 			else
 				trect = OXTU_reduce_rect(trect, 3);
 			dc->setlineatts(0, LineOnOffDash, CapButt, JoinBevel);

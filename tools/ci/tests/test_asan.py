@@ -14,10 +14,11 @@
 # You should have received a copy of the GNU General Public License
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
-"""The ASan engine lane: tools/ci/asan_reports.py, which sums up the reports
-of a run, on reports an ASan engine wrote (cut short), and
-.github/workflows/asan.yml, which builds that engine and runs the tests on
-it with the options it needs."""
+"""The lane of the engines with a sanitizer: tools/ci/asan_reports.py, which
+sums up the reports of a run, on reports such engines wrote (cut short), and
+.github/workflows/asan.yml, which builds an engine with AddressSanitizer and
+one with UndefinedBehaviorSanitizer, and runs the tests on each with the
+options it needs."""
 
 import ast
 import contextlib
@@ -93,6 +94,29 @@ SUMMARY: AddressSanitizer: out of memory ../../../../src/libsanitizer/asan/asan_
 WARNING_ONLY = '''==4242==WARNING: AddressSanitizer failed to allocate 0x14dc7bc0 bytes
 '''
 
+# What an engine with UndefinedBehaviorSanitizer wrote (January 2027), which
+# goes on after each: the same place with other numbers, and another place
+UNDEFINED_TWO = '''../../engine/src/util.cpp:1275:13: runtime error: left shift of negative value -2
+    #0 0x56174dad7bb1 in OXTU_offset_points(OXTPoint*, unsigned int, short, short) ../../engine/src/util.cpp:1275
+    #1 0x56174dad7bb1 in OXTGraphic::compute_minrect() ../../engine/src/graphic.cpp:1801
+
+../../engine/src/hndlrlst.cpp:1021:8: runtime error: null pointer passed as argument 1, which is declared to never be null
+    #0 0x56174dad8001 in OXTHandlerArray::sort() ../../engine/src/hndlrlst.cpp:1021
+
+'''
+
+UNDEFINED_AGAIN = '''../../engine/src/util.cpp:1275:13: runtime error: left shift of negative value -37
+    #0 0x5572ab3d7bb1 in OXTU_offset_points(OXTPoint*, unsigned int, short, short) ../../engine/src/util.cpp:1275
+
+'''
+
+# Without a stack (print_stacktrace=0), at one place, of three kinds
+UNDEFINED_KINDS = '''../../engine/src/line.cpp:412:20: runtime error: 40012.5 is outside the range of representable values of type 'short int'
+../../engine/src/line.cpp:412:20: runtime error: nan is outside the range of representable values of type 'short int'
+../../engine/src/line.cpp:412:31: runtime error: -3.2e+09 is outside the range of representable values of type 'int'
+../../engine/src/line.cpp:412:9: runtime error: shift exponent 33 is too large for 32-bit type 'int'
+'''
+
 
 class Reports(unittest.TestCase):
     def setUp(self):
@@ -137,6 +161,43 @@ class Reports(unittest.TestCase):
         self.assertIn('reported 4 error(s), of 3 kind(s)', out)
         self.assertIn('asan.1337, asan.1338', out)
 
+    def test_undefined_behaviour_is_one_kind_for_each_line_of_the_source(self):
+        self.write('ubsan.11', UNDEFINED_TWO)
+        self.write('ubsan.12', UNDEFINED_AGAIN)
+        status, out = self.run_main()
+        self.assertEqual(status, 1)
+        self.assertIn('reported 3 error(s), of 2 kind(s)', out)
+        self.assertIn('**left shift of negative value N (../../engine/src/util.cpp:1275)** (2 report(s))', out)
+        self.assertIn('ubsan.11, ubsan.12', out)
+        # the first one's words and its stack, which ends where the next report begins
+        reports = asan_reports.read_reports(self.folder)
+        self.assertEqual(reports[0].frames[0], '../../engine/src/util.cpp:1275: left shift of negative value -2')
+        self.assertEqual([f.split(' in ')[1].split('(')[0] for f in reports[0].frames[1:]],
+                         ['OXTU_offset_points', 'OXTGraphic::compute_minrect'])
+        self.assertEqual(len(reports[1].frames), 2)
+
+    def test_the_numbers_in_its_words_make_no_other_kind_but_a_types_do(self):
+        self.write('ubsan.13', UNDEFINED_KINDS)
+        self.assertEqual(
+            [k.rsplit(' (', 1)[0] for k in asan_reports.group(asan_reports.read_reports(self.folder))],
+            ["N is outside the range of representable values of type 'short int'",
+             "N is outside the range of representable values of type 'int'",
+             "shift exponent N is too large for 32-bit type 'int'"])
+
+    def test_a_file_can_have_reports_of_both_sanitizers(self):
+        self.write('asan.14', UNDEFINED_AGAIN + USE_AFTER_FREE)
+        kinds = list(asan_reports.group(asan_reports.read_reports(self.folder)))
+        self.assertEqual(len(kinds), 2)
+        self.assertIn('left shift', kinds[0])
+        self.assertIn('heap-use-after-free', kinds[1])
+
+    def test_a_report_that_every_engine_makes_does_not_name_every_file(self):
+        for number in range(asan_reports.FILES_SHOWN + 5):
+            self.write('ubsan.%d' % (1000 + number), UNDEFINED_AGAIN)
+        status, out = self.run_main()
+        self.assertEqual(status, 1)
+        self.assertIn('ubsan.%d, and 5 more' % (1000 + asan_reports.FILES_SHOWN - 1), out)
+
     def test_a_warning_is_listed_but_not_counted(self):
         self.write('asan.4242', WARNING_ONLY)
         status, out = self.run_main()
@@ -172,8 +233,9 @@ class Reports(unittest.TestCase):
 POSIX = unittest.skipUnless(os.name == 'posix' and shutil.which('bash'), 'the step runs in bash on Linux')
 
 BROWSER_FILES = "Put the build's browser files where the build looks for them"
-BUILD = 'Build the engines with ASan'
-COPY = "Put the ASan engines in the build's bin folder"
+BUILD = 'Build the engines with the sanitizer'
+COPY = "Put these engines in the build's bin folder"
+TESTS = ('Engine tests', 'IDE tests', 'C++ tests')
 
 
 class Workflow(unittest.TestCase):
@@ -185,6 +247,8 @@ class Workflow(unittest.TestCase):
         self.on = self.workflow.get('on', self.workflow.get(True))
         self.job = self.workflow['jobs']['asan']
         self.steps = {s['name']: s for s in self.job['steps']}
+        # The job runs once for each of these
+        self.sanitizers = {m['id']: m for m in self.job['strategy']['matrix']['include']}
         self.header = self.text.split('\nname:')[0]
 
     def test_it_runs_every_night_by_hand_and_on_a_change_to_itself(self):
@@ -200,17 +264,56 @@ class Workflow(unittest.TestCase):
         self.assertEqual(self.workflow['permissions'], {'contents': 'read'})
         self.assertEqual(self.job['permissions'], {'actions': 'read'})
 
-    def test_the_engine_is_built_with_asan_and_libffis_alloca_unchecked(self):
-        flags = self.job['env']['SANITIZE'].split()
-        for flag in ('-fsanitize=address', '-fno-omit-frame-pointer', '--param', 'asan-instrument-allocas=0'):
-            self.assertIn(flag, flags)
+    def test_the_engine_is_built_with_each_of_the_two_sanitizers(self):
+        self.assertEqual(sorted(self.sanitizers), ['asan', 'ubsan'])
+        # what one finds does not stop the other
+        self.assertIs(self.job['strategy']['fail-fast'], False)
+        for name, key in (('SANITIZE', 'sanitize'), ('SANITIZE_LINK', 'link'), ('SANITIZE_MARK', 'mark')):
+            self.assertEqual(self.job['env'][name], '${{ matrix.%s }}' % key)
         build = self.steps[BUILD]['run']
         for part in (' standalone ', 'CFLAGS="$SANITIZE"', 'CXXFLAGS="$SANITIZE"',
-                     'LDFLAGS=-fsanitize=address', 'LDFLAGS.host=-fsanitize=address', '__asan_init'):
+                     'LDFLAGS="$SANITIZE_LINK"', 'LDFLAGS.host="$SANITIZE_LINK"', 'grep -c "$SANITIZE_MARK"'):
             self.assertIn(part, build)
 
+    def test_asan_leaves_libffis_alloca_unchecked(self):
+        asan = self.sanitizers['asan']
+        for flag in ('-fsanitize=address', '-fno-omit-frame-pointer', '--param', 'asan-instrument-allocas=0'):
+            self.assertIn(flag, asan['sanitize'].split())
+        self.assertEqual((asan['link'], asan['mark']), ('-fsanitize=address', '__asan_init'))
+
+    def test_ubsan_looks_at_numbers_with_a_fraction_too(self):
+        ubsan = self.sanitizers['ubsan']
+        for flag in ('-fsanitize=undefined', '-fsanitize=float-cast-overflow', '-fno-sanitize=vptr',
+                     '-fno-omit-frame-pointer'):
+            self.assertIn(flag, ubsan['sanitize'].split())
+        # Nothing it looks at is left out but what needs RTTI
+        self.assertEqual(ubsan['sanitize'].count('-fno-sanitize'), 1)
+        self.assertEqual((ubsan['link'], ubsan['mark']), ('-fsanitize=undefined', '__ubsan_handle'))
+
+    def test_what_ubsan_reports_is_written_down_wherever_it_happens(self):
+        # An engine goes on after a report, so a step passes that has one: the
+        # build's own tools and the tests each write theirs where the last
+        # step finds them
+        for name in (BUILD,) + TESTS:
+            options = dict(o.split('=', 1) for o in self.steps[name]['env']['UBSAN_OPTIONS'].split(':'))
+            self.assertEqual(options, {'print_stacktrace': '1', 'log_path': '${{ runner.temp }}/asan/ubsan'}, name)
+        self.assertIn('mkdir -p "$RUNNER_TEMP/asan"', self.steps[BUILD]['run'])
+        self.assertEqual(self.steps['Sum up the reports']['run'],
+                         'python3 tools/ci/asan_reports.py "$RUNNER_TEMP/asan"')
+        # The two tools end such a program instead, to keep what it was given
+        import random_programs
+        self.assertIn('halt_on_error=1', random_programs.UBSAN_OPTIONS.split(':'))
+        for name in ('Damaged scripts for the script compiler', 'Random programs for the engine'):
+            self.assertNotIn('UBSAN_OPTIONS', self.steps[name].get('env', {}), name)
+        self.assertNotIn('UBSAN_OPTIONS', self.job['env'])
+
+    def test_what_the_two_jobs_keep_has_two_names(self):
+        names = [s['with']['name'] for s in self.job['steps'] if 'upload-artifact' in s.get('uses', '')]
+        self.assertEqual(names, ['fuzz-script-findings-${{ matrix.id }}', 'random-programs-findings-${{ matrix.id }}',
+                                 '${{ matrix.id }}-reports'])
+
     def test_the_tests_run_with_the_options_the_engine_needs(self):
-        step = self.steps['Engine tests under ASan']
+        step = self.steps['Engine tests']
         options = dict(o.split('=', 1) for o in step['env']['ASAN_OPTIONS'].split(':'))
         for option in ('detect_leaks', 'detect_stack_use_after_return'):
             self.assertEqual(options[option], '0', option)
@@ -226,31 +329,34 @@ class Workflow(unittest.TestCase):
         # Every place the tests reach frees memory as it was made, the
         # build's own tools (which the build runs with ASan) among them, so
         # neither the build nor the run turns ASan's check off
-        for name in (BUILD, 'Engine tests under ASan'):
+        for name in (BUILD, 'Engine tests'):
             self.assertNotIn('alloc_dealloc_mismatch', self.steps[name]['env']['ASAN_OPTIONS'], name)
         self.assertNotIn('alloc_dealloc_mismatch', self.header)
 
-    def test_the_externals_the_tests_load_are_built_with_asan_and_copied(self):
+    def test_the_externals_the_tests_load_are_built_so_and_copied(self):
         externals = self.job['env']['ASAN_EXTERNALS'].split()
-        self.assertEqual(sorted(externals), ['dbsqlite', 'external-revdb', 'external-revpdfprinter',
+        self.assertEqual(sorted(externals), ['dbsqlite', 'external-mergjson', 'external-revdb', 'external-revpdfprinter',
                                              'external-revxml', 'external-revzip'])
         build = self.steps[BUILD]['run']
         self.assertIn('standalone server $ASAN_EXTERNALS ', build)
         # each target's file is the one the copy step looks for
         products = {}
-        for gyp in ('revdb/revdb.gyp', 'revpdfprinter/revpdfprinter.gyp', 'revxml/revxml.gyp', 'revzip/revzip.gyp'):
+        for gyp in ('mergjson/mergjson.gyp', 'revdb/revdb.gyp', 'revpdfprinter/revpdfprinter.gyp', 'revxml/revxml.gyp',
+                    'revzip/revzip.gyp'):
             with open(os.path.join(ROOT, gyp), encoding='utf-8') as f:
                 for target in ast.literal_eval(f.read())['targets']:
                     products[target['target_name']] = target.get('product_name', target['target_name'])
         copy = self.steps[COPY]['run']
         self.assertIn('file="${external#external-}.so"', copy)
+        self.assertIn('[ "$external" != external-mergjson ] || file=mergJSON.so', copy)
         for external in externals:
-            self.assertEqual(products[external], external.replace('external-', '', 1), external)
-        # a missing file, or one without ASan, fails the step
+            name = 'mergJSON' if external == 'external-mergjson' else external.replace('external-', '', 1)
+            self.assertEqual(products[external], name, external)
+        # a missing file, or one without the sanitizer, fails the step
         self.assertIn('the build made no $file', copy)
-        self.assertIn('nm -D "$out/$file" | grep -c __asan_init', copy)
+        self.assertIn('nm -D "$out/$file" | grep -c "$SANITIZE_MARK"', copy)
 
-    def test_the_ides_own_tests_run_in_a_development_engine_with_asan(self):
+    def test_the_ides_own_tests_run_in_a_development_engine(self):
         # The target development, whose program is LiveCode-Community
         with open(os.path.join(ROOT, 'engine', 'engine.gyp'), encoding='utf-8') as f:
             products = {t['target_name']: t.get('product_name') for t in ast.literal_eval(f.read())['targets']}
@@ -263,16 +369,16 @@ class Workflow(unittest.TestCase):
         # handlers all end with an error without this
         self.assertIn('detect_stack_use_after_return=0', build['env']['ASAN_OPTIONS'].split(':'))
         # What Build (Linux) runs, with its list of known failures
-        step = self.steps['IDE tests under ASan']
+        step = self.steps['IDE tests']
         for part in ('tools/ci/run_engine_tests.py --bin linux-"$ARCH"-bin --suite ide',
                      '--baseline tools/ci/ide-tests-baseline.txt'):
             self.assertIn(part, step['run'])
         # In the same way as the engine's tests, and whatever these did, as
         # long as there is an engine
-        self.assertEqual(step['env'], self.steps['Engine tests under ASan']['env'])
+        self.assertEqual(step['env'], self.steps['Engine tests']['env'])
         self.assertEqual(step['if'], "${{ !cancelled() && steps.%s.outcome == 'success' }}" % build['id'])
         names = [s['name'] for s in self.job['steps']]
-        self.assertLess(names.index('IDE tests under ASan'), names.index('Sum up the ASan reports'))
+        self.assertLess(names.index('IDE tests'), names.index('Sum up the reports'))
         # The runner's own limit ends a run that hangs, with its log, before
         # the step's does; and the log is kept
         limit = int(re.search(r'--timeout (\d+)', step['run']).group(1))
@@ -280,23 +386,23 @@ class Workflow(unittest.TestCase):
         log = re.search(r'--log (\S+)', step['run']).group(1)
         self.assertIn(log, self.steps['Upload the reports']['with']['path'].split())
 
-    def test_the_cpp_tests_run_with_asan(self):
+    def test_the_cpp_tests_run(self):
         # The program that gets the damaged scripts too, with all its tests
         # and from its own folder, as util/run-tests.pl does, and the script
         # language's own. Each runs whatever the one before it did
         build = self.steps[BUILD]
         self.assertIn(' test-kernel-standalone test-kernel-language ', build['run'])
-        step = self.steps['C++ tests under ASan']
+        step = self.steps['C++ tests']
         self.assertEqual(step['run'].splitlines(), ['cd build-linux-"$ARCH"/livecode/out/Release',
                                                     'status=0',
                                                     './test-kernel-language || status=1',
                                                     './test-kernel-standalone || status=1',
                                                     './test-kernel-standalone --gtest_shuffle || status=1',
                                                     'exit "$status"'])
-        self.assertEqual(step['env'], self.steps['Engine tests under ASan']['env'])
+        self.assertEqual(step['env'], self.steps['Engine tests']['env'])
         self.assertEqual(step['if'], "${{ !cancelled() && steps.%s.outcome == 'success' }}" % build['id'])
         names = [s['name'] for s in self.job['steps']]
-        self.assertLess(names.index('C++ tests under ASan'), names.index('Sum up the ASan reports'))
+        self.assertLess(names.index('C++ tests'), names.index('Sum up the reports'))
 
     def test_the_script_compiler_gets_damaged_scripts(self):
         build = self.steps[BUILD]
@@ -337,7 +443,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(upload['with']['path'], '${{ runner.temp }}/random-findings')
         self.assertIn('--out "$RUNNER_TEMP/random-findings/$kind"', step['run'])
         # The options that the tests have are what the tool sets by itself, and more
-        for option in self.steps['Engine tests under ASan']['env']['ASAN_OPTIONS'].split(':'):
+        for option in self.steps['Engine tests']['env']['ASAN_OPTIONS'].split(':'):
             if not option.startswith('log_path='):
                 self.assertIn(option, random_programs.ASAN_OPTIONS.split(':'))
 
@@ -361,7 +467,8 @@ class Workflow(unittest.TestCase):
 
     def test_every_option_says_why_at_the_top(self):
         for word in ('asan-instrument-allocas=0', 'detect_stack_use_after_return=0',
-                     'allocator_may_return_null=1', 'verify_asan_link_order=0', 'detect_leaks=0'):
+                     'allocator_may_return_null=1', 'verify_asan_link_order=0', 'detect_leaks=0',
+                     '-fsanitize=float-cast-overflow', '-fno-sanitize=vptr', 'print_stacktrace=1', 'halt_on_error=1'):
             self.assertIn(word, self.header)
 
     def test_the_prebuilt_libraries_never_go_into_the_linux_builds_cache(self):
@@ -517,9 +624,9 @@ class Workflow(unittest.TestCase):
         self.assertNotIn('there is no OXT-Beyond', said)
 
     def test_the_reports_are_summed_up_and_kept_whatever_the_tests_did(self):
-        for name in ('Sum up the ASan reports', 'Upload the reports'):
+        for name in ('Sum up the reports', 'Upload the reports'):
             self.assertEqual(self.steps[name]['if'], '${{ !cancelled() }}')
-        self.assertIn('asan_reports.py', self.steps['Sum up the ASan reports']['run'])
+        self.assertIn('asan_reports.py', self.steps['Sum up the reports']['run'])
 
 
 if __name__ == '__main__':

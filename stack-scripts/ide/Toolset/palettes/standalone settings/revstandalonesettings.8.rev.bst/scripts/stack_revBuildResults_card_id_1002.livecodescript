@@ -5,5 +5,5 @@ script "stack_revBuildResults_card_id_1002"
 -- the script that runs, so change it there, not here.
 
 on resizeStack
-  revUpdateGeometry
+  oxtUpdateGeometry
 end resizeStack

@@ -859,7 +859,8 @@ void OXTPut::exec_ctxt(OXTExecContext& ctxt)
             return;
         
 		OXTAutoValueRef t_val;
-		if (is_unicode && (prep == PT_UNDEFINED || prep == PT_CONTENT || prep == PT_MARKUP))
+		if (prep == PT_BINARY ||
+			(is_unicode && (prep == PT_UNDEFINED || prep == PT_CONTENT || prep == PT_MARKUP)))
         {
             OXTExecTypeConvertAndReleaseAlways(ctxt, t_value . type, &t_value, kOXTExecValueTypeDataRef, &(&t_val));
 			if (ctxt . HasError())

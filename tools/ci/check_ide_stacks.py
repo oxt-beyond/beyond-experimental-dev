@@ -58,7 +58,7 @@ cannot bring the old code back unnoticed:
   - the dataView behaviour in Toolset/palettes/revCore.8.livecode paints row
     backgrounds with _GetEffectiveColor("row color") and
     _GetEffectiveColor("alternate row color") (the colours each list sets
-    from revIDEColor), and _HiliteControl sets no literal grey.
+    from oxtIDEColor), and _HiliteControl sets no literal grey.
 
 Exit status 1 when a check fails. Under GitHub Actions failures become
 error annotations. Needs Python 3.8 or later, standard library only.

@@ -366,9 +366,26 @@ bool OXTStandaloneCapsuleCallback(void *p_self, const uint8_t *p_digest, OXTCaps
         else
         {
             OXTNewAutoNameRef t_name;
-            if (!OXTNameCreateWithNativeChars(t_module_data.Bytes(), p_length, &t_name) ||
-                !OXTScriptLookupModule(*t_name, t_main) ||
-                !t_modules.Push(t_main))
+            if (!OXTNameCreateWithNativeChars(t_module_data.Bytes(), p_length, &t_name))
+            {
+                OXTScriptResultSet("out of memory");
+                return false;
+            }
+            
+            if (!OXTScriptLookupModule(*t_name, t_main))
+            {
+                // (What is longer than a name can be is a file that is no module)
+                OXTAutoStringRef t_reason;
+                if (p_length > 255)
+                    OXTScriptResultSet("not a module");
+                else if (OXTStringFormat(&t_reason, "unknown module '%@'", *t_name))
+                    OXTScriptResultSetValue(*t_reason);
+                else
+                    OXTScriptResultSet("out of memory");
+                return false;
+            }
+            
+            if (!t_modules.Push(t_main))
             {
                 OXTScriptResultSet("out of memory");
                 return false;

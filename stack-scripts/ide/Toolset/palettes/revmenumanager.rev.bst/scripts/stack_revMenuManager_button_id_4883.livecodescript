@@ -7,7 +7,7 @@ script "stack_revMenuManager_button_id_4883"
 on mouseUp
   global gREVActiveMenuButton
   lock screen
-  revCheckNameChanged
+  oxtCheckNameChanged
   set the backPattern of me to empty
   if the hilite of me then
     disable gREVActiveMenuButton

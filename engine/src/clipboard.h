@@ -283,6 +283,7 @@ private:
     // Utility functions for extracting data from the clipboard
     bool CopyAsEncodedText(const OXTRawClipboardItem* p_item, OXTRawClipboardKnownType p_type, OXTStringEncoding p_encoding, OXTStringRef& r_text) const;
     bool CopyAsData(OXTRawClipboardKnownType, OXTDataRef& r_data) const;
+    bool CopyAsLiveCodeStyledTextOrCompatible(OXTDataRef& r_pickled_text) const;
     
     // Utility function for adding text representations
     bool AddTextToItem(OXTRawClipboardItem* p_item, OXTStringRef p_string);

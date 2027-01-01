@@ -42,9 +42,9 @@ is sent. Otherwise the <browserDocumentCompleteFrame> <message> is sent
 instead. 
 
 >*Note:* For general information on using the browser library, see the
-> notes in the <revBrowserOpen> <function> reference.
+> notes in the <oxtBrowserOpen> <function> reference.
 
-References: revBrowserOpen (function), function (glossary),
+References: oxtBrowserOpen (function), function (glossary),
 browserDownloadRequest (message),
 browserDocumentCompleteFrame (message), message (glossary)
 

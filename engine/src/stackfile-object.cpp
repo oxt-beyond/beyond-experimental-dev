@@ -676,7 +676,7 @@ IO_stat OXTObject::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 		// This ensures the stackfile can still be opened in older versions.
 		uint1 t_restrictions;
 		t_restrictions = 6;
-		t_restrictions |= (~t_restrictions) << 4;
+		t_restrictions |= (~(uint4)t_restrictions) << 4;
 
 		// Mix the restrictions byte into the form expected by older engines (otherwise
 		// they will fail to load).

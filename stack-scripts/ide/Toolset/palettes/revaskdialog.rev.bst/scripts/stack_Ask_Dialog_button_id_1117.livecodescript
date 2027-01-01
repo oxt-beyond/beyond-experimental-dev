@@ -7,6 +7,6 @@ script "stack_Ask_Dialog_button_id_1117"
 on mouseUp
   lock messages
   close this stack
-  revCleanUpAskDialog--won't get closeStack
+  oxtCleanUpAskDialog--won't get closeStack
   unlock messages
 end mouseUp

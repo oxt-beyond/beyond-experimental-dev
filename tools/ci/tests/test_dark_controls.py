@@ -107,7 +107,8 @@ class TheDisabledLabel(unittest.TestCase):
                 '\t\t\t\t\tdc -> setforeground(t_disabled_ink);\n'
                 '\t\t\t\telse if ((flags & F_DISABLED) != 0 && !t_themed_menu && OXTThemeGetLook() == LF_WIN95)\n'
                 '\t\t\t\t{\n'
-                '\t\t\t\t\tdrawlabel(dc, floorf(sx + 1 + loff), floorf(sy + 1 + loff),')
+                '\t\t\t\t\tdrawlabel(dc, OXTRealToInteger<int2>(floorf(sx + 1 + loff)), '
+                'OXTRealToInteger<int>(floorf(sy + 1 + loff)),')
         self.assertIn(flat, draw)
         # decided once, before the lines are drawn
         self.assertLess(draw.index(decided), draw.index('for (t_line = 0 ; t_line < nlines ; t_line++)'))

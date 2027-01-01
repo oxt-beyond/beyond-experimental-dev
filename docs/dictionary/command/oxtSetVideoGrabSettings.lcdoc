@@ -1,0 +1,71 @@
+Name: oxtSetVideoGrabSettings
+
+Synonyms: revSetVideoGrabSettings
+
+Type: command
+
+Syntax: oxtSetVideoGrabSettings <variableName>
+
+Summary:
+Restores video settings saved by the <oxtVideoGrabSettings> <function>.
+
+Associations: video library
+
+Introduced: 2.0
+
+Deprecated: 9.0
+
+OS:
+
+Platforms: desktop
+
+Security: disk, privacy
+
+Example:
+local tSettings
+put the cSavedSettings of me into tSettings
+oxtSetVideoGrabSettings "tSettings"
+
+Parameters:
+variableName:
+The name of an OpenXTalk variable that contains the settings string. The
+settings string is a block of binary data returned by the
+oxtVideoGrabSettings function.
+
+Description:
+The <oxtSetVideoGrabSettings> is ignored and and has no effect.
+
+>*Important:*  The <oxtSetVideoGrabSettings> <command> is part of the 
+> <Video library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the
+> "Video Grabber" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtSetVideoGrabSettings> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+Changes:
+The use of <QuickTime> was deprecated in version 8.1 with
+new defaults for <dontUseQT> and <dontUseQTEffects> as true on all
+systems apart from pre OS X 10.8. The Windows build no
+longer supports any <QuickTime> features and setting the <dontUseQT> and
+<dontUseQTEffects> will have no effect.
+
+Support for the "Video Grabber" library on Mac OS X ended in OpenXTalk
+9.0.
+
+References: oxtVideoGrabSettings (command), function (control structure),
+video capture (glossary), Standalone Application Settings (glossary),
+standalone application (glossary), QuickTime (glossary),
+command (glossary), OpenXTalk custom library (glossary),
+Video library (library), dontUseQT (property), 
+dontUseQTEffects (property)
+
+Tags: multimedia
+

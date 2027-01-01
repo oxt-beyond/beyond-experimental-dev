@@ -45,7 +45,7 @@ with:
 ||
 |on oxtPrefsSetDesktopAppearance pValue|
 |   local tError|
-|   revIDESetPreference "cUseDesktopAppearance", (pValue is true)|
+|   oxtIDESetPreference "cUseDesktopAppearance", (pValue is true)|
 |   try|
 |      do "set the useDesktopAppearance to" && (pValue is true)|
 |   catch tError|

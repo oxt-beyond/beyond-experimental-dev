@@ -153,7 +153,7 @@ class RevOnline(unittest.TestCase):
 
     def test_nothing_asks_for_it(self):
         # Its handlers (revOnline..., rvo...), its stacks by name, its
-        # start-up preference. Left alone on purpose: revRemoveRevOnlineKey,
+        # start-up preference. Left alone on purpose: oxtRemoveRevOnlineKey,
         # which takes RevOnline's mark out of a user's stack when it is
         # saved as a standalone (what a standalone holds must not change),
         # and the edition table's revonline_hilite_color (a value a plugin
@@ -190,18 +190,18 @@ class UpgradeLinks(unittest.TestCase):
 
     def test_the_pill_opens_the_forum(self):
         body = code(handler(read(IDELIB), 'ideShowUpgradeOptions'))
-        self.assertIn('launch url revEnvironmentEditionProperty("upgrade_url")', body)
+        self.assertIn('launch url oxtEnvironmentEditionProperty("upgrade_url")', body)
         self.assertNotIn('start center', body)
         self.assertNotIn('edition_external_url', body)
         # the forum is the upgrade_url (of the one edition there is: LiveCode's
         # other editions' settings are gone)
-        table = code(handler(read(HOME), 'revEnvironmentEditionProperty'))
+        table = code(handler(read(HOME), 'oxtEnvironmentEditionProperty'))
         for edition in ('communityplus', 'indy', 'commercial', 'business', 'professional'):
             self.assertNotIn('"%s"' % edition, table)
         self.assertRegex(table, r'case "upgrade_url"\s*\n\s*return "https://www\.openxtalk\.org/forum/"')
 
     def test_no_edition_links_to_livecode_ltd(self):
-        table = code(handler(read(HOME), 'revEnvironmentEditionProperty'))
+        table = code(handler(read(HOME), 'oxtEnvironmentEditionProperty'))
         self.assertNotIn('livecode.com', table)
         urls = re.findall(r'"(https?://[^"]*)"', table)
         self.assertTrue(urls)

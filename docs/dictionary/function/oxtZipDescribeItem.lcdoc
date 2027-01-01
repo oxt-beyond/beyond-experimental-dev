@@ -1,0 +1,56 @@
+Name: oxtZipDescribeItem
+
+Synonyms: revZipDescribeItem
+
+Type: function
+
+Syntax: oxtZipDescribeItem(<archivePath>, <itemName>)
+
+Summary:
+Returns information about an item in a zip archive.
+
+Introduced: 2.7.3
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+put oxtZipDescribeItem(tArchive, "myZippedItem") into tDetails
+
+Example:
+put item 6 of oxtZipDescribeItem(tArchive, "myZippedItem") into tCompressionMethod
+
+Parameters:
+archivePath:
+The absolute path to the archive containing the item to describe.
+
+itemName:
+The name of the item to describe in the archive.
+
+Returns:
+This function returns a comma delimited list of details in the form:
+index, crc, size, mtime, compressed_size, compression_method.
+
+Description:
+Use the <oxtZipDescribeItem> function to obtain detailed information
+about a given item in an open zip archive. The archive must first have
+been opened using the <oxtZipOpenArchive> command.
+
+>*Note:* While the Zip library can read most archives, extracting files
+> from archives is only supported for files compressed with the method
+> deflate. 
+
+>*Note:* The word <oxtZipDescribeItem> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtZipDeleteItem (command), oxtZipOpenArchive (command)
+
+Tags: text processing
+

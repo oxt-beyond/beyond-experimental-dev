@@ -14,6 +14,10 @@
  You should have received a copy of the GNU General Public License
  along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #include <stdio.h>
 
 #include "report.h"
@@ -63,6 +67,7 @@ void PushEmptySet(void)
 void DuplicateSet(void)
 {
     EnsureSetStackDepth(1);
+    EnsureRoomInSetStack();
     
     s_sets[s_set_count] = s_sets[s_set_count - 1];
     s_set_count++;
@@ -92,7 +97,7 @@ int IsIndexInSet(intptr_t p_index)
     EnsureSetStackDepth(1);
     EnsureSetIndexInRange(p_index);
     
-    if ((s_sets[s_set_count - 1] & (1 << p_index)) != 0)
+    if ((s_sets[s_set_count - 1] & (1u << p_index)) != 0)
         return 1;
     
     return 0;
@@ -103,7 +108,7 @@ void IncludeIndexInSet(intptr_t p_index)
     EnsureSetStackDepth(1);
     EnsureSetIndexInRange(p_index);
     
-    s_sets[s_set_count - 1] |= (1 << p_index);
+    s_sets[s_set_count - 1] |= (1u << p_index);
 }
 
 void ExcludeIndexFromSet(intptr_t p_index)
@@ -111,5 +116,5 @@ void ExcludeIndexFromSet(intptr_t p_index)
     EnsureSetStackDepth(1);
     EnsureSetIndexInRange(p_index);
     
-    s_sets[s_set_count - 1] &= ~(1 << p_index);
+    s_sets[s_set_count - 1] &= ~(1u << p_index);
 }

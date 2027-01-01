@@ -554,12 +554,16 @@ bool OXTMultiPartReadMessageFromStream(IO_handle p_stream, OXTStringRef p_bounda
 	{
         // SN-2015-02-26: [[ CID 37861 ]] Make sure that we never try to create
         //  a OXTBoundaryReader with a NULL p_boundary.
-        OXTAutoStringRef t_boundary_head, t_boundary_tail;
-        if (!OXTStringDivideAtIndex(t_boundary, 2, &t_boundary_head, &t_boundary_tail))
+        // OXT-Beyond: the first boundary is the whole of it after the CRLF. It lacked
+        // its first "-" (OXTStringDivideAtIndex leaves out the character it divides at),
+        // so that "-" was read as text, and a body with anything before the first
+        // boundary was refused: no CRLF was seen in front of it.
+        OXTAutoStringRef t_first_boundary;
+        if (!OXTStringCopySubstring(t_boundary, OXTRangeMakeMinMax(2, OXTStringGetLength(t_boundary)), &t_first_boundary))
             t_success = false;
         else
         {
-            t_reader = new (nothrow) OXTBoundaryReader(p_stream, *t_boundary_tail);
+            t_reader = new (nothrow) OXTBoundaryReader(p_stream, *t_first_boundary);
             t_success = t_reader != NULL;
         }
 	}

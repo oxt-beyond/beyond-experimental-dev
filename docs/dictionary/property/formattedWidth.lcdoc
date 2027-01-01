@@ -58,7 +58,7 @@ The <formattedWidth> of a <chunk> in a <field(keyword)> is the amount of
 horizontal space that portion of the <field(object)|field's> text
 requires, taking line breaks into account but disregarding margins.
 
-References: revChangeWindowSize (command), group (command),
+References: oxtChangeWindowSize (command), group (command),
 textHeightSum (function), object (glossary), property (glossary),
 current card (glossary), chunk (glossary), integer (keyword),
 image (keyword), field (keyword), card (keyword), field (object),

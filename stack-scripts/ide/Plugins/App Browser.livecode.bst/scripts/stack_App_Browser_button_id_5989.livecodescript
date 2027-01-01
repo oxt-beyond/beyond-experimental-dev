@@ -12,6 +12,6 @@ on mouseUp
    if the cDisableDataGrid of stack "revPreferences" is true then
          send "mbConditionalDataGrid" to stack "revMenubar" in 1 ticks
    end if
-   revRefreshTree
+   oxtRefreshTree
    unlock screen
 end mouseUp

@@ -7,9 +7,12 @@ script "stack_App_Browser_field_id_1029"
 local lTypeText, lClearTimerID
 constant kComma="######REVCOMMA#####", kLessThan="['less than' character]"
 
-on revClickTree
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtClickTree
   global gREVObjectTree
-  if the mouseLine is empty then exit revClickTree
+  if the mouseLine is empty then exit oxtClickTree
   
   local tLine
   put word 2 of the mouseLine into tLine
@@ -19,11 +22,11 @@ on revClickTree
   replace kComma with comma in tDisplayName
   replace tab with space & space in tDisplayName
   replace "<" with kLessThan in tDisplayName
-  if the mouseText is not tDisplayName then exit revClickTree
-  revSelectAndGo tLine
-end revClickTree
+  if the mouseText is not tDisplayName then exit oxtClickTree
+  oxtSelectAndGo tLine
+end oxtClickTree
 
-on revSelectAndGo pLine
+on oxtSelectAndGo pLine
   global gREVObjectTree
   
   local tTreeLine
@@ -35,20 +38,20 @@ on revSelectAndGo pLine
   if (there is not a stack tStack) \
       or (item 2 of tTreeLine is "card" and \
       there is not a cd id (item 8 of tTreeLine) of stack tStack) then
-    revRefreshTree
-    exit revSelectAndGo
+    oxtRefreshTree
+    exit oxtSelectAndGo
   end if
-  revSelectTree pLine
-  revSelectLine pLine
-end revSelectAndGo
+  oxtSelectTree pLine
+  oxtSelectLine pLine
+end oxtSelectAndGo
 
-on revSelectTree pLine
+on oxtSelectTree pLine
    global gREVStackName, gREVObjectTree
    
    put item 1 of line pLine of gREVObjectTree into gREVStackName
    replace kComma with comma in gREVStackName
    -- sanity check (tperry 29-6-24)
-   if not(there is a stack gREVStackName) then exit revSelectTree
+   if not(there is a stack gREVStackName) then exit oxtSelectTree
    
    local tType
    put item 2 of line pLine of gREVObjectTree into tType
@@ -57,20 +60,20 @@ on revSelectTree pLine
          go cd "Blank"
          set the cCardID of this stack to empty
          if there is a stack gREVStackName then put (the num of cds in stack gREVStackName) && "Cards" into fld "Card Info" of group "Cards"
-         revSetBlankLeft
+         oxtSetBlankLeft
          resizeStack
          break
       case "card"
          if the short name of this cd is not "Cards and Controls"
          then go cd "Cards and Controls"
          set the cCardID of this stack to item 8 of line pLine of gREVObjectTree
-         if not (there is a stack gREVStackName) then exit revSelectTree
+         if not (there is a stack gREVStackName) then exit oxtSelectTree
          -- sanity check (tperry 28-6-24)
          if the editBg of stack gREVStackName then set the editBg of stack gREVStackName to false
          --
          put (the num of cds in stack gREVStackName) && "Cards" into fld "Card Info" of group "Cards"
-         revRefreshControls false, true
-         revSetControlsLeft
+         oxtRefreshControls false, true
+         oxtSetControlsLeft
          resizeStack
          break
       case "audioclip"
@@ -78,8 +81,8 @@ on revSelectTree pLine
          put (the num of audioclips in stack gREVStackName) && "Audioclips" \
                into fld "Card Info" of group "Cards"
          set the cCardID of this stack to empty
-         revRefreshAudio false
-         revSetAudioclipsLeft
+         oxtRefreshAudio false
+         oxtSetAudioclipsLeft
          resizeStack
          break
       case "videoclip"
@@ -87,18 +90,18 @@ on revSelectTree pLine
          put (the num of videoclips in stack gREVStackName) && "VideoClips" \
                into fld "Card Info" of group "Cards"
          set the cCardID of this stack to empty
-         revRefreshVideo false
-         revSetVideoclipsLeft
+         oxtRefreshvideo false
+         oxtSetvideoclipsLeft
          resizeStack
          break
    end switch
-end revSelectTree
+end oxtSelectTree
 
 on mouseUp pButton
   global gREVObjectTree, gREVStackName
   lock screen
-  revClickTree
-  if the platform is not "MacOS" and pButton is 3 then revCardFieldPopup
+  oxtClickTree
+  if the platform is not "MacOS" and pButton is 3 then oxtCardFieldPopup
   else
     local tLine
     put word 2 of the clickLine into tLine
@@ -125,40 +128,40 @@ on mouseUp pButton
       else put tLineOffset + tLine - 1 into tEndLine
       
       local tLineID
-      put revSelLineID() into tLineID
+      put oxtSelLineID() into tLineID
       
       local tImageSource
       put the imageSource of tClickChunk into tImageSource
       switch tImageSource
-      case revInIcon()
+      case oxtInIcon()
         --fold out
         if the num of cds in stack tStack > 30 or the num of lines in fld "Cards" > 100
         then set the cursor to watch
          
         local tCards
         put line tLine of gREVObjectTree into tCards
-        put "expanded true" && revOutIcon() into item 3 of line 1 of tCards
+        put "expanded true" && oxtOutIcon() into item 3 of line 1 of tCards
         if the editBg of stack tStack then set the editBg of stack tStack to false
-        put cr & revCardList(the cardIDs of stack tStack,tStack) after tCards
+        put cr & oxtCardList(the cardIDs of stack tStack,tStack) after tCards
         if the cShowAudioClips of stack "revPreferences"
-        then put cr & revAudioClipLine(tStack) after tCards
+        then put cr & oxtAudioClipLine(tStack) after tCards
         if the cShowVideoClips of stack "revPreferences"
-        then put cr & revVideoClipLine(tStack) after tCards
+        then put cr & oxtVideoClipLine(tStack) after tCards
         put tCards into line tLine to tEndLine of gREVObjectTree
-        put revTreeHtml(tCards) into line tLine to tEndLine of tHtml
-        revUpdateTree tHtml, tLineID
+        put oxtTreeHtml(tCards) into line tLine to tEndLine of tHtml
+        oxtUpdateTree tHtml, tLineID
         break
-      case revOutIcon()
+      case oxtOutIcon()
         --fold in
         if the num of cds in stack tStack > 30 or the num of lines in fld "Cards" > 100
         then set the cursor to watch
          
         local tSourceLine
         put line tLine of gREVObjectTree into tSourceLine
-        put "expanded false" && revInIcon() into item 3 of line 1 of tSourceLine
+        put "expanded false" && oxtInIcon() into item 3 of line 1 of tSourceLine
         put tSourceLine into line tLine to tEndLine of gREVObjectTree
-        put revTreeHtml(tSourceLine) into line tLine to tEndLine of tHtml
-        revUpdateTree tHtml, tLineID
+        put oxtTreeHtml(tSourceLine) into line tLine to tEndLine of tHtml
+        oxtUpdateTree tHtml, tLineID
         
         break
       case the cMainStackIcon of this stack
@@ -166,7 +169,7 @@ on mouseUp pButton
       case the cCardIcon of this stack
       case the cAudioclipIcon of this stack
       case the cVideoclipIcon of this stack
-        revSelectAndGo tLine
+        oxtSelectAndGo tLine
         break
       end switch
     end if
@@ -219,7 +222,7 @@ on mouseDoubleUp
   put tType & "s" into tKey
   
   local tAction
-  put revShortCutAction(tKey) into tAction
+  put oxtShortCutAction(tKey) into tAction
   switch tType
   case "card"
     local tCard
@@ -262,11 +265,11 @@ on mouseDoubleUp
 end mouseDoubleUp
 
 on mouseDown pButton
-  if the platform is "MacOS" and pButton is 3 then revCardFieldPopup
+  if the platform is "MacOS" and pButton is 3 then oxtCardFieldPopup
   pass mouseDown
 end mouseDown
 
-on revCardFieldPopup
+on oxtCardFieldPopup
   global gREVObjectTree
   local tLine
   put word 2 of the mouseLine into tLine
@@ -294,18 +297,18 @@ on revCardFieldPopup
   case "videoclip"
     break
   end switch
-end revCardFieldPopup
+end oxtCardFieldPopup
 
 on mouseEnter
   mouseMove
 end mouseEnter
 
 on mouseMove
-  if "revShowToolTip" is not among the items of the pendingMessages
-  then send "revShowToolTip" to me in 500 milliseconds
+  if "oxtShowToolTip" is not among the items of the pendingMessages
+  then send "oxtShowToolTip" to me in 500 milliseconds
 end mouseMove
 
-on revShowToolTip
+on oxtShowToolTip
   global gREVObjectTree
   
   # OK-2007-07-03: Bug 897
@@ -347,7 +350,7 @@ on revShowToolTip
     set the toolTip of me to empty -- seems to need to refresh, don't lock screen or field backColor flickers
     set the toolTip of me to tToolTip
   end if
-end revShowToolTip
+end oxtShowToolTip
 
 on scrollbarDrag
   local tHScroll
@@ -364,11 +367,11 @@ on keyDown pKey
   if lClearTimerID is not empty then cancel lClearTimerID
   put pKey after lTypeText
   put lTypeText into fld "Card Info"
-  if "revSelectMatch" is not among the items of the pendingMessages
-  then send "revSelectMatch" to me in 500 milliseconds
+  if "oxtSelectMatch" is not among the items of the pendingMessages
+  then send "oxtSelectMatch" to me in 500 milliseconds
 end keyDown
 
-on revSelectMatch
+on oxtSelectMatch
   local tLine
   put 0 into tLine
   
@@ -380,15 +383,15 @@ on revSelectMatch
     local tNumChars
     put the num of chars in lTypeText into tNumChars
     if lTypeText is char 1 to tNumChars of word 1 to -1 of item 1 of tCard then
-      revSelectAndScroll tLine
+      oxtSelectAndScroll tLine
       exit repeat
     end if
   end repeat
-  send "revClearMatch" to me in 1500 milliseconds
+  send "oxtClearMatch" to me in 1500 milliseconds
   put the result into lClearTimerID
-end revSelectMatch
+end oxtSelectMatch
 
-on revSelectAndScroll pLine
+on oxtSelectAndScroll pLine
   lock screen
   local tHeight
   put the height of me into tHeight
@@ -397,15 +400,15 @@ on revSelectAndScroll pLine
   then set the scroll of me to (pLine * the textHeight of me) - the height of button "Name" of group "Card Tabs"
   else if pLine * the textHeight of me + the topMargin of me > the scroll of me + tHeight
   then set the scroll of me to (pLine * the textHeight of me) - tHeight + the topMargin of me
-  revSelectAndGo pLine
+  oxtSelectAndGo pLine
   unlock screen
-end revSelectAndScroll
+end oxtSelectAndScroll
 
-on revClearMatch
+on oxtClearMatch
   put empty into lTypeText
   if not (word 1 of field "Card Info" is a number and word 2 of field "Card Info" is among the items of "Cards,Videoclips,Audioclips")
   then put empty into field "Card Info"  
-end revClearMatch
+end oxtClearMatch
 
 on arrowKey pWhich
   local tLine
@@ -421,6 +424,6 @@ on arrowKey pWhich
     if tLine > 1 then subtract 1 from tLine
   end if
   if tUpDown then
-    revSelectAndScroll tLine
+    oxtSelectAndScroll tLine
   end if
 end arrowKey

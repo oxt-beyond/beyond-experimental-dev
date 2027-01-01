@@ -1,4 +1,10 @@
 ﻿script "revmetadatalibrary"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
 on extensionInitialize
    if the target is me then
@@ -42,7 +48,7 @@ end metadataPropertySetFromTypeName
 #   pTag : the name of the metadata item to retrieve
 # Returns
 #   The value of the specified metadata item for the specified object.
-function revMetadataGet pObject, pType, pTag
+function oxtMetadataGet pObject, pType, pTag
    if pType is not among the items of metadataTypes() then
       throw "invalid_type: " & pType
    end if
@@ -53,7 +59,7 @@ function revMetadataGet pObject, pType, pTag
    get the tPropertyName of pObject
    unlock messages
    return it
-end revMetadataGet
+end oxtMetadataGet
 
 private command log pMessage
    put pMessage & return after msg
@@ -66,7 +72,7 @@ end log
 #   pValue : the new value to set the item to.
 # Description
 #   Sets the specified metadata item for pObject to pValue
-command revMetadataSet pObject, pType, pTag, pValue
+command oxtMetadataSet pObject, pType, pTag, pValue
    if pType is not among the items of metadataTypes() then
       throw "invalid_type: " & pType
    end if
@@ -78,7 +84,7 @@ command revMetadataSet pObject, pType, pTag, pValue
    lock messages
    set the tPropertyName of pObject to pValue
    unlock messages
-end revMetadataSet
+end oxtMetadataSet
 
 
 

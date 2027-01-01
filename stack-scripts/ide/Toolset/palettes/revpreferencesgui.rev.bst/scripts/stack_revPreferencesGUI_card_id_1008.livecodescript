@@ -32,7 +32,7 @@ end oxtPrefsDesktopAppearanceBox
 
 on oxtPrefsSetDesktopAppearance pValue
    local tError
-   revIDESetPreference "cUseDesktopAppearance", (pValue is true)
+   oxtIDESetPreference "cUseDesktopAppearance", (pValue is true)
    try
       do "set the useDesktopAppearance to" && (pValue is true)
    catch tError
@@ -129,18 +129,18 @@ on preOpenCard
    end if
    
    -- OXT-Beyond: the text size of the Answer and Ask dialogs
-   if there is a btn "dialogTextSize" then set the label of btn "dialogTextSize" to revIDEDialogTextSize()
+   if there is a btn "dialogTextSize" then set the label of btn "dialogTextSize" to oxtIDEDialogTextSize()
    
    -- add option to tweak size of palette icons (tperry 21-4-24)
    put the revPaletteFrameSize of stack "revPreferences" into vPalLab
    if vPalLab is "" then put "small" into vPalLab
    set the label of btn "frameSize" to vPalLab
    -- OXT-Beyond: the colour of Home and Learn
-   if there is a btn "lookAccent" then set the label of btn "lookAccent" to revIDELookAccent()
+   if there is a btn "lookAccent" then set the label of btn "lookAccent" to oxtIDELookAccent()
    
    -- update the appearance of the arrow tool icon
    set the icon of btn "tArrowBtn" of cd "Appearance" of stack "revPreferencesGUI" to (the id of image "com.livecode.tool.Browse.icon.png" of stack "revTools")
-   send "revUpdBrowseCursors" to stack "home"
+   send "oxtUpdBrowseCursors" to stack "home"
    
    -- update the middle mouse btn tool toggle 20-6-24
    if the cMiddleBtnToggle of stack "revPreferences" is true then
@@ -183,7 +183,7 @@ end oxtPrefsSystemWindowColorBox
 
 on oxtPrefsSetSystemWindowColor pValue
    local tError
-   revIDESetPreference "cUseSystemWindowColor", (pValue is true)
+   oxtIDESetPreference "cUseSystemWindowColor", (pValue is true)
    try
       do "set the useSystemWindowColor to" && (pValue is true)
    catch tError

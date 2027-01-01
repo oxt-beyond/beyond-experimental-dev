@@ -2,7 +2,7 @@
 # revDataViewControl, button "DataView Behavior") to the upstream
 # LiveCode / OpenXTalk Lite 1.05 logic: _HiliteControl paints a row's
 # "Background" control with the list's own "row color" and "alternate row
-# color" view properties (set from revIDEColor by each list), instead of
+# color" view properties (set from oxtIDEColor by each list), instead of
 # the fixed 97/126 (dark) and 255/216 (light) greys that the 1.15 import
 # brought in ("Added by skids 7 Dec 2025"), which overrode every list's
 # colours and gave 2.45:1 text in the Extension Manager in dark mode.

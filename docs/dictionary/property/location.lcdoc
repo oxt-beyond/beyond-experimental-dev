@@ -54,7 +54,7 @@ Changing the <location> of an <object(glossary)> moves it to the new
 position without resizing it. To change an <object|object's> size, set
 its <height>, <width>, or <rectangle> <properties>.
 
-References: revChangeWindowSize (command), group (command),
+References: oxtChangeWindowSize (command), group (command),
 move (command), screenLoc (function), stacks (function),
 object (glossary), property (glossary), relative coordinates (glossary),
 absolute coordinates (glossary), evaluate (glossary),

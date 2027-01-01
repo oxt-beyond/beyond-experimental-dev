@@ -24,7 +24,7 @@ LiveCode's that called itself the LiveCode Dictionary (richmond62).
       (--viewer DIR | --ide-site DIR) [--version V]
 
 It is the page the IDE once made for its browser Dictionary
-(revIDEGenerateDictionaryHTML and revIDERegenerateBuiltAPIs in
+(oxtIDEGenerateDictionaryHTML and oxtIDERegenerateBuiltAPIs in
 ide/Toolset/libraries/revidelibrary.8.livecodescript), from the same
 files: the viewer's api.html.template, its css/, js/ and fonts/, and the
 dictionary data that tools/ci/build_docs.sh writes (resources/data/
@@ -65,7 +65,7 @@ APIS = (('xTalk Script', 'livecode_script'), ('xTalk Builder', 'livecode_builder
 
 TITLE = 'OXT-Beyond Dictionary'
 
-# The template's holes (merge() in revIDEGenerateDictionaryHTML) and what
+# The template's holes (merge() in oxtIDEGenerateDictionaryHTML) and what
 # the static page has for each: no library or entry to open first
 HOLES = {
     '[[tDocsCSSFolder]]': 'css',
@@ -230,8 +230,8 @@ def _js_texts(folder):
 def api_entries(viewer, name):
     """The text of an API's entries: its .js files in resources/data/
     api_<name>/, in name order, joined with commas, as
-    revIDEGetBaseDocsData joins them; then, as revIDEGetDocsAPIData adds
-    the docs of the extensions the IDE loads (revIDEGetExtensionDocsData),
+    oxtIDEGetBaseDocsData joins them; then, as oxtIDEGetDocsAPIData adds
+    the docs of the extensions the IDE loads (oxtIDEGetExtensionDocsData),
     the extensions' files in resources/data/api_extensions/<name>/, which
     tools/ci/build_docs.sh puts there (text_dictionary.py
     --export-extensions), so that the page has every entry the IDE's
@@ -251,8 +251,8 @@ def api_entries(viewer, name):
 
 
 def data_text(viewer):
-    """built_api.js, as revIDERegenerateBuiltAPIs writes it (each API as
-    revDocsCreateAPIJSON writes it). Returns (text, {api name: entries})."""
+    """built_api.js, as oxtIDERegenerateBuiltAPIs writes it (each API as
+    oxtDocsCreateAPIJSON writes it). Returns (text, {api name: entries})."""
     apis = []
     for title, name in APIS:
         apis.append('{\n\t\t%s:%s,\n\t\t%s:%s,\n\t\t"doc":[%s]\n\t}' % (

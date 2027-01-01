@@ -152,12 +152,12 @@ class EverydayTasksScript(unittest.TestCase):
 
     def test_app_browser_light_names_are_the_ides(self):
         # appbrowser-names asks, light, for the colour the IDE gives the App
-        # Browser's names, read from revIDEAppBrowserAppearance itself: rc.6.17
+        # Browser's names, read from oxtIDEAppBrowserAppearance itself: rc.6.17
         # (#372) made it 64,64,64 while the task still asked for the plugin's
         # own 127,127,127, and every Windows build failed on it
         lib = read(os.path.join(ROOT, 'ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript'))
-        m = re.search(r'^command revIDEAppBrowserAppearance pDark\n(.*?)^end revIDEAppBrowserAppearance', lib, re.M | re.S)
-        self.assertIsNotNone(m, 'revIDEAppBrowserAppearance not found')
+        m = re.search(r'^command oxtIDEAppBrowserAppearance pDark\n(.*?)^end oxtIDEAppBrowserAppearance', lib, re.M | re.S)
+        self.assertIsNotNone(m, 'oxtIDEAppBrowserAppearance not found')
         light = re.search(r'else if .*\n\s*set the linkColor of stack tBrowser to "([\d,]+)"', m.group(1))
         self.assertIsNotNone(light, 'its light branch not found')
         body = self.handlers['ed_appbrowser_names']
@@ -774,7 +774,7 @@ class TheIdeIsIdleBeforeADrag(unittest.TestCase):
 
 class StandaloneBuildStopped(unittest.TestCase):
     """standalone-stopped-build and standalone-mc-stack-file stop a build
-    with an error at a step the builder reports (revStandaloneProgress)
+    with an error at a step the builder reports (oxtStandaloneProgress)
     and ask that the stack is as it was (openxtalk.org p=26321: a build
     that stopped left the IDE's Answer and Ask dialogs in the stack). The
     steps, the menu item and the targets are the builder's and the IDE's
@@ -810,27 +810,27 @@ class StandaloneBuildStopped(unittest.TestCase):
 
     def test_the_steps_are_ones_the_builder_reports(self):
         for step in self.steps():
-            self.assertIn('revStandaloneProgress "%s"' % step, self.builder,
+            self.assertIn('oxtStandaloneProgress "%s"' % step, self.builder,
                           'the builder reports no step "%s"' % step)
 
     def test_the_first_stop_is_after_the_stack_is_changed_and_before_it_is_saved(self):
-        # revCopyResources: the dialogs go into the stack, then it is
-        # closed and saved into the build folder (revSaveStackFile, which
+        # oxtCopyResources: the dialogs go into the stack, then it is
+        # closed and saved into the build folder (oxtSaveStackFile, which
         # reports the step first); stopped between the two the stack keeps
         # its own file name, where a Save reaches its file
-        copy = self.handler('private command', 'revCopyResources')
+        copy = self.handler('private command', 'oxtCopyResources')
         self.assertLess(copy.index('put "answer dialog"&cr after tCopyFiles'), copy.index('close stack pStack'))
-        self.assertLess(copy.index('close stack pStack'), copy.index('revSaveStackFile(pStack'))
-        save = self.handler('private function', 'revSaveStackFile')
-        step = 'revStandaloneProgress "%s"' % self.steps()[0]
-        self.assertLess(save.index(step), save.index('revSaveToFolder('))
+        self.assertLess(copy.index('close stack pStack'), copy.index('oxtSaveStackFile(pStack'))
+        save = self.handler('private function', 'oxtSaveStackFile')
+        step = 'oxtStandaloneProgress "%s"' % self.steps()[0]
+        self.assertLess(save.index(step), save.index('oxtSaveToFolder('))
 
     def test_the_second_stop_is_after_the_copy_is_saved_under_its_name(self):
-        # revStandaloneDeployWithParams saves the build's copy by the name
-        # revStandalonePreBuild gave it: a stack file whose copy has
+        # oxtStandaloneDeployWithParams saves the build's copy by the name
+        # oxtStandalonePreBuild gave it: a stack file whose copy has
         # another name (.mc before the fix) does not get past that save
-        body = self.handler('command', 'revStandaloneDeployWithParams')
-        step = 'revStandaloneProgress "%s"' % self.steps()[1]
+        body = self.handler('command', 'oxtStandaloneDeployWithParams')
+        step = 'oxtStandaloneProgress "%s"' % self.steps()[1]
         self.assertLess(body.index('save stack pStackFilePath'), body.index(step))
         self.assertLess(body.index(step), body.index('_internal deploy'))
 
@@ -839,21 +839,21 @@ class StandaloneBuildStopped(unittest.TestCase):
         self.assertIsNotNone(m)
         extension = m.group(1)
         ide = read(os.path.join(ROOT, 'ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript'))
-        # (revIDELiveCodeFileExtensions is revIDEAcceptedTypes("stack"))
-        self.assertIn('return revIDEAcceptedTypes("stack")', ide)
+        # (oxtIDELiveCodeFileExtensions is oxtIDEAcceptedTypes("stack"))
+        self.assertIn('return oxtIDEAcceptedTypes("stack")', ide)
         opened = re.search(r'^\s*case "stack"\n(?:\s*--[^\n]*\n)*\s*return "([^"]*)"', ide, re.M)
         self.assertIsNotNone(opened, 'the extensions the IDE opens as stacks not found')
         self.assertIn(extension, opened.group(1).split(','))
-        rule = self.handler('private function', 'revStandaloneSavedFileName')
+        rule = self.handler('private function', 'oxtStandaloneSavedFileName')
         self.assertNotIn('".%s"' % extension, rule, 'the builder keeps .%s: the task tests nothing' % extension)
 
     def test_one_rule_names_the_builds_copy(self):
-        # the name the copy is saved under (revSaveToFolder) and the name
-        # the steps after look for (revStandalonePreBuild)
-        for kind, name in (('private on', 'revStandalonePreBuild'), ('private function', 'revSaveToFolder')):
+        # the name the copy is saved under (oxtSaveToFolder) and the name
+        # the steps after look for (oxtStandalonePreBuild)
+        for kind, name in (('private on', 'oxtStandalonePreBuild'), ('private function', 'oxtSaveToFolder')):
             body = self.handler(kind, name)
-            self.assertIn('revStandaloneSavedFileName(', body, name)
-            self.assertNotIn('revIDELiveCodeFileExtensions', body, name)
+            self.assertIn('oxtStandaloneSavedFileName(', body, name)
+            self.assertNotIn('oxtIDELiveCodeFileExtensions', body, name)
             self.assertNotIn('".oxtstack"', body, name)
 
     def test_the_menu_item_is_the_file_menus(self):
@@ -883,7 +883,7 @@ class StandaloneBuildStopped(unittest.TestCase):
         body = self.handler('command', 'revDoSaveAsStandalone')
         catch = body.split('\n   catch tError', 1)[1]
         self.assertIn('__PutStackBackAfterFailedBuild', catch, 'a build that stops leaves the stack as the builder changed it')
-        self.assertLess(catch.index('__PutStackBackAfterFailedBuild'), catch.index('revAbort'))
+        self.assertLess(catch.index('__PutStackBackAfterFailedBuild'), catch.index('oxtAbort'))
 
 
 class BuildTasks:
@@ -960,9 +960,9 @@ class StandaloneBuiltAndRun(BuildTasks, unittest.TestCase):
         full = self.function('edFullBuild')
         m = re.search(r'if "([^"]+)" is not among the lines of tSteps', full)
         self.assertIsNotNone(m)
-        self.assertIn('revStandaloneProgress "%s"' % m.group(1), self.builder)
-        deploy = re.search(r'^command revStandaloneDeployWithParams\b.*?^end revStandaloneDeployWithParams', self.builder, re.M | re.S).group(0)
-        self.assertLess(deploy.index('revStandaloneProgress "%s"' % m.group(1)), deploy.index('_internal deploy'))
+        self.assertIn('oxtStandaloneProgress "%s"' % m.group(1), self.builder)
+        deploy = re.search(r'^command oxtStandaloneDeployWithParams\b.*?^end oxtStandaloneDeployWithParams', self.builder, re.M | re.S).group(0)
+        self.assertLess(deploy.index('oxtStandaloneProgress "%s"' % m.group(1)), deploy.index('_internal deploy'))
 
     def test_the_quit_is_the_standalones_alone(self):
         # the stack is opened in the IDE too: a quit there ends the tasks
@@ -1046,7 +1046,7 @@ class StandaloneBuiltAndRun(BuildTasks, unittest.TestCase):
         watch = self.handlers['edWatchBuild']
         self.assertIn('set the cEdStopBuild of stack "oxt_everyday" to empty', watch)
         self.assertIn('is not empty then throw the cEdStopBuild of stack', watch)
-        self.assertLess(watch.index('is not empty then throw the cEdStopBuild of stack'), watch.index('pass revStandaloneProgress'))
+        self.assertLess(watch.index('is not empty then throw the cEdStopBuild of stack'), watch.index('pass oxtStandaloneProgress'))
         self.assertIn('put 0 into sReport["dialogs"]', self.handlers['edBuildWithDialogs'])
         full = self.function('edFullBuild')
         self.assertLess(full.index('if sReport["dialogs"] > kBuildDialogs then'), full.index('is not among the lines of tSteps'))
@@ -1128,7 +1128,7 @@ class StandaloneEngineMissing(BuildTasks, unittest.TestCase):
         self.assertEqual(caught.count(strip), 1)
         after = caught.split(strip, 1)[1]
         # (what it shows is what is left of the error: all of it)
-        self.assertRegex(after, r'^\s*if not revSBSuppressDialogs\(\) then\n(?:\s*--[^\n]*\n)*\s*answer error tError\n\s*end if\n')
+        self.assertRegex(after, r'^\s*if not oxtSBSuppressDialogs\(\) then\n(?:\s*--[^\n]*\n)*\s*answer error tError\n\s*end if\n')
         self.assertNotIn('answer error word 2 to -1 of tError', self.builder)
         # (and what a script gets back is that same text, as before)
         self.assertIn('return tError', after)
@@ -1144,7 +1144,7 @@ class StandaloneEngineMissing(BuildTasks, unittest.TestCase):
         message = re.search(r'^private function revSBNoEngineMessage pEngineSourceFile\n(.*?)^end revSBNoEngineMessage', self.builder, re.M | re.S)
         self.assertIsNotNone(message)
         body = message.group(1)
-        self.assertRegex(body, r'(?m)^\s*if revOverrideRuntimePath\(\) is empty then$')
+        self.assertRegex(body, r'(?m)^\s*if oxtOverrideRuntimePath\(\) is empty then$')
         last = re.findall(r'return "Standalone: ([^"]*)" \\\n\s*& return & pEngineSourceFile', body)
         self.assertEqual(len(last), 1)
         self.assertEqual(last[0].strip(), said)
@@ -1159,9 +1159,9 @@ class StandaloneEngineMissing(BuildTasks, unittest.TestCase):
         checks = list(re.finditer(r'if there is not a file tEngineSourceFile then\n\s*throw revSBNoEngineMessage\(tEngineSourceFile\)', self.builder))
         self.assertEqual(len(checks), 3)
         for check in checks:
-            self.assertIn('put revOverrideRuntimePath() into tEngineSourceFile', self.builder[check.start() - 300:check.start()])
-        self.assertRegex(self.home, r'(?m)^\s*command revSetOverrideRuntimePath pPath$')
-        self.assertRegex(self.home, r'(?m)^\s*function revOverrideRuntimePath$')
+            self.assertIn('put oxtOverrideRuntimePath() into tEngineSourceFile', self.builder[check.start() - 300:check.start()])
+        self.assertRegex(self.home, r'(?m)^\s*command oxtSetOverrideRuntimePath pPath$')
+        self.assertRegex(self.home, r'(?m)^\s*function oxtOverrideRuntimePath$')
         refused = self.function('edRefusedBuild')
         self.assertIn('dispatch "revSetOverrideRuntimePath" to stack "Home" with pEngine', refused)
         # (a file there would be attached as the engine)
@@ -1233,13 +1233,13 @@ class MessageBoxShortcut(BuildTasks, unittest.TestCase):
         self.assertRegex(self.handlers['ed_message_box_lines'], r'close stack tMB\s*$')
 
     def test_the_letter_is_the_menu_items(self):
-        m = re.search(r'toggleMenuItem\("&Message Box/(\w)", revIDEPaletteIsVisible\("message box"\)\)', self.menubar)
+        m = re.search(r'toggleMenuItem\("&Message Box/(\w)", oxtIDEPaletteIsVisible\("message box"\)\)', self.menubar)
         self.assertIsNotNone(m, 'Tools > Message Box has no shortcut')
         letter = m.group(1).lower()
         self.assertEqual(self.body.count('edShortcut("%s")' % letter), 2, 'pressed to open it, and again to close it')
         self.assertIn('put edShortcutName("%s") into tKeys' % letter, self.body)
         # (the Tools palette's own shortcut is another letter)
-        tools = re.search(r'toggleMenuItem\("&Tools Palette/(\w)", revIDEPaletteIsVisible\("tools"\)\)', self.menubar)
+        tools = re.search(r'toggleMenuItem\("&Tools Palette/(\w)", oxtIDEPaletteIsVisible\("tools"\)\)', self.menubar)
         self.assertIsNotNone(tools, 'Tools > Tools Palette has no shortcut')
         self.assertNotEqual(tools.group(1).lower(), letter)
 
@@ -1476,19 +1476,19 @@ class ShortcutCopyPaste(BuildTasks, unittest.TestCase):
         script = group.group(1)
         down = script.index('put "on mouseDown" & return &')
         built = script.index('"if the long id of the target is the long id of me then" & return &', down)
-        now = script.index('"revMenubarBuildMenus true" & return &', built)
+        now = script.index('"oxtMenubarBuildMenus true" & return &', built)
         later = script.index('"else" & return &', now)
-        sent = script.index('"send " & QUOTE & "revMenubarBuildMenus" & QUOTE & " to this stack in 1 millisecond" & return &', later)
+        sent = script.index('"send " & QUOTE & "oxtMenubarBuildMenus" & QUOTE & " to this stack in 1 millisecond" & return &', later)
         ended = script.index('"end if" & return &', sent)
         self.assertLess(ended, script.index('"pass mousedown" & return &', down))
         # and a build for it is not skipped for one already waiting, which
         # would build later; every other build still is
-        build = re.search(r'^command revMenubarBuildMenus pNow\n(.*?)^end revMenubarBuildMenus', self.menubar, re.M | re.S)
-        self.assertIsNotNone(build, 'revMenubarBuildMenus takes no pNow')
-        self.assertRegex(build.group(1), r'^\s*if pNow is not true and the pendingmessages contains "revMenubarBuildMenus" '
-                                         r'then exit revMenubarBuildMenus')
+        build = re.search(r'^command oxtMenubarBuildMenus pNow\n(.*?)^end oxtMenubarBuildMenus', self.menubar, re.M | re.S)
+        self.assertIsNotNone(build, 'oxtMenubarBuildMenus takes no pNow')
+        self.assertRegex(build.group(1), r'^\s*if pNow is not true and the pendingmessages contains "oxtMenubarBuildMenus" '
+                                         r'then exit oxtMenubarBuildMenus')
         # (pNow is passed by the group alone: the other builds wait their turn)
-        self.assertEqual(self.menubar.count('revMenubarBuildMenus true'), 1)
+        self.assertEqual(self.menubar.count('oxtMenubarBuildMenus true'), 1)
 
 
 class ImportImageSystemDialog(BuildTasks, unittest.TestCase):
@@ -1866,7 +1866,7 @@ class QuickStartFirstLesson(BuildTasks, unittest.TestCase):
         # (found in the review of #531). The first tile shown was then a
         # shape's, and the lesson was said to be wrong
         tools = read(os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'tools', 'revtools.livecodescript'))
-        self.assertIn('if sTmFolded is empty then put revIDEGetPreference("revTools_modernFolded") into sTmFolded', tools)
+        self.assertIn('if sTmFolded is empty then put oxtIDEGetPreference("revTools_modernFolded") into sTmFolded', tools)
         self.assertNotIn('case "revTools_modernFolded"', tools)
         # folded is read from the caption's arrow, as the palette lays it out
         self.assertRegex(tools, r'if tFolded then\n\s*set the icon of button \("tmCapHit:" & tKey\) of me to the id of image "tm.chevRight" of me')
@@ -1885,9 +1885,9 @@ class QuickStartFirstLesson(BuildTasks, unittest.TestCase):
         # empty it in the modern look showed nothing more (found in the
         # review of #532). Its menu's command builds the look again
         tools = read(os.path.join(ROOT, 'ide', 'Toolset', 'palettes', 'tools', 'revtools.livecodescript'))
-        self.assertNotIn('revIDESubscribe "idePreferenceChanged:revTools_modernShow"', tools)
+        self.assertNotIn('oxtIDESubscribe "idePreferenceChanged:revTools_modernShow"', tools)
         toggle = re.search(r'^command tmToggleSection pView\n(.*?)^end tmToggleSection', tools, re.M | re.S).group(1)
-        self.assertRegex(toggle, r'revIDESetPreference "revTools_modernShow", tShow\n\s*if tmIsModern\(\) then\n\s*lock screen\n\s*tmGenerate\n\s*tmLayout')
+        self.assertRegex(toggle, r'oxtIDESetPreference "revTools_modernShow", tShow\n\s*if tmIsModern\(\) then\n\s*lock screen\n\s*tmGenerate\n\s*tmLayout')
         self.assertRegex(tools, r'case "Controls"\n\s*tmToggleSection "classic"')
         self.assertIsNotNone(re.search(r'^function tmShownSections\n', tools, re.M))
         shown = self.function('edToolsSectionShown')

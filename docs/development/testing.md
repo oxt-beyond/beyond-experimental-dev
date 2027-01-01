@@ -301,7 +301,8 @@ For more information on writing C++ tests with Google Test, please consult the [
 A use of freed memory, or a read or write past a buffer, need not crash, so the test that reaches it can pass while the engine is wrong. These checks look for such errors:
 
 - **valgrind's memcheck** runs part of the script tests in the Linux build (`tools/ci/memcheck_tests.py`, the "Memory check (valgrind)" step of `.github/workflows/build-linux.yml`), and all of them every night (`.github/workflows/memcheck.yml`). It is the only one of these that sees the use of a value that was never set. See [memcheck](#memcheck).
-- **AddressSanitizer**: every night, `.github/workflows/asan.yml` builds the standalone engine, the development engine and the revdb, dbsqlite, revxml, revzip and revpdfprinter externals with ASan and runs the LiveCode Script and extension tests on them, those that need a screen too, the IDE's own tests, and the C++ tests of the standalone engine. A report ends the engine, so its test fails, and `tools/ci/asan_reports.py` lists the reports by kind. ASan also checks that memory is freed with the function that made it (`free` for `malloc`, `delete[]` for `new[]`).
+- **AddressSanitizer**: every night, `.github/workflows/asan.yml` builds the standalone engine, the development engine and the revdb, dbsqlite, revxml, revzip, revpdfprinter and mergJSON externals with ASan and runs the LiveCode Script and extension tests on them, those that need a screen too, the IDE's own tests, and the C++ tests of the standalone engine. A report ends the engine, so its test fails, and `tools/ci/asan_reports.py` lists the reports by kind. ASan also checks that memory is freed with the function that made it (`free` for `malloc`, `delete[]` for `new[]`).
+- **UndefinedBehaviorSanitizer**: the same run does all this once more in a job of its own, on an engine built with UBSan. It finds what C++ leaves open: a number too big for its type, a cast to a type that the number does not fit in, a null pointer where the C library wants none. Such code can work on one processor and not on another, or until the next compiler. See [UndefinedBehaviorSanitizer](#undefinedbehaviorsanitizer).
 - **Fuzzing**: every night, `tools/ci/fuzz_import.py` opens damaged HyperCard stacks and pictures (`.github/workflows/fuzz.yml`), and `tools/ci/fuzz_script.py` gives the script compiler damaged scripts, in the engine with ASan (`.github/workflows/asan.yml`).
 - **Random programs**: the same run gives the ASan engine programs that `tools/ci/random_programs.py` makes at random: what no test has thought of. See [Random programs](#random-programs).
 
@@ -327,9 +328,9 @@ To run the tests on an ASan engine on Linux, configure as for any build, then bu
     F="-fsanitize=address -fno-omit-frame-pointer --param asan-instrument-allocas=0"
     ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0 \
       make -C build-linux-x86_64/livecode standalone external-revdb dbsqlite external-revxml external-revzip \
-      external-revpdfprinter BUILDTYPE=Release CFLAGS="$F" CXXFLAGS="$F" LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
+      external-revpdfprinter external-mergjson BUILDTYPE=Release CFLAGS="$F" CXXFLAGS="$F" LDFLAGS=-fsanitize=address LDFLAGS.host=-fsanitize=address
 
-Copy `standalone-community`, `revdb.so`, `dbsqlite.so`, `revxml.so`, `revzip.so` and `revpdfprinter.so` from `build-linux-x86_64/livecode/out/Release` into the bin folder of a build (`linux-x86_64-bin`). Copy them, rather than link them: the engine looks for its externals and extensions beside its own file. Then run the tests:
+Copy `standalone-community`, `revdb.so`, `dbsqlite.so`, `revxml.so`, `revzip.so`, `revpdfprinter.so` and `mergJSON.so` from `build-linux-x86_64/livecode/out/Release` into the bin folder of a build (`linux-x86_64-bin`). Copy them, rather than link them: the engine looks for its externals and extensions beside its own file. Then run the tests:
 
     ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:verify_asan_link_order=0:log_path=/tmp/asan/asan \
       python3 tools/ci/run_engine_tests.py --bin linux-x86_64-bin --suite lcs --suite ext --xvfb --timeout 900
@@ -360,6 +361,33 @@ What each option is for:
 | `allocator_may_return_null=1` | A HyperCard import test gives an engine less memory than a picture needs. The engine must see the allocation fail, rather than ASan ending it. |
 | `verify_asan_link_order=0` | The crash-exit tests preload a library into the engines they start. |
 | `detect_leaks=0` | The engine does not free everything when it quits. |
+
+### UndefinedBehaviorSanitizer
+
+An engine with UBSan is built and run in the same way, with other flags. (Not both in one build: GCC's two runtimes share a log file badly, and reports are lost.)
+
+    F="-fsanitize=undefined -fsanitize=float-cast-overflow -fno-sanitize=vptr -fno-omit-frame-pointer"
+    make -C build-linux-x86_64/livecode standalone external-revdb dbsqlite external-revxml external-revzip \
+      external-revpdfprinter external-mergjson BUILDTYPE=Release CFLAGS="$F" CXXFLAGS="$F" LDFLAGS=-fsanitize=undefined LDFLAGS.host=-fsanitize=undefined
+
+Copy the same files into the bin folder of a build, then:
+
+    UBSAN_OPTIONS=print_stacktrace=1:log_path=/tmp/ubsan/ubsan ASAN_OPTIONS=detect_leaks=0 \
+      python3 tools/ci/run_engine_tests.py --bin linux-x86_64-bin --suite lcs --suite ext --xvfb --timeout 900
+    python3 tools/ci/asan_reports.py /tmp/ubsan
+
+(`ASAN_OPTIONS` tells the tests that the engine takes more of the stack than others, as it does for ASan.) The engine goes on after a report, so a test that has one passes, and only the last command shows it. A report names the line, what it did, and who called it. The C++ tests, the IDE's tests, the damaged scripts and the random programs work as above, with this `UBSAN_OPTIONS` for the first two.
+
+There is no list of reports to pass over: each one is repaired. What to do with the common ones:
+
+| Report | What to do |
+| --- | --- |
+| *N* is outside the range of representable values of type *T* | A number with a fraction is made an integer that it does not fit in. `OXTRealToInteger<T>` (`libfoundation/include/foundation.h`) gives what such a cast always gave on the processor it runs on, but says so in C++, so no compiler can make something else of it. |
+| signed integer overflow, left shift of a negative value | Count in an unsigned type, or in a wider one, and cast back; or multiply. |
+| null pointer passed as an argument that is declared to never be null | Mostly no bytes at all are copied, from nowhere. `OXTMemoryCopy`, `OXTMemoryMove`, `OXTMemoryClear` and `OXTMemoryEqual` may be given this, `memcpy` and its like may not. |
+| load of value *N*, which is not a valid value for type *enum* | The type holds numbers that it has no name for. Give the enum the integer type that it is kept in (`enum Name : int`), if it must be so. |
+
+The flags: `-fsanitize=float-cast-overflow` is not in `-fsanitize=undefined`, and finds the first of these. `-fno-sanitize=vptr` leaves out a check that needs RTTI, which the engine is built without.
 
 ## Random programs
 

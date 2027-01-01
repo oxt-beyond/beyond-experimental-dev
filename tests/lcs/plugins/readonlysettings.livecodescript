@@ -3,9 +3,9 @@ script "TestPluginSettingsReadOnly"
 -- limitation 11). A plugin's settings (its cREVLoadInfo) are saved by
 -- saving the plugin's own stack, which a standard user cannot do in the
 -- read-only program folder of such an install, so they were lost.
--- revIDESavePluginSettings (ide/Toolset/libraries/revidelibrary.8.livecodescript)
+-- oxtIDESavePluginSettings (ide/Toolset/libraries/revidelibrary.8.livecodescript)
 -- saves the stack as before, and only when that fails keeps the settings
--- in the user's preferences, from which revIDEApplyPluginSettings puts
+-- in the user's preferences, from which oxtIDEApplyPluginSettings puts
 -- them back into the stack when the IDE loads it. Where the stack can be
 -- saved, nothing changes but that settings kept earlier are dropped.
 --
@@ -18,7 +18,7 @@ constant kPlugin = "TestPluginSettingsPlugin"
 constant kStubs = "TestPluginSettingsStubs"
 constant kSet = "cOXTPluginSettings"
 constant kLib = "TestPluginSettingsLibrary"
-constant kHandlers = "revIDEPluginSettingsSaved,revIDEApplyPluginSettings,revIDESavePluginSettings,revIDEGetPreferenceOfSet,revIDESetPreferenceOfSet"
+constant kHandlers = "oxtIDEPluginSettingsSaved,oxtIDEApplyPluginSettings,oxtIDESavePluginSettings,oxtIDEGetPreferenceOfSet,oxtIDESetPreferenceOfSet"
 
 local sFolder, sPath, sPrefsFound, sPrefsSet
 
@@ -59,8 +59,8 @@ on TestSetup
    put the customProperties[kSet] of stack "revPreferences" into sPrefsSet
    set the customProperties[kSet] of stack "revPreferences" to empty
    create invisible stack kStubs
-   set the script of stack kStubs to "on revInternal__SavePreferences" & return & \
-         "end revInternal__SavePreferences" & return & \
+   set the script of stack kStubs to "on oxtInternal__SavePreferences" & return & \
+         "end oxtInternal__SavePreferences" & return & \
          "on ideMessageSendWithParameters" & return & \
          "end ideMessageSendWithParameters" & return & \
          "function revIDEStackFileVersion pStackFile" & return & \
@@ -200,7 +200,7 @@ end TestLibraryHandlersFound
 on TestWritableStackIsSaved
    -- As before: the setting goes into the plugin's own file
    set the cREVLoadInfo["load"] of stack sPath to "startup"
-   dispatch "revIDESavePluginSettings" to stack kLib with sPath
+   dispatch "oxtIDESavePluginSettings" to stack kLib with sPath
    TestAssert "a writable plugin's settings are saved in its stack", the result is empty
    TestAssert "nothing is kept in the preferences", __Saved(true) is empty
    TestAssert "the file has the new setting", __LoadInFile("load") is "startup"
@@ -214,7 +214,7 @@ on TestWritableStackDropsKeptSettings
    put arrayEncode(tKept) into tSet[sPath]
    set the customProperties[kSet] of stack "revPreferences" to tSet
    set the cREVLoadInfo["load"] of stack sPath to "shutdown"
-   dispatch "revIDESavePluginSettings" to stack kLib with sPath
+   dispatch "oxtIDESavePluginSettings" to stack kLib with sPath
    TestAssert "the stack is saved", the result is empty
    TestAssert "the kept settings are dropped", __Saved() is empty
    TestAssert "the file has the new setting", __LoadInFile("load") is "shutdown"
@@ -223,7 +223,7 @@ end TestWritableStackDropsKeptSettings
 on TestNoKeptSettingsChangeNothing
    -- With nothing kept, applying leaves the stack's own settings alone
    get the long id of stack sPath
-   dispatch "revIDEApplyPluginSettings" to stack kLib with sPath
+   dispatch "oxtIDEApplyPluginSettings" to stack kLib with sPath
    TestAssert "the stack's own setting stays", the cREVLoadInfo["load"] of stack sPath is "chosen"
    TestAssert "the stack's own mode stays", the cREVLoadInfo["mode"] of stack sPath is "palette"
 end TestNoKeptSettingsChangeNothing
@@ -239,7 +239,7 @@ on TestReadOnlyStackKeepsSettings
    set the cREVLoadInfo["inMenu"] of stack sPath to true
    local tError, tResult
    try
-      dispatch "revIDESavePluginSettings" to stack kLib with sPath
+      dispatch "oxtIDESavePluginSettings" to stack kLib with sPath
       put the result into tResult
    catch tError
    end try
@@ -256,7 +256,7 @@ on TestReadOnlyStackKeepsSettings
    
    -- The file is unchanged; loaded again, the stack gets the kept settings
    TestAssert "the read-only file is unchanged", __LoadInFile("load") is "chosen"
-   dispatch "revIDEApplyPluginSettings" to stack kLib with sPath
+   dispatch "oxtIDEApplyPluginSettings" to stack kLib with sPath
    TestAssert "the stack gets the kept setting", the cREVLoadInfo["load"] of stack sPath is "startup"
    TestAssert "and the others", the cREVLoadInfo["inMenu"] of stack sPath is true and \
          the cREVLoadInfo["mode"] of stack sPath is "palette"

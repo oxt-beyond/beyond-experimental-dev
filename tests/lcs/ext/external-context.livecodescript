@@ -84,7 +84,7 @@ on TestCalledByAScript
          "defaultStack: stack 'ExternalContext'" & return & \
          "defaultCard: card id 1002" & return & \
          "object button 'Addressee' of stack 'Asks': button 'Addressee'" & return & \
-         "object button 'Nobody': error 18" & return & \
+         "object button 'Nobody': error 28" & return & \
          "caseSensitive: true" & return & \
          "convertOctals: true" & return & \
          "wholeMatches: true" & return & \
@@ -113,7 +113,7 @@ private function _AnswersOfAnObject
          "defaultStack: stack 'Asks'" & return & \
          "defaultCard: card 'First'" & return & \
          "object button 'Addressee' of stack 'Asks': button 'Addressee'" & return & \
-         "object button 'Nobody': error 18" & return & \
+         "object button 'Nobody': error 28" & return & \
          "caseSensitive: false" & return & \
          "convertOctals: false" & return & \
          "wholeMatches: false" & return & \
@@ -150,7 +150,7 @@ on TestAskedLater
          "defaultStack: stack 'ExternalContext'" & return & \
          "defaultCard: card id 1002" & return & \
          "object button 'Addressee' of stack 'Asks': button 'Addressee'" & return & \
-         "object button 'Nobody': error 18" & return & \
+         "object button 'Nobody': error 28" & return & \
          "caseSensitive: false" & return & \
          "convertOctals: false" & return & \
          "wholeMatches: false" & return & \

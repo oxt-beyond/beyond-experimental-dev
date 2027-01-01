@@ -9,11 +9,11 @@ on mouseUp
     exit mouseUp
   end if
   
-  revCheckNameChanged
+  oxtCheckNameChanged
   modal "revMenuDialog"
   if the cREVResult of stack "revMenuDialog" is not "OK" then
     pass mouseUp
   end if
   
-  revEditMenubar
+  oxtEditMenubar
 end mouseUp

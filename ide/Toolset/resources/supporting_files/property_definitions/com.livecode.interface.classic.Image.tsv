@@ -4,7 +4,7 @@ title	Image
 												
 -----	-----	-----	-----	-----	-----	-----	-----	-----	-----	-----	-----	-----
 name												
-filename::revIDESetImageFilename												
+filename::oxtIDESetImageFilename												
 id												
 size
 tooltip												
@@ -39,8 +39,8 @@ textStyle
 textAlign												
 margins							8					
 lockLoc							false					
-width::revIDESetRectProperty			com.livecode.pi.dimension				120					
-height::revIDESetRectProperty			com.livecode.pi.dimension				120					
+width::oxtIDESetRectProperty			com.livecode.pi.dimension				120					
+height::oxtIDESetRectProperty			com.livecode.pi.dimension				120					
 dropShadow												
 innerShadow												
 outerGlow												

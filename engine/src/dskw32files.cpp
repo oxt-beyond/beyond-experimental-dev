@@ -375,6 +375,11 @@ struct OXTStdioFileHandle: public OXTSystemFileHandle
 		return true;
 	}
 	
+	virtual bool EndWriting(void)
+	{
+		return true;
+	}
+	
 	virtual bool PutBack(char p_char)
 	{
 		if (m_putback_count == sizeof(m_putback))
@@ -1290,6 +1295,18 @@ bool OXTWindowsFiles::ListFolderEntries(OXTStringRef p_folder, OXTSystemListFold
 	FindClose(ffh);
 
 	return true;
+}
+
+bool OXTWindowsFiles::DescribeFolderEntry(OXTStringRef p_name, const OXTSystemFolderEntry& p_entry, OXTStringRef& r_details)
+{
+	return OXTStringFormat(r_details,
+						  "%@,%I64d,,%llu,%llu,%llu,,,,%03o,",
+						  p_name,
+						  p_entry . data_size,
+						  (unsigned long long)p_entry . creation_time,
+						  (unsigned long long)p_entry . modification_time,
+						  (unsigned long long)p_entry . access_time,
+						  p_entry . permissions);
 }
 
 bool OXTWindowsFiles::PathToNative(OXTStringRef p_path, OXTStringRef& r_native)

@@ -32,8 +32,8 @@
 # or can hardly be read. With "scale" these are of a screen on which
 # everything is larger, as it is on many laptops: Windows at 125, 150 or
 # 200 percent, Linux at 200. "runner" has the machines, and three more: with
-# "-gtk3" at its end a Linux machine takes the second download for Linux,
-# the one with GTK 3, and "web" is the web IDE, in Chromium
+# "-gtk3" at its end a Linux machine takes the download for Linux with GTK 3,
+# and "web" is the web IDE, in Chromium
 # (tools/ci/ui_tour_more_web.py): the release's, or of a nightly or another
 # commit of main the one that main's Web IDE run has kept, for as long as
 # GitHub keeps it. In place of a release "tag" can also be the number of a
@@ -64,7 +64,7 @@ on:
         type: string
         default: ''
       runner:
-        description: "The machine to run on (all: every one, with the first download for Linux); gtk3: the second download, with GTK 3; web: the web IDE in a browser, with \"added\" or \"all\""
+        description: "The machine to run on (all: every one, with the first download for Linux); gtk3: the download with GTK 3; web: the web IDE in a browser, with \"added\" or \"all\""
         type: choice
         options: [all, windows-2022, ubuntu-24.04, ubuntu-24.04-gtk3, ubuntu-24.04-arm, ubuntu-24.04-arm-gtk3, macos-15, macos-15-intel, macos-26, web]
         default: all
@@ -164,6 +164,12 @@ jobs:
           else
             echo "Release: $TAG"
             echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+            # (where the other one's name says gtk2, the one with GTK 3 is the
+            # first download for Linux, and its name says nothing)
+            if [ -n "$GTK3" ]; then
+              files=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name')
+              [[ $files != *"-$PLATFORM-gtk2.tar.xz"* ]] || ASSET=$PLATFORM.tar.xz
+            fi
             # (OXT-Beyond's own, v0.2.10 say, are in the other repository)
             gh release download "$TAG" --repo "$REPO" --pattern "*-$ASSET" --dir "$RUNNER_TEMP/dist" ||
               gh release download "$TAG" --repo SethMorrowSoftware/OpenXTalk-Beyond --pattern "*-$ASSET" --dir "$RUNNER_TEMP/dist"

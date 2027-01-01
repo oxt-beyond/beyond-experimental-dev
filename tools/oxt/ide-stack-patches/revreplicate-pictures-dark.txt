@@ -1,7 +1,7 @@
 # OXT-Beyond: the older copy of Replicate (revreplicate.rev), kept alike:
 # the arrow in the picture beside "Rotate" was black on the dark window. In
 # the dark appearance it is light, and the picture is as it was in the light
-# one (revIDEIconsForAppearance in revidelibrary.8.livecodescript; an IDE
+# one (oxtIDEIconsForAppearance in revidelibrary.8.livecodescript; an IDE
 # without it leaves the picture).
 file: Toolset/palettes/revreplicate.rev
 object: card 1
@@ -17,5 +17,5 @@ with:
 |    end if|
 |  end repeat|
 |  -- OXT-Beyond: the arrow of the picture beside "Rotate" is seen in the dark|
-|  dispatch "revIDEIconsForAppearance" with the long id of me|
+|  dispatch "oxtIDEIconsForAppearance" with the long id of me|
 |  set the loc of stack "revReplicate" to the loc of the topStack|

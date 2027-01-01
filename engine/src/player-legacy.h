@@ -51,14 +51,13 @@ public:
 private:
     
 #ifdef FEATURE_MPLAYER
-	char *command;
-	MPlayer *m_player ;
+	MPlayer *m_player = nil;
 
 	// OXT-Beyond: the time and duration the controller shows, and whether
 	// the mouse went down in its well
-	uint4 m_controller_time;
-	uint4 m_controller_duration;
-	bool m_controller_seeking;
+	uint4 m_controller_time = 0;
+	uint4 m_controller_duration = 0;
+	bool m_controller_seeking = false;
 #endif
 	
     // The player that getplayers() gives, and the one after this one
@@ -66,7 +65,7 @@ private:
 	OXTPlayerHandle nextplayer;
 
 #ifdef __EMSCRIPTEN__
-	OXTWebPlayer *m_web;
+	OXTWebPlayer *m_web = nil;
 #endif
     
 	static OXTPropertyInfo kProperties[];
@@ -132,10 +131,6 @@ public:
 	// MW-2005-08-02: Return the rectangle of the player that bounds the active area
 	OXTRectangle getactiverect(void);
     // End OXTObjet functions
-	
-#ifdef _LINUX_DESKTOP
-	Boolean syncxanim();
-#endif
     
     // virtual function from OXTPlayerInterface
 	virtual bool getversion(OXTStringRef& r_string);
@@ -208,6 +203,7 @@ public:
     virtual void setenabledtracks(uindex_t p_count, uint32_t *p_tracks_id);
     
     
+    virtual void washidden();
     virtual void updatevisibility();
     virtual void updatetraversal();
 
@@ -224,52 +220,57 @@ public:
 		return False;
 	}
 
-#if defined(_LINUX_DESKTOP)
-	Boolean x11_prepare(void) ;
-	void x11_close(void);
-	// Whether the program that plays is there: its window is gone when it has ended
-	bool x11_hasvideowindow(void);
-	Boolean x11_playpause(Boolean on) ;
-	void x11_playstepforward(void) ;
-	void x11_playstepback(void) ;
-	Boolean x11_playstop(void) ;
-	void x11_setrect(const OXTRectangle& nrect);
-	uint4 x11_getduration(void);
-	uint4 x11_gettimescale(void);
-	uint4 x11_getmoviecurtime(void);
-	void x11_setlooping(Boolean loop);
-	void x11_setplayrate(void);
-	Boolean x11_ispaused(void);
-	uint2 x11_getloudness(void);
-	void x11_setloudness(uint2 loudn);
-	void x11_setcurtime(uint4 newtime);
-	
-	// Not supported
-	void x11_setselection(void) {}
-	void x11_showbadge(Boolean show) {}
-	void x11_editmovie(Boolean edit) {}
-	void x11_playselection(Boolean play) {}
-	OXTRectangle x11_getpreferredrect(void);
-    void x11_gettracks(OXTStringRef &r_tracks) { r_tracks = OXTValueRetain(kOXTEmptyString); }
-    void x11_getenabledtracks(uindex_t &r_count, uint32_t *&r_tracks_id) { r_count = 0; }
-    void x11_setenabledtracks(uindex_t p_count, uint32_t *p_tracks_id) {}
-	void x11_draw(OXTDC *dc, const OXTRectangle& dirty) {}
+	////////// WHAT THE SYSTEM PLAYS WITH
+	//
+	// Each of these is in lnx-player.cpp, in em-player.cpp and in
+	// player-none.cpp, the one of an engine whose players play nothing (so are
+	// applyrect, getversion, the getters and setters of the times, the rate,
+	// the selection, looping, the controller and the callbacks, and ispaused)
 
+	// Loads the movie, and false if it cannot be
+	bool system_prepare(void);
+	// Whether what plays a loaded movie is there still
+	bool system_isthere(void);
+	// Whether the movie is loaded when the player opens
+	bool system_loadsonopen(void);
+	bool system_playpause(Boolean on);
+	// A step forward (1) or back (-1)
+	void system_playstep(int p_direction);
+	// Unloads the movie. Whether playStopped is sent then
+	bool system_playstop(void);
+	// The player is going away
+	void system_close(void);
+	// The size of the movie that is loaded
+	OXTRectangle system_getpreferredrect(void);
+	uint2 system_getloudness(void);
+	void system_setloudness(void);
+	// How much of the movie is there, for the loadedTime
+	OXTPlayerDuration getmovieloadedtime(void);
+	// Hears of a message of the player before the script does: true if it was
+	// the system's own
+	bool system_timer(OXTNameRef mptr, OXTParameter *params);
+	// What the engine draws of the player, above its background
+	void system_draw(OXTDC *dc);
+	// The mouse, for a controller that the engine draws: whether it went down and
+	// up there, and whether it is still held since, when its moves are the
+	// controller's too
+	bool system_mousedown(void);
+	bool system_mouseup(void);
+	bool system_holdsmouse(void);
+	void system_mousemove(int2 x, int2 y);
+
+#if defined(_LINUX_DESKTOP)
 	// OXT-Beyond: mplayer only draws the video, so the engine draws the
 	// controller below it (a play/pause button and a well to seek in)
-	void x11_showcontroller(Boolean show);
 	bool x11_hascontroller(void);
 	OXTRectangle x11_getcontrollerrect(void);
 	OXTRectangle x11_getcontrollerwellrect(void);
 	OXTRectangle x11_getvideorect(void);
-	void x11_drawcontroller(OXTDC *dc);
 	void x11_redrawcontroller(void);
 	bool x11_controllerplaying(void);
 	void x11_synccontroller(void);
 	void x11_controllertick(void);
-	bool x11_controllerdown(void);
 	void x11_controllerseek(int2 x);
-	void x11_controllerup(void);
 	
 	pid_t getpid(void);
 	void  shutdown(void);
@@ -278,28 +279,10 @@ public:
 #endif
 
 #ifdef __EMSCRIPTEN__
-	// OXT-Beyond: the web engine's player (em-player.cpp)
 	bool web_create(void);
 	void web_release(void);
 	bool web_haselement(void);
-	Boolean web_prepare(void);
 	void web_fitmovie(void);
-	Boolean web_playpause(Boolean on);
-	void web_playstep(int p_direction);
-	void web_playstop(void);
-	OXTPlayerDuration web_getduration(void);
-	OXTPlayerDuration web_gettimescale(void);
-	OXTPlayerDuration web_getmoviecurtime(void);
-	OXTPlayerDuration web_getloadedtime(void);
-	void web_setcurtime(OXTPlayerDuration p_time);
-	void web_setselection(void);
-	void web_setlooping(Boolean p_loop);
-	void web_setplayrate(void);
-	Boolean web_ispaused(void);
-	void web_showcontroller(Boolean p_show);
-	void web_setloudness(uint2 p_loudness);
-	uint2 web_getloudness(void);
-	OXTRectangle web_getpreferredrect(void);
 	void web_synccallbacks(void);
 	void web_handleevent(uint32_t p_event);
 	static OXTPlayer *web_find(uint32_t p_id);

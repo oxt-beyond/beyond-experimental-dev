@@ -34,10 +34,10 @@ true.
 When all pending handlers are finished executing, the <lockMessages>
 <property> is set back to false.
 
-References: revUpdateGeometry (command), lock moves (command),
+References: oxtUpdateGeometry (command), lock moves (command),
 lock recent (command), unlock messages (command),
 lock error dialogs (command), lock screen (command),
-revCacheGeometry (command), property (glossary), getProp call (glossary),
+oxtCacheGeometry (command), property (glossary), getProp call (glossary),
 navigation message (glossary), handler (glossary),
 setProp trigger (glossary), message (glossary), command (glossary),
 openStack (message), stack (object), lockMessages (property)

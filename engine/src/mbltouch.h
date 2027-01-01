@@ -21,15 +21,16 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __OXT_MOBILE_TOUCH__
 #define __OXT_MOBILE_TOUCH__
 
-#include "eventqueue.h"
+struct OXTEvent;
 
 // The fingers that are down on a phone's screen, each with the object that it came down on,
 // which gets the messages about it until it is lifted.
 
-// What happened to one of them, at a place in the stack's window
-void OXTTouchHandle(OXTStack *stack, OXTEventTouchPhase phase, uint32_t ident, uint32_t taps, int32_t x, int32_t y);
-
 // None of them is down any more
 void OXTTouchForgetAll(void);
+
+// What happened to one of them, or a shake of the phone, as the engine's queue hands it out
+// (eventdispatch.cpp)
+void OXTTouchDispatchEvent(OXTEvent *event);
 
 #endif

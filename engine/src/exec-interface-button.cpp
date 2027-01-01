@@ -1067,7 +1067,7 @@ void OXTButton::GetFormattedHeight(OXTExecContext& ctxt, integer_t& r_height)
 	if (opened)
 	{
 		uint2 fheight;
-		fheight = topmargin + bottommargin + OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font);
+		fheight = OXTRealToInteger<uint2>(topmargin + bottommargin + OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font));
 		if (flags & F_SHOW_ICON && icons != NULL)
 		{
 			reseticon();

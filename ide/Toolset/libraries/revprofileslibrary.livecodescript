@@ -1,4 +1,10 @@
 ﻿script "revprofileslibrary"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
+-- The names the handlers of this library had before go on working
+alias "rev*" for "oxt*"
 
 on extensionInitialize
    if the target is me then
@@ -14,7 +20,7 @@ end extensionFinalize
 
 # OK-2008-04-14 : Added variable declarations when investigating a bug
 
-on revSetCardProfile pWhich, pWhichStack
+on oxtSetCardProfile pWhich, pWhichStack
   lock screen
   if pWhichStack is not empty then set the defaultStack to pWhichStack
   else set the defaultStack to the topStack
@@ -29,9 +35,9 @@ on revSetCardProfile pWhich, pWhichStack
   end repeat
   set the cREVGeneral["profile"] of this cd to pWhich
   unlock screen
-end revSetCardProfile
+end oxtSetCardProfile
 
-on revSetStackProfile pWhich, pWhichStack
+on oxtSetStackProfile pWhich, pWhichStack
   lock screen
   if pWhichStack is not empty then set the defaultStack to pWhichStack
   else set the defaultStack to the topStack
@@ -50,9 +56,9 @@ on revSetStackProfile pWhich, pWhichStack
   end repeat
   set the cREVGeneral["profile"] of this stack to pWhich
   unlock screen
-end revSetStackProfile
+end oxtSetStackProfile
 
-on revSetStackFileProfile pWhich, pWhichSTack
+on oxtSetStackFileProfile pWhich, pWhichSTack
    lock screen
    if pWhichStack is not empty then set the defaultStack to pWhichStack
    else set the defaultStack to the topStack
@@ -81,9 +87,9 @@ on revSetStackFileProfile pWhich, pWhichSTack
       end repeat
    end repeat
    unlock screen
-end revSetStackFileProfile
+end oxtSetStackFileProfile
 
-on revNewProfile pWhichProfile, pWhichObject
+on oxtNewProfile pWhichProfile, pWhichObject
    global gREVTemplateMasterName
    
    local tObjectsList
@@ -97,11 +103,11 @@ on revNewProfile pWhichProfile, pWhichObject
       # OK-2008-04-14 : The selectedObject function will return invalid references
       # to objects if in edit group mode. These references are converted into "rugged ids".
       local tObject
-      put revRuggedId(tObjectId) into tObject
+      put oxtRuggedId(tObjectId) into tObject
       
       if pWhichProfile is among the lines of the cREVGeneral["profileList"] of tObject or pWhichProfile is the cREVGeneral["masterName"] of tObject or pWhichProfile is "Master" then
          --Profile already exists
-         exit revNewProfile
+         exit oxtNewProfile
       end if
    end repeat
    
@@ -119,9 +125,9 @@ on revNewProfile pWhichProfile, pWhichObject
          set the cREVGeneral["profileList"] of l to the cREVGeneral["profileList"] of l & cr & pWhichProfile
       end if
    end repeat
-end revNewProfile
+end oxtNewProfile
 
-function revUpdateProfileListings pObjects
+function oxtUpdateProfileListings pObjects
    global gREVTemplateMasterName
    if pObjects is empty then
       put the selobj into pObjects
@@ -133,7 +139,7 @@ function revUpdateProfileListings pObjects
       # OK-2008-04-14 : The selectedObject function will return invalid references
       # to objects if in edit group mode. These references are converted into "rugged ids".
       local tObject
-      put revRuggedId(tObjectId) into tObject
+      put oxtRuggedId(tObjectId) into tObject
       
       put the cREVGeneral["profileList"] of tObject & cr after tProfilesList
       switch
@@ -160,7 +166,7 @@ function revUpdateProfileListings pObjects
    repeat for each line tObjectId in (the selObj)
       # OK-2008-04-14 : The selectedObject function will return invalid references
       # to objects if in edit group mode. These references are converted into "rugged ids".
-      put revRuggedId(tObjectId) into tObject
+      put oxtRuggedId(tObjectId) into tObject
       
       repeat with i = 1 to the number of lines in tFinalList
          if word 1 of line i of tFinalList is not among the lines of the cREVGeneral["profileList"] of tObject and word 1 of line i of tFinalList is not the cREVGeneral["masterName"] of tObject and char 1 to 3 of line i of tFinalList is not "   " then put "   " before line i of tFinalList
@@ -168,9 +174,9 @@ function revUpdateProfileListings pObjects
    end repeat
    sort lines of tFinalList descending
    return tFinalList
-end revUpdateProfileListings
+end oxtUpdateProfileListings
 
-function revReturnCurrentProfile pObjects
+function oxtReturnCurrentProfile pObjects
    global gREVTemplateMasterName
    
    local tVar
@@ -183,7 +189,7 @@ function revReturnCurrentProfile pObjects
       # OK-2008-04-14 : The selectedObject function will return invalid references
       # to objects if in edit group mode. These references are converted into "rugged ids".
       local tObject
-      put revRuggedId(tObjectId) into tObject
+      put oxtRuggedId(tObjectId) into tObject
       
       if tVar is empty then
          put the cREVGeneral["profile"] of tObject into tVar
@@ -207,9 +213,9 @@ function revReturnCurrentProfile pObjects
       end if
    end repeat
    if tVar is empty then return "Master" else return tVar
-end revReturnCurrentProfile
+end oxtReturnCurrentProfile
 
-function revCurrentProfileTypes pObjects
+function oxtCurrentProfileTypes pObjects
    local tMasterProfiles
    put 0 into tMasterProfiles
    
@@ -236,4 +242,4 @@ function revCurrentProfileTypes pObjects
       default
          return "Mixed"
    end switch
-end revCurrentProfileTypes
+end oxtCurrentProfileTypes

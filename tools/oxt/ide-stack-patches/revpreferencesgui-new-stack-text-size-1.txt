@@ -1,9 +1,9 @@
 # Preferences, card "Object Sizes": the text size a new stack gets, beside
 # the sizes new controls get. File > New Stack has given every new stack a
-# textSize of 16 since OXT Lite (revIDENewMainstack), which its controls
+# textSize of 16 since OXT Lite (oxtIDENewMainstack), which its controls
 # inherit; on a Mac the system's own size is 13, and there was no way to
 # choose (micmac, openxtalk.org p=27029). The field is the preference
-# cNewStackTextSize, which revIDENewMainstack reads: never set, or not a
+# cNewStackTextSize, which oxtIDENewMainstack reads: never set, or not a
 # size, it is 16, as before, so nothing changes until a size is typed here.
 #
 # This is its label, a copy of the "Scrollbar:" label, on that label's row

@@ -1,0 +1,22 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Documentation/html_viewer/resources/data/api/oxt_dictionary.oxtstack
+object: button id 1011 of card id 1002
+replace:
+|      put tCharCalcA + the number of chars in tDoParams into tCharCalcB|
+|      dispatch "revSEColorizeField" to stack "revseutilities" with the long id of field "styledTextField", tCharCalcA, tCharCalcB|
+with:
+|      put tCharCalcA + the number of chars in tDoParams into tCharCalcB|
+|      dispatch "oxtSEColorizeField" to stack "revseutilities" with the long id of field "styledTextField", tCharCalcA, tCharCalcB|
+replace:
+|      put tCharCalcA + the number of chars in tExampleScript into tCharCalcB|
+|      dispatch "revSEColorizeField" to stack "revseutilities" with the long id of field "styledTextField", tCharCalcA, tCharCalcB|
+with:
+|      put tCharCalcA + the number of chars in tExampleScript into tCharCalcB|
+|      dispatch "oxtSEColorizeField" to stack "revseutilities" with the long id of field "styledTextField", tCharCalcA, tCharCalcB|
+replace:
+|      if not revIDEAppearanceIsDark() and the number of items of tNavLinkColour is 3 \|
+with:
+|      if not oxtIDEAppearanceIsDark() and the number of items of tNavLinkColour is 3 \|

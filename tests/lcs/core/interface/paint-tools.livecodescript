@@ -411,3 +411,124 @@ on TestPaintDrawsDashes
    _Draw "line", "20,50", "90,50"
    TestAssertIs "no dashes", _At(50, "15,25,35,45,55,65,75,85,95"), ".LLLLLLL."
 end TestPaintDrawsDashes
+
+----------------------------------------------------------------
+-- The pencil
+
+on TestPaintDrawsWithThePencil
+   _Prepare
+   _Draw "pencil", "50,50", "50,50"
+   TestAssertIs "a click with the pencil paints a dot", _Row(50), _Run(".", 50) & "L" & _Run(".", 49)
+   TestAssertIs "   and nothing above it", _Row(49), _Run(".", 100)
+   TestAssertIs "   nor below", _Row(51), _Run(".", 100)
+
+   _Draw "pencil", "20,30", "40,30"
+   TestAssertIs "a line to the right has the dots it begins and ends with", _Row(30), _Run(".", 20) & _Run("L", 21) & _Run(".", 59)
+   _Draw "pencil", "40,30", "20,30"
+   TestAssertIs "   and so has one to the left", _Row(30), _Run(".", 20) & _Run("L", 21) & _Run(".", 59)
+   TestAssertIs "   which is one dot high", _Row(29) & _Row(31), _Run(".", 200)
+
+   _Draw "pencil", "60,20", "60,40"
+   TestAssertIs "one down begins where it was clicked", _At(20, "59,60,61") & _At(19, "59,60,61"), ".L...."
+   TestAssertIs "   and ends where the button was let go", _At(40, "59,60,61") & _At(41, "59,60,61"), ".L...."
+end TestPaintDrawsWithThePencil
+
+----------------------------------------------------------------
+-- The right button takes away what the left one paints
+
+-- As _Row, for what is there and what is not: "#" and "."
+private function _ThereAt pY, pPlaces
+   local tData, tX, tFound
+   put the alphaData of image "Paper" into tData
+   repeat for each item tX in pPlaces
+      switch byteToNum(byte pY * 100 + tX + 1 of tData)
+         case 0
+            put "." after tFound
+            break
+         case 255
+            put "#" after tFound
+            break
+         default
+            put "?" after tFound
+      end switch
+   end repeat
+   return tFound
+end _ThereAt
+
+-- pPoints: the mouse goes down at the first and is let go at the second; or, for a
+-- polygon, is clicked at each (not with "click", which ends a polygon)
+private command _Erase pTool, pPoints
+   local tPaper, tThere, tPoint
+   repeat 100 * 100
+      put numToByte(255) & numToByte(255) & numToByte(255) & numToByte(255) after tPaper
+      put numToByte(255) after tThere
+   end repeat
+   set the imageData of image "Paper" to tPaper
+   set the alphaData of image "Paper" to tThere
+   do "choose" && pTool && "tool"
+   if pTool is "polygon" then
+      repeat for each word tPoint in pPoints
+         drag button 3 from tPoint to tPoint
+      end repeat
+   else
+      drag button 3 from word 1 of pPoints to word 2 of pPoints
+   end if
+   choose browse tool
+end _Erase
+
+on TestPaintErasesWithTheRightButton
+   local tTool
+   _Prepare
+   set the startAngle to 0
+   set the arcAngle to 360
+   set the roundRadius to 15
+   set the polySides to 4
+   set the lineSize to 5
+
+   _Erase "pencil", "20,40 60,40"
+   TestAssertIs "the pencil, across its line", _ThereAt(40, "18,19,20,21,40,59,60,61,62"), "##.....##"
+   TestAssertIs "   and above and below it", _ThereAt(39, "20,40,60") & _ThereAt(41, "20,40,60"), "######"
+   _Erase "line", "20,40 60,40"
+   TestAssertIs "the line tool, across its line", _ThereAt(40, "10,24,40,56,70"), "#...#"
+   TestAssertIs "   and above and below it", _ThereAt(36, "24,40,56") & _ThereAt(44, "24,40,56"), "######"
+   _Erase "curve", "20,40 60,40"
+   TestAssertIs "the curve tool, across its line", _ThereAt(40, "10,24,40,56,70"), "#...#"
+
+   -- What is filled goes too
+   repeat for each item tTool in "rectangle,round rect,oval"
+      _Erase tTool, "20,20 80,80"
+      TestAssertIs "the" && tTool && "tool, across its middle", _ThereAt(50, "10,20,30,50,70,80,90"), "#.....#"
+      TestAssertIs "   and above and below it", _ThereAt(10, "20,50,80") & _ThereAt(90, "20,50,80"), "######"
+   end repeat
+   _Erase "regular polygon", "50,50 80,50"
+   TestAssertIs "the regular polygon tool, across its middle", _ThereAt(50, "10,25,38,50,62,75,90"), "#.....#"
+   _Erase "polygon", "20,20 80,20 80,80 20,80 20,20"
+   TestAssertIs "the polygon tool, across its middle", _ThereAt(50, "10,20,30,50,70,80,90"), "#.....#"
+
+   -- but not when nothing is filled
+   set the filled to false
+   _Erase "rectangle", "20,20 80,80"
+   TestAssertIs "the line of a rectangle alone", _ThereAt(50, "10,20,30,50,70,80,90"), "#.###.#"
+
+   -- and the left button paints again
+   _Draw "line", "20,40", "60,40"
+   TestAssertIs "the left button then paints", _At(40, "10,24,40,56,70"), ".LLL."
+end TestPaintErasesWithTheRightButton
+
+-- A pattern has colors of its own, and none of them stays
+on TestPaintErasesWithAPattern
+   local tPattern, tError
+   _Prepare
+   create image "Pattern"
+   set the rect of image "Pattern" to 110,0,118,8
+   repeat 32
+      put numToByte(255) & numToByte(0) & numToByte(255) & numToByte(0) & numToByte(255) & numToByte(255) & numToByte(255) & numToByte(255) after tPattern
+   end repeat
+   set the imageData of image "Pattern" to tPattern
+   set the brushPattern to the id of image "Pattern"
+   _Draw "rectangle", "20,20", "80,80"
+   TestAssertIs "a pattern fills what is painted", _At(50, "10,20,80,81,90"), ".L?L."
+   _Erase "rectangle", "20,20 80,80"
+   TestAssertIs "   and is taken away whole", _ThereAt(50, "10,20,30,50,70,80,90"), "#.....#"
+   set the brushColor to "0,0,255"
+end TestPaintErasesWithAPattern

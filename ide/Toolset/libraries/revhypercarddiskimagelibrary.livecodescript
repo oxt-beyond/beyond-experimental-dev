@@ -10,7 +10,7 @@ script "revHyperCardDiskImageLibrary"
 -- out, its data fork as <name> and its resource fork beside it as
 -- <name>.rsrc, which the HyperCard importer reads as the stack's fork.
 -- An image kept in a MacBinary file is read in place. Of the images it
--- cannot read, it names the ones it knows (revHyperCardImageProblem):
+-- cannot read, it names the ones it knows (oxtHyperCardImageProblem):
 -- an HFS+ volume, and a compressed .dmg.
 --
 -- Read only: nothing here writes to the image. Every number on an HFS
@@ -38,6 +38,9 @@ constant kHFSPlus = "an HFS+ volume, which this library does not read"
 
 -- The Unicode code points of MacRoman's characters 128 to 255
 constant kMacRoman = "196,197,199,201,209,214,220,225,224,226,228,227,229,231,233,232,234,235,237,236,238,239,241,243,242,244,246,245,250,249,251,252,8224,176,162,163,167,8226,182,223,174,169,8482,180,168,8800,198,216,8734,177,8804,8805,165,181,8706,8721,8719,960,8747,170,186,937,230,248,191,161,172,8730,402,8776,8710,171,187,8230,160,192,195,213,338,339,8211,8212,8220,8221,8216,8217,247,9674,255,376,8260,8364,8249,8250,64257,64258,8225,183,8218,8222,8240,194,202,193,203,200,205,206,207,204,211,212,63743,210,218,219,217,305,710,732,175,728,729,730,184,733,731,711"
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
 -- The IDE loads this library at startup (revInternal__LoadLibrary, which
 -- sends extensionInitialize); without these handlers it was loaded but
@@ -76,7 +79,7 @@ A stack is a file of type STAK, or a file whose data fork starts as a
 HyperCard stack does, whatever its type. Names are converted from
 MacRoman.
 */
-function revHyperCardImageStacks pImage
+function oxtHyperCardImageStacks pImage
    local tError, tList, tFile
    put __hciLoad(pImage) into tError
    if tError is not empty then return tError for error
@@ -87,7 +90,7 @@ function revHyperCardImageStacks pImage
    end repeat
    delete the last char of tList
    return tList for value
-end revHyperCardImageStacks
+end oxtHyperCardImageStacks
 
 /*
 Tells whether a file is a disk image with an HFS volume on it.
@@ -101,11 +104,11 @@ or a MacBinary copy of one of those.
 Description:
 False for an HFS+ volume, which Mac OS 8.1 and later wrote inside an
 HFS volume of its own (a "wrapper" holding one file, which tells the
-Finder where the others went): <revHyperCardImageProblem> says so.
+Finder where the others went): <oxtHyperCardImageProblem> says so.
 */
-function revHyperCardIsDiskImage pImage
+function oxtHyperCardIsDiskImage pImage
    return __hciFindVolume(pImage) is a number
-end revHyperCardIsDiskImage
+end oxtHyperCardIsDiskImage
 
 /*
 Says why the stacks on a disk image cannot be read.
@@ -113,7 +116,7 @@ Says why the stacks on a disk image cannot be read.
 pImage (String): The path of the file.
 
 Returns (String): Empty when the file is a disk image this library reads
-(see <revHyperCardIsDiskImage>), or not a disk image it knows of; else
+(see <oxtHyperCardIsDiskImage>), or not a disk image it knows of; else
 why it cannot be read: "an HFS+ volume, which this library does not
 read", that the file is a compressed .dmg, or that it is a StuffIt
 archive.
@@ -123,7 +126,7 @@ File > Import Stack > HyperCard Stack... says this for a file that is
 neither a HyperCard stack nor a disk image it reads, so that an HFS+ disk,
 a compressed .dmg or a StuffIt archive (.sit) is not called "not a HyperCard stack".
 */
-function revHyperCardImageProblem pImage
+function oxtHyperCardImageProblem pImage
    local tAt
    put __hciFindVolume(pImage) into tAt
    if tAt is a number or tAt is "no such file" then return empty
@@ -134,14 +137,14 @@ function revHyperCardImageProblem pImage
       return empty
    end if
    return tAt
-end revHyperCardImageProblem
+end oxtHyperCardImageProblem
 
 /*
 Copies a stack out of a disk image, with its resource fork.
 
 pImage (String): The path of the disk image.
 
-pStackPath (String): The stack's HFS path, as <revHyperCardImageStacks>
+pStackPath (String): The stack's HFS path, as <oxtHyperCardImageStacks>
 lists it.
 
 pFolder (String): The folder to copy the stack into. It must exist.
@@ -155,7 +158,7 @@ The copy is named after the file on the volume, with any slash or colon
 replaced by a hyphen (on Windows, any of < > " \ | ? * too). A file of
 that name in pFolder is replaced.
 */
-function revHyperCardImageExtract pImage, pStackPath, pFolder
+function oxtHyperCardImageExtract pImage, pStackPath, pFolder
    local tError, tEach, tFile, tData, tName, tPath
    put __hciLoad(pImage) into tError
    if tError is not empty then return tError for error
@@ -171,7 +174,7 @@ function revHyperCardImageExtract pImage, pStackPath, pFolder
    replace colon with "-" in tName
    -- Windows refuses these in a file's name ("WhatIsIt?"), which a Mac
    -- volume allows: the importer names the stack after the file, so
-   -- revIDEImportHyperCardFromDiskImage gives it back its name
+   -- oxtIDEImportHyperCardFromDiskImage gives it back its name
    if the platform is "Win32" then
       repeat for each char tEach in "<>" & quote & "\|?*"
          replace tEach with "-" in tName
@@ -195,13 +198,13 @@ function revHyperCardImageExtract pImage, pStackPath, pFolder
       if tError is not empty then return "could not write" && tPath & ".rsrc:" && tError for error
    end if
    return tPath for value
-end revHyperCardImageExtract
+end oxtHyperCardImageExtract
 
 /*
 Lists a folder on the HFS volume in a disk image.
 
 pImage (String): The path of the disk image, as for
-<revHyperCardImageStacks>.
+<oxtHyperCardImageStacks>.
 
 pFolder (String): The folder's HFS path: the volume's name, then each
 folder, separated by colons ("Old Disk:Stacks"). A colon at the end is
@@ -218,7 +221,7 @@ Names are converted from MacRoman, and compared with the parts of
 pFolder as HFS compared them, case aside. The HyperCard Library's
 stand-in for the Files XFCN lists a stack's folder with it.
 */
-function revHyperCardImageFolder pImage, pFolder
+function oxtHyperCardImageFolder pImage, pFolder
    local tError, tParent, tPart, tDir, tFound, tList, tEach
    put __hciLoad(pImage) into tError
    if tError is not empty then return tError for error
@@ -248,16 +251,16 @@ function revHyperCardImageFolder pImage, pFolder
    end repeat
    delete the last char of tList
    return tList for value
-end revHyperCardImageFolder
+end oxtHyperCardImageFolder
 
 /*
 Describes a file on the HFS volume in a disk image.
 
 pImage (String): The path of the disk image, as for
-<revHyperCardImageStacks>.
+<oxtHyperCardImageStacks>.
 
-pPath (String): The file's HFS path, as <revHyperCardImageFolder> and
-<revHyperCardImageStacks> name it: the volume's name, each folder, the
+pPath (String): The file's HFS path, as <oxtHyperCardImageFolder> and
+<oxtHyperCardImageStacks> name it: the volume's name, each folder, the
 file's name, separated by colons.
 
 Returns (Array): The file's "type" and "creator", four characters each;
@@ -272,7 +275,7 @@ Names are compared as HFS compared them, case aside. The HyperCard
 Library's stand-ins for FileModDate, FileType and FileCreator read a
 file of the disk image a stack came from with it.
 */
-function revHyperCardImageFileInfo pImage, pPath
+function oxtHyperCardImageFileInfo pImage, pPath
    local tError, tEach, tFile, tInfo, tKey
    put __hciLoad(pImage) into tError
    if tError is not empty then return tError for error
@@ -287,16 +290,16 @@ function revHyperCardImageFileInfo pImage, pPath
       put sFiles[tFile][tKey] into tInfo[tKey]
    end repeat
    return tInfo for value
-end revHyperCardImageFileInfo
+end oxtHyperCardImageFileInfo
 
 /*
 Reads a fork of a file on the HFS volume in a disk image.
 
 pImage (String): The path of the disk image, as for
-<revHyperCardImageStacks>.
+<oxtHyperCardImageStacks>.
 
-pPath (String): The file's HFS path, as <revHyperCardImageFolder> and
-<revHyperCardImageStacks> name it: the volume's name, each folder, the
+pPath (String): The file's HFS path, as <oxtHyperCardImageFolder> and
+<oxtHyperCardImageStacks> name it: the volume's name, each folder, the
 file's name, separated by colons.
 
 pFork (String): "data" or "resource".
@@ -306,11 +309,11 @@ Empty with an error in the result if the image or the file cannot be
 read.
 
 Description:
-The file is not copied out, as <revHyperCardImageExtract> copies a
+The file is not copied out, as <oxtHyperCardImageExtract> copies a
 stack. The HyperCard Library's stand-in for the ResText XFCN reads a
 stack's resource fork with it.
 */
-function revHyperCardImageReadFork pImage, pPath, pFork
+function oxtHyperCardImageReadFork pImage, pPath, pFork
    local tError, tEach, tFile, tData
    put __hciLoad(pImage) into tError
    if tError is not empty then return tError for error
@@ -328,7 +331,7 @@ function revHyperCardImageReadFork pImage, pPath, pFork
    put the result into tError
    if tError is not empty then return tError for error
    return tData for value
-end revHyperCardImageReadFork
+end oxtHyperCardImageReadFork
 
 /*
 Asks which stacks of a disk image to import.
@@ -336,7 +339,7 @@ Asks which stacks of a disk image to import.
 pImage (String): The path of the disk image.
 
 Returns (String): The HFS path of the stack chosen, as
-<revHyperCardImageStacks> lists it (one per line, when several were
+<oxtHyperCardImageStacks> lists it (one per line, when several were
 chosen or Import All was clicked), or empty if none was (Cancel, or no
 stack on the volume, which the dialog says). An error in the result if
 the image cannot be read.
@@ -347,16 +350,16 @@ above the list narrows it to the paths that contain what was typed. A
 set of stacks that go to each other is chosen with Shift or Control
 (Command on a Mac), or with Import All, which takes every stack listed.
 */
-function revHyperCardImageChoose pImage
+function oxtHyperCardImageChoose pImage
    local tList, tError, tStack, tChosen, tLocked
-   put revHyperCardImageStacks(pImage) into tList
+   put oxtHyperCardImageStacks(pImage) into tList
    put the result into tError
    if tError is not empty then return tError for error
    if tList is empty then
       answer information "There are no HyperCard stacks on this disk image."
       return empty for value
    end if
-   put revHyperCardImageChooser(pImage, tList) into tStack
+   put oxtHyperCardImageChooser(pImage, tList) into tStack
    -- The chooser is made open and invisible, and modal neither shows an
    -- invisible stack nor waits for it (MCStack::openrect), so File > Import
    -- Stack did nothing with a disk image. Closed (it stays in memory) and
@@ -372,14 +375,14 @@ function revHyperCardImageChoose pImage
    put the cChosen of stack tStack into tChosen
    delete stack tStack
    return tChosen for value
-end revHyperCardImageChoose
+end oxtHyperCardImageChoose
 
 /*
-Makes the dialog <revHyperCardImageChoose> shows.
+Makes the dialog <oxtHyperCardImageChoose> shows.
 
 pImage (String): The path of the disk image, which the dialog names.
 
-pList (String): The stacks, as <revHyperCardImageStacks> lists them.
+pList (String): The stacks, as <oxtHyperCardImageStacks> lists them.
 
 Returns (String): The long id of the dialog, an invisible stack, which
 the caller deletes. Once it has closed, its cChosen property is the HFS
@@ -390,7 +393,7 @@ The dialog is made by script, so that it needs no stack file: a search
 box, the list (its first stack hilited as the dialog opens), Import All,
 Import and Cancel.
 */
-function revHyperCardImageChooser pImage, pList
+function oxtHyperCardImageChooser pImage, pList
    local tStack, tLines, tLine, tDefault
    put "revHyperCardImageChooser" into tStack
    put the defaultStack into tDefault
@@ -488,7 +491,7 @@ function revHyperCardImageChooser pImage, pList
    unlock messages
    set the defaultStack to tDefault
    return the long id of stack tStack
-end revHyperCardImageChooser
+end oxtHyperCardImageChooser
 
 -- A script for the dialog, written with ` for each quote
 private function __hciScript pScript
@@ -546,7 +549,7 @@ end __hciPString
 -- The byte offset of the HFS volume in the image (its first sector, two
 -- before the master directory block), or an error: "no such file",
 -- kNoVolume, or one naming a kind of image this library knows but does
--- not read (revHyperCardImageProblem)
+-- not read (oxtHyperCardImageProblem)
 private function __hciFindVolume pImage
    local tAt, tHeader, tTail
    if there is not a file pImage then return "no such file"

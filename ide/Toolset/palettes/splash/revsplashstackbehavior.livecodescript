@@ -6,7 +6,7 @@
 -- changed.
 
 -- The loading bar fills by one step for each status the IDE shows: the
--- number of revInternal__setSplashStatus calls in ide/Toolset/home.livecodescript
+-- number of oxtInternal__setSplashStatus calls in ide/Toolset/home.livecodescript
 -- (tools/ci/tests/test_branding.py counts them). A start that skips a few
 -- ends a little short; the splash closes a moment later all the same.
 constant kSplashSteps = 22
@@ -20,10 +20,10 @@ on preOpenStack
    lock messages
    put splashIsDark() into tDark
    if tDark then
-      put revEnvironmentEditionProperty("skin") & "/splash.png" into tSplashPath
+      put oxtEnvironmentEditionProperty("skin") & "/splash.png" into tSplashPath
       set the foregroundColor of this card to "white"
    else
-      put revEnvironmentEditionProperty("skin") & "/splash-light.png" into tSplashPath
+      put oxtEnvironmentEditionProperty("skin") & "/splash-light.png" into tSplashPath
       set the foregroundColor of this card to "black"
    end if
    --
@@ -43,7 +43,7 @@ on preOpenStack
    -- openxtalk.org). See splashImageId
    set the id of image "Splash" to splashImageId()
    set the location of me to the screenLoc
-   set the htmlText of field "License" to revEnvironmentEditionProperty("splash_strap")
+   set the htmlText of field "License" to oxtEnvironmentEditionProperty("splash_strap")
    -- OXT-Beyond, from 0.2.7-rc.6.14: the splash looks like the web IDE's
    -- loading screen (tools/web-ide/index.html). The art, drawn by
    -- Installer/oxt-beyond/branding/draw_branding.py, carries the logo,
@@ -105,7 +105,7 @@ end preOpenStack
 -- OXT-Beyond: true when the desktop is dark: the systemAppearance, and on
 -- Linux, where that is always "light", how dark the GTK theme's window
 -- colour is (the effective colour of a stack that sets none). It answers as
--- the IDE library's revIDEAppearanceIsDark does, which is not loaded yet
+-- the IDE library's oxtIDEAppearanceIsDark does, which is not loaded yet
 -- when the splash opens
 private function splashIsDark
    local tColor, tSaved, tError

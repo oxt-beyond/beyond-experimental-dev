@@ -23,7 +23,7 @@ on mouseUp
   --  set the dialogData to it
   --  lock messages
   --  close this stack
-  --  revCleanUpAskDialog--won't get closeStack
+  --  oxtCleanUpAskDialog--won't get closeStack
   --  unlock messages
   closeAccept
 end mouseUp

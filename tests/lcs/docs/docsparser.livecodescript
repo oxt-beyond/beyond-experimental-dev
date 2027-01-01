@@ -116,3 +116,15 @@ on TestFirstHandlerDocsStayItsOwn
    TestAssert "a first handler's own docs are not a library block", tParsed contains "Summary: Parse JSON text"
    TestAssert "no library from a handler's docs", not (tParsed contains "Library: docsparser_library")
 end TestFirstHandlerDocsStayItsOwn
+
+-- A synonym was given in small letters, as the tags and the systems are
+on TestASynonymAsItIsWritten
+   local tDoc, tArray
+   put revDocsParseDocTextToLibraryArray("", "Name: oxtCopyFile" & return & return & "Synonyms: revCopyFile, copyIt" & return & return & \
+         "Type: command" & return & return & "Syntax: oxtCopyFile <file>" & return & return & "OS: Mac, Windows", "", "") into tArray
+   put tArray["doc"][1] into tArray
+   set the caseSensitive to true
+   TestAssertIs "the first", tArray["synonyms"][1], "revCopyFile"
+   TestAssertIs "the second", tArray["synonyms"][2], "copyIt"
+   TestAssertIs "a system", tArray["os"][1], "mac"
+end TestASynonymAsItIsWritten

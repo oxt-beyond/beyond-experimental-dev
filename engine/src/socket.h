@@ -203,6 +203,7 @@ public:
 	Boolean read_done();
 	void readsome();
 	void writesome();
+	void beginhandshake();
 	void processreadqueue();
 
 	//ssl methods

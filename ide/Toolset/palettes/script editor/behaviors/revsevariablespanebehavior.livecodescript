@@ -46,7 +46,7 @@ command update pEnvironmentChanged
       applyPreferences
       -- OXT-Beyond: light or dark, as the window is (its lines are lighter
       -- than a tree view's in the light one, as they were saved)
-      revIDEColorTreeView the long id of widget "tree" of me, "188,188,188"
+      oxtIDEColorTreeView the long id of widget "tree" of me, "188,188,188"
    end if
    
    if pEnvironmentChanged is not "false" then
@@ -139,7 +139,7 @@ private function buildTree
    put buildTopNodes() into tTopNodes
 
    repeat for each line tLine in tTopNodes
-      # OK-2009-06-22 : Bug 8109 - Don't always use the revDebuggerGlobalNames to determine if a variable is global,
+      # OK-2009-06-22 : Bug 8109 - Don't always use the oxtDebuggerGlobalNames to determine if a variable is global,
       # as it might be a local variable with the same name as one of the globals. Instead sTopNodes will postfix all globals with
       # "global" to indicate this.
       local tVariable
@@ -148,7 +148,7 @@ private function buildTree
          put "global " & (item 1 of tLine) & return & "put " & (item 1 of  tLine) & " into tVariable" into tStatement
          do tStatement
       else
-         put revDebuggerGetValue(tLine, sContext, empty) into tVariable
+         put oxtDebuggerGetValue(tLine, sContext, empty) into tVariable
       end if
       
       put tVariable into tTreeA[item 1 of tLine]
@@ -168,8 +168,8 @@ private function buildTopNodes
       # When debugging with showGlobals, we show all globals and all locals
       # OK-2009-06-22 : Bug 8109 - Postfix all globals with "global" so that we don't have to use the globalNames
       # to determine whether each variable is global or not.
-      --put revDebuggerGlobalNames() into sTopNodes
-      get revDebuggerGlobalNames()
+      --put oxtDebuggerGlobalNames() into sTopNodes
+      get oxtDebuggerGlobalNames()
          
       repeat for each line tGlobal in it
          # Filter variables based on the cShowGlobals and cShowEnvGlobals
@@ -185,19 +185,19 @@ private function buildTopNodes
    if sContext is not empty then
       if the cShowGlobals of me is true then
          # All global variables are currently being shown, so we only need to add the local variables to the list
-         get processVariableNames(revDebuggerLocalNames(sContext))
+         get processVariableNames(oxtDebuggerLocalNames(sContext))
          if it is not empty then
             put return & it after tTopNodes
          end if
       else
          # If debugging without showGlobals, we show all locals and just the globals that have been declared in the current context,
-         # this is given by revDebuggerVariableNames().
+         # this is given by oxtDebuggerVariableNames().
          
          # OK-2009-06-22 : Bug 8109 - Instead of flattening the list of variable names, we need to keep track of which
          # ones were declared in the handler as globals or not. 
-         --put processVariableNames(flattenVariableList(revDebuggerVariableNames(sContext))) into sTopNodes
+         --put processVariableNames(flattenVariableList(oxtDebuggerVariableNames(sContext))) into sTopNodes
          local tLocals, tGlobals
-         get revDebuggerVariableNames(sContext)
+         get oxtDebuggerVariableNames(sContext)
          
          put line 1 to 3 of it into tLocals
          put line 4 of it into tGlobals
@@ -317,12 +317,12 @@ private on nodeCreateVisualizationObject pPathToNode
    
    create invisible stack "revVariableVisualizer " & sVisualizationObjectCount
    put the long id of it into tStack
-   set the behavior of tStack to the long id of stack revIDEScriptEditorBehavior("variable visualizer")
+   set the behavior of tStack to the long id of stack oxtIDEScriptEditorBehavior("variable visualizer")
    set the cMutable of tStack to true
    set the destroyStack of tStack to true
    set the destroyWindow of tStack to true
    set the title of tStack to "Value : " & friendlyNodeReference(pPathToNode)
-   revMetadataSet the name of stack tStack, "general", "visualizer", true
+   oxtMetadataSet the name of stack tStack, "general", "visualizer", true
    
    -- generate variable visualizer UI
    local tOldDefaultStack
@@ -363,10 +363,10 @@ command visualizationObjectUpdate pObject
    pathToVariableComponents tReference, tVariable, tDimensions   
    
    local tValue
-   if tVariable is among the lines of revDebuggerGlobalNames() then
-      put revDebuggerGetValue(tVariable, sContext, tDimensions, true) into tValue
+   if tVariable is among the lines of oxtDebuggerGlobalNames() then
+      put oxtDebuggerGetValue(tVariable, sContext, tDimensions, true) into tValue
    else
-      put revDebuggerGetValue(tVariable, sContext, tDimensions) into tValue
+      put oxtDebuggerGetValue(tVariable, sContext, tDimensions) into tValue
    end if
    set the cValue of pObject to tValue
 end visualizationObjectUpdate
@@ -379,7 +379,7 @@ command visualizationObjectSetValue pObject, pNewValue
    local tVariable, tDimensions
    pathToVariableComponents tReference, tVariable, tDimensions   
    
-   revDebuggerSetValue tVariable, tDimensions, pNewValue, sContext
+   oxtDebuggerSetValue tVariable, tDimensions, pNewValue, sContext
 end visualizationObjectSetValue
 
 private function friendlyNodeReference pNodeReference

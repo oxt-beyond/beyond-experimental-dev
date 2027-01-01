@@ -147,7 +147,7 @@ protected:
 
 	static OXTWindowShape *make_shape(int32_t p_width)
 	{
-		OXTWindowShape *t_shape;
+		OXTWindowShape *t_shape = nullptr;
 		/* UNCHECKED */ OXTMemoryNew(t_shape);
 		t_shape -> width = p_width;
 		t_shape -> height = 10;

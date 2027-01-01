@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "mblandroidutil.h"
 #include "mblandroidjava.h"
 #include "mblstore.h"
+#include "mblnames.h"
 
 #include "param.h"
 #include "exec-mobile.h"

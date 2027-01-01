@@ -194,7 +194,7 @@ void OXTControl::continuesize(int2 x, int2 y)
 		if (aspect < newaspect)
 		{
 			int2 newheight;
-			newheight = (int2)(newrect.width * aspect);
+			newheight = OXTRealToInteger<int2>(newrect.width * aspect);
 			if (state & CS_SIZET)
 				newrect.y += newrect.height - newheight;
 			newrect.height = newheight;
@@ -202,7 +202,7 @@ void OXTControl::continuesize(int2 x, int2 y)
 		else
 		{
 			int2 t_newwidth;
-			t_newwidth = (int2)(newrect.height / aspect);
+			t_newwidth = OXTRealToInteger<int2>(newrect.height / aspect);
 			if (state & CS_SIZEL)
 				newrect.x += newrect.width - t_newwidth;
 			newrect.width = t_newwidth;

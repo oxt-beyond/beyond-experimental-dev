@@ -17,17 +17,17 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 /*
-The IDE's "Do you want to save changes" question (revSaveCheck,
+The IDE's "Do you want to save changes" question (oxtSaveCheck,
 ide/Toolset/libraries/revbackscriptlibrary.livecodescript) gives its second
 line, "If you don't save, your changes will be lost.", a size of its own in
 its HTML. It was 11 points whatever Preferences > Appearance > Text size of
 dialogs said, so with a larger size chosen the line stayed small
-(LittleNemo, openxtalk.org p=27683). revSaveCheckSmallSize is that size: 11
+(LittleNemo, openxtalk.org p=27683). oxtSaveCheckSmallSize is that size: 11
 as before with no size chosen, two points less than the size chosen
 otherwise, and never less than 6.
 
 The handler is taken from the library's text into a button of a stack of
-the test's own, beside a stand-in for revIDEDialogTextSize (the IDE's
+the test's own, beside a stand-in for oxtIDEDialogTextSize (the IDE's
 preferences are the user's: not this test's to change).
 */
 
@@ -41,22 +41,22 @@ on TestSetup
    put textDecode(url ("binfile:" & tPath), "UTF-8") into tText
    -- (a checkout on Windows ends its lines with CR LF)
    replace numToChar(13) & numToChar(10) with return in tText
-   put offset(return & "function revSaveCheckSmallSize" & return, tText) into tStart
-   put offset(return & "end revSaveCheckSmallSize", tText, tStart) into tEnd
+   put offset(return & "function oxtSaveCheckSmallSize" & return, tText) into tStart
+   put offset(return & "end oxtSaveCheckSmallSize", tText, tStart) into tEnd
    if tStart is 0 or tEnd is 0 then
-      throw "revSaveCheckSmallSize is not there"
+      throw "oxtSaveCheckSmallSize is not there"
    end if
 
-   put "function revIDEDialogTextSize" & return & \
+   put "function oxtIDEDialogTextSize" & return & \
          "return the cStubSize of me" & return & \
-         "end revIDEDialogTextSize" & return into tStubs
+         "end oxtIDEDialogTextSize" & return into tStubs
 
    create stack "TestSaveCheckTextSizeStack"
    set the defaultStack to "TestSaveCheckTextSizeStack"
    create button "library"
    put the long id of button "library" into sLibrary
    set the script of sLibrary to tStubs & \
-         char tStart + 1 to tStart + tEnd + length("end revSaveCheckSmallSize") of tText
+         char tStart + 1 to tStart + tEnd + length("end oxtSaveCheckSmallSize") of tText
    TestAssert "the handlers compile", the result is empty
 end TestSetup
 
@@ -68,7 +68,7 @@ end TestTeardown
 
 private function _SmallSize pChosen
    set the cStubSize of sLibrary to pChosen
-   return value("revSaveCheckSmallSize()", sLibrary)
+   return value("oxtSaveCheckSmallSize()", sLibrary)
 end _SmallSize
 
 on TestNoSizeChosen

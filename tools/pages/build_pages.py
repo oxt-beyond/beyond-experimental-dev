@@ -168,6 +168,12 @@ DOWNLOADS = (
      (('x86-64', 'linux-x86_64-gtk3.tar.xz'), ('64-bit ARM', 'linux-arm64-gtk3.tar.xz'),
       ('AppImage x86-64', 'linux-x86_64-gtk3.AppImage'), ('AppImage 64-bit ARM', 'linux-arm64-gtk3.AppImage')),
      (('Core x86-64', 'linux-x86_64-gtk3-core.tar.xz'), ('Core 64-bit ARM', 'linux-arm64-gtk3-core.tar.xz'))),
+    # (the second download of a release whose first one for Linux uses GTK 3:
+    # tools/ci/release_assets.py, LINUX_GTK)
+    ('Linux with GTK 2', 'For an old external that uses GTK 2. Otherwise take the one named Linux', '',
+     (('x86-64', 'linux-x86_64-gtk2.tar.xz'), ('64-bit ARM', 'linux-arm64-gtk2.tar.xz'),
+      ('AppImage x86-64', 'linux-x86_64-gtk2.AppImage'), ('AppImage 64-bit ARM', 'linux-arm64-gtk2.AppImage')),
+     (('Core x86-64', 'linux-x86_64-gtk2-core.tar.xz'), ('Core 64-bit ARM', 'linux-arm64-gtk2-core.tar.xz'))),
     ('OXT-Beyond Server', 'The server engine, to run .lc pages on a web server', '',
      (('Linux x86-64', 'linux-x86_64-server.zip'), ('Linux 64-bit ARM', 'linux-arm64-server.zip'),
       ('Windows', 'win-x86_64-server.zip'), ('macOS', 'mac-universal-server.zip')), ()),

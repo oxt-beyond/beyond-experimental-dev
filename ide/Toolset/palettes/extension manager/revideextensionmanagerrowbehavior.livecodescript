@@ -23,7 +23,7 @@ on FillInData pDataA, pRow
 
    local tShowSVGIcon, tSVGIcon, tDefaultName
    put true into tShowSVGIcon
-   revIDEExtensionIconFromType pDataA["type"], pDataA["name"], tDefaultName, tSVGIcon
+   oxtIDEExtensionIconFromType pDataA["type"], pDataA["name"], tDefaultName, tSVGIcon
    if tSVGIcon is not empty then
       set the iconPath of widget "svgicon" of me to pDataA["svgicon"]
    else if pDataA["icon"] is not empty then
@@ -136,7 +136,7 @@ private function __MenuActionsForRow pDataA
    if _canLoad(pDataA) then
       local tLoadOnStartup
       put "Load on startup/|Toggle Load" & return into tLoadOnStartup
-      if revIDEExtensionGetLoadOnStartup(pDataA["name"]) is not false then
+      if oxtIDEExtensionGetLoadOnStartup(pDataA["name"]) is not false then
          put "!c" before tLoadOnStartup
       end if
       put tLoadOnStartup after tActions
@@ -208,7 +208,7 @@ on LayoutControl pControlRect
    -- the light grey of the second line there: it was black on the dark row
    local tIconColor
    put the foregroundColor of widget "svgicon" of group "extensionRow" of card "templates" of this stack into tIconColor
-   if revIDEAppearanceIsDark() then
+   if oxtIDEAppearanceIsDark() then
       set the textColor of line 1 of field "description" of me to "255,255,255"
       set the textColor of line 2 of field "description" of me to "201,201,201"
       set the foregroundColor of graphic "border" of me to "58,58,58"
@@ -334,7 +334,7 @@ on menuPick pAction
          launchExtensionSampleStack tSampleStacks[tSample]
          break
       case "Show Documentation"
-         revIDEGoToExtensionAPI tKind
+         oxtIDEGoToExtensionAPI tKind
          break
       case "Open stack"
          launchExtensionSampleStack tKind

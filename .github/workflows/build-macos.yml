@@ -1802,7 +1802,7 @@ jobs:
       # OXT-Beyond itself moves to Documents/OXT-Beyond, and its
       # preferences) are left exactly as they are when the IDE starts, and
       # it logs to and uses Documents/OXT-Beyond Experimental
-      # (kUserFolderName and revInternal__SetupCustomizationPath in
+      # (kUserFolderName and oxtInternal__SetupCustomizationPath in
       # ide/Toolset/home.livecodescript). The folder is put in place before
       # the IDE's first start here, and looked at after it.
       - name: Put an OXT-Beyond user folder in place

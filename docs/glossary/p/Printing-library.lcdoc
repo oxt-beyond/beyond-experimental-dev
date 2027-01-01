@@ -6,11 +6,11 @@ Type: library
 
 Description:
 The <custom library> that supports text
-printing. The <revPrintField>, <revPrintText>, and <revShowPrintDialog>
+printing. The <oxtPrintField>, <oxtPrintText>, and <oxtShowPrintDialog>
 <command|commands> are part of the Printing library.
 
-References: revShowPrintDialog (command), revPrintField (command),
-revPrintText (command), command (glossary),
+References: oxtShowPrintDialog (command), oxtPrintField (command),
+oxtPrintText (command), command (glossary),
 custom library (glossary)
 
 Tags: printing

@@ -697,7 +697,7 @@ IO_stat OXTPlayer::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32
 			return stat;
 		if ((stat = IO_write_uint4(endtime, stream)) != IO_NORMAL)
 			return stat;
-		if ((stat = IO_write_int4((int4)(rate / 10.0 * MAXINT4),
+		if ((stat = IO_write_int4(OXTRealToInteger<int4>(rate / 10.0 * MAXINT4),
 		                          stream)) != IO_NORMAL)
 			return stat;
 		

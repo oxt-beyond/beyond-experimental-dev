@@ -54,6 +54,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uidc.h"
 #include "hooks.h"
 #include "param.h"
+#include "mblnames.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -143,6 +144,7 @@ bool X_init(const X_init_options& p_options)
 	////
 
 	X_initialize_names();
+	OXTMobileNamesInitialize();
 	
 	// MW-2012-02-23: [[ FontRefs ]] Initialize the font module.
 	OXTFontInitialize();

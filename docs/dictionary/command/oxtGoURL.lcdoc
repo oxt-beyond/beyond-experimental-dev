@@ -1,0 +1,97 @@
+Name: oxtGoURL
+
+Synonyms: revGoURL
+
+Type: command
+
+Syntax: oxtGoURL <URL>
+
+Summary: Used to open a <URL> in a <browser|web browser>.
+
+Introduced: 1.0
+
+Deprecated: 2.9
+
+OS: mac, windows, linux
+
+Platforms: desktop, server
+
+Example:
+oxtGoURL "http://www.example.org/info.html"
+
+Example:
+oxtGoURL "http://me:secret@www.example.com/secret-plan/"
+
+Example:
+oxtGoURL it
+oxtGoURL "mailto:guido@sales.example.com"
+
+Example:
+oxtGoURL "file:///Folder/file.html"
+
+Parameters:
+URL:
+An expression that evaluates to a URL.
+
+Description:
+The <oxtGoURL> <command> was previously used to open a web page in the
+user's <browser> application from within a <stack>.
+
+On Windows and Linux systems, the <URL> is opened by the default system
+application for the url type. For "http" URLs, this will be the system
+default web browser, for "file" URLs it will be the default application
+associated with that file.
+
+On Mac OS and OS X systems, the <URL> is opened in the application the
+user has set for that URL protocol in the Internet control panel (or,
+for older system versions, Internet Config). For example, "mailto:" URLs
+are opened in the email program, "http:" URLs are opened in the web
+browser, and so on.
+
+>*Important:*  On <Mac OS|Mac OS systems>, the <oxtGoURL> <command>
+> requires that <AppleScript> be installed and that the GURL <Apple
+> Event> be supported. GURL support is included in <Mac OS> 8.5 or
+> later, and is available for <Mac OS> 8.0 and 8.1 if the
+> "Internet Scripting" file is installed in the "Scripting Additions"
+> folder inside the Extensions folder. (This <file> is installed by the
+> Internet Access installer on the 8.0 installation CD.) The <oxtGoURL>
+> <command> is not supported for <Mac OS> versions before 8.0.
+
+
+>*Important:* If the <URL> contains quotes, it is necessary either to
+<URLEncode> it or to replace the quotes with "%22", or unexpected
+behavior may be experienced.
+
+>*Note:* When included in a <standalone application>, the <Common
+> library> is implemented as a hidden <group> and made available when
+> the <group> receives its first <openBackground> message. During the
+> first part of the <application|application's> startup process, before
+> this <message> is sent, the <oxtGoURL> <command> is not yet available.
+> This may affect attempts to use this <command> in <startup>,
+> <preOpenStack>, <openStack>, or <preOpenCardhandlers(message)> in the
+> <main stack>. Once the <application> has finished starting up, the
+> <library> is available and the <oxtGoURL> <command> can be used in any
+> <handler>. 
+
+>*Note:* The word <oxtGoURL> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+Changes:
+The <oxtGoURL> command was deprecated in version 2.9 and should not be 
+used in new code. To open a url from within a stack, use the 
+<launch url> <command> instead.
+
+References: oxtMail (command), launch url (command), URLEncode (function),
+application (glossary), AppleScript (glossary), main stack (glossary),
+handler (glossary), message (glossary), group (glossary),
+Mac OS (glossary), standalone application (glossary),
+Apple Event (glossary), command (glossary), browser (glossary),
+URL (keyword), file (keyword), Common library (library),
+library (library), startup (message), openBackground (message), 
+preOpenStack (message), openStack (message), stack (object)
+
+Tags: networking
+

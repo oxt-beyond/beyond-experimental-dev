@@ -31,14 +31,14 @@ on recordMessage t, m, o, h
       put the milliseconds - lMilliseconds into tTime
    end if
    
-   # OK-2008-10-21 : Bug 7170 - Better suppression of IDE messages. Using revOkTarget instead of revFilterStacksList (which assumed that 
+   # OK-2008-10-21 : Bug 7170 - Better suppression of IDE messages. Using oxtOKTarget instead of oxtFilterStacksList (which assumed that 
    # no IDE stacks would have a mode of 1).
    local ns
    if m is among the lines of the suppressedMessages of stack "revPreferences" \
    or t is among the lines of the suppressedTypes of stack "revPreferences" \
    or h is among the lines of the suppressedActions of stack "revPreferences" \
    or the suppressIDE of stack "revPreferences" \
-   and revOKTarget(o) is true then
+   and oxtOKTarget(o) is true then
       exit recordMessage
    end if
    
@@ -83,7 +83,7 @@ on preOpenStack
   # OK-2008-03-05 : Bug 6010. The message watcher should be enabled by default.
   set the hilite of button "Active" of me to true
   
-  revInternal__ConstrainStack the short name of the owner of me
+  oxtInternal__ConstrainStack the short name of the owner of me
   resizeStack
 end preOpenStack
 
@@ -128,5 +128,5 @@ on resizeStack
 end resizeStack
 
 on suspendStack
-  revSEShowPalettes
+  oxtSEShowPalettes
 end suspendStack

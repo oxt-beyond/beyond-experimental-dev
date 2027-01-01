@@ -242,7 +242,8 @@ public:
 #if defined(_MACOSX)
         return OXTScriptCallObjC(p_handler, m_argument_values, m_argument_count, p_result_slot_ptr);
 #else
-        return true;
+        // (Binding the handler fails with this error already)
+        return OXTScriptThrowObjCBindingNotSupported();
 #endif
     }
 
@@ -313,6 +314,8 @@ public:
 	// cleaning up the taken slot.
 	void *TakeArgument(uindex_t p_index)
 	{
+		OXTAssert(p_index < m_argument_count);
+		
 		void *t_slot_ptr;
 		t_slot_ptr = m_argument_slots[p_index];
 		m_argument_slots[p_index] = nil;
@@ -1005,8 +1008,9 @@ OXTScriptExecuteContext::BoxingConvert(const OXTResolvedTypeInfo& p_slot_type,
 			return false;
 		}
 	}
-	else if (p_slot_type.named_type == kOXTNullTypeInfo)
+	else if (p_slot_ptr == nil || p_slot_type.named_type == kOXTNullTypeInfo)
 	{
+		// (A handler that returns nothing has no slot for it)
 		r_new_value = OXTValueRetain(kOXTNull);
 	}
 	else if (OXTTypeInfoIsHandler(p_slot_type.type) &&

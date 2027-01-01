@@ -96,7 +96,7 @@ class ThePackage(unittest.TestCase):
         with open(os.path.join(REPO, 'ide', 'Toolset', 'libraries', 'oxtcomponents.livecodescript'),
                   encoding='utf-8') as f:
             text = f.read()
-        self.assertIn('put revEnvironmentToolsPath() & "/.commit" into tFile', text)
+        self.assertIn('put oxtEnvironmentToolsPath() & "/.commit" into tFile', text)
         self.assertTrue(re.search(r'matchText\(tCommit, "\^\[0-9a-f\]\{40\}\$"\)', text))
 
 

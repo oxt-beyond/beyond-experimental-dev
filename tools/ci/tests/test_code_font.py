@@ -231,10 +231,10 @@ class TheWindowsPlainWeight(unittest.TestCase):
 
     def test_the_ide_still_loads_every_face(self):
         lib = read('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript')
-        start = lib.index('on revIDEInitialiseIDELibrary')
-        init = lib[start:lib.index('end revIDEInitialiseIDELibrary', start)]
+        start = lib.index('on oxtIDEInitialiseIDELibrary')
+        init = lib[start:lib.index('end oxtIDEInitialiseIDELibrary', start)]
         self.assertIn('filter lines of tFonts with "*.ttf"', init)
-        self.assertIn('start using font file (revIDESpecialFolderPath("fonts") & slash & tFont)', init)
+        self.assertIn('start using font file (oxtIDESpecialFolderPath("fonts") & slash & tFont)', init)
         fonts = os.listdir(os.path.join(REPO, 'ide', 'Toolset', 'resources', 'supporting_files', 'fonts'))
         self.assertEqual(len([f for f in fonts if f.startswith('SourceCodePro-') and f.endswith('.ttf')]), 14)
 

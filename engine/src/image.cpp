@@ -804,14 +804,14 @@ Boolean OXTImage::maskrect(const OXTRectangle &srect)
 		{
 			OXTGAffineTransform t_inverted = OXTGAffineTransformInvert(m_transform);
 			OXTGPoint t_src_point = OXTGPointApplyAffineTransform(OXTGPointMake(t_x, t_y), t_inverted);
-			t_x = t_src_point.x;
-			t_y = t_src_point.y;
+			t_x = OXTRealToInteger<int32_t>(t_src_point.x);
+			t_y = OXTRealToInteger<int32_t>(t_src_point.y);
 		}
 		
 		// IM-2013-10-30: [[ FullscreenMode ]] Account for image density when locating pixel position
 		// IM-2014-08-07: [[ Bug 13021 ]] Split density into x / y scale components
-		t_x = t_x * t_frame.x_scale;
-		t_y = t_y * t_frame.y_scale;
+		t_x = OXTRealToInteger<int32_t>(t_x * t_frame.x_scale);
+		t_y = OXTRealToInteger<int32_t>(t_y * t_frame.y_scale);
 		
 		uint32_t t_width, t_height;
 		t_width = OXTGImageGetWidth(t_frame.image);
@@ -1060,7 +1060,7 @@ void OXTImage::apply_transform()
 	else
 		m_has_transform = false;
 	
-	if (m_resampled_rep != nil && !(m_has_transform && OXTGAffineTransformIsRectangular(m_transform) && m_resampled_rep->Matches(rect.width, rect.height, m_transform.a == -1.0, m_transform.d == -1.0, m_rep)))
+	if (m_resampled_rep != nil && !(m_has_transform && OXTGAffineTransformIsRectangular(m_transform) && m_resampled_rep->Matches(rect.width, rect.height, m_transform.a < 0.0, m_transform.d < 0.0, m_rep)))
 	{
 		m_resampled_rep->Release();
 		m_resampled_rep = nil;
@@ -1554,7 +1554,8 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
             OXTGPaintRef t_current_color;
             getcurrentcolor(t_current_color);
             
-            OXTGContextPlaybackRectOfDrawing(t_context, OXTMakeSpan((const byte_t*)t_data, t_data_size), OXTGRectangleMake(0, 0, t_width, t_height), OXTGRectangleMake(0, 0, t_size.width, t_size.height), t_current_color);
+            // (In its own size: the transform gives it the size that is asked for)
+            OXTGContextPlaybackRectOfDrawing(t_context, OXTMakeSpan((const byte_t*)t_data, t_data_size), OXTGRectangleMake(0, 0, t_width, t_height), OXTGRectangleMake(0, 0, t_width, t_height), t_current_color);
             
             OXTGPaintRelease(t_current_color);
         }

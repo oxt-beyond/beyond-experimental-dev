@@ -8,5 +8,5 @@ on mouseUp
   repeat with X=1 to the number of btns of me
     set the cRevStandaloneSettings["UNIX",the short name of btn X of me] of stack the cRevTargetStack of this stack to the hilite of btn X of me
   end repeat
-  revSetEdit
+  oxtSetEdit
 end mouseUp

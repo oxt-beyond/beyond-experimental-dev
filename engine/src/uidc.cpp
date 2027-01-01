@@ -988,9 +988,9 @@ void OXTUIDC::handlemoves(real8 &curtime, real8 &eventtime)
         else
         {
             newrect.x = mptr->pts[mptr->curpt].x - (rect.width >> 1)
-                        + (int2)(mptr->dx * (curtime - mptr->starttime) / mptr->duration);
+                        + OXTRealToInteger<int2>(mptr->dx * (curtime - mptr->starttime) / mptr->duration);
             newrect.y = mptr->pts[mptr->curpt].y - (rect.height >> 1)
-                        + (int2)(mptr->dy * (curtime - mptr->starttime) / mptr->duration);
+                        + OXTRealToInteger<int2>(mptr->dy * (curtime - mptr->starttime) / mptr->duration);
         }
         if (newrect.x != rect.x || newrect.y != rect.y)
         {
@@ -1113,6 +1113,14 @@ OXTDragAction OXTUIDC::dodragdrop(Window w, OXTDragActionSet p_allowed_actions, 
 	return DRAG_ACTION_NONE;
 }
 
+void OXTUIDC::queuedmousedown(void)
+{
+}
+
+void OXTUIDC::queuedmousemove(bool p_menu_is_open)
+{
+}
+
 //
 
 OXTScriptEnvironment *OXTUIDC::createscriptenvironment(OXTStringRef p_language)
@@ -1202,6 +1210,16 @@ void OXTUIDC::getsystemappearance(OXTSystemAppearance &r_appearance)
 bool OXTUIDC::forcelightappearance(bool p_force)
 {
 	return false;
+}
+
+bool OXTUIDC::haswhitearrowsondark(void)
+{
+	return false;
+}
+
+bool OXTUIDC::canrotateimages(void)
+{
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -88,3 +88,14 @@ on TestXPMOtherBadValuesAreNotTaken
    TestAssert "no characters a pixel is not taken", _Outcome(_XPM("2 2 2 0")) is "not taken"
    TestAssert "three numbers are not taken", _Outcome(_XPM("2 2 2")) is "not taken"
 end TestXPMOtherBadValuesAreNotTaken
+
+-- An XPM of the first version, of 1989, has its numbers in lines that start with #define, as an
+-- XBM has, and a color and its letter in two strings. It is taken to be an XBM, which it is
+-- not, so an image never took one. (There was a reader of it, which was never asked)
+on TestXPMOfTheFirstVersionIsNotTaken
+   TestAssertIs "an XPM of the first version", _Outcome("#define two_format 1" & lf & "#define two_width 2" & lf & \
+         "#define two_height 2" & lf & "#define two_ncolors 2" & lf & "#define two_chars_per_pixel 1" & lf & \
+         "static char *two_colors[] = {" & lf & quote & "." & quote & ", " & quote & "#FF0000" & quote & "," & lf & \
+         quote & "#" & quote & ", " & quote & "#0000FF" & quote & lf & "};" & lf & \
+         "static char *two_pixels[] = {" & lf & quote & ".#" & quote & "," & lf & quote & "#." & quote & lf & "};" & lf), "not taken"
+end TestXPMOfTheFirstVersionIsNotTaken

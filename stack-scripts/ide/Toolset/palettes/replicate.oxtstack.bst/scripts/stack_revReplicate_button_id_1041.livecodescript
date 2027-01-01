@@ -42,7 +42,7 @@ on mouseUp
             put 0 into tNumber
          end if
          clone l
-         if tPolygon is not false then revRotatePoly
+         if tPolygon is not false then oxtRotatePoly
          put the width of l + (fld "hScale" of stack "revReplicate"*tRepeatCounter) into tNewWidth
          set the width of control (the number of controls - tNumber) to tNewWidth
          put the height of l + (fld "vScale" of stack "revReplicate"*tRepeatCounter) into tNewHeight
@@ -61,14 +61,17 @@ on mouseUp
    --unlock messages
    close stack "revReplicate"
    send "selectedObjectChanged" to btn "revBackScript" of stack "revLibrary"
-   revUpdateAOControls (line 1 of the selObj)
+   oxtUpdateAOControls (line 1 of the selObj)
    unlock screen
 end mouseUp
 
-on revRotatePoly
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtRotatePoly
   local tPoints, tLoc, tSinAngle, tCosAngle, tNumItems, tCurrentH, tCurrentV, tTempH, tTempV
   put the long id of last control into lControl
-  put revPoints() into tPoints
+  put oxtPoints() into tPoints
   put the loc of lControl into tLoc
   put sin(lAngle * (pi / 180)) into tSinAngle
   put cos(lAngle * (pi / 180)) into tCosAngle
@@ -84,9 +87,9 @@ on revRotatePoly
   end repeat
   delete last char of tFinalPoints
   set the points of lControl to tFinalPoints
-end revRotatePoly
+end oxtRotatePoly
 
-function revPoints
+function oxtPoints
   local tNumPoints, tResult, tStartlH, tStartV, tPoints, tCurrentH, tCurrentV
   put the number of lines in the points of lControl into tNumPoints
   put empty into tResult
@@ -102,4 +105,4 @@ function revPoints
   end repeat
   delete last char of tResult
   return tResult
-end revPoints
+end oxtPoints

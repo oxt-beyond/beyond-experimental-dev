@@ -42,7 +42,7 @@ properties will be updated to reflect their choices.
 
 References: answer (command), reset printing (command),
 answer printer (command), print (command), open printing (command),
-revShowPrintDialog (command), printRotated (property),
+oxtShowPrintDialog (command), printRotated (property),
 printMargins (property)
 
 Tags: printing

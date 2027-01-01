@@ -1,0 +1,57 @@
+Name: oxtXMLMaxEntityAmplification
+
+Synonyms: revXMLMaxEntityAmplification
+
+Type: function
+
+Syntax: oxtXMLMaxEntityAmplification()
+
+Summary:
+Returns how far the entities of an <XML> document may expand before the
+<XML library> refuses to parse it.
+
+Associations: xml library
+
+Introduced: 9.7.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Example:
+put oxtXMLMaxEntityAmplification() into tFactor
+
+Returns (number):
+A whole number from 1 to 1000: how many times the size of the document
+read so far its entities may expand to. It is 1000 until a script sets
+another factor with the <oxtXMLSetMaxEntityAmplification> <command>.
+
+Description:
+Use the <oxtXMLMaxEntityAmplification> <function> to find out the factor
+that the <XML library> applies to every document it parses. See
+<oxtXMLSetMaxEntityAmplification> for what the factor means.
+
+>*Important:*  The <oxtXMLMaxEntityAmplification> <function> is part of
+> the <XML library>. To ensure that the <function> works in a
+> <standalone application>, you must include this
+> <OpenXTalk custom library|custom library> when you create your
+> <standalone application|standalone>. In the Inclusions pane of the
+> <Standalone Application Settings> window, make sure the "XML"
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLMaxEntityAmplification> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Changes:
+Added in OXT-Beyond 0.2.10.
+
+References: oxtXMLSetMaxEntityAmplification (command),
+oxtXMLCreateTree (function), Standalone Application Settings (glossary),
+standalone application (glossary), command (glossary), function (glossary),
+OpenXTalk custom library (glossary), XML (glossary), XML library (library)
+
+Tags: text processing

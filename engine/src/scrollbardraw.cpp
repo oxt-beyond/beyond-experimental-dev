@@ -940,8 +940,8 @@ void OXTScrollbar::DrawWinVerticalScale(OXTDC *dc, OXTRectangle &trect, OXTRecta
 void OXTScrollbar::drawvalue(OXTDC *dc, OXTRectangle &thumb)
 {
 	int32_t fascent, fdescent;
-	fascent = OXTFontGetAscent(m_font);
-	fdescent = OXTFontGetDescent(m_font);
+	fascent = OXTRealToInteger<int32_t>(OXTFontGetAscent(m_font));
+	fdescent = OXTRealToInteger<int32_t>(OXTFontGetDescent(m_font));
 	if (rect.height - thumb.height > fascent)
 	{
 		OXTAutoStringRef t_data;

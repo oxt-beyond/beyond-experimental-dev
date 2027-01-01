@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "eventqueue.h"
 
 #include "mblad.h"
+#include "mblnames.h"
 #include "currentstacks.h"
 
 ////////////////////////////////////////////////////////////////////////////////

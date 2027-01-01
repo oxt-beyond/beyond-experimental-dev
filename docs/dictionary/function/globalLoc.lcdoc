@@ -51,7 +51,7 @@ from the left edge of the screen to the location given by <point>. The
 second <item> of the <return value> is the vertical distance from the
 top edge of the screen to the location given by <point>.
 
-References: revSetVideoGrabberRect (command),
+References: oxtSetVideoGrabberRect (command),
 function (control structure), relative coordinates (glossary),
 integer (glossary), absolute coordinates (glossary), return (glossary),
 return value (glossary), item (keyword), point (keyword),

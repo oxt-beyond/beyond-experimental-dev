@@ -43,7 +43,9 @@ non-numeric <string>.
 If a <throw> <control structure> is <execute|executed> in a <handler>
 that was not <call|called> from within a <try> <control structure>, an
 <errorDialog> <message> is sent to the <object(glossary)>, and the
-<errorString> is passed as a <parameter>.
+<errorString> is passed as a <parameter>. On a page of the server engine the
+<errorString> is then shown to the visitors of the page, unless the
+<errorMode> is "stderr" or "quiet".
 
 >*Note:* The <throw> <control structure> is implemented internally as a
 > <command> and appears in the <commandNames>.
@@ -53,5 +55,6 @@ commandNames (function), return (glossary), call (glossary),
 handler (glossary), execute (glossary), statement (glossary),
 message (glossary), negative (glossary), control structure (glossary),
 parameter (glossary), command (glossary), object (glossary),
-string (keyword), catch (keyword), errorDialog (message)
+string (keyword), catch (keyword), errorDialog (message),
+errorMode (property)
 

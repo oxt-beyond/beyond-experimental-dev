@@ -161,9 +161,6 @@ void OXTModeActivateIme(OXTStack *stack, bool activate);
 // This hook is used to configure an IME session.
 void OXTModeConfigureIme(OXTStack *stack, bool enabled, int32_t x, int32_t y);
 
-// This hook is used to determine if the ssl library is loaded on startup to start entropy collection
-bool OXTModeCollectEntropy(void);
-
 // This hook is used to determine whether there is a notion of 'home' stack.
 // The 'home' stack is one which sits at the root of all others and all
 // messages pass through it from other stacks. Server and IDE engines have

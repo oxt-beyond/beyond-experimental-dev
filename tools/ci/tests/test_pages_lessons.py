@@ -845,7 +845,7 @@ class WhereTheCheckLooks(unittest.TestCase):
         script = read('tools', 'ci', 'lessons-check.livecodescript')
         for words in ('command mapCodeLibraries', 'the revLibraryMapping', 'with resource path',
                       'function loadExternal', 'revSetDatabaseDriverPath', 'revliburl.livecodescript',
-                      'wait 20 milliseconds with messages', 'revAcademyRun',
+                      'wait 20 milliseconds with messages', 'oxtAcademyRun',
                       'export snapshot from this card of stack "revAcademyStage"',
                       # script-library extensions set up as the IDE does,
                       # the widgets' module files and versioned folders,

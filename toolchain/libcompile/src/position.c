@@ -284,6 +284,8 @@ static void __InitializeFileLines(FileRef x_file)
 	x_file->line_count = 0;
 
 	t_stream = fopen(x_file->path, "rb");
+	if (NULL == t_stream)
+		goto cleanup;
 
 	/* Allocate and fill a buffer with the entire file contents. */
 	if (0 > fseek(t_stream, 0, SEEK_END))

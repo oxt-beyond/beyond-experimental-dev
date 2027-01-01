@@ -42,9 +42,9 @@ If the target is the main frame of the browser then the
 <browserDocumentFailed> <message> message is sent instead.
 
 >*Note:* For general information on using the browser library, see the
-> notes in the <revBrowserOpen> <function> reference.
+> notes in the <oxtBrowserOpen> <function> reference.
 
-References: revBrowserOpenCef (function),
-revBrowserOpen (function), function (glossary), browserDownloadRequest (message),
+References: oxtBrowserOpenCef (function),
+oxtBrowserOpen (function), function (glossary), browserDownloadRequest (message),
 browserDocumentFailed (message), message (glossary)
 

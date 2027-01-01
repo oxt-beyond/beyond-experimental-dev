@@ -56,6 +56,11 @@ assemble checks each artifact folder of --artifacts:
     name (a new kind of file is added to the table on purpose, together
     with its description in tools/ci/release_notes.py);
 
+The two Linux builds name their packages always alike, those of the GTK 3 one
+with "-gtk3" after the processor. In a release the packages of the build that
+LINUX_GTK names have no GTK in their names, because that is the download to
+take first, and the other build's say which GTK they are (release_name).
+
 and across the artifacts that no file name comes from two of them: the
 xTalk sources zip, which every platform's packages share, is written
 once, by the Windows job. Nothing else in DIR is looked at (the build
@@ -210,6 +215,12 @@ ASSETS = (
     ('OXT-Beyond-components', 'components', components.suffixes()),
 )
 
+# The Linux download to take first: its packages have no GTK in their names in a
+# release or a nightly, and those of the other build end in "-gtk2" or "-gtk3".
+# BUILDING.md, "The GTK that a release takes first", has all that follows it.
+LINUX_GTK = 2
+LINUX_PACKAGE = re.compile(r'^(.*-linux-(?:x86_64|arm64))(-gtk3)?(-core\.tar\.xz|\.tar\.xz|\.AppImage)$')
+
 SUM_LINE = re.compile(r'^([0-9A-Fa-f]{64}) [ *](.+)$')
 
 
@@ -223,15 +234,30 @@ def package_root(version):
 
 
 def expected(version):
-    """[(artifact, platform, [file names])] in ASSETS order."""
+    """[(artifact, platform, [file names])] in ASSETS order, as the builds name
+    them (release_name has what a release calls them)."""
     root = package_root(version)
     return [(artifact, platform, [root + suffix for suffix in suffixes])
             for artifact, platform, suffixes in ASSETS]
 
 
-def release_files(version):
+def linux_suffix(gtk, first=None):
+    """What a release's Linux packages with this GTK have after the processor,
+    when those with the GTK `first` (LINUX_GTK) are the ones to take first."""
+    return '' if gtk == (first or LINUX_GTK) else '-gtk%d' % gtk
+
+
+def release_name(name, first=None):
+    """What a file is called in a release that the build calls `name`. Only the
+    packages for users change: the binaries and the symbols are for developers,
+    whose scripts fetch them by name, and are named as the folders in them are."""
+    m = LINUX_PACKAGE.match(name)
+    return m.group(1) + linux_suffix(3 if m.group(2) else 2, first) + m.group(3) if m else name
+
+
+def release_files(version, first=None):
     """Every file of the release, SHA256SUMS last."""
-    return [name for _, _, names in expected(version) for name in names] + [SUMS]
+    return [release_name(name, first) for _, _, names in expected(version) for name in names] + [SUMS]
 
 
 def sha256(path):
@@ -316,6 +342,22 @@ def link_or_copy(src, dst):
         shutil.copy2(src, dst)
 
 
+def put_together(found, out):
+    """Puts the files of found, {the build's name: (artifact, folder, sha256)},
+    into the folder out under the names they have in a release, with one
+    SHA256SUMS; returns its lines."""
+    os.makedirs(out, exist_ok=True)
+    lines = []
+    # (byte order: the names are ASCII)
+    for name, built_as in sorted((release_name(name), name) for name in found):
+        _, folder, digest = found[built_as]
+        link_or_copy(os.path.join(folder, built_as), os.path.join(out, name))
+        lines.append('%s  %s' % (digest, name))
+    with open(os.path.join(out, SUMS), 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+    return lines
+
+
 def assemble(version, artifacts_dir, out, log=print):
     problems = Problems()
     if not VERSION_RE.match(version):
@@ -339,21 +381,15 @@ def assemble(version, artifacts_dir, out, log=print):
     if os.path.isdir(out) and os.listdir(out):
         problems.add('--out', '%s is not empty' % out)
         return problems, None
-    os.makedirs(out, exist_ok=True)
-    lines = []
-    for name in sorted(found):          # byte order: the names are ASCII
-        artifact, folder, digest = found[name]
-        link_or_copy(os.path.join(folder, name), os.path.join(out, name))
-        lines.append('%s  %s' % (digest, name))
-    with open(os.path.join(out, SUMS), 'w', encoding='utf-8', newline='\n') as f:
-        f.write('\n'.join(lines) + '\n')
+    lines = put_together(found, out)
     log('')
     log('Release files in %s:' % out)
     total = 0
-    for name in sorted(found):
+    for line in lines:
+        digest, name = line.split('  ')
         size = os.path.getsize(os.path.join(out, name))
         total += size
-        log('  %-52s %10.1f MB  %s' % (name, size / 1048576.0, found[name][2]))
+        log('  %-52s %10.1f MB  %s' % (name, size / 1048576.0, digest))
     log('  %s (%d files)' % (SUMS, len(lines)))
     log('  %d files, %.1f MB' % (len(found) + 1, total / 1048576.0))
     return problems, lines

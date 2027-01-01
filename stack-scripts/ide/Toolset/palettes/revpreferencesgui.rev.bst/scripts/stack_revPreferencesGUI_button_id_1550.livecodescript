@@ -6,5 +6,5 @@ script "stack_revPreferencesGUI_button_id_1550"
 
 -- OXT-Beyond: the text size of the Answer and Ask dialogs
 on menuPick pItemName
-   revIDESetDialogTextSize pItemName
+   oxtIDESetDialogTextSize pItemName
 end menuPick

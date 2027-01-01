@@ -188,7 +188,7 @@ enum OXTExternalError
     kOXTExternalErrorNoObjectMessage = 25,
     kOXTExternalErrorNoObjectArguments = 26,
     kOXTExternalErrorMalformedObjectChunk = 27,
-    kOXTExternalErrorCouldNotResolveObject = 18,
+    kOXTExternalErrorCouldNotResolveObject = 28,
     kOXTExternalErrorObjectDoesNotExist = 29,
     
     kOXTExternalErrorNoDefaultStack = 30,

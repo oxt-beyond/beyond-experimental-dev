@@ -10,12 +10,12 @@ on menuPick pItemName
    -- OXT-Beyond: opt back into paired system themes without losing the
    -- distinction between the default and an explicit white background.
    if pItemName is "Follow System Appearance" then
-      revIDESetPreference "cScriptEditor,colorization,scheme", "default"
-      revIDESetPreference "cScriptEditor,colorization,schemedark", empty
+      oxtIDESetPreference "cScriptEditor,colorization,scheme", "default"
+      oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty
       -- Empty is readable by rc.6.7 and older builds on downgrade.
-      revIDESetPreference "cScriptEditor,editor,backgroundcolor", empty
-      revIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", empty
-      if revIDEAppearanceIsDark() then
+      oxtIDESetPreference "cScriptEditor,editor,backgroundcolor", empty
+      oxtIDESetPreference "cScriptEditor,editor,debugBackgroundcolor", empty
+      if oxtIDEAppearanceIsDark() then
          put "30,30,30" into tCustColor
       else
          put "255,255,255" into tCustColor
@@ -52,15 +52,15 @@ on menuPick pItemName
    end if
    
    
-   revIDESetPreference "cScriptEditor," & "colorization,scheme", pItemName
+   oxtIDESetPreference "cScriptEditor," & "colorization,scheme", pItemName
    -- OXT-Beyond: the scheme picked shows in light and dark; drop the
    -- second, dark scheme early Beyond builds kept.
-   revIDESetPreference "cScriptEditor,colorization,schemedark", empty
+   oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty
    set the cColor of button "Background Color" of card "Script Editor" of stack "revPreferencesGUI" to tCustColor
    set the cColor of button "Debug Background Color" of card "Script Editor" of stack "revPreferencesGUI" to tCustColor
    
-   revIDESetPreference "cScriptEditor," & "editor,backgroundcolor", tCustColor
-   revIDESetPreference "cScriptEditor," & "editor,debugBackgroundcolor", tCustColor
+   oxtIDESetPreference "cScriptEditor," & "editor,backgroundcolor", tCustColor
+   oxtIDESetPreference "cScriptEditor," & "editor,debugBackgroundcolor", tCustColor
    updateSwatches
    updateOpenScriptEditors
    unlock screen

@@ -16,8 +16,11 @@
 #
 ################################################################################
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on preOpenStack
-   set the behavior of stack "revSETemplate" of me to the long id of stack revIDEScriptEditorBehavior("stack")
+   set the behavior of stack "revSETemplate" of me to the long id of stack oxtIDEScriptEditorBehavior("stack")
    send "setBehaviors" to stack "revSETemplate" of me
    -- conditional datagrid stacks (tperry 4-13-24)
    if the cDisableDataGrid of stack "revPreferences" is true then send "mbConditionalDataGrid" to stack "revMenubar" in 1 ticks
@@ -27,7 +30,7 @@ end preOpenStack
 # as the engine will not remove them from memory otherwise.
 on closeStackRequest
    if the cMutable of the owner of the target then
-      send "revSEDeleteSubStack the long id of the owner of the target" to me in 0 milliseconds
+      send "oxtSEDeleteSubstack the long id of the owner of the target" to me in 0 milliseconds
    end if
    
    pass closeStackRequest
@@ -37,12 +40,12 @@ end closeStackRequest
 #   pStack : a reference to one of the substacks of the script editor.
 # Description
 #   Deletes the specified stack, providing its a valid deletable substack.
-command revSEDeleteSubstack pStack
+command oxtSEDeleteSubstack pStack
    # The DestroyStack property of script editors is set to true, however it seems that they sometimes get deleted
    # and sometimes don't when the window is closed. For now this is worked around by checking that the stack still exists before
    # attempting to delete. This may be the result of a bug in revFrontScript somewhere.
    if pStack is empty or there is no pStack then
-      exit revSEDeleteSubStack
+      exit oxtSEDeleteSubstack
    end if
    
    # BB-2014-07-25 : Bug 9598 - Catch an error being thrown when LiveCode IDE is shutting down
@@ -56,35 +59,35 @@ command revSEDeleteSubstack pStack
    
    # OK-2008-12-16 : Bug 7542 - If there are no script editors left open, ensure that the find and replace palette 
    # is not left showing on its own.
-   if the number of lines of revListScriptEditors() = 0 then
+   if the number of lines of oxtListScriptEditors() = 0 then
       close stack "revSEFind"
    end if
-end revSEDeleteSubstack
+end oxtSEDeleteSubstack
 
 on saveStackRequest
    # Clear substacks, this is just to ensure that the script editor is always
    # saved in a clean state after being edited.
    if the long id of the target is the long id of this card of me then
-      revSEPurgeMutableStacks
+      oxtSEPurgeMutableStacks
    end if
    pass saveStackRequest
 end saveStackRequest
 
-command revSEPurgeMutableStacks
+command oxtSEPurgeMutableStacks
    repeat for each line tSubStack in the substacks of me
       if the cMutable of stack tSubstack then
          delete stack tSubStack
       end if
    end repeat
-end revSEPurgeMutableStacks
+end oxtSEPurgeMutableStacks
 
 # Parameters
 #   pPreference : the name of the preference setting to return
 # Description
 #   Returns the default value of the specified preference setting.
-command revSEGetDefaultPreference pPreference
+command oxtSEGetDefaultPreference pPreference
    -- OXT-Beyond: run from a clone, the IDE developers' default is the one
-   -- in use when nothing is saved (revIDEGetPreference), so the
+   -- in use when nothing is saved (oxtIDEGetPreference), so the
    -- Preferences window shows that one too. Installed, it is empty.
    -- Without the IDE library (the editor's own checks run so) there is
    -- none, and the editor's defaults are used as before.
@@ -108,45 +111,45 @@ command revSEGetDefaultPreference pPreference
    end if
    
    return tPrefs[pPreference]
-end revSEGetDefaultPreference
+end oxtSEGetDefaultPreference
 
 # Parameters
 #   pPreference : the name of the preference setting to return
 # Description
 #   Returns the value of the specified script editor preference currently being used.
-command revSEGetPreference pPreference
+command oxtSEGetPreference pPreference
    local tPropname
    put "cScriptEditor," & pPreference into tPropname
    
    local tValue
-   put revIDEGetPreference(tPropname) into tValue
+   put oxtIDEGetPreference(tPropname) into tValue
    if tValue is empty then
-      revSEGetDefaultPreference pPreference
+      oxtSEGetDefaultPreference pPreference
       put the result into tValue
    end if
    
    -- OXT-Beyond: as sePrefGet does it (seHiliteColorFor), for the Message
    -- Box, whose fields have the editor's background
    if pPreference is "editor,hilitecolor" then
-      return seHiliteColorFor(tValue, revIDEGetPreference("cScriptEditor,editor,backgroundcolor"))
+      return seHiliteColorFor(tValue, oxtIDEGetPreference("cScriptEditor,editor,backgroundcolor"))
    end if
    
    return tValue
-end revSEGetPreference
+end oxtSEGetPreference
 
 # Description
 #   Called when Revolution is about to be quit. Makes a list of all scripts with unsaved changes and 
 #   pops up a dialog asking the user if they should be applied or not. Returns empty if the result
 #   of this is that Revolution should quit, and returns "cancel" otherwise.
-command revSEQuitCheck
+command oxtSEQuitCheck
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    
    # Get a list of all objects with unsaved scripts currently open
    local tModifiedObjects
    repeat for each line tEditor in tEditors
       local tObjects
-      send "revSEGetModifiedObjects" to tEditor
+      send "oxtSEGetModifiedObjects" to tEditor
       put the result into tObjects
       if tObjects is not empty then
          put tObjects & return after tModifiedObjects
@@ -156,10 +159,10 @@ command revSEQuitCheck
    
    # Bring up a dialog listing all these objects and find out if the user wants to quit or not
    local tResult
-   revSEWarnBeforeClosing tModifiedObjects
+   oxtSEWarnBeforeClosing tModifiedObjects
    put the result into tResult
    return tResult
-end revSEQuitCheck
+end oxtSEQuitCheck
 
 # Parameters
 #   pTarget : reference to the object that had its named changed
@@ -167,27 +170,27 @@ end revSEQuitCheck
 #   pNewName : the objects' new name
 # Description
 #   Updates all script editors to reflect the renaming of this object.
-command revSEObjectNameChanged pTarget, pOldName, pNewName
+command oxtSEObjectNameChanged pTarget, pOldName, pNewName
    # If a stack has had its name changed, its rugged id will have changed
    local tEditors
    if word 1 of the name of pTarget is "stack" then
       local tStackId
-      put revRuggedId(pTarget) into tStackId
+      put oxtRuggedId(pTarget) into tStackId
       put quote & pOldName & quote into word 2 of tStackId
       
       put listAffectedEditors(tStackId) into tEditors
       
       repeat for each line tEditor in tEditors
-         send "revSEObjectRuggedIdChanged pTarget, tStackId" to tEditor
+         send "oxtSEObjectRuggedIdChanged pTarget, tStackId" to tEditor
       end repeat
    else
       put listAffectedEditors(pTarget) into tEditors
       
       repeat for each line tEditor in tEditors
-         send "revSERefreshObjectnames" to tEditor
+         send "oxtSERefreshObjectNames" to tEditor
       end repeat
    end if
-end revSEObjectNameChanged
+end oxtSEObjectNameChanged
 
 # Parameters
 #   pObject : reference to the object about to be deleted
@@ -197,25 +200,25 @@ end revSEObjectNameChanged
 #   this is different to the old script editor behavior, where the "Copy and close" dialog
 #   was shown. The idea here is that the IDE should ask the user before deleting an object 
 #   with script rather than copy the script to the clipboard afterwards. 
-command revSEObjectDeleted pObject
+command oxtSEObjectDeleted pObject
    local tObject
-   put revRuggedId(pObject) into tObject
+   put oxtRuggedId(pObject) into tObject
    
    local tEditors
    put listAffectedEditors(tObject) into tEditors
    
    local tTargetObjects
    repeat for each line tEditor in tEditors
-      send "revSEGetTargetObjects" to tEditor
+      send "oxtSEGetTargetObjects" to tEditor
       put the result into tTargetObjects
       
       repeat for each line tTargetObject in tTargetObjects
          if tTargetObject is tObject or seRuggedObjectContainsObject(tObject, tTargetObject) then
-            send "revSERemoveTargetObject tTargetObject, true" to tEditor
+            send "oxtSERemoveTargetObject tTargetObject, true" to tEditor
          end if
       end repeat
    end repeat
-end revSEObjectDeleted
+end oxtSEObjectDeleted
   
 # Parameters
 #   pObject : a valid object rugged id. Does not have to be a valid object reference, i.e it may be an id of a deleted / renamed object.
@@ -224,7 +227,7 @@ end revSEObjectDeleted
 #   editors that have the object's script open, or any of the objects that pObject may contain.
 private function listAffectedEditors pObject
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    
    local tAffectingObject
    put pObject into tAffectingObject
@@ -232,7 +235,7 @@ private function listAffectedEditors pObject
    local tAffectedEditors
    repeat for each line tEditor in tEditors
       local tObjects
-      send "revSEGetTargetObjects" to tEditor
+      send "oxtSEGetTargetObjects" to tEditor
       put the result into tObjects
       
       repeat for each line tObject in tObjects
@@ -254,7 +257,7 @@ end listAffectedEditors
 # Description
 #   Called when an object's id is changed, updates script editor's as appropriate. 
 #   Note that only images can have their ids changed.
-command revSEObjectIdChanged pObject, pOldId, pNewId
+command oxtSEObjectIdChanged pObject, pOldId, pNewId
    # Work out what the old object id was, do this by getting its current
    # rugged id, and replacing the id with the old one. This is ok since we
    # know that pObject is not a stack (in fact it has to be an image).
@@ -262,15 +265,15 @@ command revSEObjectIdChanged pObject, pOldId, pNewId
    put seGetRuggedId(pObject) into tOldObject
    put pOldId into word 3 of tOldObject
    
-   # We can't use the normal method for looking up a script editor revScriptEditor() 
+   # We can't use the normal method for looking up a script editor oxtScriptEditor() 
    # because it requires the object to exist, so we have to look up the editor manually.
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    
    local tFoundEditor
    repeat for each line tEditor in tEditors
       local tObjects
-      send "revSEGetTargetObjects" to tEditor
+      send "oxtSEGetTargetObjects" to tEditor
       put the result into tObjects
       
       if tOldObject is among the lines of tObjects then
@@ -280,23 +283,23 @@ command revSEObjectIdChanged pObject, pOldId, pNewId
    end repeat
    
    # Now we send a message to the editor to let it know the id has changed.
-   #send "revSEObjectIdChanged pObject, pOldId, pNewId" to tEditor
+   #send "oxtSEObjectIdChanged pObject, pOldId, pNewId" to tEditor
    if tFoundEditor is not empty then
-      send "revSEObjectRuggedIdChanged pObject, tOldObject" to tFoundEditor
+      send "oxtSEObjectRuggedIdChanged pObject, tOldObject" to tFoundEditor
    end if
-end revSEObjectIdChanged
+end oxtSEObjectIdChanged
 
 # Parameters
 #   pStack : reference to the stack that has just had its mainstack changed
 #  Description
 #   Sent when a stack has its mainstack changed. Updates script editors as appropriate.
-command revSEMainstackChanged pStack, pOldStackName, pNewStackName
+command oxtSEMainstackChanged pStack, pOldStackName, pNewStackName
    # Go through the script editors and get a list of all affected objects
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    repeat for each line tEditor in tEditors
       local tObjects
-      send "revSEGetTargetObjects" to tEditor
+      send "oxtSEGetTargetObjects" to tEditor
       put the result into tObjects
       repeat for each line tObject in tObjects
          # Work out the name of the stack that owns the object and check that it matches the name of pStack
@@ -330,7 +333,7 @@ command revSEMainstackChanged pStack, pOldStackName, pNewStackName
          
          # We should now have a working reference to the object
          if there is a tNewObject then
-            send "revSEObjectRuggedIdChanged tNewObject, tObject" to tEditor
+            send "oxtSEObjectRuggedIdChanged tNewObject, tObject" to tEditor
          else
             log "new object does not exist!"
             log "Object: " & tObject
@@ -338,41 +341,41 @@ command revSEMainstackChanged pStack, pOldStackName, pNewStackName
          end if
       end repeat
    end repeat
-end revSEMainstackChanged
+end oxtSEMainstackChanged
 
 # Description
 #   Called when the IDE is suspending the development tools, prepares all script editors for suspension
-command revSESuspendEditors
+command oxtSESuspendEditors
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    
    repeat for each line tEditor in tEditors
-      send "revSESuspend" to tEditor
+      send "oxtSESuspend" to tEditor
    end repeat
-end revSESuspendEditors
+end oxtSESuspendEditors
 
 # Description
 #   Called *just after* the IDE has restored the development tools, restores all script editors.
-command revSERestoreEditors
+command oxtSERestoreEditors
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    
    repeat for each line tEditor in tEditors
-      send "revSERestore" to tEditor
+      send "oxtSERestore" to tEditor
    end repeat
-end revSERestoreEditors
+end oxtSERestoreEditors
 
 # Description
 #   Sends an update message to each active script editor. This causes the breakpoints and variables panes to update
 #   and will reload the script editor preferences in pPrefsChanged is true.
-command revSEUpdateEditors pPrefsChanged
+command oxtSEUpdateEditors pPrefsChanged
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    
    repeat for each line tEditor in tEditors
-      send " revSEUpdate pPrefsChanged" to tEditor
+      send " oxtSEUpdate pPrefsChanged" to tEditor
    end repeat
-end revSEUpdateEditors
+end oxtSEUpdateEditors
 
 local sPrefs
 
@@ -384,10 +387,10 @@ constant kHiliteColorOnDark = "52,62,86"
 # Description
 #   Deletes any stored script editor preferences, and reloads from the Revolution preferences stack.
 #   This is called when the Revolution preferences are reset.
-command revSEReloadPreferences
+command oxtSEReloadPreferences
    delete variable sPrefs
    sePrefInit
-end revSEReloadPreferences
+end oxtSEReloadPreferences
 
 local sObjectCallbacks
 
@@ -399,15 +402,15 @@ local sObjectCallbacks
 #   When a callback is registered, it is sent to the callback target when pObject is loaded into
 #   the script editor. The callback is only sent once, it needs to be registered again if futher callbacks are
 #   required.
-command revSERegisterObjectCallback pCallback, pCallbackTarget, pObject
+command oxtSERegisterObjectCallback pCallback, pCallbackTarget, pObject
    local tObject
-   put revRuggedId(pObject) into tObject
+   put oxtRuggedId(pObject) into tObject
    if sObjectCallbacks[tObject] is empty then
       put pCallback & comma & pCallbackTarget into sObjectCallbacks[tObject]
    else
       put pCallback & comma & pCallbackTarget into sObjectCallbacks[tObject]
    end if
-end revSERegisterObjectCallback
+end oxtSERegisterObjectCallback
 
 command seSendCallbacks pObject, pScriptEditor
    local tCallbacks
@@ -435,7 +438,7 @@ function sePrefGet pTag
    -- OXT-Beyond: resolve the appearance-following default without saving
    -- its current RGB value over the user's preference.
    if (pTag is "editor,backgroundcolor" or pTag is "editor,debugBackgroundcolor") and sPrefs[pTag] is "default" then
-      if revIDEAppearanceIsDark() then return "30,30,30"
+      if oxtIDEAppearanceIsDark() then return "30,30,30"
       return "255,255,255"
    end if
    if pTag is "editor,textcolor" then
@@ -499,7 +502,7 @@ command sePrefInit
       put "cScriptEditor," & tKey into tPropname
       
       local tValue
-      put revIDEGetPreference(tPropname) into tValue
+      put oxtIDEGetPreference(tPropname) into tValue
       -- OXT-Beyond: sePrefSave saves every setting, so a browser that had
       -- the web IDE before its debugger got keys beside the function keys
       -- kept the function keys alone, and the new keys did nothing there
@@ -531,9 +534,9 @@ command sePrefInit
    -- p=25776). The saved names are kept, for older builds.
    local tScheme, tDarkScheme
    put tPrefs["colorization,scheme"] into tScheme
-   put revIDEGetPreference("cScriptEditor,colorization,schemedark") into tDarkScheme
+   put oxtIDEGetPreference("cScriptEditor,colorization,schemedark") into tDarkScheme
    if not seColorizationSchemeExists(tDarkScheme) then put empty into tDarkScheme
-   if revIDEAppearanceIsDark() and \
+   if oxtIDEAppearanceIsDark() and \
          (tPrefs["editor,backgroundcolor"] is "default" or tDarkScheme is not empty) then
       put tDarkScheme into tScheme
       if tScheme is empty then put "dark mode" into tScheme
@@ -596,9 +599,9 @@ command sePrefSave
       -- OXT-Beyond: older IDEs accept an empty preference as their RGB
       -- default. Keep the mode sentinel in memory only, for safe downgrades.
       if (tKey is "editor,backgroundcolor" or tKey is "editor,debugBackgroundcolor") and sPrefs[tKey] is "default" then
-         revIDESetPreference tPropName, empty
+         oxtIDESetPreference tPropName, empty
       else
-         revIDESetPreference tPropName, sPrefs[tKey]
+         oxtIDESetPreference tPropName, sPrefs[tKey]
       end if
    end repeat
 end sePrefSave
@@ -832,19 +835,19 @@ command sePrefGetDefaults
    return tPrefs
 end sePrefGetDefaults
  
-command revSESetupPrintTemplate
+command oxtSESetupPrintTemplate
    local tField
-   put revSEGetPrintTemplate() into tField
+   put oxtSEGetPrintTemplate() into tField
    
    set the textFont of tField to sePrefGet("editor,font")
    set the textSize of tField to sePrefGet("print,textSize")
    set the dontWrap of tField to true
    set the fixedLineHeight of tField to true
-end revSESetupPrintTemplate
+end oxtSESetupPrintTemplate
 
-function revSEGetPrintTemplate
-   return the long id of field "Print Template" of revScriptEditorMain()
-end revSEGetPrintTemplate
+function oxtSEGetPrintTemplate
+   return the long id of field "Print Template" of oxtScriptEditorMain()
+end oxtSEGetPrintTemplate
  
  
 local sColorizationClasses
@@ -877,7 +880,7 @@ end seColorizationSchemeExists
 #   Whether light text is the readable choice on that background.
 private function seBackgroundIsDark pBackground
    if pBackground is empty or pBackground is "default" then
-      return revIDEAppearanceIsDark()
+      return oxtIDEAppearanceIsDark()
    end if
    if the number of items of pBackground is 3 and pBackground is a color then
       return item 1 of pBackground * 299 + item 2 of pBackground * 587 + item 3 of pBackground * 114 < 128000
@@ -893,7 +896,7 @@ end seBackgroundIsDark
 #   dark, so a scheme chosen for one is left alone.
 private function seBackgroundIsLight pBackground
    if pBackground is empty or pBackground is "default" then
-      return not revIDEAppearanceIsDark()
+      return not oxtIDEAppearanceIsDark()
    end if
    if the number of items of pBackground is 3 and pBackground is a color then
       return item 1 of pBackground * 299 + item 2 of pBackground * 587 + item 3 of pBackground * 114 >= 128000
@@ -932,12 +935,12 @@ end seHiliteColorFor
 #   The colours for Custom to start with when the person has no file of
 #   their own yet: on a light background those of the scheme "default",
 #   whose lines are the same ones in the same order, and else pForDark.
-function revSECustomSchemeStart pForDark
+function oxtSECustomSchemeStart pForDark
    local tStart
-   if not seBackgroundIsLight(revIDEGetPreference("cScriptEditor,editor,backgroundcolor")) then return pForDark
+   if not seBackgroundIsLight(oxtIDEGetPreference("cScriptEditor,editor,backgroundcolor")) then return pForDark
    seColorizationLoadScheme "default", tStart
    return tStart["colorization,config"]
-end revSECustomSchemeStart
+end oxtSECustomSchemeStart
 
 -- OXT-Beyond: that window lists the names of the scheme's parts, each in
 -- its own colour. A file of colours is for one kind of background: the ones
@@ -951,7 +954,7 @@ end revSECustomSchemeStart
 #   The colour for the names to be on: the editor's background, unless
 #   fewer than half of them can be read on it, and then white or near
 #   black. A background given by name is kept.
-function revSENamesBackground pBackground, pColors
+function oxtSENamesBackground pBackground, pColors
    local tDark, tBehind, tColor, tCount, tRead
    put seBackgroundIsDark(pBackground) into tDark
    if not tDark and not seBackgroundIsLight(pBackground) then return pBackground
@@ -970,7 +973,7 @@ function revSENamesBackground pBackground, pColors
    if tRead * 2 >= tCount then return pBackground
    if tDark then return "255,255,255"
    return "30,30,30"
-end revSENamesBackground
+end oxtSENamesBackground
 
 # Returns
 #   The contrast of two colours as the WCAG measures it, from 1 (the same)
@@ -1001,15 +1004,15 @@ end seLuminance
 -- chosen.
 
 # Parameters
-#   pBackground : the colour that the names are on (revSENamesBackground)
+#   pBackground : the colour that the names are on (oxtSENamesBackground)
 # Returns
 #   A colour for the chosen row that is near the background, so that each
 #   colour can be read on it nearly as well as beside it; empty, the
 #   system's own, when the background is given by name.
-function revSEChosenNameColor pBackground
+function oxtSEChosenNameColor pBackground
    local tStep, tChannel, tColor
    if pBackground is empty or pBackground is "default" then
-      if revIDEAppearanceIsDark() then return "58,64,70"
+      if oxtIDEAppearanceIsDark() then return "58,64,70"
       return "222,226,232"
    end if
    if the number of items of pBackground is not 3 or pBackground is not a color then return empty
@@ -1019,7 +1022,7 @@ function revSEChosenNameColor pBackground
       put max(0, min(255, item tChannel of pBackground + tStep)) into item tChannel of tColor
    end repeat
    return tColor
-end revSEChosenNameColor
+end oxtSEChosenNameColor
 
 # Parameters
 #   pScheme : the name of the colorization scheme to load
@@ -1240,7 +1243,7 @@ command seColorizationLoadScheme pScheme, @pPreferencesArray
          -- only the last one of a path, so on Windows and macOS there was no
          -- place for the file, and nothing in it was kept, unless there was an
          -- "xtalk" folder (OpenXTalk Lite's) already.
-         revEnsurePath sFilePath
+         oxtEnsurePath sFilePath
          -- read the file
          local myTmpVar
          local myTmpData
@@ -1349,7 +1352,7 @@ end seColorizationConfigKeywords
 #   at some point to be a handle of some sort. To access an object from its rugged id, use the 
 #   revAccessObject function in revBackscript.
 function seGetRuggedId pObject
-   return revRuggedId(pObject)
+   return oxtRuggedId(pObject)
 end seGetRuggedId
 
 
@@ -1360,7 +1363,7 @@ end seGetRuggedId
 #   Containers are stacks, cards and groups.
 function seObjectIsContainer pObject
 --   local tObject
---   put revRuggedId(pObject) into tObject
+--   put oxtRuggedId(pObject) into tObject
    
    switch word 1 of pObject
       case "stack"
@@ -1493,14 +1496,14 @@ command seFindHistorySave
    sePrefSet "find,replacehistory", sReplaceHistory
 end seFindHistorySave
 
-command revSEFormat pScript
+command oxtSEFormat pScript
    local tFormattedScript
-   send "revSEFormatSnippet pScript" to stack "revSETemplate"
+   send "oxtSEFormatSnippet pScript" to stack "revSETemplate"
    put the result into tFormattedScript
    return tFormattedScript
-end revSEFormat
+end oxtSEFormat
 
-command revSEColorizeField pField, pStart, pEnd
+command oxtSEColorizeField pField, pStart, pEnd
    send "pFixupMacElements" to stack "revseutilities" in 10 milliseconds
    
    if pStart is empty then
@@ -1520,10 +1523,10 @@ command revSEColorizeField pField, pStart, pEnd
    
    _internal script colorize char pStart to pEnd of pField
    
-end revSEColorizeField
+end oxtSEColorizeField
    
    # Colorizes pScript and returns it as revHTML
-command revSEColorize pScript, pScheme
+command oxtSEColorize pScript, pScheme
    local tOldScheme, tConfig
    if pScheme is not sePrefGet("colorization,scheme") then
       put sePrefGet("colorization,scheme") into tOldScheme
@@ -1541,7 +1544,7 @@ command revSEColorize pScript, pScheme
    _internal script configure keywords tKeywords
    
    local tFormattedScript
-   send "revSEFormatSnippet pScript" to stack "revSETemplate"
+   send "oxtSEFormatSnippet pScript" to stack "revSETemplate"
    put the result into tFormattedScript
    
    local tField
@@ -1553,7 +1556,7 @@ command revSEColorize pScript, pScheme
    put the htmlText of tField into tHtmlText
    set the text of tField to empty
    return tHtmlText
-end revSEColorize
+end oxtSEColorize
 
 # Returns
 #   A string containg the same number of spaces as (1 * the current tab depth)
@@ -1596,7 +1599,7 @@ function seDefaultScript pObjectType, pStyle
           end if
           break
       case "widget"
-         return revIDEWidgetDefaultScript(pStyle)
+         return oxtIDEWidgetDefaultScript(pStyle)
          break
       default
          return empty

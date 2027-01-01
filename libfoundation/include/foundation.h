@@ -767,6 +767,7 @@ using std::nothrow;
 
 #include <utility>
 #include <type_traits>
+#include <limits>
 
 /* A searchable way to do narrowing casts of numeric values (e.g. from
  * uint32_t to uint8_t or from uindex_t to std::ptrdiff_t).  Use in
@@ -1083,15 +1084,57 @@ enum { OXT_CONCAT(__OXTSA_,__LINE__) = sizeof(__OXTStaticAssert<expr>) }
 ////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////
 
+////////////////////////////////////////////////////////////////////////////////
+//
+//  REAL NUMBERS MADE INTEGERS
+//
+// OXT-Beyond: a cast cuts off the fraction. What it gives when the number does not fit in
+// the integer (or is no number) is left open by C++, so a compiler may take it that this
+// never is. But a script can use any number ("char 1 to 3000000000 of tText"), and so can a
+// file, and then the processor's answer is what comes of it: Intel's gives the smallest
+// integer, which here is no text at all, and the others the nearest (or 0 for what is no
+// number), which is all of the text. Scripts were written with either, so this gives what
+// the processor always gave.
+//
+
+template <typename Integer> inline Integer OXTRealToInteger(real64_t p_real)
+{
+	static_assert(std::is_integral<Integer>::value, "this gives integers only");
+
+	// (A processor knows none of less than 32 bits. A smaller one gets the last of them.)
+	typedef typename std::conditional<(sizeof(Integer) < sizeof(int32_t)), int32_t, Integer>::type Word;
+	const Word t_least = (std::numeric_limits<Word>::min)(), t_most = (std::numeric_limits<Word>::max)();
+
+	// (The most that there is can have more bits than a real number. The one after it has one.)
+	if (p_real >= (real64_t)t_least && p_real < 2.0 * (real64_t)(t_most / 2 + 1))
+		return (Integer)(Word)p_real;
+
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+	// Without a sign it is made in 64 bits that have one
+	if constexpr (std::is_unsigned<Word>::value)
+		return p_real >= 18446744073709551616.0 ? 0 : (Integer)OXTRealToInteger<int64_t>(p_real);
+	else
+		return (Integer)t_least;
+#else
+	if (p_real != p_real)
+		return 0;
+	return (Integer)(p_real < 0.0 ? t_least : t_most);
+#endif
+}
+
 extern "C" {
     
 ////////////////////////////////////////////////////////////////////////////////
 //
 //  BYTE-WISE OPERATIONS
 //
+// OXT-Beyond: no bytes are at no address, so each of these does nothing when size is 0.
+// The C library's functions may not be given a null pointer even then, and a compiler
+// takes a pointer that they were given for one that is never null from there on.
+//
 
 // Clear the given block of memory to all 0's.
-inline void OXTMemoryClear(void *dst, size_t size) { memset(dst, 0, size); }
+inline void OXTMemoryClear(void *dst, size_t size) { if (size != 0) memset(dst, 0, size); }
 
 // Clear the given block of memory to all 0's, ensuring that the
 // compiler never optimises it out.  Use this when clearing sensitive
@@ -1099,18 +1142,18 @@ inline void OXTMemoryClear(void *dst, size_t size) { memset(dst, 0, size); }
 OXT_DLLEXPORT void OXTMemoryClearSecure(byte_t* dst, size_t size);
 
 // Copy size bytes from src to dst, the blocks must not overlap.
-inline void OXTMemoryCopy(void *dst, const void *src, size_t size) { memcpy(dst, src, size); }
+inline void OXTMemoryCopy(void *dst, const void *src, size_t size) { if (size != 0) memcpy(dst, src, size); }
 
 // Move size bytes from src to dst, the blocks may overlap.
-inline void OXTMemoryMove(void *dst, const void *src, size_t size) { memmove(dst, src, size); }
+inline void OXTMemoryMove(void *dst, const void *src, size_t size) { if (size != 0) memmove(dst, src, size); }
 
 // Compare size bytes from left and right, returning true if they are all equal.
-inline bool OXTMemoryEqual(const void *left, const void *right, size_t size) { return memcmp(left, right, size) == 0; }
+inline bool OXTMemoryEqual(const void *left, const void *right, size_t size) { return size == 0 || memcmp(left, right, size) == 0; }
 
 // Compare size bytes from left and right. The return value is < 0, == 0 or > 0
 // depending on whether left < right, left == right or left > right when
 // compared using byte-wise lexicographic ordering.
-inline compare_t OXTMemoryCompare(const void *left, const void *right, size_t size) { return memcmp(left, right, size); }
+inline compare_t OXTMemoryCompare(const void *left, const void *right, size_t size) { return size == 0 ? 0 : memcmp(left, right, size); }
 
 //////////
 
