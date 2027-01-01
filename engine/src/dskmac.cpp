@@ -3837,14 +3837,17 @@ struct OXTMacDesktop: public OXTMacProcesses, public OXTMacSystemService
             //   ones with ? - this mimics Windows behaviour.
             // MW-2008-06-12: Make sure we loop until we have no pairs of bytes left otherwise
             //   we go into an infinite loop when doing things like uniDecode("abc")
-            while(p_string_length > 1)
+            // OXT-Beyond: each piece goes after the one before it, as long as there is room. (What
+            // came after a character that the encoding does not have went over the beginning.)
+            while(p_string_length > 1 && t_return_size < p_buffer_length)
             {
+                processedbytes = outlength = 0;
                 ConvertFromUnicodeToText(unicodeconvertors[fscript], p_string_length, (UniChar *)t_src_ptr,
                                          kUnicodeLooseMappingsMask
                                          | kUnicodeStringUnterminatedBit
                                          | kUnicodeUseFallbacksBit, 0, NULL, 0, NULL,
-                                         p_buffer_length, &processedbytes,
-                                         &outlength, (LogicalAddress)r_buffer);
+                                         p_buffer_length - t_return_size, &processedbytes,
+                                         &outlength, (LogicalAddress)t_dest_ptr);
                 if (processedbytes == 0)
                 {
                     *t_dest_ptr = '?';
