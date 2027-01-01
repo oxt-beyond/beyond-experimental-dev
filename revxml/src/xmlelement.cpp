@@ -967,7 +967,7 @@ char *CXMLElement::GetAttributeValue(char *attname, Bool isbuffered)
 
 		if (t_namespace != NULL && t_namespace -> href != NULL)
 		{
-			return strdup((char *)t_namespace -> href);
+			return revxml_strdup((char *)t_namespace -> href);
 		}
 	}
 
@@ -980,7 +980,7 @@ char *CXMLElement::GetAttributeValue(char *attname, Bool isbuffered)
 			{
 				if (!attname || util_strnicmp(tattribute.GetName(), attname, (int)strlen(attname)) == 0)
                 // AL-2015-09-02: [[ Bug 15848 ]] if isbuffered is true, returned string is freed by the caller
-					return strdup(tattribute.GetContent());
+					return revxml_strdup(tattribute.GetContent());
 			} while (tattribute.GoNext());
 		}
 	}
