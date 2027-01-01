@@ -615,15 +615,17 @@ void ConcatenateNameParts(NameRef p_left, NameRef p_right, NameRef *r_output)
 	const char *t_left;
 	const char *t_right;
 	char *t_output;
+	size_t t_size;
 	
 	GetStringOfNameLiteral(p_left, &t_left);
 	GetStringOfNameLiteral(p_right, &t_right);
 
-	t_output = malloc(strlen(t_left) + strlen(t_right) + 2);
+	t_size = strlen(t_left) + strlen(t_right) + 2;
+	t_output = malloc(t_size);
 	if (t_output == NULL)
 		Fatal_OutOfMemory();
     
-	if (sprintf(t_output, "%s.%s", t_left, t_right) < 0)
+	if (snprintf(t_output, t_size, "%s.%s", t_left, t_right) < 0)
 		Fatal_OutOfMemory();
 	
 	MakeNameLiteral(t_output, r_output);

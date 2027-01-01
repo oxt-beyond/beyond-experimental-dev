@@ -55,8 +55,8 @@ static bool make_tmp_fifo_pair(char*& r_name)
 	t_has_output_fifo = false;
 	if (t_success)
 	{
-		sprintf(t_input_fifo_name, "%s/input", *t_name);
-		sprintf(t_output_fifo_name, "%s/output", *t_name);
+		snprintf(t_input_fifo_name, sizeof(t_input_fifo_name), "%s/input", *t_name);
+		snprintf(t_output_fifo_name, sizeof(t_output_fifo_name), "%s/output", *t_name);
 
 		t_has_input_fifo = mkfifo(t_input_fifo_name, 0600) != -1;
 		t_has_output_fifo = mkfifo(t_output_fifo_name, 0600) != -1;
@@ -80,8 +80,8 @@ static bool make_tmp_fifo_pair(char*& r_name)
 static void unlink_tmp_fifo_pair(const char *p_name)
 {
 	char t_fifo_name_a[64], t_fifo_name_b[64];
-	sprintf(t_fifo_name_a, "%s/input", p_name);
-	sprintf(t_fifo_name_b, "%s/output", p_name);
+	snprintf(t_fifo_name_a, sizeof(t_fifo_name_a), "%s/input", p_name);
+	snprintf(t_fifo_name_b, sizeof(t_fifo_name_b), "%s/output", p_name);
 	unlink(t_fifo_name_a);
 	unlink(t_fifo_name_b);
 	rmdir(p_name);
@@ -120,8 +120,8 @@ static void open_to_slave(const char *p_input_name, const char *p_output_name, p
 static bool open_tmp_fifo_pair(const char *p_name, pid_t p_slave, int32_t& r_input_fd, int32_t& r_output_fd)
 {
 	char t_input_fifo_name[64], t_output_fifo_name[64];
-	sprintf(t_input_fifo_name, "%s/input", p_name);
-	sprintf(t_output_fifo_name, "%s/output", p_name);
+	snprintf(t_input_fifo_name, sizeof(t_input_fifo_name), "%s/input", p_name);
+	snprintf(t_output_fifo_name, sizeof(t_output_fifo_name), "%s/output", p_name);
 
 	int t_input_fd, t_output_fd;
 	t_input_fd = -1;

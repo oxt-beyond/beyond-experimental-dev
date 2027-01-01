@@ -230,14 +230,14 @@ OXTStack::OXTStack(const OXTStack &sref)
 		if (t_time == s_last_stack_time)
 		{
 			char t_name[U4L * 2 + 7];
-			sprintf(t_name, "Stack %d.%d", t_time, s_last_stack_index);
+			snprintf(t_name, sizeof(t_name), "Stack %d.%d", t_time, s_last_stack_index);
 			setname_cstring(t_name);
 			s_last_stack_index += 1;
 		}
 		else
 		{
 			char t_name[U4L + 7];
-			sprintf(t_name, "Stack %d", t_time);
+			snprintf(t_name, sizeof(t_name), "Stack %d", t_time);
 			setname_cstring(t_name);
 			s_last_stack_time = t_time;
 			s_last_stack_index = 2;

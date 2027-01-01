@@ -119,7 +119,7 @@ BOOL CALLBACK _DisplayModeSelectProc( HWND hDlg, UINT uiMsg, WPARAM wParam, LPAR
 
         for (lItem = 0; lItem < gs_nLB; lItem++)
         {
-            sprintf( szText, "%s", gs_a_strLBContent[lItem]);
+            snprintf( szText, sizeof(szText), "%s", gs_a_strLBContent[lItem]);
 
             lLBItem = SendDlgItemMessage( hDlg, 1000, LB_ADDSTRING, 0, (LPARAM) szText );
             if (lItem != LB_ERR)
