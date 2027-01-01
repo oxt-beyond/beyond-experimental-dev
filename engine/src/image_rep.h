@@ -181,6 +181,8 @@ private:
 	bool EnsureBitmapFrames();
 	// IM-2014-11-25: [[ ImageRep ]] Try to obtain premultiplied image frames if not available.
 	bool EnsureImageFrames();
+
+	bool IsLikeImageFrames(const OXTBitmapFrame *p_frames, uindex_t p_frame_count) const;
 	
 	bool m_have_header;
 	bool m_have_frame_durations;

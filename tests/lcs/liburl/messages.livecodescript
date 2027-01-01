@@ -102,15 +102,26 @@ on TestAddressesComeAsTheyAre
    _TestAddress "only a quote", quote
 end TestAddressesComeAsTheyAre
 
+-- A connection that is refused ends before the request has gone out, or while
+-- it goes, as it happens: so this is done a few times. The message comes in any
+-- case, and the address can be loaded again after it.
 on TestAnAddressThatIsNotThere
-   local tUrl, tPort
-   -- (a port that nothing listens on any more)
-   accept connections on port 0 with message "messagesAccept"
-   put it into tPort
-   close socket tPort
-   put "http://127.0.0.1:" & tPort & "/say" & quote & "hi" & quote into tUrl
-   put empty into sHeard
-   load URL tUrl with message "urlHasCome"
-   TestAssertIs "the address and the state", _Heard(), "2 error" && tUrl
-   unload URL tUrl
+   local tUrl, tPort, tRound, tWrong
+   repeat with tRound = 1 to 10
+      -- (a port that nothing listens on any more)
+      accept connections on port 0 with message "messagesAccept"
+      put it into tPort
+      close socket tPort
+      put "http://127.0.0.1:" & tPort & "/say" & quote & "hi" & quote into tUrl
+      repeat 2 times
+         put empty into sHeard
+         load URL tUrl with message "urlHasCome"
+         if _Heard() is not ("2 error" && tUrl) then
+            put "round" && tRound & ":" && sHeard & "," && libURLErrorData(tUrl) & return after tWrong
+         end if
+      end repeat
+      unload URL tUrl
+   end repeat
+   TestDiagnostic tWrong
+   TestAssert "the address and the state, each time", tWrong is empty
 end TestAnAddressThatIsNotThere

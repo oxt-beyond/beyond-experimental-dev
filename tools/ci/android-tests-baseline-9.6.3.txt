@@ -1094,6 +1094,7 @@ lcs: core/multimedia/sound-files: TestSamplesOfAFile  # 9.6.3 cannot compile the
 - lcs: core/multimedia/sound-files: TestSoundThatIsSaidToBeLonger  # 9.6.3 believes the lengths in the file and moves the sound from and to memory outside it; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/multimedia/sound-files: TestWholeFiles  # 9.6.3 cannot compile the script
 lcs: core/multimedia/sound-files: TestWordsBeforeTheSound  # 9.6.3 cannot compile the script
+lcs: core/network/connections-from-one-port: TestThreeListeners  # 9.6.3 gives the second of two connections that come from one port the name of the first; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/network/datagram: TestDatagramOfCharactersOfSeveralUnits  # 9.6.3 sends bytes of its memory behind a text with emoji, or with accents that stand alone; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/network/datagram: TestDatagramReopenedListenerAnswersTheSenderAgain # 9.6.3's engine stops reading its sockets once a datagram listener that heard a sender closes (fixed in OXT-Beyond's, #628)
 ? lcs: core/network/datagram: TestDatagramSenderIsListedAndAnswered # 9.6.3's engine: a sender's name an earlier datagram test left can stop it reading its sockets (fixed in OXT-Beyond's, #628)
