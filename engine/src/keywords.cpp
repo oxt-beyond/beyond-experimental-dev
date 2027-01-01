@@ -1124,7 +1124,9 @@ Parse_stat OXTPass::parse(OXTScriptPoint &sp)
 	Symbol_type type;
 
 	initpoint(sp);
-	if (sp.next(type) != PS_NORMAL ||
+	// OXT-Beyond: in a server page's own text there is no handler, so nothing to pass. It
+	// ended the engine.
+	if (sp.next(type) != PS_NORMAL || sp.gethandler() == nil ||
 		!sp.gethandler()->hasname(sp.gettoken_nameref()))
 	{
 		sp.adderror(PE_PASS_NOMESSAGE);
@@ -1531,10 +1533,12 @@ Parse_stat OXTReturn::parse(OXTScriptPoint &sp)
             return PS_ERROR;
         }
         
-        Handler_type t_handler_type;
-        t_handler_type = sp.gethandler()->gettype();
-        if (t_handler_type != HT_MESSAGE &&
-            t_handler_type != HT_FUNCTION)
+        // OXT-Beyond: (a server page's own text is in no handler)
+        OXTHandler *t_handler;
+        t_handler = sp.gethandler();
+        if (t_handler == nil ||
+            (t_handler->gettype() != HT_MESSAGE &&
+             t_handler->gettype() != HT_FUNCTION))
         {
             sp.adderror(PE_RETURN_BADFORMINCONTEXT);
             return PS_ERROR;

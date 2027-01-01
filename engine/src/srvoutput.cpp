@@ -501,8 +501,17 @@ void OXTServerPutHeader(OXTStringRef s, bool p_new)
 	else
 		for(i = s_header_count; i > 0; i--)
 		{
-			if (OXTU_strncasecmp(OXTStringGetCString(s), s_headers[i - 1], t_loc - OXTStringGetCString(s)) == 0)
-				break;
+			// OXT-Beyond: the whole name has to be the same. "X-Frame: 1" took the place of
+			// "X-Frame-Options: DENY".
+			uint32_t t_name_length = t_loc - OXTStringGetCString(s);
+			if (OXTU_strncasecmp(OXTStringGetCString(s), s_headers[i - 1], t_name_length) == 0)
+			{
+				const char *t_end = s_headers[i - 1] + t_name_length;
+				while(*t_end == ' ')
+					t_end += 1;
+				if (*t_end == ':')
+					break;
+			}
 		}
 	
 	if (i == 0)
@@ -553,13 +562,15 @@ void OXTServerPutMarkup(OXTStringRef s)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+static bool OXTServerCookieTextIs(OXTStringRef p_text, const char *p_cookie_text)
+{
+	return OXTStringIsEmpty(p_text) ? p_cookie_text[0] == '\0' : OXTStringIsEqualToCString(p_text, p_cookie_text, kOXTCompareExact);
+}
+
 bool OXTServerSetCookie(OXTStringRef p_name, OXTStringRef p_value, uint32_t p_expires, OXTStringRef p_path, OXTStringRef p_domain, bool p_secure, bool p_http_only)
 {
 	bool t_success = true;
 	uint32_t t_index = 0;
-	
-	if (t_success && !OXTStringIsEmpty(p_name) && !OXTStringIsEmpty(p_path) && !OXTStringIsEmpty(p_domain))
-		t_success = true;
 	
 	OXTAutoStringRef t_encoded;
 	if (t_success && !OXTStringIsEmpty(p_value))
@@ -568,11 +579,14 @@ bool OXTServerSetCookie(OXTStringRef p_name, OXTStringRef p_value, uint32_t p_ex
 	if (t_success)
 	{
 		// try to find matching cookie (name, path, domain)
+		// OXT-Beyond: one with the same name and path took the place of another
+		// domain's, which was not sent then. And one without a path or a domain was
+		// sent once more each time it was put, not in its last state only.
 		for (; t_index < s_cookie_count; t_index++)
 		{
-			if (OXTStringIsEqualToCString(p_name, s_cookies[t_index].name, kOXTCompareExact) &&
-                (!OXTStringIsEmpty(p_path) && OXTStringIsEqualToCString(p_path, s_cookies[t_index].path, kOXTCompareExact)) &&
-                !(OXTStringIsEmpty(p_domain) && OXTStringIsEqualToCString(p_domain, s_cookies[t_index].domain, kOXTCompareExact)))
+			if (OXTServerCookieTextIs(p_name, s_cookies[t_index].name) &&
+				OXTServerCookieTextIs(p_path, s_cookies[t_index].path) &&
+				OXTServerCookieTextIs(p_domain, s_cookies[t_index].domain))
 				break;
 		}
 	}

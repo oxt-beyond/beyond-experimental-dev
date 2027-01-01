@@ -369,16 +369,21 @@ bool OXTMultiPartParseHeaderParams(const char *p_params, char **&r_names, char *
 		p_params = t_next_param;
 		consume_whitespace(p_params);
 		
+		// OXT-Beyond: a ";" at the end of the header begins no parameter. It made
+		// the whole header, and so all fields of the form, unreadable.
+		if (p_params[0] == '\0')
+			break;
+
 		bool t_has_value = false;
 		
 		t_success = read_token(p_params, p_params, t_name);
 		if (t_success)
 		{
 			consume_whitespace(p_params);
+			// OXT-Beyond: only an "=" is stepped over. Without one this went past the
+			// end of the header, or past the ";" in front of the next parameter.
 			t_has_value = p_params[0] == '=';
-
-			// (the last one can be a name alone)
-			if (p_params[0] != '\0')
+			if (t_has_value)
 				p_params++;
 		}
 		if (t_success && t_has_value)
@@ -430,7 +435,8 @@ bool OXTMultiPartParseHeader(const char *p_header, OXTMultiPartHeaderCallback p_
 	{
 		consume_whitespace(p_header);
 		t_success = p_header[0] == ':';
-		p_header++;
+		if (t_success)
+			p_header++;
 	}
 
 	if (t_success)
@@ -698,9 +704,11 @@ bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_ha
 	if (t_success)
 		t_success = OXTMemoryNew(t_list_item);
 	
+	// OXT-Beyond: (without a folder, or in one that is not to be written to, there is no
+	// file to close below)
 	if (t_success)
 	{
-		t_success = OXTS_create_temporary_file(p_temp_folder, OXTSTR(TEMP_PREFIX), t_file_handle, &t_temp_name_string);
+		t_success = p_temp_folder != nil && OXTS_create_temporary_file(p_temp_folder, OXTSTR(TEMP_PREFIX), t_file_handle, &t_temp_name_string);
 	}
 
 	if (t_success)
@@ -715,7 +723,8 @@ bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_ha
 	else
 	{
 		OXTMemoryDelete (t_list_item);
-		OXTS_close(t_file_handle);
+		if (t_file_handle != NULL)
+			OXTS_close(t_file_handle);
 	}
 	
 	return t_success;

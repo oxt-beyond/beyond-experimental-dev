@@ -90,7 +90,8 @@ OXTServerScript *OXTServerGetScript(void)
 // engine's own errors are, and the "<pre>" of every error is closed. The handler failed on such a text, and
 // left early for a script that could not be read, so the page ended inside the
 // "<pre>", and only the log had the text. (A negative number was shown as one of
-// the last of the engine's errors.)
+// the last of the engine's errors. The engine has errors without a number of their own too:
+// those are 0, with a row and a column.)
 /*
 command scriptExecutionError pStack, pFiles
   local tLine, tHint
@@ -100,7 +101,7 @@ command scriptExecutionError pStack, pFiles
   end if
 
   put line 1 of pStack into tLine
-  if pStack is not empty and (item 1 of tLine is not an integer or item 1 of tLine < 1) then
+  if pStack is not empty and (item 1 of tLine is not an integer or item 1 of tLine < 0 or (item 1 of tLine is 0 and the number of items of tLine < 3)) then
     -- a script threw this: it is no number of an error, and has no row and no column
     if the errorMode is "inline" then
       put content pStack & return
@@ -194,7 +195,7 @@ scriptExecutionError pStack, pFiles\n\
   end if\n\
 \n\
   put line 1 of pStack into tLine\n\
-  if pStack is not empty and (item 1 of tLine is not an integer or item 1 of tLine < 1) then\n\
+  if pStack is not empty and (item 1 of tLine is not an integer or item 1 of tLine < 0 or (item 1 of tLine is 0 and the number of items of tLine < 3)) then\n\
     -- a script threw this: it is no number of an error, and has no row and no column\n\
     if the errorMode is \"inline\" then\n\
       put content pStack & return\n\

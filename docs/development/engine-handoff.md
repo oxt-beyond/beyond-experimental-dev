@@ -193,8 +193,11 @@ other part. The number is that of the script tests and the IDE's tests together,
 
 The tests for more of the engine showed faults that are older than this work. Those of RTF, of
 HTML lists, of server pages and of the script editor's colours are repaired, each with a test
-that fails on the released engine. One is open: the metadata of a line is not in a field's
-`rtfText`. It follows the work on the memory of fields (stage 3), which changes the same code.
+that fails on the released engine. The metadata of a line is in a field's `rtfText` too, in a
+group of its own (`{\*\oxtlinemetadata ...}`) that other programs and older engines pass over.
+After that, random RTF, HTML and server requests went through the released engine, the new one
+and one built with AddressSanitizer, and random fields through their own `htmlText` and
+`rtfText`. What that showed is repaired too, with a test for each fault.
 
 ### Beside the stages: repairs of the canvas, pictures and paint tools
 

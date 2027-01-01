@@ -354,6 +354,14 @@ void OXTEngineEvalVariableNames(OXTExecContext& ctxt, OXTStringRef& r_string)
 
 void OXTEngineEvalParam(OXTExecContext& ctxt, integer_t p_index, OXTValueRef& r_value)
 {
+	// OXT-Beyond: without a handler there are none, as the paramCount says: param(1) is
+	// empty then, as it is for any that was not given. In a server page it ended the engine.
+	if (ctxt.GetHandler() == nil)
+	{
+		r_value = OXTValueRetain(kOXTEmptyString);
+		return;
+	}
+	
     if (OXTValueCopy(ctxt.GetHandler()->getparam(p_index), r_value))
         return;
     
