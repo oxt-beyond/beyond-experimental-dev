@@ -89,6 +89,10 @@ FAILURES = ['nothing', 'connect fails', 'connect fails at length', 'connect warn
             'prepare fails', 'prepare fails at length', 'execute fails', 'execute warns',
             'cursor type changes', 'ODBC 2 environment', 'NULL in a wide column', 'long values',
             'long values of no length', 'whole characters', 'numbers and times', 'columns of no size']
+# The next numbers: what it refuses or does not say. What a script then gets
+# is revDB's own doing, whatever the version of iODBC
+REFUSALS = ['no statement', 'no cursor of that type', 'columns not counted', 'records counted',
+            'records not counted', 'not said whether counted']
 CURSORS = ['forward only', 'static', 'emulated static']
 
 
@@ -556,6 +560,33 @@ class Compiled(unittest.TestCase):
                 self.assertIn('execute 0, 0 rows\n' + wanted + 'execute 0, 0 rows\n' + wanted
                               + 'query 0\n' + wanted, text)
                 self.assertTrue(text.endswith('closed\n'), text)
+
+    def refused(self, refusal, wanted):
+        """Checks what a script gets, with each driver and kind of cursor."""
+        for name, how, _ in self.programs():
+            for cursor in CURSORS:
+                with self.subTest(driver=name, cursor=cursor, refusal=refusal):
+                    text, _ = self.build.run(cursor=cursor, query=True,
+                                             failure=len(FAILURES) + REFUSALS.index(refusal), **how)
+                    self.assertTrue(text.startswith('open 1\n'), text)
+                    self.assertIn('\n' + wanted, text)
+                    self.assertTrue(text.endswith('\nclosed\n'), text)
+
+    def test_a_statement_that_is_refused(self):
+        # The error is the driver's message. revDB went on with a statement
+        # that was none, or asked one that was gone what had been wrong
+        for refusal in ('no statement', 'no cursor of that type'):
+            error = '  error: [Pretend]%s\n' % refusal
+            self.refused(refusal, ('execute 0, 0 rows\n' + error) * 2 + 'query 0\n' + error + 'tables: ')
+
+    def test_what_a_driver_does_not_count(self):
+        # revDB took what was in memory for the number of columns, and for
+        # whether the driver counts the records of a query
+        self.refused('columns not counted',
+                     'execute 1, 3 rows\n  error: \n' * 2 + 'query 0\n  error: \ntables: \n')
+        for refusal, count in (('records counted', 3), ('records not counted', -1),
+                               ('not said whether counted', -1)):
+            self.refused(refusal, 'query 1\n  error: \n8 columns, %d rows\n' % count)
 
     def test_an_odbc_2_application_gets_odbc_3_functions(self):
         # revDB calls SQLAllocEnv, so it is an ODBC 2 application to iODBC;
