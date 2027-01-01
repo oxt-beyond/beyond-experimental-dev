@@ -1441,6 +1441,16 @@ jobs:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/window_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-check.log"
 
+      # What the windows of stacks leave behind when they close: a script opens
+      # them, changes them and closes them again, many times over, and neither
+      # the engine's memory nor its handles and objects may grow, of which
+      # Windows gives a program 10,000 (tools/ci/window_leak_check.py,
+      # tools/ci/window-leak-check.livecodescript)
+      - name: Windows left behind check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/window_leak_check.py --engine win-x86_64-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-leak-check.log"
+
       # What a user and a script get of the screens: where a script is told
       # they are, and what opens on each, at its edges and between two, also
       # when one becomes smaller (tools/ci/screen_check.py,
@@ -2256,6 +2266,12 @@ jobs:
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
         run: python tools/ci/window_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-check.log"
+
+      # What the windows of stacks leave behind, as in the win-x86_64 job
+      - name: Windows left behind check
+        if: ${{ !cancelled() && steps.upload.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python tools/ci/window_leak_check.py --engine win-x86-bin\standalone-community.exe --log "$env:RUNNER_TEMP\build-logs\window-leak-check.log"
 
       # What a user and a script get of the screens, as in the win-x86_64 job
       - name: Screens check

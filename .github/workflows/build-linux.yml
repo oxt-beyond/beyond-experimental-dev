@@ -1965,12 +1965,14 @@ jobs:
           # squashfs-tools, gpgv and fuse3 (fusermount3): the AppImage, made
           # (tools/oxt/package_appimage.py) and run mounted as a user runs
           # it (tools/ci/appimage_check.py); Xorg with its driver for no
-          # screen, and xrandr: the screens of the screens check
+          # screen, and xrandr: the screens of the screens check; libXRes:
+          # what an engine has on the X server, for the check of windows that
+          # are left behind
           pkgs=(desktop-file-utils shared-mime-info xz-utils mplayer xvfb xauth
                 weston xwayland squashfs-tools gpgv fuse3
                 libwebkit2gtk-4.1-0 libx11-dev
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
-                xfwm4 openbox mutter metacity xdotool x11-utils imagemagick
+                xfwm4 openbox mutter metacity xdotool x11-utils libxres1 imagemagick
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
                 gnome-themes-extra gtk2-engines-pixbuf python3-xlib python3-gi
                 mate-themes ubuntu-mate-themes yaru-theme-gtk gtk2-engines-murrine
@@ -2332,12 +2334,14 @@ jobs:
           # squashfs-tools, gpgv and fuse3 (fusermount3): the AppImage, made
           # (tools/oxt/package_appimage.py) and run mounted as a user runs
           # it (tools/ci/appimage_check.py); Xorg with its driver for no
-          # screen, and xrandr: the screens of the screens check
+          # screen, and xrandr: the screens of the screens check; libXRes:
+          # what an engine has on the X server, for the check of windows that
+          # are left behind
           pkgs=(desktop-file-utils shared-mime-info xz-utils mplayer xvfb xauth
                 weston xwayland squashfs-tools gpgv fuse3
                 libwebkit2gtk-4.1-0 libx11-dev
                 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x
-                xfwm4 openbox mutter metacity xdotool x11-utils imagemagick
+                xfwm4 openbox mutter metacity xdotool x11-utils libxres1 imagemagick
                 xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils
                 gnome-themes-extra gtk2-engines-pixbuf python3-xlib python3-gi
                 mate-themes ubuntu-mate-themes yaru-theme-gtk gtk2-engines-murrine
@@ -2967,6 +2971,18 @@ jobs:
           case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
           /usr/bin/python3 tools/ci/window_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
             --log "$RUNNER_TEMP/logs/window-check.log"
+
+      # What the windows of stacks leave behind when they close: a script opens
+      # them, changes them and closes them again, many times over, and neither
+      # the engine's memory nor what it has on the X server may grow
+      # (tools/ci/window_leak_check.py, tools/ci/window-leak-check.livecodescript)
+      - name: Windows left behind check
+        if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
+        timeout-minutes: 10
+        run: |
+          case $ARCH in x86_64) folder=x86-64 ;; *) folder=$ARCH ;; esac
+          /usr/bin/python3 tools/ci/window_leak_check.py --engine "$OXT_ROOT/Runtime/Linux/$folder/Standalone" \
+            --log "$RUNNER_TEMP/logs/window-leak-check.log"
 
       # What a user and a script get of the screens: where a script is told
       # they are, and what opens on each, at its edges and between two, also
