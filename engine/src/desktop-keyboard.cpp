@@ -81,7 +81,7 @@ static void map_key_to_engine(const OXTKeyMessage& p_key, OXTPlatformKeyCode& r_
     {
         char_t t_char;
         t_char = char_t(p_key . mapped_codepoint);
-        /* UNCHECKED */ OXTStringCreateWithNativeChars(&t_char, 1, r_native_char);
+        OXTMust(OXTStringCreateWithNativeChars(&t_char, 1, r_native_char));
         r_key_code = p_key . key_code;
         return;
     }
@@ -103,7 +103,7 @@ static void map_key_to_engine(const OXTKeyMessage& p_key, OXTPlatformKeyCode& r_
     char_t t_native_char;
     if (t_char_count == 1 && OXTUnicodeMapToNative(t_chars, 1, t_native_char))
     {
-        /* UNCHECKED */ OXTStringCreateWithNativeChars(&t_native_char, 1, r_native_char);
+        OXTMust(OXTStringCreateWithNativeChars(&t_native_char, 1, r_native_char));
         
         // MW-2014-06-25: [[ Bug 12370 ]] The engine expects keyCode to be the mapped key whenever
         //   the mapped key is ASCII. If the mapped key is not ASCII then the keyCode reflects
@@ -119,7 +119,7 @@ static void map_key_to_engine(const OXTKeyMessage& p_key, OXTPlatformKeyCode& r_
     // We keep the given keycode (the codepoint) as the key code in these conditions.
     else
     {
-        /* UNCHECKED */ OXTStringCreateWithChars(t_chars, t_char_count, r_native_char);
+        OXTMust(OXTStringCreateWithChars(t_chars, t_char_count, r_native_char));
         r_key_code = p_key . key_code;
     }
 }
@@ -290,14 +290,14 @@ void OXTPlatformHandleTextInputQueryTextRect(OXTPlatformWindowRef p_window, OXTR
 
 void OXTPlatformHandleTextInputQueryText(OXTPlatformWindowRef p_window, OXTRange p_range, unichar_t*& r_chars, uindex_t& r_char_count, OXTRange& r_actual_range)
 {
+    // (What the system gets if there is no field, or no memory for the text)
+    r_chars = nil;
+    r_char_count = 0;
+    r_actual_range = OXTRangeMake(p_range . offset, 0);
+    
     OXTField *t_field = OXTField::getactive();
     if (t_field == nil)
-    {
-        r_chars = nil;
-        r_char_count = 0;
-        r_actual_range = OXTRangeMake(p_range . offset, 0);
         return;
-    }
     
 	int32_t t_si, t_ei;
     OXTAutoStringRef t_text;
@@ -305,12 +305,13 @@ void OXTPlatformHandleTextInputQueryText(OXTPlatformWindowRef p_window, OXTRange
 	t_ei = INT32_MAX;
 	t_field -> resolvechars(0, t_si, t_ei, p_range . offset, p_range . length);
     
-    t_field -> exportastext(0, t_si, t_ei, &t_text);
+    bool t_success;
+    t_success = t_field -> exportastext(0, t_si, t_ei, &t_text);
     
 	t_field -> unresolvechars(0, t_si, t_ei);
     
-    /* UNCHECKED */ OXTStringConvertToUnicode(*t_text, r_chars, r_char_count);
-    r_actual_range = OXTRangeMakeMinMax(t_si, t_ei);
+    if (t_success && OXTStringConvertToUnicode(*t_text, r_chars, r_char_count))
+        r_actual_range = OXTRangeMakeMinMax(t_si, t_ei);
 }
 
 void OXTPlatformHandleTextInputInsertText(OXTPlatformWindowRef p_window, unichar_t *p_chars, uindex_t p_char_count, OXTRange p_replace_range, OXTRange p_selection_range, bool p_mark)
@@ -479,14 +480,14 @@ void OXTPlatformHandleTextInputInsertText(OXTPlatformWindowRef p_window, unichar
     // SN-2015-04-13: [[ Bug 14205 ]] Ensure that s_pending_key_down is not nil
     if (t_is_native_char && *p_chars > 127 && s_pending_key_down . size() > 1)
     {
-        OXTStringCreateWithNativeChars(&t_char, 1, &t_string);
+        OXTMust(OXTStringCreateWithNativeChars(&t_char, 1, &t_string));
         s_pending_key_down . pop_front();
         
         OXTdispatcher -> wkdown(p_window, *t_string, t_char);
     }
     else
     {
-        OXTStringCreateWithChars(p_chars, p_char_count, &t_string);
+        OXTMust(OXTStringCreateWithChars(p_chars, p_char_count, &t_string));
         
         // SN-2014-12-05: [[ Bug 14162 ]] In case the character is a Unicode alphanumeric char,
         // then that's not a combining char - and it deserves its (raw)Key(Down|Up) messages
@@ -535,7 +536,7 @@ void OXTPlatformHandleTextInputInsertText(OXTPlatformWindowRef p_window, unichar
 static void synthesize_key_press(OXTPlatformWindowRef p_window, char p_char, KeySym p_sym)
 {
     OXTAutoStringRef t_key;
-    /* UNCHECKED */ OXTStringCreateWithNativeChars((char_t*)&p_char, 1, &t_key);
+    OXTMust(OXTStringCreateWithNativeChars((char_t*)&p_char, 1, &t_key));
 	OXTdispatcher -> wkdown(p_window, *t_key, p_sym);
 	OXTdispatcher -> wkup(p_window, *t_key, p_sym);
 }

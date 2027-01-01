@@ -92,6 +92,14 @@ smaller with the mouse, by its corner:
     here until the button was let go, with GNOME's and Xfce's window managers for
     up to a second, and with KDE's for good.
 
+And once more for files whose names are no text in the encoding of the system, as from
+an old disk or a .zip made elsewhere:
+
+  * a script gets each file that is chosen, with a mark in place of what is no letter, as
+    "the files" has it. The program ended when one was among those of "answer files", and
+    "answer file" said that the user had cancelled;
+  * an empty type among the types of files is left out. The program could end.
+
 The GTK 3 build puts a field, a slider and an option menu together from the
 parts of GTK 3's themes, which are not cut as GTK 2's were. So its engine is
 started again in each theme that is in GTK 3 itself, light, dark and of high
@@ -165,6 +173,11 @@ FREED = {'MALLOC_PERTURB_': '165', 'G_SLICE': 'always-malloc'}
 DIALOGS = ('file', 'folder', 'color')
 # With this GLib keeps a program's settings in a file of the home folder
 WITH_NAMES = {'GSETTINGS_BACKEND': 'keyfile'}
+# The files for "files", the first of which is in the folder for "one" too: in the system's
+# bytes, and as a script gets their names
+FILES = ((b'caf\xe9.txt', 'caf\ufffd.txt'), (b'plain.txt', 'plain.txt'), (b'\xc3\xa9t\xc3\xa9.txt', '\xe9t\xe9.txt'))
+# The keys that take all files in a dialog, and close it
+CHOOSE_ALL = ['key', 'ctrl+a', 'key', 'Return']
 # How many windows of the display's are inside one: GTK's own, which the keyboard
 # goes to
 WINDOWS_INSIDE = 1
@@ -929,6 +942,67 @@ def run_composited(engine):
     return [(ok, 'a window that is composited: %s' % what, detail) for ok, what, detail in results]
 
 
+def make_files(work):
+    """The folder for the dialogs that choose files"""
+    folder = os.path.join(work, 'files')
+    for kind, names in (('all', FILES), ('one', FILES[:1])):
+        os.makedirs(os.path.join(folder, kind))
+        for name, _ in names:
+            with open(os.path.join(os.fsencode(folder), os.fsencode(kind), name), 'wb'):
+                pass
+    return folder
+
+
+def files_checks(lines, exit_code):
+    """What came of "files" and "one", from the lines of the stack"""
+    got, results = [[]], []
+    for line in lines:
+        if line.startswith('CHOSEN '):
+            got[-1].append(line[len('CHOSEN '):])
+        elif line.startswith('RESULT'):
+            results.append(line[len('RESULT '):])
+            got.append([])
+    got = got[:-1]
+    return [(len(got) > 0 and sorted(got[0]) == sorted(name for _, name in FILES),
+             'each of the files that are chosen comes', 'of "answer files" came %s' % (got[:1],)),
+            (got[1:] == [[FILES[0][1]]] and results[1:] != ['cancel'],
+             'one alone comes, whatever its name is', 'of "answer file" came %s, and the result was %s' % (got[1:], results[1:])),
+            (exit_code == 0, 'the program goes on after them', 'its exit code is %s' % exit_code)]
+
+
+def run_files(engine):
+    """The checks of the dialogs that choose files, whose names can be no text."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-files-')
+    procs = []
+    results = []
+    screen = None
+    try:
+        env, lines_file = start_engine(engine, work, procs,
+                                       dict(FREED, OXT_GTK_CHECK_DIALOGS='files,one', OXT_GTK_CHECK_FILES=make_files(work)),
+                                       lambda display: os.makedirs(os.path.join(work, 'home', '.local', 'share')))
+        proc = procs[0]
+        if wait_for(lines_file, 'READY', proc):
+            screen = Dialogs(env['DISPLAY'])
+            closed = set()
+            for _ in range(2):
+                def new():
+                    return [w for w in screen.windows() if w not in closed and screen.owner(w)]
+                wait_until(lambda: new() or proc.poll() is not None)
+                time.sleep(0.5)
+                for window in new():
+                    closed.add(window)
+                    x(['xdotool', 'windowfocus', str(window)] + CHOOSE_ALL, env)
+        wait_until(lambda: proc.poll() is not None, 15)
+        results = files_checks(read_lines(lines_file), proc.poll())
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        if screen is not None:
+            screen.close()
+        end(procs, work)
+    return [(ok, 'the dialogs that choose files: %s' % what, detail) for ok, what, detail in results]
+
+
 def run(engine, gtk):
     work = tempfile.mkdtemp(prefix='oxt-linux-gtk-')
     procs = []
@@ -986,7 +1060,7 @@ def main(argv=None):
     gtk = args.gtk or package.linux_engine_gtk(engine)
     if args.log:
         os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
-    results = run(engine, gtk) + run_dialogs(engine) + run_typing(engine) + run_paths(engine)
+    results = run(engine, gtk) + run_dialogs(engine) + run_typing(engine) + run_paths(engine) + run_files(engine)
     for theme in THEMES + (OTHERS,) if gtk == 3 else ():
         keep = '%s-%s.png' % (os.path.splitext(args.log)[0], theme.replace(':', '-')) if args.log else None
         results += run_look(engine, theme, keep)

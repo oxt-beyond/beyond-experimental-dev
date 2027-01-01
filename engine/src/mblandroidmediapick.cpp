@@ -91,7 +91,8 @@ bool OXTSystemPickMedia(OXTMediaType p_types, bool p_multiple, OXTStringRef& r_r
 
 void OXTAndroidMediaDone(OXTStringRef p_media_content)
 {
-    OXTStringCopy(p_media_content, s_media_content);
+    // (Java can say nothing of what was picked)
+    OXTValueAssign(s_media_content, p_media_content != nil ? p_media_content : kOXTEmptyString);
     //    OXTLog("OXTAndroidMediaDone() called %s", p_media_content);
 	s_media_status = kOXTAndroidMediaDone;
 }

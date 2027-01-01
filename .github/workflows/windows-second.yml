@@ -1,6 +1,6 @@
 # For this branch only, not for main: the state of the second joint pull
 # request compiled for Windows with 64 and 32 bits, and its checks beside each
-# other, before it opens (1).
+# other, before it opens: with the system files' part (2).
 name: Windows, the second joint state, early
 
 on:

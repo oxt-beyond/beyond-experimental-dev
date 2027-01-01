@@ -373,8 +373,8 @@ void OXTNativeTheme::drawprogressbar(OXTDC *dc, const OXTWidgetInfo &winfo, cons
 	drawwidget(dc, twinfo, drect);
 
 	// Across it, what is done is inside the border. Along it, the border is left out at the
-	// end of what is done
-	OXTRectangle t_inside;
+	// end of what is done. (A bar whose border the theme doesn't tell has none)
+	OXTRectangle t_inside = drect;
 	getwidgetrect(twinfo, WTHEME_METRIC_CONTENTSIZE, drect, t_inside);
 
 	uint1 t_border;

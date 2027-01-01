@@ -43,56 +43,37 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 class OXTWindowStack
 {
 public:
-	OXTWindowStack(void)
-	{
-		m_windows = nil;
-		m_window_count = 0;
-	}
-	
-	~OXTWindowStack(void)
-	{
-		free(m_windows);
-	}
-	
 	bool Empty(void)
 	{
-		return m_window_count == 0;
+		return m_windows . Size() == 0;
 	}
 	
 	Window Top(void)
 	{
-		if (m_window_count != 0)
-			return m_windows[m_window_count - 1];
+		if (m_windows . Size() != 0)
+			return m_windows[m_windows . Size() - 1];
 		return nil;
 	}
 	
 	void Add(Window p_window)
 	{
-		Window *t_new_windows;
-		t_new_windows = (Window *)realloc(m_windows, sizeof(Window) * (m_window_count + 1));
-		if (t_new_windows != nil)
-		{
-			t_new_windows[m_window_count] = p_window;
-			
-			m_windows = t_new_windows;
-			m_window_count += 1;
-		}
+		OXTMust(m_windows . Push(p_window));
 	}
 	
 	void Remove(Window p_window)
 	{
-		for(uint32_t i = 0; i < m_window_count; i++)
+		for(uindex_t i = 0; i < m_windows . Size(); i++)
 			if (m_windows[i] == p_window)
 			{
-				memmove(m_windows + i, m_windows + i + 1, (m_window_count - i - 1) * sizeof(Window));
-				m_window_count -= 1;
+				for(uindex_t j = i + 1; j < m_windows . Size(); j++)
+					m_windows[j - 1] = m_windows[j];
+				m_windows . Shrink(m_windows . Size() - 1);
 				return;
 			}
 	}
 	
 private:
-	Window *m_windows;
-	uint32_t m_window_count;
+	OXTAutoArray<Window> m_windows;
 };
 
 // The record that maps a touch to an id for all currently active touches.
@@ -234,6 +215,9 @@ void OXTScreenDC::handle_key_focus(bool p_gain_focus)
 
 void OXTScreenDC::handle_motion(OXTEventMotionType p_type, double p_timestamp)
 {
+	if (m_current_window == nil)
+		return;
+
 	OXTEventQueuePostMotion((OXTStack *)m_current_window, p_type, (uint32_t)p_timestamp);
 }
 

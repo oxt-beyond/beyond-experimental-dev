@@ -1,5 +1,5 @@
 # For this branch only, not for main: whether DirectWrite gives the same font
-# face for each layout of a text on Windows (8).
+# face for each layout of a text on Windows (9).
 name: Windows engine, early
 
 on:

@@ -845,18 +845,17 @@ bool OXTMacThemeGetBackgroundPattern(Window_mode p_mode, bool p_active, OXTPatte
 		return true;
 	}
     
-    
-	if (s_patterns[t_index] != nil)
-	{
-		r_pattern = s_patterns[t_index];
-		return true;
-	}
-    
     CGColorSpaceRef t_colorspace;
-	/* UNCHECKED */ OXTMacPlatformGetImageColorSpace(t_colorspace);
+    if (!OXTMacPlatformGetImageColorSpace(t_colorspace))
+        return false;
     
     CGContextRef t_context;
     t_context = CGBitmapContextCreate(NULL, 64, 64, 8, 64 * 4, t_colorspace, OXTGPixelFormatToCGBitmapInfo(kOXTGPixelFormatNative, true));
+    if (t_context == NULL)
+    {
+        CGColorSpaceRelease(t_colorspace);
+        return false;
+    }
     
     HIThemeSetFill(t_themebrush, NULL, t_context, kHIThemeOrientationInverted);
 	

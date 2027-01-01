@@ -173,7 +173,8 @@ IO_stat OXTHcstak::macreadresources(void)
 	
     OXTAutoStringRef t_path;
     OXTAutoStringRef t_error;
-    /* UNCHECKED */ OXTStringCreateWithCString(name, &t_path);
+    if (!OXTStringCreateWithCString(name, &t_path))
+        return IO_ERROR;
 	// This returns true even when it fails, with the reason in t_error: a
 	// stack with no resource fork has no icons, cursors or sounds to read.
 	if (!OXTS_mac_openresourcefile_with_path(*t_path, fsRdPerm, false, resFileRefNum, &t_error)

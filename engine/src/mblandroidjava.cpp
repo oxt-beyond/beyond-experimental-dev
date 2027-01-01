@@ -449,17 +449,15 @@ static bool native_to_unicode(const char *p_native, uint32_t p_length, unichar_t
    
     bool t_success = true;
     
-    unichar_t *t_unicode = nil;
+    OXTAutoMallocPointer<unichar_t> t_unicode;
     
-    t_success = OXTMemoryAllocate(2 * p_length, t_unicode);
-    
-    if (t_success)
-        t_success = p_length == NativeToUnicode(p_native, p_length, t_unicode, p_length * 2);
+    t_success = OXTMemoryAllocate(2 * p_length, &t_unicode);
     
     if (t_success)
-        r_unicode = t_unicode;
-    else
-        OXTMemoryDeallocate(t_unicode);
+        t_success = p_length == NativeToUnicode(p_native, p_length, *t_unicode, p_length * 2);
+    
+    if (t_success)
+        r_unicode = t_unicode . Release();
     
     return t_success;
 }
@@ -474,20 +472,18 @@ static bool unicode_to_native(const unichar_t *p_unicode, uint32_t p_length, cha
     
     bool t_success = true;
     
-    char *t_native = nil;
+    OXTAutoMallocPointer<char> t_native;
     
-    t_success = OXTMemoryAllocate(p_length + 1, t_native);
+    t_success = OXTMemoryAllocate(p_length + 1, &t_native);
     
     if (t_success)
-        t_success = p_length == UnicodeToNative(p_unicode, p_length, t_native, p_length);
+        t_success = p_length == UnicodeToNative(p_unicode, p_length, *t_native, p_length);
     
     if (t_success)
     {
-        t_native[p_length] = '\0';
-        r_native = t_native;
+        (*t_native)[p_length] = '\0';
+        r_native = t_native . Release();
     }
-    else
-        OXTCStringFree(t_native);
     
     return t_success;
 }
@@ -503,13 +499,11 @@ bool OXTJavaStringFromNative(JNIEnv *env, const OXTString *p_string, jstring &r_
     bool t_success = true;
     
     jstring t_java_string = nil;
-    unichar_t *t_unicode = nil;
+    OXTAutoMallocPointer<unichar_t> t_unicode;
     
-    t_success = native_to_unicode(p_string->getstring(), p_string->getlength(), t_unicode);
+    t_success = native_to_unicode(p_string->getstring(), p_string->getlength(), &t_unicode);
     if (t_success)
-        t_success = nil != (t_java_string = env -> NewString((jchar*)t_unicode, p_string->getlength()));
-    
-    OXTMemoryDeallocate(t_unicode);
+        t_success = nil != (t_java_string = env -> NewString((jchar*)*t_unicode, p_string->getlength()));
 
     if (t_success)
         r_java_string = t_java_string;
@@ -689,16 +683,12 @@ bool OXTJavaStringFromStringRef(JNIEnv *env, OXTStringRef p_string, jstring &r_j
     //  unnativise it - that's how we end up with a CantBeNative empty string!
     if (OXTStringIsNative(p_string))
     {
-        unichar_t *t_string;
+        OXTAutoMallocPointer<unichar_t> t_string;
         uindex_t t_string_length;
-        t_string = nil;
-        t_success = OXTStringConvertToUnicode(p_string, t_string, t_string_length);
+        t_success = OXTStringConvertToUnicode(p_string, &t_string, t_string_length);
         
         if (t_success)
-            t_success = nil != (t_java_string = env -> NewString((const jchar*)t_string, t_string_length));
-        
-        if (t_string != nil)
-            OXTMemoryDeleteArray(t_string);
+            t_success = nil != (t_java_string = env -> NewString((const jchar*)*t_string, t_string_length));
     }
     else
         t_success = nil != (t_java_string = env -> NewString((const jchar*)OXTStringGetCharPtr(p_string), OXTStringGetLength(p_string)));
@@ -714,13 +704,11 @@ bool OXTJavaStringFromStringRef(JNIEnv *env, OXTStringRef p_string, jstring &r_j
 
 bool OXTJavaStringToStringRef(JNIEnv *env, jstring p_java_string, OXTStringRef &r_string)
 {
-    unichar_t *t_unicode_string;
+    OXTAutoMallocPointer<unichar_t> t_unicode_string;
     uindex_t t_length;
     
-    if (OXTJavaStringToUnicode(env, p_java_string, t_unicode_string, t_length))
-        return OXTStringCreateWithChars(t_unicode_string, t_length, r_string);
-    
-    return false;
+    return OXTJavaStringToUnicode(env, p_java_string, &t_unicode_string, t_length) &&
+        OXTStringCreateWithChars(*t_unicode_string, t_length, r_string);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -770,6 +758,8 @@ bool OXTJavaByteArrayToDataRef(JNIEnv *env, jbyteArray p_byte_array, OXTDataRef&
         t_success = OXTDataCreateWithBytes((const byte_t *)t_bytes, t_length, r_data);
         env -> ReleaseByteArrayElements(p_byte_array, t_bytes, 0);
     }
+    else
+        r_data = OXTValueRetain(kOXTEmptyData);
     
     return t_success;
 }
@@ -1629,7 +1619,9 @@ bool OXTJavaConvertParameters(JNIEnv *env, const char *p_signature, va_list p_ar
         
         if (t_success)
         {
+            // (Nothing, for an object that can't be made)
             jvalue t_value;
+            t_value . j = 0;
             bool t_delete = false;
             bool t_object = false;
             switch (t_arg_type)

@@ -98,8 +98,9 @@ void OXTResPlatformInitPixelScaling()
 {
 	if (OXTModeCanEnablePixelScaling() && OXTModeGetPixelScalingEnabled())
 	{
+		// (A Windows that can't do it shows everything larger itself)
 		BOOL t_result;
-		/* UNCHECKED */ OXTWin32SetProcessDPIAware(t_result);
+		OXTWin32SetProcessDPIAware(t_result);
 	}
 }
 

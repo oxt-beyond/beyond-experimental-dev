@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "player.h"
 #include "eventqueue.h"
 #include "osspec.h"
+#include "nomemory.h"
 
 #include "mblandroid.h"
 #include "mblandroidutil.h"
@@ -140,14 +141,11 @@ bool OXTSystemAcquirePhoto(OXTPhotoSourceType p_source, int32_t p_max_width, int
 	}
 	else
 	{
-        if (s_pick_photo_err != nil)
-        {
-			/* UNCHECKED */ OXTStringCreateWithCString(s_pick_photo_err, r_result);
-			OXTCStringFree(s_pick_photo_err);
-			s_pick_photo_err = nil;
-        }
-        else
-        /* UNCHECKED */OXTStringCreateWithCString("cancel", r_result);
+        bool t_success = OXTStringCreateWithCString(s_pick_photo_err != nil ? s_pick_photo_err : "cancel", r_result);
+        OXTCStringFree(s_pick_photo_err);
+        s_pick_photo_err = nil;
+        if (!t_success)
+            return false;
 	}
     
 	return true;
@@ -171,7 +169,7 @@ void OXTAndroidPhotoPickDone(const char *p_data, uint32_t p_size)
     
 	if (p_data != nil)
 	{
-		OXTMemoryAllocateCopy(p_data, p_size, (void*&)s_pick_photo_data);
+		OXTOrTellScript(OXTMemoryAllocateCopy(p_data, p_size, (void*&)s_pick_photo_data));
 		s_pick_photo_size = p_size;
 	}
 	s_pick_photo_returned = true;
@@ -184,9 +182,9 @@ void OXTAndroidPhotoPickError(const char *p_error)
 		OXTMemoryDeallocate(s_pick_photo_data);
 		s_pick_photo_data = nil;
 	}
-	if (s_pick_photo_err != nil)
-		OXTCStringFree(s_pick_photo_err);
-	OXTCStringClone(p_error, s_pick_photo_err);
+	OXTCStringFree(s_pick_photo_err);
+	s_pick_photo_err = nil;
+	OXTMust(OXTCStringClone(p_error, s_pick_photo_err));
 	s_pick_photo_returned = true;
 }
 

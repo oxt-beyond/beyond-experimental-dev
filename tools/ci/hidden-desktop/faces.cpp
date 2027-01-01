@@ -13,7 +13,12 @@ struct Renderer: public IDWriteTextRenderer
 {
 	STDMETHOD_(ULONG, AddRef)() { return 2; }
 	STDMETHOD_(ULONG, Release)() { return 1; }
-	STDMETHOD(QueryInterface)(REFIID, void **r) { *r = this; return S_OK; }
+	STDMETHOD(QueryInterface)(REFIID i, void **r)
+	{
+		if (i == __uuidof(IUnknown) || i == __uuidof(IDWritePixelSnapping) || i == __uuidof(IDWriteTextRenderer)) { *r = this; return S_OK; }
+		*r = nullptr;
+		return E_NOINTERFACE;
+	}
 	STDMETHOD(GetCurrentTransform)(void *, DWRITE_MATRIX *m) { *m = {1, 0, 0, 1, 0, 0}; return S_OK; }
 	STDMETHOD(GetPixelsPerDip)(void *, FLOAT *p) { *p = 1; return S_OK; }
 	STDMETHOD(IsPixelSnappingDisabled)(void *, BOOL *d) { *d = TRUE; return S_OK; }

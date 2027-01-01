@@ -171,12 +171,11 @@ bool OXTPlatformApplyColorTransform(OXTPlatformColorTransformRef p_transform, OX
 	CFDataRef t_data;
 	t_data = nil;
 	
-	uint8_t *t_buffer;
-	t_buffer = nil;
+	OXTAutoMallocPointer<uint8_t> t_buffer;
 	
 	// IM-2014-10-01: [[ Bug 13208 ]] draw output to temporary buffer
 	if (t_success)
-		t_success = OXTMemoryAllocate(p_image->stride * p_image->height, t_buffer);
+		t_success = OXTMemoryAllocate(p_image->stride * p_image->height, &t_buffer);
 	
 	if (t_success)
 		t_success = nil != (t_data = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, (UInt8*)p_image->data, p_image->stride * p_image->height, kCFAllocatorNull));
@@ -225,7 +224,7 @@ bool OXTPlatformApplyColorTransform(OXTPlatformColorTransformRef p_transform, OX
 	t_context = nil;
 	
 	if (t_success)
-		t_success = nil != (t_context = CGBitmapContextCreate(t_buffer, p_image->width, p_image->height, 8, p_image->stride, t_dst_colorspace, t_dst_bm_info));
+		t_success = nil != (t_context = CGBitmapContextCreate(*t_buffer, p_image->width, p_image->height, 8, p_image->stride, t_dst_colorspace, t_dst_bm_info));
 	
 	if (t_success)
 	{
@@ -252,7 +251,7 @@ bool OXTPlatformApplyColorTransform(OXTPlatformColorTransformRef p_transform, OX
 	if (t_success)
 	{
 		const uint8_t *t_src_bytes;
-		t_src_bytes = t_buffer;
+		t_src_bytes = *t_buffer;
 		
 		uint8_t *t_dst_bytes;
 		t_dst_bytes = (uint8_t*)p_image->data;
@@ -274,9 +273,6 @@ bool OXTPlatformApplyColorTransform(OXTPlatformColorTransformRef p_transform, OX
 			t_dst_bytes += p_image->stride;
 		}
 	}
-	
-	if (t_buffer != nil)
-		OXTMemoryDeallocate(t_buffer);
 	
 	return t_success;
 }

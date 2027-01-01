@@ -109,35 +109,17 @@ bool OXTAndroidInitBuildInfo()
 	if (s_build_info != NULL)
 		return true;
 
-	bool t_success = true;
-	OXTStringRef *t_build_info = NULL;
+	OXTAutoStringRefArray t_build_info;
+	if (!t_build_info . New(kOXTBuildInfoKeyCount))
+		return false;
 
-	uint32_t t_key_count;
-	t_key_count = kOXTBuildInfoKeyCount;
+	for (uindex_t i = 0; i < kOXTBuildInfoKeyCount; i++)
+		if (!OXTAndroidGetBuildInfo(OXTSTR(s_build_keys[i]), t_build_info[i]))
+			return false;
 
-	if (t_success)
-		t_success = OXTMemoryNewArray(t_key_count, t_build_info);
-
-	for (uint32_t i = 0; i < t_key_count && t_success; i++)
-	{
-		t_success = OXTAndroidGetBuildInfo(OXTSTR(s_build_keys[i]), t_build_info[i]);
-	}
-
-	if (t_success)
-		s_build_info = t_build_info;
-	else
-	{
-		if (t_build_info != NULL)
-		{
-			for (uint32_t i = 0; i < t_key_count; i++)
-			{
-				OXTValueRelease(t_build_info[i]);
-			}
-			OXTMemoryDeleteArray(t_build_info);
-		}
-	}
-
-	return t_success;
+	uindex_t t_count;
+	t_build_info . Take(s_build_info, t_count);
+	return true;
 }
 
 void OXTAndroidFinalizeBuildInfo()
@@ -160,14 +142,21 @@ bool OXTAndroidSignatureMatch(const char *p_signature)
 {
     OXTAutoStringRef t_signature;
     OXTAutoArrayRef t_signature_array;
-    /* UNCHECKED */ OXTStringCreateWithCString(p_signature, &t_signature);
-    /* UNCHECKED */ OXTStringSplit(*t_signature, OXTSTR("|"), nil, kOXTCompareExact, &t_signature_array);
+    if (!OXTStringCreateWithCString(p_signature, &t_signature) ||
+        !OXTStringSplit(*t_signature, OXTSTR("|"), nil, kOXTCompareExact, &t_signature_array))
+        return false;
+
+    // A signature with more parts than a device has is that of none
     uindex_t t_count;
 	t_count = OXTArrayGetCount(*t_signature_array);
+	if (t_count > kOXTBuildInfoKeyCount)
+		return false;
+
 	for (uindex_t i = 0; i < t_count; i++)
 	{
 		OXTValueRef t_val;
-        /* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_signature_array, i + 1, t_val);
+        if (!OXTArrayFetchValueAtIndex(*t_signature_array, i + 1, t_val))
+            return false;
         OXTStringRef t_val_str = (OXTStringRef)t_val;
         OXTLog("testing component (%@)", t_val_str);
         if (!OXTStringIsEqualTo(t_val_str, s_build_info[i], kOXTCompareCaseless))
@@ -222,10 +211,8 @@ bool OXTAndroidLoadDeviceConfiguration()
 	t_filesize = 0;
 
 	IO_handle t_filehandle = NULL;
-	char *t_file_buffer = NULL;
-
-	char ** t_lines = NULL;
-	uint32_t t_line_count = 0;
+	OXTAutoMallocPointer<char> t_file_buffer;
+	OXTAutoCustomPointerArray<char *, OXTCStringFree> t_lines;
 
 	if (t_success)
 		t_success = OXTAndroidInitBuildInfo();
@@ -243,22 +230,22 @@ bool OXTAndroidLoadDeviceConfiguration()
 	{
 		t_filesize = OXTS_fsize(t_filehandle);
 		// +1 for terminating null byte
-		t_success = OXTMemoryAllocate(t_filesize + 1, t_file_buffer);
+		t_success = OXTMemoryAllocate(t_filesize + 1, &t_file_buffer);
 	}
 
 	if (t_success)
-        if (OXTS_readfixed(t_file_buffer, t_filesize, t_filehandle) != IO_NORMAL)
+        if (OXTS_readfixed(*t_file_buffer, t_filesize, t_filehandle) != IO_NORMAL)
             t_success = false;
 
 	if (t_success)
 	{
-		t_file_buffer[t_filesize] = '\0';
-		t_success = OXTCStringSplit(t_file_buffer, '\n', t_lines, t_line_count);
+		(*t_file_buffer)[t_filesize] = '\0';
+		t_success = OXTCStringSplit(*t_file_buffer, '\n', t_lines . PtrRef(), t_lines . SizeRef());
 	}
 
 	if (t_success)
 	{
-		for (uint32_t i = 0; i < t_line_count; i++)
+		for (uindex_t i = 0; i < t_lines . Size(); i++)
 		{
 			// check for CRLF line endings
 			uint32_t t_line_length = OXTCStringLength(t_lines[i]);
@@ -280,16 +267,8 @@ bool OXTAndroidLoadDeviceConfiguration()
 		}
 	}
 
-	if (t_lines != NULL)
-	{
-		for (uint32_t i = 0; i < t_line_count; i++)
-			OXTCStringFree(t_lines[i]);
-		OXTMemoryDeallocate(t_lines);
-	}
 	if (t_filehandle != NULL)
 		OXTS_close(t_filehandle);
-	if (t_file_buffer != NULL)
-		OXTMemoryDeallocate(t_file_buffer);
 
 	return t_success;
 }
