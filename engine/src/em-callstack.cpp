@@ -150,25 +150,27 @@ bytes_needed_in_a_handler(void)
  * nothing on the C stack would come to more: OXTCallStackIsNearlyFullHere.) */
 static const uint32_t kMostForAByte = 16;
 
-/* The least that the C stack has held at a handler since it was last tried
- * how much is left, and how much more than that it can hold before it has to
- * be tried again. */
-static uint32_t s_least_taken = 0;
-static uint32_t s_can_grow = 0;
+/* Where the C stack was at the handler at which it held the least since it was
+ * last tried how much is left, and how much more than that it can hold before
+ * it has to be tried again. */
+uintptr_t g_call_stack_grows_from = 0;
+uint32_t g_call_stack_can_grow = 0;
 
 bool
-OXTEmscriptenIsCallStackFull(uint32_t p_taken, bool p_in_a_handler)
+OXTEmscriptenIsCallStackFull(const void *p_here, bool p_in_a_handler)
 {
-	if (p_taken < s_least_taken)
-		s_least_taken = p_taken;
-	if (p_taken - s_least_taken < s_can_grow)
+	// (It grows down.)
+	uintptr_t t_here = reinterpret_cast<uintptr_t>(p_here);
+	if (t_here > g_call_stack_grows_from)
+		g_call_stack_grows_from = t_here;
+	if (g_call_stack_grows_from - t_here < g_call_stack_can_grow)
 		return false;
 
 	uint32_t t_left = bytes_left(kBytesEnough);
 	s_most_left = OXTMax(s_most_left, t_left);
 	uint32_t t_needed = bytes_needed();
-	s_least_taken = p_taken;
-	s_can_grow = t_left > t_needed ? (t_left - t_needed) / kMostForAByte : 0;
+	g_call_stack_grows_from = t_here;
+	g_call_stack_can_grow = t_left > t_needed ? (t_left - t_needed) / kMostForAByte : 0;
 	return t_left < (p_in_a_handler ? bytes_needed_in_a_handler() : t_needed);
 }
 
@@ -183,5 +185,5 @@ OXTEmscriptenAsyncYielded(void)
 	static const uint32_t kFewFunctions = 16 * 1024;
 	char t_here;
 	if (OXTCallStackGetTaken(&t_here) > kFewFunctions)
-		s_can_grow = 0;
+		g_call_stack_can_grow = 0;
 }

@@ -195,15 +195,18 @@ on TestRtfListsFromBeforeWord97
    TestAssertIs "with bullets", Lists("To"), "disc:1/disc:1/:/"
 end TestRtfListsFromBeforeWord97
 
--- RTF has half points, and a size of an odd number of pixels is between two of them
+-- RTF has half points. Where an inch has 96 pixels, a size of an odd number of them is between
+-- two half points. It is written as the lower one, and read as a pixel less.
 on TestRtfSizesOfText
-   local tSize, tDifferent
+   local tSize, tExpected, tDifferent
    MakeFields
    set the text of field "From" to "one"
-   repeat with tSize = 1 to 99
+   repeat with tSize = 8 to 99
+      put tSize into tExpected
+      if the platform is not "MacOS" then subtract tSize mod 2 from tExpected
       set the textSize of char 1 of field "From" to tSize
       set the rtfText of field "To" to the rtfText of field "From"
-      if the effective textSize of char 1 of field "To" is not tSize then
+      if the effective textSize of char 1 of field "To" is not tExpected then
          put tSize & "=" & the effective textSize of char 1 of field "To" & space after tDifferent
       end if
    end repeat

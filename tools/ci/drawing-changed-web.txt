@@ -25,12 +25,6 @@ measured/text-mixed-*/*Rects    text from right to left is measured where it is 
 measured/text-nofont-*/*Rects   text from right to left is measured where it is drawn
 measured/field-bidi/*Rects      text from right to left is measured where it is drawn
 
-# engine/src/line.cpp (OXTLine::DoLayout); tests/lcs/core/field/text-behind-a-tab.livecodescript.
-# The line that is aligned right, and has tabs, began to the left of the field
-screen/field-tabs                    a line is aligned by its own width when the text behind its tab goes on in the next one
-measured/field-tabs/formattedWidth   a line is as wide as its own text when the text behind its tab goes on in the next one
-measured/field-tabs/*Rects           a line is aligned by its own width when the text behind its tab goes on in the next one
-
 # libgraphics/src/harfbuzztext.cpp (skia_get_replacement_glyph);
 # tests/lcs/core/field/missing-letters.livecodescript. The signs for letters that no font
 # has lay on top of each other. (Only DroidSansFallback has the Chinese ones)

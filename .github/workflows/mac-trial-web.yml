@@ -1,4 +1,5 @@
-# The web engine of the trial's tree, and what it does in the browsers
+# The web engine of the trial's tree, and what it does in the browsers; then every script test in it, and how long short
+# statements take in it and in the one of an earlier run
 name: Web trial
 on:
   push:
@@ -6,12 +7,85 @@ on:
     paths: [ "probe/web.txt" ]
 permissions:
   contents: read
-concurrency:
-  group: web-trial
-  cancel-in-progress: true
+  actions: read
 jobs:
   web:
     uses: ./.github/workflows/web.yml
     with:
       artifact: web-trial
       check: true
+  scripts:
+    name: Script tests and speed in Chromium
+    needs: web
+    if: ${{ !cancelled() && needs.web.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download the runtime
+        uses: actions/download-artifact@v8
+        with:
+          name: web-trial
+          path: ${{ runner.temp }}/web-runtime
+      - name: Download the runtime of the run before
+        id: before
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: web-trial
+          path: ${{ runner.temp }}/web-before
+          run-id: 53131470283
+          github-token: ${{ github.token }}
+      - name: Install the engine's libraries
+        run: |
+          installed() { dpkg-query -W -f='${Status}\n' "$1" 2> /dev/null | grep -qx 'install ok installed'; }
+          pkgs=()
+          while read -r soname use deb rpm rest; do
+            case $soname in ''|'#'*) continue ;; esac
+            [ "$use" = core ] || continue
+            if installed "${deb}t64"; then
+              deb="${deb}t64"
+            elif ! installed "$deb" && apt-cache show --no-all-versions "${deb}t64" > /dev/null 2>&1; then
+              deb="${deb}t64"
+            fi
+            case " ${pkgs[*]} " in *" $deb "*) ;; *) pkgs+=("$deb") ;; esac
+          done < Installer/linux/libraries.txt
+          missing=()
+          for p in "${pkgs[@]}"; do installed "$p" || missing+=("$p"); done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "Installing: ${missing[*]}"
+            # (tried again if a package server is out for a while, and public
+            # name servers too if the runner's own give no answer for the
+            # package servers: tools/ci/apt-install.sh)
+            bash "$GITHUB_WORKSPACE/tools/ci/apt-install.sh" "${missing[@]}"
+          else
+            echo "Already installed: ${pkgs[*]}"
+          fi
+      - name: Install Playwright and Chromium
+        uses: ./.github/actions/install-playwright
+        with:
+          version: 1.56.0
+          browsers: chromium
+          venv: ${{ runner.temp }}/playwright
+      - name: The newest release's programs for Linux
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o binaries.tar.xz https://github.com/SethMorrowSoftware/beyond-experimental/releases/download/v0.2.10-experimental.4/OXT-Beyond-0.2.10-experimental.4-linux-x86_64-binaries.tar.xz
+          mkdir -p desktop && tar -xJf binaries.tar.xz -C desktop && ls desktop desktop/*/ | head -60
+      - name: Speed
+        run: |
+          before=; [ "${{ steps.before.outcome }}" = success ] && before="before=$RUNNER_TEMP/web-before"
+          "$RUNNER_TEMP/playwright/bin/python" probe/web_speed.py --engine "$(ls "$RUNNER_TEMP"/desktop/*/LiveCode-Community)" --work "$RUNNER_TEMP/speed" --rounds 8 \
+            $before "now=$RUNNER_TEMP/web-runtime" ${before:+"again=$RUNNER_TEMP/web-before"}
+      - name: Web engine tests
+        if: ${{ !cancelled() }}
+        run: |
+          bin=$(dirname "$(ls "$RUNNER_TEMP"/desktop/*/LiveCode-Community)")
+          "$RUNNER_TEMP/playwright/bin/python" tools/ci/web_tests.py --runtime "$RUNNER_TEMP/web-runtime" \
+            --bin "$bin" --work "$RUNNER_TEMP/web-tests" --log "$RUNNER_TEMP/web-tests.log"
+      - name: What failed
+        if: ${{ failure() }}
+        run: tail -c 60000 "$RUNNER_TEMP/web-tests.log"

@@ -827,8 +827,9 @@ jobs:
       # Last: that folder is the build output itself, so the tarballs above
       # must have been made before the test programs are put there. The
       # programs' own output is in xcodebuild's; the results are printed.
+      # (On an Intel Mac they take 18 to 26 minutes, and more on a slow one)
       - name: C++ unit tests
-        timeout-minutes: 30
+        timeout-minutes: 50
         run: |
           git submodule update --init libcpptest/googletest
           status=0

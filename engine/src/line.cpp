@@ -629,13 +629,6 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int16_t p_linewidth)
         else
             t_remaining = NULL;
         
-        // OXT-Beyond: when there was no room for it, all of the segment is in
-        // the next line now. Its width was added to that of this line, which
-        // was then as wide as if it did not wrap, and not where its textAlign
-        // puts it.
-        if (t_remaining != NULL && sgptr->GetParent() != this)
-            break;
-        
         // Fitting has been completed; get the width of the segment so that
         // the segment boundaries can be calculated
         // AL-2014-10-28: [[ Bug 13829 ]] Calculate line width as floating point

@@ -165,5 +165,5 @@ jobs:
         run: |
           ls "$RUNNER_TEMP/asan" | wc -l
           status=0; python3 tools/ci/asan_reports.py "$RUNNER_TEMP/asan" || status=$?
-          echo "=== the reports of memory"; grep -l "ERROR: AddressSanitizer" "$RUNNER_TEMP"/asan/* 2>/dev/null | head -12 | while read f; do echo "--- $f"; grep -v "^ *$" "$f" | head -75 | cut -c 1-260; done
+          echo "=== the reports of memory"; (grep -l "ERROR: AddressSanitizer" "$RUNNER_TEMP"/asan/* 2>/dev/null | head -12 | while read f; do echo "--- $f"; grep -v "^ *$" "$f" | head -75 | cut -c 1-260; done) || true
           exit $status

@@ -738,7 +738,7 @@ int32_t OXTTimeZoneGetOffsetAtTime(OXTTimeZoneRef p_tz, OXTAbsoluteTime p_abs)
 //        OXTAutoStringRef t_name;
 //        icu::UnicodeString t_icu_name;
 //        p_tz->m_icu_timezone.getID(t_icu_name);
-//        /* UNCHECKED */ OXTStringCreateWithICUString(t_icu_name, &t_name);
+//        OXTMust(OXTStringCreateWithICUString(t_icu_name, &t_name));
 //        OXTValueAssign(p_tz->m_name, *t_name);
 //    }
 //

@@ -133,7 +133,7 @@ private:
 	{
 		OXTStringRefFor(const char *p_name)
 		{
-			/* UNCHECKED */ OXTStringCreateWithCString(p_name, &m_name);
+			OXTMust(OXTStringCreateWithCString(p_name, &m_name));
 		}
 
 		OXTStringRef operator * () const
