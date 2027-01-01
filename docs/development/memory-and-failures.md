@@ -105,6 +105,10 @@ only for a large block. So `new (nothrow) T[n]` needs a look at the result where
 comes from a script, a file or the network. (Nothing says so where one is missing: these have
 no note.)
 
+`malloc` and `realloc` don't know of the reserve, and don't say why they failed. So the engine
+asks with `OXTMemoryAllocate`, `OXTMemoryReallocate` and their like, and a library that takes
+functions for its memory, as zlib does, gets those.
+
 ### What to write
 
 1. **In a function that can say so, say so.** That is the normal case: look at the result, and
@@ -230,6 +234,11 @@ copies of a picture that it scales down. So libgraphics asks for that memory fir
 `libfoundation/test/test_memory.cpp` and `engine/test/test_nomemory.cpp` run a process with a
 limit on its memory (`setrlimit`), use up what there is, and look at what comes next. They show
 how to do the same for other code.
+
+`libfoundation/test/test_without_memory.cpp` has a list of functions that make a value. It calls
+each of them once for every block that it asks for, without that block: first the large ones,
+then the small ones. It has to work all the same or to say that there was no memory, with
+nothing lost or changed. A new function goes into that list.
 
 In `tests/lcs`, the files whose names end in `-without-memory` and `old-external` start an engine
 with little memory (`ulimit -v`). Its stack takes what there is, tries one statement, and says

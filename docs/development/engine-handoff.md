@@ -211,7 +211,9 @@ that fails on the released engine. The metadata of a line is in a field's `rtfTe
 group of its own (`{\*\oxtlinemetadata ...}`) that other programs and older engines pass over.
 After that, random RTF, HTML and server requests went through the released engine, the new one
 and one built with AddressSanitizer, and random fields through their own `htmlText` and
-`rtfText`. What that showed is repaired too, with a test for each fault.
+`rtfText`. What that showed is repaired too, with a test for each fault. Then each request for
+memory that RTF, HTML and a server page make failed in turn. A script now gets error 1 wherever
+something would be missing, and the field it was for stays as it is.
 
 ### Beside the stages: repairs of the canvas, pictures and paint tools
 
@@ -268,7 +270,6 @@ one before (`IsInWord`). A key out of a selection goes to the end that is seen o
 
 The tests of what was not tested before found about 60. These are left:
 
-* The metadata of a line is not in a field's `rtfText`.
 * A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
   rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
   4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When
