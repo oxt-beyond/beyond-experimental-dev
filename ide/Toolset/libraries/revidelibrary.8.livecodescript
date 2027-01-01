@@ -1677,7 +1677,7 @@ function oxtIDEMessages
          "ideAnswerDialogClosed,ideControlDeleted,ideCardDeleted,ideEditScript,ideExtensionLog,ideExtensionsChanged,ideExtensionStatusChanged,ideFindMoreWidgets," \
          & "ideInspectedObjectsChanged,ideLibraryStack,ideNewCard,ideNewStack,ideNewControl,revIDENameChanged,ideObjectSelectionStarted,ideOpenStack," \
          & "idePluginsChanged,idePreferenceChanged,idePropertyChanged,ideReleaseStack,ideResumeStack,ideSelectedObjectChanged,ideStackDeleted,ideToolChanged," \
-         & "ideTutorialProgressChanged,ideWindowsChanged,ideDesktopChanged,ideSystemAppearanceChanged" \
+         & "ideTutorialProgressChanged,ideWindowsChanged,ideDesktopChanged,ideSystemAppearanceChanged,ideLookColorChanged" \
          )
 end oxtIDEMessages
 
@@ -2447,77 +2447,10 @@ on oxtIDESetPreference pPreferenceName, pValue
    end if
 end oxtIDESetPreference
 
--- OXT-Beyond: the colour of Home, Learn, the Release Notes and the other
--- windows in their look, for those who would not have purple
--- (richmond62, openxtalk.org p=27245). Those windows draw their buttons,
--- marks and headings in two purples, the look's "indigo" and "violet"
--- (lkColor in revLearnKit, hmColor in Home); a choice in Preferences >
--- Appearance gives the two another pair. "Default", or no choice, is the
--- purples as they were, so nothing changes until one is picked. A window
--- shows the choice the next time it is drawn.
-constant kIDELookAccents = "Default,Blue,Teal,Green,Orange,Rose,Grey"
-local sLookAccent
-
-function oxtIDELookAccents
-   return kIDELookAccents
-end oxtIDELookAccents
-
-function oxtIDELookAccent
-   if sLookAccent is empty then
-      put oxtIDEGetPreference("cIDELookAccent") into sLookAccent
-      if sLookAccent is empty or sLookAccent is not among the items of kIDELookAccents then
-         put "Default" into sLookAccent
-      end if
-   end if
-   return sLookAccent
-end oxtIDELookAccent
-
--- Returns empty, or why the name was refused
-command oxtIDESetLookAccent pName
-   if pName is empty then put "Default" into pName
-   if pName is not among the items of kIDELookAccents then
-      return "there is no such colour choice:" && pName
-   end if
-   put empty into sLookAccent
-   if pName is "Default" then
-      oxtIDESetPreference "cIDELookAccent", empty
-   else
-      oxtIDESetPreference "cIDELookAccent", pName
-   end if
-   return empty
-end oxtIDESetLookAccent
-
--- The colour to draw the look's "indigo" or "violet" in; empty for the
--- look's own (the default choice, or any other of the look's colours)
-function oxtIDELookAccentColor pName
-   local tPair
-   switch oxtIDELookAccent()
-      case "Blue"
-         put "37,99,235|2,132,199" into tPair
-         break
-      case "Teal"
-         put "13,148,136|8,145,178" into tPair
-         break
-      case "Green"
-         put "22,163,74|5,150,105" into tPair
-         break
-      case "Orange"
-         put "234,88,12|217,119,6" into tPair
-         break
-      case "Rose"
-         put "225,29,72|219,39,119" into tPair
-         break
-      case "Grey"
-         put "71,85,105|100,116,139" into tPair
-         break
-      default
-         return empty
-   end switch
-   set the itemDelimiter to "|"
-   if pName is "indigo" then return item 1 of tPair
-   if pName is "violet" then return item 2 of tPair
-   return empty
-end oxtIDELookAccentColor
+-- OXT-Beyond Experimental: the colour the IDE is drawn in, which was chosen
+-- here for Home, Learn and the windows in their look (oxtIDELookAccent,
+-- oxtIDESetLookAccent, oxtIDELookAccentColor), is the library
+-- oxtIDEColors' now, for the whole IDE.
 
 -- OXT-Beyond: the size of the words of the Answer and Ask dialogs in the
 -- IDE, chosen in Preferences > Appearance (LittleNemo, openxtalk.org
@@ -2924,8 +2857,11 @@ function oxtIDEColor pTag
       end switch
    end if
    
+   -- OXT-Beyond Experimental: a colour that is the IDE's own, and not the
+   -- appearance's, is a shade of the one chosen for it (oxtIDEColors), and
+   -- what it is here when none is
    if pTag is "edition_color" then
-      return oxtEnvironmentEditionProperty("color")
+      return oxtIDELookColor("mark", empty, oxtEnvironmentEditionProperty("color"))
    end if
    
    -- Change by Skids, 7 Dec 2025, added colour switching to text based on systemappearance 
@@ -2992,10 +2928,10 @@ function oxtIDEColor pTag
          end if
          break
       case "dataView_hiliteColor"
-         return "48,160,209"
+         return oxtIDELookColor("selection", false, "48,160,209")
          break
       case "dataView_alternateHiliteColor"
-         return "34,154,206"
+         return oxtIDELookColor("selection", false, "34,154,206")
          break
       case "dataView_TextHiliteColor"
          return the accentColor
@@ -3005,11 +2941,11 @@ function oxtIDEColor pTag
       case "dataView_scriptBadgeTextColor"
          return "255,255,255"
       case "dataView_scriptBadgeBackgroundColor"
-         return "36,83,128"
+         return oxtIDELookColor("badge", false, "36,83,128")
       case "dataView_scriptBadgeErrorBackgroundColor"
          return "160,32,32"
       case "dataView_scriptBackgroundColor"
-         return "34,154,206"
+         return oxtIDELookColor("badge", false, "34,154,206")
          break
       case "dataView_scriptErrorBackgroundColor"
          return "255,0,0"
@@ -3052,20 +2988,22 @@ end oxtIDEColor
 -- (paintText in treeview.lcb draws them in the rows' colour). In the light
 -- appearance the tree has the widget's defaults, as before, and
 -- pLightBorder for its lines when it is given. pDark, true or false,
--- answers for that appearance; empty is the desktop's.
+-- answers for that appearance; empty is the desktop's. OXT-Beyond
+-- Experimental: with a colour chosen for the IDE the chosen row is a tint of
+-- that, which the rows' words can be read on.
 constant kDarkRow = "30,30,30"
 command oxtIDEColorTreeView pTree, pLightBorder, pDark
    if pDark is empty then put oxtIDEAppearanceIsDark() into pDark
    if pDark then
       set the foregroundColor of pTree to "220,220,220"
       set the backgroundColor of pTree to kDarkRow
-      set the hiliteColor of pTree to oxtIDEColor("dataView_hiliteColor")
+      set the hiliteColor of pTree to oxtIDELookColor("row", true, oxtIDEColor("dataView_hiliteColor"))
       set the borderColor of pTree to "120,120,120"
    else
       if pLightBorder is empty then put "109,109,109" into pLightBorder
       set the foregroundColor of pTree to "50,50,50"
       set the backgroundColor of pTree to "244,244,244"
-      set the hiliteColor of pTree to "10,95,244"
+      set the hiliteColor of pTree to oxtIDELookColor("row", false, "10,95,244")
       set the borderColor of pTree to pLightBorder
    end if
 end oxtIDEColorTreeView
@@ -15695,9 +15633,12 @@ end oxtIDEEnsureDictionaryUrl
 
 -- OXT-Beyond: whether the page of the Dictionary in the file pPage takes its
 -- style sheets from this IDE's folder (oxtIDEGenerateDictionaryHTML)
+-- OXT-Beyond Experimental: the last of them, the one with the colour chosen
+-- for the IDE: a page that an earlier version made in this same folder has
+-- the others and not that one
 private function __dictionaryPageIsOurs pPage
    set the caseSensitive to true
-   return (quote & oxtIDESpecialFolderPath("documentation") & "/html_viewer/css/") \
+   return (quote & oxtIDESpecialFolderPath("documentation") & "/html_viewer/css/oxt-accent.css" & quote) \
          is in oxtIDEUTF8FileContents(pPage)
 end __dictionaryPageIsOurs
 

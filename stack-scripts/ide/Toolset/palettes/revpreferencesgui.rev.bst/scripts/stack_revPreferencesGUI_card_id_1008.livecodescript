@@ -40,6 +40,28 @@ on oxtPrefsSetDesktopAppearance pValue
    end try
 end oxtPrefsSetDesktopAppearance
 
+-- OXT-Beyond Experimental: makes the swatches of the IDE's colour (once;
+-- the stack file is not saved), where the menu of the colour of Home and
+-- Learn was. They mark the choice made themselves
+on oxtPrefsLookChooser
+   if there is not a group "lookChooser" of me then
+      lock messages
+      if there is a button "lookAccent" of me then
+         delete button "lookAccent" of me
+      end if
+      create group "lookChooser"
+      unlock messages
+      oxtIDEColorChooser the long id of group "lookChooser" of me, "486,370,690,436", empty, true
+      oxtIDESubscribe "ideLookColorChanged"
+   end if
+   ideLookColorChanged
+end oxtPrefsLookChooser
+
+-- The name of the choice: a colour alone does not tell everyone
+on ideLookColorChanged
+   set the text of field "lookAccentLabel" of me to "Color of the IDE:" && oxtIDELookAccentLabel(oxtIDELookAccent())
+end ideLookColorChanged
+
 on preOpenCard
    -- OXT-Beyond: on Linux, the desktop's light or dark setting (the
    -- global useDesktopAppearance)
@@ -135,8 +157,8 @@ on preOpenCard
    put the revPaletteFrameSize of stack "revPreferences" into vPalLab
    if vPalLab is "" then put "small" into vPalLab
    set the label of btn "frameSize" to vPalLab
-   -- OXT-Beyond: the colour of Home and Learn
-   if there is a btn "lookAccent" then set the label of btn "lookAccent" to oxtIDELookAccent()
+   -- OXT-Beyond Experimental: the colour of the IDE
+   oxtPrefsLookChooser
    
    -- update the appearance of the arrow tool icon
    set the icon of btn "tArrowBtn" of cd "Appearance" of stack "revPreferencesGUI" to (the id of image "com.livecode.tool.Browse.icon.png" of stack "revTools")

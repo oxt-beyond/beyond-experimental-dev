@@ -1629,6 +1629,8 @@ command oxtInternal__InitialiseLibraries
    put return & "revMetadataLibrary" after tLoadList   
    put return & "revSBLibrary" after tLoadList
    put return & "revIDELibrary" after tLoadList
+   -- OXT-Beyond Experimental: the colour of the IDE, and every shade of it
+   put return & "oxtIDEColors" after tLoadList
    put return & "revidemessagehandlerlibrary" after tLoadList
    put return & "revBackScriptLibrary" after tLoadList 
    put return & "revDeployLibrary" after tLoadList
