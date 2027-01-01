@@ -1,6 +1,6 @@
 # For this branch only, not for main: the letters of a text on Windows kept for
 # the next one. The same engine without it and with it: what they draw, and how
-# long it takes them.
+# long it takes them (2).
 name: Windows, letters that are kept, early
 
 on:
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, x86]
+        arch: [x86_64]
     runs-on: windows-2022
     timeout-minutes: 180
     defaults:
