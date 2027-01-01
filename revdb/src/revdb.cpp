@@ -1249,9 +1249,10 @@ void REVDB_QueryList(char *p_arguments[], int p_argument_count, char **p_return_
 					t_result . append(t_column_data, t_column_size);
 				else
 				{
+					int t_length;
 					char *t_converted_string;
-					t_converted_string = string_from_utf16((unsigned short *)t_column_data, t_column_size / 2);
-					t_result . append(t_converted_string, t_column_size / 2);
+					t_converted_string = string_from_utf16((unsigned short *)t_column_data, t_column_size / 2, &t_length);
+					t_result . append(t_converted_string, t_length);
 					free(t_converted_string);
 				}
 

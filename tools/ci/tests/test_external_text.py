@@ -1,0 +1,142 @@
+# Copyright (C) 2027 OXT-Beyond contributors.
+#
+# This file is part of OXT-Beyond.
+#
+# OXT-Beyond is free software; you can redistribute it and/or modify it under
+# the terms of the GNU General Public License v3 as published by the Free
+# Software Foundation.
+#
+# OXT-Beyond is distributed in the hope that it will be useful, but WITHOUT ANY
+# WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+# FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+# details.
+#
+# You should have received a copy of the GNU General Public License
+# along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
+
+"""The text that externals get in UTF-16, in the system's own characters
+(string_from_utf16 of libexternal): revDB has every text from an ODBC database
+by it. No build of the engine is needed.
+
+  python3 -m unittest discover -s tools/ci/tests
+
+It is compiled for the computer that runs this, Linux or a Mac, with the checker
+for memory that is not its own.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import test_thirdparty_libraries as libraries  # noqa: E402
+
+ON_A_MAC = sys.platform == 'darwin'
+CAN_BUILD = (sys.platform.startswith('linux') or ON_A_MAC) and libraries.cxx_compiler() is not None
+WHY_NOT = 'compiles C++ with the host compiler: Linux and macOS only'
+
+# Each line that comes in is a text in UTF-16 as numbers, each that goes out the same
+# one in the system's characters. The memory for a text is as long as it is, and what
+# malloc gives is not by chance empty
+PROGRAM = r'''
+#include <revolution/support.h>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main()
+{
+	std::string line;
+	while (std::getline(std::cin, line))
+	{
+		std::istringstream in(line);
+		std::vector<unsigned short> units;
+		for (unsigned int unit; in >> unit;)
+			units.push_back(unit);
+		int length = -1, count = (int) units.size();
+		unsigned short *text = (unsigned short *) malloc(count * 2);
+		memcpy(text, units.data(), count * 2);
+		char *made = string_from_utf16(text, count, &length);
+		char *again = string_from_utf16(text, count);
+		if (length < 0 || length > count || memcmp(made, again, count) != 0)
+			return 1;
+		for (int i = length; i < count; i++)
+			if (made[i] != 0)
+				return 2;
+		for (int i = 0; i < length; i++)
+			printf("%02x", (unsigned char) made[i]);
+		printf("\n");
+		free(made);
+		free(again);
+		free(text);
+	}
+	return 0;
+}
+'''
+
+
+@unittest.skipUnless(CAN_BUILD, WHY_NOT)
+class TextOfExternals(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.work.cleanup)
+        source = os.path.join(cls.work.name, 'text.cpp')
+        cls.program = os.path.join(cls.work.name, 'text')
+        with open(source, 'w') as f:
+            f.write(PROGRAM)
+        folder = os.path.join(libraries.REPO, 'libexternal')
+        subprocess.run([libraries.cxx_compiler(), '-std=c++17', '-O1', '-g', '-w', '-fsanitize=address',
+                        '-I' + os.path.join(folder, 'include'), source,
+                        os.path.join(folder, 'src', 'osxsupport.cpp' if ON_A_MAC else 'unxsupport.cpp')]
+                       + (['-framework', 'CoreServices'] if ON_A_MAC else []) + ['-o', cls.program], check=True)
+
+    def made_of(self, texts):
+        """What each of these texts becomes."""
+        lines = ''.join(' '.join(str(c) for c in units(text)) + '\n' for text in texts)
+        ran = subprocess.run([self.program], input=lines.encode(), stdout=subprocess.PIPE, check=True, timeout=120)
+        return [bytes.fromhex(line) for line in ran.stdout.decode().splitlines()]
+
+    def test_text_that_the_system_has(self):
+        texts = ['', 'a', 'Gr\u00fc\u00dfe', 'x' * 5000, '\u00e9' * 999, 'a\0b', 'line\r\nline\t']
+        self.assertEqual(self.made_of(texts), [t.encode('mac_roman' if ON_A_MAC else 'latin-1') for t in texts])
+
+    @unittest.skipUnless(ON_A_MAC, 'the characters of a Mac')
+    def test_what_a_mac_has_not(self):
+        cases = {
+            'a\u2603bc': b'a?bc',
+            '\u2603': b'?',
+            'ab\u4e16': b'ab?',
+            'a\U0001f600b': b'a??b',
+            # (an accent after its letter)
+            'e\u0301x': b'\x8ex',
+            'xo\u0308': b'x\x9a',
+            ('abc\u4e16' * 3000 + 'e\u0301') * 2: (b'abc?' * 3000 + b'\x8e') * 2,
+        }
+        for got, (text, made) in zip(self.made_of(cases), cases.items()):
+            self.assertEqual(got, made, repr(text[:20]))
+
+    def test_every_character(self):
+        # one at a time, and all of them in one text
+        every = [chr(c) for c in range(1, 0xd800)] + [chr(c) for c in range(0xe000, 0x10000)]
+        alone = self.made_of(every)
+        self.assertEqual({len(c) for c in alone}, {1})
+        self.assertEqual(self.made_of([c + 'x' for c in every[:1000]]), [c + b'x' for c in alone[:1000]])
+
+
+def units(text):
+    """The numbers of a text in UTF-16."""
+    data = text.encode('utf-16-le')
+    return [data[i] | data[i + 1] << 8 for i in range(0, len(data), 2)]
+
+
+if __name__ == '__main__':
+    unittest.main()

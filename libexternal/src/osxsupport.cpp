@@ -89,7 +89,7 @@ char *string_from_utf8(const char *p_utf8_string)
 	return t_result;
 }
 
-char *string_from_utf16(const unsigned short *p_utf16_string, int p_length)
+char *string_from_utf16(const unsigned short *p_utf16_string, int p_length, int *r_length)
 {
 	static UnicodeToTextInfo s_unicode_converter = NULL;
 	if (s_unicode_converter == NULL)
@@ -102,12 +102,12 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length)
 	int len = p_length * 2;
 	char *d = (char *)malloc(p_length);
 	int destlen = 0;
-	ByteCount processedbytes, outlength;
     
     // Use separate pointer to d string so that we can return the original d
     char *dptr = d;
-	while(len > 1)
+	while(len > 1 && destlen < p_length)
 	{
+		ByteCount processedbytes = 0, outlength = 0;
 		ConvertFromUnicodeToText(s_unicode_converter, len, (UniChar *)s,
 								 kUnicodeLooseMappingsMask
 								 | kUnicodeStringUnterminatedBit
@@ -127,6 +127,11 @@ char *string_from_utf16(const unsigned short *p_utf16_string, int p_length)
 		dptr += outlength;
 	}
 
+	// (A caller that doesn't ask for the length has nothing after the last character, and not
+	// what was there in memory)
+	memset(dptr, 0, p_length - destlen);
+	if (r_length != NULL)
+		*r_length = destlen;
 	return d;
 }
 

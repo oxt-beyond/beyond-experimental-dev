@@ -16,9 +16,11 @@ typedef int int4;
 // Parameters:
 //   p_in_string : pointer to a string in UTF-16
 //   p_length : the length of the string in characters
+//   r_length : the length of what is returned. On the Mac a letter and its accent, which
+//     can be two characters, become one
 // Returns
 //   a pointer to a string in the native encoding. Must be free by the caller
-char *string_from_utf16(const unsigned short *p_in_string, int p_length);
+char *string_from_utf16(const unsigned short *p_in_string, int p_length, int *r_length = 0);
 
 // Parameters:
 //   p_path : pointer to path in Revolution format. May be relative or absolute
