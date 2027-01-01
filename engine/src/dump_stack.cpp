@@ -64,6 +64,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objptr.h"
 
 #include "dump_stack.h"
+#include "nomemory.h"
+#include "textwriter.h"
 
 #include <string>
 
@@ -94,14 +96,22 @@ static const char *chunk_type_name(Chunk_term p_type)
 	}
 }
 
-static void append_escaped_script(OXTStringRef r_output, OXTStringRef p_script)
+// What is written of a stack
+struct OXTStackDump
+{
+	OXTTextWriter objects;
+	OXTTextWriter scripts;
+	OXTTextWriter inclusions;
+};
+
+static void append_escaped_script(OXTTextWriter& x_output, OXTStringRef p_script)
 {
 	if (p_script == nil || OXTStringIsEmpty(p_script))
 		return;
 
 	// Escape backslashes and newlines so the output stays on one line per record
 	OXTAutoStringRefAsCString t_cstr;
-	if (!t_cstr.Lock(p_script))
+	if (!OXTOrTellScript(t_cstr.Lock(p_script)))
 		return;
 
 	const char *sptr = *t_cstr;
@@ -126,7 +136,7 @@ static void append_escaped_script(OXTStringRef r_output, OXTStringRef p_script)
 			t_buf[0] = sptr[i]; t_buf[1] = '\0';
 			break;
 		}
-		/* UNCHECKED */ OXTStringAppendFormat(r_output, "%s", t_buf);
+		x_output.AppendNativeChars(reinterpret_cast<const char_t *>(t_buf), uindex_t(strlen(t_buf)));
 	}
 }
 
@@ -183,13 +193,13 @@ static OXTDumpStackInclusion k_inclusion_map[] =
 	{ nil, nil }
 };
 
-static void detect_inclusions(OXTStringRef p_script, OXTStringRef r_inclusions)
+static void detect_inclusions(OXTStringRef p_script, OXTTextWriter& x_inclusions)
 {
 	if (p_script == nil || OXTStringIsEmpty(p_script))
 		return;
 
 	OXTAutoStringRefAsCString t_cstr;
-	if (!t_cstr.Lock(p_script))
+	if (!OXTOrTellScript(t_cstr.Lock(p_script)))
 		return;
 
 	const char *t_script = *t_cstr;
@@ -204,7 +214,7 @@ static void detect_inclusions(OXTStringRef p_script, OXTStringRef r_inclusions)
 			bool t_end_ok = !isalnum((unsigned char)found[strlen(kw)]);
 			if (t_start_ok && t_end_ok)
 			{
-				OXTStringAppendFormat(r_inclusions, "%s\n", k_inclusion_map[i].inclusion_name);
+				x_inclusions.AppendFormat("%s\n", k_inclusion_map[i].inclusion_name);
 				break; // Only add once per script
 			}
 			found++;
@@ -213,8 +223,7 @@ static void detect_inclusions(OXTStringRef p_script, OXTStringRef r_inclusions)
 }
 
 static void dump_object(OXTObject *p_obj, const char *p_parent_path,
-                        OXTStringRef r_objects, OXTStringRef r_scripts,
-                        OXTStringRef r_inclusions)
+                        OXTStackDump& x_dump)
 {
 	if (p_obj == nil)
 		return;
@@ -224,32 +233,30 @@ static void dump_object(OXTObject *p_obj, const char *p_parent_path,
 	OXTAutoStringRefAsCString t_name_cstr;
 	if (!OXTNameIsEmpty(p_obj->getname()))
 	{
-		if (t_name_cstr.Lock(OXTNameGetString(p_obj->getname())))
+		if (OXTOrTellScript(t_name_cstr.Lock(OXTNameGetString(p_obj->getname()))))
 			t_name = *t_name_cstr;
 	}
 
 	// Add to objects list: type\tname\tid\tparent
-	/* UNCHECKED */ OXTStringAppendFormat(r_objects, "%s\t%s\t%u\t%s\n",
-	                                     t_type, t_name, p_obj->getid(), p_parent_path);
+	x_dump.objects.AppendFormat("%s\t%s\t%u\t%s\n",
+	                            t_type, t_name, p_obj->getid(), p_parent_path);
 
 	// Add script
 	OXTStringRef t_script = p_obj->_getscript();
 	if (t_script != nil && !OXTStringIsEmpty(t_script))
 	{
-		/* UNCHECKED */ OXTStringAppendFormat(r_scripts, "%u\t", p_obj->getid());
-		append_escaped_script(r_scripts, t_script);
-		/* UNCHECKED */ OXTStringAppendFormat(r_scripts, "\n");
-		detect_inclusions(t_script, r_inclusions);
+		x_dump.scripts.AppendFormat("%u\t", p_obj->getid());
+		append_escaped_script(x_dump.scripts, t_script);
+		x_dump.scripts.AppendChar('\n');
+		detect_inclusions(t_script, x_dump.inclusions);
 	}
 }
 
 static void dump_control_tree(OXTControl *p_ctrl, const char *p_parent_path,
-                              OXTStringRef r_objects, OXTStringRef r_scripts,
-                              OXTStringRef r_inclusions);
+                              OXTStackDump& x_dump);
 
 static void dump_group_contents(OXTGroup *p_group, const char *p_parent_path,
-                                OXTStringRef r_objects, OXTStringRef r_scripts,
-                                OXTStringRef r_inclusions)
+                                OXTStackDump& x_dump)
 {
 	if (p_group == nil)
 		return;
@@ -261,19 +268,18 @@ static void dump_group_contents(OXTGroup *p_group, const char *p_parent_path,
 	OXTControl *t_first = t_ctrl;
 	do
 	{
-		dump_control_tree(t_ctrl, p_parent_path, r_objects, r_scripts, r_inclusions);
+		dump_control_tree(t_ctrl, p_parent_path, x_dump);
 		t_ctrl = t_ctrl->next();
 	} while (t_ctrl != nil && t_ctrl != t_first);
 }
 
 static void dump_control_tree(OXTControl *p_ctrl, const char *p_parent_path,
-                              OXTStringRef r_objects, OXTStringRef r_scripts,
-                              OXTStringRef r_inclusions)
+                              OXTStackDump& x_dump)
 {
 	if (p_ctrl == nil)
 		return;
 
-	dump_object(p_ctrl, p_parent_path, r_objects, r_scripts, r_inclusions);
+	dump_object(p_ctrl, p_parent_path, x_dump);
 
 	// If it's a group, dump its children
 	if (p_ctrl->gettype() == CT_GROUP)
@@ -281,20 +287,19 @@ static void dump_control_tree(OXTControl *p_ctrl, const char *p_parent_path,
 		OXTGroup *t_group = static_cast<OXTGroup *>(p_ctrl);
 		char t_path[256];
 		snprintf(t_path, sizeof(t_path), "%s/group-%u", p_parent_path, p_ctrl->getid());
-		dump_group_contents(t_group, t_path, r_objects, r_scripts, r_inclusions);
+		dump_group_contents(t_group, t_path, x_dump);
 	}
 }
 
 static void dump_card(OXTCard *p_card, const char *p_stack_path,
-                      OXTStringRef r_objects, OXTStringRef r_scripts,
-                      OXTStringRef r_inclusions)
+                      OXTStackDump& x_dump)
 {
 	if (p_card == nil)
 		return;
 
 	char t_card_path[256];
 	snprintf(t_card_path, sizeof(t_card_path), "%s/card-%u", p_stack_path, p_card->getid());
-	dump_object(p_card, p_stack_path, r_objects, r_scripts, r_inclusions);
+	dump_object(p_card, p_stack_path, x_dump);
 
 	// Iterate controls via objptrs
 	OXTObjptr *t_objptr = p_card->getobjptrs();
@@ -305,22 +310,21 @@ static void dump_card(OXTCard *p_card, const char *p_stack_path,
 		{
 			OXTControl *t_ctrl = t_objptr->getref();
 			if (t_ctrl != nil)
-				dump_control_tree(t_ctrl, t_card_path, r_objects, r_scripts, r_inclusions);
+				dump_control_tree(t_ctrl, t_card_path, x_dump);
 			t_objptr = t_objptr->next();
 		} while (t_objptr != nil && t_objptr != t_first);
 	}
 }
 
 static void dump_stack(OXTStack *p_stack, const char *p_parent_path,
-                       OXTStringRef r_objects, OXTStringRef r_scripts,
-                       OXTStringRef r_inclusions)
+                       OXTStackDump& x_dump)
 {
 	if (p_stack == nil)
 		return;
 
 	char t_stack_path[256];
 	snprintf(t_stack_path, sizeof(t_stack_path), "%s/stack-%u", p_parent_path, p_stack->getid());
-	dump_object(p_stack, p_parent_path, r_objects, r_scripts, r_inclusions);
+	dump_object(p_stack, p_parent_path, x_dump);
 
 	// Iterate cards
 	OXTCard *t_card = p_stack->getcards();
@@ -329,7 +333,7 @@ static void dump_stack(OXTStack *p_stack, const char *p_parent_path,
 		OXTCard *t_first = t_card;
 		do
 		{
-			dump_card(t_card, t_stack_path, r_objects, r_scripts, r_inclusions);
+			dump_card(t_card, t_stack_path, x_dump);
 			t_card = t_card->next();
 		} while (t_card != nil && t_card != t_first);
 	}
@@ -341,7 +345,7 @@ static void dump_stack(OXTStack *p_stack, const char *p_parent_path,
 		OXTStack *t_first = t_sub;
 		do
 		{
-			dump_stack(t_sub, t_stack_path, r_objects, r_scripts, r_inclusions);
+			dump_stack(t_sub, t_stack_path, x_dump);
 			t_sub = t_sub->next();
 		} while (t_sub != nil && t_sub != t_first);
 	}
@@ -410,26 +414,22 @@ void OXTInternalDumpStack::exec_ctxt(OXTExecContext &ctxt)
 		return;
 	}
 
-	// Build output
-	OXTAutoStringRef t_output;
-	OXTAutoStringRef t_objects, t_scripts, t_inclusions;
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_output);
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_objects);
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_scripts);
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_inclusions);
-
-	dump_stack(t_stack, "", *t_objects, *t_scripts, *t_inclusions);
-
-	// Build final output
-	/* UNCHECKED */ OXTStringAppendFormat(*t_output, "==OBJECTS==\n");
-	/* UNCHECKED */ OXTStringAppend(*t_output, *t_objects);
-	/* UNCHECKED */ OXTStringAppendFormat(*t_output, "==SCRIPTS==\n");
-	/* UNCHECKED */ OXTStringAppend(*t_output, *t_scripts);
-	/* UNCHECKED */ OXTStringAppendFormat(*t_output, "==INCLUSIONS==\n");
-	/* UNCHECKED */ OXTStringAppend(*t_output, *t_inclusions);
+	OXTStackDump t_dump;
+	dump_stack(t_stack, "", t_dump);
 
 	// Clean up the loaded stack (need_remove = False since we didn't integrate it)
 	OXTdispatcher->destroystack(t_stack, False);
+
+	OXTAutoStringRef t_objects, t_scripts, t_inclusions, t_output;
+	if (!t_dump.objects.Finish(&t_objects) ||
+		!t_dump.scripts.Finish(&t_scripts) ||
+		!t_dump.inclusions.Finish(&t_inclusions) ||
+		!OXTStringFormat(&t_output, "==OBJECTS==\n%@==SCRIPTS==\n%@==INCLUSIONS==\n%@",
+		                 *t_objects, *t_scripts, *t_inclusions))
+	{
+		ctxt.Throw();
+		return;
+	}
 
 	ctxt.SetTheResultToValue(*t_output);
 }
