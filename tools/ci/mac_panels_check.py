@@ -36,6 +36,7 @@ import shutil
 import sys
 import tempfile
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor, wait
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -338,9 +339,10 @@ def last_folder(test):
 
 @check('a new file with letters of other languages')
 def name_letters(test):
-    # (macOS gives the accents of the new name as characters of their own)
-    same(test.panel('ask file "Where?" with ' + test.named_at('Gr\u00fc\u00dfe \u20ac/\u00fcbung.txt'), RETURN),
-         '*/Gr\u00fc\u00dfe \u20ac/u\u0308bung.txt|')
+    # (macOS gives the accents of a new name as characters of their own, and those of its
+    # folder in one way or the other)
+    got = test.panel('ask file "Where?" with ' + test.named_at('Gr\u00fc\u00dfe \u20ac/\u00fcbung.txt'), RETURN)
+    same(unicodedata.normalize('NFC', got), '*/Gr\u00fc\u00dfe \u20ac/\u00fcbung.txt|')
 
 
 @check('a new file of one type or another')
