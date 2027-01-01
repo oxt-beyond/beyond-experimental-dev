@@ -2260,11 +2260,14 @@ LCError LCWaitRelease(LCWaitRef p_wait)
 	if (p_wait == nil)
 		return kLCErrorNoWait;
 	
+	// Once it is unlocked, another thread may release it too, which can be its end.
+	bool t_is_last;
 	LCWaitLock(p_wait);
 	p_wait -> references -= 1;
+	t_is_last = p_wait -> references == 0;
 	LCWaitUnlock(p_wait);
 	
-	if (p_wait -> references == 0)
+	if (t_is_last)
 		LCWaitDestroy(p_wait);
 	
 	return kLCErrorNone;
