@@ -1,0 +1,164 @@
+# For this branch only, not for main: the letters of a text on Windows kept for
+# the next one. The same engine without it and with it: what they draw, and how
+# long it takes them.
+name: Windows, letters that are kept, early
+
+on:
+  push:
+    branches: [claude/project-thread-jgth05]
+    paths: ['.github/workflows/windows-letters.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RELEASE: v0.2.10-experimental.4
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  engine:
+    name: Engine ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, x86]
+    runs-on: windows-2022
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      BUILDTYPE: Release
+      BUILD_PLATFORM: win-${{ matrix.arch }}
+      WINSDK_VERSION: 10.0.17763.0
+      WINSDK_COMPONENT: Microsoft.VisualStudio.Component.Windows10SDK.17763
+      CYGPATH: C:\cygwin64
+      PREBUILT_WIN32_SUBPLATFORMS: v143_static_release
+      PREBUILT_STRICT: '1'
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check Visual Studio 2022
+        id: vs
+        timeout-minutes: 45
+        run: ./tools/ci/install-vs-components.ps1 -WindowsSdkVersion $env:WINSDK_VERSION -WindowsSdkComponent $env:WINSDK_COMPONENT -LogDir "$env:RUNNER_TEMP\build-logs\vs-installer"
+
+      - name: Install Cygwin
+        timeout-minutes: 20
+        uses: cygwin/cygwin-install-action@v7
+        with:
+          platform: x86_64
+          install-dir: C:\cygwin64
+          add-to-path: 'false'
+          packages: flex bison m4 gawk sed grep curl tar bzip2 make
+
+      - name: Compute the prebuilt libraries cache key
+        id: prebuilt-key
+        env:
+          SCRIPTS_HASH: ${{ hashFiles('prebuilt/versions/*', 'prebuilt/build-libraries-windows.ps1', 'prebuilt/cef-sha1sums', 'prebuilt/thirdparty.gyp', 'config/*.gypi', 'tools/ci/build-windows.ps1', 'make.cmd', 'gyp/pylib/**/*.py') }}
+        run: |
+          $thirdparty = (git rev-parse HEAD:thirdparty).Substring(0, 12)
+          if ($LASTEXITCODE -ne 0) { throw 'git rev-parse HEAD:thirdparty failed' }
+          $key = "prebuilt-win32-$env:ARCH-v143_static_release-$($env:SCRIPTS_HASH.Substring(0, 16))-$thirdparty"
+          Write-Host "Cache key: $key"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "key=$key" -Encoding utf8
+
+      - name: Restore prebuilt libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Fetch prebuilt libraries
+        timeout-minutes: 30
+        shell: C:\cygwin64\bin\bash.exe --login -o igncr '{0}'
+        run: |
+          set -eo pipefail
+          cd "$(cygpath -u "$GITHUB_WORKSPACE")/prebuilt"
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          echo "PREBUILT_LOCAL_DIR=$(cygpath -w "$PREBUILT_LOCAL_DIR")" >> "$GITHUB_ENV"
+          ./fetch-libraries.sh win32 "$ARCH"
+          ls -l fetched
+          ls unpacked
+
+      - name: Configure (config.py and gyp)
+        timeout-minutes: 20
+        run: ./tools/ci/build-windows.ps1 -Stage configure
+
+      - name: The engine without it
+        timeout-minutes: 60
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: |
+          $file = 'libgraphics/src/directwrite-skia.cpp'
+          Copy-Item $file $env:RUNNER_TEMP\with.cpp
+          Copy-Item tools/ci/hidden-desktop/directwrite-skia-before.cpp $file
+          (Get-Item $file).LastWriteTime = Get-Date
+          ./tools/ci/build-windows.ps1 -Stage build -Target '_engine_\standalone'
+          New-Item -ItemType Directory before, after, old, logs | Out-Null
+          Copy-Item "build-win-$env:ARCH\livecode\Release\standalone-community.exe" before\
+          Copy-Item $env:RUNNER_TEMP\with.cpp $file
+          (Get-Item $file).LastWriteTime = Get-Date
+
+      - name: The engine with it, and its C++ tests
+        id: compile
+        timeout-minutes: 60
+        env:
+          VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+        run: |
+          git submodule update --init libcpptest/googletest
+          ./tools/ci/build-windows.ps1 -Stage build -Target '_engine_\standalone'
+          Copy-Item "build-win-$env:ARCH\livecode\Release\standalone-community.exe" after\
+          Get-FileHash before\*.exe, after\*.exe | Format-Table Hash, Path | Out-String | Write-Host
+          ./tools/ci/build-windows.ps1 -Stage build -Target '_engine_\test-kernel-standalone'
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: letters-win-${{ matrix.arch }}
+          path: |
+            before
+            after
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: The tests of text
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          Set-Location "build-win-$env:ARCH\livecode\Release"
+          & .\test-kernel-standalone.exe --gtest_filter=TextOnWindows.*
+          if ($LASTEXITCODE -ne 0) { throw "exit $LASTEXITCODE" }
+
+      - name: The newest release
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern "*-win-$env:ARCH-binaries.zip" --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          $old = (Get-ChildItem old -Recurse -File -Filter standalone-community.exe | Select-Object -First 1)
+          "old=$($old.FullName)" >> $env:GITHUB_ENV
+          foreach ($f in Get-ChildItem $old.DirectoryName -Filter 'revpdfprinter*') { Copy-Item $f.FullName before\; Copy-Item $f.FullName after\ }
+          Get-ChildItem before, after | Format-Table Name, Length | Out-String | Write-Host
+
+      - name: How long it takes
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: python tools/ci/hidden-desktop/letters.py "release=$env:old" "before=$PWD\before\standalone-community.exe" "after=$PWD\after\standalone-community.exe"
+
+      - name: What they draw, without it and with it
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: python tools/ci/drawing_diff.py check --old "$PWD\before\standalone-community.exe" --new "$PWD\after\standalone-community.exe" --out logs\drawing-diff
+
+      - name: All C++ tests of the engine
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          Set-Location "build-win-$env:ARCH\livecode\Release"
+          & .\test-kernel-standalone.exe > $env:RUNNER_TEMP\all.txt 2>&1
+          $code = $LASTEXITCODE
+          Select-String -LiteralPath $env:RUNNER_TEMP\all.txt -Pattern 'FAILED|PASSED|Failure|tests ran' -Context 0, 6 | Select-Object -Last 60 | Out-String -Width 250 | Write-Host
+          if ($code -ne 0) { throw "exit $code" }
