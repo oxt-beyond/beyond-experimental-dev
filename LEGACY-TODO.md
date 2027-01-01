@@ -594,8 +594,8 @@ Work left for later. 400 notes, by part of the repository:
 
 ### TODO: libbrowser (9)
 
-- [libbrowser/src/libbrowser_android.cpp:576](libbrowser/src/libbrowser_android.cpp#L576) `TODO - implement (not needed when used with native layers)`
-- [libbrowser/src/libbrowser_android.cpp:582](libbrowser/src/libbrowser_android.cpp#L582) `TODO - implement (not needed when used with native layers)`
+- [libbrowser/src/libbrowser_android.cpp:577](libbrowser/src/libbrowser_android.cpp#L577) `TODO - implement (not needed when used with native layers)`
+- [libbrowser/src/libbrowser_android.cpp:583](libbrowser/src/libbrowser_android.cpp#L583) `TODO - implement (not needed when used with native layers)`
 - [libbrowser/src/libbrowser_cef.cpp:440](libbrowser/src/libbrowser_cef.cpp#L440) `TODO[Bug 19381] On Linux and Windows, the in-git-checkout`
 - [libbrowser/src/libbrowser_cef.cpp:2031](libbrowser/src/libbrowser_cef.cpp#L2031) `TODO - IMPLEMENT`
 - [libbrowser/src/libbrowser_cef_lnx.cpp:189](libbrowser/src/libbrowser_cef_lnx.cpp#L189) `TODO - implement`
