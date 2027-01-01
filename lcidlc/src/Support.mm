@@ -374,11 +374,6 @@ static OXTError OXTVariableStore(OXTVariableRef var, OXTValueOptions options, vo
 	return s_interface -> variable_store(var, options, value);
 }
 
-static OXTError OXTVariableFetch(OXTVariableRef var, OXTValueOptions options, void *value)
-{
-	return s_interface -> variable_fetch(var, options, value);
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -716,8 +711,9 @@ static LCError LCValueFetch(OXTVariableRef p_var, unsigned int p_options, void *
 		double t_number_value;
 		LCBytes t_cdata_value;
 		char *t_cstring_value;
-		OXTVariableRef t_array_value;
 	};
+	OXTVariableRef t_array_value;
+	t_array_value = nil;
 	if (t_error == kLCErrorNone)
 	{
 		switch(p_options & kLCValueOptionMaskAs)
@@ -906,20 +902,11 @@ static LCError LCValueFetch(OXTVariableRef p_var, unsigned int p_options, void *
 				if (t_error == kLCErrorNone && !t_is_array)
 					t_error = kLCErrorNotAnArray;
 				
-				// Now clone the array.
-				OXTVariableRef t_var_copy;
-				t_var_copy = nil;
+				// What has been fetched is a copy, and the caller's now.
 				if (t_error == kLCErrorNone)
-					t_error = (LCError)OXTVariableCreate(&t_var_copy);
-				if (t_error == kLCErrorNone)
-					t_error = (LCError)OXTVariableStore(t_var_copy, kOXTOptionAsVariable, t_array_value);
-				if (t_error == kLCErrorNone)
-					*(LCArrayRef *)r_value = (LCArrayRef)t_array_value;
-				else
 				{
-					// Make sure we free the array if there's a problem.
-					if (t_var_copy != nil)
-						OXTVariableRelease(t_var_copy);
+					*(LCArrayRef *)r_value = (LCArrayRef)t_array_value;
+					t_array_value = nil;
 				}
 			}
 			break;
@@ -955,6 +942,10 @@ static LCError LCValueFetch(OXTVariableRef p_var, unsigned int p_options, void *
 		}
 #endif
 	}
+	
+	// An array that nobody gets: it is none, or has been converted.
+	if (t_array_value != nil)
+		OXTVariableRelease(t_array_value);
 
 	return t_error;
 }	
@@ -1112,10 +1103,10 @@ static LCError LCValueConvert(unsigned int p_in_options, void *p_in_value, unsig
 		t_error = (LCError)OXTVariableCreate(&t_temp_var);
 	
 	if (t_error == kLCErrorNone)
-		t_error = (LCError)OXTVariableStore(t_temp_var, p_in_options, p_in_value);
+		t_error = LCValueStore(t_temp_var, p_in_options, p_in_value);
 		
 	if (t_error == kLCErrorNone)
-		t_error = (LCError)OXTVariableFetch(t_temp_var, p_out_options, r_out_value);
+		t_error = LCValueFetch(t_temp_var, p_out_options, r_out_value);
 		
 	if (t_temp_var != nil)
 		OXTVariableRelease(t_temp_var);
@@ -1142,6 +1133,25 @@ LCError LCArrayRelease(LCArrayRef p_array)
 
 //////////
 
+// From version 6 of the interface on, who looks up a key or goes through the keys
+// of an array gets a variable, and releases it. Before that, what is given belongs
+// to the array.
+static void LCVariableReleaseLookedUp(OXTVariableRef p_var)
+{
+	if (s_interface -> version >= 6 && p_var != nil)
+		OXTVariableRelease(p_var);
+}
+
+// How to look up a key.
+static OXTValueOptions LCArrayKeyOptions(unsigned int p_options)
+{
+    // SN-2015-01-15: [[ Bug 14057 ]] Use the UTF8 string if possible.
+	return LCValueOptionsGetCaseSensitive(p_options) |
+			(s_interface -> version < 6 ? kOXTOptionAsCString : kOXTOptionAsUTF8CString);
+}
+
+// Gives what a path leads to, or nil if that is nowhere. LCVariableReleaseLookedUp
+// is for what it gives.
 static LCError LCArrayResolvePath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, const char *p_key, OXTVariableRef& r_var)
 {
 	LCError t_error;
@@ -1150,22 +1160,41 @@ static LCError LCArrayResolvePath(LCArrayRef p_array, unsigned int p_options, co
 	OXTVariableRef t_key;
 	t_key = (OXTVariableRef)p_array;
     
-    // SN-2015-01-15: [[ Bug 14057 ]] Use the UTF8 string if possible.
-    uint32_t t_option;
-    if (s_interface -> version < 6)
-        t_option = kOXTOptionAsCString;
-    else
-        t_option = kOXTOptionAsUTF8CString;
-    
 	for(unsigned int i = 0; i <= p_path_length; i++)
 	{
-		t_error = (LCError)s_interface -> variable_lookup_key((OXTVariableRef)t_key, LCValueOptionsGetCaseSensitive(p_options) | t_option, i < p_path_length ? (void *)&p_path[i] : (void *)&p_key, false, &t_key);
+		OXTVariableRef t_previous_key;
+		t_previous_key = t_key;
+		t_key = nil;
+		t_error = (LCError)s_interface -> variable_lookup_key(t_previous_key, LCArrayKeyOptions(p_options), i < p_path_length ? (void *)&p_path[i] : (void *)&p_key, false, &t_key);
+		
+		// What is on the way was looked up too. (The array was not)
+		if (i != 0)
+			LCVariableReleaseLookedUp(t_previous_key);
+		
 		if (t_error != kLCErrorNone || t_key == nil)
 			break;
 	}
 	
 	if (t_error == kLCErrorNone)
 		r_var = t_key;
+	
+	return t_error;
+}
+
+// The same for a path that may have no keys: what it leads to is then the array.
+static LCError LCArrayResolvePathOrArray(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, OXTVariableRef& r_var)
+{
+	if (p_path_length != 0)
+		return LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], r_var);
+	
+	// It is released as if it had been looked up.
+	LCError t_error;
+	t_error = kLCErrorNone;
+	if (s_interface -> version >= 6)
+		t_error = (LCError)OXTVariableRetain((OXTVariableRef)p_array);
+	
+	if (t_error == kLCErrorNone)
+		r_var = (OXTVariableRef)p_array;
 	
 	return t_error;
 }
@@ -1183,12 +1212,7 @@ LCError LCArrayCountKeysOnPath(LCArrayRef p_array, unsigned int p_options, const
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-	{
-		if (p_path_length != 0)
-			t_error = LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], t_var);
-		else
-			t_var = (OXTVariableRef)p_array;
-	}
+		t_error = LCArrayResolvePathOrArray(p_array, p_options, p_path, p_path_length, t_var);
 	
 	if (t_error == kLCErrorNone)
 	{
@@ -1196,13 +1220,11 @@ LCError LCArrayCountKeysOnPath(LCArrayRef p_array, unsigned int p_options, const
 			*r_count = 0;
 		else
 			t_error = (LCError)s_interface -> variable_count_keys(t_var, r_count);
-        
-        // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-        if (s_interface -> version >= 6)
-            OXTVariableRelease(t_var);
 	}
 	
-	return (LCError)t_error;
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayListKeysOnPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, char **p_key_buffer, unsigned int p_key_buffer_size)
@@ -1216,75 +1238,64 @@ LCError LCArrayListKeysOnPath(LCArrayRef p_array, unsigned int p_options, const 
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-	{
-		if (p_path_length != 0)
-			t_error = LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], t_var);
-		else
-        {
-			t_var = (OXTVariableRef)p_array;
-            OXTVariableRetain(t_var);
-        }
-	}
+		t_error = LCArrayResolvePathOrArray(p_array, p_options, p_path, p_path_length, t_var);
 	
+	// (A path that leads nowhere has no keys)
 	unsigned int t_key_count;
 	t_key_count = 0;
-	if (t_error == kLCErrorNone)
-		t_error = (LCError)s_interface -> variable_count_keys((OXTVariableRef)p_array, &t_key_count);
+	if (t_error == kLCErrorNone && t_var != nil)
+		t_error = (LCError)s_interface -> variable_count_keys(t_var, &t_key_count);
 	
 	if (t_error == kLCErrorNone && t_key_count > p_key_buffer_size)
 		t_error = kLCErrorArrayBufferTooSmall;
 	
 	char **t_keys;
 	t_keys = nil;
-	if (t_error == kLCErrorNone)
+	if (t_error == kLCErrorNone && t_key_count != 0)
 	{
-		t_keys = (char **)calloc(sizeof(char *), t_key_count);
+		t_keys = (char **)calloc(t_key_count, sizeof(char *));
 		if (t_keys == nil)
-			t_error = (LCError)kLCErrorOutOfMemory;
+			t_error = kLCErrorOutOfMemory;
 	}
 	
 	OXTVariableIteratorRef t_iterator;
 	t_iterator = nil;
 	for(unsigned int i = 0; i < t_key_count && t_error == kLCErrorNone; i++)
 	{
+		char *t_key;
+		t_key = nil;
 		OXTVariableRef t_key_var;
+		t_key_var = nil;
+		
         // SN-2015-01-14: [[ Bug 14057 ]] Only return a UTF-8 string if the interface version allows it
-        if (s_interface -> version < 6)
-            t_error = (LCError)s_interface -> variable_iterate_keys(t_var, &t_iterator, kOXTOptionAsCString, &t_keys[i], &t_key_var);
-        else
-            t_error = (LCError)s_interface -> variable_iterate_keys(t_var, &t_iterator, kOXTOptionAsUTF8String, &t_keys[i], &t_key_var);
+		t_error = (LCError)s_interface -> variable_iterate_keys(t_var, &t_iterator, s_interface -> version < 6 ? kOXTOptionAsCString : kOXTOptionAsUTF8CString, &t_key, &t_key_var);
+		LCVariableReleaseLookedUp(t_key_var);
         
-		if (t_error == kLCErrorNone)
+		// SN-2015-01-15: [[ Bug 14057 ]] From version 6, the key is caller-free
+		if (t_error == kLCErrorNone && s_interface -> version < 6)
 		{
-            // SN-2015-01-15: [[ Bug 14057 ]] From version 6, the key and the value are is caller-free
-            if (s_interface -> version < 6)
-            {
-                t_keys[i] = strdup(t_keys[i]);
-                if (t_keys[i] == NULL)
-                    t_error = kLCErrorOutOfMemory;
-            }
-            else
-                OXTVariableRelease(t_key_var);
+			t_key = strdup(t_key);
+			if (t_key == nil)
+				t_error = kLCErrorOutOfMemory;
 		}
+		
+		if (t_error == kLCErrorNone)
+			t_keys[i] = t_key;
 	}
 	
 	if (t_error == kLCErrorNone)
 	{
-		memcpy(p_key_buffer, t_keys, sizeof(char *) * t_key_count);
-		memset(p_key_buffer + t_key_count, 0, sizeof(char *) * (p_key_buffer_size - t_key_count));
+		for(unsigned int i = 0; i < p_key_buffer_size; i++)
+			p_key_buffer[i] = i < t_key_count ? t_keys[i] : nil;
 	}
-	else
+	else if (t_keys != nil)
 	{
-		if (t_keys != nil)
-			for(unsigned int i = 0; i < t_key_count && t_keys[i] != nil; i++)
-				free(t_keys[i]);
+		for(unsigned int i = 0; i < t_key_count; i++)
+			free(t_keys[i]);
 	}
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
-    
 	free(t_keys);
+	
+	LCVariableReleaseLookedUp(t_var);
 	
 	return t_error;
 }
@@ -1297,28 +1308,18 @@ LCError LCArrayRemoveKeysOnPath(LCArrayRef p_array, unsigned int p_options, cons
 	if (p_options != 0)
 		t_error = kLCErrorBadValueOptions;
 	
-	
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-	{
-		if (p_path_length != 0)
-			t_error = LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], t_var);
-		else
-        {
-			t_var = (OXTVariableRef)p_array;
-            OXTVariableRetain(t_var);
-        }
-	}
+		t_error = LCArrayResolvePathOrArray(p_array, p_options, p_path, p_path_length, t_var);
 	
-	if (t_error == kLCErrorNone)
-		s_interface -> variable_clear(t_var);
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
+	// (A path that leads nowhere has no keys)
+	if (t_error == kLCErrorNone && t_var != nil)
+		t_error = (LCError)OXTVariableClear(t_var);
 	
-	return (LCError)t_error;
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayHasKeyOnPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, const char *p_key, bool *r_exists)
@@ -1336,12 +1337,10 @@ LCError LCArrayHasKeyOnPath(LCArrayRef p_array, unsigned int p_options, const ch
 	
 	if (t_error == kLCErrorNone)
 		*r_exists = t_var != nil;
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
 	
-	return (LCError)t_error;
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayHasKeyWithPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, bool *r_exists)
@@ -1409,12 +1408,10 @@ LCError LCArrayLookupKeyOnPath(LCArrayRef p_array, unsigned int p_options, const
 	
 	if (t_error == kLCErrorNone)
 		*r_exists = true;
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
 	
-	return (LCError)t_error;
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayLookupKeyWithPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, bool *r_exists, void *r_value)
@@ -1437,67 +1434,84 @@ LCError LCArrayFetchKeyWithPath(LCArrayRef p_array, unsigned int p_options, cons
 	return LCArrayLookupKeyWithPath(p_array, p_options, p_path, p_path_length, &t_exists, r_value);
 }
 
+// Gives a key of an array, which need not be there yet, the value of a variable.
+// (For efficiency with 'exchange', which doesn't copy it)
+static LCError LCArrayExchangeKey(OXTVariableRef p_array, unsigned int p_options, const char *p_key, OXTVariableRef p_value)
+{
+	LCError t_error;
+	OXTVariableRef t_key;
+	t_key = nil;
+	t_error = (LCError)s_interface -> variable_lookup_key(p_array, LCArrayKeyOptions(p_options), (void *)&p_key, true, &t_key);
+	if (t_error == kLCErrorNone)
+		t_error = (LCError)s_interface -> variable_exchange(t_key, p_value);
+	
+	LCVariableReleaseLookedUp(t_key);
+	
+	return t_error;
+}
+
 LCError LCArrayStoreKeyOnPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, const char *p_key, void *p_value)
 {
 	LCError t_error;
-	t_error = kLCErrorNone;
-
-	unsigned int t_path_index;
-	OXTVariableRef t_previous_key, t_key;
-    t_key = (OXTVariableRef)p_array;
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] Use the UTF8 string if possible.
-    uint32_t t_option;
-    if (s_interface -> version < 6)
-        t_option = kOXTOptionAsCString;
-    else
-        t_option = kOXTOptionAsUTF8CString;
-    
-	for(t_path_index = 0; t_path_index <= p_path_length; t_path_index++)
+	
+	// Go along the path, which ends with the key, as far as it is there.
+	OXTVariableRef t_var;
+	t_var = nil;
+	t_error = LCArrayResolvePathOrArray(p_array, p_options, nil, 0, t_var);
+	
+	unsigned int t_index;
+	t_index = 0;
+	while(t_error == kLCErrorNone && t_index <= p_path_length)
 	{
-		t_previous_key = t_key;
-		t_error = (LCError)s_interface -> variable_lookup_key((OXTVariableRef)t_key, LCValueOptionsGetCaseSensitive(p_options) | t_option, t_path_index < p_path_length ? (void *)&p_path[t_path_index] : (void *)&p_key, false, &t_key);
-		if (t_error != kLCErrorNone || t_key == nil)
+		OXTVariableRef t_next_var;
+		t_next_var = nil;
+		t_error = (LCError)s_interface -> variable_lookup_key(t_var, LCArrayKeyOptions(p_options), t_index < p_path_length ? (void *)&p_path[t_index] : (void *)&p_key, false, &t_next_var);
+		if (t_error != kLCErrorNone || t_next_var == nil)
 			break;
+		
+		LCVariableReleaseLookedUp(t_var);
+		t_var = t_next_var;
+		t_index += 1;
 	}
 	
-	if (t_error == kLCErrorNone && t_key == nil)
-		t_error = (LCError)s_interface -> variable_create(&t_key);
-	
-	if (t_error == kLCErrorNone)
-		t_error = LCValueStore(t_key, p_options, p_value);
-	
-	if (t_error == kLCErrorNone && t_path_index == p_path_length + 1)
-		return kLCErrorNone;
-	
-	OXTVariableRef t_parent_key;
-	t_parent_key = nil;
-	if (t_error == kLCErrorNone && t_path_index < p_path_length)
-		t_error = (LCError)s_interface -> variable_create(&t_parent_key);
-	
-	for(unsigned int i = p_path_length + 1; i > t_path_index && t_error == kLCErrorNone; i--)
+	if (t_error == kLCErrorNone && t_index > p_path_length)
+		t_error = LCValueStore(t_var, p_options, p_value);
+	else if (t_error == kLCErrorNone)
 	{
-		OXTVariableRef t_key_value;
+		// What is missing is made from the value outwards, an array for each key of
+		// the path, and put in at the end: nothing changes if one of them fails.
+		OXTVariableRef t_new_var;
+		t_new_var = nil;
+		t_error = (LCError)OXTVariableCreate(&t_new_var);
 		if (t_error == kLCErrorNone)
-			t_error = (LCError)s_interface -> variable_lookup_key(i - 1 == t_path_index ? t_previous_key : t_parent_key, LCValueOptionsGetCaseSensitive(p_options) | t_option, i <= p_path_length ? (void *)&p_path[i - 1] : (void *)&p_key, true, &t_key_value);
-		if (t_error == kLCErrorNone)
-			t_error = (LCError)s_interface -> variable_exchange(t_key_value, t_key);
-		if (t_error == kLCErrorNone)
+			t_error = LCValueStore(t_new_var, p_options, p_value);
+		
+		for(unsigned int i = p_path_length; i > t_index && t_error == kLCErrorNone; i--)
 		{
-			OXTVariableRef t;
-			t = t_parent_key;
-			t_parent_key = t_key;
-			t_key = t;
+			OXTVariableRef t_outer_var;
+			t_outer_var = nil;
+			t_error = (LCError)OXTVariableCreate(&t_outer_var);
+			if (t_error == kLCErrorNone)
+				t_error = LCArrayExchangeKey(t_outer_var, p_options, i < p_path_length ? p_path[i] : p_key, t_new_var);
+			if (t_error == kLCErrorNone)
+			{
+				OXTVariableRelease(t_new_var);
+				t_new_var = t_outer_var;
+			}
+			else if (t_outer_var != nil)
+				OXTVariableRelease(t_outer_var);
 		}
+		
+		if (t_error == kLCErrorNone)
+			t_error = LCArrayExchangeKey(t_var, p_options, t_index < p_path_length ? p_path[t_index] : p_key, t_new_var);
+		
+		if (t_new_var != nil)
+			OXTVariableRelease(t_new_var);
 	}
 	
-	if (t_parent_key != nil)
-		s_interface -> variable_release(t_parent_key);
+	LCVariableReleaseLookedUp(t_var);
 	
-	if (t_key != nil)
-		s_interface -> variable_release(t_key);
-	
-	return (LCError)t_error;
+	return t_error;
 }
 
 LCError LCArrayStoreKeyWithPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, void *p_value)
@@ -1519,24 +1533,14 @@ LCError LCArrayRemoveKeyOnPath(LCArrayRef p_array, unsigned int p_options, const
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-	{
-		if (p_path_length != 0)
-			t_error = LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], t_var);
-		else
-        {
-			t_var = (OXTVariableRef)p_array;
-            OXTVariableRetain(t_var);
-        }
-	}
+		t_error = LCArrayResolvePathOrArray(p_array, p_options, p_path, p_path_length, t_var);
 	
 	if (t_error == kLCErrorNone && t_var != nil)
-		t_error = (LCError)s_interface -> variable_remove_key(t_var, LCValueOptionsGetCaseSensitive(p_options) | kOXTOptionAsCString, (void *)&p_key);
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
-		
-	return (LCError)t_error;
+		t_error = (LCError)s_interface -> variable_remove_key(t_var, LCArrayKeyOptions(p_options), (void *)&p_key);
+	
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayRemoveKeyWithPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length)
@@ -1661,7 +1665,7 @@ static LCError LCContextQueryDelimiter(OXTExternalContextVar p_var, unsigned int
         {
             char t_native_delimiter_char;
             t_native_delimiter_char = (char)t_delimiter_char;
-            t_error = LCValueConvert(kLCValueOptionAsCChar, &t_delimiter_char, p_options, r_value);
+            t_error = LCValueConvert(kLCValueOptionAsCChar, &t_native_delimiter_char, p_options, r_value);
         }
     }
     else
@@ -1701,19 +1705,17 @@ static LCError LCContextQueryVariable(OXTExternalContextVar p_var, unsigned int 
 	LCError t_error;
 	t_error = kLCErrorNone;
 
-	// Request (direct) access to the variable.
+	// Request (direct) access to the variable. It is the engine's own, and not
+	// released here: there are engines that give it without retaining it for the
+	// caller, and for them that was its end.
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-		t_error = (LCError)s_interface -> context_query_legacy(kOXTExternalContextVarIt, &t_var);
+		t_error = (LCError)s_interface -> context_query_legacy(p_var, &t_var);
 	
 	// Fetch the value in the format requested.
 	if (t_error == kLCErrorNone)
 		t_error = LCValueFetch(t_var, p_options, r_value);
-		
-	// Release the variable.
-	if (t_var != nil)
-		OXTVariableRelease(t_var);
 		
 	return t_error;
 }
@@ -1879,19 +1881,19 @@ static OXTError LCArgumentsCreateV(const char *p_signature, va_list p_args, OXTV
 			}
 			break;
                 
-            case 't': // utf8 bytes
+            case 'v': // utf8 bytes
             {
                 const LCBytes *t_bytes;
                 t_bytes = va_arg(p_args, const LCBytes *);
-                t_error = (OXTError) LCValueStore(t_argv[i], kLCValueOptionAsUTF8CData, &t_bytes);
+                t_error = (OXTError) LCValueStore(t_argv[i], kLCValueOptionAsUTF8CData, (void *)t_bytes);
             }
 				break;
                 
-            case 'v': // utf16 bytes
+            case 't': // utf16 bytes
             {
                 const LCBytes *t_bytes;
                 t_bytes = va_arg(p_args, const LCBytes *);
-                t_error = (OXTError) LCValueStore(t_argv[i], kLCValueOptionAsUTF16CData, &t_bytes);
+                t_error = (OXTError) LCValueStore(t_argv[i], kLCValueOptionAsUTF16CData, (void *)t_bytes);
             }
 				break;
 #ifdef __OBJC__
@@ -1936,6 +1938,11 @@ static OXTError LCArgumentsCreateV(const char *p_signature, va_list p_args, OXTV
                 break;
 #endif
 		}
+		
+		// (After another error the argument is empty, and the message goes out. Only
+		// that of the last argument is told)
+		if (t_error == kOXTErrorOutOfMemory)
+			break;
 	}
 	
 	if (t_error == kOXTErrorNone)
@@ -2029,11 +2036,14 @@ static void LCObjectPostV_perform(void *p_context)
 	
 	if (t_error != kOXTErrorNone)
 	{
-		if (t_event -> object != nil)
-			s_interface -> object_release(t_event -> object);
-		free(t_event -> message);
-		LCArgumentsDestroy(t_event -> argv, t_event -> argc);
-		free(t_event);
+		if (t_event != nil)
+		{
+			if (t_event -> object != nil)
+				s_interface -> object_release(t_event -> object);
+			free(t_event -> message);
+			free(t_event);
+		}
+		LCArgumentsDestroy(t_argv, t_argc);
 	}
 	
 	context -> result = (LCError)t_error;
@@ -2048,9 +2058,14 @@ LCError LCObjectPostV(LCObjectRef p_object, const char *p_message, const char *p
     // SN-2015-01-28: [[ Bug 13781 ]] Use va_copy instead of assigning.
     va_copy(t_context . args, p_args);
     
-	s_interface -> engine_run_on_main_thread((void *)LCObjectPostV_perform, &t_context, kOXTRunOnMainThreadSend | kOXTRunOnMainThreadOptional | kOXTRunOnMainThreadUnsafe | kOXTRunOnMainThreadImmediate);
+	OXTError t_error;
+	t_error = s_interface -> engine_run_on_main_thread((void *)LCObjectPostV_perform, &t_context, kOXTRunOnMainThreadSend | kOXTRunOnMainThreadOptional | kOXTRunOnMainThreadUnsafe | kOXTRunOnMainThreadImmediate);
     
     va_end(t_context . args);
+	
+	// (If it didn't get to run, there is no result)
+	if (t_error != kOXTErrorNone)
+		return (LCError)t_error;
 	return t_context . result;
 }
 
@@ -2245,11 +2260,14 @@ LCError LCWaitRelease(LCWaitRef p_wait)
 	if (p_wait == nil)
 		return kLCErrorNoWait;
 	
+	// Once it is unlocked, another thread may release it too, which can be its end.
+	bool t_is_last;
 	LCWaitLock(p_wait);
 	p_wait -> references -= 1;
+	t_is_last = p_wait -> references == 0;
 	LCWaitUnlock(p_wait);
 	
-	if (p_wait -> references == 0)
+	if (t_is_last)
 		LCWaitDestroy(p_wait);
 	
 	return kLCErrorNone;
@@ -3316,6 +3334,7 @@ static void java__finalize(JNIEnv *env)
 static jobject java__get_activity(void)
 {
 	jobject t_activity;
+	t_activity = nil;
 	s_interface -> interface_query(kOXTExternalInterfaceQueryActivity, &t_activity);
 	return t_activity;
 }
@@ -3323,6 +3342,7 @@ static jobject java__get_activity(void)
 static jobject java__get_container(void)
 {
 	jobject t_activity;
+	t_activity = nil;
 	s_interface -> interface_query(kOXTExternalInterfaceQueryContainer, &t_activity);
 	return t_activity;
 }
@@ -3330,6 +3350,7 @@ static jobject java__get_container(void)
 static jobject java__get_engine(void)
 {
 	jobject t_activity;
+	t_activity = nil;
 	s_interface -> interface_query(kOXTExternalInterfaceQueryEngine, &t_activity);
 	return t_activity;
 }
@@ -3342,17 +3363,16 @@ static jobject java__get_engine(void)
 // and the index given is updated
 static void cesu8_to_utf8(const char* x_cesu8, uint32_t& x_cesu8_index, char* x_utf8, uint32_t& x_utf8_index)
 {
-    uint16_t t_surrogate_pair[2] = {0,0};
+    const unsigned char *t_bytes;
+    t_bytes = (const unsigned char *)x_cesu8 + x_cesu8_index;
+    x_cesu8_index += 6;
     
     // We assume that the CESU-8 surrogate is valid and at least 6-byte long.
     //  We decode the UTF16 surrogate pair which is
     //  UTF-8 encoded and thus stored as:   1110xxxx 10xxxxxx 10xxxxxx 1110xxxx 10xxxxxx 10xxxxxx
-    t_surrogate_pair[0] = (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x0f)) << 12)
-                        | (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x3f)) << 6)
-                        | (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x3f)));
-    t_surrogate_pair[1] = (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x0f)) << 12)
-                        | (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x3f)) << 6)
-                        | (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x3f)));
+    uint16_t t_surrogate_pair[2];
+    t_surrogate_pair[0] = (uint16_t)((t_bytes[0] & 0x0f) << 12 | (t_bytes[1] & 0x3f) << 6 | (t_bytes[2] & 0x3f));
+    t_surrogate_pair[1] = (uint16_t)((t_bytes[3] & 0x0f) << 12 | (t_bytes[4] & 0x3f) << 6 | (t_bytes[5] & 0x3f));
     
     // Convert the UTF16 surrogate to the initial codepoint
     uint32_t t_codepoint;
@@ -3369,16 +3389,18 @@ static void cesu8_to_utf8(const char* x_cesu8, uint32_t& x_cesu8_index, char* x_
 // We write the transcoding straight to the CESU-8 string
 static void utf8_to_cesu8(const char* x_utf8, uint32_t& x_utf8_index, char* x_cesu8, uint32_t& x_cesu8_index)
 {
-    uint32_t t_codepoint;
-    t_codepoint = 0;
+    const unsigned char *t_bytes;
+    t_bytes = (const unsigned char *)x_utf8 + x_utf8_index;
+    x_utf8_index += 4;
     
     // We assume that the UTF-8 surrogate is correctly encoded on 4-bytes
     //  and thus that the pointer given has least 4 bytes following.
     //  The surrogate pair is encoded as 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
-    t_codepoint = (((uint16_t)(x_utf8[x_utf8_index++] & 0x07)) << 18)  //  ........|..xxx...|........|........
-                | (((uint16_t)(x_utf8[x_utf8_index++] & 0x3F)) << 12)  //  ........|......xx|xxxx....|........
-                | (((uint16_t)(x_utf8[x_utf8_index++] & 0x3F)) << 6)   //  ........|........|....xxxx|xx......
-                | (((uint16_t)(x_utf8[x_utf8_index++] & 0x3F)));       //  ........|........|........|..xxxxxx
+    uint32_t t_codepoint;
+    t_codepoint = (t_bytes[0] & 0x07) << 18  //  ........|..xxx...|........|........
+                | (t_bytes[1] & 0x3F) << 12  //  ........|......xx|xxxx....|........
+                | (t_bytes[2] & 0x3F) << 6   //  ........|........|....xxxx|xx......
+                | (t_bytes[3] & 0x3F);       //  ........|........|........|..xxxxxx
     
     // We need the UTF-16 surrogate pair
     uint16_t t_surrogate_pair[2] = {0, 0};
@@ -3398,14 +3420,20 @@ static void utf8_to_cesu8(const char* x_utf8, uint32_t& x_utf8_index, char* x_ce
     x_cesu8[x_cesu8_index++] = 0x80 | ((t_surrogate_pair[1] & 0x003f));         // ........|........ ........|..xxxxxx -> ..xxxxxx
 }
     
-static bool starts_cesu8_surrogate(char p_char)
+// Are the next characters a surrogate pair of 6 bytes? (0xED starts others as well:
+// the last letters of Korean)
+static bool starts_cesu8_surrogate(const char *p_chars, uint32_t p_count)
 {
-    return p_char == 0xED;
+    const unsigned char *t_bytes;
+    t_bytes = (const unsigned char *)p_chars;
+    return p_count >= 6 &&
+            t_bytes[0] == 0xED && (t_bytes[1] & 0xF0) == 0xA0 &&
+            t_bytes[3] == 0xED && (t_bytes[4] & 0xF0) == 0xB0;
 }
 
-static bool starts_utf8_surrogate(char p_char)
+static bool starts_utf8_surrogate(const char *p_chars, uint32_t p_count)
 {
-    return p_char > 0xeff && p_char < 0xf8;
+    return p_count >= 4 && ((unsigned char)p_chars[0] & 0xF8) == 0xF0;
 }
     
 //////////
@@ -3430,7 +3458,7 @@ static LCError java_from__cstring(JNIEnv *env, const char* p_value, jobject& r_v
     if (err == kLCErrorNone)
     {
         for(uint32_t i = 0; i < t_char_count; i++)
-            t_jchar_value[i] = p_value[i];
+            t_jchar_value[i] = (unsigned char)p_value[i];
     }
     
     jobject t_java_value;
@@ -3464,6 +3492,7 @@ static LCError java_from__utf8cstring(JNIEnv *env, const char* p_value, jobject&
     t_cesu8_char_count = 0;
     t_utf8_char_count = strlen(p_value);
     char *t_cesu8_chars;
+    t_cesu8_chars = nil;
     
     jobject t_java_value;
     if (err == kLCErrorNone)
@@ -3473,7 +3502,7 @@ static LCError java_from__utf8cstring(JNIEnv *env, const char* p_value, jobject&
         //  We first want the new size.        
         for (uint32_t i = 0; i < t_utf8_char_count; )
         {
-            if (starts_utf8_surrogate(p_value[i]))
+            if (starts_utf8_surrogate(p_value + i, t_utf8_char_count - i))
             {
                 t_cesu8_char_count += 6;
                 i += 4;
@@ -3497,19 +3526,22 @@ static LCError java_from__utf8cstring(JNIEnv *env, const char* p_value, jobject&
         // We now encode the UTF-8 string to UTF-8 Modified
         for (uint32_t cesu8_index = 0, utf8_index = 0; utf8_index < t_utf8_char_count; )
         {
-            if (starts_utf8_surrogate(p_value[utf8_index]))
+            if (starts_utf8_surrogate(p_value + utf8_index, t_utf8_char_count - utf8_index))
                 utf8_to_cesu8(p_value, utf8_index, t_cesu8_chars, cesu8_index);
             else
                 t_cesu8_chars[cesu8_index++] = p_value[utf8_index++];
         }
+        t_cesu8_chars[t_cesu8_char_count] = '\0';
         
-        t_java_value = (jobject)env -> NewStringUTF(p_value);
+        t_java_value = (jobject)env -> NewStringUTF(t_cesu8_chars);
         if (t_java_value == nil || env -> ExceptionOccurred() != nil)
         {
             env -> ExceptionClear();
             err = kLCErrorOutOfMemory;
         }
     }
+    
+    free(t_cesu8_chars);
     
     if (err == kLCErrorNone)
         r_value = t_java_value;
@@ -3707,7 +3739,7 @@ static bool fetch__java_cdata(JNIEnv *env, const char *arg, OXTVariableRef var, 
     if (t_success)
         r_value = t_return;
     
-    return t_return;
+    return t_success;
 }
 static bool fetch__java_utf8cdata(JNIEnv *env, const char *arg, OXTVariableRef var, jobject& r_value)
 {
@@ -3792,6 +3824,7 @@ static LCError java_to__utf8cstring(JNIEnv *env, jobject value, char*& r_cstring
     const char *t_cesu8_chars;
     uint32_t t_cesu8_char_count;
     
+    t_cesu8_chars = nil;
     t_cesu8_char_count = 0;
     if (err == kLCErrorNone)
     {
@@ -3805,6 +3838,7 @@ static LCError java_to__utf8cstring(JNIEnv *env, jobject value, char*& r_cstring
     
     char *t_utf8_chars;
     uint32_t t_utf8_char_count;
+    t_utf8_chars = nil;
     t_utf8_char_count = 0;
     
     if (err == kLCErrorNone)
@@ -3815,7 +3849,7 @@ static LCError java_to__utf8cstring(JNIEnv *env, jobject value, char*& r_cstring
         //  to 4-byte long UTF-8 surrogate pairs
         for (uint32_t i = 0; i < t_cesu8_char_count; )
         {
-            if (starts_cesu8_surrogate(t_cesu8_chars[i]))
+            if (starts_cesu8_surrogate(t_cesu8_chars + i, t_cesu8_char_count - i))
             {
                 t_utf8_char_count += 4;
                 i += 6;
@@ -3837,7 +3871,7 @@ static LCError java_to__utf8cstring(JNIEnv *env, jobject value, char*& r_cstring
         // Convert the UTF-8 Modified to UTF-8
         for (uint32_t utf8_index = 0, cesu8_index = 0; cesu8_index < t_cesu8_char_count; )
         {
-            if (starts_cesu8_surrogate(t_cesu8_chars[cesu8_index]))
+            if (starts_cesu8_surrogate(t_cesu8_chars + cesu8_index, t_cesu8_char_count - cesu8_index))
                 cesu8_to_utf8(t_cesu8_chars, cesu8_index, t_utf8_chars, utf8_index);
             else
                 t_utf8_chars[utf8_index++] = t_cesu8_chars[cesu8_index++];
@@ -3877,6 +3911,7 @@ static LCError java_to__utf16cstring(JNIEnv *env, jobject value, char*& r_cstrin
     
     // GetStringChars returns a non nil-terminated string...
     jchar* t_terminated_unichars;
+    t_terminated_unichars = nil;
     
     if (err == kLCErrorNone)
     {
@@ -3887,7 +3922,7 @@ static LCError java_to__utf16cstring(JNIEnv *env, jobject value, char*& r_cstrin
             err = kLCErrorOutOfMemory;
         else
         {
-            memcpy(t_terminated_unichars, t_unichars, (t_unichar_count + 1) * sizeof(jchar));
+            memcpy(t_terminated_unichars, t_unichars, t_unichar_count * sizeof(jchar));
             t_terminated_unichars[t_unichar_count] = '\0';
         }
     }
@@ -3914,7 +3949,15 @@ static bool store__java_string(JNIEnv *env, OXTVariableRef var, int p_value_as, 
             && p_value_as != kLCValueOptionAsUTF16CString)
         return false;
 	
+	// What is null in Java is empty.
+	if (value == nil)
+	{
+		err = (LCError)OXTVariableClear(var);
+		return err == kLCErrorNone || store__report_error(err);
+	}
+	
 	char *t_native_value;
+	t_native_value = nil;
 	if (err == kLCErrorNone)
     {
         if (p_value_as == kLCValueOptionAsCString)
@@ -3960,6 +4003,13 @@ static bool store__java_data(JNIEnv *env, OXTVariableRef var, int p_value_as, jo
             && p_value_as != kLCValueOptionAsUTF8CData
             && p_value_as != kLCValueOptionAsUTF16CData)
         return false;
+	
+	// What is null in Java is empty.
+	if (value == nil)
+	{
+		err = (LCError)OXTVariableClear(var);
+		return err == kLCErrorNone || store__report_error(err);
+	}
 	
 	LCBytes t_native_value;
 	t_native_value . buffer = nil;
@@ -4019,6 +4069,20 @@ static void free__java_data(JNIEnv *env, jobject value)
 
 //////////
 
+// A text for the engine: an object's name, a message's name, or what a message carries.
+// From version 6 on it reads them as UTF-8. (For null it is nil)
+static LCError java_to__engine_cstring(JNIEnv *env, jobject value, char*& r_cstring)
+{
+	if (value == nil)
+	{
+		r_cstring = nil;
+		return kLCErrorNone;
+	}
+	if (s_interface -> version < 6)
+		return java_to__cstring(env, value, r_cstring);
+	return java_to__utf8cstring(env, value, r_cstring);
+}
+
 static void java_lcapi__throw(JNIEnv *env, LCError p_error)
 {
 	// TODO
@@ -4032,7 +4096,7 @@ static jlong java_lcapi_ObjectResolve(JNIEnv *env, jobject chunk)
 	char *t_chunk_cstring;
 	t_chunk_cstring = nil;
 	if (t_error == kLCErrorNone)
-		t_error = java_to__cstring(env, chunk, t_chunk_cstring);
+		t_error = java_to__engine_cstring(env, chunk, t_chunk_cstring);
 	
 	LCObjectRef t_object;
 	t_object = nil;
@@ -4088,7 +4152,7 @@ static LCError java_lcapi_LCCreateArguments(JNIEnv *env, jobjectArray arguments,
     t_error = kLCErrorNone;
     
     uint32_t t_argc;
-    t_argc = env->GetArrayLength(arguments);
+    t_argc = arguments != nil ? env->GetArrayLength(arguments) : 0;
     
     OXTVariableRef *t_argv;
     
@@ -4135,14 +4199,14 @@ static LCError java_lcapi_LCCreateArguments(JNIEnv *env, jobjectArray arguments,
 					case kJavaNativeTypeInteger:
 					{
 						int t_integer;
-						t_integer = (bool)env -> CallIntMethod(t_param, t_mapping -> java_method);
+						t_integer = env -> CallIntMethod(t_param, t_mapping -> java_method);
 						t_error = LCValueStore(t_argv[i], kLCValueOptionAsInteger, &t_integer);
 					}
 					break;
 					case kJavaNativeTypeDouble:
 					{
 						double t_double;
-						t_double = (bool)env -> CallDoubleMethod(t_param, t_mapping -> java_method);
+						t_double = env -> CallDoubleMethod(t_param, t_mapping -> java_method);
 						t_error = LCValueStore(t_argv[i], kLCValueOptionAsReal, &t_double);
 					}
 					break;
@@ -4157,9 +4221,9 @@ static LCError java_lcapi_LCCreateArguments(JNIEnv *env, jobjectArray arguments,
 						char *t_cstring;
 						t_cstring = nil;
 						if (t_error == kLCErrorNone)
-							t_error = java_to__cstring(env, t_java_string, t_cstring);
+							t_error = java_to__engine_cstring(env, t_java_string, t_cstring);
 						if (t_error == kLCErrorNone)
-							t_error = LCValueStore(t_argv[i], kLCValueOptionAsCString, &t_cstring);
+							t_error = LCValueStore(t_argv[i], s_interface -> version < 6 ? kLCValueOptionAsCString : kLCValueOptionAsUTF8CString, &t_cstring);
 						free(t_cstring);
 					}
 					break;
@@ -4171,13 +4235,29 @@ static LCError java_lcapi_LCCreateArguments(JNIEnv *env, jobjectArray arguments,
 						else
 							t_java_data = t_param;
 						
+						// (A buffer may have no array that it gives)
+						if (t_java_data == nil || env -> ExceptionOccurred() != nil)
+						{
+							env -> ExceptionClear();
+							t_error = kLCErrorFailed;
+						}
+						
 						LCBytes t_cdata;
+						t_cdata . buffer = nil;
 						if (t_error == kLCErrorNone)
 						{
 							t_cdata . buffer = env -> GetByteArrayElements((jbyteArray)t_java_data, nil);
+							if (t_cdata . buffer == nil)
+							{
+								env -> ExceptionClear();
+								t_error = kLCErrorOutOfMemory;
+							}
+						}
+						if (t_error == kLCErrorNone)
+						{
 							t_cdata . length = env -> GetArrayLength((jbyteArray)t_java_data);
 							t_error = LCValueStore(t_argv[i], kLCValueOptionAsCData, &t_cdata);
-							env -> ReleaseByteArrayElements((jbyteArray)t_java_data, (jbyte *)t_cdata . buffer, 0);
+							env -> ReleaseByteArrayElements((jbyteArray)t_java_data, (jbyte *)t_cdata . buffer, JNI_ABORT);
 						}
 					}
 					break;
@@ -4205,7 +4285,7 @@ static void java_lcapi_ObjectSend(JNIEnv *env, jlong object, jobject message, jo
 	char *t_message_cstring;
 	t_message_cstring = nil;
 	if (t_error == kLCErrorNone)
-		t_error = java_to__cstring(env, message, t_message_cstring);
+		t_error = java_to__engine_cstring(env, message, t_message_cstring);
 
 	OXTVariableRef *t_argv;
 	uint32_t t_argc;
@@ -4286,11 +4366,12 @@ static void java_lcapi_ObjectPost_perform(void *p_context)
 		t_error = (LCError)s_interface -> engine_run_on_main_thread((void *)LCObjectPostV_dispatch, t_event, kOXTRunOnMainThreadPost | kOXTRunOnMainThreadRequired | kOXTRunOnMainThreadSafe | kOXTRunOnMainThreadDeferred);
 	}
     
+	// (What the event would have freed)
 	if (t_error != kLCErrorNone)
 	{
-		if (t_event -> object != nil)
+		if (t_event != nil && t_event -> object != nil)
 			s_interface -> object_release(t_event -> object);
-		free(t_event -> message);
+		free(context -> message);
 		LCArgumentsDestroy(context -> argv, context -> argc);
 		free(t_event);
 	}
@@ -4307,7 +4388,7 @@ static void java_lcapi_ObjectPost(JNIEnv *env, jlong object, jobject message, jo
 	char *t_message_cstring;
 	t_message_cstring = nil;
 	if (t_error == kLCErrorNone)
-		t_error = java_to__cstring(env, message, t_message_cstring);
+		t_error = java_to__engine_cstring(env, message, t_message_cstring);
 
 	// Create the arguments array here to make sure we don't get JNI thread problems.
 	// (this could be called from any thread, and we want to avoid having to make 
@@ -4330,6 +4411,12 @@ static void java_lcapi_ObjectPost(JNIEnv *env, jlong object, jobject message, jo
     
     if (t_error == kLCErrorNone)
         t_error = t_context . result;
+	else
+	{
+		// The perform method did not get to run, which would have freed them.
+		free(t_message_cstring);
+		LCArgumentsDestroy(t_argv, t_argc);
+	}
 	
 	if (t_error != kLCErrorNone)
 	{
@@ -4407,9 +4494,19 @@ static void java_lcapi_RunOnSystemThread_callback(void *context)
 static void java_lcapi_RunOnSystemThread(JNIEnv *env, jobject runnable)
 {
 	jobject t_global_runnable;
-	t_global_runnable = s_engine_env -> NewGlobalRef(runnable);
-	LCRunOnSystemThread(java_lcapi_RunOnSystemThread_callback, t_global_runnable);
-	s_engine_env -> DeleteGlobalRef(t_global_runnable);
+	t_global_runnable = env -> NewGlobalRef(runnable);
+	if (t_global_runnable == nil)
+	{
+		java_lcapi__throw(env, runnable == nil ? kLCErrorFailed : kLCErrorOutOfMemory);
+		return;
+	}
+	
+	LCError t_error;
+	t_error = LCRunOnSystemThread(java_lcapi_RunOnSystemThread_callback, t_global_runnable);
+	env -> DeleteGlobalRef(t_global_runnable);
+	
+	if (t_error != kLCErrorNone)
+		java_lcapi__throw(env, t_error);
 }		
 
 static jlong java_lcapi_WaitCreate(JNIEnv *env, jint options)
