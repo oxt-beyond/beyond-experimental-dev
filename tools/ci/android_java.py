@@ -63,6 +63,9 @@ jni checks the two ways the native engine and the Java layer meet:
     the calls whose method name the arm64 engine does not hold are
     counted apart, as calls of the source that the runtime's engine does
     not make;
+  - so is every Java method that LiveCode Community 9.6.3's engine looks up
+    (android-calls-9.6.3.txt), which a release runs with this Java layer as
+    well as the engine of this tree;
   - every binding of an LCB extension to a class of the jar
     ("java:com.runrev...", extensions/**/*.lcb) is there, as the binding
     says (an interface, a static method, a method);
@@ -116,6 +119,21 @@ JAR_TIME = (1980, 1, 1, 0, 0, 0)
 # the repository, glob patterns)
 NATIVE_SOURCES = ('engine/src/*.cpp', 'libbrowser/src/libbrowser_android.cpp',
                   'libfoundation/src/foundation-java-*.cpp')
+# The class whose objects the calls of one of those sources are made on. The
+# source holds the object and names no class, so that a call of any other
+# file may find its method in any class of the jar
+CONTROLS = 'com/runrev/android/nativecontrol/'
+OBJECT_CLASSES = {
+    'mblandroidbrowser.cpp': CONTROLS + 'BrowserControl',
+    'mblandroidcontrol.cpp': CONTROLS + 'NativeControl',
+    'mblandroidinput.cpp': CONTROLS + 'InputControl',
+    'mblandroidplayer.cpp': CONTROLS + 'VideoControl',
+    'mblandroidscroller.cpp': CONTROLS + 'ScrollerControl',
+    'libbrowser_android.cpp': 'com/runrev/android/libraries/LibBrowserWebView',
+}
+# The calls of the other engine that runs with this Java layer, LiveCode
+# Community 9.6.3's (the list says more)
+LIVECODE_CALLS = os.path.join(HERE, 'android-calls-9.6.3.txt')
 LCB_SOURCES = 'extensions'
 # Files that name classes of the jar for Android to load by name: the
 # manifest the builder starts from, and the builder's own Java
@@ -2087,7 +2105,8 @@ def source_calls(paths):
                     calls.append(Call(where, kind, ENGINE_CLASS, name, signature_pattern(sig), False, sig))
                 elif kind == 'object':
                     name, sig = m.group(1), m.group(2)
-                    calls.append(Call(where, kind, None, name, signature_pattern(sig), False, sig))
+                    calls.append(Call(where, kind, OBJECT_CLASSES.get(os.path.basename(path)), name,
+                                      signature_pattern(sig), False, sig))
                 elif kind == 'static':
                     cls, name, sig = m.group(1), m.group(2), m.group(3)
                     calls.append(Call(where, kind, cls.replace('.', '/'), name, signature_pattern(sig), True, sig))
@@ -2102,6 +2121,27 @@ def source_calls(paths):
                         cls = next(iter(found[var.group(1)]))
                     calls.append(Call(where, 'jni', cls, name, '^' + re.escape(desc) + '$',
                                       func == 'GetStaticMethodID', desc))
+    return calls
+
+
+def livecode_calls(path=None):
+    """The calls into Java of LiveCode Community 9.6.3's engine (Call
+    objects), from the list of them."""
+    path = path or LIVECODE_CALLS
+    calls = []
+    with open(path, encoding='utf-8') as f:
+        for number, line in enumerate(f, 1):
+            words = line.split('#', 1)[0].split()
+            if not words:
+                continue
+            if len(words) != 4 or not re.match(r'^[^:]+:\d+$', words[0]):
+                raise CheckError('%s:%d is not a source file and line, a class, a method and a signature'
+                                 % (repo_path(path), number))
+            where, cls, name, text = words
+            static = cls.startswith('static:')
+            pattern = '^' + re.escape(text) + '$' if text.startswith('(') else signature_pattern(text)
+            calls.append(Call('LiveCode 9.6.3\'s ' + where, 'listed', cls[7:] if static else cls, name, pattern,
+                              static, text))
     return calls
 
 
@@ -2491,6 +2531,8 @@ def jni(args):
         paths.extend(sorted(glob.glob(os.path.join(REPO, pattern))))
     p, lines = check_calls(source_calls(paths), classes, strings)
     sections.append(('the engine\'s calls into Java', p, lines))
+    p, lines = check_calls(livecode_calls(), classes, None, {})
+    sections.append(('the calls of LiveCode 9.6.3\'s engine, which a release runs with the same Java layer', p, lines))
     p, lines = check_bindings(lcb_bindings(os.path.join(REPO, LCB_SOURCES)), classes)
     sections.append(('LCB bindings', p, lines))
     # This checkout's jar must have every class the builder can name
