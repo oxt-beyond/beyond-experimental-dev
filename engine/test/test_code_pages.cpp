@@ -31,6 +31,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // (The address sanitizer needs more address space than such a process gets)
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(__SANITIZE_ADDRESS__)
 
+#include <malloc.h>
 #include <sys/resource.h>
 #include <unistd.h>
 
@@ -52,12 +53,14 @@ unichar_t letter_of(uint32_t p_code_page, uint8_t p_byte)
 	return t_letters[0];
 }
 
-// Takes the memory there is, in a process that gets only a little more than it has. The engine's
-// reserve stays as it is (docs/development/memory-and-failures.md)
+// Takes the memory there is, and gives it back. The engine's reserve stays as it is
+// (docs/development/memory-and-failures.md)
 class AllMemory
 {
 public:
-	bool Limit()
+	// The process gets nothing more from the system from here on, and there is nothing left of
+	// what it has
+	bool Take()
 	{
 		unsigned long t_pages = 0;
 		FILE *t_file = fopen("/proc/self/statm", "r");
@@ -65,13 +68,18 @@ public:
 			return false;
 		bool t_is_read = fscanf(t_file, "%lu", &t_pages) == 1;
 		fclose(t_file);
+		if (!t_is_read || getrlimit(RLIMIT_AS, &m_limit) != 0)
+			return false;
 
-		struct rlimit t_limit;
-		t_limit.rlim_cur = t_limit.rlim_max = t_pages * sysconf(_SC_PAGESIZE) + 32 * 1024 * 1024;
-		return t_is_read && setrlimit(RLIMIT_AS, &t_limit) == 0;
+		struct rlimit t_limit = m_limit;
+		t_limit.rlim_cur = t_pages * sysconf(_SC_PAGESIZE);
+		if (setrlimit(RLIMIT_AS, &t_limit) != 0)
+			return false;
+		TakeRest();
+		return true;
 	}
 
-	void Take()
+	void TakeRest()
 	{
 		for (size_t t_size = 1024 * 1024; t_size >= 4096; t_size /= 4)
 			while (Block *t_block = static_cast<Block *>(malloc(t_size)))
@@ -79,6 +87,12 @@ public:
 				t_block->next = m_blocks;
 				m_blocks = t_block;
 			}
+	}
+
+	// The system has some again
+	bool LiftLimit()
+	{
+		return setrlimit(RLIMIT_AS, &m_limit) == 0;
 	}
 
 	void GiveBack()
@@ -96,25 +110,46 @@ private:
 		Block *next;
 	};
 	Block *m_blocks = nullptr;
+	struct rlimit m_limit;
 };
+
+// What ran before this can have left the reserve in the middle of the heap, where the library that
+// reads a code page has nothing of it. This makes one that lies on its own, as the first one of an
+// engine does.
+bool make_new_reserve()
+{
+	// (from now on every block of this size does, if the heap has no room for it)
+	mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+
+	AllMemory t_memory;
+	void *t_block;
+	if (!t_memory.Take() || !OXTMemoryAllocate(kOXTMemorySmallBlock, t_block) || !OXTMemoryHasFailed())
+		return false;
+	OXTMemoryDeallocate(t_block);
+	t_memory.TakeRest();
+	if (!t_memory.LiftLimit() || !OXTMemoryRecover())
+		return false;
+	t_memory.GiveBack();
+	return true;
+}
 
 // Returns 0 if all went as it should
 int read_letters_without_memory()
 {
 	AllMemory t_memory;
-	if (!t_memory.Limit())
+	if (!make_new_reserve() || !t_memory.Take())
 		return 1;
-	t_memory.Take();
 	uint32_t t_left_out = OXTNoMemoryGetCount();
 
-	// As long as there is a reserve, it is enough for this
-	if (letter_of(1251, 0xE0) != 0x0430)
+	// As long as there is a reserve, it is enough for this. (No other test reads these two pages:
+	// one that has been read needs no memory)
+	if (letter_of(1254, 0xF0) != 0x011F)
 		return 2;
 	if (!OXTMemoryHasFailed() || OXTNoMemoryGetCount() != t_left_out)
 		return 3;
 
 	// Without it the letter is missing, and the script is told
-	t_memory.Take();
+	t_memory.TakeRest();
 	if (letter_of(1253, 0xE1) != 0)
 		return 4;
 	if (OXTNoMemoryGetCount() == t_left_out)
@@ -122,7 +157,7 @@ int read_letters_without_memory()
 
 	// That is so as long as there is no memory. (Nothing came out from then on.)
 	t_memory.GiveBack();
-	if (!OXTMemoryRecover())
+	if (!t_memory.LiftLimit() || !OXTMemoryRecover())
 		return 6;
 	return letter_of(1253, 0xE1) == 0x03B1 ? 0 : 7;
 }
