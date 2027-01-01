@@ -1722,6 +1722,7 @@ void OXTCefBrowserBase::SetVScroll(int p_vscroll_pixels)
 
 	CefString t_return_value;
 
+	// (What the page says back is nothing)
 	if (t_success)
 		EvalJavaScript(t_scroll_script, t_return_value);
 
@@ -1754,6 +1755,7 @@ void OXTCefBrowserBase::SetHScroll(int p_hscroll_pixels)
 
 	CefString t_return_value;
 
+	// (What the page says back is nothing)
 	if (t_success)
 		EvalJavaScript(t_scroll_script, t_return_value);
 

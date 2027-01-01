@@ -31,21 +31,29 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 ENGINE = os.path.join(ROOT, 'engine', 'src', 'java', 'com', 'runrev', 'android', 'Engine.java')
 METHOD = 'hostNameMatchesCertificateDNSName'
 
-DRIVER = '''class CertificateNamesDriver
+DRIVER = '''import java.util.Locale;
+
+class CertificateNamesDriver
 {
 %s
     public static void main(String[] args)
     {
-        for (int i = 0; i < args.length; i += 2)
+        Locale.setDefault(Locale.forLanguageTag(args[0]));
+        for (int i = 1; i < args.length; i += 2)
             System.out.println(new CertificateNamesDriver().%s(args[i], args[i + 1]));
     }
 }
 '''
 
+# (in Turkish, the small letter of "I" is not "i")
+LANGUAGES = ('en-US', 'tr-TR')
+
 # A host, a name in a certificate, and whether that is for the host
 NAMES = (
     ('example.com', 'example.com', True),
     ('Example.com', 'EXAMPLE.com', True),
+    ('MAIL.example.com', 'mail.example.com', True),
+    ('mail.example.com', '*.MAIL.example.com', True),
     ('www.example.com', 'example.com', False),
     ('example.com', 'www.example.com', False),
     # one for all hosts of a domain is for the domain as well, and for the hosts of
@@ -82,10 +90,11 @@ class CertificateNames(unittest.TestCase):
                        check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
         asked = [name for host, certificate, _ in NAMES for name in (host, certificate)]
-        given = subprocess.run(['java', '-cp', folder, 'CertificateNamesDriver'] + asked, stdout=subprocess.PIPE,
-                               universal_newlines=True, check=True).stdout.split()
-        self.assertEqual([(host, certificate, answer == 'true') for (host, certificate, _), answer in zip(NAMES, given)],
-                         list(NAMES))
+        for language in LANGUAGES:
+            given = subprocess.run(['java', '-cp', folder, 'CertificateNamesDriver', language] + asked,
+                                   stdout=subprocess.PIPE, universal_newlines=True, check=True).stdout.split()
+            self.assertEqual([(host, certificate, answer == 'true')
+                              for (host, certificate, _), answer in zip(NAMES, given)], list(NAMES), language)
 
 
 if __name__ == '__main__':

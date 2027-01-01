@@ -82,6 +82,29 @@ on TestOneByteChanged
    _AssertWholeIsGood
 end TestOneByteChanged
 
+-- A type where a value is. Nothing could tell of what type it was, and code that had it could end
+-- the engine.
+on TestATypeIsNoValue
+   -- (the "true" of kDamagedValues, by itself and in the list: one byte says that it is that. The
+   -- next text begins with its own, and with how long it is)
+   local tFound, tAt, tCount
+   put "before" & numToByte(1) & numToByte(13) & numToByte(5) & "after" into tFound
+   repeat forever
+      put byteOffset(tFound, sWhole, tAt) into tCount
+      if tCount is 0 then exit repeat
+      add tCount to tAt
+      -- the types that are one byte
+      repeat with tType = 20 to 28
+         local tDamaged
+         put sWhole into tDamaged
+         put numToByte(tType) into byte tAt + 6 of tDamaged
+         TestAssertIs "type" && tType && "at" && tAt, _TryLoad(tDamaged), "error reading module"
+      end repeat
+   end repeat
+   TestAssert "the values are in the file", tAt > 0
+   _AssertWholeIsGood
+end TestATypeIsNoValue
+
 on TestTheEndIsMissing
    local tResults
    repeat with tCount = 0 to the number of bytes in sWhole - 1

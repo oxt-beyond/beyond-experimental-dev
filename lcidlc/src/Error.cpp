@@ -14,6 +14,13 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
+#include <stdio.h>
+#include <stdlib.h>
+
 #include "foundation.h"
 #include "Value.h"
 #include "Error.h"
@@ -28,6 +35,12 @@ bool Throw(uint32_t p_code)
 bool ThrowWithHint(uint32_t p_code, ValueRef p_hint)
 {
 	return false;
+}
+
+void OutOfMemory(void)
+{
+	fprintf(stderr, "lcidlc: error: out of memory\n");
+	exit(1);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

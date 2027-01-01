@@ -246,7 +246,7 @@ static bool OXTGContextLayerCreateUnbound(OXTGContextLayerRef& r_layer)
 
 static bool OXTGContextLayerCreateWithCanvas(sk_sp<SkCanvas> p_canvas, OXTGContextLayerRef& r_layer)
 {
-	if (!OXTGContextLayerCreateUnbound(r_layer))
+	if (p_canvas == nullptr || !OXTGContextLayerCreateUnbound(r_layer))
 		return false;
 
 	r_layer->canvas = p_canvas.release();

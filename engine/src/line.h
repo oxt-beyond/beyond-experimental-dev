@@ -49,6 +49,9 @@ class OXTLine : public OXTDLlist
 
     // OXT-Beyond: whether the line has a word that is wider than the line may be
     bool m_word_too_wide;
+
+    // OXT-Beyond: whether its text is not what it was when the line was laid out
+    bool m_has_new_text;
     
     // Dirty hack
     friend class OXTSegment;
@@ -58,6 +61,8 @@ public:
 	~OXTLine();
     // SN-2015-01-21: [[ Bug 14229 ]] Update the dirtywidth with the width of lptr.
     void takewidth(OXTLine *lptr);
+    // OXT-Beyond: The line that takes the place of this one is to be drawn, also when it is as wide
+    void setnewtext(void) { m_has_new_text = true; }
 	void takebreaks(OXTLine *lptr);
 	OXTBlock *fitblocks(OXTBlock *p_first, OXTBlock *p_sentinal, uint2 maxwidth);
 	void appendall(OXTBlock *bptr, bool p_flow);

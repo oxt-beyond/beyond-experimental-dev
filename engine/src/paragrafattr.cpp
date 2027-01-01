@@ -699,9 +699,16 @@ int32_t OXTParagraph::getrightindent(void) const
 	return 0;
 }
 
+// A list of tab stops that has none in it, such as html's tabstops="" makes, counts as no list: the
+// field's are used. Everything that lays out or draws a line counts on at least one.
+bool OXTParagraph::hastabs(void) const
+{
+	return attrs != nil && (attrs -> flags & PA_HAS_TABS) != 0 && attrs -> tab_count != 0;
+}
+
 void OXTParagraph::gettabs(uint16_t*& r_tabs, uint16_t& r_tab_count, Boolean& r_fixed) const
 {
-	if (attrs != nil && (attrs -> flags & PA_HAS_TABS) != 0)
+	if (hastabs())
 	{
 		r_tabs = attrs -> tabs;
 		r_tab_count = attrs -> tab_count;

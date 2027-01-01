@@ -151,6 +151,40 @@ TEST_F(socket_list, find)
 	t_list.Clear();
 }
 
+// The name of one that has ended, with nothing left to read, can be given again. It is
+// still found until somebody cleans up
+TEST_F(socket_list, is_taken)
+{
+	OXTSocketList t_list;
+	EXPECT_FALSE(t_list.IsTaken(m_a));
+	OXTSocket *t_socket = Socket(m_a);
+	ASSERT_TRUE(t_list.Add(t_socket));
+	uindex_t t_index = 10;
+	EXPECT_TRUE(t_list.Find(m_a, t_index));
+	EXPECT_FALSE(t_list.IsTaken(m_a));
+
+	t_socket->nread = 1;
+	EXPECT_TRUE(t_list.IsTaken(m_a));
+	EXPECT_TRUE(t_list.IsTaken(m_c));
+	EXPECT_FALSE(t_list.IsTaken(m_b));
+	t_socket->nread = 0;
+	t_socket->waiting = True;
+	EXPECT_TRUE(t_list.IsTaken(m_a));
+	t_socket->waiting = False;
+	t_socket->resolve_state = kOXTSocketStateResolving;
+	EXPECT_TRUE(t_list.IsTaken(m_a));
+	t_socket->resolve_state = kOXTSocketStateNew;
+	EXPECT_FALSE(t_list.IsTaken(m_a));
+
+	// (one behind it)
+	t_socket = Socket(m_c);
+	t_socket->nread = 1;
+	ASSERT_TRUE(t_list.Add(t_socket));
+	EXPECT_TRUE(t_list.IsTaken(m_a));
+	t_socket->nread = 0;
+	t_list.Clear();
+}
+
 // One that is taken out is deleted, and with it its name
 TEST_F(socket_list, remove)
 {

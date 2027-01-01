@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "variable.h"
+#include "nomemory.h"
 
 #include <foundation-system.h>
 #include <foundation-unicode.h>
@@ -1243,13 +1244,20 @@ em_fetch_converter(const char *p_encoding)
 
 	/* UTF-16LE, so that iconv puts no byte order mark first (as Linux's) */
 	iconv_t t_converter = iconv_open("UTF-16LE", p_encoding);
-	if (s_record_count < sizeof(s_records) / sizeof(s_records[0]))
+	if (t_converter == (iconv_t)-1)
+	{
+		/* Not kept: if it was for want of memory, there can be some the next
+		 * time. And the text lacks what is in this code page then */
+		if (errno == ENOMEM)
+			OXTNoMemoryTellScript();
+	}
+	else if (s_record_count < sizeof(s_records) / sizeof(s_records[0]))
 	{
 		s_records[s_record_count].encoding = p_encoding;
 		s_records[s_record_count].converter = t_converter;
 		s_record_count += 1;
 	}
-	else if (t_converter != (iconv_t)-1)
+	else
 	{
 		/* Never kept: there are fewer code pages than records */
 		iconv_close(t_converter);

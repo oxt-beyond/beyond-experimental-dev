@@ -390,6 +390,13 @@ void OXTField::setfillforeground(OXTDC *dc)
 	adjustpixmapoffset(dc, DI_BACK);
 }
 
+// How far apart the grid lines are that follow the one at the last tab stop. None follow where that is
+// no distance: the last two tab stops are at one place, or the only one is at 0 (a column that is hidden)
+static int32_t OXTFieldGetGridStep(const uint2 *p_tabs, uint2 p_count)
+{
+	return p_count == 1 ? p_tabs[0] : p_tabs[p_count - 1] - p_tabs[p_count - 2];
+}
+
 void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 {
 	OXTRectangle frect = getfrect();
@@ -444,7 +451,7 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 			while(y <= trect.y + trect.height)
 			{
 				if (y >= trect.y)
-					dc -> drawline(x, y, x + OXTU_max(textrect . width + 4, textwidth), y);
+					dc -> drawline(x, y, x + OXTU_max(textrect . width + 4, gettextwidth()), y);
 				y += fixedheight;
 			}
 			
@@ -497,8 +504,8 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 		else
 			sx = x, swidth = t_layout_width;
 
-		uint2 a = 0;
-		uint2 d = 0;
+		int32_t a = 0;
+		int32_t d = 0;
 		if (flags & F_FIXED_HEIGHT)
 		{
 			a = fixeda;
@@ -609,6 +616,7 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 			uint2 nt;
 			Boolean fixed;
 			gettabs(t, nt, fixed);
+			const int32_t t_step = OXTFieldGetGridStep(t, nt);
 			
 			setforeground(dc, DI_BORDER, False);
 			
@@ -630,10 +638,10 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
 
 				if (ct < nt - 1)
 					t_x = t_delta + t[++ct];
-				else if (nt == 1)
-					t_x += t[0];
+				else if (t_step > 0)
+					t_x += t_step;
 				else
-					t_x += t[nt - 1] - t[nt - 2];
+					break;
 				
 				// MW-2012-03-19: [[ FixedTable ]] If we have reached the final tab in fixed
 				//   table mode, we are done.
@@ -1055,8 +1063,8 @@ static void OXTParagraphFillRect(OXTDC *dc, int32_t x, int32_t y, int32_t width,
 	dc -> fillrect(OXTRectangle32CropToOXTRectangle(OXTRectangle32Make(x, y, width, height)));
 }
 
-void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, uint2 fixeda,
-                       uint2 fixedd, findex_t fstart, findex_t fend, findex_t compstart,
+void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, int32_t fixeda,
+                       int32_t fixedd, findex_t fstart, findex_t fend, findex_t compstart,
                        findex_t compend, findex_t compconvstart, findex_t compconvend,
                        uint2 textwidth, int32_t pgheight, uint2 sx, uint2 swidth, uint2 pstyle)
 {
@@ -1150,11 +1158,17 @@ void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, uint2 fixeda,
 	int32_t t_above, t_below;
 	parent -> gettextoverhang(t_above, t_below);
 
+	// OXT-Beyond: (this was asked of fixeda, which is 0 as well when the deepest
+	//   text goes as far down as a line is high. The lines were then drawn with
+	//   their own heights, in other places than those where a click finds them)
+	bool t_own_heights;
+	t_own_heights = parent -> getfixedheight() == 0;
+
 	OXTLine *lptr;
 	lptr = lines;
 	do
 	{
-		if (fixeda == 0)
+		if (t_own_heights)
 		{
 			ascent = lptr -> GetAscent();
 			descent = lptr -> GetDescent();
@@ -1353,6 +1367,7 @@ void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, uint2 fixeda,
 			uint2 nt;
 			Boolean fixed;
 			gettabs(t, nt, fixed);
+			const int32_t t_step = OXTFieldGetGridStep(t, nt);
 
 			// MW-2012-02-10: Compute the delta between tab and field offset.
 			int32_t t_delta;
@@ -1375,10 +1390,10 @@ void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, uint2 fixeda,
 				
 				if (ct < nt - 1)
 					t_x = t_delta + t[++ct];
-				else if (nt == 1)
-					t_x += t[0];
+				else if (t_step > 0)
+					t_x += t_step;
 				else
-					t_x += t[nt - 1] - t[nt - 2];
+					break;
 
 				// MW-2012-02-10: [[ FixedTable ]] If we have reached the final tab in fixed
 				//   table mode, we are done.

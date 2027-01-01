@@ -369,18 +369,19 @@ bool OXTCStringFormat(char*& r_string, const char *p_format, ...)
 
 bool OXTCStringFormatV(char*& r_string, const char *p_format, va_list p_args)
 {
-	int t_count;
-#if defined(_WINDOWS) || defined(_WINDOWS_SERVER)
-	t_count = _vscprintf(p_format, p_args);
-#elif defined(_MACOSX) || defined(_LINUX) || defined(TARGET_SUBPLATFORM_ANDROID) || defined(__EMSCRIPTEN__)
-	// (p_args can be read once only)
+	// (Reading the arguments once uses them up)
 	va_list t_args;
 	va_copy(t_args, p_args);
+	
+	int t_count;
+#if defined(_WINDOWS) || defined(_WINDOWS_SERVER)
+	t_count = _vscprintf(p_format, t_args);
+#elif defined(_MACOSX) || defined(_LINUX) || defined(TARGET_SUBPLATFORM_ANDROID) || defined(__EMSCRIPTEN__)
 	t_count = vsnprintf(nil, 0, p_format, t_args);
-	va_end(t_args);
 #else
 #error "Implement OXTCStringFormat"
 #endif
+	va_end(t_args);
 
 	char *t_new_string;
 	if (!OXTMemoryAllocate(t_count + 1, t_new_string))

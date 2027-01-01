@@ -150,6 +150,7 @@ OXTField::OXTField()
 	textheight = textwidth = 0;
 	fixeda = fixedd = fixedheight = 0;
 	m_text_ascent = m_text_descent = m_label_overhang = 0;
+	m_widest_gone = false;
 	leftmargin = rightmargin = topmargin = bottommargin = narrowmargin;
 	indent = 0;
 	cury = focusedy = firsty = topmargin;
@@ -182,6 +183,7 @@ OXTField::OXTField(const OXTField &fref) : OXTControl(fref)
 	textheight = textwidth = 0;
 	fixeda = fixedd = fixedheight = 0;
 	m_text_ascent = m_text_descent = m_label_overhang = 0;
+	m_widest_gone = false;
 	indent = fref.indent;
 	cury = focusedy = firsty = topmargin;
 	firstparagraph = lastparagraph = NULL;
@@ -1851,7 +1853,7 @@ Exec_stat OXTField::hscroll(int4 offset, Boolean doredraw)
 		t_redraw.width++;
 		t_redraw.height++;
 	}
-	uint4 twidth = textwidth + leftmargin + rightmargin - DEFAULT_BORDER * 2;
+	uint4 twidth = gettextwidth() + leftmargin + rightmargin - DEFAULT_BORDER * 2;
 	if (textx < 0 || twidth < (uint4)drect.width)
 		textx = 0;
 	else
@@ -1998,7 +2000,7 @@ void OXTField::resetscrollbars(Boolean move)
 		
 		// MW-2008-06-12: This can result in a negative thumbsize - this is
 		// probably not good, so we clamp.
-		real8 tw = OXTU_fmax(0.0, textwidth + leftmargin + rightmargin - DEFAULT_BORDER * 4);
+		real8 tw = OXTU_fmax(0.0, gettextwidth() + leftmargin + rightmargin - DEFAULT_BORDER * 4);
 		if (tw < textrect.width)
 		{
 			pos = 0.0;
