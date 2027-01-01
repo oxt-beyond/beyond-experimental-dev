@@ -195,6 +195,9 @@ enum
     // this nor kOXTStringFlagCanBeNative is set, nobody has looked. The same is
     // true of the other flags here: one that is set says that something is known.)
     kOXTStringFlagCantBeNative = 1 << 10,
+    // OXT-Beyond: If set, the string's number is rounded where an integer is made
+    // of it (OXTStringSetIsRounded)
+    kOXTStringFlagIsRounded = 1 << 11,
     
     // All flags that are about the characters: a string that takes over those of
     // another one takes these with them.
@@ -205,7 +208,8 @@ enum
                             kOXTStringFlagHasNumber |
                             kOXTStringFlagCanBeNative |
                             kOXTStringFlagCantBeNative |
-                            kOXTStringFlagIsNotNumber
+                            kOXTStringFlagIsNotNumber |
+                            kOXTStringFlagIsRounded
 };
 
 enum
