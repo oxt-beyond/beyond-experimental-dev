@@ -716,8 +716,9 @@ static LCError LCValueFetch(OXTVariableRef p_var, unsigned int p_options, void *
 		double t_number_value;
 		LCBytes t_cdata_value;
 		char *t_cstring_value;
-		OXTVariableRef t_array_value;
 	};
+	OXTVariableRef t_array_value;
+	t_array_value = nil;
 	if (t_error == kLCErrorNone)
 	{
 		switch(p_options & kLCValueOptionMaskAs)
@@ -906,20 +907,11 @@ static LCError LCValueFetch(OXTVariableRef p_var, unsigned int p_options, void *
 				if (t_error == kLCErrorNone && !t_is_array)
 					t_error = kLCErrorNotAnArray;
 				
-				// Now clone the array.
-				OXTVariableRef t_var_copy;
-				t_var_copy = nil;
+				// What has been fetched is a copy, and the caller's now.
 				if (t_error == kLCErrorNone)
-					t_error = (LCError)OXTVariableCreate(&t_var_copy);
-				if (t_error == kLCErrorNone)
-					t_error = (LCError)OXTVariableStore(t_var_copy, kOXTOptionAsVariable, t_array_value);
-				if (t_error == kLCErrorNone)
-					*(LCArrayRef *)r_value = (LCArrayRef)t_array_value;
-				else
 				{
-					// Make sure we free the array if there's a problem.
-					if (t_var_copy != nil)
-						OXTVariableRelease(t_var_copy);
+					*(LCArrayRef *)r_value = (LCArrayRef)t_array_value;
+					t_array_value = nil;
 				}
 			}
 			break;
@@ -955,6 +947,10 @@ static LCError LCValueFetch(OXTVariableRef p_var, unsigned int p_options, void *
 		}
 #endif
 	}
+	
+	// An array that nobody gets: it is none, or has been converted.
+	if (t_array_value != nil)
+		OXTVariableRelease(t_array_value);
 
 	return t_error;
 }	
@@ -1142,6 +1138,25 @@ LCError LCArrayRelease(LCArrayRef p_array)
 
 //////////
 
+// From version 6 of the interface on, who looks up a key or goes through the keys
+// of an array gets a variable, and releases it. Before that, what is given belongs
+// to the array.
+static void LCVariableReleaseLookedUp(OXTVariableRef p_var)
+{
+	if (s_interface -> version >= 6 && p_var != nil)
+		OXTVariableRelease(p_var);
+}
+
+// How to look up a key.
+static OXTValueOptions LCArrayKeyOptions(unsigned int p_options)
+{
+    // SN-2015-01-15: [[ Bug 14057 ]] Use the UTF8 string if possible.
+	return LCValueOptionsGetCaseSensitive(p_options) |
+			(s_interface -> version < 6 ? kOXTOptionAsCString : kOXTOptionAsUTF8CString);
+}
+
+// Gives what a path leads to, or nil if that is nowhere. LCVariableReleaseLookedUp
+// is for what it gives.
 static LCError LCArrayResolvePath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, const char *p_key, OXTVariableRef& r_var)
 {
 	LCError t_error;
@@ -1150,22 +1165,41 @@ static LCError LCArrayResolvePath(LCArrayRef p_array, unsigned int p_options, co
 	OXTVariableRef t_key;
 	t_key = (OXTVariableRef)p_array;
     
-    // SN-2015-01-15: [[ Bug 14057 ]] Use the UTF8 string if possible.
-    uint32_t t_option;
-    if (s_interface -> version < 6)
-        t_option = kOXTOptionAsCString;
-    else
-        t_option = kOXTOptionAsUTF8CString;
-    
 	for(unsigned int i = 0; i <= p_path_length; i++)
 	{
-		t_error = (LCError)s_interface -> variable_lookup_key((OXTVariableRef)t_key, LCValueOptionsGetCaseSensitive(p_options) | t_option, i < p_path_length ? (void *)&p_path[i] : (void *)&p_key, false, &t_key);
+		OXTVariableRef t_previous_key;
+		t_previous_key = t_key;
+		t_key = nil;
+		t_error = (LCError)s_interface -> variable_lookup_key(t_previous_key, LCArrayKeyOptions(p_options), i < p_path_length ? (void *)&p_path[i] : (void *)&p_key, false, &t_key);
+		
+		// What is on the way was looked up too. (The array was not)
+		if (i != 0)
+			LCVariableReleaseLookedUp(t_previous_key);
+		
 		if (t_error != kLCErrorNone || t_key == nil)
 			break;
 	}
 	
 	if (t_error == kLCErrorNone)
 		r_var = t_key;
+	
+	return t_error;
+}
+
+// The same for a path that may have no keys: what it leads to is then the array.
+static LCError LCArrayResolvePathOrArray(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, OXTVariableRef& r_var)
+{
+	if (p_path_length != 0)
+		return LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], r_var);
+	
+	// It is released as if it had been looked up.
+	LCError t_error;
+	t_error = kLCErrorNone;
+	if (s_interface -> version >= 6)
+		t_error = (LCError)OXTVariableRetain((OXTVariableRef)p_array);
+	
+	if (t_error == kLCErrorNone)
+		r_var = (OXTVariableRef)p_array;
 	
 	return t_error;
 }
@@ -1183,12 +1217,7 @@ LCError LCArrayCountKeysOnPath(LCArrayRef p_array, unsigned int p_options, const
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-	{
-		if (p_path_length != 0)
-			t_error = LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], t_var);
-		else
-			t_var = (OXTVariableRef)p_array;
-	}
+		t_error = LCArrayResolvePathOrArray(p_array, p_options, p_path, p_path_length, t_var);
 	
 	if (t_error == kLCErrorNone)
 	{
@@ -1196,13 +1225,11 @@ LCError LCArrayCountKeysOnPath(LCArrayRef p_array, unsigned int p_options, const
 			*r_count = 0;
 		else
 			t_error = (LCError)s_interface -> variable_count_keys(t_var, r_count);
-        
-        // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-        if (s_interface -> version >= 6)
-            OXTVariableRelease(t_var);
 	}
 	
-	return (LCError)t_error;
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayListKeysOnPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, char **p_key_buffer, unsigned int p_key_buffer_size)
@@ -1216,75 +1243,64 @@ LCError LCArrayListKeysOnPath(LCArrayRef p_array, unsigned int p_options, const 
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-	{
-		if (p_path_length != 0)
-			t_error = LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], t_var);
-		else
-        {
-			t_var = (OXTVariableRef)p_array;
-            OXTVariableRetain(t_var);
-        }
-	}
+		t_error = LCArrayResolvePathOrArray(p_array, p_options, p_path, p_path_length, t_var);
 	
+	// (A path that leads nowhere has no keys)
 	unsigned int t_key_count;
 	t_key_count = 0;
-	if (t_error == kLCErrorNone)
-		t_error = (LCError)s_interface -> variable_count_keys((OXTVariableRef)p_array, &t_key_count);
+	if (t_error == kLCErrorNone && t_var != nil)
+		t_error = (LCError)s_interface -> variable_count_keys(t_var, &t_key_count);
 	
 	if (t_error == kLCErrorNone && t_key_count > p_key_buffer_size)
 		t_error = kLCErrorArrayBufferTooSmall;
 	
 	char **t_keys;
 	t_keys = nil;
-	if (t_error == kLCErrorNone)
+	if (t_error == kLCErrorNone && t_key_count != 0)
 	{
-		t_keys = (char **)calloc(sizeof(char *), t_key_count);
+		t_keys = (char **)calloc(t_key_count, sizeof(char *));
 		if (t_keys == nil)
-			t_error = (LCError)kLCErrorOutOfMemory;
+			t_error = kLCErrorOutOfMemory;
 	}
 	
 	OXTVariableIteratorRef t_iterator;
 	t_iterator = nil;
 	for(unsigned int i = 0; i < t_key_count && t_error == kLCErrorNone; i++)
 	{
+		char *t_key;
+		t_key = nil;
 		OXTVariableRef t_key_var;
+		t_key_var = nil;
+		
         // SN-2015-01-14: [[ Bug 14057 ]] Only return a UTF-8 string if the interface version allows it
-        if (s_interface -> version < 6)
-            t_error = (LCError)s_interface -> variable_iterate_keys(t_var, &t_iterator, kOXTOptionAsCString, &t_keys[i], &t_key_var);
-        else
-            t_error = (LCError)s_interface -> variable_iterate_keys(t_var, &t_iterator, kOXTOptionAsUTF8String, &t_keys[i], &t_key_var);
+		t_error = (LCError)s_interface -> variable_iterate_keys(t_var, &t_iterator, s_interface -> version < 6 ? kOXTOptionAsCString : kOXTOptionAsUTF8CString, &t_key, &t_key_var);
+		LCVariableReleaseLookedUp(t_key_var);
         
-		if (t_error == kLCErrorNone)
+		// SN-2015-01-15: [[ Bug 14057 ]] From version 6, the key is caller-free
+		if (t_error == kLCErrorNone && s_interface -> version < 6)
 		{
-            // SN-2015-01-15: [[ Bug 14057 ]] From version 6, the key and the value are is caller-free
-            if (s_interface -> version < 6)
-            {
-                t_keys[i] = strdup(t_keys[i]);
-                if (t_keys[i] == NULL)
-                    t_error = kLCErrorOutOfMemory;
-            }
-            else
-                OXTVariableRelease(t_key_var);
+			t_key = strdup(t_key);
+			if (t_key == nil)
+				t_error = kLCErrorOutOfMemory;
 		}
+		
+		if (t_error == kLCErrorNone)
+			t_keys[i] = t_key;
 	}
 	
 	if (t_error == kLCErrorNone)
 	{
-		memcpy(p_key_buffer, t_keys, sizeof(char *) * t_key_count);
-		memset(p_key_buffer + t_key_count, 0, sizeof(char *) * (p_key_buffer_size - t_key_count));
+		for(unsigned int i = 0; i < p_key_buffer_size; i++)
+			p_key_buffer[i] = i < t_key_count ? t_keys[i] : nil;
 	}
-	else
+	else if (t_keys != nil)
 	{
-		if (t_keys != nil)
-			for(unsigned int i = 0; i < t_key_count && t_keys[i] != nil; i++)
-				free(t_keys[i]);
+		for(unsigned int i = 0; i < t_key_count; i++)
+			free(t_keys[i]);
 	}
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
-    
 	free(t_keys);
+	
+	LCVariableReleaseLookedUp(t_var);
 	
 	return t_error;
 }
@@ -1297,28 +1313,18 @@ LCError LCArrayRemoveKeysOnPath(LCArrayRef p_array, unsigned int p_options, cons
 	if (p_options != 0)
 		t_error = kLCErrorBadValueOptions;
 	
-	
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-	{
-		if (p_path_length != 0)
-			t_error = LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], t_var);
-		else
-        {
-			t_var = (OXTVariableRef)p_array;
-            OXTVariableRetain(t_var);
-        }
-	}
+		t_error = LCArrayResolvePathOrArray(p_array, p_options, p_path, p_path_length, t_var);
 	
-	if (t_error == kLCErrorNone)
-		s_interface -> variable_clear(t_var);
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
+	// (A path that leads nowhere has no keys)
+	if (t_error == kLCErrorNone && t_var != nil)
+		t_error = (LCError)OXTVariableClear(t_var);
 	
-	return (LCError)t_error;
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayHasKeyOnPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, const char *p_key, bool *r_exists)
@@ -1336,12 +1342,10 @@ LCError LCArrayHasKeyOnPath(LCArrayRef p_array, unsigned int p_options, const ch
 	
 	if (t_error == kLCErrorNone)
 		*r_exists = t_var != nil;
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
 	
-	return (LCError)t_error;
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayHasKeyWithPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, bool *r_exists)
@@ -1409,12 +1413,10 @@ LCError LCArrayLookupKeyOnPath(LCArrayRef p_array, unsigned int p_options, const
 	
 	if (t_error == kLCErrorNone)
 		*r_exists = true;
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
 	
-	return (LCError)t_error;
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayLookupKeyWithPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, bool *r_exists, void *r_value)
@@ -1437,67 +1439,84 @@ LCError LCArrayFetchKeyWithPath(LCArrayRef p_array, unsigned int p_options, cons
 	return LCArrayLookupKeyWithPath(p_array, p_options, p_path, p_path_length, &t_exists, r_value);
 }
 
+// Gives a key of an array, which need not be there yet, the value of a variable.
+// (For efficiency with 'exchange', which doesn't copy it)
+static LCError LCArrayExchangeKey(OXTVariableRef p_array, unsigned int p_options, const char *p_key, OXTVariableRef p_value)
+{
+	LCError t_error;
+	OXTVariableRef t_key;
+	t_key = nil;
+	t_error = (LCError)s_interface -> variable_lookup_key(p_array, LCArrayKeyOptions(p_options), (void *)&p_key, true, &t_key);
+	if (t_error == kLCErrorNone)
+		t_error = (LCError)s_interface -> variable_exchange(t_key, p_value);
+	
+	LCVariableReleaseLookedUp(t_key);
+	
+	return t_error;
+}
+
 LCError LCArrayStoreKeyOnPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, const char *p_key, void *p_value)
 {
 	LCError t_error;
-	t_error = kLCErrorNone;
-
-	unsigned int t_path_index;
-	OXTVariableRef t_previous_key, t_key;
-    t_key = (OXTVariableRef)p_array;
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] Use the UTF8 string if possible.
-    uint32_t t_option;
-    if (s_interface -> version < 6)
-        t_option = kOXTOptionAsCString;
-    else
-        t_option = kOXTOptionAsUTF8CString;
-    
-	for(t_path_index = 0; t_path_index <= p_path_length; t_path_index++)
+	
+	// Go along the path, which ends with the key, as far as it is there.
+	OXTVariableRef t_var;
+	t_var = nil;
+	t_error = LCArrayResolvePathOrArray(p_array, p_options, nil, 0, t_var);
+	
+	unsigned int t_index;
+	t_index = 0;
+	while(t_error == kLCErrorNone && t_index <= p_path_length)
 	{
-		t_previous_key = t_key;
-		t_error = (LCError)s_interface -> variable_lookup_key((OXTVariableRef)t_key, LCValueOptionsGetCaseSensitive(p_options) | t_option, t_path_index < p_path_length ? (void *)&p_path[t_path_index] : (void *)&p_key, false, &t_key);
-		if (t_error != kLCErrorNone || t_key == nil)
+		OXTVariableRef t_next_var;
+		t_next_var = nil;
+		t_error = (LCError)s_interface -> variable_lookup_key(t_var, LCArrayKeyOptions(p_options), t_index < p_path_length ? (void *)&p_path[t_index] : (void *)&p_key, false, &t_next_var);
+		if (t_error != kLCErrorNone || t_next_var == nil)
 			break;
+		
+		LCVariableReleaseLookedUp(t_var);
+		t_var = t_next_var;
+		t_index += 1;
 	}
 	
-	if (t_error == kLCErrorNone && t_key == nil)
-		t_error = (LCError)s_interface -> variable_create(&t_key);
-	
-	if (t_error == kLCErrorNone)
-		t_error = LCValueStore(t_key, p_options, p_value);
-	
-	if (t_error == kLCErrorNone && t_path_index == p_path_length + 1)
-		return kLCErrorNone;
-	
-	OXTVariableRef t_parent_key;
-	t_parent_key = nil;
-	if (t_error == kLCErrorNone && t_path_index < p_path_length)
-		t_error = (LCError)s_interface -> variable_create(&t_parent_key);
-	
-	for(unsigned int i = p_path_length + 1; i > t_path_index && t_error == kLCErrorNone; i--)
+	if (t_error == kLCErrorNone && t_index > p_path_length)
+		t_error = LCValueStore(t_var, p_options, p_value);
+	else if (t_error == kLCErrorNone)
 	{
-		OXTVariableRef t_key_value;
+		// What is missing is made from the value outwards, an array for each key of
+		// the path, and put in at the end: nothing changes if one of them fails.
+		OXTVariableRef t_new_var;
+		t_new_var = nil;
+		t_error = (LCError)OXTVariableCreate(&t_new_var);
 		if (t_error == kLCErrorNone)
-			t_error = (LCError)s_interface -> variable_lookup_key(i - 1 == t_path_index ? t_previous_key : t_parent_key, LCValueOptionsGetCaseSensitive(p_options) | t_option, i <= p_path_length ? (void *)&p_path[i - 1] : (void *)&p_key, true, &t_key_value);
-		if (t_error == kLCErrorNone)
-			t_error = (LCError)s_interface -> variable_exchange(t_key_value, t_key);
-		if (t_error == kLCErrorNone)
+			t_error = LCValueStore(t_new_var, p_options, p_value);
+		
+		for(unsigned int i = p_path_length; i > t_index && t_error == kLCErrorNone; i--)
 		{
-			OXTVariableRef t;
-			t = t_parent_key;
-			t_parent_key = t_key;
-			t_key = t;
+			OXTVariableRef t_outer_var;
+			t_outer_var = nil;
+			t_error = (LCError)OXTVariableCreate(&t_outer_var);
+			if (t_error == kLCErrorNone)
+				t_error = LCArrayExchangeKey(t_outer_var, p_options, i < p_path_length ? p_path[i] : p_key, t_new_var);
+			if (t_error == kLCErrorNone)
+			{
+				OXTVariableRelease(t_new_var);
+				t_new_var = t_outer_var;
+			}
+			else if (t_outer_var != nil)
+				OXTVariableRelease(t_outer_var);
 		}
+		
+		if (t_error == kLCErrorNone)
+			t_error = LCArrayExchangeKey(t_var, p_options, t_index < p_path_length ? p_path[t_index] : p_key, t_new_var);
+		
+		if (t_new_var != nil)
+			OXTVariableRelease(t_new_var);
 	}
 	
-	if (t_parent_key != nil)
-		s_interface -> variable_release(t_parent_key);
+	LCVariableReleaseLookedUp(t_var);
 	
-	if (t_key != nil)
-		s_interface -> variable_release(t_key);
-	
-	return (LCError)t_error;
+	return t_error;
 }
 
 LCError LCArrayStoreKeyWithPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length, void *p_value)
@@ -1519,24 +1538,14 @@ LCError LCArrayRemoveKeyOnPath(LCArrayRef p_array, unsigned int p_options, const
 	OXTVariableRef t_var;
 	t_var = nil;
 	if (t_error == kLCErrorNone)
-	{
-		if (p_path_length != 0)
-			t_error = LCArrayResolvePath(p_array, p_options, p_path, p_path_length - 1, p_path[p_path_length - 1], t_var);
-		else
-        {
-			t_var = (OXTVariableRef)p_array;
-            OXTVariableRetain(t_var);
-        }
-	}
+		t_error = LCArrayResolvePathOrArray(p_array, p_options, p_path, p_path_length, t_var);
 	
 	if (t_error == kLCErrorNone && t_var != nil)
-		t_error = (LCError)s_interface -> variable_remove_key(t_var, LCValueOptionsGetCaseSensitive(p_options) | kOXTOptionAsCString, (void *)&p_key);
-    
-    // SN-2015-01-15: [[ Bug 14057 ]] ResolvePath now return a caller-free VariableRef
-    if (s_interface -> version >= 6 && t_var != nil)
-        OXTVariableRelease(t_var);
-		
-	return (LCError)t_error;
+		t_error = (LCError)s_interface -> variable_remove_key(t_var, LCArrayKeyOptions(p_options), (void *)&p_key);
+	
+	LCVariableReleaseLookedUp(t_var);
+	
+	return t_error;
 }
 
 LCError LCArrayRemoveKeyWithPath(LCArrayRef p_array, unsigned int p_options, const char **p_path, unsigned int p_path_length)
