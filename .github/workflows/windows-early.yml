@@ -1,6 +1,5 @@
-# For this branch only, not for main: does the memory go on growing when a
-# script puts text into a field again and again on Windows, and who asks for it,
-# with the newest release and its symbols (6).
+# For this branch only, not for main: whether DirectWrite gives the same font
+# face for each layout of a text on Windows (7).
 name: Windows engine, early
 
 on:
@@ -12,37 +11,21 @@ permissions:
   contents: read
   actions: read
 
-env:
-  RELEASE: v0.2.10-experimental.4
-  GH_TOKEN: ${{ github.token }}
-
 jobs:
-  tests:
-    name: What a put into a field keeps
-    runs-on: windows-2022
-    timeout-minutes: 40
+  faces:
+    name: Font faces on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
     defaults:
       run:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
-      - name: Turn on visual styles
-        continue-on-error: true
-        run: |
-          Set-Service -Name Themes -StartupType Automatic
-          Start-Service -Name Themes
-      - name: The engine
-        run: |
-          $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
-          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-binaries.zip' --dir dl-old
-          & $seven x -y -oold (Get-ChildItem dl-old\*-binaries.zip).FullName | Select-Object -Last 3
-          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-win-x86_64-symbols.zip' --dir dl-old
-          & $seven x -y -osymbols (Get-ChildItem dl-old\*-symbols.zip).FullName | Select-Object -Last 3
-          Get-ChildItem symbols -Recurse -File | Select-Object -First 40 FullName, Length | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
-          Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64' -Filter *.exe | Select-Object -ExpandProperty Name | Write-Host
-      - name: Does it go on growing, and where
-        run: |
-          $engine = (Get-ChildItem old -Recurse -File -Filter standalone-community.exe | Select-Object -First 1).FullName
-          $pdb = (Get-ChildItem symbols -Recurse -File -Filter 'standalone-community*.pdb' | Select-Object -First 1)
-          if (-not $pdb) { $pdb = (Get-ChildItem symbols -Recurse -File -Filter '*.pdb' | Select-Object -First 1) }
-          python tools/ci/hidden-desktop/where_put_goes.py $engine 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64' $pdb.DirectoryName
+      - run: |
+          g++ -std=c++17 -static tools/ci/hidden-desktop/faces.cpp -o faces.exe -ldwrite
+          if ($LASTEXITCODE -ne 0) { throw 'not built' }
+          ./faces.exe
