@@ -1130,9 +1130,12 @@ void OXTParagraph::draw(OXTDC *dc, int32_t x, int32_t y, int32_t fixeda,
 
 	// MW-2012-03-15: [[ Bug 10001 ]] Compute the selection offset and width. Notice that
 	//   the width is at least the textwidth.
+	// OXT-Beyond: it goes up to the right margin of what is seen. In a field that is scrolled to the right the color
+	//   of the lines in a selection, and of a hilited one, ended as far before that, or none of it was seen
+	//   (inherited from LiveCode).
 	int32_t t_select_x, t_select_width;
 	t_select_x = x;
-	t_select_width = OXTMax(t_paragraph_width, textwidth);
+	t_select_width = OXTMax(t_paragraph_width, OXTFieldPlaceFromReal(double(textwidth) + parent -> gettextx()));
 
 	// If the field is in listbehavior mode the selection fill also covers the left and
 	// right margins.

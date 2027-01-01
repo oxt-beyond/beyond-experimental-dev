@@ -328,6 +328,11 @@ int32_t OXTField::getlayoutwidth(void) const
 	return OXTU_max(getfwidth() - (leftmargin + rightmargin), 1);
 }
 
+int32_t OXTField::gettextx(void) const
+{
+	return textx;
+}
+
 int32_t OXTField::gettexty(void) const
 {
 	return texty;
