@@ -50,6 +50,12 @@ on TestAFieldsTextWithoutMemory
       if tForm is "plainText" then put "plainText: 1 true" into tExpected
       TestAssertIs "the" && tForm, tLine, tExpected
    end repeat
+   -- A link or metadata that there is no memory for was left out without a word
+   repeat for each item tForm in "linkText/metadata/metadata of a line/letters"
+      filter lines of tText with ("long" && tForm & ":*") into tLine
+      TestAssertIs "a text with long" && tForm, tLine, \
+            "long" && tForm & ": 1 true true true true true"
+   end repeat
    filter lines of tText with "sort:*" into tLine
    TestAssertIs "sort the lines", tLine, "sort: 1 true true true"
    TestAssertIs "the end", the last line of tText, "done"
