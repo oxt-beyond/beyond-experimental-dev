@@ -224,7 +224,7 @@ end TestWindowManagerWlroots
 -- pOwned: what the palette belongs to while the stack One is in use, pAway: what comes to it while
 -- that is minimized, around what comes to the other stack, and pBack: when it is back
 private command Manages pName, pOwned, pAway, pBack
-   local tFrame, tWithTwo
+   local tFrame, tWithTwo, tThen
    NewScreen "1000x800x24"
    Desktop "manage" && pName
    NewProgram
@@ -250,8 +250,13 @@ private command Manages pName, pOwned, pAway, pBack
 
    put KeysAndMouseAsked("frame" && IdOf("One")) into tFrame
    TestAssertIs "a frame", tFrame is not 0, pName is "GNOME Shell"
-   get OnIt(Written("hide stack 'One'/show stack 'One'/close stack 'Two'/go stack 'Two' in a new window/hide stack 'Two'/show stack 'Two'"))
-   InOrder "closed and opened again at once", "One() Two() Tool(Two)"
+   -- (at once, but for the ones made with wlroots: there the stack that gets the keyboard meanwhile asks for
+   -- it with its palettes, and whether that comes before the window or after it is up to chance)
+   put Either(pName is "wlroots wm", "/get WhatHappens()/", "/") into tThen
+   get OnIt(Written("hide stack 'One'" & tThen & "show stack 'One'"))
+   InOrder "hidden and shown again", "Two() One() Tool" & pOwned
+   get OnIt(Written("close stack 'Two'" & tThen & "go stack 'Two' in a new window" & tThen & "hide stack 'Two'" & tThen & "show stack 'Two'"))
+   InOrder "closed and opened again", "One() Two() Tool(Two)"
    TestAssertIs "it got a new frame", KeysAndMouseAsked("frame" && IdOf("One")) is not tFrame, pName is "GNOME Shell"
    -- (what they said then is not asked)
    get OnIt("return WhatHappens()")

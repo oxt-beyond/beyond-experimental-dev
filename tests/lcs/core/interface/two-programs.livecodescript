@@ -376,9 +376,9 @@ end PictureOf
 -- the window of the other program is red, and has a blue part
 private command PaintThem
    TakeMouse
-   set the backgroundColor of stack "TwoPrograms" to "0,200,0"
-   get Elsewhere("set the backgroundColor of stack" && Quoted("OtherProgram") && "to " & Quoted("200,0,0") & return & "create graphic" && Quoted("part") & return & \
-         "set the filled of graphic 1 to true" & return & "set the lineSize of graphic 1 to 0" & return & "set the backgroundColor of graphic 1 to " & Quoted("0,0,200") & return & \
+   set the backgroundColor of stack "TwoPrograms" to "0,255,0"
+   get Elsewhere("set the backgroundColor of stack" && Quoted("OtherProgram") && "to " & Quoted("255,0,0") & return & "create graphic" && Quoted("part") & return & \
+         "set the filled of graphic 1 to true" & return & "set the lineSize of graphic 1 to 0" & return & "set the backgroundColor of graphic 1 to " & Quoted("0,0,255") & return & \
          "set the rect of graphic 1 to 150,150,300,300" & return & "return the windowID of stack" && Quoted("OtherProgram"))
    UseMouse "focus" && the windowId of stack "TwoPrograms"
    wait 200 milliseconds with messages
@@ -391,17 +391,17 @@ on TestPicturesOfTheScreen
    put the result into tWindow
    import snapshot from rect "690,90,730,110"
    set the name of the last image to "both"
-   TestAssertIs "a part of the screen", PictureOf("both"), "40,20: 0,0,0 200,0,0"
+   TestAssertIs "a part of the screen", PictureOf("both"), "40,20: 0,0,0 255,0,0"
    import snapshot from rect "140,140,160,170" of window tWindow
    set the name of the last image to "window"
-   TestAssertIs "a part of a window of the other program", PictureOf("window"), "20,30: 200,0,0 0,0,200"
+   TestAssertIs "a part of a window of the other program", PictureOf("window"), "20,30: 255,0,0 0,0,255"
    export snapshot from rect "860,240,880,260" to tWindow as PNG
    create image "exported"
    set the text of image "exported" to tWindow
-   TestAssertIs "exported", PictureOf("exported"), "20,20: 200,0,0 0,0,200"
+   TestAssertIs "exported", PictureOf("exported"), "20,20: 255,0,0 0,0,255"
    import snapshot from rect "860,240,880,260" at size 10,5
    set the name of the last image to "small"
-   TestAssertIs "smaller", PictureOf("small"), "10,5: 200,0,0 0,0,200"
+   TestAssertIs "smaller", PictureOf("small"), "10,5: 255,0,0 0,0,255"
 end TestPicturesOfTheScreen
 
 on TestPicturesThatTheUserDraws
@@ -409,15 +409,15 @@ on TestPicturesThatTheUserDraws
    KeysAndMouseMeanwhile "wait 300; move 860 240; wait 50; down 1; wait 50; move 870 250; wait 50; move 900 270; wait 100; up 1"
    import snapshot
    set the name of the last image to "drawn"
-   TestAssertIs "an area", the result & ":" && PictureOf("drawn"), ": 41,31: 200,0,0 0,0,200"
+   TestAssertIs "an area", the result & ":" && PictureOf("drawn"), ": 41,31: 255,0,0 0,0,255"
    KeysAndMouseMeanwhile "wait 300; move 900 270; wait 50; down 1; wait 50; move 880 250; wait 50; move 860 240; wait 100; up 1"
    import snapshot
    set the name of the last image to "backwards"
-   TestAssertIs "an area, from its end to its start", the result & ":" && PictureOf("backwards"), ": 41,31: 200,0,0 0,0,200"
+   TestAssertIs "an area, from its end to its start", the result & ":" && PictureOf("backwards"), ": 41,31: 255,0,0 0,0,255"
    KeysAndMouseMeanwhile "wait 300; move 760 140; wait 50; down 1; wait 50; up 1"
    import snapshot
    set the name of the last image to "clicked"
-   TestAssertIs "a click: the window that is there", the result & ":" && PictureOf("clicked"), ": 300,300: 200,0,0 0,0,200"
+   TestAssertIs "a click: the window that is there", the result & ":" && PictureOf("clicked"), ": 300,300: 255,0,0 0,0,255"
    KeysAndMouseMeanwhile "wait 300; move 1000 900; wait 50; down 1; wait 50; up 1"
    import snapshot
    set the name of the last image to "screen"
