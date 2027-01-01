@@ -144,13 +144,16 @@ on TestJavaScriptInAWidget
       do "liveCode.pageSays('did'," && tCount & ", '', '', '')" in widget "page"
    end repeat
    do "liveCode.pageSays('tab', 'a" & tab & "b'.length, 'a" & tab & "b'.charCodeAt(1), '', '')" in widget "page"
+   -- (As the dictionary says of Android)
+   do "liveCode.pageSays('percent', '%41', '%2541', 7 % 41, '')" in widget "page"
    -- (Letters of other languages, and a script of two lines)
    do "liveCode.pageSays('letters'," & return & "String.fromCharCode(228, 8364) + '" & numToCodepoint(228) & numToCodepoint(8364) & "', '', '', '')" in widget "page"
    waitUntilPageSays "letters"
    TestDiagnostic "it took" && the milliseconds - tStart && "ms"
    TestAssert "a hundred times, one after the other", countedLines("did", 1) is 100
    TestAssert "a tab in a text", word 1 to -1 of line 101 of gPageSaid is "tab 3 9"
-   TestAssert "letters of other languages", word 2 of line 102 of gPageSaid is numToCodepoint(228) & numToCodepoint(8364) & numToCodepoint(228) & numToCodepoint(8364)
+   TestAssert "a percent sign and two digits are one character, %25 is a percent sign", word 1 to -1 of line 102 of gPageSaid is "percent A %41 7"
+   TestAssert "letters of other languages", word 2 of line 103 of gPageSaid is numToCodepoint(228) & numToCodepoint(8364) & numToCodepoint(228) & numToCodepoint(8364)
    TestAssert "none was waited for in vain", the milliseconds - tStart < 30000
 end TestJavaScriptInAWidget
 
@@ -182,8 +185,8 @@ on TestJavaScriptInABrowserControl
    TestAssert "letters of other languages", the result is "Hello" & numToCodepoint(228) & numToCodepoint(8364)
    mobileControlDo "the page", "execute", "'a" & tab & "b'.length + ' ' + 'a" & tab & "b'.charCodeAt(1)"
    TestAssert "a tab in a text", the result is "3 9"
-   mobileControlDo "the page", "execute", "'%41'.length"
-   TestDiagnostic "a percent sign and two digits of a script have this length in the page:" && the result
+   mobileControlDo "the page", "execute", "'%41' + '%2541' + 7 % 41"
+   TestAssert "a percent sign and two digits are one character, %25 is a percent sign", the result is "A%417"
    put 0 into tRight
    repeat with tCount = 1 to 100
       mobileControlDo "the page", "execute", "'n' +" && tCount
