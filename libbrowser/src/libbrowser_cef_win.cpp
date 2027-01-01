@@ -321,23 +321,6 @@ bool OXTCefWin32Browser::CreateMessageWindow()
 	return m_message_window != nil;
 }
 
-bool OXTCefWin32Browser::DestroyMessageWindow()
-{
-	if (m_message_window == nil)
-		return true;
-
-	// OXT-Beyond: requests that came too late. Letting go of one cancels it.
-	MSG t_message;
-	while (PeekMessageW(&t_message, m_message_window, OXTCEFWIN32_MESSAGE_AUTH_REQUEST, OXTCEFWIN32_MESSAGE_AUTH_REQUEST, PM_REMOVE | PM_QS_POSTMESSAGE))
-		std::unique_ptr<OXTCefAuthRequest> t_request(reinterpret_cast<OXTCefAuthRequest*>(t_message.wParam));
-
-	if (!DestroyWindow(m_message_window))
-		return false;
-
-	m_message_window = nil;
-	return true;
-}
-
 struct OXTCefBrowserNavigationEvent
 {
 	OXTBrowserNavigationEventType type;
@@ -352,6 +335,43 @@ struct OXTCefBrowserJavaScriptCallEvent
 	OXTBrowserAutoString handler;
 	OXTBrowserAutoList params;
 };
+
+// Takes what a message brought from the message, which owns it
+template<typename T> static std::unique_ptr<T> OXTCefWin32TakeEvent(WPARAM p_wparam)
+{
+	return std::unique_ptr<T>(reinterpret_cast<T*>(p_wparam));
+}
+
+bool OXTCefWin32Browser::DestroyMessageWindow()
+{
+	if (m_message_window == nil)
+		return true;
+
+	// OXT-Beyond: what came too late, which the window would leave in memory. Letting go of a
+	// request for a login cancels it.
+	MSG t_message;
+	while (PeekMessageW(&t_message, m_message_window, OXTCEFWIN32_MESSAGE_BROWSER_NAVIGATION_EVENT, OXTCEFWIN32_MESSAGE_AUTH_REQUEST, PM_REMOVE | PM_QS_POSTMESSAGE))
+		switch (t_message.message)
+		{
+		case OXTCEFWIN32_MESSAGE_BROWSER_NAVIGATION_EVENT:
+			OXTCefWin32TakeEvent<OXTCefBrowserNavigationEvent>(t_message.wParam);
+			break;
+
+		case OXTCEFWIN32_MESSAGE_JAVASCRIPT_CALL:
+			OXTCefWin32TakeEvent<OXTCefBrowserJavaScriptCallEvent>(t_message.wParam);
+			break;
+
+		case OXTCEFWIN32_MESSAGE_AUTH_REQUEST:
+			OXTCefWin32TakeEvent<OXTCefAuthRequest>(t_message.wParam);
+			break;
+		}
+
+	if (!DestroyWindow(m_message_window))
+		return false;
+
+	m_message_window = nil;
+	return true;
+}
 
 void OXTCefWin32Browser::PostBrowserNavigationEvent(OXTBrowserNavigationEventType p_type, OXTBrowserNavigationState p_state, bool p_frame, const char *p_url, const char *p_error)
 {
@@ -397,7 +417,7 @@ LRESULT CALLBACK OXTCefWin32MessageWndProc(HWND p_hwnd, UINT p_message, WPARAM p
 	{
 	case OXTCEFWIN32_MESSAGE_BROWSER_NAVIGATION_EVENT:
 		{
-			std::unique_ptr<OXTCefBrowserNavigationEvent> t_event(reinterpret_cast<OXTCefBrowserNavigationEvent*>(p_wparam));
+			std::unique_ptr<OXTCefBrowserNavigationEvent> t_event = OXTCefWin32TakeEvent<OXTCefBrowserNavigationEvent>(p_wparam);
 
 			OXTBrowserEventHandler *t_event_handler;
 			t_event_handler = t_browser->GetEventHandler();
@@ -450,7 +470,7 @@ LRESULT CALLBACK OXTCefWin32MessageWndProc(HWND p_hwnd, UINT p_message, WPARAM p
 
 	case OXTCEFWIN32_MESSAGE_JAVASCRIPT_CALL:
 		{
-			std::unique_ptr<OXTCefBrowserJavaScriptCallEvent> t_event(reinterpret_cast<OXTCefBrowserJavaScriptCallEvent*>(p_wparam));
+			std::unique_ptr<OXTCefBrowserJavaScriptCallEvent> t_event = OXTCefWin32TakeEvent<OXTCefBrowserJavaScriptCallEvent>(p_wparam);
 
 			OXTBrowserJavaScriptHandler *t_handler;
 			t_handler = t_browser->GetJavaScriptHandler();
@@ -464,7 +484,7 @@ LRESULT CALLBACK OXTCefWin32MessageWndProc(HWND p_hwnd, UINT p_message, WPARAM p
 
 	case OXTCEFWIN32_MESSAGE_AUTH_REQUEST:
 		{
-			std::unique_ptr<OXTCefAuthRequest> t_request(reinterpret_cast<OXTCefAuthRequest*>(p_wparam));
+			std::unique_ptr<OXTCefAuthRequest> t_request = OXTCefWin32TakeEvent<OXTCefAuthRequest>(p_wparam);
 
 			t_browser->AddAuthRequest(*t_request);
 		}
