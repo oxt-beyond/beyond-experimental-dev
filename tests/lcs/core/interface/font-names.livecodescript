@@ -52,8 +52,8 @@ private function __hasFonts pWhat, pFiles
       TestSkip pWhat, "no font is loaded from a file here"
       return false
    end if
-   -- (with -ui the engine loads no fonts on Linux, and lists none on Windows)
-   if the platform is among the items of "Linux,Win32" then TestSkipIfNot "ui"
+   -- (with -ui the engine loads no fonts on Linux and on a Mac, and lists none on Windows)
+   if the platform is not "HTML5" then TestSkipIfNot "ui"
    if the fontNames is empty then
       TestSkip pWhat, "no fonts here"
       return false

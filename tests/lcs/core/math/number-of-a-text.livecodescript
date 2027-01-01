@@ -103,6 +103,13 @@ on TestTheSameTextElsewhere
    TestAssert "compared", "41.7" < 42
 end TestTheSameTextElsewhere
 
+-- (An Intel processor makes the last bits of an integer without a sign out of a number below
+-- 0, and the others make 0: see numbers-that-do-not-fit)
+private function _OfBelowZero pOnIntel
+   if the processor begins with "x86" then return pOnIntel
+   return 0
+end _OfBelowZero
+
 -- What integer it is stays as it was: a text is rounded, or its fraction is cut off once its
 -- number has been used for something else, which does not change that of one that was rounded.
 on TestWhichIntegerItIs
@@ -131,11 +138,11 @@ on TestWhichIntegerItIs
 
    put _New("-5") into tNumber
    get tNumber + 1
-   TestAssertIs "less than 0 for bitAnd after a calculation", tNumber bitAnd 255, 251
+   TestAssertIs "less than 0 for bitAnd after a calculation", tNumber bitAnd 255, _OfBelowZero(251)
 
    put _New("-5") into tNumber
    get char tNumber of tText
-   TestAssertIs "less than 0 for bitAnd after a place", tNumber bitAnd 255, 251
+   TestAssertIs "less than 0 for bitAnd after a place", tNumber bitAnd 255, _OfBelowZero(251)
 
    -- a number, and a number written in the script
    put 27 / 10 into tNumber
