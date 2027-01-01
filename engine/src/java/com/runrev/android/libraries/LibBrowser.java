@@ -599,9 +599,10 @@ class LibBrowserWebView extends WebView
 	{
 		Intent intent;
 		// perform generic parsing of the URI to turn it into an Intent.
+		// OXT-Beyond: (a number in it that is none is not a syntax error to Android)
 		try {
 			intent = Intent.parseUri(p_url, Intent.URI_INTENT_SCHEME);
-		} catch (URISyntaxException ex) {
+		} catch (URISyntaxException | RuntimeException ex) {
 			Log.w("Browser", "Bad URI " + p_url + ": " + ex.getMessage());
 			return false;
 		}
@@ -613,8 +614,14 @@ class LibBrowserWebView extends WebView
 		
 		// sanitize the Intent, ensuring web pages can not bypass browser
 		// security (only access to BROWSABLE activities).
+		// OXT-Beyond: and its selector, as Android's own browser does
 		intent.addCategory(Intent.CATEGORY_BROWSABLE);
 		intent.setComponent(null);
+		Intent selector = intent.getSelector();
+		if (selector != null) {
+			selector.addCategory(Intent.CATEGORY_BROWSABLE);
+			selector.setComponent(null);
+		}
 		
 		if (ACCEPTED_URI_SCHEMA.matcher(p_url).matches())
 			return false;
@@ -623,9 +630,10 @@ class LibBrowserWebView extends WebView
 			if (((Activity)p_context).startActivityIfNeeded(intent, -1)) {
 				return true;
 			}
-		} catch (ActivityNotFoundException ex) {
+		} catch (RuntimeException ex) {
 			// ignore the error. If no application can handle the URL,
 			// eg about:blank, assume the browser can handle it.
+			// OXT-Beyond: also when this app may not start it, which ended the app
 		}
 		
 		return false;

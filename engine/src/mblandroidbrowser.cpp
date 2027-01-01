@@ -336,15 +336,13 @@ bool OXTAndroidBrowserControl::ExecuteJavaScript(OXTStringRef p_script, OXTStrin
     real8 t_current_time = OXTS_time();
     real8 t_timeout = t_current_time + 30.0;
     
-    while (!OXTStringIsEmpty(s_js_tag) && t_current_time < t_timeout)
-    {
-        OXTscreen->wait(t_timeout - t_current_time, False, True);
+    while (!OXTStringIsEmpty(s_js_tag) && t_current_time < t_timeout &&
+           OXTAndroidWaitForAnswer(false, t_timeout - t_current_time))
         t_current_time = OXTS_time();
-    }
     
     if (!OXTStringIsEmpty(s_js_tag))
     {
-        // timeout
+        // timeout, or the app goes
         OXTValueRelease(s_js_tag);
         s_js_tag = OXTValueRetain(kOXTEmptyString);
         return false;

@@ -97,7 +97,10 @@ static void *mobile_main(void *arg)
 	// (The only argument is the name and there are no env vars)
 	OXTStringRef t_args[1], t_envp[1];
 	int argc = 1;
+	t_args[0] = nil;
 	OXTAndroidEngineCall("getPackagePath", "x", &t_args[0]);
+	if (t_args[0] == nil)
+		t_args[0] = OXTValueRetain(kOXTEmptyString);
 	t_envp[0] = nil;
 
 	OXTLog("args[0] = %@", t_args[0]);
@@ -134,6 +137,8 @@ static void *mobile_main(void *arg)
 
 		return (void *)1;
 	}
+
+	OXTAndroidEngineSetOpen(true);
 
 	OXTLog("Calling mode initialize");
 
@@ -174,8 +179,14 @@ static void *mobile_main(void *arg)
 
 	OXTLog("Shutting down project");
 	
+	// (When a handler of the start has ended at a wait, as Android had destroyed the
+	// activity, the stacks still hear that they close)
+	OXTExitToTop::SetAsked(false);
+
 	OXTLog("Calling X_close");
 	X_close();
+	OXTAndroidEngineSetOpen(false);
+	OXTAndroidForgetUrls();
 
 	// IM-2013-05-01: [[ BZ 10586 ]] signal java ui thread
 	// and wait for it to exit
