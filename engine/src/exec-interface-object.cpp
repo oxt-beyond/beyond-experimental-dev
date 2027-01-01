@@ -3891,7 +3891,9 @@ void OXTObject::SetCustomPropertySets(OXTExecContext& ctxt, uindex_t p_count, OX
 		return;
 	}
 
-	// The sets that are there already take the places of the new ones of their names
+	// The sets that are there already take the places of the new ones of their names. What isn't
+	// in the list then goes at the end.
+	OXTObjectPropertySet *t_unused = nil;
 	OXTObjectPropertySet *t_before = nil;
 	for (OXTObjectPropertySet *t_new = newprops; t_new != nil; t_new = t_before->getnext())
 	{
@@ -3913,7 +3915,8 @@ void OXTObject::SetCustomPropertySets(OXTExecContext& ctxt, uindex_t p_count, OX
 				newprops = p;
 			else
 				t_before->setnext(p);
-			delete t_new;
+			t_new->setnext(t_unused);
+			t_unused = t_new;
 			t_new = p;
 		}
 		t_before = t_new;
@@ -3924,13 +3927,20 @@ void OXTObject::SetCustomPropertySets(OXTExecContext& ctxt, uindex_t p_count, OX
 		OXTObjectPropertySet *sp = props->getnext();
 		if (props->hasname(kOXTEmptyName))
 		{
-			delete t_default;
-			t_default = nil;
+			if (t_default != nil)
+			{
+				t_default->setnext(t_unused);
+				t_unused = t_default;
+				t_default = nil;
+			}
 			props->setnext(newprops);
 			newprops = props;
 		}
 		else
-			delete props;
+		{
+			props->setnext(t_unused);
+			t_unused = props;
+		}
 		props = sp;
 	}
 	if (t_default != nil)
@@ -3939,6 +3949,7 @@ void OXTObject::SetCustomPropertySets(OXTExecContext& ctxt, uindex_t p_count, OX
 		newprops = t_default;
 	}
 	props = newprops;
+	deletepropsets(t_unused);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

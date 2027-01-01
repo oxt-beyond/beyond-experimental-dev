@@ -2575,7 +2575,7 @@ static void valueref_freer(void *keys, uindex_t count)
     t_values = (OXTValueRef *)keys;
     for(uindex_t i = 0; i < count; i++)
         OXTValueRelease(t_values[i]);
-    delete[] t_values;
+    OXTMemoryDeleteArray(t_values);
 }
 
 static bool OXTStringCopyFoldedAndRelease(OXTStringRef p_string, OXTStringOptions p_options, OXTStringRef& r_folded_string)
@@ -2711,9 +2711,8 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
         case ST_BINARY:
         {
             OXTDataRef *t_datas;
-            t_datas = new (nothrow) OXTDataRef[p_count]();
-            if (t_datas == nil)
-                return OXTErrorThrowOutOfMemory();
+            if (!OXTMemoryNewArray(p_count, t_datas))
+                return false;
             for(uindex_t i = 0; i < p_count && OXTStringsSortHasRoom(); i++)
             {
                 if (!ctxt . ConvertToData(p_keys[i], t_datas[i]))
@@ -2740,9 +2739,8 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
             else
             {
                 OXTStringRef *t_strings;
-                t_strings = new (nothrow) OXTStringRef[p_count]();
-                if (t_strings == nil)
-                    return OXTErrorThrowOutOfMemory();
+                if (!OXTMemoryNewArray(p_count, t_strings))
+                    return false;
                 for(uindex_t i = 0; i < p_count && OXTStringsSortHasRoom(); i++)
                 {
                     if (!ctxt . ConvertToString(p_keys[i], t_strings[i]) ||
@@ -2767,11 +2765,10 @@ static OXT_NOT_DURING_CALLS bool OXTStringsSortByKeys(OXTExecContext& ctxt, Sort
                 return false;
             
             OXTDataRef *t_datas;
-            t_datas = new (nothrow) OXTDataRef[p_count]();
-            if (t_datas == nil)
+            if (!OXTMemoryNewArray(p_count, t_datas))
             {
                 OXTUnicodeDestroyCollator(t_collator);
-                return OXTErrorThrowOutOfMemory();
+                return false;
             }
             for(uindex_t i = 0; i < p_count && OXTStringsSortHasRoom(); i++)
             {
