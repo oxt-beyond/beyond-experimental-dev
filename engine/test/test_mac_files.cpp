@@ -889,6 +889,52 @@ TEST_F(MacFiles, AliasesAreLikeCarbons)
 	}
 }
 
+// What an alias is for can be on a disk image that is not connected. macOS connects it on the
+// way, and does not when it is to be silent: else a look at the files of a folder would connect
+// every disk that has an alias there. (It has to be in /Volumes, where macOS connects it again.)
+TEST_F(MacFiles, AliasesToADiskThatIsNotThereAreLikeCarbons)
+{
+	std::string t_name = "OxtGone" + std::to_string(getpid());
+	std::string t_volume = "/Volumes/" + t_name;
+	m_volumes.push_back(t_volume);
+	ASSERT_TRUE(Shell("for i in 1 2 3 4 5; do hdiutil create -ov -size 8m -fs HFS+ -volname " + t_name + " '" + m_folder + "/gone.dmg' &&"
+			" hdiutil attach -nobrowse '" + m_folder + "/gone.dmg' && exit 0; sleep 2; done; exit 1"));
+	Write(t_volume + "/there", "x");
+	mkdir((t_volume + "/folder").c_str(), 0755);
+
+	const char *t_targets[] = { "/there", "/folder", "" };
+	for(int i = 0; i < 3; i++)
+	{
+		EXPECT_TRUE(CarbonCreateAlias(t_volume + t_targets[i], m_folder, "old" + std::to_string(i))) << t_targets[i];
+		EXPECT_TRUE(OXTMacCreateAlias((t_volume + t_targets[i]).c_str(), (m_folder + "/new" + std::to_string(i)).c_str())) << t_targets[i];
+	}
+
+	// Whether the disk is there after it says with what the path is
+	auto t_resolve = [&](std::string (*p_resolve)(const std::string&), const std::string& p_alias) {
+		std::string t_path = p_resolve(m_folder + p_alias);
+		struct stat t_info;
+		bool t_there = stat((t_volume + "/folder").c_str(), &t_info) == 0;
+		if (t_there)
+			EXPECT_TRUE(Shell("for i in 1 2 3 4 5; do hdiutil detach -force '" + t_volume + "' && exit 0; sleep 1; done; exit 1"));
+		return t_path + (t_there ? ", and the disk is there" : ", and no disk");
+	};
+	ASSERT_TRUE(Shell("for i in 1 2 3 4 5; do hdiutil detach -force '" + t_volume + "' && exit 0; sleep 1; done; exit 1"));
+	for(const char *t_alias : { "/old0", "/new0", "/old1", "/new1", "/old2", "/new2" })
+	{
+		EXPECT_EQ("(none), and no disk", t_resolve(CarbonResolveAliasSilently, t_alias)) << t_alias;
+		EXPECT_EQ("(none), and no disk", t_resolve(ResolveAliasSilently, t_alias)) << t_alias;
+		EXPECT_EQ(t_resolve(CarbonResolveAlias, t_alias), t_resolve(ResolveAlias, t_alias)) << t_alias;
+	}
+	EXPECT_EQ(t_volume + "/there, and the disk is there", t_resolve(ResolveAlias, "/new0"));
+
+	unlink((m_folder + "/gone.dmg").c_str());
+	for(const char *t_alias : { "/old0", "/new0" })
+	{
+		EXPECT_EQ("(none), and no disk", t_resolve(CarbonResolveAlias, t_alias)) << t_alias;
+		EXPECT_EQ("(none), and no disk", t_resolve(ResolveAlias, t_alias)) << t_alias;
+	}
+}
+
 TEST_F(MacFiles, WhatIsNoAlias)
 {
 	Write(m_folder + "/file", "x");
