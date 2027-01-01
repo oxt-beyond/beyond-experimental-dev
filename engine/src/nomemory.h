@@ -63,9 +63,9 @@ inline void OXTOrTellIfNoMemory(bool p_is_done)
 // What was left out before now is not the script's business that starts: nothing of it has run
 void OXTNoMemoryForget(void);
 
-// For what follows: whether the script gets an error after a statement that ended with p_stat.
-// This looks at what was noted, and forgets it
-bool OXTNoMemoryIsToBeTold(Exec_stat p_stat);
+// For what follows: whether the script gets an error after a statement that ended with p_stat,
+// and has said why or not. This looks at what was noted, and forgets it
+bool OXTNoMemoryIsToBeTold(Exec_stat p_stat, bool p_has_said_why);
 
 // (exec.cpp)
 Exec_stat OXTNoMemoryDoTell(OXTExecContext& ctxt, Exec_stat p_stat);

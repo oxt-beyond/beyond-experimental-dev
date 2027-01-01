@@ -1307,7 +1307,7 @@ void OXTExecContext::LegacyThrow(Exec_errors p_error, uint32_t p_hint)
 
 Exec_stat OXTNoMemoryDoTell(OXTExecContext& ctxt, Exec_stat p_stat)
 {
-	if (!OXTNoMemoryIsToBeTold(p_stat))
+	if (!OXTNoMemoryIsToBeTold(p_stat, !OXTeerror -> isempty()))
 		return p_stat;
 
 	ctxt . LegacyThrow(EE_NO_MEMORY);

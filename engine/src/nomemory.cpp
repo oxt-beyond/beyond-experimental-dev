@@ -22,7 +22,6 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "nomemory.h"
-#include "oxterror.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -55,7 +54,7 @@ void OXTNoMemoryForget(void)
 		OXTErrorReset();
 }
 
-bool OXTNoMemoryIsToBeTold(Exec_stat p_stat)
+bool OXTNoMemoryIsToBeTold(Exec_stat p_stat, bool p_has_said_why)
 {
 	// libfoundation has noted an error of its own. Who wanted it has taken it by now, and the next
 	// one who looks for an error there would believe that it is theirs.
@@ -71,7 +70,7 @@ bool OXTNoMemoryIsToBeTold(Exec_stat p_stat)
 	// What failed has often no more to say than that it did (OXTExecContext::Throw), and this is
 	// why. An error that is there already is the script's own.
 	bool t_is_error = p_stat == ES_ERROR;
-	if (t_is_error && !OXTeerror -> isempty())
+	if (t_is_error && p_has_said_why)
 		return false;
 
 	// (That there is little left can wait for the next statement when this one ends the handler or
