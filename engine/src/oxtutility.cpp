@@ -190,7 +190,7 @@ Boolean OXTString::operator !=(const OXTString &two) const
 void OXTU_break_string(const OXTString &s, OXTString *&ptrs, uint2 &nptrs,
                       Boolean isunicode)
 {
-	delete ptrs;
+	delete[] ptrs;
 	ptrs = NULL;
 	nptrs = 0;
 	uint4 len = s.getlength();
@@ -209,7 +209,7 @@ void OXTU_break_string(const OXTString &s, OXTString *&ptrs, uint2 &nptrs,
 			nptrs++;
 		sptr += OXTU_charsize(isunicode);
 	}
-	ptrs = (OXTString *)new char[nptrs * sizeof(OXTString)]; // GCC bug
+	ptrs = new OXTString[nptrs];
 	uint2 curptr = 0;
 	sptr = string;
 	const char *eptr =  sptr;
@@ -238,7 +238,8 @@ void OXTU_break_string(const OXTString &s, OXTString *&ptrs, uint2 &nptrs,
 void OXTU_realloc(char **data, uint4 osize, uint4 nsize, uint4 csize)
 {
 	char *ndata = new (nothrow) char[nsize * csize];
-	if (data != NULL)
+	// (Nothing was there before the first time)
+	if (*data != NULL)
 	{
 		if (nsize > osize)
 			memcpy(ndata, *data, osize * csize);
@@ -252,7 +253,8 @@ void OXTU_realloc(char **data, uint4 osize, uint4 nsize, uint4 csize)
 void _dbg_OXTU_realloc(char **data, uint4 osize, uint4 nsize, uint4 csize, const char *f, int l)
 {
 	char *ndata = (char *)_malloc_dbg(nsize * csize, _NORMAL_BLOCK, f, l); //_old_new(f, l) char[nsize * csize];
-	if (data != NULL)
+	// (Nothing was there before the first time)
+	if (*data != NULL)
 	{
 		if (nsize > osize)
 			memcpy(ndata, *data, osize * csize);

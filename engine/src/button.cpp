@@ -1941,7 +1941,7 @@ Boolean OXTButton::maskrect(const OXTRectangle &srect)
 	if (getstyleint(flags) == F_MENU && menumode == WM_TOP_LEVEL)
 	{
 		if (getstack()->gettool(this) != T_POINTER)
-			trect.height = 8 + OXTFontGetAscent(m_font);
+			trect.height = OXTRealToInteger<uint2>(8 + OXTFontGetAscent(m_font));
 	}
 	OXTRectangle drect = OXTU_intersect_rect(srect, trect);
 	return drect.width != 0 && drect.height != 0;
@@ -3524,7 +3524,7 @@ uint2 OXTButton::getmousetab(int2 &curx)
 	if (!maskrect(tsrect))
 		return MAXUINT2;
 	int2 tx = curx;
-	uint2 theight = OXTFontGetAscent(m_font) + 10;
+	uint2 theight = OXTRealToInteger<uint2>(OXTFontGetAscent(m_font) + 10);
 	int2 taboverlap,tabrightmargin,tableftmargin;
 	taboverlap = tabrightmargin = tableftmargin = 0;
 	//catch the values here
@@ -3572,7 +3572,7 @@ uint2 OXTButton::getmousetab(int2 &curx)
 // MW-2007-07-05: [[ Bug 2328 ]] - Formatted width of tab buttons incorrect.
 int4 OXTButton::formattedtabwidth(void)
 {
-	uint2 theight = OXTFontGetAscent(m_font) + 10;
+	uint2 theight = OXTRealToInteger<uint2>(OXTFontGetAscent(m_font) + 10);
 
 	int2 taboverlap,tabrightmargin,tableftmargin;
 	taboverlap = tabrightmargin = tableftmargin = 0;

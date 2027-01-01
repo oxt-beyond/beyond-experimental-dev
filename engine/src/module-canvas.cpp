@@ -5833,10 +5833,10 @@ void OXTCanvasFillTextAligned(OXTStringRef p_text, integer_t p_halign, integer_t
 			t_x = 0;
 			break;
 		case 0:
-			t_x = (t_rect . size . width - t_text_width) / 2;
+			t_x = OXTRealToInteger<int32_t>((t_rect . size . width - t_text_width) / 2);
 			break;
 		case 1:
-			t_x = t_rect . size . width - t_text_width;
+			t_x = OXTRealToInteger<int32_t>(t_rect . size . width - t_text_width);
 			break;
 		default:
 			{ OXTUnreachable(); return; }
@@ -5846,13 +5846,13 @@ void OXTCanvasFillTextAligned(OXTStringRef p_text, integer_t p_halign, integer_t
 	switch(p_valign)
 	{
 		case -1:
-			t_y = OXTFontGetAscent(t_font);
+			t_y = OXTRealToInteger<int32_t>(OXTFontGetAscent(t_font));
 			break;
 		case 0:
-			t_y = (t_rect . size . height - (OXTFontGetAscent(t_font) + OXTFontGetDescent(t_font))) / 2 + OXTFontGetAscent(t_font);
+			t_y = OXTRealToInteger<int32_t>((t_rect . size . height - (OXTFontGetAscent(t_font) + OXTFontGetDescent(t_font))) / 2 + OXTFontGetAscent(t_font));
 			break;
 		case 1:
-			t_y = t_rect . size . height - OXTFontGetDescent(t_font);
+			t_y = OXTRealToInteger<int32_t>(t_rect . size . height - OXTFontGetDescent(t_font));
 			break;
 		default:
 			{ OXTUnreachable(); return; }
@@ -5936,7 +5936,7 @@ extern "C" OXT_DLLEXPORT_DEF void OXTCanvasNewCanvasWithSize(OXTProperListRef p_
 		return;
 
     OXTGContextRef t_gcontext;
-    if (!OXTGContextCreate(ceil(t_scale . x), ceil(t_scale . y), false, t_gcontext))
+    if (!OXTGContextCreate(OXTRealToInteger<uint32_t>(ceil(t_scale . x)), OXTRealToInteger<uint32_t>(ceil(t_scale . y)), false, t_gcontext))
     {
         OXTErrorThrowGeneric(OXTSTR("could not create gcontext"));
         return;

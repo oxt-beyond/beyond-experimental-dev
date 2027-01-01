@@ -101,3 +101,13 @@ on TestReadAndWrite
    TestAssertIs "and the rest", it, "456" & numToByte(10)
    close driver sPort
 end TestReadAndWrite
+
+-- A port is not the engine's terminal. It was, where the engine had none, and the engine ended
+-- when the other end was gone
+on TestAPortThatGoesAway
+   open driver sPort for binary update
+   TestAssertIs "it is opened", the result, empty
+   close process sProgram
+   wait 500 milliseconds with messages
+   TestAssert "the engine goes on without it", sProgram is not among the lines of the openProcesses
+end TestAPortThatGoesAway

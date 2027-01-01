@@ -905,8 +905,13 @@ bool bmp_read_image(IO_handle p_stream, uindex_t &x_bytes_read, OXTImageBitmap *
 
 static uint32_t bmp_mask_to_shift(uint32_t t_mask)
 {
+	// A mask without a bit has no colour behind it. (Shifting by all 32 bits, as this said
+	// before, is not defined.)
+	if (t_mask == 0)
+		return 0;
+
 	uint32_t t_shift = 0;
-	while ((t_shift < 32) && (((t_mask >> t_shift) & 1) == 0))
+	while (((t_mask >> t_shift) & 1) == 0)
 		t_shift++;
 
 	return t_shift;
@@ -1811,17 +1816,11 @@ bool OXTImageDecodeNetPBM(IO_handle p_stream, OXTImageBitmap *&r_bitmap)
 
 typedef enum
 {
-	// XBM
 	kOXTDefineUnknown,
 	kOXTDefineWidth,
 	kOXTDefineHeight,
 	kOXTDefineXHot,
 	kOXTDefineYHot,
-
-	// XPM
-	kOXTDefineFormat,
-	kOXTDefineNColors,
-	kOXTDefineCharsPerPixel,
 } c_bitmap_define;
 
 struct c_bitmap_key_define
@@ -1835,10 +1834,6 @@ static c_bitmap_key_define s_c_bitmap_defines[] = {
 	{"_height", kOXTDefineHeight},
 	{"_x_hot", kOXTDefineXHot},
 	{"_y_hot", kOXTDefineYHot},
-
-	{"_format", kOXTDefineFormat},
-	{"_ncolors", kOXTDefineNColors},
-	{"_chars_per_pixel", kOXTDefineCharsPerPixel},
 
 	{nil, kOXTDefineUnknown}
 };
@@ -1998,14 +1993,8 @@ bool OXTXBMImageLoader::LoadHeader(uint32_t &r_width, uint32_t &r_height, uint32
 							t_yhot = t_value;
 							break;
 
-						// OXT-Beyond: the first XPM format starts as an XBM
-						// does, with a #define, and has three that an XBM
-						// does not: its format, colours and characters a
-						// pixel. This said that they cannot be here, and
-						// what the engine then did was up to the compiler
-						// (built by some, it crashed). They mean nothing in
-						// an XBM.
-						default:
+						// (not here: see above)
+						case kOXTDefineUnknown:
 							break;
 						}
 					}
@@ -2430,179 +2419,6 @@ bool xpm_read_v3_header(IO_handle p_stream, uindex_t &r_width, uindex_t &r_heigh
 	return t_success;
 }
 
-static bool xpm_parse_v1_color_line(const char *p_line, uint32_t p_chars_per_pixel, uint32_t &r_color, uint32_t &r_color_char)
-{
-	uindex_t t_line_start, t_line_end;
-	
-	if (!c_get_string_content_bounds(p_line, t_line_start, t_line_end))
-		return false;
-
-	uint32_t t_index = 0;
-
-	if ((t_line_end - t_line_start) < p_chars_per_pixel)
-		return false;
-
-	while (p_chars_per_pixel--)
-		t_index = (t_index << 8) | p_line[t_line_start++];
-
-	bool t_have_color = false;
-
-	uindex_t t_color_start, t_color_end;
-	if (!xpm_next_color(p_line, t_line_start, t_line_end, t_color_start, t_color_end) ||
-		!xpm_parse_color(p_line, t_color_start, t_color_end, kOXTXPMKeyColor, r_color))
-		return false;
-
-	r_color_char = t_index;
-	return t_have_color;
-}
-
-static bool xpm_read_v1_header(IO_handle p_stream, char x_line[XPM_MAX_LINE], uindex_t &r_width, uindex_t &r_height, uindex_t &r_chars_per_pixel, uint32_t *&r_colors, uint32_t *&r_color_chars, uindex_t &r_color_count)
-{
-	bool t_success = true;
-
-	uindex_t t_width = 0, t_height = 0;
-	uindex_t t_chars_per_pixel = 1;
-	uint32_t *t_colors = nil;
-	uint32_t *t_color_chars = nil;
-	uindex_t t_color_count = 0;
-	char *t_name = nil;
-
-	bool t_at_color_table = false;
-
-	while (t_success)
-	{
-		if (x_line[0] == '#')
-		{
-			int32_t t_value = 0;
-			char *t_newname = nil;
-			c_bitmap_define t_define = kOXTDefineUnknown;
-
-			t_success = c_bitmap_split_define(x_line, t_newname, t_define, t_value);
-			if (t_success && t_define != kOXTDefineUnknown)
-			{
-				if (t_name == nil)
-				{
-					t_name = t_newname;
-					t_newname = nil;
-				}
-
-				if (t_newname == nil || OXTCStringEqual(t_name, t_newname))
-				{
-					switch (t_define)
-					{
-					case kOXTDefineWidth:
-						t_width = t_value;
-						//t_hotspot.x = t_width / 2;
-						break;
-
-					case kOXTDefineHeight:
-						t_height = t_value;
-						//t_hotspot.y = t_height / 2;
-						break;
-
-					case kOXTDefineXHot:
-					//	t_hotspot.x = t_value;
-						break;
-
-					case kOXTDefineYHot:
-					//	t_hotspot.y = t_value;
-						break;
-
-					case kOXTDefineFormat:
-						// (version 1 is the only one)
-						break;
-
-					case kOXTDefineNColors:
-						t_color_count = t_value;
-						break;
-
-					case kOXTDefineCharsPerPixel:
-						t_chars_per_pixel = t_value;
-						break;
-							
-					case kOXTDefineUnknown:
-						OXTUnreachable();
-						break;
-					}
-				}
-			}
-			OXTCStringFree(t_newname);
-		}
-		else // t_line[0] != '#'
-		{
-			// check we have the start of the <name>_colors array
-			uindex_t t_colors_index = 0;
-
-			t_success = t_name != nil && t_width != 0 && t_height != 0;
-
-			if (t_success && OXTCStringFirstIndexOf(x_line, t_name, t_colors_index))
-			{
-				t_colors_index += OXTCStringLength(t_name);
-				// may be a monochrome table, in which case we keep looking
-				if (OXTCStringEqualSubstring(x_line + t_colors_index, "_colors[] = {", 13))
-				{
-					t_at_color_table = true;
-					break;
-				}
-			}
-		}
-
-		if (t_success)
-			t_success = IO_NORMAL == IO_fgets(x_line, XPM_MAX_LINE, p_stream);
-	}
-
-	if (t_success)
-		t_success = t_at_color_table && t_color_count > 0;
-
-	if (t_success)
-		t_success = OXTMemoryNewArray(t_color_count, t_colors) && OXTMemoryNewArray(t_color_count, t_color_chars);
-
-	for (uindex_t i = 0; t_success && i < t_color_count; i++)
-	{
-		t_success = IO_NORMAL == IO_fgets(x_line, XPM_MAX_LINE, p_stream);
-
-		if (t_success)
-			t_success = xpm_parse_v1_color_line(x_line, t_chars_per_pixel, t_colors[i], t_color_chars[i]);
-	}
-
-	/* read until we reach the pixels */
-	while (t_success)
-	{
-		t_success = IO_NORMAL == IO_fgets(x_line, XPM_MAX_LINE, p_stream);
-		if (t_success)
-		{
-			// check we have the start of the <name>_pixels array
-			uindex_t t_index = 0;
-
-			if (OXTCStringFirstIndexOf(x_line, t_name, t_index))
-			{
-				t_index += OXTCStringLength(t_name);
-				//if it's the pixels we can stop looking
-				if (OXTCStringEqualSubstring(x_line + t_index, "_pixels[] = {", 13))
-					break;
-			}
-		}
-	}
-
-	if (t_success)
-	{
-		r_width = t_width;
-		r_height = t_height;
-		r_chars_per_pixel = t_chars_per_pixel;
-		r_colors = t_colors;
-		r_color_chars = t_color_chars;
-		r_color_count = t_color_count;
-	}
-	else
-	{
-		OXTMemoryDeleteArray(t_colors);
-		OXTMemoryDeleteArray(t_color_chars);
-	}
-
-    OXTCStringFree(t_name);
-	return t_success;
-}
-
 class OXTXPMImageLoader : public OXTImageLoader
 {
 public:
@@ -2647,14 +2463,13 @@ bool OXTXPMImageLoader::LoadHeader(uint32_t &r_width, uint32_t &r_height, uint32
 	IO_handle t_stream;
 	t_stream = GetStream();
 
-	t_success = IO_NORMAL == IO_fgets(m_line, XPM_MAX_LINE, t_stream);
-	if (t_success)
-	{
-		if (OXTCStringBeginsWith(m_line, "/* XPM") && OXTCStringContains(m_line + 6, " */"))
-			t_success = xpm_read_v3_header(t_stream, t_width, t_height, m_chars_per_pixel, m_colors, m_color_chars, m_color_count);
-		else
-			t_success = xpm_read_v1_header(t_stream, m_line, t_width, t_height, m_chars_per_pixel, m_colors, m_color_chars, m_color_count);
-	}
+	// OXT-Beyond: an XPM of the third version, which says so on its first
+	// line. (There was a reader of the first version too, of 1989. It never
+	// came to read one: a picture that begins as they do, with a #define, is
+	// taken to be an XBM.)
+	t_success = IO_NORMAL == IO_fgets(m_line, XPM_MAX_LINE, t_stream) &&
+		OXTCStringBeginsWith(m_line, "/* XPM") && OXTCStringContains(m_line + 6, " */") &&
+		xpm_read_v3_header(t_stream, t_width, t_height, m_chars_per_pixel, m_colors, m_color_chars, m_color_count);
 
 	if (t_success)
 	{

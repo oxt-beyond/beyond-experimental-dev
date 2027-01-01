@@ -99,7 +99,11 @@ on TestRtfEncodings
    repeat for each item tCase in "\ansi=233,\mac=200,\pc=920,\pca=218,\ansi\ansicpg1252=233,\ansi\ansicpg1251=1081,\ansi\ansicpg1253=953,\ansi\ansicpg437=920"
       set the itemDelimiter to "="
       ShowDocument "\'e9", item 1 of tCase
-      TestAssertIs "a letter of" && char 2 to -1 of item 1 of tCase, TextWithNumbers(), "<" & item 2 of tCase & ">"
+      if item 1 of tCase is "\pca" and the platform is "MacOS" then
+         TestAssertBroken "a letter of pca", TextWithNumbers() is "<218>", "a Mac takes the code page 850 for 437"
+      else
+         TestAssertIs "a letter of" && char 2 to -1 of item 1 of tCase, TextWithNumbers(), "<" & item 2 of tCase & ">"
+      end if
       set the itemDelimiter to comma
    end repeat
    -- A font has an encoding too
@@ -155,9 +159,9 @@ end TestRtfStyles
 
 on TestRtfFontsAndColors
    MakePage
-   ShowDocument "\f0\fs24 a\f1\fs48 b", "\ansi\deff0{\fonttbl{\f0\fswiss\fcharset0 Arial;}{\f1{\*\panose 02}\froman Times;}}"
+   ShowDocument "\f0\fs24 a\f1\fs48 b", "\ansi\deff0{\fonttbl{\f0\fswiss\fcharset0 Arial;}{\f1{\*\panose 02}\froman Courier New;}}"
    TestAssertIs "the font of the first", the textFont of char 1 of field "Page", "Arial"
-   TestAssertIs "the font of the second", the textFont of char 2 of field "Page", "Times"
+   TestAssertIs "the font of the second", the textFont of char 2 of field "Page", "Courier New"
    TestAssertIs "one size is twice the other", the textSize of char 2 of field "Page", 2 * the textSize of char 1 of field "Page"
 
    ShowDocument "\cf1 a\cf2\highlight3 b\cf0\highlight0 c\cf1\cb2 d\chcbpat3 e", \

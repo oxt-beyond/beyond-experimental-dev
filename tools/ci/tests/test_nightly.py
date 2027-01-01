@@ -40,6 +40,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -795,11 +796,12 @@ class TheFiles(unittest.TestCase):
         self.assertIn('OXT-Beyond-0.2.9-win-x86_64-setup.exe', names)
         self.assertIn('OXT-Beyond-0.2.9-mac-universal.dmg', names)
         self.assertIn('OXT-Beyond-0.2.9-linux-arm64.AppImage', names)
-        # each Linux download with GTK 2 and with GTK 3
+        # each Linux download with GTK 2 and with GTK 3: the one to take first
+        # has no GTK in its name
         for arch in ('x86_64', 'arm64'):
             for end in ('.tar.xz', '-core.tar.xz', '.AppImage'):
                 self.assertIn('OXT-Beyond-0.2.9-linux-%s%s' % (arch, end), names)
-                self.assertIn('OXT-Beyond-0.2.9-linux-%s-gtk3%s' % (arch, end), names)
+                self.assertIn('OXT-Beyond-0.2.9-linux-%s-gtk%d%s' % (arch, 5 - release_assets.LINUX_GTK, end), names)
         # the components a Core download leaves out, packed in the publish
         # job as a release's are, so that a Core nightly can add them
         self.assertIn('OXT-Beyond-0.2.9-components.txt', names)
@@ -865,10 +867,7 @@ class TheFiles(unittest.TestCase):
         self.assertIn('2026-12-10 06:23 UTC', text)
         self.assertIn('https://github.com/o/r/commit/%s' % HEAD, text)
         self.assertIn('[run 2](https://github.com/o/r/actions/runs/2)', text)
-        # which of the two Linux downloads to take, and what the other is
         self.assertIn('Linux with GTK 3: [run 4](https://github.com/o/r/actions/runs/4)', text)
-        self.assertIn('Take the one without `gtk3` in its name first', text)
-        self.assertIn('An old external that uses GTK 2 itself does not work in it.', text)
         self.assertIn('## Changes since the last release', text)
         # where a Core nightly's components come from
         self.assertIn('Tools > Components... installs them from the nightly it came from', text)
@@ -881,6 +880,18 @@ class TheFiles(unittest.TestCase):
         self.assertNotIn('Seth', text)
         self.assertNotIn('@someone', text)
         self.assertIn('* A fix (https://github.com/o/r/pull/720)', text)
+
+    def test_which_linux_download_to_take(self):
+        # and what the other is, by the GTK of the one to take first
+        for gtk, other, external in ((2, 'gtk3', 'An old external that uses GTK 2 itself does not work in it.'),
+                                     (3, 'gtk2', 'for a stack with an old external that uses GTK 2 itself, which does '
+                                                 'not work in the other.')):
+            with self.subTest(gtk=gtk), mock.patch.object(release_assets, 'LINUX_GTK', gtk):
+                text = nightly.notes(HEAD, CUT, '0.2.9', RUNS, 'https://github.com', 'o/r')
+                self.assertIn('Take the one without `%s` in its name first' % other, text)
+                self.assertIn('with `-%s` are the same program' % other, text)
+                self.assertIn(external, text)
+                self.assertNotIn('`-gtk%d`' % gtk, text)
 
     def test_the_changes_are_sorted_by_system(self):
         # titles of 0.2.10's nightlies, and where a reader looks for them

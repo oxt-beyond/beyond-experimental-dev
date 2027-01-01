@@ -117,8 +117,9 @@ its Wait button, and with its Close app button when it comes back (at most
 ANR_TAPS times). The back key of --back and
 --relaunch is pressed once the probe's window has the focus, and again
 (BACK_TRIES in all) only when the probe's window did not have it, another
-app's dialog was in front of it or the soft keyboard was up, which takes a
-back key first. The screen is saved as
+app's dialog was in front of it or the soft keyboard was up, or came up
+just then and closed for the key, which takes a back key first. The screen
+is saved as
 a PNG (--out), and the probe's own lines in the device's log are searched
 for its crash (the engine's caught attempt at an SSL library the package
 does not hold is expected, and only then: crash_lines). When it is not
@@ -141,7 +142,8 @@ the middle of a tablet's screen, and one package's stack must be where
 another's was, as the same stack for API 36 and for API 37 on Android 17,
 which keeps the shape of the first itself and leaves that of the second to
 the Java layer. --sound leaves the app, and asks Android whether its sound
-goes on, and by which service. --serve answers the network probe on this computer, which an
+goes on, and by which service. --check-jni has Android check each call that the
+engine makes into Java, and end the app at a wrong one (CheckJNI). --serve answers the network probe on this computer, which an
 emulator reaches as a device of its local network (NETWORK_PORT).
 
 boot waits until an emulator has booted (adb sees it and
@@ -249,7 +251,13 @@ TAP_TRIES = 2
 # the Java layer's probe came back from Android's permission dialog with
 # the keyboard up (its field has the focus; "InsetsController: show(ime(),
 # fromIme=true)", 58% of the screen its green where 90% is), and the one
-# back key closed the keyboard
+# back key closed the keyboard. In run 53081136120 the 16 KB image's probe
+# had just started again, its field with the focus, and the keyboard came up
+# after the look for it and before the key: it was not up a moment before,
+# the app was still there 20 s later, with no activity finished, and opened
+# again it showed 58% of its green. So the log is read after the key too:
+# the app's own "InsetsController: hide(ime()" since then says that the
+# keyboard had the key (keyboard_closings)
 BACK_TRIES = 2
 HELD_LIMIT = 5
 SCREEN_TRIES = 3
@@ -1136,7 +1144,7 @@ def png_from_rgba(w, h, rgba):
 
 
 # What in the device's log says the app crashed or could not load its code
-CRASH = r'FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed|Fatal signal|has stopped|ANR in ' + re.escape(IDENTIFIER)
+CRASH = r'FATAL EXCEPTION|JNI DETECTED ERROR|UnsatisfiedLinkError|dlopen failed|Fatal signal|has stopped|ANR in ' + re.escape(IDENTIFIER)
 
 # Every Android standalone asks for SSL as it starts (mblmain.cpp's
 # revandroid_loadExternalLibrary("revsecurity"), LiveCode's since 2014);
@@ -3376,9 +3384,15 @@ def takes_every_size(args, adb, a, pid, names):
             what, across, down, share = SIZES[0]
             window, density = resize(across, down, share)
             look(what + ' while the keyboard shows', window, sizes[window], covered=True, density=density)
-            if keyboard_shown(a) is not False and not keyboard(window, False):
+            up = keyboard_shown(a) is not False
+            closings = keyboard_closings(a, pid)
+            if up and not keyboard(window, False):
                 problems.append('the keyboard did not go in %d s' % KEYBOARD_WAIT)
             else:
+                if up and not keyboard_closings(a, pid) - closings:
+                    # back_lost goes by this line, and would be blind without it
+                    problems.append('the keyboard went, and the log has no "InsetsController: hide(ime()" of the '
+                                    'probe\'s, by which a back key that the keyboard had is known')
                 look(what + ' once the keyboard has gone', window, sizes[window], density=density)
             back(share)
             look('its own again after the keyboard', own, first)
@@ -3478,9 +3492,10 @@ def starts_again_for_density(args, adb, a, pid, names, what='density change', su
     return problems
 
 
-def say_window_and_log(a, pids):
+def say_window_and_log(a, pids, since='the change'):
     """Which window has the focus now, and what the device's log has now of
-    these processes of the probe. The story that ends the step reads the
+    these processes of the probe (since: what was done after the log was
+    last cleared). The story that ends the step reads the
     log as it was before the changes: in run 52888276314 the screen was not
     green for 60 s after the return to its own density, the new process had
     started, been resumed and drawn its window (wm_activity_launch_time),
@@ -3490,7 +3505,7 @@ def say_window_and_log(a, pids):
     log('The window with the focus now: %s' % (line or 'dumpsys window does not say'))
     _, now = a('logcat', '-d', '-v', 'brief')
     for heading, lines in probe_story(now, '', pids)[:2]:
-        log('%s, since the change:%s' % (heading, '' if lines else ' none'))
+        log('%s, since %s:%s' % (heading, since, '' if lines else ' none'))
         for line in lines:
             log('  ' + line)
 
@@ -3543,37 +3558,69 @@ def keyboard_shown(a):
     return None if not m else m.group(1) == 'true'
 
 
-def press_back(a):
+# The line with which an app's InsetsController says that its window's soft
+# keyboard goes away, as `logcat -v epoch` gives it: the time in seconds,
+# the process and thread, the level, the tag and the words
+KEYBOARD_CLOSES = re.compile(r'\s*(\d+(?:\.\d+)?)\s+(\d+)\s+\d+\s+[VDIWEFS]\s+InsetsController\s*:\s*hide\(ime\(\)')
+
+
+def keyboard_closings(a, pid):
+    """The times at which the log has the probe's process `pid` say that its
+    soft keyboard goes away (KEYBOARD_CLOSES)."""
+    _, said = a('logcat', '-d', '-v', 'epoch', '-s', 'InsetsController')
+    found = (KEYBOARD_CLOSES.match(line) for line in (said or '').splitlines())
+    return {m.group(1) for m in found if m and m.group(2) in pid.split()}
+
+
+def probe_finishes(a):
+    """How many of the events buffer's lines say that one of the probe's
+    activities finished (wm_finish_activity; am_finish_activity before
+    Android 11)."""
+    _, events = a('logcat', '-d', '-b', 'events', '-v', 'brief')
+    return sum(1 for x in (events or '').splitlines()
+               if IDENTIFIER in x and re.search(r'\b[aw]m_finish_activity\b', x))
+
+
+def press_back(a, pid):
     """Presses the back key once the probe's window can have it: another
     app's "isn't responding" dialog in front of it is answered, and its
-    window is given FOCUS_WAIT s to have the focus. Returns what stood
-    between the key and the probe as it was pressed, for a key that then
-    does nothing (back_lost): whether its window had the focus (None when
-    dumpsys window does not say) and that line, and whether the soft
-    keyboard was up (None when dumpsys input_method does not say)."""
+    window is given FOCUS_WAIT s to have the focus. pid: the probe's
+    process. Returns how things stood as the key was pressed, for a key
+    that then does nothing (back_lost): whether the probe's window had the
+    focus (None when dumpsys window does not say) and that line, whether
+    the soft keyboard was up (None when dumpsys input_method does not say),
+    when it had gone away so far (keyboard_closings), and how many of the
+    probe's activities had finished (probe_finishes)."""
     answer_other_anr(a)
     focused, focus = probe_focus(a)
     asked = time.time()
     while focused is False and time.time() - asked < FOCUS_WAIT:
         time.sleep(1)
         focused, focus = probe_focus(a)
+    finished = probe_finishes(a)
+    closings = keyboard_closings(a, pid)
     keyboard = keyboard_shown(a)
     a('shell', 'input', 'keyevent', 'KEYCODE_BACK')
-    return focused, focus, keyboard
+    return focused, focus, keyboard, closings, finished
 
 
-def back_lost(a, before):
-    """Why a back key that did nothing may never have reached the probe,
-    as a list, empty when nothing stood in its way: `before` is what
-    press_back returned for it, and another app's "isn't responding"
-    dialog in front of the probe now is answered and named."""
-    focused, focus, keyboard = before
+def back_lost(a, before, pid):
+    """Why a back key that did nothing may never have reached the probe
+    (its process pid), as a list, empty when nothing stood in its way:
+    `before` is what press_back returned for it, and another app's "isn't
+    responding" dialog in front of the probe now is answered and named. A
+    key after which the probe's activity finished did reach it."""
+    focused, focus, keyboard, closings, finished = before
+    other = answer_other_anr(a)
+    if probe_finishes(a) > finished:
+        return []
     why = []
     if focused is False:
         why.append('the probe\'s window did not have the focus (%s)' % focus)
     if keyboard:
         why.append('the soft keyboard was up, and Android gives it a back key first')
-    other = answer_other_anr(a)
+    elif keyboard_closings(a, pid) - closings:
+        why.append('the soft keyboard came up just then and closed, and Android gives it a back key first')
     if other:
         why.append('%s was not responding, its dialog in front of the probe' % other)
     return why
@@ -3719,7 +3766,7 @@ def opens_again_after_quit(args, adb, a, pid, names):
     a('logcat', '-c')
     why = []
     for press in range(1, BACK_TRIES + 1):
-        before = press_back(a)
+        before = press_back(a, pid)
         ended = time.time()
         left = pid
         while time.time() - ended < END_WAIT:
@@ -3732,10 +3779,12 @@ def opens_again_after_quit(args, adb, a, pid, names):
         if left != pid:
             break
         # what stood between the key and the probe's backKey
-        why = back_lost(a, before)
+        why = back_lost(a, before, pid)
         if not why or press == BACK_TRIES:
             break
         log('  The back key did not reach the probe, as %s: pressing it again' % '; '.join(why))
+    if left == pid:
+        say_window_and_log(a, {pid}, 'the back key')
     status, out = a('shell', 'am', 'start', '-W', '-n', IDENTIFIER + '/.mblandroid')
     log('Opened again: %s' % ' | '.join(x.strip() for x in out.splitlines() if x.strip()))
     share, after, shot = green_again(adb, args.serial, a, RETURN_WAIT)
@@ -3805,9 +3854,25 @@ def device(args):
     try:
         return device_again(args)
     finally:
+        if getattr(args, 'check_jni', False):
+            check_jni(args, False)
         if server:
             server.shutdown()
             server.server_close()
+
+
+# What Android's runtime says in the log as an app starts whose calls of Java it
+# checks. Without that line --check-jni would pass whatever the engine does
+JNI_CHECKED = r'(?m)^\w/[^(]*\(\s*(\d+)\): Late-enabling .*(?:-Xcheck:jni|CheckJNI)'
+
+
+def check_jni(args, on):
+    """--check-jni: whether Android checks the calls into Java (CheckJNI) of
+    each app that starts from now on. It does so for an app that may be
+    debugged, which a package of the builder's is not, and for every app while
+    this property is 1."""
+    run([adb_path(args.sdk), '-s', args.serial, 'shell', 'setprop', 'debug.checkjni', '1' if on else '0'],
+        timeout=60)
 
 
 def device_again(args):
@@ -3871,6 +3936,8 @@ def device_once(args):
                                                        out.strip()[-800:])], []
         log('Installed %s' % os.path.basename(args.apk))
     quiet_after_install(a)
+    if getattr(args, 'check_jni', False):
+        check_jni(args, True)
     a('logcat', '-c')
     status, out = a('shell', 'am', 'start', '-W', '-n', IDENTIFIER + '/.mblandroid')
     log('Started: %s' % ' | '.join(x.strip() for x in out.splitlines() if x.strip()))
@@ -3941,6 +4008,12 @@ def device_once(args):
         crash, expected, others = crash_lines(logcat, names, pids)
     log('The probe\'s processes in the log: %s' % (', '.join(sorted(pids)) or
                                                   'none known, so every line is read as its'))
+    if getattr(args, 'check_jni', False):
+        if pids.intersection(re.findall(JNI_CHECKED, logcat)):
+            log('Android checks the probe\'s calls into Java')
+        else:
+            problems.append('Android does not say that it checks the probe\'s calls into Java (debug.checkjni: no '
+                            'line of the probe\'s in the log that it enables -Xcheck:jni)')
     for line in expected:
         log('Expected (the package has no SSL library, and the engine runs on without it): %s' % line)
     if others:
@@ -4050,7 +4123,7 @@ def device_once(args):
         # when something stood between it and the probe: BACK_TRIES)
         why = []
         for press in range(1, BACK_TRIES + 1):
-            before = press_back(a)
+            before = press_back(a, pid)
             back = 0.0
             brgba = b''
             pressed = time.time()
@@ -4069,7 +4142,7 @@ def device_once(args):
             after = pid_now(a)
             if back >= 0.25 or not after.strip():
                 break
-            why = back_lost(a, before)
+            why = back_lost(a, before, pid)
             if not why or press == BACK_TRIES:
                 break
             log('  The back key did not reach the probe\'s backKey (%.0f%% of the screen its back colour), as %s: '
@@ -4639,6 +4712,8 @@ def main(argv=None):
     d.add_argument('--sound', action='store_true',
                    help='once green, go to the Home screen: the sound probe\'s sound must go on, on Android 17 and newer '
                         'from a service in the foreground, on older Android without one')
+    d.add_argument('--check-jni', action='store_true',
+                   help='have Android check the engine\'s calls into Java (CheckJNI), and end the app at a wrong one')
     d.add_argument('--serve', action='store_true',
                    help='answer the network probe on this computer (port %d) while it runs' % NETWORK_PORT)
     d.add_argument('--sizes', action='store_true',

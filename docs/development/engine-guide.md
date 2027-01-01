@@ -79,9 +79,10 @@ strictly.
 one, is with the fields because it needs them, and the clipboard is there for the same
 reason.
 
-**The numbers,** in December 2026, for the Linux engine that standalones use (built for
-GTK 2): 453 source files, 407 of them on the ground. From layer 1 to layer 13 they are 60, 236,
-11, 8, 25, 21, 15, 24, 7, 2, 9, 3 and 32. When this was first counted, 64 were free. The
+**The numbers,** for the Linux engine that standalones use (built for GTK 2): 462 source files,
+414 of them on the ground (January 2027). When this was first counted, 64 were free. In December
+2026, with 453 files, the layers from 1 to 13 had 60, 236, 11, 8, 25, 21, 15, 24, 7, 2, 9, 3 and
+32 of them. The
 [map](https://sethmorrowsoftware.github.io/beyond-experimental/map/#engine) and
 `engine_links.py report` have the numbers of today.
 
@@ -130,7 +131,7 @@ it has limits you should know:
   cases are on its list, which only gets shorter.)
 * **Each system has its own files.** The layers are those of Linux. The Windows, Mac,
   Android and web builds are checked too: what stands on the ground there stays on it, and
-  their groups do not grow. On the ground are 413 of 460 files on Windows, 425 of 468 on
+  their groups do not grow. On the ground are 413 of 460 files on Windows, 426 of 469 on
   the Mac and on Android, and 386 of 428 in the web engine.
 
 ## Where to look

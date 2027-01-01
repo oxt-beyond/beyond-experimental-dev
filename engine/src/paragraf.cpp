@@ -1697,7 +1697,7 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 	OXTLine *lptr = lines;
 	uint16_t theight;
 	if (fixedheight == 0)
-		theight = ceilf(lptr->GetHeight());
+		theight = OXTRealToInteger<uint16_t>(ceilf(lptr->GetHeight()));
 	else
 		theight = fixedheight;
 	
@@ -1708,7 +1708,7 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 		ty += theight;
 		lptr = lptr->next();
 		if (fixedheight == 0)
-            theight = ceilf(lptr->GetHeight());
+            theight = OXTRealToInteger<uint16_t>(ceilf(lptr->GetHeight()));
 	};
 
 	// MW-2012-01-08: [[ ParaStyles ]] Adjust the end of processing to

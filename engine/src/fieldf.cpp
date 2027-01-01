@@ -812,7 +812,7 @@ void OXTField::centerfound()
 
 	// MW-2012-01-25: [[ FieldMetrics ]] Convert x and y to card co-ords.
 	x += getcontentx();
-	int4 y = getcontenty() + paragraphtoy(foundpgptr) + smally;
+	int4 y = OXTRealToInteger<int4>(getcontenty() + paragraphtoy(foundpgptr) + smally);
 	OXTRectangle mrect = getfrect();
 
 	if (y < mrect.y - rect.y)
@@ -830,7 +830,7 @@ void OXTField::centerfound()
 		y -= offset;
 	}
 
-	setfocus(x, y);
+	setfocus(OXTRealToInteger<int2>(x), y);
 
 	// MW-2011-08-18: [[ Layers ]] Invalidate the whole object.
 	layer_redrawall();

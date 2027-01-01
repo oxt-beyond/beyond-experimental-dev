@@ -330,7 +330,7 @@ void OXTLine::setscents(OXTBlock *bptr)
 
 uint2 OXTLine::getdirtywidth()
 {
-	return dirtywidth;
+	return OXTRealToInteger<uint2>(dirtywidth);
 }
 
 void OXTLine::clean()
@@ -354,7 +354,7 @@ void OXTLine::GetRange(findex_t &i, findex_t &l)
 uint2 OXTLine::getwidth()
 {
     // AL-2014-10-21: [[ Bug 13403 ]] Returned line width as integer needs to be rounded up
-	return ceil(width);
+	return OXTRealToInteger<uint2>(ceil(width));
 }
 
 coord_t OXTLine::GetAscent() const
@@ -612,7 +612,7 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int16_t p_linewidth)
     {
         // Get the starting position for this segment
         int16_t t_segment_pos;
-        t_segment_pos = CalculateTabPosition(t_segments, ceilf(t_last_segment_end));
+        t_segment_pos = CalculateTabPosition(t_segments, OXTRealToInteger<int16_t>(ceilf(t_last_segment_end)));
         
         // Set the alignment of the segment.
         // This is done early to ensure all segments have an alignment set.
@@ -636,7 +636,7 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int16_t p_linewidth)
 
         // Position at which the next segment will be placed
         coord_t t_next_segment_pos;
-        t_next_segment_pos = CalculateTabPosition(t_segments + 1, t_segment_pos + ceilf(t_segment_width));
+        t_next_segment_pos = CalculateTabPosition(t_segments + 1, OXTRealToInteger<int16_t>(t_segment_pos + ceilf(t_segment_width)));
         
         // The last segment of the line should be no larger than its contents
         // (because it doesn't contain the whitespace of another tab) unless it
@@ -656,8 +656,9 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int16_t p_linewidth)
         // Tell the segment its boundaries. If the line is right-to-left, some
         // post-processing will be required to fix up the boundaries.
         int16_t t_left, t_right, t_top, t_bottom;
+        // (A line can be wider than an int16_t goes, and its last bits are taken then)
         t_left = t_segment_pos;
-        t_right = ceilf(t_next_segment_pos);
+        t_right = OXTRealToInteger<int16_t>(ceilf(t_next_segment_pos));
         t_top = 0;
         t_bottom = 0;
         sgptr->SetBoundaries(t_left, t_right, t_top, t_bottom);
@@ -680,8 +681,8 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int16_t p_linewidth)
         do
         {
             int16_t t_left, t_right, t_top, t_bottom;
-            t_left = width - sgptr->GetRight();
-            t_right = width - sgptr->GetLeft();
+            t_left = OXTRealToInteger<int16_t>(width - sgptr->GetRight());
+            t_right = OXTRealToInteger<int16_t>(width - sgptr->GetLeft());
             t_top = 0;
             t_bottom = 0;
             sgptr->SetBoundaries(t_left, t_right, t_top, t_bottom);
@@ -703,11 +704,11 @@ OXTLine *OXTLine::DoLayout(bool p_flow, int16_t p_linewidth)
                 break;
                 
             case kOXTParagraphTextAlignCenter:
-                m_offset = (p_linewidth - width) / 2;
+                m_offset = OXTRealToInteger<int16_t>((p_linewidth - width) / 2);
                 break;
                 
             case kOXTParagraphTextAlignRight:
-                m_offset = p_linewidth - width;
+                m_offset = OXTRealToInteger<int16_t>(p_linewidth - width);
                 break;
         }
     }

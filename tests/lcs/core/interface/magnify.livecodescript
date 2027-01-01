@@ -25,7 +25,7 @@ script can make.
 
 constant kStack = "MagnifyTest"
 
-local sBefore
+local sBefore, sCorner
 
 on TestTeardown
    local tStack, tName
@@ -203,12 +203,29 @@ on TestMagnifyPaints
    delete file tFile
 end TestMagnifyPaints
 
--- A place of an image (which is at 10,10 of its card) as one in Magnify, which shows it
--- from 34,14 on. (In the middle of the eight by eight that are one there)
+-- The place of an image that Magnify has in its corner: 34,14, as it shows 32 by 32 from
+-- its middle, or another on a phone, where it is as large as the screen once it has been
+-- open. (A dot that is painted there says it)
+private command _FindCornerOfMagnify
+   repeat 2 times
+      set the magnify of image "one" of card 1 of stack kStack to false
+      set the magnify of image "one" of card 1 of stack kStack to true
+   end repeat
+   set the defaultStack to "Magnify"
+   choose pencil tool
+   drag from 4,4 to 4,4
+   set the magnify of image "one" of card 1 of stack kStack to false
+   put _GreenIn("one") into sCorner
+   TestAssertIs "a dot is painted in Magnify", the number of words of sCorner, 1
+end _FindCornerOfMagnify
+
+-- A place of an image as one in Magnify. (In the middle of the eight by eight that are one
+-- there)
 private function _InMagnify pPoint
-   return (item 1 of pPoint - 34) * 8 + 4, (item 2 of pPoint - 14) * 8 + 4
+   return (item 1 of pPoint - item 1 of sCorner) * 8 + 4, (item 2 of pPoint - item 2 of sCorner) * 8 + 4
 end _InMagnify
 
+-- (The image is at 10,10 of its card)
 private function _OnTheCard pPoint
    return item 1 of pPoint + 10, item 2 of pPoint + 10
 end _OnTheCard
@@ -230,6 +247,7 @@ on TestMagnifyPaintsWithEachTool
    set the startAngle to 0
    set the arcAngle to 360
    set the roundRadius to 4
+   _FindCornerOfMagnify
    repeat for each item tTool in "line,rectangle,oval,round rect,regular polygon,curve,polygon"
       _MakeDataAgain "one"
       _MakeDataAgain "two"

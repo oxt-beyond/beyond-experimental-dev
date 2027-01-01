@@ -924,12 +924,12 @@ void OXTScrollbar::setborderwidth(uint1 nw)
 	int2 d = nw - borderwidth;
 	if (rect.width <= rect.height)
 	{
-		rect.width += d << 1;
+		rect.width += d * 2;
 		rect.x -= d;
 	}
 	else
 	{
-		rect.height += d << 1;
+		rect.height += d * 2;
 		rect.y -= d;
 	}
 	borderwidth = nw;

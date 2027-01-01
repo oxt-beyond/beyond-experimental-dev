@@ -72,8 +72,10 @@ bool OXTImage::get_rep_and_transform(OXTImageRep *&r_rep, bool &r_has_transform,
 	if (m_has_transform && OXTGAffineTransformIsRectangular(m_transform) && resizequality == INTERPOLATION_BICUBIC && m_center_rect.x == INT16_MIN)
 	{
 		bool t_h_flip, t_v_flip;
-		t_h_flip = m_transform.a == -1.0;
-		t_v_flip = m_transform.d == -1.0;
+		// OXT-Beyond: (-1 is only in a picture that keeps its size: one that
+		//   has another was not flipped)
+		t_h_flip = m_transform.a < 0.0;
+		t_v_flip = m_transform.d < 0.0;
 
 		if (m_resampled_rep != nil && m_resampled_rep->Matches(rect.width, rect.height, t_h_flip, t_v_flip, m_rep))
 			r_rep = m_resampled_rep;

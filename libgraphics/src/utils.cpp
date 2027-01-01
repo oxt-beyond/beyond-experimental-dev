@@ -783,6 +783,22 @@ OXTGRectangle OXTGRectangleApplyAffineTransform(const OXTGRectangle& p_rect, con
 		// so the basic rectangle shape remains the same, we just need to translate the origin and scale the width and height
 		t_transformed_rect . origin = OXTGPointApplyAffineTransform(p_rect . origin, p_transform);
 		t_transformed_rect . size = OXTGSizeApplyAffineTransform(p_rect . size, p_transform);
+
+		// OXT-Beyond: a transform that mirrors puts the corner on the other
+		// side. The rectangle had a width or a height below 0 then, which
+		// nothing that it was given to could do anything with: a flipped
+		// picture's imageData was empty, and so was a text on a canvas that
+		// is mirrored.
+		if (p_transform . a < 0.0f)
+		{
+			t_transformed_rect . origin . x += t_transformed_rect . size . width;
+			t_transformed_rect . size . width = -t_transformed_rect . size . width;
+		}
+		if (p_transform . d < 0.0f)
+		{
+			t_transformed_rect . origin . y += t_transformed_rect . size . height;
+			t_transformed_rect . size . height = -t_transformed_rect . size . height;
+		}
 	}
 	else
 	{
@@ -886,14 +902,16 @@ OXTGIntegerRectangle OXTGIntegerRectangleIntersection(const OXTGIntegerRectangle
 OXTGIntegerRectangle OXTGRectangleGetBounds(const OXTGRectangle &p_rect)
 {
 	int32_t t_left, t_right, t_top, t_bottom;
-	t_left = floor(p_rect.origin.x);
-	t_top = floor(p_rect.origin.y);
-	t_right = ceil(p_rect.origin.x + p_rect.size.width);
-	t_bottom = ceil(p_rect.origin.y + p_rect.size.height);
+	t_left = OXTRealToInteger<int32_t>(floor(p_rect.origin.x));
+	t_top = OXTRealToInteger<int32_t>(floor(p_rect.origin.y));
+	t_right = OXTRealToInteger<int32_t>(ceil(p_rect.origin.x + p_rect.size.width));
+	t_bottom = OXTRealToInteger<int32_t>(ceil(p_rect.origin.y + p_rect.size.height));
 	
+	// (Without a sign, as from one end of the numbers to the other is further than an
+	// int32_t goes)
 	int32_t t_width, t_height;
-	t_width = t_right - t_left;
-	t_height = t_bottom - t_top;
+	t_width = (int32_t)((uint32_t)t_right - (uint32_t)t_left);
+	t_height = (int32_t)((uint32_t)t_bottom - (uint32_t)t_top);
 	
 	// [[ Bug 11349 ]] Out of bounds content displayed since getting integer
 	//   bounds of an empty rect is not empty.

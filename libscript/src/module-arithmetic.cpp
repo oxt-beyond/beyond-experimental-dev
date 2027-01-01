@@ -279,12 +279,13 @@ extern "C" OXT_DLLEXPORT_DEF void OXTArithmeticEvalIntegerWrapInteger(integer_t 
     if (p_right == 0)
         return;
     
-    integer_t t_y;
-	t_y = p_left > 0 ? p_right : -p_right;
+	// (As real numbers, as the least integer has no positive one)
+	double t_y;
+	t_y = p_left > 0 ? double(p_right) : -double(p_right);
 	if (p_left >= 0)
-		r_output = (fmod(double(p_left - 1), double(t_y)) + 1);
+		r_output = (fmod(double(p_left) - 1, t_y) + 1);
 	else
-		r_output = -(fmod(double(-p_left - 1), double(t_y)) + 1);
+		r_output = -(fmod(-double(p_left) - 1, t_y) + 1);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void OXTArithmeticEvalRealWrapReal(double p_left, double p_right, double& r_output)

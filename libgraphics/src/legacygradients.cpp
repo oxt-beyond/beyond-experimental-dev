@@ -251,8 +251,8 @@ public:
             m_ramp[m_ramp_length] = m_ramp[m_ramp_length - 1];
             
             m_bilinear = p_shader.m_gradient->m_filter != kOXTGImageFilterNone;
-            m_origin_x = t_transform.tx;
-            m_origin_y = t_transform.ty;
+            m_origin_x = OXTRealToInteger<int32_t>(t_transform.tx);
+            m_origin_y = OXTRealToInteger<int32_t>(t_transform.ty);
             m_mirror = p_shader.m_gradient->m_mirror;
             m_repeats = p_shader.m_gradient->m_repeats;
             m_wrap = p_shader.m_gradient->m_wrap;

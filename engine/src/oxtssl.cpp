@@ -797,8 +797,7 @@ bool OXTSSLContextLoadCertificates(SSL_CTX *p_ssl_ctx, OXTStringRef *r_error)
 				}
 			}
 		}
-		if (certs != NULL)
-			delete certs;
+		delete[] certs;
 	}
 	else
 	{

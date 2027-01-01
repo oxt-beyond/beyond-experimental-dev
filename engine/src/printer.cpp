@@ -401,13 +401,13 @@ OXTRectangle OXTPrinter::GetPageRectangle(void) const
 
 	if (m_page_orientation == PRINTER_ORIENTATION_PORTRAIT || m_page_orientation == PRINTER_ORIENTATION_REVERSE_PORTRAIT)
 	{
-		t_page . width = (int)ceil(m_page_width / m_page_scale);
-		t_page . height = (int)ceil(m_page_height / m_page_scale);
+		t_page . width = OXTRealToInteger<int>(ceil(m_page_width / m_page_scale));
+		t_page . height = OXTRealToInteger<int>(ceil(m_page_height / m_page_scale));
 	}
 	else
 	{
-		t_page . width = (int)ceil(m_page_height / m_page_scale);
-		t_page . height = (int)ceil(m_page_width / m_page_scale);
+		t_page . width = OXTRealToInteger<int>(ceil(m_page_height / m_page_scale));
+		t_page . height = OXTRealToInteger<int>(ceil(m_page_width / m_page_scale));
 	}
 
 	return t_page;
@@ -824,10 +824,10 @@ void OXTPrinter::ResetLayout(void)
 bool OXTPrinter::CalculateLayout(const OXTRectangle& p_src_rect, OXTRectangle& r_dst_rect)
 {
 	int32_t t_dst_width;
-	t_dst_width = (int32_t)ceil(m_layout_scale * p_src_rect . width);
+	t_dst_width = OXTRealToInteger<int32_t>(ceil(m_layout_scale * p_src_rect . width));
 	
 	int32_t t_dst_height;
-	t_dst_height = (int32_t)ceil(m_layout_scale * p_src_rect . height);
+	t_dst_height = OXTRealToInteger<int32_t>(ceil(m_layout_scale * p_src_rect . height));
 	
 	int32_t t_maximum_x;
 	t_maximum_x = m_page_width - m_page_right_margin;

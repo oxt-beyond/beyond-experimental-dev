@@ -114,11 +114,13 @@ OXTChunk::OXTChunk(Boolean isforset)
 	next = NULL;
     
     // MW-2014-05-28: [[ Bug 11928 ]] We assume (at first) we are not a transient text chunk (i.e. one that is evaluated from a var).
-    m_transient_text_chunk = false;
+    m_own_parts = nil;
 }
 
 OXTChunk::~OXTChunk()
 {
+	give_back_components();
+	delete[] m_own_parts;
 	delete url;
 	while (stack != NULL)
 	{
@@ -711,78 +713,82 @@ OXTVarref *OXTChunk::getrootvarref(void)
 	return NULL;
 }
 
-void OXTChunk::take_components(OXTChunk *tchunk)
+OXTCRef *OXTChunk::* const OXTChunk::kTextParts[OXTChunk::kTextPartCount] =
 {
-    if (tchunk->byte != NULL)
-	{
-		delete byte;
-		byte = tchunk->byte;
-		tchunk->byte = NULL;
+    &OXTChunk::cline, &OXTChunk::paragraph, &OXTChunk::sentence, &OXTChunk::item,
+    &OXTChunk::word, &OXTChunk::trueword, &OXTChunk::token, &OXTChunk::character,
+    &OXTChunk::codepoint, &OXTChunk::codeunit, &OXTChunk::byte,
+};
+
+// The parts that the chunk of a text names ("word 2 of field 1") are used as if the
+// statement had them. Those of its own come back before the next text's are taken.
+bool OXTChunk::take_components(OXTChunk *tchunk)
+{
+    if (m_own_parts == nil)
+    {
+        m_own_parts = new (nothrow) OXTCRef *[kTextPartCount];
+        if (m_own_parts == nil)
+            return false;
+        for (int i = 0; i < kTextPartCount; i++)
+            m_own_parts[i] = this ->* kTextParts[i];
     }
-    if (tchunk->codeunit != NULL)
-	{
-		delete codeunit;
-		codeunit = tchunk->codeunit;
-		tchunk->codeunit = NULL;
+    else
+        give_back_components();
+
+    for (OXTCRef *OXTChunk::* t_part : kTextParts)
+    {
+        if (tchunk ->* t_part != nil)
+        {
+            this ->* t_part = tchunk ->* t_part;
+            tchunk ->* t_part = nil;
+        }
     }
-    if (tchunk->codepoint != NULL)
-	{
-		delete codepoint;
-		codepoint = tchunk->codepoint;
-		tchunk->codepoint = NULL;
+
+    return true;
+}
+
+void OXTChunk::give_back_components(void)
+{
+    if (m_own_parts == nil)
+        return;
+
+    for (int i = 0; i < kTextPartCount; i++)
+    {
+        OXTCRef *&x_part = this ->* kTextParts[i];
+        if (x_part != m_own_parts[i])
+        {
+            delete x_part;
+            x_part = m_own_parts[i];
+        }
     }
-	if (tchunk->character != NULL)
-	{
-		delete character;
-		character = tchunk->character;
-		tchunk->character = NULL;
-	}
-	if (tchunk->token != NULL)
-	{
-		delete token;
-		token = tchunk->token;
-		tchunk->token = NULL;
-	}
-	if (tchunk->word != NULL)
-	{
-		delete word;
-		word = tchunk->word;
-		tchunk->word = NULL;
-	}
-    if (tchunk->trueword != NULL)
-	{
-		delete trueword;
-		trueword = tchunk->trueword;
-		tchunk->trueword = NULL;
+}
+
+// The numbers of parts are worked out by functions, which can run the same statement
+// with another text. So parts that were taken are in a chunk of their own meanwhile.
+OXT_NOT_DURING_CALLS void OXTChunk::marktakencomponents(OXTExecContext& ctxt, bool p_force, bool p_whole_chunk, OXTMarkedText& x_mark)
+{
+    OXTChunk *t_taken = new (nothrow) OXTChunk(False);
+    if (t_taken == nil)
+    {
+        ctxt . LegacyThrow(EE_NO_MEMORY);
+        return;
     }
-	if (tchunk->item != NULL)
-	{
-		delete item;
-		item = tchunk->item;
-		tchunk->item = NULL;
-	}
-    if (tchunk->sentence != NULL)
-	{
-		delete sentence;
-		sentence = tchunk->sentence;
-		tchunk->sentence = NULL;
+
+    for (int i = 0; i < kTextPartCount; i++)
+    {
+        t_taken ->* kTextParts[i] = this ->* kTextParts[i];
+        this ->* kTextParts[i] = m_own_parts[i];
     }
-    if (tchunk->paragraph != NULL)
-	{
-		delete paragraph;
-		paragraph = tchunk->paragraph;
-		tchunk->paragraph = NULL;
+
+    t_taken -> mark(ctxt, p_force, p_whole_chunk, x_mark);
+
+    give_back_components();
+    for (OXTCRef *OXTChunk::* t_part : kTextParts)
+    {
+        this ->* t_part = t_taken ->* t_part;
+        t_taken ->* t_part = nil;
     }
-	if (tchunk->cline != NULL)
-	{
-		delete cline;
-		cline = tchunk->cline;
-		tchunk->cline = NULL;
-    }
-    
-    // MW-2014-05-28: [[ Bug 11928 ]] As soon as we take components from a chunk then
-    //   mark us as transient text, so that we don't use the same components next time.
-    m_transient_text_chunk = true;
+    delete t_taken;
 }
 
 bool OXTChunk::getobj(OXTExecContext& ctxt, OXTObjectPtr& r_object, Boolean p_recurse)
@@ -861,9 +867,8 @@ void OXTChunk::getoptionalobj(OXTExecContext& ctxt, OXTObjectPtr &r_object, Bool
                 
                 if (!t_error)
                 {
-                    if (tchunk->getobj(ctxt, t_object, False))
-                        take_components(tchunk);
-                    else
+                    if (!tchunk->getobj(ctxt, t_object, False) ||
+                        !take_components(tchunk))
                         t_error= true;
                 }
                 
@@ -1652,6 +1657,12 @@ void OXTChunk::mark(OXTExecContext &ctxt, bool force, bool wholechunk, OXTMarked
     // SN-2014-09-03: [[ Bug 13314 ]] OXTMarkedText::changed updated to store the number of chars appended
     x_mark . changed = 0;
     bool t_further_chunks = false;
+    
+    if (m_own_parts != nil)
+    {
+        marktakencomponents(ctxt, force, wholechunk, x_mark);
+        return;
+    }
     
     if (cline != nil)
     {
@@ -3335,7 +3346,7 @@ bool OXTChunk::issubstringchunk(void) const
 	if (destvar == nil)
 		return false;
 
-    if (m_transient_text_chunk)
+    if (m_own_parts != nil)
         return false;
     
 	if (isstringchunk() || isdatachunk())

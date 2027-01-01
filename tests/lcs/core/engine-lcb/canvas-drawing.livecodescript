@@ -493,6 +493,63 @@ on TestCanvasEffects
    TestAssertIs "and not outside", DrawnRect(), "5,2,15,8"
 end TestCanvasEffects
 
+-- The colors of a row of pixels
+private function RowOf pY, pBackwards
+   local tX, tRow
+   repeat with tX = 0 to sWidth - 1
+      if pBackwards then
+         put PixelAt(tX, pY) & space before tRow
+      else
+         put PixelAt(tX, pY) & space after tRow
+      end if
+   end repeat
+   return tRow
+end RowOf
+
+-- Each pixel as near as CheckNear has it
+private command CheckRow pWhat, pRow, pExpected
+   local tX, tPart, tNear
+   put true into tNear
+   repeat with tX = 1 to the number of words of pExpected
+      repeat with tPart = 0 to 3
+         if abs(PartOf(word tX of pRow, tPart) - PartOf(word tX of pExpected, tPart)) > 8 then
+            put false into tNear
+         end if
+      end repeat
+   end repeat
+   TestAssert pWhat, tNear
+   if not tNear then
+      TestDiagnostic "expected near:" && pExpected
+      TestDiagnostic "          got:" && pRow
+   end if
+end CheckRow
+
+-- On a canvas that is mirrored, or turned halfway round, an effect is the other way round too,
+-- and as large. There was none: its size was below 0
+on TestCanvasEffectsMirrored
+   local tType, tEffect, tRow
+   repeat for each item tType in "color overlay,outer shadow,inner shadow,outer glow,inner glow"
+      if tType contains "shadow" then
+         put BlueEffect(tType, 3) into tEffect
+      else
+         put BlueEffect(tType) into tEffect
+      end if
+      Draw ListOf("translate", ListOf(10,5)), ListOf("begin effect", tType, tEffect), ColorStep(1,0,0), FillStep(-3,-3,3,3), ListOf("end layer")
+      put RowOf(5, true) into tRow
+      Draw ListOf("translate", ListOf(10,5)), ListOf("scale", ListOf(-1,1)), ListOf("begin effect", tType, tEffect), ColorStep(1,0,0), FillStep(-3,-3,3,3), ListOf("end layer")
+      CheckRow tType && "on a mirrored canvas", RowOf(5), tRow
+      Draw ListOf("translate", ListOf(10,5)), ListOf("rotate", 180), ListOf("begin effect", tType, tEffect), ColorStep(1,0,0), FillStep(-3,-3,3,3), ListOf("end layer")
+      CheckRow tType && "on a canvas turned halfway round", RowOf(5), tRow
+   end repeat
+   -- a shadow to the right goes down when the canvas is turned a quarter of the way round
+   Draw ListOf("translate", ListOf(10,5)), ListOf("rotate", 90), ListOf("begin effect", "outer shadow", BlueEffect("outer shadow", 3)), ColorStep(1,0,0), FillStep(-3,-3,3,3), ListOf("end layer")
+   CheckBlue "a shadow on a canvas turned a quarter round", 10, 8, 128
+   CheckPixel "and none at its other side", 10, 1, kNone
+   -- and turned an eighth of the way round, a glow is as large as it is on one that is not
+   Draw ListOf("translate", ListOf(10,5)), ListOf("rotate", 45), ListOf("begin effect", "outer glow", BlueEffect("outer glow")), ColorStep(1,0,0), FillStep(-2,-2,2,2), ListOf("end layer")
+   CheckBlue "a glow on a canvas turned an eighth round", 13, 5, 16
+end TestCanvasEffectsMirrored
+
 -- The same with what casts the effect left out
 on TestCanvasEffectsOnly
    Draw ListOf("begin effect only", "outer shadow", BlueEffect("outer shadow", 3)), ColorStep(1,0,0), FillStep(5,2,15,8), ListOf("end layer")
@@ -546,6 +603,79 @@ on TestCanvasTextPlaces
    TestAssert "a letter at a point stands on it", \
          item 1 of tRect >= 40 and item 3 of tRect < 50 and item 2 of tRect > 25 and item 4 of tRect is among the items of "49,50,51"
 end TestCanvasTextPlaces
+
+-- A text on a mirrored canvas is the other way round. It was not drawn
+on TestCanvasTextMirrored
+   TestSkipIfNot "ui"
+   local tAcross, tDown, tRect, tPlain, tExpected
+   repeat for each item tDown in "1,-1"
+      repeat for each item tAcross in "1,-1"
+         DrawLarge ListOf("translate", ListOf(50,40)), ListOf("scale", ListOf(tAcross,tDown)), ColorStep(0,0,0), ListOf("font", "Helvetica", 30), ListOf("text", "L", ListOf(0,0))
+         put DrawnRect() into tRect
+         if tAcross is 1 and tDown is 1 then
+            put tRect into tPlain
+            TestAssert "a letter is drawn", item 1 of tPlain >= 50 and item 2 of tPlain < 30
+            next repeat
+         end if
+         put MirroredRect(tPlain, tAcross, tDown) into tExpected
+         TestAssert "a letter" && tAcross & comma & tDown, IsNear(tRect, tExpected)
+         TestDiagnostic tRect && "and not mirrored" && tPlain
+      end repeat
+   end repeat
+end TestCanvasTextMirrored
+
+-- A text on a canvas that is scaled is as large as one in a larger font, also when the canvas
+-- is turned or mirrored too, or only made wider. On Linux it was scaled twice then
+on TestCanvasTextScaledAndTurned
+   TestSkipIfNot "ui"
+   local tPlain, tRect
+   DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", 24), ListOf("text", "LLL", ListOf(0,0))
+   put DrawnRect() into tPlain
+   TestAssert "three letters are drawn", item 3 of tPlain - item 1 of tPlain > 24
+
+   DrawLarge ListOf("translate", ListOf(50,40)), ListOf("scale", ListOf(2,2)), ColorStep(0,0,0), ListOf("font", "Helvetica", 12), ListOf("text", "LLL", ListOf(0,0))
+   put DrawnRect() into tRect
+   TestAssert "twice as large:" && tRect && "and" && tPlain, IsNear(tRect, tPlain)
+
+   DrawLarge ListOf("translate", ListOf(50,40)), ListOf("scale", ListOf(-2,2)), ColorStep(0,0,0), ListOf("font", "Helvetica", 12), ListOf("text", "LLL", ListOf(0,0))
+   put DrawnRect() into tRect
+   TestAssert "twice as large and mirrored:" && tRect, IsNear(tRect, MirroredRect(tPlain, -1, 1))
+
+   DrawLarge ListOf("translate", ListOf(50,40)), ListOf("scale", ListOf(2,2)), ListOf("rotate", 90), ColorStep(0,0,0), ListOf("font", "Helvetica", 12), ListOf("text", "LLL", ListOf(0,0))
+   put DrawnRect() into tRect
+   TestAssert "twice as large and turned:" && tRect, IsNear(tRect, \
+         90 - item 4 of tPlain & comma & item 1 of tPlain - 10 & comma & 90 - item 2 of tPlain & comma & item 3 of tPlain - 10)
+
+   -- (the letters of a small font are not as far apart as half of a large one's)
+   DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", 12), ListOf("text", "LLL", ListOf(0,0))
+   put DrawnRect() into tPlain
+   DrawLarge ListOf("translate", ListOf(50,40)), ListOf("scale", ListOf(2,1)), ColorStep(0,0,0), ListOf("font", "Helvetica", 12), ListOf("text", "LLL", ListOf(0,0))
+   put DrawnRect() into tRect
+   TestAssert "twice as wide:" && tRect && "and" && tPlain, IsNear(tRect, \
+         2 * item 1 of tPlain - 50 & comma & item 2 of tPlain & comma & 2 * item 3 of tPlain - 50 & comma & item 4 of tPlain)
+end TestCanvasTextScaledAndTurned
+
+-- Where a rectangle is when 50,40 stays in its place
+private function MirroredRect pRect, pAcross, pDown
+   if pAcross is -1 then
+      put 100 - item 3 of pRect & comma & item 2 of pRect & comma & 100 - item 1 of pRect & comma & item 4 of pRect into pRect
+   end if
+   if pDown is -1 then
+      put item 1 of pRect & comma & 80 - item 4 of pRect & comma & item 3 of pRect & comma & 80 - item 2 of pRect into pRect
+   end if
+   return pRect
+end MirroredRect
+
+-- Within two pixels: a letter's edge is not always rounded to the same side
+private function IsNear pRect, pOther
+   local tItem
+   repeat with tItem = 1 to 4
+      if abs(item tItem of pRect - item tItem of pOther) > 2 then
+         return false
+      end if
+   end repeat
+   return true
+end IsNear
 
 -- Draw the steps on a canvas of 100 by 80
 private command DrawLarge

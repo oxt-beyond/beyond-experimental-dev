@@ -255,8 +255,8 @@ Work left for later. 383 notes, by part of the repository:
 - [engine/src/dispatchsearch.cpp:85](engine/src/dispatchsearch.cpp#L85) `TODO: what about other 'special' chars added by unicode?`
 - [engine/src/dskmac.cpp:1267](engine/src/dskmac.cpp#L1267) `TODO assign relevant error code`
 - [engine/src/dskmac.cpp:1274](engine/src/dskmac.cpp#L1274) `void OXTS_mac_closeresourcefile(ResFileRefNum p_ref) // TODO: remove?`
-- [engine/src/dskmac.cpp:1578](engine/src/dskmac.cpp#L1578) `TODO Add OXTSystemFileHandle::SetStream(char *newptr) ?`
-- [engine/src/dskmac.cpp:3132](engine/src/dskmac.cpp#L3132) `TODO: Report errno appropriately.`
+- [engine/src/dskmac.cpp:1579](engine/src/dskmac.cpp#L1579) `TODO Add OXTSystemFileHandle::SetStream(char *newptr) ?`
+- [engine/src/dskmac.cpp:3133](engine/src/dskmac.cpp#L3133) `TODO: Report errno appropriately.`
 - [engine/src/dskmain.cpp:254](engine/src/dskmain.cpp#L254) `TODO Remove -g,-geometry flag because it's not used any more`
 - [engine/src/dskw32path.cpp:156](engine/src/dskw32path.cpp#L156) `TODO: still necessary with GetFileAttributes instead of stat?`
 - [engine/src/dskw32path.cpp:166](engine/src/dskw32path.cpp#L166) `TODO: still necessary with GetFileAttributes instead of stat?`
@@ -282,8 +282,8 @@ Work left for later. 383 notes, by part of the repository:
 - [engine/src/fieldtext-painting.cpp:2217](engine/src/fieldtext-painting.cpp#L2217) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
 - [engine/src/fieldtext-places.cpp:882](engine/src/fieldtext-places.cpp#L882) `into its middle (inherited from LiveCode, whose TODO this was).`
 - [engine/src/graphicscontext.cpp:560](engine/src/graphicscontext.cpp#L560) `TODO`
-- [engine/src/ibmp.cpp:2265](engine/src/ibmp.cpp#L2265) `TODO - color parsing code is incomplete - ignores the key type`
-- [engine/src/ibmp.cpp:3084](engine/src/ibmp.cpp#L3084) `TODO`
+- [engine/src/ibmp.cpp:2254](engine/src/ibmp.cpp#L2254) `TODO - color parsing code is incomplete - ignores the key type`
+- [engine/src/ibmp.cpp:2899](engine/src/ibmp.cpp#L2899) `TODO`
 - [engine/src/ifile.cpp:151](engine/src/ifile.cpp#L151) `TODO - may be able to improve this now by rasterizing the metafile`
 - [engine/src/image_rep.cpp:997](engine/src/image_rep.cpp#L997) `TODO - support other metadata fields`
 - [engine/src/internal.cpp:31](engine/src/internal.cpp#L31) `Todo:`
@@ -459,8 +459,8 @@ Work left for later. 383 notes, by part of the repository:
 - [libfoundation/include/foundation-span.h:126](libfoundation/include/foundation-span.h#L126) `TODO[C++14] Make these operators constexpr`
 - [libfoundation/include/foundation-span.h:376](libfoundation/include/foundation-span.h#L376) `TODO[C++17] Remove when we have class and struct template type inference`
 - [libfoundation/include/foundation-span.h:446](libfoundation/include/foundation-span.h#L446) `TODO[C++11] Enable this assertion once all our C++ compilers support it.`
-- [libfoundation/include/foundation.h:805](libfoundation/include/foundation.h#L805) `TODO: re-write when we adopt C++11`
-- [libfoundation/include/foundation.h:813](libfoundation/include/foundation.h#L813) `TODO: re-write when we adopt C++11`
+- [libfoundation/include/foundation.h:806](libfoundation/include/foundation.h#L806) `TODO: re-write when we adopt C++11`
+- [libfoundation/include/foundation.h:814](libfoundation/include/foundation.h#L814) `TODO: re-write when we adopt C++11`
 - [libfoundation/src/foundation-array.cpp:1118](libfoundation/src/foundation-array.cpp#L1118) `if defined(__ARM__) && 0 // TODO`
 - [libfoundation/src/foundation-bidi.cpp:401](libfoundation/src/foundation-bidi.cpp#L401) `TODO`
 - [libfoundation/src/foundation-data.cpp:882](libfoundation/src/foundation-data.cpp#L882) `TODO: Shrink the buffer if its too big.`
@@ -597,10 +597,10 @@ Work left for later. 383 notes, by part of the repository:
 - [libgraphics/include/graphics.h:278](libgraphics/include/graphics.h#L278) `TODO[C++14] In C++11, aggregate initialisation of object types`
 - [libgraphics/include/graphics.h:292](libgraphics/include/graphics.h#L292) `TODO[C++14] In C++11, aggregate initialisation of object types`
 - [libgraphics/src/context.cpp:632](libgraphics/src/context.cpp#L632) `Todo: support rounded rect clip regions`
-- [libgraphics/src/context.cpp:918](libgraphics/src/context.cpp#L918) `TODO: Handle sub-pixel case!`
+- [libgraphics/src/context.cpp:928](libgraphics/src/context.cpp#L928) `TODO: Handle sub-pixel case!`
 - [libgraphics/src/graphics-internal.h:454](libgraphics/src/graphics-internal.h#L454) `TODO: Shift coordinate appropriately`
 - [libgraphics/src/graphics-internal.h:460](libgraphics/src/graphics-internal.h#L460) `TODO: Shift coordinate appropriately`
-- [libgraphics/src/lnxtext.cpp:590](libgraphics/src/lnxtext.cpp#L590) `TODO: RTL`
+- [libgraphics/src/lnxtext.cpp:657](libgraphics/src/lnxtext.cpp#L657) `TODO: RTL`
 - [libgraphics/src/w32text.cpp:484](libgraphics/src/w32text.cpp#L484) `TODO: RTL`
 
 <a id="todo-stack-scripts"></a>

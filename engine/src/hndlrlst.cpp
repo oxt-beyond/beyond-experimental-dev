@@ -91,7 +91,9 @@ void OXTHandlerArray::append(OXTHandler *p_handler)
 
 void OXTHandlerArray::sort(void)
 {
-	qsort(m_handlers, m_count, sizeof(OXTHandler *), compare_handler);
+	// (There is no list yet when there are no handlers)
+	if (m_count > 1)
+		qsort(m_handlers, m_count, sizeof(OXTHandler *), compare_handler);
 }
 
 OXTHandler *OXTHandlerArray::find(OXTNameRef p_name)

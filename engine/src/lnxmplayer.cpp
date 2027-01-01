@@ -706,7 +706,7 @@ uint4 MPlayer::getduration(void)
 	{
 		double t_length;
 		if (get_property("length", kOXTPlayerPropertyTypeDouble, &t_length) && t_length > 0)
-			m_duration = (uint4)(t_length * kMPlayerTimeScale + 0.5);
+			m_duration = OXTRealToInteger<uint4>(t_length * kMPlayerTimeScale + 0.5);
 		else
 			return 0;
 	}
@@ -722,7 +722,7 @@ uint4 MPlayer::getcurrenttime(void)
 	if (!get_property("time_pos", kOXTPlayerPropertyTypeDouble, &t_time) || t_time < 0)
 		return 0;
 
-	return (uint4)(t_time * kMPlayerTimeScale + 0.5);
+	return OXTRealToInteger<uint4>(t_time * kMPlayerTimeScale + 0.5);
 }
 
 
@@ -762,7 +762,7 @@ bool MPlayer::getvideosize(uint4& r_width, uint4& r_height)
 
 	double t_aspect;
 	if (get_property("aspect", kOXTPlayerPropertyTypeDouble, &t_aspect) && t_aspect > 0)
-		t_width = OXTMax((uint4)(t_height * t_aspect + 0.5), 1U);
+		t_width = OXTMax(OXTRealToInteger<uint4>(t_height * t_aspect + 0.5), 1U);
 	r_width = m_video_width = t_width;
 	r_height = m_video_height = t_height;
 	return true;
@@ -813,7 +813,7 @@ uint4 MPlayer::getloudness(void)
 		// mplayer answers the volume as a real number (ANS_volume=100.000000)
 		double t_volume;
 		if (get_property("volume", kOXTPlayerPropertyTypeDouble, &t_volume) && t_volume >= 0)
-			m_loudness = (uint4)(t_volume + 0.5);
+			m_loudness = OXTRealToInteger<uint4>(t_volume + 0.5);
 		else
 			return 100;
 	}

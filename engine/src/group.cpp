@@ -1594,12 +1594,12 @@ void OXTGroup::readscrollbars()
 	if (flags & F_HSCROLLBAR)
 	{
 		hscrollbar->getthumb(pos);
-		hscroll((int4)pos - scrollx, True);
+		hscroll(OXTRealToInteger<int4>(pos) - scrollx, True);
 	}
 	if (flags & F_VSCROLLBAR)
 	{
 		vscrollbar->getthumb(pos);
-		vscroll((int4)pos - scrolly, True);
+		vscroll(OXTRealToInteger<int4>(pos) - scrolly, True);
 	}
 }
 
@@ -2357,10 +2357,10 @@ void OXTGroup::drawthemegroup(OXTDC *dc, const OXTRectangle &dirty, Boolean draw
 		getwidgetthemeinfo(winfo);
 		if (showtextlabel)
 		{
-			fascent = OXTFontGetAscent(m_font);
+			fascent = OXTRealToInteger<int32_t>(OXTFontGetAscent(m_font));
 			textrect.x = rect.x + labeloffset + borderwidth;
 			textrect.y = rect.y + (borderwidth >> 1) - 2;
-			textrect.height = fascent + OXTFontGetDescent(m_font);
+			textrect.height = OXTRealToInteger<uint2>(fascent + OXTFontGetDescent(m_font));
 			if (!OXTStringIsEmpty(label))
 				t_label = label;
 			else
@@ -2401,8 +2401,8 @@ void OXTGroup::drawbord(OXTDC *dc, const OXTRectangle &dirty)
 		if (flags & F_SHOW_NAME && (!isunnamed() || label != NULL))
 		{
 			int32_t fascent, fdescent;
-			fascent = OXTFontGetAscent(m_font);
-			fdescent = OXTFontGetDescent(m_font);
+			fascent = OXTRealToInteger<int32_t>(OXTFontGetAscent(m_font));
+			fdescent = OXTRealToInteger<int32_t>(OXTFontGetDescent(m_font));
 
 			trect.y += fascent >> 1;
 			trect.height -= fascent >> 1;

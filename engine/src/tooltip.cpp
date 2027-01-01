@@ -201,7 +201,7 @@ void OXTTooltip::opentip()
 		rect . height = 0;
 
 	int32_t t_fheight;
-	t_fheight = OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font);
+	t_fheight = OXTRealToInteger<int32_t>(OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font));
 
 	// Split the tooltip into lines in order to measure its bounding box
 	OXTAutoArrayRef lines;
@@ -279,7 +279,7 @@ void OXTTooltip::render(OXTContext *dc, const OXTRectangle &dirty)
 	}
 
 	int32_t t_fheight;
-	t_fheight = OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font);
+	t_fheight = OXTRealToInteger<int32_t>(OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font));
 
 	// Split the tooltip into lines in order to measure its bounding box
 	int t_y = 0;

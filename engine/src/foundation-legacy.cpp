@@ -891,7 +891,8 @@ bool OXTArrayIsNumericSequence(OXTArrayRef self, int32_t &r_start_index)
     ctxt . maximum = INDEX_MIN;
     
     if (OXTArrayApply(self, get_array_extent, &ctxt) &&
-            (uindex_t)(ctxt . maximum - ctxt . minimum + 1) == OXTArrayGetCount(self))
+            // (Without a sign: from the smallest index to the largest is further than an index_t goes)
+            (uindex_t)ctxt . maximum - (uindex_t)ctxt . minimum + 1 == OXTArrayGetCount(self))
     {
         r_start_index = ctxt . minimum;
         return true;

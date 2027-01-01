@@ -104,6 +104,8 @@ def run_round(program, scripts, last, seed, seconds, late):
     env = dict(os.environ, OXT_DAMAGED_SCRIPTS=scripts, OXT_DAMAGED_LAST=last, OXT_DAMAGED_SEED=str(seed),
                OXT_DAMAGED_SECONDS=str(max(1, int(seconds))))
     env.setdefault('ASAN_OPTIONS', 'detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1')
+    # (UndefinedBehaviorSanitizer would go on after a report)
+    env.setdefault('UBSAN_OPTIONS', 'halt_on_error=1:print_stacktrace=1:print_summary=1')
     env.pop('OXT_DAMAGED_ONLY', None)
     try:
         result = subprocess.run([program, '--gtest_filter=' + TEST], stdout=subprocess.PIPE,

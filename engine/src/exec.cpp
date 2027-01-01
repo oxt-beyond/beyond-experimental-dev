@@ -1757,9 +1757,9 @@ void OXTExecTypeConvertNumbers(OXTExecContext& ctxt, OXTExecValueType p_from_typ
         double t_from = *(double*)p_from_value;
         
         if (p_to_type == kOXTExecValueTypeInt)
-            *(integer_t*)p_to_value = (integer_t)(t_from < 0.0 ? t_from - 0.5 : t_from + 0.5);
+            *(integer_t*)p_to_value = OXTRealToInteger<integer_t>(t_from < 0.0 ? t_from - 0.5 : t_from + 0.5);
         else if (p_to_type == kOXTExecValueTypeUInt)
-            *(uinteger_t*)p_to_value = (uinteger_t)(t_from < 0.0 ? 0 : t_from + 0.5);
+            *(uinteger_t*)p_to_value = OXTRealToInteger<uinteger_t>(t_from < 0.0 ? 0 : t_from + 0.5);
         else if (p_to_type == kOXTExecValueTypeFloat)
             *(float*)p_to_value = (float)t_from;
         else
@@ -1798,9 +1798,9 @@ void OXTExecTypeConvertNumbers(OXTExecContext& ctxt, OXTExecValueType p_from_typ
         if (p_to_type == kOXTExecValueTypeDouble)
             *(double*)p_to_value = (double)t_from;
         else if (p_to_type == kOXTExecValueTypeInt)
-            *(integer_t*)p_to_value = (integer_t)(t_from < 0.0 ? t_from - 0.5 : t_from + 0.5);
+            *(integer_t*)p_to_value = OXTRealToInteger<integer_t>(t_from < 0.0 ? t_from - 0.5 : t_from + 0.5);
         else if (p_to_type == kOXTExecValueTypeUInt)
-            *(uinteger_t*)p_to_value = (uinteger_t)(t_from < 0.0 ? 0 : t_from + 0.5);
+            *(uinteger_t*)p_to_value = OXTRealToInteger<uinteger_t>(t_from < 0.0 ? 0 : t_from + 0.5);
         else
             ctxt . Throw();
     }
@@ -1821,10 +1821,10 @@ void OXTExecTypeConvertStringToNumber(OXTExecContext &ctxt, OXTStringRef p_from,
             *(double*) r_to_value = t_real_value;
             break;
         case kOXTExecValueTypeInt:
-            *(integer_t*) r_to_value = (integer_t)t_real_value;
+            *(integer_t*) r_to_value = OXTRealToInteger<integer_t>(t_real_value);
             break;
         case kOXTExecValueTypeUInt:
-            *(uinteger_t*) r_to_value = (uinteger_t)t_real_value;
+            *(uinteger_t*) r_to_value = OXTRealToInteger<uinteger_t>(t_real_value);
             break;
         case kOXTExecValueTypeFloat:
             *(float*) r_to_value = (float)t_real_value;

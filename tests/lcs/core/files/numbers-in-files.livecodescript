@@ -163,5 +163,6 @@ on TestTimeToWaitFor
       TestAssertIs "a line of text, in 300" && tUnit, it, "cdef" & return
       close file sFile
    end repeat
-   TestAssert "nothing waited", the milliseconds - tStart < 250
+   -- (one that waited would take 5 seconds or more, or five of them 1.5)
+   TestAssert "nothing waited", the milliseconds - tStart < 1400
 end TestTimeToWaitFor

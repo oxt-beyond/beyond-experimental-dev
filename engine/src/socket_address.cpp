@@ -97,7 +97,14 @@ bool OXTS_ha(OXTSocket *s, OXTStringRef& r_string)
 	mc_sockaddr_in_t addr;
 
 	socklen_t addrsize = sizeof(addr);
-	getsockname(s->fd, (sockaddr *)&addr, &addrsize);
+	// OXT-Beyond: a socket whose host is still looked up has no address yet. It is
+	//   0.0.0.0 then, as for one that the system has and that is not connected.
+	if (s->fd == 0 || getsockname(s->fd, (sockaddr *)&addr, &addrsize) != 0)
+	{
+		memset(&addr, 0, sizeof(addr));
+		addr.sin_family = AF_INET;
+		addrsize = sizeof(addr);
+	}
 
 	return OXTS_sockaddr_to_string((sockaddr *)&addr, addrsize, false, r_string);
 }

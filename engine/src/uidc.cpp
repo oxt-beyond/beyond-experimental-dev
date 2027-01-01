@@ -988,9 +988,9 @@ void OXTUIDC::handlemoves(real8 &curtime, real8 &eventtime)
         else
         {
             newrect.x = mptr->pts[mptr->curpt].x - (rect.width >> 1)
-                        + (int2)(mptr->dx * (curtime - mptr->starttime) / mptr->duration);
+                        + OXTRealToInteger<int2>(mptr->dx * (curtime - mptr->starttime) / mptr->duration);
             newrect.y = mptr->pts[mptr->curpt].y - (rect.height >> 1)
-                        + (int2)(mptr->dy * (curtime - mptr->starttime) / mptr->duration);
+                        + OXTRealToInteger<int2>(mptr->dy * (curtime - mptr->starttime) / mptr->duration);
         }
         if (newrect.x != rect.x || newrect.y != rect.y)
         {

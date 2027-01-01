@@ -145,7 +145,7 @@ bool OXTFontCreateWithFontStruct(OXTNameRef p_name, OXTFontStyle p_style, int32_
             }
         }
     }
-    self -> fixed_advance = floorf(t_space_width + 0.5);
+    self -> fixed_advance = OXTRealToInteger<int32_t>(floorf(t_space_width + 0.5));
 	
 	self -> next = s_fonts;
 	s_fonts = self;
@@ -441,7 +441,7 @@ static void OXTFontMeasureTextCallback(OXTFontRef p_font, OXTStringRef p_string,
 
 int32_t OXTFontMeasureTextSubstring(OXTFontRef p_font, OXTStringRef p_text, OXTRange p_range, const OXTGAffineTransform &p_transform)
 {
-    return (int32_t)floorf(OXTFontMeasureTextSubstringFloat(p_font, p_text, p_range, p_transform));
+    return OXTRealToInteger<int32_t>(floorf(OXTFontMeasureTextSubstringFloat(p_font, p_text, p_range, p_transform)));
 }
 
 int32_t OXTFontMeasureText(OXTFontRef p_font, OXTStringRef p_text, const OXTGAffineTransform &p_transform)

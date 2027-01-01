@@ -139,6 +139,7 @@ gdk libgdk-3.so.0
 	gdk_window_set_title: (pointer, pointer) -> ()
 	gdk_window_set_transient_for: (pointer, pointer) -> ()
 	gdk_window_set_type_hint: (pointer, integer) -> ()
+	gdk_window_shape_combine_region: (pointer, pointer, integer, integer) -> ()
 	gdk_window_show: (pointer) -> ()
 	gdk_window_show_unraised: (pointer) -> ()
 	gdk_window_unfullscreen: (pointer) -> ()

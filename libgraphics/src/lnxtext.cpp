@@ -120,9 +120,12 @@ static void lnx_pango_follow_font_config(void)
 	s_font_config = t_current;
 }
 
-// OXT-Beyond: [[ HiDPI ]] For a transform that scales uniformly, without
-// rotation or skew, and not by 1: a copy of the font at the scaled size (the
-// caller frees it) and the scale. Else nil, and the text takes the old path.
+// OXT-Beyond: [[ HiDPI ]] For a transform that makes letters higher or lower: a
+// copy of the font at the scaled size (the caller frees it) and the scale. Else
+// nil, and the text takes the old path. The scale is how much higher a letter
+// gets, which is the factor that Pango has for a transform too. What the
+// transform does beyond that (it turns the text, mirrors it, or makes it wider
+// than high) is left to the caller's matrix: the transform divided by the scale.
 // Drawing and measuring both use it, so text is measured at the size it is
 // drawn: Pango rounds each glyph's advance to a whole pixel, so the font at
 // twice the size is not twice as wide, and a width measured at the unscaled
@@ -130,8 +133,21 @@ static void lnx_pango_follow_font_config(void)
 // away from the glyphs drawn at the scaled size.
 static PangoFontDescription *lnx_pango_copy_scaled_font(const OXTGFont &p_font, const OXTGAffineTransform &p_transform, OXTGFloat &r_scale)
 {
-	if (p_transform . b != 0 || p_transform . c != 0 ||
-		p_transform . a != p_transform . d || p_transform . a <= 0 || p_transform . a == 1)
+	OXTGFloat t_scale;
+	if (p_transform . b == 0 && p_transform . c == 0)
+		t_scale = p_transform . a != 0 ? fabsf(p_transform . d) : 0;
+	else
+	{
+		OXTGFloat t_along;
+		t_along = hypotf(p_transform . a, p_transform . b);
+		t_scale = t_along != 0 ? fabsf(p_transform . a * p_transform . d - p_transform . b * p_transform . c) / t_along : 0;
+
+		// (Text that is only turned is as large as before)
+		if (fabsf(t_scale - 1) < 0.0001f)
+			t_scale = 1;
+	}
+
+	if (!(t_scale > 0) || t_scale == 1)
 		return nil;
 
 	PangoFontDescription *t_scaled_font;
@@ -139,13 +155,64 @@ static PangoFontDescription *lnx_pango_copy_scaled_font(const OXTGFont &p_font, 
 	if (t_scaled_font == nil)
 		return nil;
 
-	r_scale = p_transform . a;
+	r_scale = t_scale;
 	if (pango_font_description_get_size_is_absolute(t_scaled_font))
 		pango_font_description_set_absolute_size(t_scaled_font, pango_font_description_get_size(t_scaled_font) * r_scale);
 	else
 		pango_font_description_set_size(t_scaled_font, gint(pango_font_description_get_size(t_scaled_font) * r_scale + 0.5));
 
 	return t_scaled_font;
+}
+
+// OXT-Beyond: Pango stretches the letters of a text that is made wider than high
+// (or less wide), and leaves them as far apart as they were: they lay over each
+// other, or had gaps between them. So the places that they have in the same text
+// as it is when it is not stretched are kept, and given to them.
+static void lnx_pango_keep_places(PangoLayoutLine *p_line, SkTArray<PangoGlyphGeometry>& r_places)
+{
+	for (GSList *t_run = p_line -> runs; t_run != NULL; t_run = t_run -> next)
+	{
+		PangoGlyphString *t_string;
+		t_string = ((PangoLayoutRun *) t_run -> data) -> glyphs;
+		for (int i = 0; i < t_string -> num_glyphs; i++)
+			r_places . push_back(t_string -> glyphs[i] . geometry);
+	}
+}
+
+static void lnx_pango_give_places(PangoLayoutLine *p_line, const SkTArray<PangoGlyphGeometry>& p_places)
+{
+	SkTArray<PangoGlyphGeometry> t_now;
+	lnx_pango_keep_places(p_line, t_now);
+	if (t_now . count() != p_places . count())
+		return;
+
+	int t_index;
+	t_index = 0;
+	for (GSList *t_run = p_line -> runs; t_run != NULL; t_run = t_run -> next)
+	{
+		PangoGlyphString *t_string;
+		t_string = ((PangoLayoutRun *) t_run -> data) -> glyphs;
+		for (int i = 0; i < t_string -> num_glyphs; i++)
+			t_string -> glyphs[i] . geometry = p_places[t_index++];
+	}
+}
+
+static PangoLayoutLine *lnx_pango_lay_out(const char *p_text, PangoFontDescription *p_font, const OXTGAffineTransform& p_transform)
+{
+	// The transform needs to be applied before setting the text + font,
+	// otherwise the glyph orientation will be incorrectly set from the
+	// previous transform.
+	PangoMatrix t_ptransform;
+	t_ptransform = OXTGAffineTransformToPangoMatrix(p_transform);
+	pango_context_set_matrix(s_pango, &t_ptransform);
+
+	pango_layout_set_font_description(s_layout, p_font);
+	pango_layout_set_text(s_layout, p_text, -1);
+
+	extern PangoLayoutLine *(*pango_layout_get_line_readonly_ptr)(PangoLayout *, int);
+	if (pango_layout_get_line_readonly_ptr != nil)
+		return pango_layout_get_line_readonly_ptr(s_layout, 0);
+	return pango_layout_get_line(s_layout, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -612,10 +679,10 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 	// OXT-Beyond: [[ HiDPI ]] Pango's FT2 renderer scales the glyphs of a font
 	// it loaded for a scaled context matrix a second time, so text drawn at a
 	// scale (a HiDPI window's backing scale, or a stack's scaleFactor) came
-	// out at twice its size, overlapping and cut off. For a scale without
-	// rotation, lay the text out in device pixels instead: the font at the
-	// scaled size, and a matrix that only translates. Text drawn at a scale
-	// of 1 (or rotated, or skewed) takes the path it always took.
+	// out at twice its size, overlapping and cut off. So lay the text out in
+	// device pixels instead: the font at the scaled size, and a matrix that
+	// does not scale its height again (for a plain scale, one that only
+	// translates). Text drawn at a scale of 1 takes the path it always took.
 	OXTGPoint t_location;
 	t_location = p_location;
 	PangoFontDescription *t_scaled_font;
@@ -626,7 +693,8 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 		t_scaled_font = lnx_pango_copy_scaled_font(p_font, t_transform, t_scale);
 	if (t_scaled_font != nil)
 	{
-		t_transform = OXTGAffineTransformMakeTranslation(t_transform . tx, t_transform . ty);
+		t_transform = OXTGAffineTransformMake(t_transform . a / t_scale, t_transform . b / t_scale,
+				t_transform . c / t_scale, t_transform . d / t_scale, t_transform . tx, t_transform . ty);
 		t_location = OXTGPointMake(p_location . x * t_scale, p_location . y * t_scale);
 	}
 
@@ -634,22 +702,27 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 	t_line = nil;
 	if (t_success)
 	{
-		// The transform needs to be applied before setting the text + font,
-		// otherwise the glyph orientation will be incorrectly set from the
-		// previous transform.
-		PangoMatrix t_ptransform;
-		t_ptransform = OXTGAffineTransformToPangoMatrix(t_transform);
-		pango_context_set_matrix(s_pango, &t_ptransform);
+		PangoFontDescription *t_font;
+		t_font = t_scaled_font != nil ? t_scaled_font : (PangoFontDescription *) p_font . fid;
 
-		pango_layout_set_font_description(s_layout, t_scaled_font != nil ? t_scaled_font : (PangoFontDescription *) p_font . fid);
-		pango_layout_set_text(s_layout, t_text, -1);
+		// (What is left of the transform doesn't make letters higher, so this is how
+		// much wider they get)
+		bool t_is_stretched;
+		t_is_stretched = fabsf(hypotf(t_transform . a, t_transform . b) - 1) >= 0.0001f;
+
+		SkTArray<PangoGlyphGeometry> t_places;
+		if (t_is_stretched)
+		{
+			t_line = lnx_pango_lay_out(t_text, t_font, OXTGAffineTransformMakeIdentity());
+			if (t_line != nil)
+				lnx_pango_keep_places(t_line, t_places);
+		}
+
+		t_line = lnx_pango_lay_out(t_text, t_font, t_transform);
+		if (t_line != nil && t_is_stretched)
+			lnx_pango_give_places(t_line, t_places);
+
 		OXTCStringFree(t_text);
-		
-		extern PangoLayoutLine *(*pango_layout_get_line_readonly_ptr)(PangoLayout *, int);
-		if (pango_layout_get_line_readonly_ptr != nil)
-			t_line = pango_layout_get_line_readonly_ptr(s_layout, 0);
-		else
-			t_line = pango_layout_get_line(s_layout, 0);
 		t_success = t_line != nil;
 	}
 	

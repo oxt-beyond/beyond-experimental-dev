@@ -280,10 +280,10 @@ OXTPrinterResult OXTCustomPrinterDevice::Begin(const OXTPrinterRectangle& p_src_
     //   is wrong.
 	// Calculate the convex integer hull of the source rectangle.
 	OXTRectangle t_src_rect_hull;
-	t_src_rect_hull . x = (int2)floor(p_src_rect . left);
-	t_src_rect_hull . y = (int2)floor(p_src_rect . top);
-	t_src_rect_hull . width = (uint2)(ceil(p_src_rect . right) - floor(p_src_rect . left));
-	t_src_rect_hull . height = (uint2)(ceil(p_src_rect . bottom) - floor(p_src_rect . top));
+	t_src_rect_hull . x = OXTRealToInteger<int2>(floor(p_src_rect . left));
+	t_src_rect_hull . y = OXTRealToInteger<int2>(floor(p_src_rect . top));
+	t_src_rect_hull . width = OXTRealToInteger<uint2>(ceil(p_src_rect . right) - floor(p_src_rect . left));
+	t_src_rect_hull . height = OXTRealToInteger<uint2>(ceil(p_src_rect . bottom) - floor(p_src_rect . top));
 
 	// Now create a custom meta context, targeting our device
 	OXTCustomMetaContext *t_context;

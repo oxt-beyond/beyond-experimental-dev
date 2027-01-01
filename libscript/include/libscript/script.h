@@ -304,7 +304,9 @@ bool OXTScriptCheckBytecodeParameterCount(uindex_t opcode, uindex_t proposed_cou
 
 typedef struct OXTScriptModuleBuilder *OXTScriptModuleBuilderRef;
 
-enum OXTScriptModuleKind
+// (The type of each enum that a module's file has is given: a damaged file can have any
+// number there, and it is compared with the last one that there is)
+enum OXTScriptModuleKind : unsigned int
 {
     kOXTScriptModuleKindNone,
     kOXTScriptModuleKindApplication,
@@ -314,7 +316,7 @@ enum OXTScriptModuleKind
     kOXTScriptModuleKind__Last,
 };
 
-enum OXTScriptDefinitionKind
+enum OXTScriptDefinitionKind : unsigned int
 {
 	kOXTScriptDefinitionKindNone,
     kOXTScriptDefinitionKindExternal,
@@ -331,7 +333,7 @@ enum OXTScriptDefinitionKind
 	kOXTScriptDefinitionKind__Last,
 };
 
-enum OXTScriptHandlerTypeParameterMode
+enum OXTScriptHandlerTypeParameterMode : unsigned int
 {
     kOXTScriptHandlerTypeParameterModeIn,
     kOXTScriptHandlerTypeParameterModeOut,

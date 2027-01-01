@@ -65,7 +65,8 @@ OXTBitwiseEvalBitwiseShiftLeft (integer_t p_operand,
                                integer_t& r_output)
 {
 	OXTBitwiseEvalBitwiseShiftCount (p_operand, p_shift);
-	integer_t t_shifted = p_operand << p_shift;
+	/* (Without a sign, as C++ shifts no negative number to the left) */
+	integer_t t_shifted = (integer_t)((uinteger_t)p_operand << p_shift);
 
 	/* Overflow check */
 	if (p_operand != t_shifted >> p_shift)

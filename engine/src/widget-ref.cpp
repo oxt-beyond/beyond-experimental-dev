@@ -639,7 +639,7 @@ void OXTWidgetBase::ScheduleTimerIn(double p_timeout)
     if (t_host -> getopened() == 0)
         return;
     
-    OXTscreen -> addsubtimer(GetHost(), AsWidget(), OXTM_internal, (uint4)(p_timeout * 1000));
+    OXTscreen -> addsubtimer(GetHost(), AsWidget(), OXTM_internal, OXTRealToInteger<uint4>(p_timeout * 1000));
     
     m_has_timer = true;
     m_timer_deferred = false;

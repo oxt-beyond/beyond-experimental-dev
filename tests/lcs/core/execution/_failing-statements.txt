@@ -2302,9 +2302,9 @@ open file a		no error
 open file "/tmp/x" for a text read	1,1	OPEN_BADENCODING
 open process "no_such_program_at_all" for read|read from process "no_such_program_at_all" until eof|put it & the result into t|close process "no_such_program_at_all"|throw t		eof
 open process "cat" for write|read from process "cat" for 1|put the result into t|close process "cat"|throw t		process is not open for read
-open process "cat" for read|write "a" to process "cat"|put the result into t|close process "cat"|throw t		process is not open for write
-open process "cat" for read|open process "cat" for read|put the result into t|close process "cat"|throw t		process is already open
-open process "cat" for neither|put the result into t|close process "cat"|throw t		process is already open
+open process "cat -u" for read|write "a" to process "cat -u"|put the result into t|close process "cat -u"|throw t		process is not open for write
+open process "cat -v" for read|open process "cat -v" for read|put the result into t|close process "cat -v"|throw t		process is already open
+open process "cat -n" for neither|put the result into t|close process "cat -n"|throw t		
 kill 99 process "cat"		no error
 kill -9 process "cat"		no error
 open driver "/dev/null" for update		no error

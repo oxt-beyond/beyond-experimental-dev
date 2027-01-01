@@ -1696,10 +1696,19 @@ while [ $# -gt 0 ]; do
   case $1 in --dir) dir=$2 ;; --pattern) pattern=$2 ;; --name) name=$2 ;; esac
   shift
 done
-cd "$dir" || exit 1
+[ -z "$dir" ] || cd "$dir" || exit 1
 while read -r kept file; do
   file=OXT-Beyond-$what-$file
+  # (v1: a release whose first download for Linux is the one with GTK 3)
+  if [ "$what" = v1 ]; then
+    case $file in
+      *-linux-*-gtk3*) file=${file/-gtk3/} ;;
+      *-linux-x86_64*) file=${file/x86_64/x86_64-gtk2} ;;
+      *-linux-arm64*) file=${file/arm64/arm64-gtk2} ;;
+    esac
+  fi
   case $kind in
+    'release view') echo "$file" ;;
     'release download') [[ $file == $pattern ]] && : > "$file" ;;
     'run download') [ "$kept" = "$name" ] && : > "$file" ;;
   esac
@@ -1731,9 +1740,10 @@ exit 0
                         PLATFORM=value(self.job['env']['PLATFORM'], matrix_runner=runner),
                         GTK3=value(step['env']['GTK3'], matrix_runner=runner))
                     self.assertEqual(status, 0, printed)
+                    wanted = asset.replace('-gtk3', '') if tag == 'v1' else asset
                     self.assertEqual(read(os.path.join(folder, 'env')).splitlines(), [
                         'RELEASE_TAG=%s' % title,
-                        'PACKAGE=%s' % os.path.join(folder, 'dist', 'OXT-Beyond-%s-%s' % (what, asset))])
+                        'PACKAGE=%s' % os.path.join(folder, 'dist', 'OXT-Beyond-%s-%s' % (what, wanted))])
                     asked = read(os.path.join(folder, 'said')).splitlines()[-1]
                     self.assertIn(' download %s --repo %s ' % (what, 'builds/one' if title[:3] == 'run' else 'public/one'), asked)
 

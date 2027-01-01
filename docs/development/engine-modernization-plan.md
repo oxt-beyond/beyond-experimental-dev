@@ -234,13 +234,23 @@ both workflows and tries them on each build.
 Its controls were compared with GTK 2's by eye in Adwaita, Yaru and the high contrast
 theme.
 
+**The two were compared once more** before the switch: every property and function, the
+keys on eight keyboards, the dialogs, the windows and the IDE's pictures, under five
+window managers. A window that was made smaller with the mouse stood still with GTK 3 in
+all five, and is repaired (oxt-beyond/beyond-experimental-dev#100). Hardly anybody had
+taken the GTK 3 download of 0.2.10-experimental.2 to experimental.4, so that nobody
+reported anything says little.
+
 **Left:**
 
-* a release in which both downloads are tried on real desktops, with real
-  stacks (0.2.10-experimental.2 is to be the first after these repairs);
-* when nothing serious has turned up by the release after it, GTK 3 becomes the
-  default. The GTK 2 download stays beside it, for old externals and for the
-  systems that have GTK 2.
+* a release whose update check finds the file with a copy's own GTK under either name,
+  so that a copy with GTK 2 is told how to stay on it;
+* GTK 3 becomes the default right after that release. It is one constant
+  ([BUILDING.md](../../BUILDING.md#the-gtk-that-a-release-takes-first)). The GTK 2
+  download stays beside it, for old externals and for the systems that have GTK 2;
+* before Debian 14 in the middle of 2027, GTK 3 in the Linux standalones that are built on
+  Windows, on a Mac or for another kind of processor. Those packages carry the GTK 2
+  build's runtimes alone.
 
 ### 2.5 The next seams
 
@@ -1211,8 +1221,8 @@ but for its step about GTK 3, which waits for releases:
 
 What has a date comes first, then the inside of the engine:
 
-1. **GTK 3 as Linux's default**, once a release has offered both and nothing serious has
-   turned up by the next one (section 2.4).
+1. **GTK 3 as Linux's default**, right after the release whose update check knows the names
+   of both downloads (section 2.4).
 2. **Android 17 for every app**, by August 2027. It is one constant,
    `kDeployAndroidDefaultTargetSDK`. Before that, the extensions that open sockets have to
    name the permission for the local network.
@@ -1781,7 +1791,7 @@ Answered since the plan was written:
 | Which products must stay releasable? | All of them, at every commit of `main` |
 | Which tests hold up a pull request? | The checks of the three build workflows; section 8 |
 | What of old quirks, and of security holes? | A quirk stays. A hole is closed, the old result is kept where it can be, and what differs is listed |
-| When does GTK 3 become Linux's default? | When a release has offered both downloads and nothing serious has turned up by the next one; the GTK 2 one stays available (section 2.4) |
+| When does GTK 3 become Linux's default? | Right after the release whose update check knows the names of both downloads; the GTK 2 one stays available (section 2.4) |
 
 Still open:
 

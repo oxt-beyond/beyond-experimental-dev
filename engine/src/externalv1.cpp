@@ -267,7 +267,8 @@ static OXTExternalError string_to_integer(OXTStringRef p_string, OXTExternalValu
 		{
 			if (t_value > 0x80000000U)
 				return kOXTExternalErrorNumericOverflow;
-			t_as_value = -(int32_t)t_value;
+			// (The smallest has no positive one)
+			t_as_value = (int32_t)(0 - t_value);
 		}
 		else
 		{
@@ -372,9 +373,9 @@ static OXTExternalError number_to_integer(double p_number, OXTExternalValueOptio
 	
 	uint32_t t_value;
 	if (t_fraction < OXT_EPSILON)
-		t_value = (uint32_t)t_integer;
+		t_value = OXTRealToInteger<uint32_t>(t_integer);
 	else if ((1.0 - t_fraction) < OXT_EPSILON)
-		t_value = (uint32_t)t_integer + 1;
+		t_value = OXTRealToInteger<uint32_t>(t_integer) + 1;
 	else
 		return kOXTExternalErrorNotAnInteger;
 	
@@ -385,7 +386,8 @@ static OXTExternalError number_to_integer(double p_number, OXTExternalValueOptio
 		{
 			if (t_value > 0x80000000U)
 				return kOXTExternalErrorNumericOverflow;
-			t_as_value = -(int32_t)t_value;
+			// (The smallest has no positive one)
+			t_as_value = (int32_t)(0 - t_value);
 		}
 		else
 		{

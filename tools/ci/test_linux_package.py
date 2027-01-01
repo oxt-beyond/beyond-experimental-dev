@@ -282,7 +282,7 @@ def test_launcher(c, root, work):
             ('oxt-test-rpm-package' in out or 'apt install' in out),
             'output:\n%s' % out)
     c.check('launcher: the message names no other download when it is not GTK 2 that is missing',
-            'gtk3' not in out, 'output:\n%s' % out)
+            'GTK 3' not in out, 'output:\n%s' % out)
     code, out = run([link, '-ui', 'x.livecodescript'], env=base_env())
     c.check('launcher: with -ui a missing gui library does not matter',
             code == 0 and 'ENGINE RAN: [-ui] [x.livecodescript]' in out, 'exit %d, output:\n%s' % (code, out))
@@ -293,7 +293,7 @@ def test_launcher(c, root, work):
     with_list('%s  gui  libgtk2.0-0  gtk2\n' % MISSING_GUI)
     code, out = run([link, 'x.oxtstack'], env=base_env())
     c.check('launcher: where GTK 2 is missing, the message names the download that uses GTK 3',
-            code == 127 and MISSING_GUI in out and 'with gtk3 in its name' in out and
+            code == 127 and MISSING_GUI in out and 'the one that uses GTK 3' in out and
             'OXT_BEYOND_SKIP_LIBRARY_CHECK' in out and not long_lines(out), 'exit %d, output:\n%s' % (code, out))
 
     with_list('%s  browser  oxt-test-browser-deb  oxt-test-browser-rpm\n' % MISSING_BROWSER)

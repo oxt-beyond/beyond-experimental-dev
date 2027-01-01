@@ -59,6 +59,10 @@ public:
 	
 	virtual bool Write(const void *p_buffer, uint32_t p_length)
 	{
+		// (An empty value may have no memory)
+		if (p_length == 0)
+			return true;
+
 		size_t t_amount;
 		t_amount = fwrite(p_buffer, 1, p_length, m_stream);
 		

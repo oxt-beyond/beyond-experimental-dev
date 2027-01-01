@@ -74,6 +74,10 @@ KINDS = {'language': random_language, 'behaviors': random_behaviors}
 ASAN_OPTIONS = ('detect_leaks=0:detect_stack_use_after_return=0:allocator_may_return_null=1:'
                 'verify_asan_link_order=0:exitcode=86:handle_segv=2:max_allocation_size_mb=2000')
 
+# And one with UndefinedBehaviorSanitizer, which would go on after a report: it ends there,
+# so that the program it was in is a finding
+UBSAN_OPTIONS = 'halt_on_error=1:print_stacktrace=1:print_summary=1:exitcode=86'
+
 # As many findings as are made shorter and written down. One cause has many, as a rule
 MOST = 20
 
@@ -106,6 +110,7 @@ def run(engine, kind, programs, args):
     todo = list(programs)
     environment = dict(os.environ, TZ='UTC', LANG='C.UTF-8', LC_ALL='C.UTF-8')
     environment.setdefault('ASAN_OPTIONS', ASAN_OPTIONS)
+    environment.setdefault('UBSAN_OPTIONS', UBSAN_OPTIONS)
     environment.pop('DISPLAY', None)
     environment.pop('RANDOM_PROGRAMS_FORMS', None)
     if args.forms:

@@ -66,6 +66,8 @@ end TestTeardown
 -- or empty
 private function _Show pEffects
    local tCard, tEffect, tStart, tTook, tWrong, tLeast
+   -- (the setup's own goes with it, and a phone shows no effect for another stack)
+   set the defaultStack to kStack
    if the number of this card of stack kStack is 1 then put 2 into tCard
    else put 1 into tCard
    put 0 into tLeast

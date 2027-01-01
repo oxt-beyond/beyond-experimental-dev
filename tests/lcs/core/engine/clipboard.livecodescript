@@ -376,6 +376,39 @@ on TestClipboardPageWithACharset
    unlock the clipboard
 end TestClipboardPageWithACharset
 
+-- Another program may copy only a page, or only RTF. Its words are the text. ("text" was
+-- among the keys, and was empty.)
+on TestClipboardTextOfAPageAndOfRTF
+   local tForm, tData
+   lock the clipboard
+   repeat for each item tForm in "html,rtf"
+      if tForm is "html" then
+         put "<p>some <b>bold</b> words</p>" & return & "<p>caf&eacute;</p>" into tData
+      else
+         put "{\rtf1\ansi some {\b bold} words\par caf\'e9}" into tData
+      end if
+      set the fullClipboardData to empty
+      set the fullClipboardData[tForm] to tData
+      TestAssertIs tForm & ": the clipboard", the clipboard, "text"
+      TestAssertIs tForm & ": text is among the keys", "text" is among the keys of the clipboardData, true
+      TestAssertIs tForm & ": the text", the clipboardData["text"], "some bold words" & return & "caf" & numToCodepoint(233)
+      TestAssertIs tForm & ": as UTF-16", textDecode(the clipboardData["unicode"], "UTF-16"), "some bold words" & return & "caf" & numToCodepoint(233)
+      TestAssertIs tForm & ": the full text", the fullClipboardData["text"], "some bold words" & return & "caf" & numToCodepoint(233)
+      TestAssert tForm & ": the styles are still there", the clipboardData["html"] contains "some <b>bold</b> words"
+
+      set the fullDragData to empty
+      set the fullDragData[tForm] to tData
+      TestAssertIs tForm & ": what is dragged", the dragData["text"], "some bold words" & return & "caf" & numToCodepoint(233)
+      set the fullDragData to empty
+
+      -- (the text of its own comes first)
+      set the fullClipboardData["text"] to "its own"
+      TestAssertIs tForm & ": with a text of its own", the clipboardData["text"], "its own"
+   end repeat
+   set the fullClipboardData to empty
+   unlock the clipboard
+end TestClipboardTextOfAPageAndOfRTF
+
 -- What is copied replaces what was there, and is all that other programs get. (The
 -- text that this program had copied before was still there for them.)
 on TestClipboardCopyReplaces

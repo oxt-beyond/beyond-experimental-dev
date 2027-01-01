@@ -228,7 +228,7 @@ bool OXTGRegionCopyWithTransform(OXTGRegionRef p_region, const OXTGAffineTransfo
 		t_bounds = t_path.getBounds();
 		
 		SkRegion t_clip;
-		t_clip.setRect(floorf(t_bounds.left()), floorf(t_bounds.top()), ceilf(t_bounds.right()), ceilf(t_bounds.bottom()));
+		t_clip.setRect(OXTRealToInteger<int32_t>(floorf(t_bounds.left())), OXTRealToInteger<int32_t>(floorf(t_bounds.top())), OXTRealToInteger<int32_t>(ceilf(t_bounds.right())), OXTRealToInteger<int32_t>(ceilf(t_bounds.bottom())));
 		
 		t_copy->region.setPath(t_path, t_clip);
         

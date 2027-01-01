@@ -2100,12 +2100,13 @@ void OXTRead::exec_ctxt(OXTExecContext& ctxt)
                             if (n < 0)
                             {
                                 t_is_end = true;
-                                t_at = (int64_t)n;
+                                t_at = OXTRealToInteger<int64_t>(n);
                             }
                             else
                             {
                                 t_is_end = false;
-                                t_at = (int64_t)n - 1;
+                                // (What does not fit can be the smallest, and has none before it)
+                                t_at = (int64_t)((uint64_t)OXTRealToInteger<int64_t>(n) - 1);
                             }
                         }
                     }
@@ -2269,9 +2270,9 @@ void OXTSeek::exec_ctxt(OXTExecContext& ctxt)
 				return;
             }
             if (mode == PT_TO)
-				OXTFilesExecSeekAbsoluteInFile(ctxt,(int64_t)n, *t_file);
+				OXTFilesExecSeekAbsoluteInFile(ctxt,OXTRealToInteger<int64_t>(n), *t_file);
 			else
-				OXTFilesExecSeekRelativeInFile(ctxt, (int64_t)n, *t_file);
+				OXTFilesExecSeekRelativeInFile(ctxt, OXTRealToInteger<int64_t>(n), *t_file);
         }
     }
 }
@@ -2377,7 +2378,7 @@ void OXTWrite::exec_ctxt(OXTExecContext& ctxt)
                                 ctxt . SetTheResultToCString("error seeking in file");
                                 return;
                             }
-                            OXTFilesExecWriteToFileOrDriverAt(ctxt, *t_target, *t_data, unit, (int64_t)n);
+                            OXTFilesExecWriteToFileOrDriverAt(ctxt, *t_target, *t_data, unit, OXTRealToInteger<int64_t>(n));
                         }
                     }
                     else

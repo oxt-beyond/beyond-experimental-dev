@@ -388,7 +388,7 @@ void OXTPlayer::GetCurrentTime(OXTExecContext& ctxt, double& r_time)
 
 void OXTPlayer::SetCurrentTime(OXTExecContext& ctxt, double p_time)
 {
-	setcurtime(p_time, false);
+	setcurtime(OXTRealToInteger<OXTPlayerDuration>(p_time), false);
 	if (isbuffering())
 		Redraw();
     // AL-2014-11-17: [[ Bug 13954 ]] Redraw the player controller when current time is set
@@ -474,7 +474,7 @@ void OXTPlayer::SetStartTime(OXTExecContext& ctxt, double* p_time)
 		starttime = endtime = MAXUINT4;
 	else
 	{
-		starttime = *p_time;
+		starttime = OXTRealToInteger<OXTPlayerDuration>(*p_time);
 #ifndef _MOBILE
 		if (endtime == MAXUINT4) //if endtime is not set, set it to the length of movie
 			endtime = getduration();
@@ -502,7 +502,7 @@ void OXTPlayer::SetEndTime(OXTExecContext& ctxt, double* p_time)
     
 	else
 	{
-        endtime = *p_time >= getduration() ? getduration() : *p_time;
+        endtime = OXTRealToInteger<OXTPlayerDuration>(*p_time >= getduration() ? getduration() : *p_time);
 #ifndef _MOBILE
 		if (starttime == MAXUINT4)
 			starttime = 0;

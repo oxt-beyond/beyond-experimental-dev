@@ -90,6 +90,7 @@ protected:
     // immediately below or above it. If none exist, returns nil.
     static OXTObject* findNextLayerBelow(OXTObject*);
     static OXTObject* findNextLayerAbove(OXTObject*);
+    static OXTObject* findNextLayerAboveOnCard(OXTObject*);
 };
 
 

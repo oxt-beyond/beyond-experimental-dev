@@ -21,7 +21,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef __OXT_TEXT__
 #define __OXT_TEXT__
 
-enum OXTTextEncoding
+// (Its type is given, as every code page of Windows has a number behind
+//  kOXTTextEncodingWindowsNative, and an RTF text can name any)
+enum OXTTextEncoding : unsigned int
 {
 	kOXTTextEncodingUndefined,
 	kOXTTextEncodingASCII,

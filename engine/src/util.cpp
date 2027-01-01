@@ -1272,14 +1272,14 @@ OXTRectangle OXTU_reduce_rect(const OXTRectangle &srect, int2 amount)
 	OXTRectangle drect;
 	drect.x = srect.x + amount;
 	drect.y = srect.y + amount;
-	if (amount << 1 > srect.width)
+	if (amount * 2 > srect.width)
 		drect.width = 0;
 	else
-		drect.width = srect.width - (amount << 1);
-	if (amount << 1 > srect.height)
+		drect.width = srect.width - amount * 2;
+	if (amount * 2 > srect.height)
 		drect.height = 0;
 	else
-		drect.height = srect.height - (amount << 1);
+		drect.height = srect.height - amount * 2;
 	return drect;
 }
 
@@ -1613,7 +1613,7 @@ bool OXTU_disjointrangeinclude(OXTInterval*& x_ranges, int& x_count, int p_from,
 	t_range = 0;
 
 	// Copy all source ranges completely before the new range
-	while(t_range < x_count && x_ranges[t_range] . to + 1 < p_from)
+	while(t_range < x_count && (int64_t)x_ranges[t_range] . to + 1 < p_from)
 		t_new_ranges[t_new_count++] = x_ranges[t_range++];
 
 	int t_new_from;
@@ -1621,7 +1621,7 @@ bool OXTU_disjointrangeinclude(OXTInterval*& x_ranges, int& x_count, int p_from,
 
 	// MW-2010-10-18: [[ Bug 9102 ]] Make sure the range after the new one is included if they touch.
 	// Iterate though the input while it overlaps the new range
-	while(t_range < x_count && x_ranges[t_range] . from - 1 <= p_to)
+	while(t_range < x_count && (int64_t)x_ranges[t_range] . from - 1 <= p_to)
 		t_range++;
 
 	int t_new_to;

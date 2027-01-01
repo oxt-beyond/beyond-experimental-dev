@@ -56,7 +56,9 @@ static integer_t OXTU_strtol(OXTSpan<const char> p_char_span,
 	if (t_chars == t_end)
 		return 0;
 	bool negative = false;
-	integer_t value = 0;
+	// OXT-Beyond: without a sign while it is read. Nothing stops a number of more than
+	// eight digits with 0x before it, which keeps its last 32 bits.
+	uinteger_t value = 0;
 	if (*t_chars == '-' || *t_chars == '+')
 	{
 		negative = *t_chars == '-';
@@ -87,7 +89,7 @@ static integer_t OXTU_strtol(OXTSpan<const char> p_char_span,
 		if (isdigit((uint8_t)*t_chars))
 		{
 			integer_t v = *t_chars - '0';
-			if (base < 16 && value > INTEGER_MAX / base - v)  // prevent overflow
+			if (base < 16 && (integer_t)value > INTEGER_MAX / base - v)  // prevent overflow
 				return 0;
 			value *= base;
 			value += v;
@@ -157,11 +159,11 @@ static integer_t OXTU_strtol(OXTSpan<const char> p_char_span,
 		++t_chars;
 	}
 	if (negative)
-		value = -value;
+		value = 0 - value;
 	t_chars = skip_spaces(t_chars, t_end);
 	done = true;
 	r_remainder = p_char_span.subspan(t_chars - t_start);
-	return value;
+	return (integer_t)value;
 }
 
 static real64_t OXTU_strtor8(OXTSpan<const char> p_chars,

@@ -1697,9 +1697,9 @@ Exec_stat OXTHandleAdSetTopLeft(void *context, OXTParameter *p_parameters)
     if (t_success)
 		t_success = OXTParseParameters(p_parameters, "xx", &(&t_ad), &(&t_topleft_string));
     
-    if (t_success)
-        t_success = sscanf(OXTStringGetCString(*t_topleft_string), "%u,%u", &t_topleft.x, &t_topleft.y) == 2;
-    
+	if (t_success)
+		t_success = sscanf(OXTStringGetCString(*t_topleft_string), "%u,%u", &t_topleft.x, &t_topleft.y) == 2;
+	
 	if (t_success)
 		OXTAdSetTopLeftOfAd(ctxt, *t_ad, t_topleft);
     

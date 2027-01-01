@@ -385,17 +385,17 @@ struct OXTGIntRectangle
 inline OXTGIntRectangle OXTGRectangleIntegerBounds(const OXTGRectangle &p_rect)
 {
 	OXTGIntRectangle t_bounds;
-	t_bounds .  x = floor(p_rect . origin . x);
-	t_bounds .  y = floor(p_rect . origin . y);
+	t_bounds .  x = OXTRealToInteger<int32_t>(floor(p_rect . origin . x));
+	t_bounds .  y = OXTRealToInteger<int32_t>(floor(p_rect . origin . y));
 	// IM-2013-09-02: [[ RefactorGraphics ]] don't expand size if width or height is zero
 	if (p_rect . size . width == 0.0)
 		t_bounds . width = 0;
 	else
-		t_bounds . width = ceil(p_rect . origin . x + p_rect . size . width) - t_bounds . x;
+		t_bounds . width = OXTRealToInteger<int32_t>(ceil(p_rect . origin . x + p_rect . size . width) - t_bounds . x);
 	if (p_rect . size . height == 0.0)
 		t_bounds . height = 0;
 	else
-		t_bounds . height = ceil(p_rect . origin . y + p_rect . size . height) - t_bounds . y;
+		t_bounds . height = OXTRealToInteger<int32_t>(ceil(p_rect . origin . y + p_rect . size . height) - t_bounds . y);
 	return t_bounds;
 }
 

@@ -64,7 +64,7 @@ OXTGIRectangle OXTGIRectangleMake(int32_t left, int32_t top, int32_t right, int3
 
 OXTGIRectangle OXTGRectangleComputeHull(const OXTGRectangle& self)
 {
-	return OXTGIRectangleMake((int)floor(self . origin . x), (int)floor(self . origin . y), (int)ceil(self . origin . x + self . size . width), (int)ceil(self . origin . y + self . size . height));
+	return OXTGIRectangleMake(OXTRealToInteger<int>(floor(self . origin . x)), OXTRealToInteger<int>(floor(self . origin . y)), OXTRealToInteger<int>(ceil(self . origin . x + self . size . width)), OXTRealToInteger<int>(ceil(self . origin . y + self . size . height)));
 }
 
 OXTGIRectangle OXTGIRectangleUnion(const OXTGIRectangle& left, const OXTGIRectangle& right)
@@ -710,6 +710,16 @@ void OXTGContextBegin(OXTGContextRef self, bool p_need_layer)
 	self -> layer = t_new_layer;
 }
 
+// OXT-Beyond: how far a blur of these radii reaches to the side and up or down on the
+// device. (They were transformed as a distance is, which gives one below 0 where the
+// canvas is mirrored or turned over, and none where it is turned by an eighth: a shadow
+// or a glow was not drawn there.)
+static OXTGSize OXTGContextGetDeviceRadii(OXTGSize p_radii, const OXTGAffineTransform& p_transform)
+{
+	return OXTGSizeMake(hypotf(p_transform . a * p_radii . width, p_transform . c * p_radii . height),
+						hypotf(p_transform . b * p_radii . width, p_transform . d * p_radii . height));
+}
+
 // The 'shape' parameter is the rectangle in user-space of the area to which the effect
 // is to be applied.
 //
@@ -744,7 +754,7 @@ void OXTGContextBeginWithEffects(OXTGContextRef self, OXTGRectangle p_shape, con
 	if (p_effects . has_drop_shadow)
 	{
 		OXTGSize t_radii, t_offset;
-		t_radii = OXTGSizeApplyAffineTransform(OXTGSizeMake(p_effects . drop_shadow . size, p_effects . drop_shadow . size), t_device_transform);
+		t_radii = OXTGContextGetDeviceRadii(OXTGSizeMake(p_effects . drop_shadow . size, p_effects . drop_shadow . size), t_device_transform);
 		t_offset = OXTGSizeApplyAffineTransform(OXTGSizeMake(p_effects . drop_shadow . x_offset, p_effects . drop_shadow . y_offset), t_device_transform);
 		
 		t_layer_clip = OXTGIRectangleUnion(
@@ -780,7 +790,7 @@ void OXTGContextBeginWithEffects(OXTGContextRef self, OXTGRectangle p_shape, con
 	if (p_effects . has_inner_shadow)
 	{
 		OXTGSize t_radii, t_offset;
-		t_radii = OXTGSizeApplyAffineTransform(OXTGSizeMake(p_effects . inner_shadow . size, p_effects . inner_shadow . size), t_device_transform);
+		t_radii = OXTGContextGetDeviceRadii(OXTGSizeMake(p_effects . inner_shadow . size, p_effects . inner_shadow . size), t_device_transform);
 		t_offset = OXTGSizeApplyAffineTransform(OXTGSizeMake(p_effects . inner_shadow . x_offset, p_effects . inner_shadow . y_offset), t_device_transform);
 		
 		// MW-2013-10-31: [[ Bug 11359 ]] Offset by -t_offset, not t_offset.
@@ -807,7 +817,7 @@ void OXTGContextBeginWithEffects(OXTGContextRef self, OXTGRectangle p_shape, con
 	if (p_effects . has_outer_glow)
 	{
 		OXTGSize t_radii;
-		t_radii = OXTGSizeApplyAffineTransform(OXTGSizeMake(p_effects . outer_glow . size, p_effects . outer_glow . size), t_device_transform);
+		t_radii = OXTGContextGetDeviceRadii(OXTGSizeMake(p_effects . outer_glow . size, p_effects . outer_glow . size), t_device_transform);
 		
 		t_layer_clip = OXTGIRectangleUnion(
 							t_layer_clip,
@@ -827,7 +837,7 @@ void OXTGContextBeginWithEffects(OXTGContextRef self, OXTGRectangle p_shape, con
 	{
 		// MW-2013-10-31: [[ Bug 11359 ]] Make sure we use the inner_glow size size field, not the outer_glow one.
 		OXTGSize t_radii;
-		t_radii = OXTGSizeApplyAffineTransform(OXTGSizeMake(p_effects . inner_glow . size, p_effects . inner_glow . size), t_device_transform);
+		t_radii = OXTGContextGetDeviceRadii(OXTGSizeMake(p_effects . inner_glow . size, p_effects . inner_glow . size), t_device_transform);
 		
 		t_layer_clip = OXTGIRectangleUnion(
 							t_layer_clip,
@@ -906,7 +916,7 @@ static void OXTGContextRenderEffect(OXTGContextRef self, const SkMask& p_mask, O
 	
 	// Compute the transforms of the radii and offset.
 	OXTGSize t_transformed_radii, t_transformed_offset;
-	t_transformed_radii = OXTGSizeApplyAffineTransform(p_radii, t_transform);
+	t_transformed_radii = OXTGContextGetDeviceRadii(p_radii, t_transform);
 	t_transformed_offset = OXTGSizeApplyAffineTransform(p_offset, t_transform);
 	
 	// Now blur the mask.
@@ -921,8 +931,8 @@ static void OXTGContextRenderEffect(OXTGContextRef self, const SkMask& p_mask, O
 	// sum used to wrap round, and the mask's size with it.
 	{
 		int32_t t_dx, t_dy;
-		t_dx = t_transformed_offset . width;
-		t_dy = t_transformed_offset . height;
+		t_dx = OXTRealToInteger<int32_t>(t_transformed_offset . width);
+		t_dy = OXTRealToInteger<int32_t>(t_transformed_offset . height);
 		
 		int64_t t_left, t_top, t_right, t_bottom;
 		t_left = (int64_t)t_blurred_mask . fBounds . fLeft + t_dx;

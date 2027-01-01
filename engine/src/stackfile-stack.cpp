@@ -885,6 +885,10 @@ void OXTStack::checksharedgroups(void)
 	}
 	while(t_control != controls);
 	
+	// No groups that could be shared means nothing to do.
+	if (t_group_count == 0)
+		return;
+
 	// Sort the list of groups by id
 	qsort(t_groups, t_group_count, sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
 	

@@ -78,9 +78,15 @@ class OXTChunk : public OXTExpression
 	Functions function;
 	bool marked : 1;
     
-    // MW-2014-05-28: [[ Bug 11928 ]] This is set to true after 'destvar' has been evaluated
-    //   as a chunk. This stops stale chunk information being used in OXTChunk::del.
-    bool m_transient_text_chunk : 1;
+    // OXT-Beyond: the parts of a text that a reference can name, in one place
+    enum { kTextPartCount = 11 };
+    static OXTCRef *OXTChunk::* const kTextParts[kTextPartCount];
+
+    // OXT-Beyond: the parts that the statement has of its own, once those of a
+    //   text ("word 2 of field 1") have been taken into their places (see
+    //   take_components). Nil until then.
+    // MW-2014-05-28: [[ Bug 11928 ]] This stops stale chunk information being used in OXTChunk::del.
+    OXTCRef **m_own_parts;
 
     void evalfirstnumber(OXTExecContext& ctxt);
 public:
@@ -107,7 +113,9 @@ public:
     bool evalurlchunk(OXTExecContext& ctxt, bool p_whole_chunk, bool p_force, int p_preposition, OXTUrlChunkPtr& r_chunk);
 	bool evalelementchunk(OXTExecContext& ctxt, OXTObject *p_object, OXTProperListRef& r_elements);
     
-	void take_components(OXTChunk *tchunk);
+	bool take_components(OXTChunk *tchunk);
+	void give_back_components(void);
+	void marktakencomponents(OXTExecContext& ctxt, bool p_force, bool p_whole_chunk, OXTMarkedText& x_mark);
 
     // getobj calls getoptionalobj and throws in case nothing is returned.
     bool getobj(OXTExecContext &ctxt, OXTObject *& objptr, uint4 &parid, Boolean recurse);

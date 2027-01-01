@@ -1945,6 +1945,12 @@ Network" box and "Allow HTTP connections".
 `ide --probe sound` builds the sound probe (`AndroidSoundProbe`): the app
 probe that plays a quiet tone of three minutes (`kSoundSeconds`) with the
 Android Background Audio library, from a file that its `openStack` makes.
+It is green once the tone has started, been stopped and started again:
+Android says from a thread of its own that the library's service runs, and
+the engine makes the player in the handler for that. With `device
+--check-jni` Android checks each call that the engine makes into Java
+(CheckJNI, by the property `debug.checkjni`), and ends the app at one with
+the JNIEnv of another thread.
 Every probe targets what the builder picks for the runtime, or with `ide
 --target <API>` another API from 33 to 37, as the Android card's Target
 menu sets it.
@@ -4037,6 +4043,33 @@ changelog line ends with the pull request's full name,
 `(oxt-beyond/beyond-experimental-dev#2)`, and a commit message or pull
 request that closes a public issue writes it out, as
 `Fixes SethMorrowSoftware/beyond-experimental#154`.
+
+### The GTK that a release takes first
+
+Releases and nightlies have two downloads for Linux: one with GTK 2 and one
+with GTK 3 ([The GTK 3 build](#the-gtk-3-build)). The one to take first has
+no GTK in its name, `OXT-Beyond-<ver>-linux-x86_64.tar.xz`, and the other
+one says which it is. `LINUX_GTK` in
+[`tools/ci/release_assets.py`](tools/ci/release_assets.py) is the GTK of the
+first, and it is 2. With 3 the files of the GTK 3 build lose their `-gtk3`
+and the others get `-gtk2`.
+
+The builds do not change with it: an artifact, a build folder and the program
+folder in a package keep the names they have, and so do the `-binaries` and
+`-symbols` archives, which scripts fetch by name. Only
+`release_assets.py assemble` and `nightly.py assemble` give the packages for
+users (`.tar.xz`, `-core.tar.xz`, `.AppImage`) their names as they put a
+release together.
+
+What follows it by itself: `SHA256SUMS`, the texts of the release notes and
+of a nightly, the update check (a copy looks for the file with its own GTK
+under either name), the website's table of downloads, and the workflows that
+run a release's Linux package, which install what the package's own
+`linux/libraries.txt` names. The tests go through both values.
+
+What does not, and has to be changed by hand with it: the README (its table
+of downloads, what Linux needs, and [GTK 2 or GTK 3](README.md#gtk-2-or-gtk-3))
+and [The GTK 3 build](#the-gtk-3-build) below, which says what the default is.
 
 ### Nightly builds
 
