@@ -1,0 +1,98 @@
+Name: oxtXMLTree
+
+Synonyms: revXMLTree
+
+Type: function
+
+Syntax: oxtXMLTree(<treeID>, <startNode>, <nodeDelim>, <padding>, <includeChildCount>, <depth>)
+
+Summary:
+<return|Returns> a list of the <nodes> in an <XML tree>, in a form that
+shows their parent/child relationships.
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLTree(3,"/Sound",return,space,false,1)
+
+Example:
+oxtXMLTree(currTree,foundNode,space,,true,2)
+
+Example:
+put oxtXMLTree(myTree,theNode,return,tab,false,-1) into field "Node List"
+
+Parameters:
+treeID:
+The number returned by the oxtXMLCreateTree or oxtXMLCreateTreeFromFile
+function when you created the XML tree.
+
+startNode:
+The path to the node where you want to start.
+
+nodeDelim (string):
+A string that separates each node's name from the rest.
+
+padding (string):
+A string that is placed before the name of each node to show its depth
+in the tree. No padding is placed before the startNode's name.
+
+includeChildCount (bool):
+If the includeChildCount is true, each node's name is followed by the
+node's positional predicate, ie which child number the node is.
+
+depth:
+The depth specifies how many generations of the XML tree to show. If you
+specify zero, only the startNode is shown; if you specify 1, the
+startNode and its child nodes are shown, but not their child nodes; and
+so on. To show all generations, specify -1 as the depth.
+
+Returns:
+The <oxtXMLTree> <function> returns a <string>.
+
+The result:
+Typically, you use <return> as the nodeDelimiter and <tab> as the
+<padding>. The resulting list of nodes is displayed one node per line,
+with as many leading tabs as the <node|node's> depth.
+
+Description:
+Use the <oxtXMLTree> <function> to obtain a text "tree-style" view of an
+<XML tree|XML tree's> <nodes>.
+
+To display the entire XML tree, specify the root node returned by the
+oxtXMLRootNode <function> as the <startNode>.
+
+If the <oxtXMLTree> <function> encounters an error, it <return|returns>
+an error message starting with "xmlerr".
+
+>*Important:*  The <oxtXMLTree> <function> is part of the 
+> <XML library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLTree> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: tab (constant), function (control structure),
+oxtXMLText (function), oxtXMLMatchingNode (function),
+OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary), node (glossary),
+standalone application (glossary), XML tree (glossary), return (glossary),
+string (keyword), XML library (library), nodes (property)
+
+Tags: text processing
+

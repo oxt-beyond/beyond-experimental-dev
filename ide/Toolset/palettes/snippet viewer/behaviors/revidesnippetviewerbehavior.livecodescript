@@ -3,14 +3,17 @@
 -- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
 -- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 command setAsBehavior pTarget
    set the behavior of pTarget to the long id of this me
 end setAsBehavior
 
-command revIDESnippetViewerColor
-    dispatch "revSEColorizeField" to stack "revSEUtilities" \
+command oxtIDESnippetViewerColor
+    dispatch "oxtSEColorizeField" to stack "revSEUtilities" \
           with the long id of field "Snippet" of me
-end revIDESnippetViewerColor
+end oxtIDESnippetViewerColor
  
 private function _GetSnippetText
     return the text of field "Snippet" of me
@@ -33,14 +36,14 @@ private command _UseScriptEditorFont
     end if
 end _UseScriptEditorFont
 
-command revIDESnippetViewerSetSnippet pText
+command oxtIDESnippetViewerSetSnippet pText
     _UseScriptEditorFont
     put pText into field "Snippet" of me
-    revIDESnippetViewerColor
-end revIDESnippetViewerSetSnippet
+    oxtIDESnippetViewerColor
+end oxtIDESnippetViewerSetSnippet
 
 constant kMargin = 5
-command revIDESnippetViewerResize
+command oxtIDESnippetViewerResize
     local tCopyToClipboard, tCopyToSE, tSnippet
     put the long id of button "Copy to clipboard" of me \
           into tCopyToClipboard
@@ -74,17 +77,17 @@ command revIDESnippetViewerResize
           item 3 of tCardRect - kMargin, \
           the top of tCopyToSE - kMargin
     unlock screen
-end revIDESnippetViewerResize
+end oxtIDESnippetViewerResize
 
-command revIDESnippetViewerCopyToClipboard
+command oxtIDESnippetViewerCopyToClipboard
     lock clipboard
     set the rawClipboardData["text"] to _GetSnippetText()
     unlock clipboard
-end revIDESnippetViewerCopyToClipboard
+end oxtIDESnippetViewerCopyToClipboard
 
-command revIDESnippetViewerCopyToScriptEditor pEditor
+command oxtIDESnippetViewerCopyToScriptEditor pEditor
     local tNewScript
-    dispatch function "revSEGetScript" to stack pEditor
+    dispatch function "oxtSEGetScript" to stack pEditor
     put the result into tNewScript
     
     if tNewScript is not empty then
@@ -94,21 +97,21 @@ command revIDESnippetViewerCopyToScriptEditor pEditor
         put return after tNewScript
     end if
     put _GetSnippetText() after tNewScript
-    dispatch "revSESetScript" to stack pEditor with tNewScript
-end revIDESnippetViewerCopyToScriptEditor
+    dispatch "oxtSESetScript" to stack pEditor with tNewScript
+end oxtIDESnippetViewerCopyToScriptEditor
 
 on mouseUp
     switch the short name of the target
         case "Copy to clipboard"
-            revIDESnippetViewerCopyToClipboard
+            oxtIDESnippetViewerCopyToClipboard
             break
         case "Copy to Script Editor"
             local tScriptEditors
-            put revListScriptEditors() into tScriptEditors
+            put oxtListScriptEditors() into tScriptEditors
             if tScriptEditors is empty then
                 answer error "No script editor window to copy snippet to"
             else
-                revIDESnippetViewerCopyToScriptEditor line 1 of tScriptEditors
+                oxtIDESnippetViewerCopyToScriptEditor line 1 of tScriptEditors
             end if
             break
     end switch

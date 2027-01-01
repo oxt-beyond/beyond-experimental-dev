@@ -33,10 +33,13 @@ on scrollbarDrag x
   end if
   unlock screen
   if lTimerID is not empty then cancel lTimerID
-  send "revRestoreRate" to me in 500 milliseconds
+  send "oxtRestoreRate" to me in 500 milliseconds
   put the result into lTimerID
 end scrollbarDrag
 
-on revRestoreRate
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtRestoreRate
   set the repeatRate to lRestore
-end revRestoreRate
+end oxtRestoreRate

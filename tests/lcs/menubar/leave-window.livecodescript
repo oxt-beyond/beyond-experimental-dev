@@ -17,7 +17,7 @@ You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 -- Where the IDE's menu bar docks when "Show the menu bar in a window" is
--- turned off (revMenubarTopWithoutTitleBar in
+-- turned off (oxtMenubarTopWithoutTitleBar in
 -- ide/Toolset/palettes/menubar/revmenubar.livecodescript, called by
 -- mbWindowDecorations). On Ubuntu the windowed bar's contents began 69
 -- down (the panel's 32 and the title bar's 37), more than the 60 that
@@ -37,8 +37,8 @@ on TestSetup
          "/Toolset/palettes/menubar/revmenubar.livecodescript"), "UTF-8") into tText
    -- (a checkout on Windows ends its lines with CR LF)
    replace numToChar(13) & numToChar(10) with return in tText
-   put offset(return & "function revMenubarTopWithoutTitleBar", tText) into tStart
-   put "end revMenubarTopWithoutTitleBar" into tEndText
+   put offset(return & "function oxtMenubarTopWithoutTitleBar", tText) into tStart
+   put "end oxtMenubarTopWithoutTitleBar" into tEndText
    put offset(return & tEndText, tText, tStart) into tEnd
    if tStart is 0 or tEnd is 0 then
       throw "the function is not there"
@@ -56,7 +56,7 @@ on TestTeardown
 end TestTeardown
 
 private function __Top pTop, pFrameTop
-   dispatch function "revMenubarTopWithoutTitleBar" to sLibrary with pTop, pFrameTop
+   dispatch function "oxtMenubarTopWithoutTitleBar" to sLibrary with pTop, pFrameTop
    return the result
 end __Top
 

@@ -85,12 +85,12 @@ end TestTeardown
 
 private function __LibraryScript
    return "local sTakes" & return & \
-         "function revIDERaisedWindowTakesKeyboard" & return & \
+         "function oxtIDERaisedWindowTakesKeyboard" & return & \
          "return sTakes is true" & return & \
-         "end revIDERaisedWindowTakesKeyboard" & return & \
-         "command revIDESetRaisedWindowTakesKeyboard pTakes" & return & \
+         "end oxtIDERaisedWindowTakesKeyboard" & return & \
+         "command oxtIDESetRaisedWindowTakesKeyboard pTakes" & return & \
          "put pTakes into sTakes" & return & \
-         "end revIDESetRaisedWindowTakesKeyboard"
+         "end oxtIDESetRaisedWindowTakesKeyboard"
 end __LibraryScript
 
 private function __ReadScript
@@ -139,7 +139,7 @@ end TestAllAreRaised
 
 -- Where a raised window gets the keyboard: the ones that do not show
 on TestShownOnesAreLeftWhereTheKeyboardGoesToThem
-   dispatch "revIDESetRaisedWindowTakesKeyboard" to sMenubar with true
+   dispatch "oxtIDESetRaisedWindowTakesKeyboard" to sMenubar with true
    __Show kTools
    __Is "the two that do not show", __Shown("Untitled 1"), kEditor & comma & kInspector
    __Show __All()

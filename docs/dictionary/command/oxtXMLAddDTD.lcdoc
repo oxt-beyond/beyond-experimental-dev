@@ -1,0 +1,67 @@
+Name: oxtXMLAddDTD
+
+Synonyms: revXMLAddDTD
+
+Type: command
+
+Syntax: oxtXMLAddDTD <treeID>, <DTDText>
+
+Summary:
+Adds an internal <DTD> to an existing <XML tree>.
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLAddDTD 12,URL "file:ExampleDTD.txt"
+
+Example:
+oxtXMLAddDTD theCurrTree,the templateDTD of me
+
+Parameters:
+treeID:
+The number returned by the <oxtXMLCreateTree> or 
+<oxtXMLCreateTreeFromFile> function when you created the XML tree.
+
+DTDText (string):
+A string that makes up a valid Document Type Definition.
+
+The result:
+If the <oxtXMLAddDTD> <command> encounters an error, the <result> is set
+to an error message beginning with "xmlerr".
+
+Description:
+Use the <oxtXMLAddDTD> <command> to specify the format of an <XML tree>.
+
+>*Important:*  The <oxtXMLAddDTD> <command> is part of the 
+> <XML library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLAddDTD> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLAppend (command), oxtXMLValidateDTD (function),
+result (function), oxtXMLCreateTree (function),
+oxtXMLCreateTreeFromFile (function), 
+Standalone Application Settings (glossary), 
+standalone application (glossary), DTD (glossary), XML tree (glossary),
+command (glossary), OpenXTalk custom library (glossary),
+XML library (library)
+
+Tags: text processing
+

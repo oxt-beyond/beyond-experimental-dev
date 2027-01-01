@@ -1049,6 +1049,89 @@ void revCaptureRecordState(char *p_argc[], int p_argn, char **r_result, Bool *r_
 #endif
 
 EXTERNAL_BEGIN_DECLARATIONS("revVideoGrabber")
+	EXTERNAL_DECLARE_COMMAND("oxtInitializeVideoGrabber", revInitializeVideoGrabber)
+	EXTERNAL_DECLARE_COMMAND("oxtPreviewVideo", revPreviewVideo)
+	EXTERNAL_DECLARE_COMMAND("oxtStopPreviewingVideo", revStopPreviewingVideo)
+	EXTERNAL_DECLARE_COMMAND("oxtRecordVideo", revRecordVideo)
+	EXTERNAL_DECLARE_COMMAND("oxtStopRecordingVideo", revStopRecordingVideo)
+	EXTERNAL_DECLARE_COMMAND("oxtVideoGrabIdle", revVideoGrabIdle)
+	EXTERNAL_DECLARE_COMMAND("oxtVideoGrabDialog", revVideoGrabDialog)
+	EXTERNAL_DECLARE_COMMAND("oxtVideoGrabSettings", revVideoGrabSettings)
+	EXTERNAL_DECLARE_COMMAND("oxtVideoFrameImage", revVideoFrameImage)
+	EXTERNAL_DECLARE_COMMAND("oxtCloseVideoGrabber", revCloseVideoGrabber)
+	EXTERNAL_DECLARE_COMMAND("oxtSetVideoGrabSettings", revSetVideoGrabSettings)
+	EXTERNAL_DECLARE_COMMAND("oxtSetVideoGrabberRect", revSetVideoGrabberRect)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtvideo_version", REVVideo_Version)
+
+	EXTERNAL_DECLARE_COMMAND("oxtVideoGrabCompressors", revVideoGrabCompressors)
+	EXTERNAL_DECLARE_COMMAND("oxtVideoGrabAudioCompressors", revVideoGrabAudioCompressors)
+
+	EXTERNAL_DECLARE_COMMAND("oxtSetVideoGrabFrameRate", revSetVideoGrabFrameRate)
+	EXTERNAL_DECLARE_COMMAND("oxtGetVideoGrabFrameRate", revGetVideoGrabFrameRate)
+
+	EXTERNAL_DECLARE_COMMAND("oxtSetVideoGrabAudio", revSetVideoGrabAudio)
+	EXTERNAL_DECLARE_COMMAND("oxtGetVideoGrabAudio", revGetVideoGrabAudio)
+
+	EXTERNAL_DECLARE_COMMAND("oxtSetVideoGrabCompressor", revSetVideoGrabCompressor)
+	EXTERNAL_DECLARE_COMMAND("oxtGetVideoGrabCompressor", revGetVideoGrabCompressor)
+
+	EXTERNAL_DECLARE_COMMAND("oxtSetVideoGrabAudioCompressor", revSetVideoGrabAudioCompressor)
+	EXTERNAL_DECLARE_COMMAND("oxtGetVideoGrabAudioCompressor", revGetVideoGrabAudioCompressor)
+
+	EXTERNAL_DECLARE_COMMAND("oxtSetVideoColorSpace", revSetVideoColorSpace)
+
+	EXTERNAL_DECLARE_COMMAND("oxtSetVideoGrabFrameSize", revSetVideoGrabFrameSize)
+	EXTERNAL_DECLARE_COMMAND("oxtGetVideoGrabFrameSize", revGetVideoGrabFrameSize)
+
+#if defined(_MACOSX)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureBeginSession", revCaptureBeginSession)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureEndSession", revCaptureEndSession)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureListAudioInputs", revCaptureListAudioInputs)
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureListVideoInputs", revCaptureListVideoInputs)
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetAudioInput", revCaptureGetAudioInput)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetAudioInput", revCaptureSetAudioInput)
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetVideoInput", revCaptureGetVideoInput)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetVideoInput", revCaptureSetVideoInput)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetPreviewImage", revCaptureGetPreviewImage)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetPreviewImage", revCaptureSetPreviewImage)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetPreviewVolume", revCaptureGetPreviewVolume)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetPreviewVolume", revCaptureSetPreviewVolume)
+
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureStartPreviewing", revCaptureStartPreviewing)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureStopPreviewing", revCaptureStopPreviewing)
+	//EXTERNAL_DECLARE_COMMAND("oxtCapturePausePreviewing", revCapturePausePreviewing)
+	//EXTERNAL_DECLARE_COMMAND("oxtCaptureResumePreviewing", revCaptureResumePreviewing)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtCapturePreviewState", revCapturePreviewState)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureListAudioCodecs", revCaptureListAudioCodecs)
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureListVideoCodecs", revCaptureListVideoCodecs)
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetAudioCodec", revCaptureGetAudioCodec)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetAudioCodec", revCaptureSetAudioCodec)
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetVideoCodec", revCaptureGetVideoCodec)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetVideoCodec", revCaptureSetVideoCodec)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetRecordOutput", revCaptureGetRecordOutput)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetRecordOutput", revCaptureSetRecordOutput)
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetRecordFrameRate", revCaptureGetRecordFrameRate)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetRecordFrameRate", revCaptureSetRecordFrameRate)
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureGetRecordFrameSize", revCaptureGetRecordFrameSize)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureSetRecordFrameSize", revCaptureSetRecordFrameSize)
+
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureStartRecording", revCaptureStartRecording)
+	EXTERNAL_DECLARE_COMMAND("oxtCaptureStopRecording", revCaptureStopRecording)
+	//EXTERNAL_DECLARE_COMMAND("oxtCaptureCancelRecording", revCaptureCancelRecording)
+	//EXTERNAL_DECLARE_COMMAND("oxtCapturePauseRecording", revCapturePauseRecording)
+	//EXTERNAL_DECLARE_COMMAND("oxtCaptureResumeRecording", revCaptureResumeRecording)
+
+	EXTERNAL_DECLARE_FUNCTION("oxtCaptureRecordState", revCaptureRecordState)
+#endif
+
+	// OXT-Beyond: the same by the names they had before, which go on working
 	EXTERNAL_DECLARE_COMMAND("revInitializeVideoGrabber", revInitializeVideoGrabber)
 	EXTERNAL_DECLARE_COMMAND("revPreviewVideo", revPreviewVideo)
 	EXTERNAL_DECLARE_COMMAND("revStopPreviewingVideo", revStopPreviewingVideo)
@@ -1103,8 +1186,6 @@ EXTERNAL_BEGIN_DECLARATIONS("revVideoGrabber")
 
 	EXTERNAL_DECLARE_COMMAND("revCaptureStartPreviewing", revCaptureStartPreviewing)
 	EXTERNAL_DECLARE_COMMAND("revCaptureStopPreviewing", revCaptureStopPreviewing)
-	//EXTERNAL_DECLARE_COMMAND("revCapturePausePreviewing", revCapturePausePreviewing)
-	//EXTERNAL_DECLARE_COMMAND("revCaptureResumePreviewing", revCaptureResumePreviewing)
 
 	EXTERNAL_DECLARE_FUNCTION("revCapturePreviewState", revCapturePreviewState)
 
@@ -1124,9 +1205,6 @@ EXTERNAL_BEGIN_DECLARATIONS("revVideoGrabber")
 
 	EXTERNAL_DECLARE_COMMAND("revCaptureStartRecording", revCaptureStartRecording)
 	EXTERNAL_DECLARE_COMMAND("revCaptureStopRecording", revCaptureStopRecording)
-	//EXTERNAL_DECLARE_COMMAND("revCaptureCancelRecording", revCaptureCancelRecording)
-	//EXTERNAL_DECLARE_COMMAND("revCapturePauseRecording", revCapturePauseRecording)
-	//EXTERNAL_DECLARE_COMMAND("revCaptureResumeRecording", revCaptureResumeRecording)
 
 	EXTERNAL_DECLARE_FUNCTION("revCaptureRecordState", revCaptureRecordState)
 #endif

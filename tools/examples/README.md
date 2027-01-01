@@ -322,7 +322,7 @@ builds have the same objects with the same ids. Where an object's colours
 differ, the light stack keeps both, in the custom property sets `uLight`
 and `uDark` (`build-examples.livecodescript` says what is in them), and
 the window's script puts the one the desktop wants on every object when a
-card opens (`frameLook`): dark when the IDE's `revIDEAppearanceIsDark()`
+card opens (`frameLook`): dark when the IDE's `oxtIDEAppearanceIsDark()`
 says so, light otherwise, and light where there is no IDE (a standalone, a
 browser). In the dark build, `lkDarkLiteral` and `lkMix` turn the light
 page's colours written as numbers (a white panel, a slate ink, white

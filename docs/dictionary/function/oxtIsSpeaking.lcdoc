@@ -1,0 +1,59 @@
+Name: oxtIsSpeaking
+
+Synonyms: revIsSpeaking
+
+Type: function
+
+Syntax: oxtIsSpeaking()
+
+Summary:
+<return|Returns> true or false, depending on whether a phrase is
+currently being spoken by the <oxtIsSpeaking> <command>.
+
+Associations: speech library
+
+Introduced: 2.0
+
+OS: mac, windows
+
+Platforms: desktop, server
+
+Example:
+oxtIsSpeaking()
+
+Example:
+wait until oxtIsSpeaking() is false
+
+Returns (bool):
+The <oxtIsSpeaking> <function> <return|returns> true or false.
+
+Description:
+Use the <oxtIsSpeaking> <function> to avoid interrupting a 
+<text to speech|speech>. 
+
+If you execute the <oxtSpeak> <command> while the computer is already
+speaking, the first speech is stopped and the second speech begins
+immediately. 
+
+>*Important:*  The <oxtIsSpeaking> <function> is part of the 
+> <Speech library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "Speech" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtIsSpeaking> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtStopSpeech (command), oxtSpeak (command),
+function (control structure), Standalone Application Settings (glossary),
+command (glossary), return (glossary), standalone application (glossary),
+text to speech (glossary), OpenXTalk custom library (glossary),
+Speech library (library)
+
+Tags: multimedia
+

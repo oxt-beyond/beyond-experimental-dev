@@ -92,10 +92,10 @@ on mouseUp
    set the unicodeText of gREVActiveMenuButton to uniEncode(tText,"UTF8")
    set the unicodeText of button "Preview" to uniEncode(tText,"UTF8")
    
-   revUpdateField true
+   oxtUpdateField true
    set the scroll of fld "Menu Items" to tScroll
-   revResetTriangles
-   revUpdateScrollbar
+   oxtResetTriangles
+   oxtUpdateScrollbar
    
    --update widget
    put (the last item of tHilitedLines - the num of items in tHilitedLines) into tWidgetLine
@@ -108,6 +108,6 @@ on mouseUp
       then set the top of grp "Item Insert" to tWidgetTop
       else set the top of grp "Item Insert" to -1000
    end if
-   revInitialiseForNoItemSelection
+   oxtInitialiseForNoItemSelection
    unlock screen
 end mouseUp

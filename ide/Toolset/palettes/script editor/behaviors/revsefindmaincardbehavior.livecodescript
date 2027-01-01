@@ -1,11 +1,15 @@
 ﻿script "revSEFindMainCardBehavior"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
 local sCancelled = "false"
 
 # Returns
 #   The long id of the stack to use as a regular expression builder
 function regularExpressionBuilder
    local tPath
-   put revEnvironmentPluginsPath() & slash & "RegExBuilder 1.6.rev" into tPath
+   put oxtEnvironmentPluginsPath() & slash & "RegExBuilder 1.6.rev" into tPath
    
    if there is no file tPath then
       return empty
@@ -15,7 +19,7 @@ function regularExpressionBuilder
 end regularExpressionBuilder
 
 on preOpenCard
-   send "revSEFindInitialize" to (getCaller())
+   send "oxtSEFindInitialize" to (getCaller())
    --historyLoad
    optionsHide
    
@@ -36,7 +40,7 @@ on closeCard
    local tCaller
    put getCaller() into tCaller
    if there is a stack tCaller then
-      send "revSEFindFinalize" to tCaller
+      send "oxtSEFindFinalize" to tCaller
    end if
    pass closeCard
 end closeCard
@@ -150,7 +154,7 @@ end getCaller
 #   2. The last searched for term
 #   3. empty
 private function getFindLabel
-   send "revSEGetLastSelectedWord" to (getCaller())
+   send "oxtSEGetLastSelectedWord" to (getCaller())
    if the result is not empty then
       return line 1 of the result
    end if
@@ -305,7 +309,7 @@ private command findAction pAction
    
    switch pAction
       case "findNext"
-         send "revSEFindNext tQuery, tRegularExpression, tWildcards, tWholeMatches, tIgnoreCase, tTarget" to (getCaller())
+         send "oxtSEFindNext tQuery, tRegularExpression, tWildcards, tWholeMatches, tIgnoreCase, tTarget" to (getCaller())
          break
       case "findAll"
          local tCallback
@@ -314,19 +318,19 @@ private command findAction pAction
          local tCallbackTarget
          put the long id of me into tCallbackTarget
          
-         send "revSEFindAll tQuery, tRegularExpression, tWildcards, tWholeMatches, tIgnoreCase, tTarget, tCallback, tCallbackTarget" to (getCaller())
+         send "oxtSEFindAll tQuery, tRegularExpression, tWildcards, tWholeMatches, tIgnoreCase, tTarget, tCallback, tCallbackTarget" to (getCaller())
          
          statusSet empty
          break
       case "replaceCurrent"
-         send "revSEReplaceCurrent tQuery, tReplace, tRegularExpression, tWildcards, tWholeMatches, tIgnoreCase, tTarget" to (getCaller())
+         send "oxtSEReplaceCurrent tQuery, tReplace, tRegularExpression, tWildcards, tWholeMatches, tIgnoreCase, tTarget" to (getCaller())
          break
       case "replaceAll"
          put "replaceAllCallback" into tCallback
          put the long id of me into tCallbackTarget
          
          local tReplacementCount
-         send "revSEReplaceAll tQuery, tReplace, tRegularExpression, tWildcards, tWholeMatches, tIgnoreCase, tTarget, tCallback, tCallbackTarget" to (getCaller())
+         send "oxtSEReplaceAll tQuery, tReplace, tRegularExpression, tWildcards, tWholeMatches, tIgnoreCase, tTarget, tCallback, tCallbackTarget" to (getCaller())
          put the result into tReplacementCount
          statusSet (tReplacementCount & " occurrences replaced")
          break

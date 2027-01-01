@@ -47,25 +47,25 @@ class ProjectBrowserChoices(unittest.TestCase):
         self.assertIn('addFrameItem "pb_openAtStartup","header","preference",'
                       '"Open when OXT-Beyond starts","boolean"', self.pb)
         self.assertIn('addFrameItem "pb_hiddenStacks","header","preference","Hide stacks","set"', self.pb)
-        self.assertIn('revIDESubscribe "idePreferenceChanged:pb_hiddenStacks"', self.pb)
+        self.assertIn('oxtIDESubscribe "idePreferenceChanged:pb_hiddenStacks"', self.pb)
 
     def test_open_at_start_only_when_chosen(self):
-        body = handler(self.home, 'on', 'revInternal__OpenProjectBrowserAtStart')
+        body = handler(self.home, 'on', 'oxtInternal__OpenProjectBrowserAtStart')
         # (an unset preference is empty: not true, so nothing opens)
-        self.assertIn('revIDEGetPreference("pb_openAtStartup") is not true then exit', body)
-        self.assertIn('revIDEOpenPalette "project browser"', body)
-        self.assertIn('revInternal__OpenProjectBrowserAtStart',
-                      handler(self.home, 'on', 'revInternal__ShowStartupPalettes'))
+        self.assertIn('oxtIDEGetPreference("pb_openAtStartup") is not true then exit', body)
+        self.assertIn('oxtIDEOpenPalette "project browser"', body)
+        self.assertIn('oxtInternal__OpenProjectBrowserAtStart',
+                      handler(self.home, 'on', 'oxtInternal__ShowStartupPalettes'))
 
     def test_hidden_stacks_left_out_only_when_some_are(self):
-        body = handler(self.lib, 'function', 'revIDEStacksForDataView')
-        self.assertIn('revIDEGetPreference("pb_hiddenStacks") into tHidden', body)
+        body = handler(self.lib, 'function', 'oxtIDEStacksForDataView')
+        self.assertIn('oxtIDEGetPreference("pb_hiddenStacks") into tHidden', body)
         self.assertIn('if tHidden is not empty then', body)
         self.assertLess(body.index('put ideMainStacks() into tMainStacks'), body.index('pb_hiddenStacks'))
 
     def test_pick_toggles_and_show_brings_back(self):
         changed = handler(self.pb, 'on', 'preferenceChanged')
-        self.assertIn('pbToggledLine(revIDEGetPreference("pb_hiddenStacks"), pValue)', changed)
+        self.assertIn('pbToggledLine(oxtIDEGetPreference("pb_hiddenStacks"), pValue)', changed)
         show = handler(self.pb, 'on', 'ideShowInProjectBrowser')
         self.assertIn('pbToggledLine(tHidden, tMain)', show)
         self.assertIn('pbUpdateHideStacksMenu', handler(self.pb, 'command', 'buildProjectView'))
@@ -96,7 +96,7 @@ class WebDownloadStackTo(unittest.TestCase):
         self.menubar = read(TOOLSET, 'palettes', 'menubar', 'revmenubar.livecodescript')
 
     def test_asks_the_browser_once_on_the_web_engine(self):
-        body = handler(self.web, 'function', 'revWebIDECanAskWhereToSave')
+        body = handler(self.web, 'function', 'oxtWebIDECanAskWhereToSave')
         # (the web engine's platform is "HTML5": a test of "web" left the
         # item out in every browser)
         self.assertIn('the platform is "HTML5"', body)
@@ -109,19 +109,19 @@ class WebDownloadStackTo(unittest.TestCase):
         body = handler(self.web, 'function', '__webMenuAddDownload')
         self.assertIn('put "Download Stack" into tItem', body)
         self.assertIn('put "(Download Stack" into tItem', body)
-        self.assertIn('if revWebIDECanAskWhereToSave() then', body)
+        self.assertIn('if oxtWebIDECanAskWhereToSave() then', body)
         self.assertIn('"Download Stack To..."', body)
         self.assertIn('"(Download Stack To..."', body)
 
     def test_download_stack_unchanged(self):
-        body = handler(self.web, 'command', 'revWebIDEDownloadStack')
+        body = handler(self.web, 'command', 'oxtWebIDEDownloadStack')
         self.assertIn('__webGiveDownload tPath', body)
         body = handler(self.web, 'command', '__webGiveDownload')
         self.assertIn('specialFolderPath("downloads")', body)
         self.assertIn('put tData into URL ("binfile:" & tDownloads & slash & item -1 of pPath)', body)
 
     def test_picker_cancel_writes_nothing_and_failure_downloads(self):
-        body = handler(self.web, 'function', 'revWebIDESaveToScript')
+        body = handler(self.web, 'function', 'oxtWebIDESaveToScript')
         self.assertIn('window.showSaveFilePicker({suggestedName: name})', body)
         self.assertIn("e.name === 'AbortError'", body)
         self.assertIn('download();', body)
@@ -130,7 +130,7 @@ class WebDownloadStackTo(unittest.TestCase):
         self.assertIn('base64Encode(pData)', body)
 
     def test_menu_pick(self):
-        self.assertRegex(self.menubar, r'case "Download Stack To\.\.\."\s+revWebIDEDownloadStackTo the long id of the topStack')
+        self.assertRegex(self.menubar, r'case "Download Stack To\.\.\."\s+oxtWebIDEDownloadStackTo the long id of the topStack')
 
     def test_tour_steps(self):
         tour = read(ROOT, 'tools', 'ci', 'web-ide-tour.livecodescript')

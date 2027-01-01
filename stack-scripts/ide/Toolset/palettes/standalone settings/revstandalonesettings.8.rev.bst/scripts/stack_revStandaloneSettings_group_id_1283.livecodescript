@@ -22,5 +22,5 @@ on mouseUp
          put the cSize of group "choose" into tSize
          break
    end switch
-   revChangeWindowSize item 1 of the cSize of this card,tSize,"snap",,250
+   oxtChangeWindowSize item 1 of the cSize of this card,tSize,"snap",,250
 end mouseUp

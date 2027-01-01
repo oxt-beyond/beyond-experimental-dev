@@ -7,9 +7,13 @@
 local sExtensions, sExtensionProperties, sModuleVersion
 
 constant kExtensionUtils = "com.livecode.library.extension-utils"
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 private function __PathToExtensionUtils
    set the itemdelimiter to "."
-   return revIDESpecialFolderPath("extensions") & slash & \
+   return oxtIDESpecialFolderPath("extensions") & slash & \
       kExtensionUtils & slash & item -1 of kExtensionUtils & "." & \
       "livecodescript"
 end __PathToExtensionUtils
@@ -45,7 +49,7 @@ private function __ModuleVersion
    return sModuleVersion
 end __ModuleVersion
 
-function revIDEExtensionBytecodeFilename pUseVersion
+function oxtIDEExtensionBytecodeFilename pUseVersion
    if pUseVersion is empty then 
       put true into pUseVersion
    end if
@@ -55,7 +59,7 @@ function revIDEExtensionBytecodeFilename pUseVersion
    else
       return "module.lcm"
    end if
-end revIDEExtensionBytecodeFilename
+end oxtIDEExtensionBytecodeFilename
 
 # OXT-Beyond: the bytecode version this engine reads
 # (kMCScriptCurrentModuleVersion in libscript/include/libscript/script.h),
@@ -75,17 +79,17 @@ constant kEngineModuleVersion = 2
 # for the same reason. Whatever loaded before still loads the same file:
 # the fallback is used only where there was no file to load. With none of
 # the three, module.lcm is answered, so the error is the one it was.
-function revIDEExtensionModuleFileInFolder pFolder, pVersion
+function oxtIDEExtensionModuleFileInFolder pFolder, pVersion
    local tFile
    if pVersion is empty then
-      put revIDEExtensionBytecodeFilename(true) into tFile
+      put oxtIDEExtensionBytecodeFilename(true) into tFile
    else
       put "module." & pVersion & ".lcm" into tFile
    end if
    if there is a file (pFolder & slash & tFile) then
       return tFile
    end if
-   put revIDEExtensionBytecodeFilename(false) into tFile
+   put oxtIDEExtensionBytecodeFilename(false) into tFile
    if there is a file (pFolder & slash & tFile) then
       return tFile
    end if
@@ -93,22 +97,22 @@ function revIDEExtensionModuleFileInFolder pFolder, pVersion
       return "module." & kEngineModuleVersion & ".lcm"
    end if
    return tFile
-end revIDEExtensionModuleFileInFolder
+end oxtIDEExtensionModuleFileInFolder
 
 # Called at startup. Loads all the extensions ready for use
-on revIDEInitialiseExtensions
+on oxtIDEInitialiseExtensions
    # Load all the extensions ready for use
    __extensionsLoad
-end revIDEInitialiseExtensions
+end oxtIDEInitialiseExtensions
 
-command revIDEExtensionDownloadAndInstall pExtensionPath, pType, pCallbackObject, pCallbackMessage
+command oxtIDEExtensionDownloadAndInstall pExtensionPath, pType, pCallbackObject, pCallbackMessage
    local tCacheIndex
    __extensionDownloadBegin pExtensionPath, pType, pCallbackObject, pCallbackMessage
    put it into tCacheIndex
    
    if the result is not empty then
       answer error the result
-      exit revIDEExtensionDownloadAndInstall
+      exit oxtIDEExtensionDownloadAndInstall
    end if
    
    # Download the package and install
@@ -119,7 +123,7 @@ command revIDEExtensionDownloadAndInstall pExtensionPath, pType, pCallbackObject
       answer error tError
    end try
    __extensionsChanged
-end revIDEExtensionDownloadAndInstall
+end oxtIDEExtensionDownloadAndInstall
 
 private function __extensionDependencyExists pExt
    return __extensionCacheID("name", pExt) is a number
@@ -153,7 +157,7 @@ private command __extensionInstallPackage pPackageLocation
    # Fetch the dependency list (minus builtin modules) and ensure all
    # are loaded
    local tDeps
-   put revIDEExtensionsOrderByDependency(tName) into tDeps
+   put oxtIDEExtensionsOrderByDependency(tName) into tDeps
    repeat for each line tExtension in tDeps
       # Skip the one we're installing
       if tExtension is tName then
@@ -167,17 +171,17 @@ private command __extensionInstallPackage pPackageLocation
    __extensionInstall tCacheIndex, pPackageLocation
 end __extensionInstallPackage
 
-command revIDEExtensionInstall pPackageLocation
+command oxtIDEExtensionInstall pPackageLocation
    try
       __extensionInstallPackage pPackageLocation
    catch tError
       answer error tError
    end try
    __extensionsChanged
-end revIDEExtensionInstall
+end oxtIDEExtensionInstall
 
 # Uninstalls the extension
-command revIDEExtensionUninstall pName 
+command oxtIDEExtensionUninstall pName 
    local tCacheIndex, tName
    # Start the uninstall process
    if pName is a number then
@@ -208,10 +212,10 @@ command revIDEExtensionUninstall pName
       answer error tError
    end try
    __extensionsChanged
-end revIDEExtensionUninstall
+end oxtIDEExtensionUninstall
 
 # Returns the extension data
-function revIDEExtensions pType, pStatus, pWithoutInvisible
+function oxtIDEExtensions pType, pStatus, pWithoutInvisible
    # No type passed so return all extensions
    
    # Repeat over the extension array looking for elements with matching type
@@ -238,12 +242,12 @@ function revIDEExtensions pType, pStatus, pWithoutInvisible
       put tExtension into tExtensions[tExtension["name"]]
    end repeat
    return tExtensions
-end revIDEExtensions
+end oxtIDEExtensions
 
 # Returns the extension data
-function revIDEExtensionProperties pTypeID
+function oxtIDEExtensionProperties pTypeID
    return sExtensionProperties[pTypeID]
-end revIDEExtensionProperties
+end oxtIDEExtensionProperties
 
 # organise the property info into the structure that the inspectors 
 # expect, namely [<section>]["grouplist"][<group>]["proplist"][<prop>]
@@ -263,18 +267,18 @@ private function __OrganiseInspectorMetadata pDataA
    return tExtensionPropsInfoA
 end __OrganiseInspectorMetadata
 
-function revIDEExtensionPropertiesInfo pTypeId, pOrganise
+function oxtIDEExtensionPropertiesInfo pTypeId, pOrganise
    local tPropsA, tExtensionPropsInfoA
-   put revIDEExtensionProperties(pTypeId) into tPropsA
+   put oxtIDEExtensionProperties(pTypeId) into tPropsA
    
    if pOrganise then
       return __OrganiseInspectorMetadata(tPropsA)
    else
       return tPropsA
    end if
-end revIDEExtensionPropertiesInfo
+end oxtIDEExtensionPropertiesInfo
 
-function revIDEExtensionProperty pKind, pProperty
+function oxtIDEExtensionProperty pKind, pProperty
    local tExtensionID
    put __extensionCacheID("name", pKind) into tExtensionID
    
@@ -283,9 +287,9 @@ function revIDEExtensionProperty pKind, pProperty
    end if
    
    return __extensionPropertyGet(tExtensionID, pProperty)
-end revIDEExtensionProperty
+end oxtIDEExtensionProperty
 
-command revIDEExtensionToggleUserVisibility pKind
+command oxtIDEExtensionToggleUserVisibility pKind
    local tCacheId
    put __extensionCacheID("name", pKind) into tCacheId
    
@@ -293,44 +297,44 @@ command revIDEExtensionToggleUserVisibility pKind
    put __extensionPropertyGet(tCacheId, "uservisible") \
          into tUserVisible
    __extensionPropertySet tCacheId, "uservisible", not tUserVisible
-   revIDESetPreferenceOfSet pKind, "uservisible", not tUserVisible
-end revIDEExtensionToggleUserVisibility
+   oxtIDESetPreferenceOfSet pKind, "uservisible", not tUserVisible
+end oxtIDEExtensionToggleUserVisibility
 
-command revIDEExtensionToggleLoadOnStartup pKind
+command oxtIDEExtensionToggleLoadOnStartup pKind
    local tLoadOnStartup
-   put revIDEGetPreferenceOfSet(pKind, "loadOnStartup") into tLoadOnStartup
+   put oxtIDEGetPreferenceOfSet(pKind, "loadOnStartup") into tLoadOnStartup
    if tLoadOnStartup is empty then
       put true into tLoadOnStartup
    end if
-   revIDEExtensionSetLoadOnStartup pKind, not tLoadOnStartup
-end revIDEExtensionToggleLoadOnStartup
+   oxtIDEExtensionSetLoadOnStartup pKind, not tLoadOnStartup
+end oxtIDEExtensionToggleLoadOnStartup
 
-command revIDEExtensionSetLoadOnStartup pKind, pValue
-   revIDESetPreferenceOfSet pKind, "loadOnStartup", pValue
-end revIDEExtensionSetLoadOnStartup
+command oxtIDEExtensionSetLoadOnStartup pKind, pValue
+   oxtIDESetPreferenceOfSet pKind, "loadOnStartup", pValue
+end oxtIDEExtensionSetLoadOnStartup
 
-function revIDEExtensionGetLoadOnStartup pKind
-   return revIDEGetPreferenceOfSet(pKind, "loadOnStartup") is not false
-end revIDEExtensionGetLoadOnStartup
+function oxtIDEExtensionGetLoadOnStartup pKind
+   return oxtIDEGetPreferenceOfSet(pKind, "loadOnStartup") is not false
+end oxtIDEExtensionGetLoadOnStartup
 
-function revIDEExtensionStandaloneSettings pID
+function oxtIDEExtensionStandaloneSettings pID
    # Get the internal cache index
    local tCacheIndex
    put __extensionCacheID("name", pID) into tCacheIndex
 
    return __extensionPropertyGet(tCacheIndex, "standaloneSettings")
-end revIDEExtensionStandaloneSettings
+end oxtIDEExtensionStandaloneSettings
 
-function revIDEExtensionStandaloneSettingsInfo pTypeId, pOrganise
+function oxtIDEExtensionStandaloneSettingsInfo pTypeId, pOrganise
    local tPropsA, tExtensionPropsInfoA
-   put revIDEExtensionStandaloneSettings(pTypeId) into tPropsA
+   put oxtIDEExtensionStandaloneSettings(pTypeId) into tPropsA
    
    if pOrganise then
       return __OrganiseInspectorMetadata(tPropsA)
    else
       return tPropsA
    end if
-end revIDEExtensionStandaloneSettingsInfo
+end oxtIDEExtensionStandaloneSettingsInfo
 
 ##############################
 # PRIVATE INSTALLATION PROCESS
@@ -397,7 +401,7 @@ private command __extensionDownload pCacheIndex
    set the itemdel to "/"
    put the last item of tURL into tPackageFilePath
    
-   __extensionPropertySet pCacheIndex, "download_package_path", revIDESpecialFolderPath("downloading extensions") & slash & tPackageFilePath
+   __extensionPropertySet pCacheIndex, "download_package_path", oxtIDESpecialFolderPath("downloading extensions") & slash & tPackageFilePath
    __extensionPropertySet pCacheIndex, "status", "downloading"
    __extensionPropertySet pCacheIndex, "progress_message", "Downloading"
    __extensionPropertySet pCacheIndex, "progress", 0
@@ -429,7 +433,7 @@ private command __extensionDownloaded pURL, pDownloadStatus
    
    local tPath
    put __extensionPropertyGet(tCacheIndex,"download_package_path") into tPath
-   revIDEExtensionInstall tPath
+   oxtIDEExtensionInstall tPath
 end __extensionDownloaded
 
 # Verify extension package is valid
@@ -475,8 +479,8 @@ private command __extensionInstall pCacheIndex, pPackage
    local tName, tTypeId, tInstallPath
    put __extensionPropertyGet(pCacheIndex, "name") into tName
    put __extensionPropertyGet(pCacheIndex, "type_id") into tTypeId
-   put revIDESpecialFolderPath("user extensions") & slash & tTypeId into tInstallPath
-   revIDEEnsurePath tInstallPath
+   put oxtIDESpecialFolderPath("user extensions") & slash & tTypeId into tInstallPath
+   oxtIDEEnsurePath tInstallPath
    
    __extensionInstallRemoveOlderVersions pCacheIndex, tName, 15
    __extensionInstallExtract pCacheIndex, tInstallPath, tTypeID, pPackage, 30
@@ -491,18 +495,18 @@ on __extensionInstallRemoveOlderVersions pCacheIndex, pName, pProgress
    repeat for each key tCacheIndex in sExtensions
       if tCacheIndex is pCacheIndex then next repeat
       if sExtensions[tCacheIndex]["name"] is pName then
-         revIDEExtensionUninstall tCacheIndex
+         oxtIDEExtensionUninstall tCacheIndex
       end if
    end repeat
 end __extensionInstallRemoveOlderVersions
 
 private command __extensionPackageExtract pPackage, pTargetFolder
    # Extract the icon,docs and executable module into the folder
-   revZipOpenArchive pPackage, "read"
+   oxtZipOpenArchive pPackage, "read"
    
    # Work out the root of the zip
    local tZipItems, tZipRoot
-   put revZipEnumerateItems(pPackage) into tZipItems
+   put oxtZipEnumerateItems(pPackage) into tZipItems
    if the last char of line 1 of tZipItems is "/" then
       put line 1 of tZipItems into tZipRoot
    else
@@ -514,11 +518,11 @@ private command __extensionPackageExtract pPackage, pTargetFolder
    set the itemdel to slash
    repeat for each line tFile in tZipItems
       put pTargetFolder & slash & item 1 to -2 of tFile into tDirectory
-      revIDEEnsurePath(tDirectory)
-      revZipExtractItemToFile pPackage, tFile, pTargetFolder & slash & tFile
+      oxtIDEEnsurePath(tDirectory)
+      oxtZipExtractItemToFile pPackage, tFile, pTargetFolder & slash & tFile
    end repeat 
    
-   revZipCloseArchive pPackage
+   oxtZipCloseArchive pPackage
 end __extensionPackageExtract
 
 # Extract the extension files
@@ -543,10 +547,10 @@ private command __extensionInstallCopyInterfaceFile pCacheIndex, pName, pInstall
    
    if there is a file tInterfacePath then
       local tTargetFolder
-      put revIDESpecialFolderPath("user extensions") & slash & \
+      put oxtIDESpecialFolderPath("user extensions") & slash & \
             "interface" into tTargetFolder
-      revIDEEnsurePath tTargetFolder
-      revCopyFile tInterfacePath, tTargetFolder & slash & tInterfaceFile
+      oxtIDEEnsurePath tTargetFolder
+      oxtCopyFile tInterfacePath, tTargetFolder & slash & tInterfaceFile
    end if
 end __extensionInstallCopyInterfaceFile
 
@@ -585,10 +589,10 @@ on __extensionInstallFinalise pCacheIndex, pTypeId
       # Update progress
       __extensionSendProgressUpdate  pCacheIndex, "Removing temp files", 90
       local tTempInstallPackage
-      put revIDESpecialFolderPath("downloading extensions") & slash & \
+      put oxtIDESpecialFolderPath("downloading extensions") & slash & \
             pTypeId & ".lce" into tTempInstallPackage
       if there is a file tTempInstallPackage then
-         revDeleteFile tTempInstallPackage
+         oxtDeleteFile tTempInstallPackage
       end if
    end if
    
@@ -617,7 +621,7 @@ private command __extensionUninstallUnload pCacheIndex, pName, pProgress
    # Update progress
    __extensionSendProgressUpdate pCacheIndex, "Unloading extension", pProgress
    
-   revIDEExtensionUnload pName
+   oxtIDEExtensionUnload pName
 end __extensionUninstallUnload
 
 # Delete the files associated to the extension
@@ -626,15 +630,15 @@ private command __extensionUninstallDeleteFiles pCacheIndex, pName, pInstallPath
    __extensionSendProgressUpdate pCacheIndex, "Deleting extension files", pProgress
    
    # Make sure the path contains the folder extension as a check before deleting a folder
-   if pInstallPath begins with revIDESpecialFolderPath("user extensions") then
-      revDeleteFolder pInstallPath
+   if pInstallPath begins with oxtIDESpecialFolderPath("user extensions") then
+      oxtDeleteFolder pInstallPath
    end if
    
    # AL-2015-03-15: [[ Bug 15008 ]] Delete interface file from interface folder
    local tInterfaceFile
    put pName & ".lci" into tInterfaceFile
-   if there is a file (revIDESpecialFolderPath("user extensions") & slash & "interface" & slash & tInterfaceFile) then
-      revDeleteFile revIDESpecialFolderPath("user extensions") & slash & "interface" & slash & tInterfaceFile
+   if there is a file (oxtIDESpecialFolderPath("user extensions") & slash & "interface" & slash & tInterfaceFile) then
+      oxtDeleteFile oxtIDESpecialFolderPath("user extensions") & slash & "interface" & slash & tInterfaceFile
    end if
 end __extensionUninstallDeleteFiles
 
@@ -652,7 +656,7 @@ end __extensionUninstallDeleteFiles
 private command __extensionUninstallRemoveStacks pInstallPath
    local tStack, tFile, tGone, tLock
    if pInstallPath is empty or \
-         not (pInstallPath begins with revIDESpecialFolderPath("user extensions") & slash) then
+         not (pInstallPath begins with oxtIDESpecialFolderPath("user extensions") & slash) then
       exit __extensionUninstallRemoveStacks
    end if
    repeat for each line tStack in the mainStacks
@@ -665,7 +669,7 @@ private command __extensionUninstallRemoveStacks pInstallPath
    put the lockMessages into tLock
    repeat for each line tStack in tGone
       if there is not a stack tStack then next repeat
-      dispatch "revAOUpdateForDeleteStack" with tStack
+      dispatch "oxtAOUpdateForDeleteStack" with tStack
       lock messages
       delete stack tStack
       set the lockMessages to tLock
@@ -676,14 +680,14 @@ private command __extensionUninstallDeletePreferences pCacheIndex, pName, pProgr
    # Update progress
    __extensionSendProgressUpdate pCacheIndex, "Deleting preferences", pProgress
    
-   revIDEDeletePreferenceSet pName
+   oxtIDEDeletePreferenceSet pName
 end __extensionUninstallDeletePreferences
 
 private command __extensionUnload pCacheIndex, pName, pProgress
    # Update progress
    __extensionSendProgressUpdate pCacheIndex, "Unloading extension", pProgress
    
-   revIDEExtensionUnload pName
+   oxtIDEExtensionUnload pName
 end __extensionUnload
 
 private command __extensionUninstallComplete pCacheIndex
@@ -693,7 +697,7 @@ private command __extensionUninstallComplete pCacheIndex
 end __extensionUninstallComplete
 
 -- OXT-Beyond: the API and library name an extension's docs have in the
--- docs database (revIDEGetExtensionDocsData in revidelibrary files them
+-- docs database (oxtIDEGetExtensionDocsData in revidelibrary files them
 -- under its API and title), and whether the IDE ships it
 private function __extensionDocsKey pCacheIndex
    local tDocsA
@@ -730,11 +734,11 @@ private command __extensionUninstallDeleteDocs pName, pDocsA
 
    -- (the docs cache's folder, "IDE", is beside the extensions')
    local tCacheFolder
-   put revEnvironmentUserDocsPath() into tCacheFolder
+   put oxtEnvironmentUserDocsPath() into tCacheFolder
    if tCacheFolder is not empty and pName is not "IDE" and \
          there is a folder (tCacheFolder & slash & pName) then
       try
-         revDeleteFolder tCacheFolder & slash & pName
+         oxtDeleteFolder tCacheFolder & slash & pName
       catch tError
       end try
    end if
@@ -782,9 +786,9 @@ private function __extensionPropertyInfoFromManifest pId, pManifestPath
    if not there is a file pManifestPath then return empty
    # Create the XML tree
    local tXMLTree, tProperties, tExtensionData, tPropertyNodes
-   put revXMLCreateTreeFromFile(pManifestPath,true,true,false) into tXMLTree
+   put oxtXMLCreateTreeFromFile(pManifestPath,true,true,false) into tXMLTree
    
-   put revXMLChildNames(tXMLTree,"package",return,"property",true) into tPropertyNodes
+   put oxtXMLChildNames(tXMLTree,"package",return,"property",true) into tPropertyNodes
    
    local tCacheID
    put __extensionCacheID("name", pID) into tCacheId
@@ -792,11 +796,11 @@ private function __extensionPropertyInfoFromManifest pId, pManifestPath
    local tPropertyNames, tPropertyXMLData, tPropNameList, tMaxOrder
    repeat for each line tPropertyNode in tPropertyNodes      
       local tName
-      put revXMLAttribute(tXMLTree,"package" & "/" & tPropertyNode,"name") into tName
+      put oxtXMLAttribute(tXMLTree,"package" & "/" & tPropertyNode,"name") into tName
       put __extensionPropertyGet(tCacheId, tName) into tPropertyXMLData[tName]["data"]
-      put revXMLAttribute(tXMLTree,"package" & "/" & tPropertyNode,"set") into \
+      put oxtXMLAttribute(tXMLTree,"package" & "/" & tPropertyNode,"set") into \
             tPropertyXMLData[tName]["set"]
-      put revXMLAttribute(tXMLTree,"package" & "/" & tPropertyNode,"get") into \
+      put oxtXMLAttribute(tXMLTree,"package" & "/" & tPropertyNode,"get") into \
             tPropertyXMLData[tName]["get"]
       put tName into tPropNameList[tPropertyNode]
       put max(tMaxOrder, tPropertyXMLData[tName]["data"]["order"]) into tMaxOrder
@@ -818,7 +822,7 @@ private function __extensionPropertyInfoFromManifest pId, pManifestPath
    repeat for each line tProperty in tPropertyNames
       local tIDEPropertyInfo, tPropertyInfoA
       put tPropertyXMLData[tProperty]["data"] into tPropertyInfoA
-      put revIDEPropertyInfo(tProperty) into tIDEPropertyInfo
+      put oxtIDEPropertyInfo(tProperty) into tIDEPropertyInfo
       if tIDEPropertyInfo is not empty then
          union tPropertyInfoA with tIDEPropertyInfo
          put tPropertyInfoA into tPropertyDataA[tProperty]
@@ -852,10 +856,10 @@ private function __extensionPropertyInfoFromManifest pId, pManifestPath
    # Fetch property override metadata
    local tMetadataValue, tMetadataKey
    local tMetadataNodes, tMetadataA, tDataA
-   put revXMLChildNames(tXMLTree, "package",return,"metadata",true) into tMetadataNodes
+   put oxtXMLChildNames(tXMLTree, "package",return,"metadata",true) into tMetadataNodes
    repeat for each line tMetadata in tMetadataNodes
-      put revXMLAttribute(tXMLTree,"package" & "/" & tMetadata,"key") into tMetadataKey
-      put revXMLNodeContents(tXMLTree,"package" & "/" & tMetadata) into tMetadataValue
+      put oxtXMLAttribute(tXMLTree,"package" & "/" & tMetadata,"key") into tMetadataKey
+      put oxtXMLNodeContents(tXMLTree,"package" & "/" & tMetadata) into tMetadataValue
       if tMetadataValue is empty or tMetadataValue begins with "xmlerr" then
          put empty into tMetadataValue
       end if
@@ -867,7 +871,7 @@ private function __extensionPropertyInfoFromManifest pId, pManifestPath
          next repeat
       end if
       local tIDEPropInfoA
-      put revIDEPropertyInfo(tProperty) into tIDEPropInfoA
+      put oxtIDEPropertyInfo(tProperty) into tIDEPropInfoA
       if tIDEPropInfoA is not empty then
          # if this is a control property that we are overriding,
          # tData might be non-empty for the property even though
@@ -882,11 +886,11 @@ private function __extensionPropertyInfoFromManifest pId, pManifestPath
    
    __ProcessInspectorMetadata tPropertyDataA
    
-   revXMLDeleteTree tXMLTree
+   oxtXMLDeleteTree tXMLTree
    return tPropertyDataA
 end __extensionPropertyInfoFromManifest
 
-command revIDEExtensionSetInfo pTypeID
+command oxtIDEExtensionSetInfo pTypeID
    set the itemdelimiter to slash
    
    # Get the internal cache ID
@@ -905,7 +909,7 @@ command revIDEExtensionSetInfo pTypeID
    local tManifest
    put tFolder & slash & "manifest.xml" into tManifest
    if there is not a file tManifest then 
-      exit revIDEExtensionSetInfo
+      exit oxtIDEExtensionSetInfo
    end if
    
    __extensionSetExtensionInfoFromManifest tCacheIndex, tManifest
@@ -916,11 +920,11 @@ command revIDEExtensionSetInfo pTypeID
    put __extensionPropertyGet(tCacheIndex, "title") into tTitle
    put tTitle into sExtensionProperties[pTypeID]["name"]["default"]
    
-end revIDEExtensionSetInfo
+end oxtIDEExtensionSetInfo
 
 private command __extensionSetExtensionInfoFromManifest pCacheIndex, pManifestPath
    local tDataA
-   revIDEExtensionFetchMetadata pManifestPath, tDataA
+   oxtIDEExtensionFetchMetadata pManifestPath, tDataA
    
    repeat for each key tKey in tDataA
       __extensionPropertySet pCacheIndex, tKey, tDataA[tKey]
@@ -1004,7 +1008,7 @@ end __extensionSendProgressUpdate
 
 private function __fetchExtensionManifestData pFolder, pExtFile
    local tDataA
-   revIDEExtensionFetchMetadata pFolder & slash & "manifest.xml", tDataA
+   oxtIDEExtensionFetchMetadata pFolder & slash & "manifest.xml", tDataA
    # If we couldn't fetch a type id, or there was no manifest then the result will not be empty
    if the result is not empty then
       put "Invalid manifest" into tDataA["error"]
@@ -1017,7 +1021,7 @@ private command __extensionAddDependenciesToRequiresArray \
          pExtension, @xRequiresA, @xExtensions
 
    local tDependentsA
-   put revIDEExtensionProperty(pExtension, "requires") into tDependentsA
+   put oxtIDEExtensionProperty(pExtension, "requires") into tDependentsA
 
    repeat for each element tElement in tDependentsA
       if tElement is not among the keys of xRequiresA then
@@ -1030,7 +1034,7 @@ private command __extensionAddDependenciesToRequiresArray \
    put empty into xExtensions[pExtension]
 end __extensionAddDependenciesToRequiresArray
 
-function revIDEExtensionsOrderByDependency pExtensions
+function oxtIDEExtensionsOrderByDependency pExtensions
    # Accumulate an array of dependencies
    local tRequiresA, tExtensions
    repeat for each line tExtension in pExtensions
@@ -1039,7 +1043,7 @@ function revIDEExtensionsOrderByDependency pExtensions
    end repeat
    
    return extensionOrderByDependency(the keys of tExtensions, tRequiresA)
-end revIDEExtensionsOrderByDependency
+end oxtIDEExtensionsOrderByDependency
 
 private function isUserExtension pData
    if pData["ide"] then 
@@ -1057,7 +1061,7 @@ on __extensionsLoad
    local tDisableExt -- modular 13-4-24 tperry
    # Fetch all the available data about extensions in the search paths
    local tFoldersA, tExtensionFolder
-   put revIDEExtensionFolders() into tFoldersA
+   put oxtIDEExtensionFolders() into tFoldersA
    if (the cDisableBrowserWidget of stack "revPreferences" is true) then put "com.livecode.widget.browser" & return after tDisableExt
    filter lines of tDisableExt without empty
    repeat for each key tKey in tFoldersA
@@ -1180,14 +1184,14 @@ private command __extensionLoad pID, pExtensionDataA
    put tToLoadA["ide"] into tIDEExtension
    put tToLoadA["source_file"] into tSourceFile
    put tToLoadA["source_type"] into tSourceType
-   revIDEExtensionLoad tSourceType, pID, tFolder, tVersion, tStatus, \
+   oxtIDEExtensionLoad tSourceType, pID, tFolder, tVersion, tStatus, \
          tError, tIDEExtension, tSourceFile, tToLoadA, true
 end __extensionLoad
 
 private command __MapCodeLibraryForIDE pFolder
    local tLibraries
-   if revEnvironmentIsInstalled() and \
-         pFolder begins with revEnvironmentToolsPath() and \
+   if oxtEnvironmentIsInstalled() and \
+         pFolder begins with oxtEnvironmentToolsPath() and \
          the platform is "MacOS" then
       -- special case bundled extensions must load code from within MacOS dir
       -- the libs to load should be in Contents/MacOS/<extension>/
@@ -1264,7 +1268,7 @@ end __MapCodeLibraryForIDE
 
 private command __LoadExtension pCacheIndex, pExtensionType, pSourceType, \
       pSourceFile, pFolder, pStatus, @xError
-   revInternal__Log "Message", the params
+   oxtInternal__Log "Message", the params
    if xError is empty then
       local tFileToLoad
       if not __extensionNeedsLoad(pExtensionType) then
@@ -1272,7 +1276,7 @@ private command __LoadExtension pCacheIndex, pExtensionType, pSourceType, \
       else
          if pSourceType is "lcb" then
             local tResources, tModule, tCode
-            put revIDEExtensionModuleFileInFolder(pFolder) into tFileToLoad
+            put oxtIDEExtensionModuleFileInFolder(pFolder) into tFileToLoad
             put pFolder & slash & tFileToLoad into tModule
             put pFolder & slash & "resources" into tResources
             put pFolder & slash & "code" into tCode
@@ -1323,7 +1327,7 @@ private command __revIDELCBExtensionLoad pID, pFolder, pVersion, pStatus, \
    local tLoadOnStartup
    if pError is empty then
       put pAdditionalInfoA["_ide"] is true or \
-            revIDEExtensionGetLoadOnStartup(pID) into tLoadOnStartup
+            oxtIDEExtensionGetLoadOnStartup(pID) into tLoadOnStartup
    end if
    if not pIsStartup or tLoadOnStartup is not false then
       __LoadExtension tCacheIndex, pAdditionalInfoA["type"], "lcb", pSourceFile, \
@@ -1331,8 +1335,8 @@ private command __revIDELCBExtensionLoad pID, pFolder, pVersion, pStatus, \
       -- If we have an error loading, try to recompile the extension
       if pError is not empty then
          if not pIsIDEExtension and pSourceFile is not empty then
-            revIDEExtensionCompile pFolder, pSourceFile, tSupportFiles, pFolder, \
-                  revIDEExtensionBytecodeFilename(true)
+            oxtIDEExtensionCompile pFolder, pSourceFile, tSupportFiles, pFolder, \
+                  oxtIDEExtensionBytecodeFilename(true)
             if the result is empty then
                local tNewError
                __LoadExtension tCacheIndex, pAdditionalInfoA["type"], "lcb", \
@@ -1357,10 +1361,10 @@ private command __revIDELCBExtensionLoad pID, pFolder, pVersion, pStatus, \
    __extensionPropertySet tCacheIndex, "samples", __extensionSampleStacks(pID,pFolder)
    
    # Store the extension's metadata
-   revIDEExtensionSetInfo pID
+   oxtIDEExtensionSetInfo pID
    
    local tUserVisiblePref
-   put revIDEGetPreferenceOfSet(pID, "uservisible") into tUserVisiblePref
+   put oxtIDEGetPreferenceOfSet(pID, "uservisible") into tUserVisiblePref
    if tUserVisiblePref is not empty then
       __extensionPropertySet tCacheIndex, "uservisible", tUserVisiblePref
    end if
@@ -1376,13 +1380,13 @@ private command __revIDELCBExtensionLoad pID, pFolder, pVersion, pStatus, \
    
    # Load the default script if there is one
    local tDefaultScript
-   put revIDEExtensionFetchDefaultScript(pFolder, pID, true) into tDefaultScript
+   put oxtIDEExtensionFetchDefaultScript(pFolder, pID, true) into tDefaultScript
    __extensionPropertySet tCacheIndex, "defaultScript", tDefaultScript
    
    # Generate extension API from source if there is not one present in the folder
    # Don't do in an installed IDE as we might not be able to generate the files in the appropriate location
-   if not revEnvironmentIsInstalled() and not there is a file (pFolder & slash & "api.lcdoc") then
-      revIDEExtensionUpdateAPI pFolder, pSourceFile
+   if not oxtEnvironmentIsInstalled() and not there is a file (pFolder & slash & "api.lcdoc") then
+      oxtIDEExtensionUpdateAPI pFolder, pSourceFile
    end if
    
    return pError
@@ -1459,7 +1463,7 @@ private command __revIDELCSExtensionLoad pFullPath, pFolder, pVersion, pStatus, 
    
    local tLoadOnStartup
    if pError is empty and __extensionNeedsLoad(tType) then
-      put revIDEExtensionGetLoadOnStartup(tID) into tLoadOnStartup
+      put oxtIDEExtensionGetLoadOnStartup(tID) into tLoadOnStartup
    end if
    if not pIsStartup or (tLoadOnStartup is not false) then   
       __LoadExtension tCacheIndex, tType, "lcs", pSourceFile, pFolder, pStatus, pError
@@ -1493,17 +1497,17 @@ private command __revIDELCSExtensionLoad pFullPath, pFolder, pVersion, pStatus, 
    __extensionPropertySet tCacheIndex, "support_files", pAdditionalInfoA["support_files"]
 
    # OXT-Beyond: keep the handlers the manifest names, as an LCB
-   # extension's are kept (revIDEExtensionSetInfo), so that "Search for
+   # extension's are kept (oxtIDEExtensionSetInfo), so that "Search for
    # required inclusions" finds the library in a stack that calls them
-   # (revIDEExtensionLibraryHandlers). A script library's manifest names
+   # (oxtIDEExtensionLibraryHandlers). A script library's manifest names
    # them only when it asks to (extensionGenerateManifestForLCSExtension);
    # for any other, this is empty, as it was before.
    __extensionPropertySet tCacheIndex, "handlers", pAdditionalInfoA["handlers"]
 
    # OXT-Beyond: keep the extensions the manifest requires, as an LCB
-   # extension's are kept (revIDEExtensionSetInfo). The standalone builder
+   # extension's are kept (oxtIDEExtensionSetInfo). The standalone builder
    # includes what an included extension requires by them
-   # (revIDEExtensionsOrderByDependency); without them a script library
+   # (oxtIDEExtensionsOrderByDependency); without them a script library
    # was included alone. tsNetCompat ticked in the Inclusions pane went
    # into a standalone without curlHelpers and the curlxt library it calls,
    # so tsNetPost failed there and worked in the IDE (neville,
@@ -1516,7 +1520,7 @@ private command __revIDELCSExtensionLoad pFullPath, pFolder, pVersion, pStatus, 
    __extensionPropertySet tCacheIndex, "samples", __extensionSampleStacks(tId,pFolder)
 
    # Store the extension's property metadata
-   --  revIDEExtensionSetInfo pID
+   --  oxtIDEExtensionSetInfo pID
    
    # Deal with the various icon possibilities
    if sExtensionProperties[tID]["svgicon"] is empty then
@@ -1530,7 +1534,7 @@ private command __revIDELCSExtensionLoad pFullPath, pFolder, pVersion, pStatus, 
    # If this is not startup, then auto-launch snippet or sample stack
    if not pIsStartup then
       if tType is "snippet" then
-         revIDEExtensionShowSnippet pFolder & slash & pSourceFile
+         oxtIDEExtensionShowSnippet pFolder & slash & pSourceFile
       else if tType is "sample" then
          revIDEExtensionOpenSample pFolder & slash & pSourceFile
       end if
@@ -1538,12 +1542,12 @@ private command __revIDELCSExtensionLoad pFullPath, pFolder, pVersion, pStatus, 
    return pError
 end __revIDELCSExtensionLoad
 
-command revIDEExtensionReload pTypeId
+command oxtIDEExtensionReload pTypeId
    local tCacheIndex
    put __extensionCacheID("name", pTypeID) into tCacheIndex
    if tCacheIndex is not a number then
       answer error "Can't reload" && pTypeID & ": restart required"
-      exit revIDEExtensionReload
+      exit oxtIDEExtensionReload
    end if
    local tError, tDataA
    put sExtensions[tCacheIndex] into tDataA
@@ -1553,9 +1557,9 @@ command revIDEExtensionReload pTypeId
    if tError is not empty then
       answer error tError 
    end if
-end revIDEExtensionReload
+end oxtIDEExtensionReload
 
-command revIDEExtensionLoad pType, pID, pFolder, pVersion, pStatus, pError, \
+command oxtIDEExtensionLoad pType, pID, pFolder, pVersion, pStatus, pError, \
       pIDEExtension, pSourceFile, pAdditionalInfoA, pIsStartup
    if pType is "lcb" then
       __revIDELCBExtensionLoad pID, pFolder, pVersion, pStatus, pError, \
@@ -1564,9 +1568,9 @@ command revIDEExtensionLoad pType, pID, pFolder, pVersion, pStatus, pError, \
       __revIDELCSExtensionLoad pID, pFolder, pVersion, pStatus, pError, \
             pIDEExtension, pSourceFile, pAdditionalInfoA, pIsStartup
    end if
-end revIDEExtensionLoad
+end oxtIDEExtensionLoad
 
-function revIDEExtensionFetchDefaultScript pFolder, pCacheIndex, pValidate
+function oxtIDEExtensionFetchDefaultScript pFolder, pCacheIndex, pValidate
    if there is a stack (pCacheIndex& ".__DefaultScript") then
       return the script of stack (pCacheIndex& ".__DefaultScript")
    end if
@@ -1599,7 +1603,7 @@ function revIDEExtensionFetchDefaultScript pFolder, pCacheIndex, pValidate
    unlock messages
    
    return tScript
-end revIDEExtensionFetchDefaultScript
+end oxtIDEExtensionFetchDefaultScript
 
 function __extensionSampleStacks pID, pFolder
    local tSampleFolder, tSamples, tSampleArray
@@ -1642,9 +1646,9 @@ private function __TypeToAPI pType
    end switch
 end __TypeToAPI
 
-function revIDEExtensionDocsData pForAPI
+function oxtIDEExtensionDocsData pForAPI
    local tExtensionsA
-   put revIDEExtensions("", "installed", true) into tExtensionsA
+   put oxtIDEExtensions("", "installed", true) into tExtensionsA
    local tDataA, tCount
    repeat for each element tExtension in tExtensionsA
       if pForAPI is not empty and \
@@ -1660,21 +1664,21 @@ function revIDEExtensionDocsData pForAPI
       put tExtension["name"] into tDataA[tCount]["name"]
    end repeat
    return tDataA
-end revIDEExtensionDocsData
+end oxtIDEExtensionDocsData
 
-on revIDEExtensionUpdateAPI pFolder, pExtensionSource
+on oxtIDEExtensionUpdateAPI pFolder, pExtensionSource
    if pExtensionSource is empty then
       local tFiles
       put files(pFolder) into tFiles
       filter tFiles with "*.lcb"
-      if tFiles is empty then exit revIDEExtensionUpdateAPI
+      if tFiles is empty then exit oxtIDEExtensionUpdateAPI
       put line 1 of tFiles into pExtensionSource
    end if
    
    # Check timestamps to see if API  is out of date.
    local tNeedUpdate, tError, tSource
    put pFolder & slash & pExtensionSource into tSource
-   put revIDEIsFilesetStale(tSource, \
+   put oxtIDEIsFilesetStale(tSource, \
          pFolder & slash & "api.lcdoc", false, tError) into tNeedUpdate
    if tNeedUpdate is empty then put true into tNeedUpdate
    
@@ -1688,14 +1692,14 @@ on revIDEExtensionUpdateAPI pFolder, pExtensionSource
       end if
       
       local tAPI
-      dispatch function "revDocsGenerateDocsFileFromText" to stack "revDocsParser" with tText, tSource
+      dispatch function "oxtDocsGenerateDocsFileFromText" to stack "revDocsParser" with tText, tSource
       put the result into tAPI 
       put textEncode(tAPI, "utf-8") into url ("binfile:" & pFolder & slash & "api.lcdoc")
       return "updated"
    end if
-end revIDEExtensionUpdateAPI
+end oxtIDEExtensionUpdateAPI
 
-command revIDEExtensionCompile pFolder, pFile, pSupportFiles, pTargetFolder, pOutputFilename
+command oxtIDEExtensionCompile pFolder, pFile, pSupportFiles, pTargetFolder, pOutputFilename
    // Make file paths full paths
    repeat with tLine = 1 to the number of lines in pSupportFiles
       put pFolder & slash before line tLine of pSupportFiles
@@ -1703,30 +1707,30 @@ command revIDEExtensionCompile pFolder, pFile, pSupportFiles, pTargetFolder, pOu
    put pFolder & slash before pFile
    
    extensionCompile "", pFile, pSupportFiles, "", \
-         revIDESpecialFolderPath("user extensions") & slash & \
+         oxtIDESpecialFolderPath("user extensions") & slash & \
          "interface", pTargetFolder, pOutputFilename
    
    if the result is not empty then
       return the result for error
    end if
    return it for value
-end revIDEExtensionCompile
+end oxtIDEExtensionCompile
 
-command revIDEExtensionMetadata pFolder, pFile, pType, @rDataA
+command oxtIDEExtensionMetadata pFolder, pFile, pType, @rDataA
    local tDataA, tResult
-   revIDEExtensionFetchMetadata pFolder & slash & "manifest.xml", tDataA
+   oxtIDEExtensionFetchMetadata pFolder & slash & "manifest.xml", tDataA
    put the result into tResult
    
    put tDataA into rDataA
    return tResult
-end revIDEExtensionMetadata
+end oxtIDEExtensionMetadata
 
 private command __SetMetadata pKey, pValue, @xArray
    split pKey by "."
    put pValue into xArray[pKey]
 end __SetMetadata
 
-private command revIDEExtensionFetchMetadata pManifestPath, @rDataA
+private command oxtIDEExtensionFetchMetadata pManifestPath, @rDataA
    local tDataA
    put extensionFetchMetadata(pManifestPath) into tDataA
    if the result is not empty then
@@ -1738,9 +1742,9 @@ private command revIDEExtensionFetchMetadata pManifestPath, @rDataA
    
    put tDataA into rDataA
    return empty
-end revIDEExtensionFetchMetadata
+end oxtIDEExtensionFetchMetadata
 
-function revIDEExtensionFileData pID 
+function oxtIDEExtensionFileData pID 
    # Get the internal cache index
    local tCacheIndex
    put __extensionCacheID("name", pID) into tCacheIndex
@@ -1754,7 +1758,7 @@ function revIDEExtensionFileData pID
    put tSourceType into tDataA["type"]
    put tFolder & slash & tFile into tDataA["file"]
    return tDataA
-end revIDEExtensionFileData
+end oxtIDEExtensionFileData
 
 private command __UnloadExtension pCacheIndex, pSourceType, pSourceFile, pTypeId
    local tError, tStatus
@@ -1777,7 +1781,7 @@ private command __UnloadExtension pCacheIndex, pSourceType, pSourceFile, pTypeId
    __extensionsChanged
 end __UnloadExtension
 
-command revIDEExtensionUnload pKind
+command oxtIDEExtensionUnload pKind
    local tCacheIndex
    put __extensionCacheID("name", pKind) into tCacheIndex
    
@@ -1785,17 +1789,17 @@ command revIDEExtensionUnload pKind
    put sExtensions[tCacheIndex] into tDataA
    __UnloadExtension tCacheIndex, tDataA["source_type"], \
          tDataA["source_file"], pKind
-end revIDEExtensionUnload
+end oxtIDEExtensionUnload
 
-function revIDEExtensionLibraryHandlers pLibraryID
+function oxtIDEExtensionLibraryHandlers pLibraryID
    local tCacheIndex
    put __extensionCacheID("name", pLibraryID) into tCacheIndex
    
    return __extensionPropertyGet(tCacheIndex, "handlers")
-end revIDEExtensionLibraryHandlers
+end oxtIDEExtensionLibraryHandlers
 
-command revIDEExtensionIconFromType pType, pID, @rIconName, @rIconPath         
-   put revIDEExtensionProperty(pID, "svgIcon") into rIconPath
+command oxtIDEExtensionIconFromType pType, pID, @rIconName, @rIconPath         
+   put oxtIDEExtensionProperty(pID, "svgIcon") into rIconPath
    switch pType
       case "widget"
          put "wrench" into rIconName
@@ -1820,17 +1824,17 @@ command revIDEExtensionIconFromType pType, pID, @rIconName, @rIconPath
          put "circle" into rIconName
          break
    end switch
-end revIDEExtensionIconFromType
+end oxtIDEExtensionIconFromType
 
-command revIDEExtensionShowSnippet pSourceFile
+command oxtIDEExtensionShowSnippet pSourceFile
    local tSnippet
-   put revIDEUTF8FileContents(pSourceFile) into tSnippet
+   put oxtIDEUTF8FileContents(pSourceFile) into tSnippet
    lock screen
-   revIDEOpenPalette("snippet viewer")
-   dispatch "revIDESnippetViewerSetSnippet" to stack \
-      revIDEPaletteToStackName("snippet viewer") with tSnippet
+   oxtIDEOpenPalette("snippet viewer")
+   dispatch "oxtIDESnippetViewerSetSnippet" to stack \
+      oxtIDEPaletteToStackName("snippet viewer") with tSnippet
    unlock screen
-end revIDEExtensionShowSnippet
+end oxtIDEExtensionShowSnippet
 
 local sOpenedStacksA
 
@@ -1838,18 +1842,18 @@ local sOpenedStacksA
 -- sent to a subscriber with no handler of its own (OXT Lite's functions,
 -- DevGuides) ends here on every stack open. The message stops here, as it
 -- always has, so nothing further sees it. (It once cleared a sample
--- stack's filename here; revIDEExtensionLaunchSampleStack does that before
+-- stack's filename here; oxtIDEExtensionLaunchSampleStack does that before
 -- the stack opens now.)
 on ideOpenStack pCard
 end ideOpenStack
 
-command revIDEExtensionLaunchSampleStack pSampleStack
+command oxtIDEExtensionLaunchSampleStack pSampleStack
     // Check if the sample stack has already been opened,
     // i.e. if its name is mapped in the array. If so, just
     // open it.
     if there is a stack (sOpenedStacksA[pSampleStack]) then
         open stack sOpenedStacksA[pSampleStack]
-        exit revIDEExtensionLaunchSampleStack
+        exit oxtIDEExtensionLaunchSampleStack
     end if
 
     -- OXT-Beyond: the stack is read from its file, its filename cleared
@@ -1872,4 +1876,4 @@ command revIDEExtensionLaunchSampleStack pSampleStack
 
     ## Open the sample stack
     open stack tName
-end revIDEExtensionLaunchSampleStack
+end oxtIDEExtensionLaunchSampleStack

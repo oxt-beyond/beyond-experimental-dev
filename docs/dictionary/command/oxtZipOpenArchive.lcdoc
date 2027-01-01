@@ -1,0 +1,66 @@
+Name: oxtZipOpenArchive
+
+Synonyms: revZipOpenArchive
+
+Type: command
+
+Syntax: oxtZipOpenArchive <archivePath>, <mode>
+
+Summary:
+Opens a zip archive for processing in OpenXTalk.
+
+Introduced: 2.7.3
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtZipOpenArchive tArchive, tMode
+
+Example:
+oxtZipOpenArchive the cArchive of me, "read"
+
+Parameters:
+archivePath:
+The absolute path to the zip archive to open.
+
+mode (enum):
+
+-   read: to open an existing archive for reading.
+-   write: to create a new archive for writing to.
+-   update: to open an existing or new archive for writing to.
+
+
+The result:
+If <oxtZipOpenArchive> encounters an error, the <result> is set to an
+error code beginning with "ziperr". Otherwise the result will be
+<empty>. 
+
+Description:
+Use the <oxtZipOpenArchive> command to load a zip archive into memory
+and make it available for processing. This command needs to be issued
+before trying to get any information from, or make any changes to, an
+archive. 
+
+The <oxtZipOpenArchive> command should be followed by a matching
+<oxtZipCloseArchive> command, once the archive is no longer needed. Any
+changes made to an archive will not be written to disk until
+<oxtZipCloseArchive> is called.
+
+>*Note:* The word <oxtZipOpenArchive> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtZipAddUncompressedItemWithFile (command),
+oxtZipAddUncompressedItemWithData (command), oxtZipDeleteItem (command),
+oxtZipCloseArchive (command), oxtZipExtractItemToVariable (command),
+oxtZipAddItemWithData (command), empty (constant), result (function)
+
+Tags: text processing
+

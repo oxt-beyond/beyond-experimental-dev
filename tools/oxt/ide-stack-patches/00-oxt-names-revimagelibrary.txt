@@ -1,0 +1,204 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/revimagelibrary.rev
+object: stack
+replace:
+|  revUpdateGeometry|
+with:
+|  oxtUpdateGeometry|
+object: button id 1064 of card id 1002
+replace:
+|  put revLibraryStackName(pWhich) into tStackName|
+with:
+|  put oxtLibraryStackName(pWhich) into tStackName|
+replace:
+|  set the thumbPosition of sb 1 to 0|
+|  revUpdatePalette|
+with:
+|  set the thumbPosition of sb 1 to 0|
+|  oxtUpdatePalette|
+object: button id 1117 of card id 1002
+replace:
+|  put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Icon Libraries",true)) into tList|
+with:
+|  put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Icon Libraries",true)) into tList|
+replace:
+|  set the fileName of stack tLibraryName to revEnvironmentUserResourcesPath("Icon Libraries") & "/" & tLibraryName & ".rev"|
+with:
+|  set the fileName of stack tLibraryName to oxtEnvironmentUserResourcesPath("Icon Libraries") & "/" & tLibraryName & ".rev"|
+object: button id 1125 of card id 1002
+replace:
+|   if revIDEStackIsIDEStack(the topStack) then|
+with:
+|   if oxtIDEStackIsIDEStack(the topStack) then|
+replace:
+|   put revLibraryStackName(tWhich) into tStackName|
+with:
+|   put oxtLibraryStackName(tWhich) into tStackName|
+object: button id 1126 of card id 1002
+replace:
+|on mouseUp|
+|  if revIDEStackIsIDEStack(the topStack) then|
+with:
+|on mouseUp|
+|  if oxtIDEStackIsIDEStack(the topStack) then|
+object: button id 1127 of card id 1002
+replace:
+|  put revLibraryStackName(pWhich) into tStackName|
+with:
+|  put oxtLibraryStackName(pWhich) into tStackName|
+object: button id 1141 of card id 1150
+replace:
+|  put revEnvironmentUserResourcesPath("Object Libraries",true) into tDirectoryPath|
+|  put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Object Libraries",true)) into tStacksList|
+with:
+|  put oxtEnvironmentUserResourcesPath("Object Libraries",true) into tDirectoryPath|
+|  put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Object Libraries",true)) into tStacksList|
+object: button id 1155 of card id 1150
+replace:
+|   if revIDEStackIsIDEStack(the topStack) then|
+with:
+|   if oxtIDEStackIsIDEStack(the topStack) then|
+object: button id 1162 of card id 1002
+replace:
+|  put revLibraryStackName(the label of btn "library chooser") into tStackName|
+with:
+|  put oxtLibraryStackName(the label of btn "library chooser") into tStackName|
+replace:
+|    revImportImageFile|
+with:
+|    oxtImportImageFile|
+replace:
+|    revImportImageFile the long id of the topStack|
+with:
+|    oxtImportImageFile the long id of the topStack|
+object: card id 1002
+replace:
+|   put revAbsoluteFolderListing(revEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons|
+|   put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons|
+|   put revCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList|
+with:
+|   put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Icon Libraries")) into tEnvironmentIcons|
+|   put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Icon Libraries")) into tUserIcons|
+|   put oxtCombineFilePaths(tUserIcons,tEnvironmentIcons) into tList|
+replace:
+|   revUpdatePalette|
+with:
+|   oxtUpdatePalette|
+replace:
+|on revUpdatePalette|
+|  disable btn "Import Selected"|
+|  if (the selObj) is empty or "This Stack" is word 1 to 2 of the label of btn "library chooser" then|
+|    disable btn "Import Selected"|
+|  else|
+|    enable btn "Import Selected"|
+|  end if|
+|  if the label of btn "library chooser" is among the items of "-,Standard Images,Classic Images,Cursors" then|
+|    disable btn "Import Selected"|
+|    disable btn "Import File..."|
+|  else|
+|    enable btn "Import File..."|
+|  end if|
+|end revUpdatePalette|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtUpdatePalette|
+|  disable btn "Import Selected"|
+|  if (the selObj) is empty or "This Stack" is word 1 to 2 of the label of btn "library chooser" then|
+|    disable btn "Import Selected"|
+|  else|
+|    enable btn "Import Selected"|
+|  end if|
+|  if the label of btn "library chooser" is among the items of "-,Standard Images,Classic Images,Cursors" then|
+|    disable btn "Import Selected"|
+|    disable btn "Import File..."|
+|  else|
+|    enable btn "Import File..."|
+|  end if|
+|end oxtUpdatePalette|
+replace:
+|function revLibraryStackName pWhich|
+|  if char 1 to 6 of pWhich is "revLib" then put char 7 to -1 of pWhich into pWhich|
+|  else if char 1 to 3 of pWhich is "rev" then put char 4 to -1 of pWhich into pWhich|
+|  if pWhich is "Standard images" then|
+|    put "revGeneralIcons" into tStackName|
+|  else if pWhich is "MetaCard Compatible Icons" then|
+|    put "revCompatibilityIcons1" into tStackName|
+|  else if pWhich is "Cursors" then|
+|    put "revCustomCursors" into tStackName|
+|  else if word 1 to 2 of pWhich is "this stack" then|
+|    put the short name of the topStack into tStackName|
+|  else put "revLib" & pWhich into tStackName|
+|  return tStackName|
+|end revLibraryStackName|
+with:
+|function oxtLibraryStackName pWhich|
+|  if char 1 to 6 of pWhich is "revLib" then put char 7 to -1 of pWhich into pWhich|
+|  else if char 1 to 3 of pWhich is "rev" then put char 4 to -1 of pWhich into pWhich|
+|  if pWhich is "Standard images" then|
+|    put "revGeneralIcons" into tStackName|
+|  else if pWhich is "MetaCard Compatible Icons" then|
+|    put "revCompatibilityIcons1" into tStackName|
+|  else if pWhich is "Cursors" then|
+|    put "revCustomCursors" into tStackName|
+|  else if word 1 to 2 of pWhich is "this stack" then|
+|    put the short name of the topStack into tStackName|
+|  else put "revLib" & pWhich into tStackName|
+|  return tStackName|
+|end oxtLibraryStackName|
+object: card id 1150
+replace:
+|   put revAbsoluteFolderListing(revEnvironmentResourcesPath("Object Libraries")) into tEnvironmentIcons|
+|   put revAbsoluteFolderListing(revEnvironmentUserResourcesPath("Object Libraries")) into tUserIcons|
+|   put revCombineFilePaths(tUserIcons,tEnvironmentIcons) into tFiles|
+with:
+|   put oxtAbsoluteFolderListing(oxtEnvironmentResourcesPath("Object Libraries")) into tEnvironmentIcons|
+|   put oxtAbsoluteFolderListing(oxtEnvironmentUserResourcesPath("Object Libraries")) into tUserIcons|
+|   put oxtCombineFilePaths(tUserIcons,tEnvironmentIcons) into tFiles|
+replace:
+|   revUpdatePalette|
+with:
+|   oxtUpdatePalette|
+replace:
+|on revUpdatePalette|
+|  local tSelobj|
+|  set the defaultStack to "revImageLibrary"|
+|  put the selobj into tSelobj|
+|  if tSelobj is empty or word 1 of tSelobj is among the items of "card,stack" or the cStackName of fld "objects list" is empty then disable btn "Add Selected" |
+|  else enable btn "Add Selected" |
+|end revUpdatePalette|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtUpdatePalette|
+|  local tSelobj|
+|  set the defaultStack to "revImageLibrary"|
+|  put the selobj into tSelobj|
+|  if tSelobj is empty or word 1 of tSelobj is among the items of "card,stack" or the cStackName of fld "objects list" is empty then disable btn "Add Selected" |
+|  else enable btn "Add Selected" |
+|end oxtUpdatePalette|
+replace:
+|  revUpdateGeometry|
+with:
+|  oxtUpdateGeometry|
+object: scrollbar id 1066 of card id 1002
+replace:
+|  send "revRestoreRate" to me in 500 milliseconds|
+with:
+|  send "oxtRestoreRate" to me in 500 milliseconds|
+replace:
+|on revRestoreRate|
+|  set the repeatRate to lRestore|
+|end revRestoreRate|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtRestoreRate|
+|  set the repeatRate to lRestore|
+|end oxtRestoreRate|

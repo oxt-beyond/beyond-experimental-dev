@@ -14,9 +14,9 @@ on mouseDown pButton
     unlock cursor
     if the platform is "MacOS" then
       put true into lDontDoSort 
-      revvideoclipsPopup
+      oxtvideoclipsPopup
     end if
-  else if revIsResizeWidget() then
+  else if oxtIsResizeWidget() then
     put true into lMoving
     put word 1 to -2 of the short name of the target into lTab
     put the cvideoclipTabs of me into tList
@@ -37,7 +37,7 @@ on mouseDown pButton
      
     put the right of btn lTab of me - the mouseH into lHOffset
     set the wholeMatches to true
-    put revColWidth(the htmltext of fld "videoclips", \
+    put oxtColWidth(the htmltext of fld "videoclips", \
         itemOffset(lTab,kTabs)) into lColWidth
   end if
 end mouseDown
@@ -60,7 +60,7 @@ on mouseMove x
     end repeat
     
     set the rect of btn lLastTab of me to tLeft, the top of btn lLastTab of me, \
-        revLastTabRight(the long id of fld "videoclips"), \
+        oxtLastTabRight(the long id of fld "videoclips"), \
         the bottom of btn lLastTab of me
     set the right of btn (lLastTab && "Resize") of me to the right of btn lLastTab of me
     set the hScrollBar of fld "videoclips" to \
@@ -69,7 +69,7 @@ on mouseMove x
     put the hilitedLines of fld "videoclips" into tHilitedLines
     unlock messages
     set the tabStops of fld "videoclips" to \
-        revTabStops(lOffsetTabs, the long id of grp "videoclip Tabs")
+        oxtTabStops(lOffsetTabs, the long id of grp "videoclip Tabs")
     set the hilitedLines of fld "videoclips" to tHilitedLines
     unlock screen
   end if
@@ -79,42 +79,45 @@ on mouseUp pButton
   local tSelvideoIDs, tTabNum
   global gREVvideoclips
   
-  revWidgetReleased
+  oxtWidgetReleased
   
   if the platform is not "MacOS" and pButton is 3 then 
-    revvideoclipsPopup
+    oxtvideoclipsPopup
   else
     if lDontDoSort then
       put false into lDontDoSort
-    else if not revIsResizeWidget() then
+    else if not oxtIsResizeWidget() then
       set the cursor to watch
       lock screen
       set the wholeMatches to true
-      put revSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs
+      put oxtSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs
       put itemOffset(the short name of the target, kTabs) into tTabNum
       set the cHilitedButton["videoclips"] of stack "revPreferences" to tTabNum
       if tTabNum is 4 or (item tTabNum of gREVvideoclips is a number and tTabNum is not 2)
       then sort lines of gREVvideoclips numeric by item tTabNum of each
       else sort lines of gREVvideoclips text by item tTabNum of each
-      revUpdatevideoclips true, revvideoOffsets(tSelvideoIDs)
+      oxtUpdatevideoclips true, oxtvideoOffsets(tSelvideoIDs)
       unlock screen
     end if
   end if
 end mouseUp
 
 on mouseRelease
-  revWidgetReleased
+  oxtWidgetReleased
 end mouseRelease
 
 on mouseDoubleUp
-  revWidgetReleased
+  oxtWidgetReleased
 end mouseDoubleUp
 
-on revWidgetReleased
-  put false into lMoving
-end revWidgetReleased
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
-function revIsResizeWidget
+on oxtWidgetReleased
+  put false into lMoving
+end oxtWidgetReleased
+
+function oxtIsResizeWidget
   local tTarget, tItem, tLastTab
   put the short name of the target into tTarget
   if word -1 of tTarget is not "Resize" then return false
@@ -122,10 +125,10 @@ function revIsResizeWidget
   put item tItem of kTabs into tLastTab
   if tLastTab is word 1 to -2 of tTarget then return false
   return true
-end revIsResizeWidget
+end oxtIsResizeWidget
 
 on mouseEnter
-  if revIsResizeWidget() then
+  if oxtIsResizeWidget() then
     set the cursor to 81
     lock cursor
   end if
@@ -154,7 +157,7 @@ setProp cvideoclipTabs pTabs
     set the rect of btn tLastOldTab of me to the topLeft btn tLastOldTab of me, \
         the left of btn tLastOldTab of me + \
         max((the cMinWidth of btn tLastOldTab of me + 6), \
-        revColWidth(the htmltext of fld "videoclips" of cd "Videoclips", \
+        oxtColWidth(the htmltext of fld "videoclips" of cd "Videoclips", \
         itemOffset(tLastOldTab,kTabs))), \
         the bottom of btn tLastOldTab of me
   end if
@@ -195,7 +198,7 @@ setProp cvideoclipTabs pTabs
   unlock messages
 end cvideoclipTabs
 
-on revvideoclipsPopup
+on oxtvideoclipsPopup
   local tText
   put btn "videoclip tabs popup" into tText
   repeat with i = 1 to 3
@@ -205,4 +208,4 @@ on revvideoclipsPopup
   end repeat
   set the text of btn "videoclip tabs popup" to tText
   popup btn "videoclip tabs popup" at the clickLoc
-end revvideoclipsPopup
+end oxtvideoclipsPopup

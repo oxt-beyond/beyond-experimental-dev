@@ -4,8 +4,8 @@
 The engine keeps the first of two handlers of one name and one kind, tells
 nobody, and never runs the second (OXTHandlerlist::parse,
 engine/src/hndlrlst.cpp). Names differ in their letters' case only by
-looks: from 0.2.7-rc.2 to 0.2.10 revIDELibrary had revIDEEnsureOnscreen and
-a second revIDEEnsureOnScreen, with another rule for where a window may be,
+looks: from 0.2.7-rc.2 to 0.2.10 revIDELibrary had oxtIDEEnsureOnscreen and
+a second oxtIDEEnsureOnscreen, with another rule for where a window may be,
 which never ran.
 
 Run: python3 tools/ci/tests/test_ide_handlers_once.py
@@ -84,17 +84,17 @@ class HandlersOnce(unittest.TestCase):
     def test_the_windows_are_kept_on_the_screen_by_the_one_that_runs(self):
         with open(os.path.join(TOOLSET, 'libraries', 'revidelibrary.8.livecodescript'), encoding='utf-8') as f:
             library = f.read()
-        body = library.split('\non revIDEEnsureOnscreen pStackName\n', 1)[1].split('\nend revIDEEnsureOnscreen', 1)[0]
+        body = library.split('\non oxtIDEEnsureOnscreen pStackName\n', 1)[1].split('\nend oxtIDEEnsureOnscreen', 1)[0]
         self.assertIn('if the effective top of stack pStackName < item 2 of tScreenRect then', body)
-        self.assertIn('revWebIDEKeepOnPage pStackName', body)
+        self.assertIn('oxtWebIDEKeepOnPage pStackName', body)
         with open(os.path.join(TOOLSET, 'libraries', 'revbackscriptlibrary.livecodescript'), encoding='utf-8') as f:
             back = f.read()
         # with the screen locked the engine works out the frame of a window
         # from where its stack is to be, not from where the window still is
         # (OXTStackWindow::GetRectWithFrame)
         opened = back.split('\non preOpenStack\n', 1)[1].split('\nend preOpenStack', 1)[0]
-        self.assertLess(opened.index('lock screen'), opened.index('revIDEEnsureOnScreen the short name of tTargetStack'))
-        self.assertLess(opened.index('revIDEEnsureOnScreen'), opened.index('unlock screen'))
+        self.assertLess(opened.index('lock screen'), opened.index('oxtIDEEnsureOnscreen the short name of tTargetStack'))
+        self.assertLess(opened.index('oxtIDEEnsureOnscreen'), opened.index('unlock screen'))
 
 
 if __name__ == '__main__':

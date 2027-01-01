@@ -45,7 +45,7 @@ part of the start of the file, and the <result> is "error reading file".
 Use <open file> and <read from file> to read such a file in parts.
 
 References: open file (command), read from file (command),
-result (function), revCopyFile (command), delete URL (command), put (command),
+result (function), oxtCopyFile (command), delete URL (command), put (command),
 get (command), platform (glossary), binary file (glossary),
 ASCII (glossary), local file (glossary), absolute file path (glossary),
 URL scheme (glossary), keyword (glossary), relative file path (glossary),

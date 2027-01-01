@@ -1,6 +1,6 @@
 # OXT-Beyond: the Menu Builder's three groups have a plain frame where the
 # system's does not show: macOS draws none any more, so that the window was
-# one crowd of buttons (revIDEPlainGroupFrames in
+# one crowd of buttons (oxtIDEPlainGroupFrames in
 # revidelibrary.8.livecodescript).
 file: Toolset/palettes/revmenumanager.rev
 object: card "Menu Manager"
@@ -11,6 +11,6 @@ replace:
 with:
 |   set the left of button "Shortcut" of me to the right of me + 10|
 |   -- OXT-Beyond: a frame for each group that can be seen on macOS too|
-|   revIDEPlainGroupFrames the long id of this stack|
+|   oxtIDEPlainGroupFrames the long id of this stack|
 |   |
 |   #MJ: adding the window constrain function.|

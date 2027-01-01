@@ -29,16 +29,16 @@ script "revHub"
 --
 -- Each stack still opens on its own, as before, when its file is opened
 -- (the web IDE's site, and a test, do). The IDE's ways in (Help, the
--- toolbar, revLearnShow, revAcademyShow, revWebIDEShowHome) come here
--- (revHubShow).
+-- toolbar, oxtLearnShow, oxtAcademyShow, oxtWebIDEShowHome) come here
+-- (oxtHubShow).
 --
 -- The hosted stack is told what happens through four messages, which a
 -- stack handles only when it is hosted:
---    revHubAttach pPlace, pPage   build the window's controls
---    revHubStart pPlace, pPage    the window is up: start its timers and
+--    oxtHubAttach pPlace, pPage   build the window's controls
+--    oxtHubStart pPlace, pPage    the window is up: start its timers and
 --                                 show the page
---    revHubNavigate pPlace, pPage go to a place it draws, or a page of it
---    revHubDetach                 stop its timers, keep what it keeps
+--    oxtHubNavigate pPlace, pPage go to a place it draws, or a page of it
+--    oxtHubDetach                 stop its timers, keep what it keeps
 --
 -- It is a script-only stack, so it keeps no controls, and its name begins
 -- with "rev", so the IDE treats it as one of its own windows.
@@ -59,6 +59,9 @@ local sPlace, sModule, sPages, sPlaced, sPending
 # Places
 #
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- The five places, in the sidebar's order: key, label, icon and accent.
 -- The hosted stacks read them from the cHubPlaces of me.
 private function hbPlaces
@@ -72,7 +75,7 @@ end hbPlaces
 -- The place a name stands for: a place's key, or a name the IDE used for
 -- one before Home (Learn's sections, Help's items, the old palettes). An
 -- unknown name is Home's welcome.
-function revHubPlace pName
+function oxtHubPlace pName
    switch toLower(word 1 to -1 of pName)
       case "academy"
       case "xtalk academy"
@@ -92,7 +95,7 @@ function revHubPlace pName
       default
          return "home"
    end switch
-end revHubPlace
+end oxtHubPlace
 
 -- A place that the stack pModule draws: pPlace if it draws it, else its
 -- first
@@ -140,55 +143,55 @@ end hbModuleFile
 
 -- The place in front and the stack that draws it, for tests and for the
 -- IDE (empty while the window is closed)
-function revHubCurrent
+function oxtHubCurrent
    if the mode of me is 0 then
       return empty
    end if
    return sPlace & comma & sModule
-end revHubCurrent
+end oxtHubCurrent
 
 ################################################################################
 #
 # Opening, going places, closing
 #
 
--- Opens Home at a place (any name revHubPlace knows) and a page of it, or
+-- Opens Home at a place (any name oxtHubPlace knows) and a page of it, or
 -- brings it to the front and goes there
-command revHubShow pPlace, pPage
-   put revHubPlace(pPlace) into pPlace
+command oxtHubShow pPlace, pPage
+   put oxtHubPlace(pPlace) into pPlace
    if the mode of me is 0 then
       put pPlace into sPlace
       put pPage into sPages[pPlace]
       modeless me
    else
       go me
-      revHubGo pPlace, pPage
+      oxtHubGo pPlace, pPage
    end if
-end revHubShow
+end oxtHubShow
 
 -- Goes to a place, and a page of it. A place of the stack in front is a
 -- step within it; another stack's place is a swap, which waits for the
 -- handler that asked for it to end, because it takes away the controls
 -- (and the behavior) that handler may be running in.
-command revHubGo pPlace, pPage
-   put revHubPlace(pPlace) into pPlace
+command oxtHubGo pPlace, pPage
+   put oxtHubPlace(pPlace) into pPlace
    if the mode of me is 0 then
-      revHubShow pPlace, pPage
-      exit revHubGo
+      oxtHubShow pPlace, pPage
+      exit oxtHubGo
    end if
    put pPage into sPages[pPlace]
    if hbModule(pPlace) is sModule then
       put pPlace into sPlace
       set the cHubPlace of me to pPlace
-      dispatch "revHubNavigate" to me with pPlace, pPage
-      exit revHubGo
+      dispatch "oxtHubNavigate" to me with pPlace, pPage
+      exit oxtHubGo
    end if
    if sPending is not empty then
       cancel sPending
    end if
    send "hbSwap" && quote & pPlace & quote to me in 0 milliseconds
    put the result into sPending
-end revHubGo
+end oxtHubGo
 
 on preOpenStack
    local tSaved
@@ -220,7 +223,7 @@ on preOpenStack
 end preOpenStack
 
 on openStack
-   dispatch "revHubStart" to me with sPlace, sPages[sPlace]
+   dispatch "oxtHubStart" to me with sPlace, sPages[sPlace]
    -- (on Linux a resizable window can open at its minimum size, whatever
    -- its rect was: once it is up, it goes where hbPlace put it)
    send "hbKeepPlace" to me in 250 milliseconds
@@ -240,7 +243,7 @@ on closeStack
       cancel sPending
       put empty into sPending
    end if
-   dispatch "revHubDetach" to me
+   dispatch "oxtHubDetach" to me
    -- (and whatever the place left waiting: closed, nothing runs here)
    hbCancelMessages
    -- (and, once the handler that closed it is done, no place: the stack
@@ -255,7 +258,7 @@ on hbClearClosed
    end if
 end hbClearClosed
 
--- The swap revHubGo asked for
+-- The swap oxtHubGo asked for
 on hbSwap pPlace
    local tSaved, tRect
    put empty into sPending
@@ -266,7 +269,7 @@ on hbSwap pPlace
    set the defaultStack to the short name of me
    put the rect of me into tRect
    lock screen for visual effect
-   dispatch "revHubDetach" to me
+   dispatch "oxtHubDetach" to me
    hbClear
    put pPlace into sPlace
    hbAttach pPlace, sPages[pPlace]
@@ -274,7 +277,7 @@ on hbSwap pPlace
    if the rect of me is not tRect then
       set the rect of me to tRect
    end if
-   dispatch "revHubStart" to me with pPlace, sPages[pPlace]
+   dispatch "oxtHubStart" to me with pPlace, sPages[pPlace]
    unlock screen with visual effect "dissolve" very fast
    if tSaved is not empty and there is a stack tSaved then
       set the defaultStack to tSaved
@@ -292,7 +295,7 @@ private command hbClear
    unlock messages
    -- (a behavior whose script is running cannot be changed: when the
    -- stack that drew the last place opens this window again, from one of
-   -- its own handlers (revLearnShow), it stays, and hbAttach keeps it if
+   -- its own handlers (oxtLearnShow), it stays, and hbAttach keeps it if
    -- it draws the new place too)
    try
       set the behavior of me to empty
@@ -327,7 +330,7 @@ private command hbAttach pPlace, pPage
    end if
    set the cHubPlace of me to pPlace
    put tModule into sModule
-   dispatch "revHubAttach" to me with pPlace, pPage
+   dispatch "oxtHubAttach" to me with pPlace, pPage
 end hbAttach
 
 -- Loads a stack, by its file, unless it is in memory
@@ -370,7 +373,7 @@ private command hbPlace
    set the topLeft of me to max(item 1 of tScreen, (item 1 of tScreen + item 3 of tScreen - tWidth) div 2), tTop
    if there is a stack "revWebIDELibrary" then
       try
-         revWebIDEKeepOnPage the long id of me, empty, true
+         oxtWebIDEKeepOnPage the long id of me, empty, true
       catch tError
       end try
    end if
@@ -386,10 +389,10 @@ end hbPlace
 
 -- A click on one of the places (lkHubHead and hmHubHead make them with
 -- the action "hub <place>"): the kit's stacks send it as lkAction, and
--- Home calls revHubGo
+-- Home calls oxtHubGo
 on lkAction pAction
    if word 1 of pAction is "hub" then
-      revHubGo word 2 of pAction
+      oxtHubGo word 2 of pAction
       exit lkAction
    end if
    pass lkAction

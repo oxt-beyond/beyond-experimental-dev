@@ -14,7 +14,7 @@ end mouseRelease
 on menuPick pWhich
   local tvideoclips
   global gREVStackName, gREVvideoclips
-  put revSelvideoclips() into tvideoclips
+  put oxtSelvideoClips() into tvideoclips
   switch pWhich
   case "Property Inspector"
     repeat for each line l in tvideoclips
@@ -40,11 +40,11 @@ on menuPick pWhich
     repeat for each line l in tvideoclips
       delete l
     end repeat
-    revRefreshVideo true
+    oxtRefreshvideo true
     
     # OK-2008-03-20: Bug 6158
     -- OXT-Beyond: the IDE's handler (it was revSetEdited, which does not exist)
-    revIDESetEdited (the short name of stack gREVStackName)
+    oxtIDESetEdited (the short name of stack gREVStackName)
     
     break
   end switch

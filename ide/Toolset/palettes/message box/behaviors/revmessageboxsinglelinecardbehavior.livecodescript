@@ -8,21 +8,21 @@ on openCard
    lock screen
    --show relevant frame items
    showFrameItem "outputSource"
-   if revIDEGetPreference("IDELockedToStack") is true 
+   if oxtIDEGetPreference("IDELockedToStack") is true 
    then showFrameItem "unlockDefaultStack"
    else showFrameItem "lockDefaultStack"
    
    send "revInitialise" to field "message" of me
    
-   if revIDEGetPreference("IDESingleLineMessageHistory") is not empty 
-   then put line 1 of revIDEGetPreference("IDESingleLineMessageHistory") into field "message"
+   if oxtIDEGetPreference("IDESingleLineMessageHistory") is not empty 
+   then put line 1 of oxtIDEGetPreference("IDESingleLineMessageHistory") into field "message"
    else put empty into field "message"
    
-   dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of field "message" of me
+   dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of field "message" of me
    
    local tActiveStack
-   put revIDEGetPreference("IDEActiveStack") into tActiveStack
-   revUpdateActiveStack tActiveStack, tActiveStack
+   put oxtIDEGetPreference("IDEActiveStack") into tActiveStack
+   oxtUpdateActiveStack tActiveStack, tActiveStack
    set the label of button "Open Stacks" to tActiveStack
    layoutCard
    positionOpenStacksButton

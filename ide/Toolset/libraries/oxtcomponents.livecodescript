@@ -10,16 +10,16 @@ script "oxtComponents"
 -- index). This library reads the index, checks a download against it,
 -- and installs and removes components:
 --
---  * a runtime pack is unpacked into revEnvironmentUserRuntimePackPath()
+--  * a runtime pack is unpacked into oxtEnvironmentUserRuntimePackPath()
 --    ("<user Runtime folder>/<version>"), where the standalone builders
 --    look for a target's runtime when the program's Runtime folder has
---    none (revSBRuntimeRootFor in revsblibrary). It serves this version
+--    none (oxtSBRuntimeRootFor in revsblibrary). It serves this version
 --    of the IDE only, as a runtime must match the IDE's engine. What it
 --    put there is recorded in _components/<id>.txt beside it, and only a
 --    runtime recorded there is ever removed;
 --  * an extension pack holds one .lce a extension, which the IDE installs
 --    as the Extension Manager installs any package
---    (revIDEExtensionInstall), into the user's extensions folder.
+--    (oxtIDEExtensionInstall), into the user's extensions folder.
 --
 -- What it believes, and why:
 --
@@ -99,6 +99,9 @@ local sSite
 -- when this version has no release (cpFindNightly)
 local sNightly
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is not me then
       pass extensionInitialize
@@ -151,10 +154,10 @@ function oxtComponentsRuntimeFolder pId
 end oxtComponentsRuntimeFolder
 
 -- The version of this IDE, from the .version file of its tools folder
--- (as revEnvironmentUserRuntimePackPath reads it)
+-- (as oxtEnvironmentUserRuntimePackPath reads it)
 function oxtComponentsVersion
    local tFile, tVersion
-   put revEnvironmentToolsPath() & "/.version" into tFile
+   put oxtEnvironmentToolsPath() & "/.version" into tFile
    if there is no file tFile then
       return empty
    end if
@@ -179,7 +182,7 @@ end oxtComponentsVersion
 -- before packages had one)
 function oxtComponentsCommit
    local tFile, tCommit
-   put revEnvironmentToolsPath() & "/.commit" into tFile
+   put oxtEnvironmentToolsPath() & "/.commit" into tFile
    if there is no file tFile then
       return empty
    end if
@@ -638,7 +641,7 @@ private function cpOpen pZip
       return "There is no file" && pZip & "."
    end if
    try
-      revZipOpenArchive pZip, "read"
+      oxtZipOpenArchive pZip, "read"
       put the result into tResult
    catch tError
       put "error" into tResult
@@ -652,7 +655,7 @@ end cpOpen
 private command cpClose pZip
    local tError
    try
-      revZipCloseArchive pZip
+      oxtZipCloseArchive pZip
    catch tError
    end try
 end cpClose
@@ -661,12 +664,12 @@ end cpClose
 -- empty, or a sentence that says why it is not a component
 private function cpReadPack pZip, @rPack
    local tItems, tData
-   put revZipEnumerateItems(pZip) into tItems
+   put oxtZipEnumerateItems(pZip) into tItems
    if line 1 of tItems is not "PACK.txt" then
       return "The file is not a component: it does not begin with PACK.txt."
    end if
    put empty into tData
-   revZipExtractItemToVariable pZip, "PACK.txt", "tData"
+   oxtZipExtractItemToVariable pZip, "PACK.txt", "tData"
    if the result is not empty or tData is empty then
       return "The file's PACK.txt could not be read."
    end if
@@ -686,7 +689,7 @@ end cpReadPack
 
 -- "added" when the runtime pId was added (Tools > Components...),
 -- "program" when the program's own Runtime folder has it, else "missing".
--- pRoot is the folder of the runtime packs (revEnvironmentUserRuntimePackPath()
+-- pRoot is the folder of the runtime packs (oxtEnvironmentUserRuntimePackPath()
 -- when empty)
 function oxtComponentsRuntimeState pId, pRoot, pProgramRoot
    local tFolder
@@ -698,7 +701,7 @@ function oxtComponentsRuntimeState pId, pRoot, pProgramRoot
       put cpPackRoot() into pRoot
    end if
    if pProgramRoot is empty then
-      put revEnvironmentRuntimePath() into pProgramRoot
+      put oxtEnvironmentRuntimePath() into pProgramRoot
    end if
    if cpHasRuntime(pProgramRoot & "/" & tFolder) then
       return "program"
@@ -711,7 +714,7 @@ function oxtComponentsRuntimeState pId, pRoot, pProgramRoot
 end oxtComponentsRuntimeState
 
 -- A folder with a runtime in it, or in a folder directly inside it: a
--- name that begins with "Standalone" (as revsblibrary's revSBRuntimeIn)
+-- name that begins with "Standalone" (as revsblibrary's oxtSBRuntimeIn)
 private function cpHasRuntime pFolder
    local tSub, tNames
    if there is no folder pFolder then
@@ -743,7 +746,7 @@ end oxtComponentsUserRoot
 private function cpPackRoot
    local tRoot, tError
    try
-      put revEnvironmentUserRuntimePackPath() into tRoot
+      put oxtEnvironmentUserRuntimePackPath() into tRoot
    catch tError
       put empty into tRoot
    end try
@@ -751,7 +754,7 @@ private function cpPackRoot
 end cpPackRoot
 
 -- Installs the runtime pack in the zip file pZip into pRoot (the folder
--- of the runtime packs, revEnvironmentUserRuntimePackPath() when empty).
+-- of the runtime packs, oxtEnvironmentUserRuntimePackPath() when empty).
 -- pEntry is its entry in the index, or empty (Install from File... with
 -- no index); pVersion is the IDE's version (oxtComponentsVersion() when
 -- empty). The pack must be a runtime of that version, and of pEntry when
@@ -855,7 +858,7 @@ private function cpUnpackRuntime pZip, pEntry, pVersion, pStage
       put pStage & "/" & tItem into tDest
       set the itemDelimiter to "/"
       cpMakeFolder item 1 to -2 of tDest
-      revZipExtractItemToFile pZip, tItem, tDest
+      oxtZipExtractItemToFile pZip, tItem, tDest
       if the result is not empty or there is no file tDest then
          return "The file could not be unpacked."
       end if
@@ -875,7 +878,7 @@ private function cpUnpackRuntime pZip, pEntry, pVersion, pStage
 end cpUnpackRuntime
 
 -- Removes the runtime pId that was added (only one that was), from pRoot
--- (revEnvironmentUserRuntimePackPath() when empty). Returns in the result
+-- (oxtEnvironmentUserRuntimePackPath() when empty). Returns in the result
 -- empty, or "error: " and a sentence.
 command oxtComponentsRemoveRuntime pId, pRoot
    local tFolder, tRecord, tParent
@@ -912,7 +915,7 @@ end oxtComponentsRemoveRuntime
 -- Empty when it is in no runtime's folder.
 function oxtComponentsRuntimeTitleFor pEnginePath
    local tLine, tRoots, tRoot
-   put revEnvironmentRuntimePath() into tRoots
+   put oxtEnvironmentRuntimePath() into tRoots
    if cpPackRoot() is not empty then
       put return & cpPackRoot() after tRoots
    end if
@@ -942,8 +945,8 @@ end oxtComponentsRuntimeTitleFor
 function oxtComponentsExtensionState pEntry
    local tAll, tId, tHave, tCount, tOwn, tUser, tError
    try
-      put revIDEExtensions() into tAll
-      put revIDESpecialFolderPath("user extensions") into tUser
+      put oxtIDEExtensions() into tAll
+      put oxtIDESpecialFolderPath("user extensions") into tUser
    catch tError
       return "missing"
    end try
@@ -977,13 +980,13 @@ end oxtComponentsExtensionState
 
 -- The installed versions of the extensions of pEntry (an extension
 -- component), a comma apart in the order of its contents: an empty item
--- for one not installed. pAll is revIDEExtensions(), when the caller has
+-- for one not installed. pAll is oxtIDEExtensions(), when the caller has
 -- it
 function oxtComponentsInstalledVersions pEntry, pAll
    local tId, tOut, tError
    if pAll is not an array then
       try
-         put revIDEExtensions() into pAll
+         put oxtIDEExtensions() into pAll
       catch tError
          put empty into pAll
       end try
@@ -1064,7 +1067,7 @@ end oxtComponentsNewer
 
 -- Installs the extension pack in the zip file pZip: its .lce packages, in
 -- the order its PACK.txt gives, as the Extension Manager installs a
--- package (revIDEExtensionInstall). pEntry and pVersion as for
+-- package (oxtIDEExtensionInstall). pEntry and pVersion as for
 -- oxtComponentsInstallRuntime. Returns in the result empty, or "error: "
 -- and a sentence.
 command oxtComponentsInstallExtensions pZip, pEntry, pVersion
@@ -1089,10 +1092,10 @@ command oxtComponentsInstallExtensions pZip, pEntry, pVersion
          put tFolder & "/" & item 1 of tLine into tFile
          put item 2 of tLine into tId
          try
-            revIDEExtensionInstall tFile
+            oxtIDEExtensionInstall tFile
          catch tError
          end try
-         put revIDEExtensions() into tAll
+         put oxtIDEExtensions() into tAll
          if not (tAll[tId] is an array and tAll[tId]["status"] is "installed") then
             put "The extension" && tId && "could not be installed." into tProblem
             exit repeat
@@ -1140,7 +1143,7 @@ private function cpUnpackExtensions pZip, pEntry, pVersion, pFolder, @rLces
    cpMakeFolder pFolder
    repeat for each line tLine in tPack["lces"]
       put pFolder & "/" & item 1 of tLine into tDest
-      revZipExtractItemToFile pZip, item 1 of tLine, tDest
+      oxtZipExtractItemToFile pZip, item 1 of tLine, tDest
       if the result is not empty or there is no file tDest then
          return "The file could not be unpacked."
       end if
@@ -1154,20 +1157,20 @@ end cpUnpackExtensions
 -- Returns in the result empty, or "error: " and a sentence.
 command oxtComponentsRemoveExtensions pEntry
    local tAll, tIds, tIndex, tId, tUser, tError
-   put revIDEExtensions() into tAll
-   put revIDESpecialFolderPath("user extensions") into tUser
+   put oxtIDEExtensions() into tAll
+   put oxtIDESpecialFolderPath("user extensions") into tUser
    put pEntry["contents"] into tIds
    set the itemDelimiter to comma
    repeat with tIndex = the number of items of tIds down to 1
       put item tIndex of tIds into tId
       if tAll[tId] is an array and tAll[tId]["install_path"] begins with tUser then
          try
-            revIDEExtensionUninstall tId
+            oxtIDEExtensionUninstall tId
          catch tError
          end try
       end if
    end repeat
-   put revIDEExtensions() into tAll
+   put oxtIDEExtensions() into tAll
    repeat for each item tId in tIds
       if tAll[tId] is an array and tAll[tId]["install_path"] begins with tUser then
          return "error: The extension" && tId && "could not be removed."
@@ -1198,7 +1201,7 @@ function oxtComponentsCatalog
       put true into sCatalogRead
       put empty into sCatalog
       try
-         put revEnvironmentToolsPath() & "/Extensions/" & kCatalogName into tFile
+         put oxtEnvironmentToolsPath() & "/Extensions/" & kCatalogName into tFile
          if there is a file tFile then
             put oxtComponentsParseCatalog(textDecode(url ("binfile:" & tFile), "utf-8")) into sCatalog
          end if
@@ -1410,7 +1413,7 @@ command oxtComponentsCheckStack pStack
    end if
    put "Not Now" & return & tAdd into tSpec["buttons"]
    put "Not Now" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       answer information "This stack uses" && cpAndList(tNames) & ", which this Core install does not have yet." & return & return & \
             tAdd && "installs" && tThem && "now." with "Not Now" or tAdd
       put it into tChoice
@@ -1490,7 +1493,7 @@ command oxtComponentsOffer pIds, pFeature, pWhy
          tAdd && "installs" && tThem && "now, from this version's release," && tEach & "." into tSpec["text"]
    put "Not Now" & return & tAdd into tSpec["buttons"]
    put "Not Now" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       answer information pFeature && "needs" && cpAndList(tNames) & ", which this Core install leaves out." && pWhy & return & return & \
             tAdd && "installs" && tThem && "now." with "Not Now" or tAdd
       put it into tChoice
@@ -1823,15 +1826,15 @@ end oxtComponentsRemove
 -- comma apart) ticked when given. Not in the web IDE.
 command oxtComponentsShow pMode, pId, pSelect
    local tFile, tError
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       return empty
    end if
-   put revIDESpecialFolderPath("Toolset") & "/palettes/components/revcomponents.livecodescript" into tFile
+   put oxtIDESpecialFolderPath("Toolset") & "/palettes/components/revcomponents.livecodescript" into tFile
    try
       if there is no file tFile then
          throw "missing"
       end if
-      dispatch "revComponentsShow" to stack tFile with pMode, pId, pSelect
+      dispatch "oxtComponentsShow" to stack tFile with pMode, pId, pSelect
       if it is not "handled" then
          throw "unhandled"
       end if
@@ -1943,17 +1946,17 @@ end cpInstallAll
 -- empty, or "error: " and a sentence.
 command oxtComponentsInstallForStack pIds, pFor, pFeature
    local tFile, tError, tWin, tIndex, tVersion, tOut, tCount
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       return empty
    end if
-   put revIDESpecialFolderPath("Toolset") & "/palettes/components/revcomponentsprogress.livecodescript" into tFile
+   put oxtIDESpecialFolderPath("Toolset") & "/palettes/components/revcomponentsprogress.livecodescript" into tFile
    try
       if there is no file tFile then
          throw "missing"
       end if
       set the itemDelimiter to comma
       put the number of items of pIds into tCount
-      dispatch "revComponentsProgressOpen" to stack tFile with tCount, pFor, pFeature
+      dispatch "oxtComponentsProgressOpen" to stack tFile with tCount, pFor, pFeature
       if it is not "handled" then
          throw "unhandled"
       end if
@@ -1967,20 +1970,20 @@ command oxtComponentsInstallForStack pIds, pFor, pFeature
    put oxtComponentsLoadIndex(tVersion) into tIndex
    if tIndex["problem"] is not empty then
       if exists(tWin) then
-         dispatch "revComponentsProgressDone" to tWin with empty, tIndex["problem"], pIds
+         dispatch "oxtComponentsProgressDone" to tWin with empty, tIndex["problem"], pIds
       end if
       return "error:" && tIndex["problem"]
    end if
    put oxtComponentsInstallAll(tIndex, pIds, tVersion, tWin) into tOut
    if exists(tWin) then
-      dispatch "revComponentsProgressDone" to tWin with tOut, tOut["problem"], pIds
+      dispatch "oxtComponentsProgressDone" to tWin with tOut, tOut["problem"], pIds
    end if
    if tOut["problem"] is not empty then
       return "error:" && tOut["problem"]
    end if
    -- (Tools > Components..., if it is open, shows what is here now)
    if there is a stack "revComponents" and the mode of stack "revComponents" is not 0 then
-      dispatch "revComponentsRefresh" to stack "revComponents"
+      dispatch "oxtComponentsRefresh" to stack "revComponents"
    end if
    if tOut["failed"] is not empty then
       set the itemDelimiter to tab
@@ -2014,7 +2017,7 @@ private command cpMakeFolder pFolder
    end repeat
 end cpMakeFolder
 
--- Deletes the folder pFolder and all in it, as the IDE's revDeleteFolder
+-- Deletes the folder pFolder and all in it, as the IDE's oxtDeleteFolder
 -- does (rm -rf, rmdir /s /q: neither follows a link out of it), and only
 -- a folder in pWithin (itself, or a folder inside it)
 private command cpRemoveTree pFolder, pWithin

@@ -13,7 +13,7 @@ on mouseDown
    set the wholeMatches to true
    put the label of me into tLabel
    put the openStacks into tOpenStacks
-   put revFilterStacksList(tOpenStacks) into tFilterStacks
+   put oxtFilterStacksList(tOpenStacks) into tFilterStacks
    
    switch
       case not gREVShowStacks and tFilterStacks is not empty
@@ -35,9 +35,9 @@ end mouseDown
 on menuPick pItemName
    lock screen
    if pItemName is not empty then
-      revIDESetPreference "IDEActiveStack", pItemName
-      if revIDEGetPreference("IDELockedToStack") is true
-      then revIDESetPreference "IDELinkedToStack", empty
+      oxtIDESetPreference "IDEActiveStack", pItemName
+      if oxtIDEGetPreference("IDELockedToStack") is true
+      then oxtIDESetPreference "IDELinkedToStack", empty
       set the label of me to pItemName
       positionOpenStacksButton
    end if

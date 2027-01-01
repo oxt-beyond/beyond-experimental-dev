@@ -99,7 +99,7 @@ changes that, and 0 waits for the next call as before). A call the
 other server was passing on when it quit is not sent a second time:
 Claude is told that it may or may not have been done. For
 another port than 47861, set the web IDE's `cMcpBridge,webPort`
-preference (for example `revIDESetPreference "cMcpBridge,webPort", 47900`
+preference (for example `oxtIDESetPreference "cMcpBridge,webPort", 47900`
 in the Message Box), connect again, and set Claude up again: the setup
 gives the server that port (`OXT_MCP_WEB_PORT`). In
 the web IDE, code Claude runs stays inside the browser's sandbox, and you

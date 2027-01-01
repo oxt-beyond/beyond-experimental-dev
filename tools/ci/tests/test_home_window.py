@@ -76,7 +76,7 @@ REMOVED = (
 PLACES = {'home': 'revWebHome', 'academy': 'revAcademy', 'howto': 'revLearn',
           'guides': 'revLearn', 'examples': 'revLearn'}
 
-# The names the IDE's ways in give Home (revHubShow, revHubGo), and the
+# The names the IDE's ways in give Home (oxtHubShow, oxtHubGo), and the
 # place each must open
 NAMES = {
     'home': 'home', 'welcome': 'home', 'start center': 'home', '': 'home',
@@ -126,8 +126,8 @@ def strings(text):
 
 
 def hub_place(name):
-    """revHubPlace, read from its switch: the place a name stands for."""
-    body = handler(read(HUB), 'revHubPlace')
+    """oxtHubPlace, read from its switch: the place a name stands for."""
+    body = handler(read(HUB), 'oxtHubPlace')
     want = ' '.join(name.split()).lower()
     cases = []
     for line in body.splitlines():
@@ -146,7 +146,7 @@ def hub_place(name):
             cases = None
         elif m and cases is None:
             return m.group(1)
-    raise AssertionError('revHubPlace has no default')
+    raise AssertionError('oxtHubPlace has no default')
 
 
 def table_lines(text, function):
@@ -202,7 +202,7 @@ class HomePlaces(unittest.TestCase):
                      'palettes/academy/revacademy.livecodescript',
                      'palettes/learn/revlearn.livecodescript'):
             text = read(os.path.join(TOOLSET, path))
-            for message in ('revHubAttach', 'revHubStart', 'revHubNavigate', 'revHubDetach'):
+            for message in ('oxtHubAttach', 'oxtHubStart', 'oxtHubNavigate', 'oxtHubDetach'):
                 with self.subTest(stack=path, message=message):
                     self.assertRegex(text, r'(?m)^on %s\b' % message)
 
@@ -218,7 +218,7 @@ class HomePlaces(unittest.TestCase):
 class WaysIn(unittest.TestCase):
 
     def test_help_lists_the_places(self):
-        menu = handler(read(MENUBAR), 'revMenubarHelpMenu')
+        menu = handler(read(MENUBAR), 'oxtMenubarHelpMenu')
         items = strings(menu)
         for name in ('xTalk Academy', 'How-to', 'Guides', 'Examples'):
             with self.subTest(item=name):
@@ -230,7 +230,7 @@ class WaysIn(unittest.TestCase):
             self.assertNotIn(old, items)
 
     def test_old_and_new_help_names_are_picked(self):
-        pick = handler(read(MENUBAR), 'revMenubarHelpMenuPick')
+        pick = handler(read(MENUBAR), 'oxtMenubarHelpMenuPick')
         for name in ('xTalk Academy', 'How-to', 'Lessons', 'Guides', 'Examples', 'Demos',
                      'Welcome to OXT-Beyond'):
             with self.subTest(item=name):
@@ -240,23 +240,23 @@ class WaysIn(unittest.TestCase):
         menubar = read(MENUBAR)
         for name, place in (('mbOpenHome', 'home'), ('mbOpenAcademy', 'academy')):
             with self.subTest(handler=name):
-                self.assertIn('revMenubarOpenHub("%s")' % place, handler(menubar, name))
-        self.assertIn('revMenubarOpenHub(pSection)', handler(menubar, 'revMenubarOpenLearn'))
-        self.assertIn('revMenubarOpenHub("academy")', handler(menubar, 'revMenubarMenuButtonClicked'))
-        self.assertIn('/home/revhub.livecodescript"', handler(menubar, 'revMenubarOpenHub'))
+                self.assertIn('oxtMenubarOpenHub("%s")' % place, handler(menubar, name))
+        self.assertIn('oxtMenubarOpenHub(pSection)', handler(menubar, 'oxtMenubarOpenLearn'))
+        self.assertIn('oxtMenubarOpenHub("academy")', handler(menubar, 'oxtMenubarMenuButtonClicked'))
+        self.assertIn('/home/revhub.livecodescript"', handler(menubar, 'oxtMenubarOpenHub'))
         library = read(os.path.join(TOOLSET, 'libraries', 'revidelibrary.8.livecodescript'))
-        self.assertIn('revIDEOpenHome("home")', handler(library, 'revIDEOpenPalette'))
-        self.assertIn('palettes/home/revhub.livecodescript', handler(library, 'revIDEOpenHome'))
+        self.assertIn('oxtIDEOpenHome("home")', handler(library, 'oxtIDEOpenPalette'))
+        self.assertIn('palettes/home/revhub.livecodescript', handler(library, 'oxtIDEOpenHome'))
         web = read(os.path.join(TOOLSET, 'libraries', 'revwebidelibrary.livecodescript'))
-        self.assertIn('revHubShow', handler(web, 'revWebIDEShowHome'))
+        self.assertIn('oxtHubShow', handler(web, 'oxtWebIDEShowHome'))
         learn = read(LEARN)
-        self.assertIn('leOpenInHome', handler(learn, 'revLearnShow'))
+        self.assertIn('leOpenInHome', handler(learn, 'oxtLearnShow'))
         academy = read(os.path.join(TOOLSET, 'palettes', 'academy', 'revacademy.livecodescript'))
-        self.assertIn('acOpenInHome', handler(academy, 'revAcademyShow'))
+        self.assertIn('acOpenInHome', handler(academy, 'oxtAcademyShow'))
 
     def test_the_old_palette_names_still_name_palettes(self):
         library = read(os.path.join(TOOLSET, 'libraries', 'revidelibrary.8.livecodescript'))
-        palettes = strings(handler(library, 'revIDEAvailablePalettes'))
+        palettes = strings(handler(library, 'oxtIDEAvailablePalettes'))
         joined = ''.join(palettes).split(',')
         # a script or plugin that opens them gets Home's welcome
         self.assertIn('Start Center', joined)

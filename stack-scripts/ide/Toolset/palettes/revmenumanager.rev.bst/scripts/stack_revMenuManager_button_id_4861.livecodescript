@@ -8,7 +8,7 @@ on mouseUp  --enable/disable selected menu item
    global gREVActiveMenuButton, gREVMMMenuItems
    local tHilitedLine, tScroll, tText, tMenuItem, tFilteredMenuItem, tAlreadyDisabled, tLine, tUnicode
    lock screen
-   revCheckNameChanged
+   oxtCheckNameChanged
    set the backPattern of me to empty
    
    put the hilitedLine of fld "Menu Items" into tHilitedLine
@@ -43,12 +43,12 @@ on mouseUp  --enable/disable selected menu item
    
    put tMenuItem into item 2 of line tHilitedLine of gREVMMMenuItems
    put item 3 of line tHilitedLine of gREVMMMenuItems into tLine
-   put revUniUpdateLine(tMenuItem,tLine,tText, tUnicode) into tText  --TL 12/22, add tUnicode param
+   put oxtUniUpdateLine(tMenuItem,tLine,tText, tUnicode) into tText  --TL 12/22, add tUnicode param
    
    --update button contents
    set the text of gREVActiveMenuButton to tText
    put tText into btn "Preview"
-   revUpdateField false
+   oxtUpdateField false
    set the hilitedLine of fld "Menu Items" to tHilitedLine
    set the vScroll of fld "Menu Items" to tScroll
    unlock screen

@@ -51,7 +51,7 @@ with:
 ||
 |on oxtPrefsSetSystemWindowColor pValue|
 |   local tError|
-|   revIDESetPreference "cUseSystemWindowColor", (pValue is true)|
+|   oxtIDESetPreference "cUseSystemWindowColor", (pValue is true)|
 |   try|
 |      do "set the useSystemWindowColor to" && (pValue is true)|
 |   catch tError|

@@ -46,7 +46,7 @@ on preOpenStack
   
   -- OXT-Beyond: the arrow beside a stack's name was nearly black on a dark
   -- window
-  revIDEIconsForAppearance the long id of card 1 of stack "revSearch"
+  oxtIDEIconsForAppearance the long id of card 1 of stack "revSearch"
 end preOpenStack
 
 -- OXT-Beyond: the words "cards only" right behind their menu, in the font
@@ -68,9 +68,12 @@ on openStack
   pass openStack
 end openStack
 
-on revFeedBack
+on oxtFeedBack
   
-end revFeedBack
+end oxtFeedBack
+
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
 on escapeKey
    close this stack

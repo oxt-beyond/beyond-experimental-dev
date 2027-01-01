@@ -3,6 +3,9 @@
 -- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
 -- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    // SN-2015-05-13: [[ Bug 15365 ]] Make sure that we don't catch
    //  extensionInitialize message if we are not the target
@@ -21,13 +24,13 @@ local lPaused
 on moveStack
    local tAdd
    -- PM-2015-07-30: [[ Bug 14465 ]] Rulers position not updated when moving stack
-   revPartCalculateRulers
+   oxtPartCalculateRulers
   if lPaused then pass moveStack
-  if char 1 to 9 of revTargetStack() is "revRulers" then
+  if char 1 to 9 of oxtTargetStack() is "revRulers" then
     pass moveStack
   end if
-  if the mode of stack revTargetStack() is not 1 or the cantModify of stack revTargetStack() is true or the tool is "browse tool" then pass moveStack
-  get the topLeft of stack revTargetStack() 
+  if the mode of stack oxtTargetStack() is not 1 or the cantModify of stack oxtTargetStack() is true or the tool is "browse tool" then pass moveStack
+  get the topLeft of stack oxtTargetStack() 
   set the topLeft of stack "revRulersH" to item 1 of it - the cREVHSubtract of stack "revRulersH",item 2 of it - the cREVVSubtract of stack "revRulersH"
   if the platform is "MacOS" then put 2 into tAdd else put 0 into tAdd
   set the topLeft of stack "revRulersV" to item 1 of it - the cREVHSubtract of stack "revRulersV",item 2 of it + the cREVVSubtract of stack "revRulersV" + tAdd
@@ -35,7 +38,7 @@ on moveStack
 end moveStack
 
 on resizeStack
-  revPartCalculateRulers
+  oxtPartCalculateRulers
   pass resizeStack
 end resizeStack
 
@@ -54,7 +57,7 @@ on uniconifyStack
     palette "revRulersV"
     palette "revRulersH"
   end if
-  revPartCalculateRulers
+  oxtPartCalculateRulers
 end uniconifyStack
 
 on openStack
@@ -65,7 +68,7 @@ on openStack
     palette "revRulersV"
     palette "revRulersH"
   end if
-  revPartCalculateRulers
+  oxtPartCalculateRulers
   pass openStack
 end openStack
 
@@ -77,13 +80,13 @@ on newStack
     palette "revRulersV"
     palette "revRulersH"
   end if
-  revPartCalculateRulers
+  oxtPartCalculateRulers
 end newStack
 
 on resumeStack
   lock messages
-  if the mode of stack revTargetStack() is not 1 or the cantModify of stack revTargetStack() is true or the tool is "browse tool" then
-    if char 1 to 9 of revTargetStack() is "revRulers" then
+  if the mode of stack oxtTargetStack() is not 1 or the cantModify of stack oxtTargetStack() is true or the tool is "browse tool" then
+    if char 1 to 9 of oxtTargetStack() is "revRulers" then
       unlock messages
       pass resumeStack
     end if
@@ -100,7 +103,7 @@ on resumeStack
       show stack "revRulersH"
       show stack "revRulersV"
     end if
-    revPartCalculateRulers
+    oxtPartCalculateRulers
     unlock messages
     pass resumeStack
   end if
@@ -109,16 +112,16 @@ end resumeStack
 
 on closeStack
   if lPaused then pass closeStack
-  send "revCheckClose" to me in 100 milliseconds
+  send "oxtCheckClose" to me in 100 milliseconds
   pass closeStack
 end closeStack
 
-on revCheckClose
+on oxtCheckClose
   if the mode of the topStack is not 1 then
     if the visible of stack "revRulersH" then hide stack "revRulersH"
     if the visible of stack "revRulersV" then hide stack "revRulersV"
   end if
-end revCheckClose
+end oxtCheckClose
 
 on mouseMove x,y
   local tVSubtract, tHSubtract
@@ -162,10 +165,10 @@ on selectedObjectChanged
 end selectedObjectChanged
 
 on arrowKey
-  if "revNudgeRulers" is not in the pendingMessages then send "revNudgeRulers" to me in 50 milliseconds
+  if "oxtNudgeRulers" is not in the pendingMessages then send "oxtNudgeRulers" to me in 50 milliseconds
   pass arrowKey
 end arrowKey
 
-on revNudgeRulers
+on oxtNudgeRulers
   send "mouseMove" && the mouseLoc to me
-end revNudgeRulers
+end oxtNudgeRulers

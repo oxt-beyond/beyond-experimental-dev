@@ -14,9 +14,9 @@ on mouseUp
   put the scroll of fld "Menu Buttons" into tScroll
   put the cREVMenuButtonIDs of this stack into tMenuButtonIDs
    
-  answer warning "Are you sure you want to delete" && revMenuDescription() & "?" with "No" or "Yes"
+  answer warning "Are you sure you want to delete" && oxtMenuDescription() & "?" with "No" or "Yes"
   if it is not "Yes" then
-    revCheckNameChanged
+    oxtCheckNameChanged
     pass mouseUp
   end if
   
@@ -36,7 +36,7 @@ on mouseUp
     put the top of grp "Menu Insert" - gREVTextHeight into tNewTop
     if tNewTop > the top of fld "Menu Buttons" then set the top of grp "Menu Insert" to tNewTop
   end if
-  revLayoutMenuButtons
+  oxtLayoutMenuButtons
   send "mouseUp" to fld "Menu Buttons"
   unlock screen
 end mouseUp

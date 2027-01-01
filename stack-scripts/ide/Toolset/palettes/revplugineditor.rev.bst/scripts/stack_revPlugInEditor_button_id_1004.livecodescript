@@ -16,7 +16,7 @@ on menuPick pWhich
     -- the plugin's stack could not be saved; not over changes made since
     -- this window opened, which are saved when it closes
     if tFilePath is not among the lines of the changedStacksList of this stack then
-      revIDEApplyPluginSettings tFilePath
+      oxtIDEApplyPluginSettings tFilePath
     end if
     -- highlight in the list of messages:
     set the wholeMatches to true

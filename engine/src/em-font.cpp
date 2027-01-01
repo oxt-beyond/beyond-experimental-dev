@@ -169,7 +169,7 @@ bool OXTEmscriptenCustomFontUnloadFile(void *p_handle)
  * The Mac names that HyperCard stacks use (Geneva, New York, Monaco,
  * Palatino) map to the nearest of the three, and so do the desktop fonts
  * that File > Import Stack puts in their place on a desktop without them
- * (revHyperCardMacFonts: Verdana, Palatino Linotype, Lucida Console), so
+ * (oxtHyperCardMacFonts: Verdana, Palatino Linotype, Lucida Console), so
  * that a stack imported on the desktop draws on the web as one imported
  * there. Those last are not as wide as their stand-ins: they draw in the
  * nearer face, not at the desktop's widths. */

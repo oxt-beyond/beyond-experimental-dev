@@ -6,23 +6,23 @@
 file: Toolset/palettes/message box/revmessagebox.8.rev
 object: button "stacksRow Behavior Script" of card "templates"
 replace:
-|      set the colorOverlay["color"] of image "stack.png" of me to revIDEColor("dataView_TextHiliteColor")|
+|      set the colorOverlay["color"] of image "stack.png" of me to oxtIDEColor("dataView_TextHiliteColor")|
 with:
 |      -- OXT-Beyond: a colour that can be seen on the chosen row|
-|      set the colorOverlay["color"] of image "stack.png" of me to revIDEHilitedTextColor(pHiliteColor)|
+|      set the colorOverlay["color"] of image "stack.png" of me to oxtIDEHilitedTextColor(pHiliteColor)|
 replace:
 |      set the colorOverlay of image "stack.png" of me to empty|
 with:
 |      -- OXT-Beyond: light on a dark row|
-|      revIDELightenPicture the long id of image "stack.png" of me|
+|      oxtIDELightenPicture the long id of image "stack.png" of me|
 object: button "frontScriptsRow Behavior" of card "templates"
 replace:
-|      set the colorOverlay["color"] of image lIcon of me to revIDEColor("dataView_TextHiliteColor")|
+|      set the colorOverlay["color"] of image lIcon of me to oxtIDEColor("dataView_TextHiliteColor")|
 with:
 |      -- OXT-Beyond: a colour that can be seen on the chosen row|
-|      set the colorOverlay["color"] of image lIcon of me to revIDEHilitedTextColor(pHiliteColor)|
+|      set the colorOverlay["color"] of image lIcon of me to oxtIDEHilitedTextColor(pHiliteColor)|
 replace:
 |      set the colorOverlay of image lIcon of me to empty|
 with:
 |      -- OXT-Beyond: light on a dark row|
-|      revIDELightenPicture the long id of image lIcon of me|
+|      oxtIDELightenPicture the long id of image lIcon of me|

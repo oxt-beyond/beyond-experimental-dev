@@ -283,25 +283,25 @@ class ThePieces(unittest.TestCase):
 
     def test_the_ide_keeps_picked_and_opened_stacks(self):
         lib = read('ide', 'Toolset', 'libraries', 'revwebidelibrary.livecodescript')
-        keep = lib.split('function revWebIDEKeepFile pPath', 1)[1].split('end revWebIDEKeepFile', 1)[0]
+        keep = lib.split('function oxtWebIDEKeepFile pPath', 1)[1].split('end oxtWebIDEKeepFile', 1)[0]
         self.assertIn('__webCopyFile pPath, tPath', keep)
-        self.assertIn('command revWebIDEKeepStack pStackID', lib)
+        self.assertIn('command oxtWebIDEKeepStack pStackID', lib)
         save = read('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript').split(
-            'on revIDEActionSaveStack pStackID', 1)[1].split('end revIDEActionSaveStack', 1)[0]
-        self.assertIn('revWebIDEKeepStack pStackID', save)
+            'on oxtIDEActionSaveStack pStackID', 1)[1].split('end oxtIDEActionSaveStack', 1)[0]
+        self.assertIn('oxtWebIDEKeepStack pStackID', save)
         self.assertIn('put the result into pStackID', save)
-        self.assertIn('revEnvironmentIsWeb()', save)
+        self.assertIn('oxtEnvironmentIsWeb()', save)
         # Download Stack (and Download Stack To...) saves the stack first
         # (__webSavedStackFile), which finds its stack again by name after
         # the save moves its file (a main stack's long id is its file)
-        for command in ('revWebIDEDownloadStack', 'revWebIDEDownloadStackTo'):
+        for command in ('oxtWebIDEDownloadStack', 'oxtWebIDEDownloadStackTo'):
             body = lib.split('command %s pStackID' % command, 1)[1].split('end %s' % command, 1)[0]
             self.assertIn('put __webSavedStackFile(pStackID) into tPath', body)
         down = lib.split('private function __webSavedStackFile pStackID', 1)[1].split(
             'end __webSavedStackFile', 1)[0]
         self.assertIn('put the short name of tMainStack into tName', down)
         self.assertIn('if not exists(tMainStack) and there is a stack tName then', down)
-        self.assertLess(down.index('revIDEActionSaveStack tMainStack'),
+        self.assertLess(down.index('oxtIDEActionSaveStack tMainStack'),
                         down.index('put the long id of stack tName into tMainStack'))
         tour = read('tools', 'ci', 'web-ide-tour.livecodescript')
         self.assertIn('revWebIDEDownloadStack the long id of stack kPicked', tour)
@@ -343,7 +343,7 @@ class ThePieces(unittest.TestCase):
         self.assertIn('if seGetPlatform() is "HTML5" and tFoundAction begins with "Debug" then', find)
         # and the editor has the keyboard while one is, only in a browser
         library = read('ide', 'Toolset', 'libraries', 'revdebuggerlibrary.livecodescript')
-        self.assertIn('if pState is "debug" and revEnvironmentIsWeb() then', library)
+        self.assertIn('if pState is "debug" and oxtEnvironmentIsWeb() then', library)
 
     def test_the_debugger_s_keys_after_an_older_version(self):
         # A browser that had the web IDE before 0.2.10 keeps the function
@@ -362,20 +362,20 @@ class ThePieces(unittest.TestCase):
         # stack being debugged to the frontscripts alone: the debugger's
         # library is always one. The shortcuts library can be in front of it.
         library = read('ide', 'Toolset', 'libraries', 'revdebuggerlibrary.livecodescript')
-        done = library.split('function revDebuggerKeyDone pKey', 1)[1].split('end revDebuggerKeyDone', 1)[0]
-        self.assertLess(done.index('if not revEnvironmentIsWeb() then'), done.index('dispatch "revSEDebuggerKey"'))
-        self.assertIn('on commandKeyDown pKey\n   if revDebuggerKeyDone(pKey) then\n', library)
+        done = library.split('function oxtDebuggerKeyDone pKey', 1)[1].split('end oxtDebuggerKeyDone', 1)[0]
+        self.assertLess(done.index('if not oxtEnvironmentIsWeb() then'), done.index('dispatch "oxtSEDebuggerKey"'))
+        self.assertIn('on commandKeyDown pKey\n   if oxtDebuggerKeyDone(pKey) then\n', library)
         shortcuts = read('ide', 'Toolset', 'libraries', 'revshortcutslibrary.livecodescript')
         key = shortcuts.split('on commandKeyDown pWhich', 1)[1].split('end commandKeyDown', 1)[0]
-        self.assertLess(key.index('if revDebuggerKeyDone(pWhich) then'), key.index('case ";"'))
+        self.assertLess(key.index('if oxtDebuggerKeyDone(pWhich) then'), key.index('case ";"'))
         tour = read('tools', 'ci', 'web-ide-debugger.livecodescript')
         self.assertIn(',away,key Control+Quote,at 4,away,key Control+o,at 5,', tour)
 
     def test_a_file_in_the_browser_s_storage_can_be_downloaded(self):
         lib = read('ide', 'Toolset', 'libraries', 'revwebidelibrary.livecodescript')
-        self.assertIn('command revWebIDEDownloadFile pPath', lib)
+        self.assertIn('command oxtWebIDEDownloadFile pPath', lib)
         pick = read('ide', 'Toolset', 'palettes', 'menubar', 'revmenubar.livecodescript')
-        self.assertIn('case "Download File"\n               revWebIDEDownloadFile item 2 of pWhich', pick)
+        self.assertIn('case "Download File"\n               oxtWebIDEDownloadFile item 2 of pWhich', pick)
 
     def test_the_tour_and_the_workflow(self):
         tour = read('tools', 'ci', 'web-ide-tour.livecodescript')

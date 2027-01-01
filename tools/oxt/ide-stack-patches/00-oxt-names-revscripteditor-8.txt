@@ -1,0 +1,275 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/script editor/revscripteditor.8.rev
+object: card id 1002 of stack "revNewScriptEditor 1"
+replace:
+|# OK-2008-06-24 : The IDE periodically sends this message to the current card of the script editor,|
+|# so it should be handled to prevent errors.|
+|command revUpdatePalette|
+|   #Did opening a script editor cause datagrids to invoke?|
+|   -- conditional datagrid stacks (tperry 4-13-24)|
+|   if the cDisableDataGrid of stack "revPreferences" is true then send "mbConditionalDataGrid" to stack "revMenubar" in 1 ticks|
+|   |
+|   send "pFixupMacElements" to stack "revseutilities" in 10 milliseconds|
+|   |
+|end revUpdatePalette|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|# OK-2008-06-24 : The IDE periodically sends this message to the current card of the script editor,|
+|# so it should be handled to prevent errors.|
+|command oxtUpdatePalette|
+|   #Did opening a script editor cause datagrids to invoke?|
+|   -- conditional datagrid stacks (tperry 4-13-24)|
+|   if the cDisableDataGrid of stack "revPreferences" is true then send "mbConditionalDataGrid" to stack "revMenubar" in 1 ticks|
+|   |
+|   send "pFixupMacElements" to stack "revseutilities" in 10 milliseconds|
+|   |
+|end oxtUpdatePalette|
+object: group id 1049 of card id 1002 of stack "revNewScriptEditor 1"
+replace:
+|   revSEGetMode|
+with:
+|   oxtSEGetMode|
+object: group id 53759 of card id 1002 of stack "revNewScriptEditor 1"
+replace:
+|   local tObjectInk, tLineInk|
+|   if revIDEAppearanceIsDark() then|
+with:
+|   local tObjectInk, tLineInk|
+|   if oxtIDEAppearanceIsDark() then|
+replace:
+|   revSEGetTargetObjects|
+with:
+|   oxtSEGetTargetObjects|
+replace:
+|   if revRuggedId(tObject) is not among the lines of tCurrentObjects then|
+|      revSEAddTargetObject tObject|
+with:
+|   if oxtRuggedId(tObject) is not among the lines of tCurrentObjects then|
+|      oxtSEAddTargetObject tObject|
+replace:
+|   revSERegisterObjectCallback "objectLoadedCallback", the long id of me, tObject|
+with:
+|   oxtSERegisterObjectCallback "objectLoadedCallback", the long id of me, tObject|
+replace:
+|      revSESetCurrentObject tObject|
+|      revSEMarkText tStart, tEnd|
+with:
+|      oxtSESetCurrentObject tObject|
+|      oxtSEMarkText tStart, tEnd|
+replace:
+|   put quote & revTargetStack(pObject) & quote into word -1 of tObjectString|
+with:
+|   put quote & oxtTargetStack(pObject) & quote into word -1 of tObjectString|
+object: group id 54422 of card id 1002 of stack "revNewScriptEditor 1"
+replace:
+|   put revTargetStack(tObject) into tStack|
+with:
+|   put oxtTargetStack(tObject) into tStack|
+object: group id 55230 of card id 2609 of stack "revNewScriptEditor 1"
+replace:
+|   -- OXT-Beyond: in the dark appearance (revIDEAppearanceIsDark) the row|
+with:
+|   -- OXT-Beyond: in the dark appearance (oxtIDEAppearanceIsDark) the row|
+replace:
+|   -- Linux, where an unchosen row's are the appearance's.|
+|   if revIDEAppearanceIsDark() then|
+with:
+|   -- Linux, where an unchosen row's are the appearance's.|
+|   if oxtIDEAppearanceIsDark() then|
+replace:
+|   -- OXT-Beyond: nothing behind the words in the dark appearance (itemInit)|
+|   if revIDEAppearanceIsDark() then|
+with:
+|   -- OXT-Beyond: nothing behind the words in the dark appearance (itemInit)|
+|   if oxtIDEAppearanceIsDark() then|
+replace:
+|      set the textColor of field "Details" of me to revIDEHilitedTextColor(tHiliteColor, false, "Linux")|
+with:
+|      set the textColor of field "Details" of me to oxtIDEHilitedTextColor(tHiliteColor, false, "Linux")|
+object: group id 58997 of card id 1002 of stack "revNewScriptEditor 1"
+replace:
+|   put revTargetStack(pObject) into tStack|
+with:
+|   put oxtTargetStack(pObject) into tStack|
+object: group id 59311 of card id 1002 of stack "revNewScriptEditor 1"
+replace:
+|   put revTargetStack(pObject) into tStack|
+with:
+|   put oxtTargetStack(pObject) into tStack|
+object: stack "revSEDebugEntryDialog"
+replace:
+|command update|
+|   local tObject|
+|   send "revSEGetCurrentObject" to the cCaller of me|
+|   put the result into tObject|
+with:
+|command update|
+|   local tObject|
+|   send "oxtSEGetCurrentObject" to the cCaller of me|
+|   put the result into tObject|
+replace:
+|   |
+|   local tObject|
+|   send "revSEGetCurrentObject" to the cCaller of me|
+|   put the result into tObject|
+with:
+|   |
+|   local tObject|
+|   send "oxtSEGetCurrentObject" to the cCaller of me|
+|   put the result into tObject|
+replace:
+|   revMetadataSet tObject, "general", "debugEntryHandler", tHandler|
+|   revMetadataSet tObject, "general", "debugParameters", tParameters|
+with:
+|   oxtMetadataSet tObject, "general", "debugEntryHandler", tHandler|
+|   oxtMetadataSet tObject, "general", "debugParameters", tParameters|
+replace:
+|on menuPick pItemName|
+|   local tObject|
+|   send "revSEGetCurrentObject" to the cCaller of me|
+|   put the result into tObject|
+with:
+|on menuPick pItemName|
+|   local tObject|
+|   send "oxtSEGetCurrentObject" to the cCaller of me|
+|   put the result into tObject|
+replace:
+|private command updateHandlerList pObject|
+|   local tHandlers|
+|   send "revSEGetHandlerList" to the cCaller of me|
+|   put the result into tHandlers|
+with:
+|private command updateHandlerList pObject|
+|   local tHandlers|
+|   send "oxtSEGetHandlerList" to the cCaller of me|
+|   put the result into tHandlers|
+replace:
+|   put revMetadataGet(pObject, "general", "debugEntryHandler") into tHandler|
+with:
+|   put oxtMetadataGet(pObject, "general", "debugEntryHandler") into tHandler|
+replace:
+|   put revMetadataGet(pObject, "general", "debugParameters") into tParameters|
+with:
+|   put oxtMetadataGet(pObject, "general", "debugParameters") into tParameters|
+replace:
+|function seDefaultEntryPoint pObject|
+|   local tHandlers|
+|   send "revSEGetHandlerList" to the cCaller of me|
+|   put the result into tHandlers|
+with:
+|function seDefaultEntryPoint pObject|
+|   local tHandlers|
+|   send "oxtSEGetHandlerList" to the cCaller of me|
+|   put the result into tHandlers|
+replace:
+|   put revDebuggerListBreakpoints(pObject) into tBreakpoints|
+with:
+|   put oxtDebuggerListBreakpoints(pObject) into tBreakpoints|
+object: stack "revSEDisambiguator"
+replace:
+|   put revTargetStack(pObject) into tStack|
+with:
+|   put oxtTargetStack(pObject) into tStack|
+object: card id 1002 of stack "revSETemplate"
+replace:
+|# OK-2008-06-24 : The IDE periodically sends this message to the current card of the script editor,|
+|# so it should be handled to prevent errors.|
+|command revUpdatePalette|
+|   #Did opening a script editor cause datagrids to invoke?|
+|   -- conditional datagrid stacks (tperry 4-13-24)|
+|   if the cDisableDataGrid of stack "revPreferences" is true then send "mbConditionalDataGrid" to stack "revMenubar" in 1 ticks|
+|   |
+|   send "pFixupMacElements" to stack "revseutilities" in 10 milliseconds|
+|   |
+|end revUpdatePalette|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|# OK-2008-06-24 : The IDE periodically sends this message to the current card of the script editor,|
+|# so it should be handled to prevent errors.|
+|command oxtUpdatePalette|
+|   #Did opening a script editor cause datagrids to invoke?|
+|   -- conditional datagrid stacks (tperry 4-13-24)|
+|   if the cDisableDataGrid of stack "revPreferences" is true then send "mbConditionalDataGrid" to stack "revMenubar" in 1 ticks|
+|   |
+|   send "pFixupMacElements" to stack "revseutilities" in 10 milliseconds|
+|   |
+|end oxtUpdatePalette|
+object: group id 1049 of card id 1002 of stack "revSETemplate"
+replace:
+|   revSEGetMode|
+with:
+|   oxtSEGetMode|
+object: group id 53759 of card id 1002 of stack "revSETemplate"
+replace:
+|   local tObjectInk, tLineInk|
+|   if revIDEAppearanceIsDark() then|
+with:
+|   local tObjectInk, tLineInk|
+|   if oxtIDEAppearanceIsDark() then|
+replace:
+|   revSEGetTargetObjects|
+with:
+|   oxtSEGetTargetObjects|
+replace:
+|   if revRuggedId(tObject) is not among the lines of tCurrentObjects then|
+|      revSEAddTargetObject tObject|
+with:
+|   if oxtRuggedId(tObject) is not among the lines of tCurrentObjects then|
+|      oxtSEAddTargetObject tObject|
+replace:
+|   revSERegisterObjectCallback "objectLoadedCallback", the long id of me, tObject|
+with:
+|   oxtSERegisterObjectCallback "objectLoadedCallback", the long id of me, tObject|
+replace:
+|      revSESetCurrentObject tObject|
+|      revSEMarkText tStart, tEnd|
+with:
+|      oxtSESetCurrentObject tObject|
+|      oxtSEMarkText tStart, tEnd|
+replace:
+|   put quote & revTargetStack(pObject) & quote into word -1 of tObjectString|
+with:
+|   put quote & oxtTargetStack(pObject) & quote into word -1 of tObjectString|
+object: group id 54422 of card id 1002 of stack "revSETemplate"
+replace:
+|   put revTargetStack(tObject) into tStack|
+with:
+|   put oxtTargetStack(tObject) into tStack|
+object: group id 55230 of card id 2609 of stack "revSETemplate"
+replace:
+|   -- OXT-Beyond: in the dark appearance (revIDEAppearanceIsDark) the row|
+with:
+|   -- OXT-Beyond: in the dark appearance (oxtIDEAppearanceIsDark) the row|
+replace:
+|   -- Linux, where an unchosen row's are the appearance's.|
+|   if revIDEAppearanceIsDark() then|
+with:
+|   -- Linux, where an unchosen row's are the appearance's.|
+|   if oxtIDEAppearanceIsDark() then|
+replace:
+|   -- OXT-Beyond: nothing behind the words in the dark appearance (itemInit)|
+|   if revIDEAppearanceIsDark() then|
+with:
+|   -- OXT-Beyond: nothing behind the words in the dark appearance (itemInit)|
+|   if oxtIDEAppearanceIsDark() then|
+replace:
+|      set the textColor of field "Details" of me to revIDEHilitedTextColor(tHiliteColor, false, "Linux")|
+with:
+|      set the textColor of field "Details" of me to oxtIDEHilitedTextColor(tHiliteColor, false, "Linux")|
+object: group id 58997 of card id 1002 of stack "revSETemplate"
+replace:
+|   put revTargetStack(pObject) into tStack|
+with:
+|   put oxtTargetStack(pObject) into tStack|
+object: group id 59311 of card id 1002 of stack "revSETemplate"
+replace:
+|   put revTargetStack(pObject) into tStack|
+with:
+|   put oxtTargetStack(pObject) into tStack|

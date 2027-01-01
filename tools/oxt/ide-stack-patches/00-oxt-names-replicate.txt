@@ -1,0 +1,155 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/replicate.oxtstack
+object: button id 1041 of card id 1002
+replace:
+|         if tPolygon is not false then revRotatePoly|
+with:
+|         if tPolygon is not false then oxtRotatePoly|
+replace:
+|   revUpdateAOControls (line 1 of the selObj)|
+with:
+|   oxtUpdateAOControls (line 1 of the selObj)|
+replace:
+|on revRotatePoly|
+|  local tPoints, tLoc, tSinAngle, tCosAngle, tNumItems, tCurrentH, tCurrentV, tTempH, tTempV|
+|  put the long id of last control into lControl|
+|  put revPoints() into tPoints|
+|  put the loc of lControl into tLoc|
+|  put sin(lAngle * (pi / 180)) into tSinAngle|
+|  put cos(lAngle * (pi / 180)) into tCosAngle|
+|  put (number of items of tPoints) div 2 into tNumItems|
+|  repeat with i = 1 to tNumItems|
+|    put (item (i + (i - 1)) of tPoints) into tCurrentH -- + item 1 of the center|
+|    put (item (i + i) of tPoints) into tCurrentV -- + item 2 of the center|
+|    put trunc((tCosAngle * tCurrentH) - (tSinAngle * tCurrentV)) into tTempH|
+|    put trunc((tSinAngle * tCurrentH) + (tCosAngle * tCurrentV)) into tTempV|
+|    put tTempH + (item 1 of tPoints) into tCurrentH|
+|    put tTempV + (item 2 of tPoints) into tCurrentV|
+|    put tCurrentH,tCurrentV & comma after tFinalPoints|
+|  end repeat|
+|  delete last char of tFinalPoints|
+|  set the points of lControl to tFinalPoints|
+|end revRotatePoly|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtRotatePoly|
+|  local tPoints, tLoc, tSinAngle, tCosAngle, tNumItems, tCurrentH, tCurrentV, tTempH, tTempV|
+|  put the long id of last control into lControl|
+|  put oxtPoints() into tPoints|
+|  put the loc of lControl into tLoc|
+|  put sin(lAngle * (pi / 180)) into tSinAngle|
+|  put cos(lAngle * (pi / 180)) into tCosAngle|
+|  put (number of items of tPoints) div 2 into tNumItems|
+|  repeat with i = 1 to tNumItems|
+|    put (item (i + (i - 1)) of tPoints) into tCurrentH -- + item 1 of the center|
+|    put (item (i + i) of tPoints) into tCurrentV -- + item 2 of the center|
+|    put trunc((tCosAngle * tCurrentH) - (tSinAngle * tCurrentV)) into tTempH|
+|    put trunc((tSinAngle * tCurrentH) + (tCosAngle * tCurrentV)) into tTempV|
+|    put tTempH + (item 1 of tPoints) into tCurrentH|
+|    put tTempV + (item 2 of tPoints) into tCurrentV|
+|    put tCurrentH,tCurrentV & comma after tFinalPoints|
+|  end repeat|
+|  delete last char of tFinalPoints|
+|  set the points of lControl to tFinalPoints|
+|end oxtRotatePoly|
+replace:
+|function revPoints|
+|  local tNumPoints, tResult, tStartlH, tStartV, tPoints, tCurrentH, tCurrentV|
+|  put the number of lines in the points of lControl into tNumPoints|
+|  put empty into tResult|
+|  put item 1 of loc of lControl into tStartlH|
+|  put item 2 of loc of lControl into tStartV|
+|  put the points of lControl into tPoints|
+|  replace cr with comma in tPoints|
+|  if last char of tPoints is comma then delete last char of tPoints|
+|  repeat with i = 1 to tNumPoints|
+|    put (item (i + (i - 1)) of tPoints) - tStartlH into tCurrentH|
+|    put (item (i + i) of tPoints) - tStartV into tCurrentV|
+|    put tCurrentH,tCurrentV & comma after tResult|
+|  end repeat|
+|  delete last char of tResult|
+|  return tResult|
+|end revPoints|
+with:
+|function oxtPoints|
+|  local tNumPoints, tResult, tStartlH, tStartV, tPoints, tCurrentH, tCurrentV|
+|  put the number of lines in the points of lControl into tNumPoints|
+|  put empty into tResult|
+|  put item 1 of loc of lControl into tStartlH|
+|  put item 2 of loc of lControl into tStartV|
+|  put the points of lControl into tPoints|
+|  replace cr with comma in tPoints|
+|  if last char of tPoints is comma then delete last char of tPoints|
+|  repeat with i = 1 to tNumPoints|
+|    put (item (i + (i - 1)) of tPoints) - tStartlH into tCurrentH|
+|    put (item (i + i) of tPoints) - tStartV into tCurrentV|
+|    put tCurrentH,tCurrentV & comma after tResult|
+|  end repeat|
+|  delete last char of tResult|
+|  return tResult|
+|end oxtPoints|
+object: card id 1002
+replace:
+|  dispatch "revIDEIconsForAppearance" with the long id of me|
+with:
+|  dispatch "oxtIDEIconsForAppearance" with the long id of me|
+replace:
+|  revReplicateLockIconColours|
+with:
+|  oxtReplicateLockIconColours|
+replace:
+|on revReplicateLockIconColours|
+|  local tDark, tError, tLock|
+|  put false into tDark|
+|  try|
+|    put revIDEAppearanceIsDark() into tDark|
+|  catch tError|
+|  end try|
+|  repeat for each item tLock in "offsetLockButton,scaleLockButton"|
+|    if tDark is true then|
+|      set the colorOverlay["color"] of btn tLock of me to "210,210,210"|
+|      set the colorOverlay["opacity"] of btn tLock of me to 255|
+|    else|
+|      set the colorOverlay of btn tLock of me to empty|
+|    end if|
+|  end repeat|
+|end revReplicateLockIconColours|
+with:
+|on oxtReplicateLockIconColours|
+|  local tDark, tError, tLock|
+|  put false into tDark|
+|  try|
+|    put oxtIDEAppearanceIsDark() into tDark|
+|  catch tError|
+|  end try|
+|  repeat for each item tLock in "offsetLockButton,scaleLockButton"|
+|    if tDark is true then|
+|      set the colorOverlay["color"] of btn tLock of me to "210,210,210"|
+|      set the colorOverlay["opacity"] of btn tLock of me to 255|
+|    else|
+|      set the colorOverlay of btn tLock of me to empty|
+|    end if|
+|  end repeat|
+|end oxtReplicateLockIconColours|
+||
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+replace:
+|  send "revSelectField" to me in 10 milliseconds|
+with:
+|  send "oxtSelectField" to me in 10 milliseconds|
+replace:
+|on revSelectField|
+|  if word 1 of the focusedObject is "field" then select text of the focusedObject|
+|  else select empty|
+|end revSelectField|
+with:
+|on oxtSelectField|
+|  if word 1 of the focusedObject is "field" then select text of the focusedObject|
+|  else select empty|
+|end oxtSelectField|

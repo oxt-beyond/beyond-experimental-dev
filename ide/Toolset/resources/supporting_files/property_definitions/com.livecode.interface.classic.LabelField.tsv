@@ -65,5 +65,5 @@ fixedLineHeight
 textHeight												
 margins							8					
 lockLoc							false					
-width::revIDESetRectProperty			com.livecode.pi.dimension				100					
-height::revIDESetRectProperty			com.livecode.pi.dimension				21					
+width::oxtIDESetRectProperty			com.livecode.pi.dimension				100					
+height::oxtIDESetRectProperty			com.livecode.pi.dimension				21					

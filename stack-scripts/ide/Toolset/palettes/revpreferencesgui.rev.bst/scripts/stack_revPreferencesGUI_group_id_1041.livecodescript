@@ -41,7 +41,7 @@ end chooseCustomizationPath
 # Description
 #   Updates the customization path field to reflect the current setting in the preferences.
 command updateCustomizationPath
-  set the text of field "Customization Path" of me to revEnvironmentCustomizationPath()
+  set the text of field "Customization Path" of me to oxtEnvironmentCustomizationPath()
 end updateCustomizationPath
 
 # OK-2007-12-12

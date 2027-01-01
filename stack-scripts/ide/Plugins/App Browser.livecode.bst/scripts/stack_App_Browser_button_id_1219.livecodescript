@@ -17,11 +17,14 @@ on mouseMove x,y
     local tLeft
     put max(the left of field "Cards" + 160,x - lHOffset) into tLeft
     put min(tLeft, the width of this stack - 50) into tLeft
-    revResizeWidget tLeft
+    oxtResizeWidget tLeft
   end if
 end mouseMove
 
-on revResizeWidget pLeft
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtResizeWidget pLeft
   lock screen
   set the left of me to pLeft
   set the cAppBrowserWidgetLeft of stack "revPreferences" to pLeft
@@ -31,42 +34,42 @@ on revResizeWidget pLeft
   
   local tTab
   put item ((the last item of the cCardTabs of group "Card Tabs") - 5) of kTabs into tTab
-  set the rect of button tTab of group "Card Tabs" to the topLeft of button tTab of group "Card Tabs", revLastTabRight(the long id of field "Cards"), the bottom of button tTab of group "Card Tabs"
+  set the rect of button tTab of group "Card Tabs" to the topLeft of button tTab of group "Card Tabs", oxtLastTabRight(the long id of field "Cards"), the bottom of button tTab of group "Card Tabs"
    
   switch the short name of this card
   case "Blank"
-    revSetBlankLeft
+    oxtSetBlankLeft
     break
   case "Cards and Controls"
-    revSetControlsLeft
+    oxtSetControlsLeft
     break
   case "Audioclips"
-    revSetAudioclipsLeft
+    oxtSetAudioclipsLeft
     break
   case "Videoclips"
-    revSetVideoclipsLeft
+    oxtSetvideoclipsLeft
     break
   end switch
   resizeStack
   unlock screen
-end revResizeWidget
+end oxtResizeWidget
 
 on mouseUp
-  revMouseUp
+  oxtMouseUp
 end mouseUp
 
 on mouseRelease
   unlock cursor
-  revMouseUp
+  oxtMouseUp
 end mouseRelease
 
 on mouseDoubleUp
-  revMouseUp
+  oxtMouseUp
 end mouseDoubleUp
 
-on revMouseUp
+on oxtMouseUp
   put false into lMouseDown
-end revMouseUp
+end oxtMouseUp
 
 on mouseEnter
   lock cursor

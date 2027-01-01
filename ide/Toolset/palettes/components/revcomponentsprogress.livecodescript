@@ -11,7 +11,7 @@ script "revComponentsProgress"
 -- The installing is the library's (oxtComponentsInstallAll): it sends
 -- this window oxtComponentsStep before each component and
 -- oxtComponentsProgress while each downloads, and
--- revComponentsProgressDone at the end. Closing the window does not stop
+-- oxtComponentsProgressDone at the end. Closing the window does not stop
 -- an install: the library goes on, and checks the window is there before
 -- each message.
 --
@@ -46,10 +46,13 @@ local sShare
 # What the library calls
 #
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- Opens the window for an install of pCount components for the stack
 -- pFor (its name), or, pFeature true, for the part of the IDE pFor
 -- ("xTalk Chat")
-command revComponentsProgressOpen pCount, pFor, pFeature
+command oxtComponentsProgressOpen pCount, pFor, pFeature
    put "running" into sState
    put pFor into sFor
    put pFeature is true into sFeature
@@ -68,7 +71,7 @@ command revComponentsProgressOpen pCount, pFor, pFeature
       pbBuild
       go me
    end if
-end revComponentsProgressOpen
+end oxtComponentsProgressOpen
 
 -- Before each component: the pNumber-th of pCount, pTitle, of pSize bytes
 on oxtComponentsStep pNumber, pCount, pTitle, pSize
@@ -103,26 +106,26 @@ end oxtComponentsProgress
 
 -- The install is done: pOut is the library's array, or pProblem says why
 -- nothing could be installed; pIds were asked for (a comma apart)
-command revComponentsProgressDone pOut, pProblem, pIds
+command oxtComponentsProgressDone pOut, pProblem, pIds
    put "done" into sState
    put pOut into sOut
    put pProblem into sProblem
    put pIds into sIds
    if the mode of me is 0 then
-      exit revComponentsProgressDone
+      exit oxtComponentsProgressDone
    end if
    pbBuild
    go me
-end revComponentsProgressDone
+end oxtComponentsProgressDone
 
 -- "running" or "done" (a test's)
-function revComponentsProgressState
+function oxtComponentsProgressState
    return sState
-end revComponentsProgressState
+end oxtComponentsProgressState
 
 -- What the window says: its heading, and the line under the bar or the
 -- text of the result (a test's)
-function revComponentsProgressText
+function oxtComponentsProgressText
    if there is no field "heroTitle" of me then
       return empty
    end if
@@ -130,7 +133,7 @@ function revComponentsProgressText
       return field "heroTitle" of me & return & field "panel" of me
    end if
    return field "heroTitle" of me & return & field "stepLine" of me & return & field "detail" of me
-end revComponentsProgressText
+end oxtComponentsProgressText
 
 ################################################################################
 #

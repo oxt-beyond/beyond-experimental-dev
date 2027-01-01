@@ -5,13 +5,16 @@ script "stack_revMenuManager_field_id_4847"
 -- the script that runs, so change it there, not here.
 
 on closeField
-   revChangeMenuItemName
+   oxtChangeMenuItemName
 end closeField
 
-on revChangeMenuItemName
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtChangeMenuItemName
    local tUnicode, tHilitedLine, tNewItemName, tCommandKeyShortcut, tTag, tTabCount, tScroll, tOffset
    global gREVMMMenuItems, gREVActiveMenuButton
-   if the cAnswerDialog of me or the disabled of me then exit revChangeMenuItemName
+   if the cAnswerDialog of me or the disabled of me then exit oxtChangeMenuItemName
    
    put true into tUnicode
    
@@ -100,7 +103,7 @@ if tOffset is not 0 then put tAnphasand before char tOffset of tNewItemName
 if tCommandKeyShortcut is not empty then put tCommandKeyShortcut after tNewItemName
 // SN-2014-11-26: [[ Bug 14072 ]] Update the menu manager to display the tags of menu items
 if tTag is not empty then put tTag after tNewItemName
-put revUniUpdateLine(tNewItemName, tMenuLine, tText, tUnicode) into tText
+put oxtUniUpdateLine(tNewItemName, tMenuLine, tText, tUnicode) into tText
 replace comma with "#####REVCOMMA#####" in tNewItemName
 
 put tNewItemName into item 2 of line tHilitedLine of gREVMMMenuItems
@@ -119,23 +122,23 @@ else
    put tText into btn "Preview"
 end if
 
-revUpdateField tUnicode
+oxtUpdateField tUnicode
 set the hilitedLines of fld "Menu Items" to tHilitedLine
 set the scroll of fld "Menu Items" to tScroll
 
 unlock screen
 if not the cREVClosing of this stack
 then send "mouseUp" to fld "Menu Items" in 10 milliseconds
-end revChangeMenuItemName
+end oxtChangeMenuItemName
 
 on returnInField
-  revChangeMenuItemName
-  send "revSelectRenameText" to me in 50 milliseconds
+  oxtChangeMenuItemName
+  send "oxtSelectRenameText" to me in 50 milliseconds
 end returnInField
 
-on revSelectRenameText
+on oxtSelectRenameText
   select the text of me
-end revSelectRenameText
+end oxtSelectRenameText
 
 on enterInField
   returnInField

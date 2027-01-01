@@ -5,35 +5,38 @@ script "stack_revSearch_field_id_1248"
 -- the script that runs, so change it there, not here.
 
 on rawkeyDown
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
   pass rawkeyDown 
 end rawkeyDown
 
 on deleteKey
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
   pass deleteKey
 end deleteKey
 
 on backSpaceKey
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
   pass backSpaceKey
 end backSpaceKey
 
 on cutKey
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
   pass cutKey
 end cutKey
 
 on commandKeyDown
-  send "revEnabler" to me in 50 milliseconds
+  send "oxtEnabler" to me in 50 milliseconds
   pass commandKeyDown
 end commandKeyDown
 
 on closeField
-  send "revEnabler" to me in 10 milliseconds
+  send "oxtEnabler" to me in 10 milliseconds
 end closeField
 
-on revEnabler
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtEnabler
   if the text of fld "Search Term" of cd 1 of stack "revSearch" is empty then disable btn "Search" of cd 1 of stack "revSearch"
   else enable btn "Search" of cd 1 of stack "revSearch"
-end revEnabler
+end oxtEnabler

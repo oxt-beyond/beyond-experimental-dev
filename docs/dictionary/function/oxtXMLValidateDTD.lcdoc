@@ -1,0 +1,70 @@
+Name: oxtXMLValidateDTD
+
+Synonyms: revXMLValidateDTD
+
+Type: function
+
+Syntax: oxtXMLValidateDTD(<treeID>, <DTDText>)
+
+Summary:
+Checks whether the syntax of an <XML tree> conforms to a <DTD>.
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLValidateDTD(3,field "DTD")
+
+Example:
+put oxtXMLValidateDTD(field "Tree",myDTD) into field "Errors"
+
+Parameters:
+treeID:
+The number returned by the oxtXMLCreateTree or oxtXMLCreateTreeFromFile
+function when you created the XML tree.
+
+DTDText:
+A Document Type Definition.
+
+Returns:
+The <oxtXMLValidateDTD> <function> <return|returns> empty if the 
+<XML tree> validates against the DTD.
+
+Description:
+Use the <oxtXMLValidateDTD> <function> to <validate> an <XML tree>
+against a <DTD>.
+
+If the <oxtXMLValidateDTD> <function> encounters an error, it
+<return|returns> an error message starting with "xmlerr".
+
+>*Important:*  The <oxtXMLValidateDTD> <function> is part of the 
+> <XML library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLValidateDTD> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLAddDTD (command), function (control structure),
+oxtXMLCreateTreeFromFile (function), oxtXMLCreateTree (function),
+Standalone Application Settings (glossary), validate (glossary),
+standalone application (glossary), XML tree (glossary), DTD (glossary),
+return (glossary), OpenXTalk custom library (glossary),
+XML library (library)
+
+Tags: text processing
+

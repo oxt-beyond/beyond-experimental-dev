@@ -13,7 +13,7 @@ replace:
 with:
 |      put the cREVHelpHiliteColor of stack "revPreferences" into tNavLinkColour|
 |      -- OXT-Beyond: readable on the light appearance's white page|
-|      if not revIDEAppearanceIsDark() and the number of items of tNavLinkColour is 3 \|
+|      if not oxtIDEAppearanceIsDark() and the number of items of tNavLinkColour is 3 \|
 |            and item 1 of tNavLinkColour is a number and item 2 of tNavLinkColour is a number \|
 |            and item 3 of tNavLinkColour is a number then|
 |         if item 1 of tNavLinkColour + item 2 of tNavLinkColour + item 3 of tNavLinkColour > 380 then|

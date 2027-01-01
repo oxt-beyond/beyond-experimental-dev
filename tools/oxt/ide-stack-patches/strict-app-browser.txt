@@ -8,31 +8,31 @@
 file: Plugins/App Browser.livecode
 object: card id 1580
 replace:
-|on revRefreshAudio pRetainSelection|
+|on oxtRefreshAudio pRetainSelection|
 |  global gREVStackName, gREVAudioclips|
 with:
-|on revRefreshAudio pRetainSelection|
+|on oxtRefreshAudio pRetainSelection|
 |  local tSelAudioIDs|
 |  global gREVStackName, gREVAudioclips|
 replace:
-|on revUpdateAudioclips pRetainSelection, pAudioOffsets|
+|on oxtUpdateAudioclips pRetainSelection, pAudioOffsets|
 |  global gREVAudioclips|
 with:
-|on revUpdateAudioclips pRetainSelection, pAudioOffsets|
+|on oxtUpdateAudioclips pRetainSelection, pAudioOffsets|
 |  local tHScroll, tVScroll, tHtml|
 |  global gREVAudioclips|
 replace:
-|function revAudioclipList pStack|
+|function oxtAudioclipList pStack|
 |  put the num of Audioclips in stack pStack into tNumAudioclips|
 with:
-|function revAudioclipList pStack|
+|function oxtAudioclipList pStack|
 |  local tNumAudioclips, tAudioclips, tName, tTabNum|
 |  put the num of Audioclips in stack pStack into tNumAudioclips|
 replace:
-|function revAudioclipsField pAudioclips|
+|function oxtAudioclipsField pAudioclips|
 |  global gREVStackName|
 with:
-|function revAudioclipsField pAudioclips|
+|function oxtAudioclipsField pAudioclips|
 |  local tAudioclips, tAudioclipTabs|
 |  global gREVStackName|
 replace:
@@ -43,43 +43,43 @@ with:
 |  local tHilitedLines, tTab|
 |  put the hilitedLines of fld "Audioclips" into tHilitedLines|
 replace:
-|on revSetAudioclipsLeft|
+|on oxtSetAudioclipsLeft|
 |  put the hilitedLine of fld "Audioclips" into tHilitedLine|
 with:
-|on revSetAudioclipsLeft|
+|on oxtSetAudioclipsLeft|
 |  local tHilitedLine|
 |  put the hilitedLine of fld "Audioclips" into tHilitedLine|
 replace:
-|function revSelAudioClips|
+|function oxtSelAudioClips|
 |  global gREVStackName, gREVAudioclips|
 with:
-|function revSelAudioClips|
+|function oxtSelAudioClips|
 |  local tAudioclips, tLines, tNum|
 |  global gREVStackName, gREVAudioclips|
 replace:
-|function revSelAudioIDs pHilitedLines|
+|function oxtSelAudioIDs pHilitedLines|
 |  global gREVAudioclips|
 with:
-|function revSelAudioIDs pHilitedLines|
+|function oxtSelAudioIDs pHilitedLines|
 |  local tSelAudioIDs|
 |  global gREVAudioclips|
 replace:
-|function revAudioOffsets pIDs|
+|function oxtAudioOffsets pIDs|
 |  global gREVAudioclips|
 with:
-|function revAudioOffsets pIDs|
+|function oxtAudioOffsets pIDs|
 |  local tAudioOffsets, tMatch|
 |  global gREVAudioclips|
 object: button id 1623 of card id 1580
 replace:
 |on menuPick pWhich|
 |  lock screen|
-|  put revSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
+|  put oxtSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
 with:
 |on menuPick pWhich|
 |  local tSelAudioIDs, taudioclipTabs, tLine, tTab|
 |  lock screen|
-|  put revSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
+|  put oxtSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs|
 object: field id 1615 of card id 1580
 replace:
 |on mouseDoubleUp|
@@ -89,10 +89,10 @@ with:
 |  local tAudioclips, tAction|
 |  global gREVStackName, gREVAudioclips|
 replace:
-|on revShowAudioclipTips|
+|on oxtShowAudioclipTips|
 |  global gREVAudioclips, gREVStackName|
 with:
-|on revShowAudioclipTips|
+|on oxtShowAudioclipTips|
 |  local tLine, tNum|
 |  global gREVAudioclips, gREVStackName|
 replace:
@@ -107,12 +107,12 @@ with:
 |  put the hScroll of me into tHScroll|
 |  if the hScroll of grp "Audioclip Tabs" is not tHScroll|
 replace:
-|on revSelectTyped|
-|  if the short name of this cd is not "AudioClips" then exit revSelectTyped|
+|on oxtSelectTyped|
+|  if the short name of this cd is not "AudioClips" then exit oxtSelectTyped|
 with:
-|on revSelectTyped|
+|on oxtSelectTyped|
 |  local tLine, tAudioclips, tNumChars|
-|  if the short name of this cd is not "AudioClips" then exit revSelectTyped|
+|  if the short name of this cd is not "AudioClips" then exit oxtSelectTyped|
 object: group id 3893 of card id 1580
 replace:
 |constant kTabs="Num,Audioclip,ID,Script Lines,Size"|
@@ -134,7 +134,7 @@ with:
 |    if the platform is "MacOS" then|
 |      put true into lDontDoSort |
 replace:
-|    put revColWidth(the htmltext of fld "audioclips", \|
+|    put oxtColWidth(the htmltext of fld "audioclips", \|
 |        itemOffset(lTab,kTabs)) into lColWidth|
 |  end if|
 |end mouseDown|
@@ -147,7 +147,7 @@ replace:
 |    put max(tRight, lColWidth + the left of btn lTab of me, \|
 |        the cMinWidth of btn lTab of me + the left of btn lTab of me) into tRight|
 with:
-|    put revColWidth(the htmltext of fld "audioclips", \|
+|    put oxtColWidth(the htmltext of fld "audioclips", \|
 |        itemOffset(lTab,kTabs)) into lColWidth|
 |  end if|
 |end mouseDown|
@@ -168,16 +168,16 @@ with:
 |  local tSelAudioIDs, tTabNum|
 |  global gREVAudioclips|
 replace:
-|end revWidgetReleased|
+|end oxtWidgetReleased|
 ||
-|function revIsResizeWidget|
+|function oxtIsResizeWidget|
 |  put the short name of the target into tTarget|
 |  if word -1 of tTarget is not "Resize" then return false|
 |  put the last item of the cAudioclipTabs of me into tItem|
 with:
-|end revWidgetReleased|
+|end oxtWidgetReleased|
 ||
-|function revIsResizeWidget|
+|function oxtIsResizeWidget|
 |  local tTarget, tItem, tLastTab|
 |  put the short name of the target into tTarget|
 |  if word -1 of tTarget is not "Resize" then return false|
@@ -190,10 +190,10 @@ with:
 |  local tTabNum, tOldTabs, tLastOldTab, tCustomName, tWidth, tTop, tLeft|
 |  lock messages|
 replace:
-|on revAudioclipsPopup|
+|on oxtAudioclipsPopup|
 |  put btn "Audioclip tabs popup" into tText|
 with:
-|on revAudioclipsPopup|
+|on oxtAudioclipsPopup|
 |  local tText|
 |  put btn "Audioclip tabs popup" into tText|
 object: button id 1196 of card id 1002
@@ -219,10 +219,10 @@ with:
 object: field id 1037 of card id 1002
 replace:
 |  case "Property Inspector"|
-|    send "revIDEOpenInspectorForObjects tObjects" to stack revidelibrary|
+|    send "oxtIDEOpenInspectorForObjects tObjects" to stack revidelibrary|
 with:
 |  case "Property Inspector"|
-|    send "revIDEOpenInspectorForObjects tObjects" to "stack" revidelibrary|
+|    send "oxtIDEOpenInspectorForObjects tObjects" to "stack" revidelibrary|
 object: group id 1642 of card id 1002
 replace:
 |constant kExtraTabs="ID,Script Lines,Marked"|
@@ -286,16 +286,16 @@ with:
 |   |
 |  global gREVObjectTree|
 replace:
-|end revWidgetReleased|
+|end oxtWidgetReleased|
 ||
-|function revIsResizeWidget|
+|function oxtIsResizeWidget|
 |  put the short name of the target into tTarget|
 |  if word -1 of tTarget is not "Resize" then return false|
 |  put the last item of the cCardTabs of me - 5 into tItem|
 with:
-|end revWidgetReleased|
+|end oxtWidgetReleased|
 ||
-|function revIsResizeWidget|
+|function oxtIsResizeWidget|
 |  local tTarget, tItem, tLastTab|
 |  put the short name of the target into tTarget|
 |  if word -1 of tTarget is not "Resize" then return false|
@@ -308,10 +308,10 @@ with:
 |  local tTabNum, tOldTabs, tLastOldTab, tCustomName, tWidth, tTop, tLeft|
 |  global gREVObjectTree|
 replace:
-|on revCardsPopup|
+|on oxtCardsPopup|
 |  put btn "Card tabs popup" into tText|
 with:
-|on revCardsPopup|
+|on oxtCardsPopup|
 |  local tText|
 |  put btn "Card tabs popup" into tText|
 object: button id 1608 of card id 1002
@@ -364,31 +364,31 @@ with:
 |  global gREVStackName, gREVvideoclips|
 object: card id 1581
 replace:
-|on revRefreshvideo pRetainSelection|
+|on oxtRefreshvideo pRetainSelection|
 |  global gREVStackName, gREVvideoclips|
 with:
-|on revRefreshvideo pRetainSelection|
+|on oxtRefreshvideo pRetainSelection|
 |  local tSelvideoIDs|
 |  global gREVStackName, gREVvideoclips|
 replace:
-|on revUpdatevideoclips pRetainSelection, pvideoOffsets|
+|on oxtUpdatevideoclips pRetainSelection, pvideoOffsets|
 |  global gREVvideoclips|
 with:
-|on revUpdatevideoclips pRetainSelection, pvideoOffsets|
+|on oxtUpdatevideoclips pRetainSelection, pvideoOffsets|
 |  local tHScroll, tVScroll, tHtml|
 |  global gREVvideoclips|
 replace:
-|function revvideoclipList pStack|
+|function oxtvideoclipList pStack|
 |  put the num of videoclips in stack pStack into tNumvideoclips|
 with:
-|function revvideoclipList pStack|
+|function oxtvideoclipList pStack|
 |  local tNumvideoclips, tvideoclips, tName, tTabNum|
 |  put the num of videoclips in stack pStack into tNumvideoclips|
 replace:
-|function revvideoclipsField pvideoclips|
+|function oxtvideoclipsField pvideoclips|
 |  global gREVStackName|
 with:
-|function revvideoclipsField pvideoclips|
+|function oxtvideoclipsField pvideoclips|
 |  local tvideoclips, tvideoclipTabs|
 |  global gREVStackName|
 replace:
@@ -399,43 +399,43 @@ with:
 |  local tHilitedLines, tTab|
 |  put the hilitedLines of fld "videoclips" into tHilitedLines|
 replace:
-|on revSetvideoclipsLeft|
+|on oxtSetvideoclipsLeft|
 |  put the hilitedLine of fld "videoclips" into tHilitedLine|
 with:
-|on revSetvideoclipsLeft|
+|on oxtSetvideoclipsLeft|
 |  local tHilitedLine|
 |  put the hilitedLine of fld "videoclips" into tHilitedLine|
 replace:
-|function revSelvideoClips|
+|function oxtSelvideoClips|
 |  global gREVStackName, gREVvideoclips|
 with:
-|function revSelvideoClips|
+|function oxtSelvideoClips|
 |  local tvideoclips, tLines, tNum|
 |  global gREVStackName, gREVvideoclips|
 replace:
-|function revSelvideoIDs pHilitedLines|
+|function oxtSelvideoIDs pHilitedLines|
 |  global gREVvideoclips|
 with:
-|function revSelvideoIDs pHilitedLines|
+|function oxtSelvideoIDs pHilitedLines|
 |  local tSelvideoIDs|
 |  global gREVvideoclips|
 replace:
-|function revvideoOffsets pIDs|
+|function oxtvideoOffsets pIDs|
 |  global gREVvideoclips|
 with:
-|function revvideoOffsets pIDs|
+|function oxtvideoOffsets pIDs|
 |  local tvideoOffsets, tMatch|
 |  global gREVvideoclips|
 object: button id 4148 of card id 1581
 replace:
 |on menuPick pWhich|
 |  lock screen|
-|  put revSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
+|  put oxtSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
 with:
 |on menuPick pWhich|
 |  local tSelvideoIDs, tvideoclipTabs, tLine, tTab|
 |  lock screen|
-|  put revSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
+|  put oxtSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs|
 object: field id 4164 of card id 1581
 replace:
 |on mouseDoubleUp|
@@ -445,10 +445,10 @@ with:
 |  local tvideoclips, tAction|
 |  global gREVStackName, gREVvideoclips|
 replace:
-|on revShowvideoclipTips|
+|on oxtShowvideoclipTips|
 |  global gREVvideoclips, gREVStackName|
 with:
-|on revShowvideoclipTips|
+|on oxtShowvideoclipTips|
 |  local tLine, tNum|
 |  global gREVvideoclips, gREVStackName|
 replace:
@@ -463,12 +463,12 @@ with:
 |  put the hScroll of me into tHScroll|
 |  if the hScroll of grp "videoclip Tabs" is not tHScroll|
 replace:
-|on revSelectTyped|
-|  if the short name of this cd is not "VideoClips" then exit revSelectTyped|
+|on oxtSelectTyped|
+|  if the short name of this cd is not "VideoClips" then exit oxtSelectTyped|
 with:
-|on revSelectTyped|
+|on oxtSelectTyped|
 |  local tLine, tvideoclips, tNumChars|
-|  if the short name of this cd is not "VideoClips" then exit revSelectTyped|
+|  if the short name of this cd is not "VideoClips" then exit oxtSelectTyped|
 object: group id 4159 of card id 1581
 replace:
 |constant kTabs="Num,Videoclip,ID,Script Lines,Size"|
@@ -490,7 +490,7 @@ with:
 |    if the platform is "MacOS" then|
 |      put true into lDontDoSort |
 replace:
-|    put revColWidth(the htmltext of fld "videoclips", \|
+|    put oxtColWidth(the htmltext of fld "videoclips", \|
 |        itemOffset(lTab,kTabs)) into lColWidth|
 |  end if|
 |end mouseDown|
@@ -503,7 +503,7 @@ replace:
 |    put max(tRight, lColWidth + the left of btn lTab of me, \|
 |        the cMinWidth of btn lTab of me + the left of btn lTab of me) into tRight|
 with:
-|    put revColWidth(the htmltext of fld "videoclips", \|
+|    put oxtColWidth(the htmltext of fld "videoclips", \|
 |        itemOffset(lTab,kTabs)) into lColWidth|
 |  end if|
 |end mouseDown|
@@ -524,16 +524,16 @@ with:
 |  local tSelvideoIDs, tTabNum|
 |  global gREVvideoclips|
 replace:
-|end revWidgetReleased|
+|end oxtWidgetReleased|
 ||
-|function revIsResizeWidget|
+|function oxtIsResizeWidget|
 |  put the short name of the target into tTarget|
 |  if word -1 of tTarget is not "Resize" then return false|
 |  put the last item of the cvideoclipTabs of me into tItem|
 with:
-|end revWidgetReleased|
+|end oxtWidgetReleased|
 ||
-|function revIsResizeWidget|
+|function oxtIsResizeWidget|
 |  local tTarget, tItem, tLastTab|
 |  put the short name of the target into tTarget|
 |  if word -1 of tTarget is not "Resize" then return false|
@@ -546,9 +546,9 @@ with:
 |  local tTabNum, tOldTabs, tLastOldTab, tCustomName, tWidth, tTop, tLeft|
 |  lock messages|
 replace:
-|on revvideoclipsPopup|
+|on oxtvideoclipsPopup|
 |  put btn "videoclip tabs popup" into tText|
 with:
-|on revvideoclipsPopup|
+|on oxtvideoclipsPopup|
 |  local tText|
 |  put btn "videoclip tabs popup" into tText|

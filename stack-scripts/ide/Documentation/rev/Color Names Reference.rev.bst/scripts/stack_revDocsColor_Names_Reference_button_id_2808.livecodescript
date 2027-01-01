@@ -6,7 +6,10 @@ script "stack_revDocsColor_Names_Reference_button_id_2808"
 
 ---------------------------------------- Profile managment libraries ----------------------------------------
 
-on revSetCardProfile pWhich, pWhichStack
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtSetCardProfile pWhich, pWhichStack
   lock screen
   if pWhichStack is not empty then set the defaultStack to pWhichStack
   else set the defaultStack to the topStack  
@@ -20,9 +23,9 @@ on revSetCardProfile pWhich, pWhichStack
   end repeat
   set the cREVGeneral[profile] of this cd to pWhich
   unlock screen
-end revSetCardProfile
+end oxtSetCardProfile
 
-on revSetStackProfile pWhich, pWhichStack
+on oxtSetStackProfile pWhich, pWhichStack
   lock screen
   if pWhichStack is not empty then set the defaultStack to pWhichStack
   else set the defaultStack to the topStack  
@@ -40,9 +43,9 @@ on revSetStackProfile pWhich, pWhichStack
   end repeat
   set the cREVGeneral[profile] of this stack to pWhich
   unlock screen
-end revSetStackProfile
+end oxtSetStackProfile
 
-on revSetStackFileProfile pWhich, pWhichSTack
+on oxtSetStackFileProfile pWhich, pWhichSTack
   lock screen
   if pWhichStack is not empty then set the defaultStack to pWhichStack
   else set the defaultStack to the topStack
@@ -65,16 +68,16 @@ on revSetStackFileProfile pWhich, pWhichSTack
     end repeat
   end repeat
   unlock screen
-end revSetStackFileProfile
+end oxtSetStackFileProfile
 
-on revNewProfile pWhichProfile, pWhichObject
+on oxtNewProfile pWhichProfile, pWhichObject
   global gREVTemplateMasterName
   if pWhichObject is empty then put (the selObj) into tObjectsList
   else put pWhichObject into tObjectsList
   repeat for each line l in tObjectsList
     if pWhichProfile is among the lines of the cREVGeneral[profileList] of l or pWhichProfile is the cREVGeneral[masterName] of l or pWhichProfile is "Master" then
       --Profile already exists
-      exit revNewProfile
+      exit oxtNewProfile
     end if
   end repeat
   put pWhichProfile into tProfile
@@ -90,9 +93,9 @@ on revNewProfile pWhichProfile, pWhichObject
       set the cREVGeneral[profileList] of l to the cREVGeneral[profileList] of l & cr & pWhichProfile
     end if
   end repeat
-end revNewProfile
+end oxtNewProfile
 
-function revUpdateProfileListings
+function oxtUpdateProfileListings
   global gREVTemplateMasterName
   put empty into tProfilesList
   repeat for each line l in (the selObj)
@@ -123,9 +126,9 @@ function revUpdateProfileListings
   end repeat
   sort lines of tFinalList descending
   return tFinalList
-end revUpdateProfileListings
+end oxtUpdateProfileListings
 
-function revReturnCurrentProfile pObjects
+function oxtReturnCurrentProfile pObjects
   global gREVTemplateMasterName
   put empty into tVar
   if pObjects is empty then put (the selObj) into pObjects
@@ -151,9 +154,9 @@ function revReturnCurrentProfile pObjects
     end if
   end repeat
   if tVar is empty then return "Master" else return tVar
-end revReturnCurrentProfile
+end oxtReturnCurrentProfile
 
-function revCurrentProfileTypes pObjects
+function oxtCurrentProfileTypes pObjects
   put 0 into tMasterProfiles
   put 0 into tStandardProfiles
   repeat for each line l in pObjects
@@ -173,6 +176,6 @@ function revCurrentProfileTypes pObjects
   default
     return "Mixed"
   end switch
-end revCurrentProfileTypes
+end oxtCurrentProfileTypes
 
 ---------------------------------------- end of Profile management libraries ----------------------------------------

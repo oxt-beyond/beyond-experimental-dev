@@ -19,10 +19,13 @@ Handle the <ideNewControl> message to respond to the creation of controls using 
 IDE palettes, or the create command.
 
 >*Note:* The <ideNewControl> message is only sent to objects which have subscribed to it.
-See the <revIDESubscribe> command for more details.
+See the <oxtIDESubscribe> command for more details.
 
-References: revIDESubscribe (command)
+References: oxtIDESubscribe (command)
 **/
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
 /**
 Called when loading the IDE library
@@ -33,7 +36,7 @@ on extensionInitialize
    end if
    
    insert the script of me into back
-   revIDEInitialiseIDELibrary
+   oxtIDEInitialiseIDELibrary
 end extensionInitialize
 
 on extensionFinalize
@@ -42,7 +45,7 @@ on extensionFinalize
    end if
     
    remove the script of me from back
-   revIDEFinaliseIDELibrary
+   oxtIDEFinaliseIDELibrary
 end extensionFinalize
 
 #############
@@ -56,8 +59,8 @@ private on __toolDefinitionsRead
    
    # Set to folder to the path where the object definition files for classic controls are stored
    local tToolDefinitionPath
-   put revIDESpecialFolderPath("Tool Definitions") into tToolDefinitionPath
-   revIDEPushDefaultFolder tToolDefinitionPath
+   put oxtIDESpecialFolderPath("Tool Definitions") into tToolDefinitionPath
+   oxtIDEPushDefaultFolder tToolDefinitionPath
    
    # Read in each file and build an array
    local tDefinitionData, tToolSection
@@ -89,7 +92,7 @@ private on __toolDefinitionsRead
       end repeat
    end repeat
    
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
 end __toolDefinitionsRead
 
 private on __resolvePopupData @xInfo, pData
@@ -134,7 +137,7 @@ private function __propertyDataProcessLine pLine
          case "name"
             # Properties can use custom getters and setters.
             # Default getter is revIDEPropertyOfObject
-            # Default setter is revIDESetPropertyOfObject
+            # Default setter is oxtIDESetPropertyOfObject
             set the itemdelimiter to ":"
             put item 1 of tPreProcessed into tLineDataA["name"]
             put item 2 of tPreProcessed into tLineDataA["getter"]
@@ -404,16 +407,16 @@ end __classicToolsOrderFilename
 private on __orderClassicTools
    local tToolsToLoad
    local tToolsOrderFile
-   put revIDESpecialFolderPath("Object Property Definitions") & slash & __classicToolsOrderFilename() into tToolsOrderFile
+   put oxtIDESpecialFolderPath("Object Property Definitions") & slash & __classicToolsOrderFilename() into tToolsOrderFile
    
    local tOrder
    -- modular 'classic tools' loading (tperry 13-4-2024)
-   -- also see function "revIDEAvailableControls"
+   -- also see function "oxtIDEAvailableControls"
    put url ("file:" & tToolsOrderFile) into tToolsToLoad -- we store this in a variable, makes the next part easier
    -- OXT-Beyond: every tool has its place, the Player too when its tool is
-   -- turned off: revIDEClassicControls leaves it out then (__playerToolHidden)
+   -- turned off: oxtIDEClassicControls leaves it out then (__playerToolHidden)
    -- OXT-Beyond: the shapes and the vector tools have theirs in the file
-   -- too (revIDEGraphics, revIDEGraphicTools). They had none, so the Tools
+   -- too (oxtIDEGraphics, oxtIDEGraphicTools). They had none, so the Tools
    -- palette showed them as the keys of their array came, which follows the
    -- order the disk lists their definitions in: on some Linux disks
    -- Rectangle and Speech Bubble stood in each other's place
@@ -441,11 +444,11 @@ private on __objectPropertiesRead
    
    # Set to folder to the path where the object definition files for classic controls are stored
    local tObjectDefinitionsPath
-   put revIDESpecialFolderPath("Object Property Definitions") into tObjectDefinitionsPath
+   put oxtIDESpecialFolderPath("Object Property Definitions") into tObjectDefinitionsPath
    
    local tPropertiesInfo
    put __propertyDataFromInfoFile(tObjectDefinitionsPath & slash & __propertyInfoFilename()) into tPropertiesInfo
-   revIDEPushDefaultFolder tObjectDefinitionsPath
+   oxtIDEPushDefaultFolder tObjectDefinitionsPath
    
    # Read in each file and build an array
    local tObjectType
@@ -473,7 +476,7 @@ private on __objectPropertiesRead
    
    put tPropertiesInfo into sClassicPropertiesInfo
    
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
 end __objectPropertiesRead
 
 private function __orderPropSubArray pSectionA, pIsGroupList
@@ -555,7 +558,7 @@ private function __objectPropertiesInfo pObjectType, pOrganiseInSections, pOptio
    local tPropertiesArray, tClassicObjectType
    if not (pObjectType begins with "com.livecode.interface.classic") then
       # This is not a classic object, so fetch the 'extension' properties.
-      put revIDEExtensionPropertiesInfo(pObjectType, pOrganiseInSections) into tPropertiesArray
+      put oxtIDEExtensionPropertiesInfo(pObjectType, pOrganiseInSections) into tPropertiesArray
       # Currently this must be a widget, so get the universal widget property info 
       # that has been parsed from the definitions file
       put "com.livecode.interface.classic.widget" into tClassicObjectType
@@ -623,12 +626,12 @@ function.
 References: idePropertyNames (function)
 
 **/
-function revIDEPropertyInfo pPropName
+function oxtIDEPropertyInfo pPropName
    if sClassicPropertiesInfo is empty then
       __objectPropertiesRead
    end if
    return sClassicPropertiesInfo[pPropName]
-end revIDEPropertyInfo
+end oxtIDEPropertyInfo
 
 /**
 A list of the object property names considered canonical by the IDE
@@ -709,12 +712,12 @@ to this function, see the <ideObjectTypes> function.
 References: idePropertyNames (function), ideObjectTypes (function)
 
 **/
-function revIDEObjectPropertyInfo pObjectType, pPropName
+function oxtIDEObjectPropertyInfo pObjectType, pPropName
    if sClassicObjectPropertiesInfo is empty then
       __objectPropertiesRead
    end if
    return sClassicObjectPropertiesInfo[pObjectType][pPropName]
-end revIDEObjectPropertyInfo
+end oxtIDEObjectPropertyInfo
 
 /**
 A list of the IDE object types corresponding to the list of objects given
@@ -756,7 +759,7 @@ Description:
 on the values of the object's properties.
    **/
 function ideObjectTypeFromObject pObjectID
-   switch revIDETypeOfObject(the name of pObjectID)
+   switch oxtIDETypeOfObject(the name of pObjectID)
       case "stack"
          if word 4 of pObjectID is "stack" then
             return "com.livecode.interface.classic.Substack"
@@ -777,7 +780,7 @@ function ideObjectTypeFromObject pObjectID
          end if
          break
       case "field"
-         if revIDEGetTableProperty(pObjectID, "basicTableObject") then
+         if oxtIDEGetTableProperty(pObjectID, "basicTableObject") then
             return "com.livecode.interface.classic.TableField"
          else if the listbehavior of pObjectID is true then
             return "com.livecode.interface.classic.ListField"
@@ -884,7 +887,7 @@ function ideObjectTypeFromObject pObjectID
 end ideObjectTypeFromObject
 
 -- The types of the controls whose names the engine begins with "card" or
--- "bkgnd" in a stack whose hcAddressing is true (revIDETypeOfObject)
+-- "bkgnd" in a stack whose hcAddressing is true (oxtIDETypeOfObject)
 constant kHCAddressedTypes = "button,field,image,graphic,scrollbar,player,widget,EPS,colorPalette,magnify"
 
 /**
@@ -898,7 +901,7 @@ Returns: The type of the object, such as button, field, image, card or
 stack
 
 Example:
-put revIDETypeOfObject(the long id of button 1)  -- outputs button
+put oxtIDETypeOfObject(the long id of button 1)  -- outputs button
 
 Description:
 The type of an object is the first word of its name, but in a stack
@@ -910,13 +913,13 @@ A card's name and long id (card "Index", card id 1002 of ...) never have
 a control's type after the word card, and a group's never begin with
 card or bkgnd.
 **/
-function revIDETypeOfObject pObject
+function oxtIDETypeOfObject pObject
    if word 1 of pObject is among the items of "card,bkgnd" and \
          word 2 of pObject is among the items of kHCAddressedTypes then
       return word 2 of pObject
    end if
    return word 1 of pObject
-end revIDETypeOfObject
+end oxtIDETypeOfObject
 
 private function __dumpArrayRecurse pArray, pLevel, @pCounter, @pList
    local tOrderedKeys
@@ -1078,7 +1081,7 @@ function __readStructureOfContainerForDataView @pData, pParentIndex, pLevel
    put the number of lines in the childcontrolIDs of the target into tChildCount
    repeat with x = 1 to the number of lines in the childcontrolIDs of the target
       local tControlId
-      if revIDEGetPreference("ideProjectBrowser_sortOrder") is "bottom to top" then
+      if oxtIDEGetPreference("ideProjectBrowser_sortOrder") is "bottom to top" then
          put line x of the childcontrolIDs of the target into tControlId
       else
          put line (tChildCount -x) + 1 of the childcontrolIDs of the target into tControlId
@@ -1403,17 +1406,17 @@ function __unescapeString pString
    return pString
 end __unescapeString
 
-on revIDEFinaliseIDELibrary
-   revIDEUnsubscribeAll
-end revIDEFinaliseIDELibrary
+on oxtIDEFinaliseIDELibrary
+   oxtIDEUnsubscribeAll
+end oxtIDEFinaliseIDELibrary
 
-on revIDEInitialiseIDELibrary
+on oxtIDEInitialiseIDELibrary
    # Load fonts
    local tFonts
-   put files(revIDESpecialFolderPath("fonts")) into tFonts
+   put files(oxtIDESpecialFolderPath("fonts")) into tFonts
    filter lines of tFonts with "*.ttf"
    repeat for each line tFont in tFonts
-      start using font file (revIDESpecialFolderPath("fonts") & slash & tFont)
+      start using font file (oxtIDESpecialFolderPath("fonts") & slash & tFont)
    end repeat
    
    # Setup the default lists of properties to read from objects when reading the structure of a stack
@@ -1426,17 +1429,17 @@ on revIDEInitialiseIDELibrary
    
    ## Regenerate dictionary data
    revInternal__LoadLibrary "revDatabaseLibrary"
-   revIDERegenerateBuiltDictionaryData
+   oxtIDERegenerateBuiltDictionaryData
    
    ## Initialise property library
-   revIDEPropertyLibraryInitialise
+   oxtIDEPropertyLibraryInitialise
    
    ideSubscribe "ideExtensionsChanged"
    ideSubscribe "ideDesktopChanged"
-end revIDEInitialiseIDELibrary
+end oxtIDEInitialiseIDELibrary
 
 on ideExtensionsChanged
-   revIDERegenerateBuiltDictionaryData
+   oxtIDERegenerateBuiltDictionaryData
 end ideExtensionsChanged
 
 #############
@@ -1476,7 +1479,7 @@ end ideSelectedObjectsChanged
 Example:
 -- When the selection changes, subscribe to the idePropertyChanged message for the newly selected objects
 on ideSelectedObjectsChanged
-   ideSubscribe "idePropertyChanged", revIDESelectedObjects()
+   ideSubscribe "idePropertyChanged", oxtIDESelectedObjects()
 end ideSelectedObjectsChanged
 
 Description:
@@ -1485,7 +1488,7 @@ Subscribe to messages to have a notification sent for particular IDE actions.
 **/
 on ideSubscribe pMessage, pObjectList
    # Validate input
-   if not revIDEMessageIsValid(pMessage) then
+   if not oxtIDEMessageIsValid(pMessage) then
       return __revIDEError("The message ("&pMessage&") that you are trying to subscribe to is not valid. Please check the documentation for which messages you can subscribe to.")
    end if
    
@@ -1496,7 +1499,7 @@ on ideSubscribe pMessage, pObjectList
    # Special case propertyChanged where we have to register for listeners for obejcts
    if pMessage is "idePropertyChanged" then
       repeat for each line tObject in pObjectList
-         revIDEPropertyRegisterListenerForObject tObject
+         oxtIDEPropertyRegisterListenerForObject tObject
          __ideAddSubscription pMessage & "," & tObject, tCallingObjectID
       end repeat
    else if pObjectList is not empty then
@@ -1514,9 +1517,9 @@ on ideSubscribe pMessage, pObjectList
    return empty
 end ideSubscribe
 
-on revIDESubscribe pMessage, pObjectList
+on oxtIDESubscribe pMessage, pObjectList
    ideSubscribe pMessage, pObjectList
-end revIDESubscribe
+end oxtIDESubscribe
 
 /**
 Unsubscribes the calling object from the given message
@@ -1525,7 +1528,7 @@ pMessage (enum): The message to unsubscribe from.
 pObject (String): The long ID of the object you wish to unsubscribe from the message. This is an optional parameter, if not specified, the calling object will be used.
 pObjectList (optional string): A list of objects, one per line.
 **/
-on revIDEUnsubscribe pMessage, pObject, pObjectList
+on oxtIDEUnsubscribe pMessage, pObject, pObjectList
    local tStacksChecked, tInMemory
    # If not object is specified, get the long ID of the calling object
    if pObject is empty then
@@ -1546,7 +1549,7 @@ on revIDEUnsubscribe pMessage, pObject, pObjectList
             -- deleted, brought the stack back (openxtalk.org p=25429)
             __ideObjectStackInMemory tObject, tStacksChecked, tInMemory
             if tInMemory then
-               revIDEPropertyDeregisterListenerForObject tObject
+               oxtIDEPropertyDeregisterListenerForObject tObject
             end if
          end if
       end repeat
@@ -1560,7 +1563,7 @@ on revIDEUnsubscribe pMessage, pObject, pObjectList
          delete line lineoffset(pObject, sSubscriptions[pMessage]["callback targets"]) of sSubscriptions[pMessage]["callback targets"]
       end if
    end if
-end revIDEUnsubscribe
+end oxtIDEUnsubscribe
 
 -- OXT-Beyond: whether the main stack that the long id pObject names is in
 -- memory, into rInMemory. It is false only when that is certain: no main
@@ -1612,7 +1615,7 @@ Unsubscribes the object from all messages
 
 pObject (String): The long ID of the object you wish to unsubscribe from all message. This is an optional parameter, if not specified, the calling object will be used.
 **/
-on revIDEUnsubscribeAll pObject
+on oxtIDEUnsubscribeAll pObject
    # If not object is specified, get the long ID of the calling object
    if pObject is empty then
       put the long ID of the target into pObject
@@ -1620,16 +1623,16 @@ on revIDEUnsubscribeAll pObject
    
    # Loop through messages and unsubscribe
    repeat for each key tMessage in sSubscriptions
-      revIDEUnsubscribe tMessage, pObject
+      oxtIDEUnsubscribe tMessage, pObject
    end repeat
-end revIDEUnsubscribeAll
+end oxtIDEUnsubscribeAll
 
 /**
 Use to find out which messages the calling object is subscribed to.
 
 returns (string): Return delimited list of messages, 1 per line.
 **/
-function revIDESubscriptions
+function oxtIDESubscriptions
    # Get the log ID of the calling object
    local tCallingObjectID
    put the long ID of the target into tCallingObjectID
@@ -1644,7 +1647,7 @@ function revIDESubscriptions
    delete the last char of tSubscriptions
    
    return tSubscriptions
-end revIDESubscriptions
+end oxtIDESubscriptions
 
 /**
 Use to find out which objects are subscribed to a given message
@@ -1653,38 +1656,38 @@ pMessage (String): The name of the message.
 
 returns (string): Return delimited list of object ID's, 1 per line.
 **/
-function revIDESubscribedObjects pMessage
+function oxtIDESubscribedObjects pMessage
    # Validate input
-   if not revIDEMessageIsValid(pMessage) then
+   if not oxtIDEMessageIsValid(pMessage) then
       return __revIDEError("The message ("&pMessage&") you are enquiring about is not valid. Please check the documentation for which messages you can subscribe to.")
    end if
    
    return sSubscriptions[pMessage]["callback targets"]
-end revIDESubscribedObjects
+end oxtIDESubscribedObjects
 
 /**
 Use to get a list of all the messages that the IDE allows subscriptions for
 
 returns (string): Return delimited list of message names, 1 per line.
 
-references: revIDESubscribedObjects (function), revIDESubscriptions (function), revIDEUnsubscribe (command), revIDESubscribe (command)
+references: oxtIDESubscribedObjects (function), oxtIDESubscriptions (function), oxtIDEUnsubscribe (command), oxtIDESubscribe (command)
 **/
-function revIDEMessages
+function oxtIDEMessages
    return ( \
          "ideAnswerDialogClosed,ideControlDeleted,ideCardDeleted,ideEditScript,ideExtensionLog,ideExtensionsChanged,ideExtensionStatusChanged,ideFindMoreWidgets," \
          & "ideInspectedObjectsChanged,ideLibraryStack,ideNewCard,ideNewStack,ideNewControl,revIDENameChanged,ideObjectSelectionStarted,ideOpenStack," \
          & "idePluginsChanged,idePreferenceChanged,idePropertyChanged,ideReleaseStack,ideResumeStack,ideSelectedObjectChanged,ideStackDeleted,ideToolChanged," \
          & "ideTutorialProgressChanged,ideWindowsChanged,ideDesktopChanged,ideSystemAppearanceChanged" \
          )
-end revIDEMessages
+end oxtIDEMessages
 
-private function revIDEMessageIsValid pMessage
+private function oxtIDEMessageIsValid pMessage
    return true
-   return (pMessage is among the items of revIDEMessages() \
+   return (pMessage is among the items of oxtIDEMessages() \
          or pMessage begins with "idePreferenceChanged" \
          or pMessage begins with "ideInspectObjects" \
          or pMessage begins with "ideToggleChanged")
-end revIDEMessageIsValid
+end oxtIDEMessageIsValid
 
 /**
 Sends the given message to all subscribed objects.
@@ -1702,7 +1705,7 @@ A numerically keyed aray (starting at 1) of the parameters to pass along with th
 
 Description:
 Sends <pMessage> to all objects which have subscribed to it using
-<revIDESubscribe>.
+<oxtIDESubscribe>.
 
 References: ideSubscribe (command), idePropertyChanged (message)
 **/
@@ -1710,7 +1713,7 @@ on ideMessageSendWithParameters pMessage, pTriggeringObjects, pParamsArray
    lock screen
    
    # Validate input
-   if not revIDEMessageIsValid(pMessage) then
+   if not oxtIDEMessageIsValid(pMessage) then
       return __revIDEError("The message ("&pMessage&") you have requested to be sent is not a valid IDE message. Please check the documentation for which messages you can subscribe to.")
    end if
    
@@ -1759,7 +1762,7 @@ on ideMessageSendWithParameters pMessage, pTriggeringObjects, pParamsArray
    repeat for each line tObjectID in tSubscriptionList
       # if the callback object doesn't exist, don't send message
       if not exists(tObjectID) then
-         revIDEUnsubscribeAll tObjectID
+         oxtIDEUnsubscribeAll tObjectID
          next repeat
       end if
       
@@ -1800,11 +1803,11 @@ on ideMessageSendWithTrigger pMessage, pTriggeringObjects, pParam
    ideMessageSendWithParameters pMessage, pTriggeringObjects, tParam
 end ideMessageSendWithTrigger
 
-on revIDEMessageSend pMessage, pTriggeringObjects
+on oxtIDEMessageSend pMessage, pTriggeringObjects
    local tParamsArray
    put pTriggeringObjects into tParamsArray[1]
    ideMessageSendWithParameters pMessage, pTriggeringObjects, tParamsArray
-end revIDEMessageSend
+end oxtIDEMessageSend
 
 #############
 # Data
@@ -1818,7 +1821,7 @@ appear in the Tools palette, of properties associated with each of those
 graphic objects.
 
 **/
-function revIDEGraphics
+function oxtIDEGraphics
    if sClassicObjectProperties is empty then __objectPropertiesRead
    
    local tReturnData
@@ -1828,7 +1831,7 @@ function revIDEGraphics
       end if
    end repeat
    return tReturnData
-end revIDEGraphics
+end oxtIDEGraphics
 
 /**
 Returns information about the graphic creation tools.
@@ -1838,7 +1841,7 @@ in the Tools palette, of properties associated with the objects created
 by each of those graphic creation tools.
 
 **/
-function revIDEGraphicTools
+function oxtIDEGraphicTools
    if sClassicObjectProperties is empty then __objectPropertiesRead
    
    local tReturnData
@@ -1848,9 +1851,9 @@ function revIDEGraphicTools
       end if
    end repeat
    return tReturnData
-end revIDEGraphicTools
+end oxtIDEGraphicTools
 
-function revIDEGraphicToolControllers
+function oxtIDEGraphicToolControllers
    local tTooltip, tName, tCount, tReturnData
    add 1 to tCount
    put "com.livecode.tool.FillColor" into tName
@@ -1868,7 +1871,7 @@ function revIDEGraphicToolControllers
    updateOptionArray tName, "graphic line size tool", tTooltip, tCount, tReturnData
    
    return tReturnData
-end revIDEGraphicToolControllers
+end oxtIDEGraphicToolControllers
 
 private command updatePaintToolArray pName, pTool, pTooltip, pOrder, @xArray
    put "paint tool" into xArray[pName]["type"]
@@ -1892,7 +1895,7 @@ in the Tools palette, of properties associated with each of
 those paint tools.
 
 **/
-function revIDEPaintTools
+function oxtIDEPaintTools
    local tDataA
    
    local tTooltip, tName, tCount
@@ -1938,9 +1941,9 @@ function revIDEPaintTools
    updatePaintToolArray tName, "eraser tool", tTooltip, tCount, tDataA
    
    return tDataA
-end revIDEPaintTools
+end oxtIDEPaintTools
 
-function revIDEPaintToolControllers
+function oxtIDEPaintToolControllers
    local tDataA
    
    local tTooltip, tName, tCount
@@ -1975,7 +1978,7 @@ function revIDEPaintToolControllers
    updateOptionArray tName, "paint polygon radius tool", tTooltip, tCount, tDataA
    
    return tDataA
-end revIDEPaintToolControllers
+end oxtIDEPaintToolControllers
 
 /**
 Returns information about the run and edit tools.
@@ -1984,7 +1987,7 @@ Returns: an array, keyed by the run and edit tool type IDs,
 of properties associated with each of those tools.
 
 **/
-function revIDERunEditTools
+function oxtIDERunEditTools
    local tReturnData
    put "tool" into tReturnData["com.livecode.tool.Browse"]["type"]
    put "browse tool" into tReturnData["com.livecode.tool.Browse"]["tool"]
@@ -1997,7 +2000,7 @@ function revIDERunEditTools
    put 2 into tReturnData["com.livecode.tool.Pointer"]["order"]
    
    return tReturnData
-end revIDERunEditTools
+end oxtIDERunEditTools
 
 /**
 Returns information about the classic control tools.
@@ -2007,7 +2010,7 @@ in the Tools palette, of properties associated with each of those classic
 control tools.
 
 **/
-function revIDEClassicControls
+function oxtIDEClassicControls
    if sClassicObjectProperties is empty then __objectPropertiesRead
    
    local tReturnData
@@ -2019,11 +2022,11 @@ function revIDEClassicControls
       end if
    end repeat
    return tReturnData
-end revIDEClassicControls
+end oxtIDEClassicControls
 
-function revIDEWidgets
-   return revIDEExtensions("widget","installed", true)
-end revIDEWidgets
+function oxtIDEWidgets
+   return oxtIDEExtensions("widget","installed", true)
+end oxtIDEWidgets
 
 /**
 For a given list of objects, returns a structured array of properties, values and other meta data.
@@ -2035,21 +2038,21 @@ Return (Array): An array of data about the objects' properties.
 Example:
 local tPropsArray
 create button
-put revIDEGetPropertiesOfObjects(it) into tPropsArray
+put oxtIDEGetPropertiesOfObjects(it) into tPropsArray
 
 # Get a list of the sections needed to display this object's property inspector
 local tSections
 put the keys of tPropsArray into tSections
 
 Description:
-<revIDEGetPropertiesOfObjects> returns an array of data about the given objects'
+<oxtIDEGetPropertiesOfObjects> returns an array of data about the given objects'
 shared properties, in a form used by the property inspector. The array has a sub-array
 for each section of the inspector in which one of the shared properties falls. Each of
 these sub-arrays has a sub-array for each group within the section in which one of the
 shared properties falls, each of which in turn has a sub-array for each property,
 containing the values and metadata associated with it.
 **/
-function revIDEGetPropertiesOfObjects pObjects
+function oxtIDEGetPropertiesOfObjects pObjects
    # Validation that all the objects in the list exist
    repeat for each line tObject in pObjects
       if not exists(tObject) then return __revIDEError("Not all objects in the list provided exist")
@@ -2080,18 +2083,18 @@ function revIDEGetPropertiesOfObjects pObjects
    //put the executioncontexts & return & the milliseconds & return & return & return after msg
    
    return tSharedProperties
-end revIDEGetPropertiesOfObjects
+end oxtIDEGetPropertiesOfObjects
 
-function revIDEGetPropertyOfObject pObject, pProperty
+function oxtIDEGetPropertyOfObject pObject, pProperty
    return the pProperty of pObject
-end revIDEGetPropertyOfObject
+end oxtIDEGetPropertyOfObject
 
 /**
 Use to get a complete list of all editable stacks in the IDE.
 
 returns (String): A return delimited list of stack names
 **/
-function revIDEEditableStacks
+function oxtIDEEditableStacks
    local tEditableStacks
    repeat for each line tStack in the openstacks
       if the mode of stack tStack is 1 and \
@@ -2104,15 +2107,15 @@ function revIDEEditableStacks
       end if
    end repeat
    return tEditableStacks
-end revIDEEditableStacks
+end oxtIDEEditableStacks
 
 /**
 Use to get a list of of all the global variables.
 
 returns (list): A comma delimited list of global variable names
 **/
-function revIDEGlobalVariables
-   if revIDEGetPreference("cShowRevolutionStacks") is true then return the globals
+function oxtIDEGlobalVariables
+   if oxtIDEGetPreference("cShowRevolutionStacks") is true then return the globals
    
    local tGlobalList
    repeat for each item tGlobalName in the globals
@@ -2126,17 +2129,17 @@ function revIDEGlobalVariables
    sort items of tGlobalList
    
    return tGlobalList
-end revIDEGlobalVariables
+end oxtIDEGlobalVariables
 
-function revIDEGlobalProperties
-   return URL("file:" & revIDESpecialFolderPath("globals") & slash & "globalProperties.txt")
-end revIDEGlobalProperties
+function oxtIDEGlobalProperties
+   return URL("file:" & oxtIDESpecialFolderPath("globals") & slash & "globalProperties.txt")
+end oxtIDEGlobalProperties
 
 local sRangeArray
-function revIDEGlobalPropertyRange pProperty
+function oxtIDEGlobalPropertyRange pProperty
    if sRangeArray is empty then
       local tRangeArray, tLine
-      put URL("file:" & revIDESpecialFolderPath("globals") & slash & "rangeArray.txt") into tRangeArray
+      put URL("file:" & oxtIDESpecialFolderPath("globals") & slash & "rangeArray.txt") into tRangeArray
       set the itemdel to tab
       
       repeat for each line tLine in tRangeArray
@@ -2145,13 +2148,13 @@ function revIDEGlobalPropertyRange pProperty
       end repeat
    end if
    return sRangeArray[pProperty]
-end revIDEGlobalPropertyRange
+end oxtIDEGlobalPropertyRange
 
 local sContinuousRangeArray
-function revIDEGlobalPropertyContinuousRange pProperty
+function oxtIDEGlobalPropertyContinuousRange pProperty
    if sContinuousRangeArray is empty then
       local tContinuousArray, tLine
-      put URL("file:" & revIDESpecialFolderPath("globals") & slash & "continuousArray.txt") into tContinuousArray
+      put URL("file:" & oxtIDESpecialFolderPath("globals") & slash & "continuousArray.txt") into tContinuousArray
       set the itemdel to tab
       
       repeat for each line tLine in tContinuousArray
@@ -2160,14 +2163,14 @@ function revIDEGlobalPropertyContinuousRange pProperty
       end repeat
    end if
    return sContinuousRangeArray[pProperty]
-end revIDEGlobalPropertyContinuousRange
+end oxtIDEGlobalPropertyContinuousRange
 
 /**
 Used by the PI to make a substack into a mainstack
 **/
-command revIDEMakeSubstackMainstack pObj
+command oxtIDEMakeSubstackMainstack pObj
    set the mainstack of pObj to the short name of pObj
-end revIDEMakeSubstackMainstack
+end oxtIDEMakeSubstackMainstack
 
 /**
 A list of the current mainstacks
@@ -2180,7 +2183,7 @@ in memory, taking into account the Show IDE Stacks preference.
 **/
 function ideMainStacks
    local tShowIDEStacks
-   put revIDEGetPreference("cShowRevolutionStacks") into tShowIDEStacks
+   put oxtIDEGetPreference("cShowRevolutionStacks") into tShowIDEStacks
    
    if tShowIDEStacks then
       return the mainstacks
@@ -2198,10 +2201,10 @@ Description:
 Use the <ideUserMainStacks> function to retrieve a list of the names of the mainstacks
 in memory, excluding those which are part of the IDE.
 
-See the <revIDEStackNameIsIDEStack> function for details of when a stack is considered
+See the <oxtIDEStackNameIsIDEStack> function for details of when a stack is considered
 part of the IDE.
 
-References: revIDEStackNameIsIDEStack (function)
+References: oxtIDEStackNameIsIDEStack (function)
 **/
 function ideUserMainStacks
    return __ideRemoveIDEStackNamesFromList(the mainstacks)
@@ -2210,7 +2213,7 @@ end ideUserMainStacks
 private function __ideRemoveIDEStackNamesFromList pStackNames
    local tFiltered
    repeat for each line tName in pStackNames
-      if revIDEStackNameIsIDEStack(tName) then next repeat
+      if oxtIDEStackNameIsIDEStack(tName) then next repeat
       if tFiltered is empty then
          put tName into tFiltered
       else
@@ -2223,7 +2226,7 @@ end __ideRemoveIDEStackNamesFromList
 private function __ideFilterStackNameListWithPreference pStackNames
    # Are IDE stacks required
    local tShowIDEStacks
-   put revIDEGetPreference("cShowRevolutionStacks") into tShowIDEStacks
+   put oxtIDEGetPreference("cShowRevolutionStacks") into tShowIDEStacks
    
    if tShowIDEStacks then
       return pStackNames
@@ -2235,7 +2238,7 @@ end __ideFilterStackNameListWithPreference
 private function __ideRemoveIDEObjectIDsFromList pObjectList
    local tFiltered
    repeat for each line tID in pObjectList
-      if revIDEObjectIsOnIDEStack(tID) then next repeat
+      if oxtIDEObjectIsOnIDEStack(tID) then next repeat
       if tFiltered is empty then
          put tID into tFiltered
       else
@@ -2248,7 +2251,7 @@ end __ideRemoveIDEObjectIDsFromList
 private function __ideFilterObjectIDListWithPreference pObjectList
    # Are IDE stacks required
    local tShowIDEStacks
-   put revIDEGetPreference("cShowRevolutionStacks") into tShowIDEStacks
+   put oxtIDEGetPreference("cShowRevolutionStacks") into tShowIDEStacks
    
    if tShowIDEStacks then
       return pObjectList
@@ -2257,9 +2260,9 @@ private function __ideFilterObjectIDListWithPreference pObjectList
    return __ideRemoveIDEObjectIDsFromList(pObjectList)
 end __ideFilterObjectIDListWithPreference
 
-function revIDEStacksForDataView pIndex
+function oxtIDEStacksForDataView pIndex
    local tSortType, tSortOrder
-   revIDEGetPBSortPreferences "pb_stackSort", tSortType, tSortOrder
+   oxtIDEGetPBSortPreferences "pb_stackSort", tSortType, tSortOrder
    
    # Get list of stacks to display
    local tMainStacks, tInvertedMainStacks
@@ -2269,7 +2272,7 @@ function revIDEStacksForDataView pIndex
    -- (pb_hiddenStacks, one name a line, empty until one is chosen) are
    -- left out of its list
    local tHidden, tShown
-   put revIDEGetPreference("pb_hiddenStacks") into tHidden
+   put oxtIDEGetPreference("pb_hiddenStacks") into tHidden
    if tHidden is not empty then
       set the wholeMatches to true
       repeat for each line tStack in tMainStacks
@@ -2302,14 +2305,14 @@ function revIDEStacksForDataView pIndex
       dispatch function "__readStructureOfStackForDataView" to stack tStack with tStacksData,, 1,pIndex
    end repeat
    return tStacksData
-end revIDEStacksForDataView
+end oxtIDEStacksForDataView
 
 /*
 Gets the data associated with a stack. It recurses through the cards, containers and objects getting the property data associated with each.
 
 returns (array): An array representing a tree structure of controls and their properties.
 */
-function revIDEStacks pExpandedStackList
+function oxtIDEStacks pExpandedStackList
    # Get list of stacks to display
    local tMainStacks
    put __ideFilterStackNameListWithPreference(the mainstacks) into tMainStacks
@@ -2323,14 +2326,14 @@ function revIDEStacks pExpandedStackList
       add 1 to tCount
    end repeat
    return tStacksData
-end revIDEStacks
+end oxtIDEStacks
 
 /*
 Gets the data associated with all the frontscripts.
 
 returns (array): A numerically keyed (for ordering) array with property:value pairs for each key.
 */
-function revIDEFrontScripts
+function oxtIDEFrontScripts
    # Get the list of frontscripts
    # If IDE elements are on not showing, filter the list for rev stacks
    local tFrontScripts
@@ -2350,14 +2353,14 @@ function revIDEFrontScripts
    end repeat
    
    return tData
-end revIDEFrontScripts
+end oxtIDEFrontScripts
 
 /*
 Gets the data associated with all backscrips.
 
 returns (array): A numerically keyed (for ordering) array with property:value pairs for each key.
 */
-function revIDEBackScripts
+function oxtIDEBackScripts
    # Get the list of backscripts
    # If IDE elements are on not showing, filter the list for rev stacks
    local tBackScripts
@@ -2377,14 +2380,14 @@ function revIDEBackScripts
    end repeat
    
    return tData
-end revIDEBackScripts
+end oxtIDEBackScripts
 
 /*
 Gets the data associated with all the stacks in use.
 
 returns (array): A numerically keyed (for ordering) array with property:value pairs for each key.
 */
-function revIDEStacksInUse
+function oxtIDEStacksInUse
    # Get the list of frontscripts
    local tStacksInUse
    put __ideFilterStackNameListWithPreference(the stacksInUse) into tStacksInUse
@@ -2404,28 +2407,28 @@ function revIDEStacksInUse
    end repeat
    
    return tData
-end revIDEStacksInUse
+end oxtIDEStacksInUse
 
-function revIDEStackIsIDEWindow pStackName
-   if pStackName begins with revIDEScriptEditorPrefix() or pStackName is "revDictionary" \
+function oxtIDEStackIsIDEWindow pStackName
+   if pStackName begins with oxtIDEScriptEditorPrefix() or pStackName is "revDictionary" \
          or pStackName is "revResourceCenter" or pStackName is "revOnline" then
       return true
    end if
    
    return false
-end revIDEStackIsIDEWindow
+end oxtIDEStackIsIDEWindow
 
-function revIDEAPIFilters
-end revIDEAPIFilters
+function oxtIDEAPIFilters
+end oxtIDEAPIFilters
 
-function revIDEAPIFilter pFilters
-end revIDEAPIFilter
+function oxtIDEAPIFilter pFilters
+end oxtIDEAPIFilter
 
-function revIDEAPI pType, pName
-end revIDEAPI
+function oxtIDEAPI pType, pName
+end oxtIDEAPI
 
-function revIDELocalisedString
-end revIDELocalisedString
+function oxtIDELocalisedString
+end oxtIDELocalisedString
 
 /*
 Sets a preference.
@@ -2433,16 +2436,16 @@ Sets a preference.
 pPreferenceName (String): The name of the preference to set
 pValue (Any): The value to set the preference to
 tags: preferences
-Example: set revIDEGetPreference("text size") to 12
+Example: set oxtIDEGetPreference("text size") to 12
 Returns (Any): The value of the preference
 */
-on revIDESetPreference pPreferenceName, pValue
+on oxtIDESetPreference pPreferenceName, pValue
    if the pPreferenceName of stack "revpreferences" is not pValue then
       set the pPreferenceName of stack "revpreferences" to pValue
-      revInternal__SavePreferences
+      oxtInternal__SavePreferences
       ideMessageSend "idePreferenceChanged:" & pPreferenceName,pValue
    end if
-end revIDESetPreference
+end oxtIDESetPreference
 
 -- OXT-Beyond: the colour of Home, Learn, the Release Notes and the other
 -- windows in their look, for those who would not have purple
@@ -2455,40 +2458,40 @@ end revIDESetPreference
 constant kIDELookAccents = "Default,Blue,Teal,Green,Orange,Rose,Grey"
 local sLookAccent
 
-function revIDELookAccents
+function oxtIDELookAccents
    return kIDELookAccents
-end revIDELookAccents
+end oxtIDELookAccents
 
-function revIDELookAccent
+function oxtIDELookAccent
    if sLookAccent is empty then
-      put revIDEGetPreference("cIDELookAccent") into sLookAccent
+      put oxtIDEGetPreference("cIDELookAccent") into sLookAccent
       if sLookAccent is empty or sLookAccent is not among the items of kIDELookAccents then
          put "Default" into sLookAccent
       end if
    end if
    return sLookAccent
-end revIDELookAccent
+end oxtIDELookAccent
 
 -- Returns empty, or why the name was refused
-command revIDESetLookAccent pName
+command oxtIDESetLookAccent pName
    if pName is empty then put "Default" into pName
    if pName is not among the items of kIDELookAccents then
       return "there is no such colour choice:" && pName
    end if
    put empty into sLookAccent
    if pName is "Default" then
-      revIDESetPreference "cIDELookAccent", empty
+      oxtIDESetPreference "cIDELookAccent", empty
    else
-      revIDESetPreference "cIDELookAccent", pName
+      oxtIDESetPreference "cIDELookAccent", pName
    end if
    return empty
-end revIDESetLookAccent
+end oxtIDESetLookAccent
 
 -- The colour to draw the look's "indigo" or "violet" in; empty for the
 -- look's own (the default choice, or any other of the look's colours)
-function revIDELookAccentColor pName
+function oxtIDELookAccentColor pName
    local tPair
-   switch revIDELookAccent()
+   switch oxtIDELookAccent()
       case "Blue"
          put "37,99,235|2,132,199" into tPair
          break
@@ -2514,7 +2517,7 @@ function revIDELookAccentColor pName
    if pName is "indigo" then return item 1 of tPair
    if pName is "violet" then return item 2 of tPair
    return empty
-end revIDELookAccentColor
+end oxtIDELookAccentColor
 
 -- OXT-Beyond: the size of the words of the Answer and Ask dialogs in the
 -- IDE, chosen in Preferences > Appearance (LittleNemo, openxtalk.org
@@ -2522,36 +2525,36 @@ end revIDELookAccentColor
 -- of the IDE was. "Default", or no choice, is the platform's size as it
 -- was, so nothing changes until a size is picked. The dialogs read the
 -- preference cDialogTextSize themselves as they open (their
--- revAnswerDialogTextSize and revAskDialogTextSize), where the
+-- oxtAnswerDialogTextSize and oxtAskDialogTextSize), where the
 -- dialogTextSize a script gives their stack comes first; a standalone has
 -- no preferences, so it draws them as a script asks or at the platform's
 -- size.
 constant kIDEDialogTextSizes = "Default,12,13,14,16,18,20,24"
 
-function revIDEDialogTextSizes
+function oxtIDEDialogTextSizes
    return kIDEDialogTextSizes
-end revIDEDialogTextSizes
+end oxtIDEDialogTextSizes
 
 -- The size chosen, a number from 6 to 72, or "Default"
-function revIDEDialogTextSize
+function oxtIDEDialogTextSize
    local tSize
-   put revIDEGetPreference("cDialogTextSize") into tSize
+   put oxtIDEGetPreference("cDialogTextSize") into tSize
    if tSize is an integer and tSize >= 6 and tSize <= 72 then return tSize + 0
    return "Default"
-end revIDEDialogTextSize
+end oxtIDEDialogTextSize
 
 -- Returns empty, or why the size was refused
-command revIDESetDialogTextSize pSize
+command oxtIDESetDialogTextSize pSize
    if pSize is empty or pSize is "Default" then
-      revIDESetPreference "cDialogTextSize", empty
+      oxtIDESetPreference "cDialogTextSize", empty
       return empty
    end if
    if not (pSize is an integer and pSize >= 6 and pSize <= 72) then
       return "not a text size from 6 to 72:" && pSize
    end if
-   revIDESetPreference "cDialogTextSize", pSize + 0
+   oxtIDESetPreference "cDialogTextSize", pSize + 0
    return empty
-end revIDESetDialogTextSize
+end oxtIDESetDialogTextSize
 
 -- OXT-Beyond: the size of the text in the Script Editor, changed at once
 -- in every open one, and kept as the preference the Preferences window
@@ -2560,7 +2563,7 @@ end revIDESetDialogTextSize
 -- Returns empty, or why the size was refused (nothing is changed then).
 constant kIDEScriptTextSizeMin = 6
 constant kIDEScriptTextSizeMax = 144
-command revIDESetScriptEditorTextSize pSize
+command oxtIDESetScriptEditorTextSize pSize
    if pSize is not an integer or pSize < kIDEScriptTextSizeMin \
          or pSize > kIDEScriptTextSizeMax then
       return "the size must be a whole number from" && kIDEScriptTextSizeMin \
@@ -2575,13 +2578,13 @@ command revIDESetScriptEditorTextSize pSize
    -- save them first, because the update below reads every preference
    -- again from the preferences stack
    local tMain
-   put revScriptEditorMain() into tMain
-   if tMain is not empty and exists(tMain) and revListScriptEditors() is not empty then
+   put oxtScriptEditorMain() into tMain
+   if tMain is not empty and exists(tMain) and oxtListScriptEditors() is not empty then
       dispatch "sePrefSave" to tMain
    end if
-   revIDESetPreference "cScriptEditor,editor,fontsize", pSize
+   oxtIDESetPreference "cScriptEditor,editor,fontsize", pSize
    if tMain is not empty and exists(tMain) then
-      dispatch "revSEUpdateEditors" to tMain with true
+      dispatch "oxtSEUpdateEditors" to tMain with true
    end if
    
    -- The Preferences window, when it is open, shows the new size
@@ -2592,45 +2595,45 @@ command revIDESetScriptEditorTextSize pSize
       end try
    end if
    return empty
-end revIDESetScriptEditorTextSize
+end oxtIDESetScriptEditorTextSize
 
-function revIDEScriptEditorTextSize
-   return revIDEGetPreference("cScriptEditor,editor,fontsize")
-end revIDEScriptEditorTextSize
+function oxtIDEScriptEditorTextSize
+   return oxtIDEGetPreference("cScriptEditor,editor,fontsize")
+end oxtIDEScriptEditorTextSize
 
-command revIDESetPreferenceOfSet pSetName, pPreferenceName, pValue
+command oxtIDESetPreferenceOfSet pSetName, pPreferenceName, pValue
    local tProps
    put the customproperties[pSetName] of stack "revpreferences" into tProps
    put pValue into tProps[pPreferenceName]
    set the customproperties[pSetName] of stack "revpreferences" to tProps
-   revInternal__SavePreferences
+   oxtInternal__SavePreferences
    local tParams
    put pSetName into tParams[1]
    put pPreferenceName into tParams[2]
    put pValue into tParams[3]
    ideMessageSendWithParameters "idePreferenceOfSetChanged", "", tParams
-end revIDESetPreferenceOfSet
+end oxtIDESetPreferenceOfSet
 
-command revIDEDeletePreferenceSet pSetName
+command oxtIDEDeletePreferenceSet pSetName
    local tSets, tLineOffset
    put the custompropertysets of stack "revpreferences" into tSets
    put lineOffset(pSetName, tSets) into tLineOffset
    if tLineOffset is not 0 then
       delete line tLineOffset of tSets
       set the customPropertySets of stack "revpreferences" to tSets
-      revInternal__SavePreferences
+      oxtInternal__SavePreferences
    end if
-end revIDEDeletePreferenceSet
+end oxtIDEDeletePreferenceSet
 
 /**
 Gets a preference.
 
 pPreferenceName (String): The name of the preference
 tags: preferences
-Example: set the textsize of field 1 to revIDEGetPreference("text size")
+Example: set the textsize of field 1 to oxtIDEGetPreference("text size")
 Returns (Any): The value of the preference
 */
-function revIDEGetPreference pPreferenceName
+function oxtIDEGetPreference pPreferenceName
    local tValue
    
    -- OXT-Beyond: a saved preference wins. Run from a clone (not
@@ -2655,16 +2658,16 @@ function revIDEGetPreference pPreferenceName
    end if
    
    return tValue
-end revIDEGetPreference
+end oxtIDEGetPreference
 
-function revIDEGetPreferenceOfSet pSetName, pPreferenceName
+function oxtIDEGetPreferenceOfSet pSetName, pPreferenceName
    local tProps
    put the customproperties[pSetName] of stack "revpreferences" into tProps
    return tProps[pPreferenceName]
-end revIDEGetPreferenceOfSet
+end oxtIDEGetPreferenceOfSet
 
 command __DevPreference pPreferenceName, @rValue
-   if not revEnvironmentIsInstalled() then
+   if not oxtEnvironmentIsInstalled() then
       switch pPreferenceName
          case "cScriptEditor,explicitVariables"
          case "cScriptEditor,preserveVariables"
@@ -2681,11 +2684,11 @@ command __DevPreference pPreferenceName, @rValue
    end if
 end __DevPreference
 
-function revIDEPreferences
+function oxtIDEPreferences
    return the customproperties of stack "revpreferences"
-end revIDEPreferences
+end oxtIDEPreferences
 
-function revIDEPreferenceNames
+function oxtIDEPreferenceNames
    local tPreferenceNames
    repeat for each key tKey in (the customproperties of stack "revpreferences")
       if tPreferenceNames is empty then
@@ -2695,20 +2698,20 @@ function revIDEPreferenceNames
       end if
    end repeat
    return tPreferenceNames
-end revIDEPreferenceNames
+end oxtIDEPreferenceNames
 
 /*
-The IDE has a repository of icon images which are used for ui elements in the IDE. The revIDEIconID function converts a "name-size" tag into a LiveCode ID suitable for direct use.
+The IDE has a repository of icon images which are used for ui elements in the IDE. The oxtIDEIconID function converts a "name-size" tag into a LiveCode ID suitable for direct use.
 
 pIcon (String): The "name-size" tag for the given icon. The name is the name of the icon. The size is the size of the icon and should be one of 16, 24, 32, 64, 128
 tags:icons
-Example: set the icon of button 1 to revIDEIconID("help-32")
+Example: set the icon of button 1 to oxtIDEIconID("help-32")
 Returns (integer): The id of the image object on the revIconsNew stack.
 */
-function revIDEIconID pIcon
+function oxtIDEIconID pIcon
    if not exists(image pIcon of card 1 of stack "reviconsnew") then return pIcon && " does not exist"
    return the ID of image pIcon of card 1 of stack "reviconsnew"
-end revIDEIconID
+end oxtIDEIconID
 
 /*
 The IDE uses a number of referenced images as icons, to ensure these images do not clash with user images IDs in the reserved range are assigned. The reserved range is 101000 to 103000
@@ -2718,7 +2721,7 @@ Returns (integer): The next available ID in the reserved range.
 
 constant kFirstReservedIconID = 101000
 
-function revIDENewIconID
+function oxtIDENewIconID
    local tNextIconID, tIDList
    
    put the ID stack "revTools" & comma into tIDList
@@ -2728,16 +2731,16 @@ function revIDENewIconID
    
    put max(tIDList) + 1 into tNextIconID
    return tNextIconID
-end revIDENewIconID
+end oxtIDENewIconID
 
-function revIDEThemePath
+function oxtIDEThemePath
    # Get the platform and system version
    local tPlatformName, tSystemVersion
-   put revIDEPlatform() into tPlatformName
-   put revIDEPlatformVersion() into tSystemVersion
+   put oxtIDEPlatform() into tPlatformName
+   put oxtIDEPlatformVersion() into tSystemVersion
    
    # Find nearest theme version for the given platform
-   revIDEPushDefaultFolder revIDESpecialFolderPath("themes")
+   oxtIDEPushDefaultFolder oxtIDESpecialFolderPath("themes")
    
    local tClosestThemeNumber, tHighestThemeNumber
    repeat for each line tThemeFolder in the folders
@@ -2773,10 +2776,10 @@ function revIDEThemePath
       put "com.livecode.theme." & tPlatformName & "." & tClosestThemeNumber into tThemeName
    end if
    
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
    
-   return revIDESpecialFolderPath("themes") & slash & tThemeName
-end revIDEThemePath
+   return oxtIDESpecialFolderPath("themes") & slash & tThemeName
+end oxtIDEThemePath
 
 function highestVersionNumber pVersionNumber1, pVersionNumber2
    set the itemdel to "."
@@ -2789,25 +2792,25 @@ function highestVersionNumber pVersionNumber1, pVersionNumber2
    return 0
 end highestVersionNumber
 
-function revIDEPlatform
+function oxtIDEPlatform
    if the platform begins with "mac" then return "mac"
    else if the platform begins with "win" then return "win"
    else if the platform begins with "linux" then return "linux"
    else if the platform begins with "iphone" then return "ios"
    else if the platform begins with "android" then return "android"
    -- OXT-Beyond: the web IDE (whose platform is HTML5) wears the Linux
-   -- theme, as revEnvironmentPlatform calls its platform Linux
-   else if revEnvironmentIsWeb() then return "linux"
+   -- theme, as oxtEnvironmentPlatform calls its platform Linux
+   else if oxtEnvironmentIsWeb() then return "linux"
    return __revIDEError("Unknown Platform")
-end revIDEPlatform
+end oxtIDEPlatform
 
-function revIDEPlatformVersion
+function oxtIDEPlatformVersion
    local tSystemVersion
    put the systemVersion into tSystemVersion
    
    if tSystemVersion begins with "Windows" or tSystemVersion begins with "NT"   then return the last word of tSystemVersion
    return tSystemVersion
-end revIDEPlatformVersion
+end oxtIDEPlatformVersion
 
 -- OXT-Beyond: the colour for the text of a list row that is hilited in
 -- pHiliteColor (the row's background), for the Project Browser's rows. On
@@ -2817,7 +2820,7 @@ end revIDEPlatformVersion
 -- unreadable on it (bwmilby, openxtalk.org p=25550): black or white,
 -- whichever stands out more (the WCAG relative luminance of the hilite).
 -- In the web IDE, and on macOS and Windows, it is white, as LiveCode drew
--- it (its revIDEColor("dataView_TextHiliteColor") was "255,255,255"):
+-- it (its oxtIDEColor("dataView_TextHiliteColor") was "255,255,255"):
 -- OpenXTalk made it the accentColor, a blue on each of them (macOS's
 -- controlAccentColor, the hiliteColor on Windows and the web), and the
 -- names were blue on the blue hilite, the same in the light and dark
@@ -2825,14 +2828,14 @@ end revIDEPlatformVersion
 -- decision of 2026-11-08 for the web, 0.2.7-rc.6.19). On a light hilite,
 -- as the grey (212,212,212) of a list that does not have the focus, where
 -- white would hardly show, it is black. A colour given by name answers
--- white in the web IDE and revIDEColor("dataView_TextHiliteColor") on a
+-- white in the web IDE and oxtIDEColor("dataView_TextHiliteColor") on a
 -- desktop, as before. pWeb true answers as the web IDE does, false as a
--- desktop does; empty asks revEnvironmentIsWeb. pPlatform answers for that
+-- desktop does; empty asks oxtEnvironmentIsWeb. pPlatform answers for that
 -- platform (as the platform names it); empty is this one.
-function revIDEHilitedTextColor pHiliteColor, pWeb, pPlatform
+function oxtIDEHilitedTextColor pHiliteColor, pWeb, pPlatform
    local tLuminance, tChannel, tValue, tByName
    if pWeb is not among the items of "true,false" then
-      put revEnvironmentIsWeb() is true into pWeb
+      put oxtEnvironmentIsWeb() is true into pWeb
    end if
    if pPlatform is empty then
       put the platform into pPlatform
@@ -2857,7 +2860,7 @@ function revIDEHilitedTextColor pHiliteColor, pWeb, pPlatform
    end if
    if tByName then
       if pWeb then return "255,255,255"
-      return revIDEColor("dataView_TextHiliteColor")
+      return oxtIDEColor("dataView_TextHiliteColor")
    end if
    if pPlatform is "Linux" and not pWeb then
       -- black on it, (L + 0.05) / 0.05, against white on it, 1.05 / (L + 0.05)
@@ -2867,7 +2870,7 @@ function revIDEHilitedTextColor pHiliteColor, pWeb, pPlatform
    -- white, unless it would read below about 1.9 to 1 (and black above 11)
    if tLuminance > 0.5 then return "0,0,0"
    return "255,255,255"
-end revIDEHilitedTextColor
+end oxtIDEHilitedTextColor
 
 -- OXT-Beyond: true when the desktop is dark, as the Tools palette and
 -- Learn's kit read it (revTools' tmGenerate, revLearnKit's
@@ -2875,7 +2878,7 @@ end revIDEHilitedTextColor
 -- Linux, where the systemAppearance is always light, how dark the GTK
 -- theme's window colour is (the effective colour of a stack that sets
 -- none). For the IDE's windows that draw their own colours.
-function revIDEAppearanceIsDark
+function oxtIDEAppearanceIsDark
    local tSum, tSaved, tError
    try
       if the platform contains "linux" then
@@ -2895,9 +2898,9 @@ function revIDEAppearanceIsDark
       -- (an engine without the property: light, as before)
    end try
    return false
-end revIDEAppearanceIsDark
+end oxtIDEAppearanceIsDark
 
-function revIDEColor pTag
+function oxtIDEColor pTag
    local tAppearance
    
    --# Added by skids 7 Dec 2025.
@@ -2916,13 +2919,13 @@ function revIDEColor pTag
          case "dataView_themedRowColor"
          case "dataView_themedRowAlternateColor"
          case "dataView_disclosureIconColor"
-            if revIDEAppearanceIsDark() then put "dark" into tAppearance
+            if oxtIDEAppearanceIsDark() then put "dark" into tAppearance
             break
       end switch
    end if
    
    if pTag is "edition_color" then
-      return revEnvironmentEditionProperty("color")
+      return oxtEnvironmentEditionProperty("color")
    end if
    
    -- Change by Skids, 7 Dec 2025, added colour switching to text based on systemappearance 
@@ -3036,13 +3039,13 @@ function revIDEColor pTag
    end switch
    
    return ideColorGet(pTag)
-end revIDEColor
+end oxtIDEColor
 
 -- OXT-Beyond: gives the tree view widget pTree (its long id), in one of
 -- the IDE's windows, the colours of the appearance: the Script Editor's
 -- variables, and the Property Inspector's custom properties and arrays. In
 -- the dark one its rows are those of the IDE's other lists (kDarkRow, the
--- dark appearance's revIDEColor "dataView_themedRowColor").
+-- dark appearance's oxtIDEColor "dataView_themedRowColor").
 -- Of its own the widget is dark only where the systemAppearance is, and on
 -- Linux that is always light, so its rows were near white in a dark
 -- window; and where it is dark, a chosen row had dark grey words on blue
@@ -3051,12 +3054,12 @@ end revIDEColor
 -- pLightBorder for its lines when it is given. pDark, true or false,
 -- answers for that appearance; empty is the desktop's.
 constant kDarkRow = "30,30,30"
-command revIDEColorTreeView pTree, pLightBorder, pDark
-   if pDark is empty then put revIDEAppearanceIsDark() into pDark
+command oxtIDEColorTreeView pTree, pLightBorder, pDark
+   if pDark is empty then put oxtIDEAppearanceIsDark() into pDark
    if pDark then
       set the foregroundColor of pTree to "220,220,220"
       set the backgroundColor of pTree to kDarkRow
-      set the hiliteColor of pTree to revIDEColor("dataView_hiliteColor")
+      set the hiliteColor of pTree to oxtIDEColor("dataView_hiliteColor")
       set the borderColor of pTree to "120,120,120"
    else
       if pLightBorder is empty then put "109,109,109" into pLightBorder
@@ -3065,7 +3068,7 @@ command revIDEColorTreeView pTree, pLightBorder, pDark
       set the hiliteColor of pTree to "10,95,244"
       set the borderColor of pTree to pLightBorder
    end if
-end revIDEColorTreeView
+end oxtIDEColorTreeView
 
 -- OXT-Beyond: the colour behind the rows of one of the IDE's lists (its
 -- viewProp "background color"), seen where there are no rows: empty, as
@@ -3074,13 +3077,13 @@ end revIDEColorTreeView
 -- grey lighter than the window and than the rows (61,61,61), so it is the
 -- colour of the window pWindow, a stack's long id. pDark and pPlatform
 -- answer for that appearance and system; empty is this desktop's.
-function revIDEListGround pWindow, pDark, pPlatform
+function oxtIDEListGround pWindow, pDark, pPlatform
    if pPlatform is empty then put the platform into pPlatform
    if pPlatform is not "MacOS" then return empty
-   if pDark is empty then put revIDEAppearanceIsDark() into pDark
+   if pDark is empty then put oxtIDEAppearanceIsDark() into pDark
    if not pDark then return empty
    return the effective backgroundColor of pWindow
-end revIDEListGround
+end oxtIDEListGround
 
 -- OXT-Beyond: a plain grey frame, on macOS, for the fields of the window
 -- pWindow (a stack's long id) that have a sunken one of one pixel. The
@@ -3091,10 +3094,10 @@ end revIDEListGround
 -- own.) Windows and Linux have colours of their own for the two halves, and
 -- there nothing changes. pPlatform answers for that system; empty is this
 -- one.
-command revIDEPlainFieldFrames pWindow, pPlatform
+command oxtIDEPlainFieldFrames pWindow, pPlatform
    local tField, i, j
    if pPlatform is empty then put the platform into pPlatform
-   if pPlatform is not "MacOS" then exit revIDEPlainFieldFrames
+   if pPlatform is not "MacOS" then exit oxtIDEPlainFieldFrames
    repeat with i = 1 to the number of cards of pWindow
       repeat with j = 1 to the number of fields of card i of pWindow
          put the long id of field j of card i of pWindow into tField
@@ -3104,7 +3107,7 @@ command revIDEPlainFieldFrames pWindow, pPlatform
          end if
       end repeat
    end repeat
-end revIDEPlainFieldFrames
+end oxtIDEPlainFieldFrames
 
 -- OXT-Beyond: a plain grey frame, in light and dark, for the groups of the
 -- window pWindow (a stack's long id) that have the system's (threeD, two
@@ -3114,10 +3117,10 @@ end revIDEPlainFieldFrames
 -- a name Linux's is a good one, as Windows's always is, and those stay. The
 -- engine leaves the room for the name in the plain frame too. pPlatform
 -- answers for that system; empty is this one.
-command revIDEPlainGroupFrames pWindow, pPlatform
+command oxtIDEPlainGroupFrames pWindow, pPlatform
    local tGroup, i, j
    if pPlatform is empty then put the platform into pPlatform
-   if pPlatform is not among the items of "MacOS,Linux" then exit revIDEPlainGroupFrames
+   if pPlatform is not among the items of "MacOS,Linux" then exit oxtIDEPlainGroupFrames
    repeat with i = 1 to the number of cards of pWindow
       repeat with j = 1 to the number of groups of card i of pWindow
          put the long id of group j of card i of pWindow into tGroup
@@ -3128,22 +3131,22 @@ command revIDEPlainGroupFrames pWindow, pPlatform
          set the borderColor of tGroup to "128,128,128"
       end repeat
    end repeat
-end revIDEPlainGroupFrames
+end oxtIDEPlainGroupFrames
 
 -- OXT-Beyond: draws pObject (the long id of an image, or of a button that
 -- is only its picture) light in the dark appearance: a picture of dark
 -- lines, in a row of one of the IDE's lists, could hardly be seen there. In
 -- the light one it is as it was. pDark, true or false, answers for that
 -- appearance; empty is the desktop's.
-command revIDELightenPicture pObject, pDark
-   if pDark is empty then put revIDEAppearanceIsDark() into pDark
+command oxtIDELightenPicture pObject, pDark
+   if pDark is empty then put oxtIDEAppearanceIsDark() into pDark
    if pDark then
       set the colorOverlay["color"] of pObject to "210,210,210"
       set the colorOverlay["opacity"] of pObject to 150
    else
       set the colorOverlay of pObject to empty
    end if
-end revIDELightenPicture
+end oxtIDELightenPicture
 
 -- OXT-Beyond: pictures of the IDE's buttons that are drawn for a light
 -- window. In a dark one the small ones, which are all dark lines, could
@@ -3176,11 +3179,11 @@ local sIconWindows
 -- seen there, in the light one the pictures themselves again. A button with
 -- any other picture is left alone. The window is remembered, and follows
 -- when the desktop switches between light and dark while it is open
--- (revIDEIconsAppearanceChanged). pDark, true or false, answers for that
+-- (oxtIDEIconsAppearanceChanged). pDark, true or false, answers for that
 -- appearance; empty is the desktop's.
-command revIDEIconsForAppearance pObject, pDark
+command oxtIDEIconsForAppearance pObject, pDark
    local tButtons, tButton, tProperty, tIcon, tShown, i
-   put empty into sIconWindows[revIDEStackOfObject(pObject)]
+   put empty into sIconWindows[oxtIDEStackOfObject(pObject)]
    if word 1 of pObject is "button" then
       put pObject into tButtons
    else
@@ -3191,50 +3194,50 @@ command revIDEIconsForAppearance pObject, pDark
    repeat for each line tButton in tButtons
       repeat for each item tProperty in "icon,hiliteIcon,disabledIcon"
          put the tProperty of tButton into tShown
-         put revIDEIconForAppearance(tShown, pDark) into tIcon
+         put oxtIDEIconForAppearance(tShown, pDark) into tIcon
          if tIcon is not tShown then set the tProperty of tButton to tIcon
       end repeat
    end repeat
-end revIDEIconsForAppearance
+end oxtIDEIconsForAppearance
 
 -- OXT-Beyond: the id of the picture pIcon (its id, or its copy's) for the
 -- appearance: for a button's icon, or for the picture in a line of a field
-function revIDEIconForAppearance pIcon, pDark
+function oxtIDEIconForAppearance pIcon, pDark
    local tIcon
    put pIcon into tIcon
    if tIcon > kDarkIconOffset then subtract kDarkIconOffset from tIcon
    if tIcon is not among the items of kIconsForLight then return pIcon
-   if pDark is empty then put revIDEAppearanceIsDark() into pDark
+   if pDark is empty then put oxtIDEAppearanceIsDark() into pDark
    if pDark then return ideDarkIcon(tIcon)
    return tIcon
-end revIDEIconForAppearance
+end oxtIDEIconForAppearance
 
 -- OXT-Beyond: the desktop switched between light and dark: the windows that
--- revIDEIconsForAppearance has seen, and that are still there, get the
+-- oxtIDEIconsForAppearance has seen, and that are still there, get the
 -- pictures of the new appearance (sent by systemAppearanceChanged of
 -- revIDEMessageHandlerLibrary)
-command revIDEIconsAppearanceChanged pDark
+command oxtIDEIconsAppearanceChanged pDark
    local tWindow, i
    repeat for each line tWindow in the keys of sIconWindows
       if there is a tWindow then
          repeat with i = 1 to the number of cards of tWindow
-            revIDEIconsForAppearance the long id of card i of tWindow, pDark
+            oxtIDEIconsForAppearance the long id of card i of tWindow, pDark
          end repeat
       else
          delete variable sIconWindows[tWindow]
       end if
    end repeat
-   if "revRulersH" is among the lines of the openStacks then revIDEColorRulers pDark
-end revIDEIconsAppearanceChanged
+   if "revRulersH" is among the lines of the openStacks then oxtIDEColorRulers pDark
+end oxtIDEIconsAppearanceChanged
 
 -- OXT-Beyond: the rulers beside a stack (View > Rulers) in the colors of
 -- the appearance: the pictures of their scales, the little that shows
 -- behind them, and the lines that mark the selected object and the end of
 -- the stack; the red one, the pointer's place, is seen on both. pDark, true
 -- or false, answers for that appearance; empty is the desktop's.
-command revIDEColorRulers pDark
+command oxtIDEColorRulers pDark
    local tRuler, tPaper, tMarks, tEnd, tMark
-   if pDark is empty then put revIDEAppearanceIsDark() into pDark
+   if pDark is empty then put oxtIDEAppearanceIsDark() into pDark
    if pDark then
       put "40,40,40" into tPaper
       put "130,170,255" into tMarks
@@ -3244,7 +3247,7 @@ command revIDEColorRulers pDark
       put "blue" into tMarks
    end if
    repeat for each item tRuler in "revRulersH,revRulersV"
-      revIDEIconsForAppearance the long id of card 1 of stack tRuler, pDark
+      oxtIDEIconsForAppearance the long id of card 1 of stack tRuler, pDark
    end repeat
    set the backgroundColor of stack "revRulersV" to tPaper
    set the foregroundColor of graphic id 1008 of card 1 of stack "revRulersH" to tPaper
@@ -3255,7 +3258,7 @@ command revIDEColorRulers pDark
       set the foregroundColor of graphic tMark of card 1 of stack "revRulersV" to tMarks
    end repeat
    set the foregroundColor of graphic "end marker" of card 1 of stack "revRulersH" to tEnd
-end revIDEColorRulers
+end oxtIDEColorRulers
 
 -- The id of the copy of the icon pIcon for a dark window, or pIcon when
 -- there is no such picture. The copy is an image of this library, which is
@@ -3407,11 +3410,11 @@ private command ideClearAround @xPixels, @xAlphas, pWidth
    end repeat
 end ideClearAround
 
-function revIDETextSize
+function oxtIDETextSize
    return 12
-end revIDETextSize
+end oxtIDETextSize
 
-function revIDECardOfObject pLongID
+function oxtIDECardOfObject pLongID
    local tOffset
    repeat for each word tWord in pLongID
       if tWord is "card" then
@@ -3422,7 +3425,7 @@ function revIDECardOfObject pLongID
       end if
    end repeat
    return word tOffset to -1 of pLongID
-end revIDECardOfObject
+end oxtIDECardOfObject
 
 /**
 The parent stack of an object
@@ -3464,11 +3467,11 @@ function ideMainStackOfObject pLongID
    return tStack
 end ideMainStackOfObject
 
-function revIDEStackOfObject pLongID
+function oxtIDEStackOfObject pLongID
    return ideStackOfObject(pLongID)
-end revIDEStackOfObject
+end oxtIDEStackOfObject
 
-on revIDEMoveControl pControl, pNewCard, pLayerNumber
+on oxtIDEMoveControl pControl, pNewCard, pLayerNumber
    local tNewControl
    lock messages
    copy pControl to pNewCard
@@ -3477,26 +3480,26 @@ on revIDEMoveControl pControl, pNewCard, pLayerNumber
    delete pControl
    
    try
-      revIDESetPropertyOfObject tNewControl, "layer", pLayerNumber
+      oxtIDESetPropertyOfObject tNewControl, "layer", pLayerNumber
    catch pError
    end try
    unlock messages
    return tNewControl
-end revIDEMoveControl
+end oxtIDEMoveControl
 
-command revIDEUpdatePBPreferences
+command oxtIDEUpdatePBPreferences
    ## Map pre LC8 preferences to LC8 preferences
-   if revIDEGetPreference("pb_indicator") is empty then
-      revIDESetPreference "pb_indicator","icon"
+   if oxtIDEGetPreference("pb_indicator") is empty then
+      oxtIDESetPreference "pb_indicator","icon"
    end if
    
-   if revIDEGetPreference("pb_sections") is empty then
-      revIDESetPreference "pb_sections","Stacks"
+   if oxtIDEGetPreference("pb_sections") is empty then
+      oxtIDESetPreference "pb_sections","Stacks"
    end if
    
    local tOldSortType,tOldSortOrder
-   put revIDEGetPreference("ideProjectBrowser_sort") into tOldSortType
-   put revIDEGetPreference("ideProjectBrowser_sortOrder") into tOldSortOrder
+   put oxtIDEGetPreference("ideProjectBrowser_sort") into tOldSortType
+   put oxtIDEGetPreference("ideProjectBrowser_sortOrder") into tOldSortOrder
    if tOldSortOrder is empty then put "bottom to top" into tOldSortOrder
    
    local tSortOrder
@@ -3513,9 +3516,9 @@ command revIDEUpdatePBPreferences
       put tOldSortType into tSortType
    end if
    
-   if revIDEGetPreference("pb_stackSort") is empty then
+   if oxtIDEGetPreference("pb_stackSort") is empty then
       ## We can assume none of the new Project Browser prefs are set      
-      revIDESetPBSortPreferences "pb_stackSort", tSortType, tSortOrder
+      oxtIDESetPBSortPreferences "pb_stackSort", tSortType, tSortOrder
    end if
    
    -- Layer should be default for cards and controls
@@ -3523,38 +3526,38 @@ command revIDEUpdatePBPreferences
       put "Layer" into tSortType
    end if
    
-   if revIDEGetPreference("pb_cardSort") is empty then
+   if oxtIDEGetPreference("pb_cardSort") is empty then
       ## We can assume none of the new Project Browser prefs are set      
-      revIDESetPBSortPreferences "pb_cardSort", tSortType, tSortOrder
+      oxtIDESetPBSortPreferences "pb_cardSort", tSortType, tSortOrder
    end if
    
-   if revIDEGetPreference("pb_controlSort") is empty then
+   if oxtIDEGetPreference("pb_controlSort") is empty then
       ## We can assume none of the new Project Browser prefs are set      
-      revIDESetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
+      oxtIDESetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
    end if
    
-   if revIDEGetPreference("pb_textSize") is empty then
-      revIDESetPreference "pb_textSize", "default"
+   if oxtIDEGetPreference("pb_textSize") is empty then
+      oxtIDESetPreference "pb_textSize", "default"
    end if
-end revIDEUpdatePBPreferences
+end oxtIDEUpdatePBPreferences
 
-command revIDEGetPBSortPreferences pPref, @rSortType, @rSortOrder
+command oxtIDEGetPBSortPreferences pPref, @rSortType, @rSortOrder
    local tPreference
-   put revIDEGetPreference(pPref) into tPreference
+   put oxtIDEGetPreference(pPref) into tPreference
    if tPreference is empty then
-      revIDEUpdatePBPreferences
-      put revIDEGetPreference(pPref) into tPreference
+      oxtIDEUpdatePBPreferences
+      put oxtIDEGetPreference(pPref) into tPreference
    end if
    
    put word 1 of tPreference into rSortType
    put word -1 of tPreference into rSortOrder
-end revIDEGetPBSortPreferences
+end oxtIDEGetPBSortPreferences
 
-command revIDESetPBSortPreferences pPref, pSortType, pSortOrder
-   revIDESetPreference pPref, pSortType && "-" && pSortOrder
-end revIDESetPBSortPreferences
+command oxtIDESetPBSortPreferences pPref, pSortType, pSortOrder
+   oxtIDESetPreference pPref, pSortType && "-" && pSortOrder
+end oxtIDESetPBSortPreferences
 
-function revIDEStackProperties pStackID, pLevel
+function oxtIDEStackProperties pStackID, pLevel
    if not exists(pStackID) then return __revIDEError("You must specify an object to read from." &&  quote & pStackID & quote && "is not an object")
    
    local tStackArray
@@ -3571,14 +3574,14 @@ function revIDEStackProperties pStackID, pLevel
    put the number of lines in the cardIDs of pStackID into tStackArray["childCount"]
    if tStackArray["childCount"] is 0 then put 1 into tStackArray["childCount"]
    return tStackArray
-end revIDEStackProperties
+end oxtIDEStackProperties
 
-function revIDECardPropertiesOfStack pStackID, pLevel
+function oxtIDECardPropertiesOfStack pStackID, pLevel
    local tCardID, tCardArray, tIndex,tCardIDs
    local tSubStackIDs, tSubstack, tSortedChildControlListIndexA
    local tSortType, tSortOrder
    
-   revIDEGetPBSortPreferences "pb_cardSort", tSortType, tSortOrder
+   oxtIDEGetPBSortPreferences "pb_cardSort", tSortType, tSortOrder
    
    put the cardIDs of stack pStackID into tCardIDs
    
@@ -3598,7 +3601,7 @@ function revIDECardPropertiesOfStack pStackID, pLevel
    local tSubStacks, tSubstacksList, tStackName
    
    ## Sort the substacks as per preferences
-   revIDEGetPBSortPreferences "pb_stackSort", tSortType, tSortOrder
+   oxtIDEGetPBSortPreferences "pb_stackSort", tSortType, tSortOrder
    
    set the itemDel to tab
    put the substacks of stack pStackID into tSubStacks
@@ -3634,7 +3637,7 @@ function revIDECardPropertiesOfStack pStackID, pLevel
    end repeat
    
    return tCardArray
-end revIDECardPropertiesOfStack
+end oxtIDECardPropertiesOfStack
 
 function __createSortedControlsArray pParentObject, pChildControls, pSortType, pSortOrder
    local tChildCount, tChildControlListA, tChildControlListIndexA, tNextIndex, tSortedChildControlListIndexA
@@ -3684,13 +3687,13 @@ function __createSortedControlsArray pParentObject, pChildControls, pSortType, p
    return tSortedChildControlListIndexA
 end __createSortedControlsArray
 
-function revIDEControlPropertiesOfCard pCardID, pLevel
+function oxtIDEControlPropertiesOfCard pCardID, pLevel
    local tChildControls, tControlArray, tIndex, tFullArray
    local tSortedChildControlListIndexA, tControlID
    local tSortType,tSortOrder
    
    ## Sort controls as per preferences
-   revIDEGetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
+   oxtIDEGetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
    
    -- If controls are sorted by name, present them as a flat list
    if tSortType is name then
@@ -3731,15 +3734,15 @@ function revIDEControlPropertiesOfCard pCardID, pLevel
       put tControlArray into tFullArray[tIndex]
    end repeat
    return tFullArray
-end revIDEControlPropertiesOfCard
+end oxtIDEControlPropertiesOfCard
 
-function revIDEControlPropertiesOfGroup pGroupID, pLevel
+function oxtIDEControlPropertiesOfGroup pGroupID, pLevel
    local tControlArray, tIndex, tControlID
    local tChildControls, tSortedChildControlListIndexA
    local tSortType,tSortOrder
   
   ## Sort controls as per preferences
-   revIDEGetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
+   oxtIDEGetPBSortPreferences "pb_controlSort", tSortType, tSortOrder
    
    put  the childcontrolIDs of pGroupID into tChildControls
    
@@ -3762,25 +3765,25 @@ function revIDEControlPropertiesOfGroup pGroupID, pLevel
       put pLevel+1 into tControlArray[tIndex]["level"]
    end repeat
    return tControlArray
-end revIDEControlPropertiesOfGroup
+end oxtIDEControlPropertiesOfGroup
 
-function revIDEControlProperties pControl, pLevel
+function oxtIDEControlProperties pControl, pLevel
    local tData
    dispatch function "__readPropertiesOfControl" to pControl with sControlPropertiesToRead, tData
    put pLevel into tData["level"]
    put "control" into tData["style"]
    return tData
-end revIDEControlProperties
+end oxtIDEControlProperties
 
-function revIDEGroupProperties pControl, pLevel
+function oxtIDEGroupProperties pControl, pLevel
    local tData
    dispatch function "__readPropertiesOfControl" to pControl with sControlPropertiesToRead, tData
    put pLevel into tData["level"]
    put "group" into tData["style"]
    return tData
-end revIDEGroupProperties
+end oxtIDEGroupProperties
 
-function revIDECardProperties pCard, pLevel
+function oxtIDECardProperties pCard, pLevel
    local tData
    dispatch function "__readPropertiesOfControl" to pCard with sCardPropertiesToRead, tData
 
@@ -3788,9 +3791,9 @@ function revIDECardProperties pCard, pLevel
    put "container" into tData["style"]
    put "card" into tData["type"]
    return tData
-end revIDECardProperties
+end oxtIDECardProperties
 
-function revIDEStackAudioClips pStack
+function oxtIDEStackAudioClips pStack
    local tAudioClipCount, tAudioClipArray, tScriptLines, tBehavior, tBehaviorScriptLines
 
    -- MM-2013-09-16: [[ Bug 11280 ]] as a result of the fix for bug 11068, the engine is more strict in the way it processes references.
@@ -3833,9 +3836,9 @@ function revIDEStackAudioClips pStack
       end if
    end repeat
    return tAudioClipArray
-end revIDEStackAudioClips
+end oxtIDEStackAudioClips
 
-function revIDEStackVideoClips pStack
+function oxtIDEStackVideoClips pStack
    local tVideoClipCount, tVideoClipArray, tScriptLines, tBehavior, tBehaviorScriptLines, tAudioClipArray
    
    -- MM-2013-09-16: [[ Bug 11280 ]] as a result of the fix for bug 11068, the engine is more strict in the way it processes references.
@@ -3879,9 +3882,9 @@ function revIDEStackVideoClips pStack
       end if
    end repeat
    return tVideoClipArray
-end revIDEStackVideoClips
+end oxtIDEStackVideoClips
 
-function revIDERelativeStackPath pStack, pPath
+function oxtIDERelativeStackPath pStack, pPath
    local tMainStackPath
    set the itemDel to "/"
    put item 1 to -2 of the effective filename of pStack & "/" into tMainStackPath
@@ -3891,12 +3894,12 @@ function revIDERelativeStackPath pStack, pPath
       delete char 1 to tCharCount of pPath
    end if
    return pPath
-end revIDERelativeStackPath
+end oxtIDERelativeStackPath
 
 /*
 Returns A return sepearetd list of the long ids of the selected objects
 */
-function revIDESelectedObjects
+function oxtIDESelectedObjects
    local tSelobj
    put the selobj into tSelobj
    switch
@@ -3912,13 +3915,13 @@ function revIDESelectedObjects
          return tSelobj
          break
    end switch
-end revIDESelectedObjects
+end oxtIDESelectedObjects
 
 #############
 # Actions
 #############
 local sDownloadData, sDownloadStatus, sDownloadQueue
-on revIDEDownloadFile pURL, pTargetDirectory, pCallbackTarget, pProgressMessageName, pCompleteMessageName
+on oxtIDEDownloadFile pURL, pTargetDirectory, pCallbackTarget, pProgressMessageName, pCompleteMessageName
    if char 1 to 3 of pURL is not among the items of "htt,ftp" then return __revIDEError("Cannot download file" && quote & pURL & quote & ". It is not a valid URL.")
    if there is not a folder pTargetDirectory then return __revIDEError("Cannot download file. Target directory" && quote & pTargetDirectory & quote && "does not exist")
    if pURL is among the lines of sDownloadQueue then return "File already in download queue"
@@ -3937,7 +3940,7 @@ on revIDEDownloadFile pURL, pTargetDirectory, pCallbackTarget, pProgressMessageN
    end if
 
    send "__downloadNextFile" to me in 0 milliseconds
-end revIDEDownloadFile
+end oxtIDEDownloadFile
 
 on __downloadNextFile
    if sDownloadQueue is empty then exit __downloadNextFile
@@ -3980,9 +3983,9 @@ on __downloadNextFile
    if sDownloadQueue is empty then exit __downloadNextFile
    put line 1 of sDownloadQueue into tFirstURL
 
-   //load url tFirstURL with message "revIDEDownloadProgressUpdate"
-   libURLDownloadToFile tFirstURL, sDownloadData[tFirstURL]["file"], "revIDEDownloadFinished"
-   libURLSetStatusCallback "revIDEDownloadProgressUpdate", the long ID of me
+   //load url tFirstURL with message "oxtIDEDownloadProgressUpdate"
+   libURLDownloadToFile tFirstURL, sDownloadData[tFirstURL]["file"], "oxtIDEDownloadFinished"
+   libURLSetStatusCallback "oxtIDEDownloadProgressUpdate", the long ID of me
 end __downloadNextFile
 
 private on __downloadRemove pURL
@@ -3995,29 +3998,29 @@ private on __downloadRemove pURL
    end repeat
 end __downloadRemove
 
-function revIDEQueuedDownloads
+function oxtIDEQueuedDownloads
    return sDownloadQueue
-end revIDEQueuedDownloads
+end oxtIDEQueuedDownloads
 
-on revIDEDownloadProgressUpdate pURL, pStatus
+on oxtIDEDownloadProgressUpdate pURL, pStatus
    # Send callback if requests
    if exists(sDownloadData[pURL]["callback_target"]) and sDownloadData[pURL]["callback_progress_message"] is not empty then
       dispatch sDownloadData[pURL]["callback_progress_message"] to sDownloadData[pURL]["callback_target"] with pURL, pStatus
    end if
-end revIDEDownloadProgressUpdate
+end oxtIDEDownloadProgressUpdate
 
-on revIDEDownloadFinished pURL
+on oxtIDEDownloadFinished pURL
    __downloadNextFile  
-end revIDEDownloadFinished
+end oxtIDEDownloadFinished
 
-on revIDEActionCreateObject pObjectTypeID
-   revIDECreateObject pObjectTypeID, the topStack, the loc of this card of the topStack
-end revIDEActionCreateObject
+on oxtIDEActionCreateObject pObjectTypeID
+   oxtIDECreateObject pObjectTypeID, the topStack, the loc of this card of the topStack
+end oxtIDEActionCreateObject
 
 private command __setPropertiesToDefaults pObjectID, pPropsInfoA
    # Set all the properties to their default
    if pPropsInfoA["style"]["default"] is not empty and pPropsInfoA["style"]["default"] is not "no_default" then
-      revIDESetPropertyOfObject pObjectID, "style", pPropsInfoA["style"]["default"] 
+      oxtIDESetPropertyOfObject pObjectID, "style", pPropsInfoA["style"]["default"] 
    end if
    
    local tPropInfoA
@@ -4105,10 +4108,10 @@ private command  __setSizeToPreference pObjectID, pObjectType
    
    local tHeight, tWidth
    if tWidthPref is not empty then
-      put revIDEGetPreference(tWidthPref) into tWidth
+      put oxtIDEGetPreference(tWidthPref) into tWidth
    end if
    if tHeightPref is not empty then
-      put revIDEGetPreference(tHeightPref) into tHeight
+      put oxtIDEGetPreference(tHeightPref) into tHeight
    end if
    
    if tWidth is a number then
@@ -4130,7 +4133,7 @@ private function __objectTypeIsControl pObjectTypeID
    end switch
 end __objectTypeIsControl
 
-on revIDECreateObject pObjectTypeID, pTarget, pLoc
+on oxtIDECreateObject pObjectTypeID, pTarget, pLoc
    if not __objectTypeIsControl(pObjectTypeID) then
       return __revIDEError("Object must be a control")
    end if
@@ -4140,7 +4143,7 @@ on revIDECreateObject pObjectTypeID, pTarget, pLoc
    
    if sClassicObjectProperties is empty then __objectPropertiesRead
    # Set the default stack to the target we're creating the object on
-   set the defaultstack to revIDEStackOfObject(pTarget)
+   set the defaultstack to oxtIDEStackOfObject(pTarget)
    
    if pLoc is empty then
       put the loc of this card of the defaultStack into pLoc
@@ -4192,25 +4195,25 @@ on revIDECreateObject pObjectTypeID, pTarget, pLoc
    else
       # Not a classic control
       try
-         if pObjectTypeID is "com.livecode.widget.native.map" and the platform is "MacOS" and (revIDEPlatformVersion() begins with "10.9" or revIDEPlatformVersion() begins with "10.10") then
+         if pObjectTypeID is "com.livecode.widget.native.map" and the platform is "MacOS" and (oxtIDEPlatformVersion() begins with "10.9" or oxtIDEPlatformVersion() begins with "10.10") then
             local tMessage
             put "The Mac MapKit API is supported from OS X 10.9 onwards, but Apple restricts use of the API on 10.9 and 10.10 to apps which are distributed from the Mac AppStore with an appropriate entitlement. " & \
                   "Due to this, general use of the Map widget only supports OS X 10.11 onwards. " & CR & CR & \  
                   "However, you can still create a standalone with the Map widget on OSX 10.9 or 10.10 (of course you will see an empty grid rather than the actual map), " & \
                   " BUT this standalone will run as expected on OSX 10.11 and above." into tMessage
             
-            answer warning revIDELocalise(tMessage) with "Cancel" and "Continue"
-            if it is "Cancel" then exit revIDECreateObject
+            answer warning oxtIDELocalise(tMessage) with "Cancel" and "Continue"
+            if it is "Cancel" then exit oxtIDECreateObject
          end if
          
          create widget as pObjectTypeID
          put the long id of the last control into tCreatedControlID
          
-         put revIDEExtensionProperties(pObjectTypeID, false) into tObjPropsA
+         put oxtIDEExtensionProperties(pObjectTypeID, false) into tObjPropsA
          union tObjPropsA with sClassicObjectProperties["com.livecode.interface.classic.widget"]["properties"]
          
          local tSize
-         put revIDEExtensionProperty(pObjectTypeID, "preferredsize") into tSize
+         put oxtIDEExtensionProperty(pObjectTypeID, "preferredsize") into tSize
          if tSize is not empty then
             put item 1 of tSize into tObjPropsA["width"]["default"]
             put item 2 of tSize into tObjPropsA["height"]["default"]
@@ -4231,19 +4234,19 @@ on revIDECreateObject pObjectTypeID, pTarget, pLoc
    unlock screen
    
    ## Prevent passing of ideNewControl message for objects created on IDE stacks
-   if revIDEObjectIsOnIDEStack(tCreatedControlID) is false then
+   if oxtIDEObjectIsOnIDEStack(tCreatedControlID) is false then
       // AL-2015-04-08: [[ Bug 14822 ]] Ensure 'edited' status of stack is set
-      revIDESetEdited the short name of this stack
+      oxtIDESetEdited the short name of this stack
       ideMessageSend "ideNewControl", tCreatedControlID
    end if
    
    return tCreatedControlID
-end revIDECreateObject
+end oxtIDECreateObject
 
-on revIDECloneObject pLongID
+on oxtIDECloneObject pLongID
    if not exists(pLongID) then return __revIDEError("Cannot create object. Target does not exist:" && pLongID)
    
-   if revIDETypeOfObject(pLongID) is among the items of "card,stack" then
+   if oxtIDETypeOfObject(pLongID) is among the items of "card,stack" then
       clone pLongID
    else
       local tTarget, tLoc, tControlType
@@ -4257,16 +4260,16 @@ on revIDECloneObject pLongID
       put it into tCreatedControlID
       set the loc of tCreatedControlID to tLoc
    end if
-end revIDECloneObject
+end oxtIDECloneObject
 
-on revIDECloneObjectWithDefaults pLongID
+on oxtIDECloneObjectWithDefaults pLongID
    local tTarget, tLoc, tControlType
 
    put the loc of pLongID into tLoc
    add 20 to item 1 of tLoc
    add 20 to item 2 of tLoc
 
-   put revIDECardOfObject(pLongID) into tTarget
+   put oxtIDECardOfObject(pLongID) into tTarget
    if not exists(tTarget) then return __revIDEError("Cannot create object. Target does not exist:" && tTarget)
 
    local tOriginalObjectType
@@ -4291,47 +4294,47 @@ on revIDECloneObjectWithDefaults pLongID
    repeat for each key tProperty in sClassicObjectProperties[tOriginalObjectType]["properties"]
       if sClassicObjectProperties[tOriginalObjectType]["properties"][tProperty]["default"] is "no_default" then next repeat
       if sClassicObjectProperties[tOriginalObjectType]["properties"][tProperty]["read_only"] is true then next repeat
-      revIDESetPropertyOfObject tCreatedControlID, tProperty, sClassicObjectProperties[tOriginalObjectType]["properties"][tProperty]["default"]
+      oxtIDESetPropertyOfObject tCreatedControlID, tProperty, sClassicObjectProperties[tOriginalObjectType]["properties"][tProperty]["default"]
    end repeat
    set the loc of tCreatedControlID to tLoc
 
    --unlock messages
    unlock screen
-end revIDECloneObjectWithDefaults
+end oxtIDECloneObjectWithDefaults
 
-on revIDEDeleteObjects pObjectIDs
+on oxtIDEDeleteObjects pObjectIDs
    lock screen
    local tGroupID
    repeat for each line tControlID in pObjectIDs
       delete tControlID
    end repeat
    unlock screen
-end revIDEDeleteObjects
+end oxtIDEDeleteObjects
 
-on revIDEActionGroupObjects
+on oxtIDEActionGroupObjects
    local tSelobj
    put the selobj into tSelobj
    
    if tSelobj is empty then
-      exit revIDEActionGroupObjects
+      exit oxtIDEActionGroupObjects
    end if
    
-   revIDEGroupObjects tSelobj
+   oxtIDEGroupObjects tSelobj
    
    if the result is empty and exists(it) then
       select it
    else
       beep
    end if
-end revIDEActionGroupObjects
+end oxtIDEActionGroupObjects
 
 /**
 
-Name: revIDEGroupObjects
+Name: oxtIDEGroupObjects
 
 Type: command
 
-Syntax: revIDEGroupObjects <objectList>
+Syntax: oxtIDEGroupObjects <objectList>
 
 Summary: Group a list of objects in their layer order
 
@@ -4348,7 +4351,7 @@ It:
 The new group long ID or empty in the case the group could not be created
 
 **/
-on revIDEGroupObjects pObjectIDs
+on oxtIDEGroupObjects pObjectIDs
    filter lines of pObjectIDs without empty
    
    if pObjectIDs is empty then
@@ -4378,13 +4381,13 @@ on revIDEGroupObjects pObjectIDs
    unlock screen
    
    return it for value
-end revIDEGroupObjects
+end oxtIDEGroupObjects
 
-on revIDEActionUngroup
-   revIDEUngroup the selobj
-end revIDEActionUngroup
+on oxtIDEActionUngroup
+   oxtIDEUngroup the selobj
+end oxtIDEActionUngroup
 
-on revIDEActionUnlock
+on oxtIDEActionUnlock
    -- tperry 07-05-2026 (fed up with having to unlock and remove drop shadows manually!)
    local allMyObjects
    local myObjectNow
@@ -4411,15 +4414,15 @@ on revIDEActionUnlock
       end repeat
       add 1 to tCount
    end repeat
-end revIDEActionUnlock
+end oxtIDEActionUnlock
 
-on revIDEUngroup pGroup
+on oxtIDEUngroup pGroup
    if word 1 of pGroup is not "group" then
-      exit revIDEUngroup
+      exit oxtIDEUngroup
    end if
-   revIDESelectObjects pGroup
+   oxtIDESelectObjects pGroup
    ungroup
-end revIDEUngroup
+end oxtIDEUngroup
 
 
 /*
@@ -4429,9 +4432,9 @@ pTool (enum): One of the following
 pointer - Sets the tool to "pointer" mode causing the application to run as if a standalone
 browse - Sets the tool to "browse" mode allowing you to select object
 */
-on revIDESetTool pTool
+on oxtIDESetTool pTool
    do "choose" && pTool
-end revIDESetTool
+end oxtIDESetTool
 
 /*
 Sets the property of each object in the list to the value specified
@@ -4440,9 +4443,9 @@ pObjects (String): A list, one per line, of the long IDs of the target objects
 pProperty (String): The name of the property to set
 pValue (Any): The value to set the property to
 
-Example: revIDESetPropertyOfObject the long ID of button 1, "label", "Go Next Card"
+Example: oxtIDESetPropertyOfObject the long ID of button 1, "label", "Go Next Card"
 */
-on revIDESetPropertyOfObject pObjects, pProperty, pValue
+on oxtIDESetPropertyOfObject pObjects, pProperty, pValue
    if pProperty is empty then return __revIDEError("You must specify a property name")
 
    lock screen
@@ -4457,17 +4460,17 @@ on revIDESetPropertyOfObject pObjects, pProperty, pValue
             set pProperty of tObject to pValue
          end if
       catch tError
-         if the number of elements of pValue > 0 then put revFormatArrayForDisplay(pValue) into pValue
+         if the number of elements of pValue > 0 then put oxtFormatArrayForDisplay(pValue) into pValue
          return __revIDEError(tError & return & "Property:" & pProperty & return & "Value:" & pValue & return & "Object:" & tObject)
       end try
    end repeat
    unlock screen
-end revIDESetPropertyOfObject
+end oxtIDESetPropertyOfObject
 
-command revIDEInspectObjects pObjects
+command oxtIDEInspectObjects pObjects
    lock screen
    
-     revIDEOpenPalette "inspector"
+     oxtIDEOpenPalette "inspector"
      ideMessageSend "ideInspectObjects", pObjects
 
    -- tperry 28-11-23 (added this behaviour for my Properties Inspector)
@@ -4480,44 +4483,44 @@ command revIDEInspectObjects pObjects
      end if 
    
    unlock screen
-end revIDEInspectObjects
+end oxtIDEInspectObjects
 
-function revIDEInspectorForObject pObjectId
+function oxtIDEInspectorForObject pObjectId
    local tInspectorName
-   dispatch function "inspectorForObject" to stack revIDEPaletteToStackName("inspector") with pObjectID
+   dispatch function "inspectorForObject" to stack oxtIDEPaletteToStackName("inspector") with pObjectID
    put the result into tInspectorName
    if there is a stack tInspectorName then
       return the long id of stack tInspectorName
    end if
    return empty
-end revIDEInspectorForObject
+end oxtIDEInspectorForObject
 
 local sScriptEditingObjects
-on revIDEStartEditingScript pObject
+on oxtIDEStartEditingScript pObject
    put true into sScriptEditingObjects[the long id of pObject]
-end revIDEStartEditingScript
+end oxtIDEStartEditingScript
 
-on revIDEStopEditingScriptOfObjects pObjects
+on oxtIDEStopEditingScriptOfObjects pObjects
    repeat for each line tObject in pObjects
       delete variable sScriptEditingObjects[the long id of tObject]
    end repeat
-end revIDEStopEditingScriptOfObjects
+end oxtIDEStopEditingScriptOfObjects
 
-function revIDEScriptEditingObjects
+function oxtIDEScriptEditingObjects
    return the keys of sScriptEditingObjects
-end revIDEScriptEditingObjects
+end oxtIDEScriptEditingObjects
 
-on revIDEEditScriptOfObjects pObjectList
+on oxtIDEEditScriptOfObjects pObjectList
    repeat for each line tObject in pObjectList
-      revIDEEditScriptOfObject tObject
+      oxtIDEEditScriptOfObject tObject
    end repeat
-end revIDEEditScriptOfObjects
+end oxtIDEEditScriptOfObjects
 
-on revIDEEditScriptOfObject pObject
+on oxtIDEEditScriptOfObject pObject
    local tFilename, tFolderpath, tAbsFilename, tRetrieveScript, tOXTLibStack
    # Don't try and edit the script of non-existent objects 
    if not exists(pObject) then
-      exit revIDEEditScriptOfObject
+      exit oxtIDEEditScriptOfObject
    end if
    
    if the cExternalScriptEditor of stack "revPreferences" is true then
@@ -4543,7 +4546,7 @@ on revIDEEditScriptOfObject pObject
       if tFilename is not empty and not (tFilename ends with ".livecodescript") then
          put tFilename & ".livecodescript" into tFilename
       end if
-      put revEnvironmentUserCachePath() & slash & "IDEScriptEdits" into tFolderpath
+      put oxtEnvironmentUserCachePath() & slash & "IDEScriptEdits" into tFolderpath
       create folder tFolderpath
       put tFolderpath & slash & tFilename into tAbsFilename 
       put the script of pObject into tRetrieveScript
@@ -4577,10 +4580,10 @@ on revIDEEditScriptOfObject pObject
       
       # First obtain a correct object reference. The reason for this is edit group mode
       local tObject
-      put revRuggedId(pObject) into tObject
+      put oxtRuggedId(pObject) into tObject
       
       # Update the currently editing objects
-      revIDEStartEditingScript pObject
+      oxtIDEStartEditingScript pObject
       
       # OK-2008-08-19 : Bug 6957
       # Dispatch the "revEditScript" message to any plugins that require it.
@@ -4593,18 +4596,18 @@ on revIDEEditScriptOfObject pObject
       
       # Search for existing editor first.
       local tExistingEditor
-      put revScriptEditor(tObject) into tExistingEditor
+      put oxtScriptEditor(tObject) into tExistingEditor
       if tExistingEditor is not empty then
-         send "revSESetCurrentObject tObject" to stack tExistingEditor
+         send "oxtSESetCurrentObject tObject" to stack tExistingEditor
          toplevel stack tExistingEditor
-         exit revIDEEditScriptOfObject
+         exit oxtIDEEditScriptOfObject
       end if
       
       # MW-2012-02-21: If we are editing the "Template Stack" behavior then we create a new
       #   window in 'special' mode.
-      if revRuggedId(the long id of stack revIDEScriptEditorBehavior("stack")) is tObject then
-         revEditScriptInNewWindow pObject, true
-         exit revIDEEditScriptOfObject
+      if oxtRuggedId(the long id of stack oxtIDEScriptEditorBehavior("stack")) is tObject then
+         oxtEditScriptInNewWindow pObject, true
+         exit oxtIDEEditScriptOfObject
       end if
       
       # If the preference is to use tabs, then we find the topmost script editor
@@ -4614,71 +4617,71 @@ on revIDEEditScriptOfObject pObject
       local tUseTabsString
       put "useTabs" into tUseTabsString
       
-      send "revSEGetPreference tUseTabsString" to revScriptEditorMain()
+      send "oxtSEGetPreference tUseTabsString" to oxtScriptEditorMain()
       put the result into tUseTabs
       
       if tUseTabs then
          local tEditor
-         put revTopMostScriptEditor() into tEditor
+         put oxtTopMostScriptEditor() into tEditor
          
          # Do not allow a script editor to edit its own objects, force a new window
          # this makes debugging the script editor easier.
          local tStack
-         put revTargetStack(tObject) into tStack
+         put oxtTargetStack(tObject) into tStack
          if tEditor is empty then
-            revEditScriptInNewWindow pObject
+            oxtEditScriptInNewWindow pObject
          else if tStack is the short name of tEditor then
-            revEditScriptInNewWindow pObject
+            oxtEditScriptInNewWindow pObject
          else
             # OK-2008-07-24 : Use call instead of send here to prevent problems with the defaultStack changing.
             # Specifically this fixes an issue when debugging, if the user steps into a handler located in a script that
             # is not being edited, the script gets added to the editor, which causes the the defaultStack to change
             # and potentially breaks the debug being run in the debugger.
-            call "revSEAddTargetObject tObject" to tEditor
-            call "revSESetCurrentObject tObject" to tEditor
-            revGoScriptEditor tEditor
+            call "oxtSEAddTargetObject tObject" to tEditor
+            call "oxtSESetCurrentObject tObject" to tEditor
+            oxtGoScriptEditor tEditor
          end if
       else
          # If the preference is not to use tabs, then we create a new script editor for the object.
-         revEditScriptInNewWindow tObject
+         oxtEditScriptInNewWindow tObject
       end if
    end if
-end revIDEEditScriptOfObject
+end oxtIDEEditScriptOfObject
 
-on revIDEShowInProjectBrowser pObjects
+on oxtIDEShowInProjectBrowser pObjects
    lock screen
-   if the mode of stack revIDEPaletteToStackName("project browser") is 0 then
-      revIDEOpenPalette("project browser")
+   if the mode of stack oxtIDEPaletteToStackName("project browser") is 0 then
+      oxtIDEOpenPalette("project browser")
    end if
-   revIDEMessageSend "ideShowInProjectBrowser", pObjects
+   oxtIDEMessageSend "ideShowInProjectBrowser", pObjects
    unlock screen
-end revIDEShowInProjectBrowser
+end oxtIDEShowInProjectBrowser
 
 /*
 Generates API documentation for a giver object and launched it in the system browser.
 
-Example: revIDELoadAPIForScript the long id of button 1
+Example: oxtIDELoadAPIForScript the long id of button 1
 */
-on revIDELoadAPIForScript pObjectID
+on oxtIDELoadAPIForScript pObjectID
    revDocsPreviewObjectScriptInDocsViewer pObjectID
-end revIDELoadAPIForScript
+end oxtIDELoadAPIForScript
 
---on revIDERelayerControl pControl, pLayerNumber
---   revIDESetPropertyOfObject pControl, "layer", pLayerNumber
---end revIDERelayerControl
+--on oxtIDERelayerControl pControl, pLayerNumber
+--   oxtIDESetPropertyOfObject pControl, "layer", pLayerNumber
+--end oxtIDERelayerControl
 
-on revIDERelayerControl pControl, pLayerNumber, pCard
+on oxtIDERelayerControl pControl, pLayerNumber, pCard
    local tObjectID, tName
    --put pControl && "of" && pCard into tObjectID
    put pControl into tObjectID
    put the name of tObjectID && "of" && pCard into tName
    if not exists(tObjectID) then return __revIDEError(tObjectID && "is not a control")
 
-   revIDESetPropertyOfObject pControl, "layer", pLayerNumber
+   oxtIDESetPropertyOfObject pControl, "layer", pLayerNumber
    return the long id of tName
-end revIDERelayerControl
+end oxtIDERelayerControl
 
-on revIDEMoveCard pCard, pNewStack
+on oxtIDEMoveCard pCard, pNewStack
    local tNewCard
    lock messages
    copy pCard to pNewStack
@@ -4687,20 +4690,20 @@ on revIDEMoveCard pCard, pNewStack
    delete pCard
    unlock messages
    return tNewCard
-end revIDEMoveCard
+end oxtIDEMoveCard
 
-on revIDEMoveSubstack pSubstack, pNewStack
+on oxtIDEMoveSubstack pSubstack, pNewStack
    local tNewSubstack
    lock messages
    set the mainstack of pSubstack to pNewStack
    unlock messages
-end revIDEMoveSubstack
+end oxtIDEMoveSubstack
 
-on  revIDERenumberCard pCardID,pNewNumber
-   revIDESetPropertyOfObject pCardID, "number", pNewNumber
-end revIDERenumberCard
+on  oxtIDERenumberCard pCardID,pNewNumber
+   oxtIDESetPropertyOfObject pCardID, "number", pNewNumber
+end oxtIDERenumberCard
 
-command revIDESelectObjects pObjects
+command oxtIDESelectObjects pObjects
    local tOldLockMessages
    put the lockMessages into tOldLockMessages
    lock messages
@@ -4723,13 +4726,13 @@ command revIDESelectObjects pObjects
        end if
      end if 
      
-end revIDESelectObjects
+end oxtIDESelectObjects
 
-command revIDERefreshProjectBrowser
+command oxtIDERefreshProjectBrowser
    dispatch "updateProjectView" to stack "revIDEProjectBrowser"
-end revIDERefreshProjectBrowser
+end oxtIDERefreshProjectBrowser
 
-on revIDEAlignControls pControls, pPosition
+on oxtIDEAlignControls pControls, pPosition
    local tInitialControl, tInitialValue
    
    put line 1 of pControls into tInitialControl
@@ -4749,34 +4752,34 @@ on revIDEAlignControls pControls, pPosition
    end if
    
    repeat with x = 2 to the number of lines in pControls
-      revIDESetPropertyOfObject line x of pControls, pPosition, tInitialValue
+      oxtIDESetPropertyOfObject line x of pControls, pPosition, tInitialValue
    end repeat
-end revIDEAlignControls
+end oxtIDEAlignControls
 
-on revIDEAlignControlsFromPI pObjects, pProperty, pValue
+on oxtIDEAlignControlsFromPI pObjects, pProperty, pValue
    switch pProperty
       case "equalize"
-         revIDEEqualizeControls pObjects, pValue
+         oxtIDEEqualizeControls pObjects, pValue
          break
       case "align"
-         revIDEAlignControls pObjects, pValue
+         oxtIDEAlignControls pObjects, pValue
          break
       case "alignCenter"
-         revIDECenterControls pObjects, pValue
+         oxtIDECenterControls pObjects, pValue
          break
       case "distribute"
-         revIDEDistributeControls pObjects, pValue["isHorizontal"], pValue["type"]
+         oxtIDEDistributeControls pObjects, pValue["isHorizontal"], pValue["type"]
          break
       case "nudge"
-         revIDENudgeControls pObjects, pValue["direction"], pValue["increment"]
+         oxtIDENudgeControls pObjects, pValue["direction"], pValue["increment"]
          break
       case "relayer"
-         revIDERelayerControls pObjects, pValue
+         oxtIDERelayerControls pObjects, pValue
          break
    end switch
-end revIDEAlignControlsFromPI
+end oxtIDEAlignControlsFromPI
 
-on revIDEDistributeControls pObjects, pHorizontally, pType
+on oxtIDEDistributeControls pObjects, pHorizontally, pType
    local tNumberOfObjects
    put the number of lines in pObjects into tNumberOfObjects
    
@@ -4868,13 +4871,13 @@ on revIDEDistributeControls pObjects, pHorizontally, pType
          end repeat
          break
    end switch
-end revIDEDistributeControls
+end oxtIDEDistributeControls
 
-on revIDEActionDistributeControls pHorizontally, pType
-   revIDEDistributeControls the selobj, pHorizontally, pType
-end revIDEActionDistributeControls
+on oxtIDEActionDistributeControls pHorizontally, pType
+   oxtIDEDistributeControls the selobj, pHorizontally, pType
+end oxtIDEActionDistributeControls
 
-on revIDECenterControls pControls, pPosition
+on oxtIDECenterControls pControls, pPosition
    local tInitialControl,tInitialLoc, tPositionValue, tNewLoc, tObject, tObjectLoc
 
    put line 1 of pControls into tInitialControl
@@ -4887,7 +4890,7 @@ on revIDECenterControls pControls, pPosition
          put line x of pControls into tObject
          put value("the loc of me", tObject) into tObjectLoc
          put tPositionValue, item 2 of tObjectLoc into tNewLoc
-         revIDESetPropertyOfObject tObject, "location", tNewLoc
+         oxtIDESetPropertyOfObject tObject, "location", tNewLoc
       end repeat
 
    else if pPosition is "horizontal" then
@@ -4897,12 +4900,12 @@ on revIDECenterControls pControls, pPosition
          put line x of pControls into tObject
          put value("the loc of me", tObject) into tObjectLoc
          put item 1 of tObjectLoc, tPositionValue into tNewLoc
-         revIDESetPropertyOfObject tObject , "location", tNewLoc
+         oxtIDESetPropertyOfObject tObject , "location", tNewLoc
       end repeat
    end if
-end revIDECenterControls
+end oxtIDECenterControls
 
-on revIDEEqualizeControls pControls, pPosition
+on oxtIDEEqualizeControls pControls, pPosition
    local tInitialControl, tInitialValue, tObject
    local tInitialWidth, tInitialHeight
 
@@ -4912,13 +4915,13 @@ on revIDEEqualizeControls pControls, pPosition
       put the width of tInitialControl into tInitialValue
       repeat with x = 2 to the number of lines in pControls
          put line x of pControls into tObject
-         revIDESetPropertyOfObject tObject, "width", tInitialValue
+         oxtIDESetPropertyOfObject tObject, "width", tInitialValue
       end repeat
    else if pPosition is "height" then
       put the height of tInitialControl into tInitialValue
       repeat with x = 2 to the number of lines in pControls
          put line x of pControls into tObject
-         revIDESetPropertyOfObject tObject, "height", tInitialValue
+         oxtIDESetPropertyOfObject tObject, "height", tInitialValue
       end repeat
 
    else if pPosition is "rect" then
@@ -4926,13 +4929,13 @@ on revIDEEqualizeControls pControls, pPosition
       put the height of tInitialControl into tInitialHeight
       repeat with x = 2 to the number of lines in pControls
          put line x of pControls into tObject
-         revIDESetPropertyOfObject tObject, "width", tInitialWidth
-         revIDESetPropertyOfObject tObject, "height", tInitialHeight
+         oxtIDESetPropertyOfObject tObject, "width", tInitialWidth
+         oxtIDESetPropertyOfObject tObject, "height", tInitialHeight
       end repeat
    end if
-end revIDEEqualizeControls
+end oxtIDEEqualizeControls
 
-on revIDENudgeControls pObjectList, pDirection, pAmount
+on oxtIDENudgeControls pObjectList, pDirection, pAmount
    local tObj, tLoc
    repeat for each line tObj in pObjectList
       put the loc of tObj into tLoc
@@ -4952,7 +4955,7 @@ on revIDENudgeControls pObjectList, pDirection, pAmount
       end switch
       set the loc of tObj to tLoc
    end repeat
-end revIDENudgeControls
+end oxtIDENudgeControls
 
 #############
 # Utility
@@ -4968,9 +4971,9 @@ returns (string): the folder on the local file system where the IDE is stored.
 
 Example:
 local tIDEFolder
-put revIDESpecialFolderPath("IDE") into tIDEFolder
+put oxtIDESpecialFolderPath("IDE") into tIDEFolder
 */
-function revIDESpecialFolderPath pKey, pParam
+function oxtIDESpecialFolderPath pKey, pParam
    local tPath
    set the itemdel to "/"
    switch pKey
@@ -4981,10 +4984,10 @@ function revIDESpecialFolderPath pKey, pParam
          return item 1 to -3 of the filename of stack "home" & "/Toolset"
          break
       case "Toolchain"
-         if revEnvironmentIsInstalled() then
+         if oxtEnvironmentIsInstalled() then
             return item 1 to -3 of the filename of stack "home" & "/Toolchain"
          else
-            return revEnvironmentBinariesPath()
+            return oxtEnvironmentBinariesPath()
          end if
          break
       case "Object Property Definitions"
@@ -5009,28 +5012,28 @@ function revIDESpecialFolderPath pKey, pParam
          return item 1 to -3 of the filename of stack "home" & "/Toolset/resources/supporting_files/images"
          break
       case "extensions"
-         put  revEnvironmentExtensionsPath() into tPath
-         revIDEEnsurePath tPath
+         put  oxtEnvironmentExtensionsPath() into tPath
+         oxtIDEEnsurePath tPath
          return tPath
          break
       case "user extensions"
-         put revEnvironmentUserExtensionsPath() into tPath
-         revIDEEnsurePath tPath
+         put oxtEnvironmentUserExtensionsPath() into tPath
+         oxtIDEEnsurePath tPath
          return tPath
          break
       case "temp extensions"
-         put revEnvironmentUserExtensionsPath() & "/temp" into tPath
-         revIDEEnsurePath tPath
+         put oxtEnvironmentUserExtensionsPath() & "/temp" into tPath
+         oxtIDEEnsurePath tPath
          return tPath    
          break
       case "downloading extensions"
-         put revEnvironmentUserExtensionsPath() & "/downloading" into tPath
-         revIDEEnsurePath tPath
+         put oxtEnvironmentUserExtensionsPath() & "/downloading" into tPath
+         oxtIDEEnsurePath tPath
          return tPath
          break
       case "uninstalled extensions"
-         put revEnvironmentUserExtensionsPath() & "/uninstalled" into tPath
-         revIDEEnsurePath tPath
+         put oxtEnvironmentUserExtensionsPath() & "/uninstalled" into tPath
+         oxtIDEEnsurePath tPath
          return tPath
          break
       case "documentation"
@@ -5038,8 +5041,8 @@ function revIDESpecialFolderPath pKey, pParam
          return tPath
          break
       case "documentation cache"
-         put revEnvironmentUserDocsPath() & slash & "IDE" into tPath
-         revIDEEnsurePath tPath
+         put oxtEnvironmentUserDocsPath() & slash & "IDE" into tPath
+         oxtIDEEnsurePath tPath
          return tPath
          break
       case "api"
@@ -5048,8 +5051,8 @@ function revIDESpecialFolderPath pKey, pParam
             put "_" & pParam after pKey
          end if
          put item 1 to -3 of the filename of stack "home" & "/Documentation/html_viewer/resources/data/" & tolower(pKey) into tPath
-         if not revEnvironmentIsInstalled() then
-            revIDEEnsurePath tPath
+         if not oxtEnvironmentIsInstalled() then
+            oxtIDEEnsurePath tPath
          end if
          return tPath
          break
@@ -5061,7 +5064,7 @@ function revIDESpecialFolderPath pKey, pParam
          return item 1 to -3 of the filename of stack "home" & "/Toolset/palettes/tutorial"
          break
       case "user tutorial"
-         return revEnvironmentCustomizationPath() & "/Interactive Tutorials"
+         return oxtEnvironmentCustomizationPath() & "/Interactive Tutorials"
          break
       case "globals"
          return item 1 to -3 of the filename of stack "home" & "/Toolset/resources/supporting_files/global_properties"
@@ -5070,13 +5073,13 @@ function revIDESpecialFolderPath pKey, pParam
          return item 1 to -3 of the filename of stack "home" & "/Documentation/guides" into tPath
          break
       case "repo guides"
-         return revEnvironmentRepositoryPath() & "/docs/guides" into tPath
+         return oxtEnvironmentRepositoryPath() & "/docs/guides" into tPath
          break
    end switch
-end revIDESpecialFolderPath
+end oxtIDESpecialFolderPath
 
-on revIDEEnsurePath pPath
-   if there is a folder pPath then exit revIDEEnsurePath
+on oxtIDEEnsurePath pPath
+   if there is a folder pPath then exit oxtIDEEnsurePath
 
    local tPath
    set the itemdel to "/"
@@ -5093,7 +5096,7 @@ on revIDEEnsurePath pPath
 
       create folder tPath
    end repeat
-end revIDEEnsurePath
+end oxtIDEEnsurePath
 
 /*
 Returns the URL to a web page
@@ -5104,38 +5107,38 @@ returns (string): an http url to a wb page
 
 Example:
 local tExtensionSearchPage
-put revIDEWebPageURL("extensionsSearch") into tExtensionSearchPage
+put oxtIDEWebPageURL("extensionsSearch") into tExtensionSearchPage
 */
-function revIDEWebPageURL pKey
+function oxtIDEWebPageURL pKey
    switch pKey
       case "extensions"
          return "http://www.livecode.com/products/extensions/"
          break
    end switch
-end revIDEWebPageURL
+end oxtIDEWebPageURL
 
-function revIDEFrameBehavior
+function oxtIDEFrameBehavior
    return the long ID of stack "revPaletteBehavior"
-end revIDEFrameBehavior
+end oxtIDEFrameBehavior
 
-function revIDEInspectorBehavior
+function oxtIDEInspectorBehavior
    return the long ID of stack "revInspectorBehavior"
-end revIDEInspectorBehavior
+end oxtIDEInspectorBehavior
 
-function revIDEDataViewBehavior
+function oxtIDEDataViewBehavior
    return the long ID of button "DataView Behavior" of stack "revDataViewControl" of stack "revCore"
-end revIDEDataViewBehavior
+end oxtIDEDataViewBehavior
 
 local sMilliseconds
-on revIDEStartTiming
+on oxtIDEStartTiming
    put the milliseconds into sMilliseconds
-end revIDEStartTiming
+end oxtIDEStartTiming
 
-on revIDEEndTiming
+on oxtIDEEndTiming
    return the milliseconds - sMilliseconds
-end revIDEEndTiming
+end oxtIDEEndTiming
 
-on revIDESetCursor pCursor
+on oxtIDESetCursor pCursor
    lock cursor
    if pCursor is among the items of "busy,watch,array,cross,hand,ibeam,plus,help" then
       do "set the cursor to" && pCursor
@@ -5149,13 +5152,13 @@ on revIDESetCursor pCursor
    # Load the image for the cursor if it doesn't exists
    if there is not an image pCursor of me then
       local tImagePath
-      put revIDEThemePath() & slash & pCursor & ".png" into tImagePath
+      put oxtIDEThemePath() & slash & pCursor & ".png" into tImagePath
 
-      if there is not a file tImagePath then exit revIDESetCursor
+      if there is not a file tImagePath then exit oxtIDESetCursor
       set the filename of the templateimage to tImagePath
       set the visible of the templateimage to false
       create image pCursor
-      set the id of it to revIDENewIconID()
+      set the id of it to oxtIDENewIconID()
       reset the templateimage
    end if
 
@@ -5165,29 +5168,29 @@ on revIDESetCursor pCursor
 
    set the defaultstack to tDefaultStack
    unlock messages
-end revIDESetCursor
+end oxtIDESetCursor
 
-on revIDEResetCursor
+on oxtIDEResetCursor
    unlock cursor
-end revIDEResetCursor
+end oxtIDEResetCursor
 
 /*
 Use to tell the IDE that an action being performed is running slowly. The IDE will change the cursor and display the message as appropriate.
 pMessage (String): A optional message that will be displayed when slow tasks are running
 tag:affordances
 */
-on revIDEShowLoading pMessage
+on oxtIDEShowLoading pMessage
    lock cursor
    set the cursor to watch
-end revIDEShowLoading
+end oxtIDEShowLoading
 
 /*
-Use along with [revIDEShowLoading] to instruct the IDE when a task is running slowly. Once the task is complete, call revIDEHideLoading to reset the IDE to its normal mode
+Use along with [oxtIDEShowLoading] to instruct the IDE when a task is running slowly. Once the task is complete, call oxtIDEHideLoading to reset the IDE to its normal mode
 tag:affordances
 */
-on revIDEHideLoading
+on oxtIDEHideLoading
    unlock cursor
-end revIDEHideLoading
+end oxtIDEHideLoading
 
 local sDefaultFolderList
 /**
@@ -5196,24 +5199,24 @@ Stores the current default folder.
 Parameters:
 pFolder (optional string): The new defaultFolder
 
-Related: revIDEPopDefaultFolder
+Related: oxtIDEPopDefaultFolder
 
 Example:
 on myHandler
-   revIDEPushDefaultFolder "/"
+   oxtIDEPushDefaultFolder "/"
    repeat for each line tLine in the files
       # Do something to the files
    end repeat
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
 end myHandler
 
 Description:
 Pushes the current defaultFolder onto a list of defaultFolders.
 If <pFolder> is specified, then the defaultFolder is set to <pFolder>.
-revIDEPopDefaultFolder then pops the list and sets the 
+oxtIDEPopDefaultFolder then pops the list and sets the 
 default folder to the popped value.
 **/
-on revIDEPushDefaultFolder pFolder
+on oxtIDEPushDefaultFolder pFolder
    put the defaultfolder into sDefaultFolderList[the number of elements in sDefaultFolderList + 1]
    
    local tError
@@ -5226,28 +5229,28 @@ on revIDEPushDefaultFolder pFolder
    end if
    
    return tError
-end revIDEPushDefaultFolder
+end oxtIDEPushDefaultFolder
 
 /**
 Restores the default folder to the last saved path.
 
-Related: revIDEPushDefaultFolder
+Related: oxtIDEPushDefaultFolder
 
 Example:
 on myHandler
-   revIDEPushDefaultFolder
+   oxtIDEPushDefaultFolder
    set the defaultfolder to "/"
    repeat for each line tLine in the files
       # Do something to the files
    end repeat
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
 end myHandler
 
 Description:
 Pops the last stored defaultFolder and sets the 
 default folder to the popped value.
    **/
-on revIDEPopDefaultFolder
+on oxtIDEPopDefaultFolder
    local tToPop
    put the number of elements in sDefaultFolderList into tToPop
    if tToPop is 0 then return __revIDEError("Mismatched default folder store / restore")
@@ -5259,30 +5262,30 @@ on revIDEPopDefaultFolder
    end if
    delete variable sDefaultFolderList[tToPop]
    return tError  
-end revIDEPopDefaultFolder
+end oxtIDEPopDefaultFolder
 
 /*
 summary: Outputs a flat version of an array to the messagebox.
 pArray (Array): The array you which to convert
 returns (String): A text representation of the array with indented with the tab character for readability
 */  
-on revPutArray pArray
+on oxtPutArray pArray
    if the number of elements of pArray is 0 then
       put "not an array"
-      exit revPutArray
+      exit oxtPutArray
    end if
-   put revFormatArrayForDisplay(pArray)
-end revPutArray
+   put oxtFormatArrayForDisplay(pArray)
+end oxtPutArray
 
 /*
 summary: Converts an array into a human readable format that can be output to the message box when debugging.
 pArray (Array): The array you which to convert
 returns (String): A text representation of the array with indented with the tab character for readability
 */
-function revFormatArrayForDisplay pArray
+function oxtFormatArrayForDisplay pArray
    if (the keys of pArray) is empty then
       put "not an array"
-      exit revFormatArrayForDisplay
+      exit oxtFormatArrayForDisplay
    end if
 
    local pLevel, pCounter, pList
@@ -5294,11 +5297,11 @@ function revFormatArrayForDisplay pArray
    put __dumpArrayRecurse(pArray, pLevel, pCounter, pList) into pList
 
    return pList
-end revFormatArrayForDisplay
+end oxtFormatArrayForDisplay
 
-on revIDEResizeImageInBounds tImageID, tDesiredWidth,tDesiredHeight
-   if not exists(tImageID) then exit revIDEResizeImageInBounds
-   if the width of tImageID < tDesiredWidth and the height of tImageID < tDesiredHeight then exit revIDEResizeImageInBounds
+on oxtIDEResizeImageInBounds tImageID, tDesiredWidth,tDesiredHeight
+   if not exists(tImageID) then exit oxtIDEResizeImageInBounds
+   if the width of tImageID < tDesiredWidth and the height of tImageID < tDesiredHeight then exit oxtIDEResizeImageInBounds
 
    local tCurrentWidth, tCurrentHeight
    put the width of tImageID into tCurrentWidth
@@ -5314,21 +5317,21 @@ on revIDEResizeImageInBounds tImageID, tDesiredWidth,tDesiredHeight
    set the height of tImageID to the height of tImageID * tscaleFactor
    unlock messages
    unlock screen
-end revIDEResizeImageInBounds
+end oxtIDEResizeImageInBounds
 
 /*
 Returns a list of all the display names of stacks recognised by the IDE as a palette.
 */
-function revIDEAvailablePalettes
+function oxtIDEAvailablePalettes
    return "Menubar,Tools,Inspector,Message Box,Project Browser,Extension Manager,Extension Builder,Start Center,Welcome,Menu Builder,Message Watcher,Plugin Preferences," \
    & "Standalone Settings,About,Dictionary,Guide,Resource Center,Preferences,Search,Snippet Viewer"
-end revIDEAvailablePalettes
+end oxtIDEAvailablePalettes
 
-function revIDEPaletteToStackName pPalette
+function oxtIDEPaletteToStackName pPalette
    # This abstraction is here because other aspects of the IDE need to know the avaiable palettes.
    # For example, the view menu listing all the available palettes and their state. Leaving this check 
-   # in, rather than having a default in the switch forces developers to add any new palettes to revIDEAvailablePalettes()
-   if pPalette is not among the items of revIDEAvailablePalettes() then
+   # in, rather than having a default in the switch forces developers to add any new palettes to oxtIDEAvailablePalettes()
+   if pPalette is not among the items of oxtIDEAvailablePalettes() then
       return __revIDEError("No available palette with name" && pPalette)
    end if
    
@@ -5374,7 +5377,7 @@ function revIDEPaletteToStackName pPalette
       case "snippet viewer"
          return "revIDESnippetViewer"
    end switch
-end revIDEPaletteToStackName
+end oxtIDEPaletteToStackName
 
 /*
 Summary: Move an IDE stack's window whole onto the screen it is on
@@ -5388,24 +5391,24 @@ screen (the screen less the taskbar, the Dock and the menu bar) when part of
 it is outside: a palette left where a screen no longer is, or a dialog that
 the engine placed above the top of the screen. A window that fits is not
 moved. In the web IDE the page below the menu bar is the screen, and a
-window that is larger is made to fit it (revWebIDEKeepOnPage). Where the
+window that is larger is made to fit it (oxtWebIDEKeepOnPage). Where the
 window is then is kept as its palette's place (palette_rect_ and its name).
 
 The back script calls it as each IDE stack opens (preOpenStack), so a
 stack whose own preOpenStack does not pass the message is left where the
 engine put it.
 */
-on revIDEEnsureOnscreen pStackName
+on oxtIDEEnsureOnscreen pStackName
    # Ensure the stack exists
    if there is not a stack pStackName then return __revIDEError("No such stack:" && pStackName)
    
    -- OXT-Beyond: in the web IDE the page is the screen, and no window
    -- manager keeps a window on it: a palette wider or taller than the page
    -- is made to fit, below the menu bar (revWebIDELibrary)
-   if revEnvironmentIsWeb() then
-      revWebIDEKeepOnPage pStackName
-      revIDESetPaletteRectPreference pStackName
-      exit revIDEEnsureOnscreen
+   if oxtEnvironmentIsWeb() then
+      oxtWebIDEKeepOnPage pStackName
+      oxtIDESetPaletteRectPreference pStackName
+      exit oxtIDEEnsureOnscreen
    end if
 
    local tScreenRect
@@ -5427,8 +5430,8 @@ on revIDEEnsureOnscreen pStackName
       set the bottom of stack pStackName to item 4 of tScreenRect
    end if
    
-   revIDESetPaletteRectPreference pStackName
-end revIDEEnsureOnscreen
+   oxtIDESetPaletteRectPreference pStackName
+end oxtIDEEnsureOnscreen
 
 /*
 Positions the palette.
@@ -5436,11 +5439,11 @@ Positions the palette.
 If the user has set a previous moved a palette, the palette is returned to that position. 
 If the palette is being opened for the first time, it is placed in a predetermined position
 */
-on revIDEPositionPalette pStackName
-   if there is not a stack pStackName then exit revIDEPositionPalette
+on oxtIDEPositionPalette pStackName
+   if there is not a stack pStackName then exit oxtIDEPositionPalette
    
    local tRect
-   put revIDEGetPaletteRectPreference(pStackName) into tRect
+   put oxtIDEGetPaletteRectPreference(pStackName) into tRect
    
    if __isRect(tRect) then
       # A previous stored rect was found for the stack. Restore is position if possible.
@@ -5462,19 +5465,19 @@ on revIDEPositionPalette pStackName
          case "revMenuBar"
          case "message box"
          case "revDictionary"
-            revIDEPositionPaletteDefault pStackName
+            oxtIDEPositionPaletteDefault pStackName
             break
          case "revTools"
             local tOldPref
-            put revIDEGetPreference("cToolsTopLeft") into tOldPref
+            put oxtIDEGetPreference("cToolsTopLeft") into tOldPref
             if tOldPref is not empty then
                set the topleft of stack pStackName to tOldPref
             else
-               revIDEPositionPaletteDefault pStackName
+               oxtIDEPositionPaletteDefault pStackName
             end if
          default
-            if pStackName begins with revIDEScriptEditorPrefix() then
-               revIDEPositionPaletteDefault pStackName
+            if pStackName begins with oxtIDEScriptEditorPrefix() then
+               oxtIDEPositionPaletteDefault pStackName
             end if
             break
       end switch
@@ -5488,15 +5491,15 @@ on revIDEPositionPalette pStackName
    if pStackName is "revTools" then dispatch "toolsFitPlace" to stack pStackName
    
    # AL-2015-09-15: [[ Bug 15745 ]] Ensure palettes don't get placed off screen
-   revIDEEnsureOnscreen pStackName
+   oxtIDEEnsureOnscreen pStackName
    
-end revIDEPositionPalette
+end oxtIDEPositionPalette
 
 constant kToolsMenubarGap = 25
-on revIDEPositionPaletteDefault pStackName
+on oxtIDEPositionPaletteDefault pStackName
    # No previous rect was found for stack to calculate the appropriate position for the stack
    local tScreenHeight, tScreenWidth, tScreenRect
-   put revIDEStackScreenRect(pStackName, true) into tScreenRect
+   put oxtIDEStackScreenRect(pStackName, true) into tScreenRect
    put item 4 of tScreenRect - item 2 of tScreenRect into tScreenHeight
    put item 3 of tScreenRect - item 1 of tScreenRect into tScreenWidth
    
@@ -5506,7 +5509,7 @@ on revIDEPositionPaletteDefault pStackName
          break
       case "revTools"
          local tMenuBar
-         put revIDEPaletteToStackName("menubar") into tMenuBar
+         put oxtIDEPaletteToStackName("menubar") into tMenuBar
          local tTop
          put the bottom of stack tMenuBar into tTop
          add kToolsMenubarGap to tTop
@@ -5523,7 +5526,7 @@ on revIDEPositionPaletteDefault pStackName
          # default screen
          
          ## If the stack is a Script Editor ensure it will fit on screen
-         if pStackName begins with revIDEScriptEditorPrefix() then 
+         if pStackName begins with oxtIDEScriptEditorPrefix() then 
             -- OXT-Beyond: no smaller than the editor's minWidth and
             -- minHeight (500 by 250), as far as the screen allows. On a
             -- screen under 1250 wide the middle 40% was narrower than the
@@ -5547,7 +5550,7 @@ on revIDEPositionPaletteDefault pStackName
          break
    end switch
    
-end revIDEPositionPaletteDefault
+end oxtIDEPositionPaletteDefault
 
 function __isRect pRect
    # Check it has 4 items
@@ -5570,10 +5573,10 @@ function __isRect pRect
    return true
 end __isRect
 
-on revIDESetPaletteRectPreference pStackName
+on oxtIDESetPaletteRectPreference pStackName
    # If the stack is iconic its topleft is -32000,-32000, so don't store the rect
    if the iconic of stack pStackName then
-      exit revIDESetPaletteRectPreference
+      exit oxtIDESetPaletteRectPreference
    end if
    -- OXT-Beyond: nor for a stack named by a file in the temporary folder
    -- (a stack with no name of its own takes its file's path as its name):
@@ -5581,44 +5584,44 @@ on revIDESetPaletteRectPreference pStackName
    -- would ever read again, and the preferences file grew with every run.
    -- From Mark Wieder's HyperXTalk pull request #623, which skips names
    -- that begin with /tmp; this skips any OS's temporary folder.
-   if revIDEStackNameIsTempPath(pStackName) then
-      exit revIDESetPaletteRectPreference
+   if oxtIDEStackNameIsTempPath(pStackName) then
+      exit oxtIDESetPaletteRectPreference
    end if
    
    local tRect
    put the rect of stack pStackName into tRect
    replace " " with "_" in pStackName
-   revIDESetPreference "palette_rect_" & pStackName, tRect
-end revIDESetPaletteRectPreference
+   oxtIDESetPreference "palette_rect_" & pStackName, tRect
+end oxtIDESetPaletteRectPreference
 
-function revIDEGetPaletteRectPreference pStackName
+function oxtIDEGetPaletteRectPreference pStackName
    local tRect
    replace " " with "_" in pStackName
-   put revIDEGetPreference("palette_rect_" & pStackName) into tRect
+   put oxtIDEGetPreference("palette_rect_" & pStackName) into tRect
    # If the palette rect was stored when it was iconic, return empty
    if item 1 to 2 of tRect is "-32000,-32000" then
       return empty
    end if
    
    return tRect
-end revIDEGetPaletteRectPreference
+end oxtIDEGetPaletteRectPreference
 
-on revIDEClearPaletteRects
+on oxtIDEClearPaletteRects
    local tPreferenceNames
-   put revIDEPreferenceNames() into tPreferenceNames
+   put oxtIDEPreferenceNames() into tPreferenceNames
    repeat for each line tPreference in tPreferenceNames
       if tPreference begins with "palette_rect_" then
-         revIDESetPreference tPreference, "0" 
+         oxtIDESetPreference tPreference, "0" 
       end if
    end repeat
-end revIDEClearPaletteRects
+end oxtIDEClearPaletteRects
 
 -- OXT-Beyond: whether pStackName is the path of a file in the temporary
 -- folder (/tmp, or the OS's own: specialFolderPath("temporary")), with
 -- either kind of slash. Spaces count as underscores, so a name read back
--- from a palette_rect_ preference (revIDESetPaletteRectPreference makes
+-- from a palette_rect_ preference (oxtIDESetPaletteRectPreference makes
 -- them underscores) is recognised as well.
-function revIDEStackNameIsTempPath pStackName
+function oxtIDEStackNameIsTempPath pStackName
    local tName, tTemp, tTemps
    put pStackName into tName
    replace backslash with slash in tName
@@ -5643,13 +5646,13 @@ function revIDEStackNameIsTempPath pStackName
       end if
    end repeat
    return false
-end revIDEStackNameIsTempPath
+end oxtIDEStackNameIsTempPath
 
 -- OXT-Beyond: takes out the palette_rect_ preferences that earlier
 -- versions stored for stacks named by a temporary file (see
--- revIDESetPaletteRectPreference), once, as the IDE starts. Returns how
+-- oxtIDESetPaletteRectPreference), once, as the IDE starts. Returns how
 -- many it took out; the preferences are saved only if it took any.
-function revIDEForgetTempPaletteRects
+function oxtIDEForgetTempPaletteRects
    local tProps, tKey, tCount
    put 0 into tCount
    if there is not a stack "revPreferences" then
@@ -5658,21 +5661,21 @@ function revIDEForgetTempPaletteRects
    put the customProperties of stack "revPreferences" into tProps
    repeat for each key tKey in tProps
       if tKey begins with "palette_rect_" and \
-            revIDEStackNameIsTempPath(char (length("palette_rect_") + 1) to -1 of tKey) then
+            oxtIDEStackNameIsTempPath(char (length("palette_rect_") + 1) to -1 of tKey) then
          delete variable tProps[tKey]
          add 1 to tCount
       end if
    end repeat
    if tCount > 0 then
       set the customProperties of stack "revPreferences" to tProps
-      revInternal__SavePreferences
+      oxtInternal__SavePreferences
    end if
    return tCount
-end revIDEForgetTempPaletteRects
+end oxtIDEForgetTempPaletteRects
 
-private function revIDEPaletteBarHeight pStackID
+private function oxtIDEPaletteBarHeight pStackID
    return the effective height of pStackID - the height of pStackID
-end revIDEPaletteBarHeight
+end oxtIDEPaletteBarHeight
 
 -- OXT-Beyond: the browser widget works unless Preferences > Compatibility
 -- turns it off (cDisableBrowserWidget, which also keeps it from loading) or,
@@ -5682,10 +5685,10 @@ end revIDEPaletteBarHeight
 -- LiveCode's test, ($LIVECODE_USE_CEF is 0), is also true when the variable
 -- is not set, so that the dictionary and the guides opened in the system's
 -- browser on Linux even with the browser widget working.
-function revIDEBrowserWidgetUnavailable
+function oxtIDEBrowserWidgetUnavailable
    if the cDisableBrowserWidget of stack "revPreferences" is true then return true
    return (the platform is "Linux") and ($LIVECODE_USE_CEF is not empty) and ($LIVECODE_USE_CEF is 0)
-end revIDEBrowserWidgetUnavailable
+end oxtIDEBrowserWidgetUnavailable
 
 /*
 Opens OXT-Beyond Home (palettes/home/revhub.livecodescript), the one window
@@ -5697,19 +5700,19 @@ the examples, at a place ("home", "academy", "howto", "guides" or
 pPlace (String): The place
 pPage (String): The page, or empty
 */
-function revIDEOpenHome pPlace, pPage
+function oxtIDEOpenHome pPlace, pPage
    local tPath, tError
-   put revIDESpecialFolderPath("Toolset") & "/palettes/home/revhub.livecodescript" into tPath
+   put oxtIDESpecialFolderPath("Toolset") & "/palettes/home/revhub.livecodescript" into tPath
    if there is no file tPath then
       return false
    end if
    try
-      dispatch "revHubShow" to stack tPath with pPlace, pPage
+      dispatch "oxtHubShow" to stack tPath with pPlace, pPage
    catch tError
       return false
    end try
    return it is "handled"
-end revIDEOpenHome
+end oxtIDEOpenHome
 
 /*
 Opens an IDE stack as a palette. In the future this should be changed so that
@@ -5720,22 +5723,22 @@ palette name.
 pPaletteName (String):The readable name of the palette to be opened
 pAsModeless (Boolean): Optional. True opens the Message Box, the Tools
 palette and the other stacks opened as palettes as modeless windows instead
-(revIDETogglePalette, for the Linux desktops where it keeps them modeless),
+(oxtIDETogglePalette, for the Linux desktops where it keeps them modeless),
 so that the window is opened once, in the mode it keeps.
-example: revIDEOpenPalette "inspector"
+example: oxtIDEOpenPalette "inspector"
 */
-command revIDEOpenPalette pPaletteName, pAsModeless
+command oxtIDEOpenPalette pPaletteName, pAsModeless
    local tExistingPalette, tPalette, tPaletteID
    
    local tStackName
-   put revIDEPaletteToStackName(pPaletteName) into tStackName
+   put oxtIDEPaletteToStackName(pPaletteName) into tStackName
    
    -- OXT-Beyond: LiveCode's Start Center and Welcome stacks are not
    -- installed (OXT-Beyond Home took their place: palettes/home). Asked
    -- for, Home opens at its welcome, so a script or a plugin that opened
    -- them still opens a welcome.
    if (pPaletteName is "start center" or pPaletteName is "welcome") and there is not a stack tStackName then
-      if revIDEOpenHome("home") then
+      if oxtIDEOpenHome("home") then
          return empty
       end if
    end if
@@ -5750,7 +5753,7 @@ command revIDEOpenPalette pPaletteName, pAsModeless
          break
       case "Welcome"
          local tStartCenter
-         put revIDEPaletteToStackName("start center") into tStartCenter
+         put oxtIDEPaletteToStackName("start center") into tStartCenter
          if the visible of stack tStartCenter is true then
             close stack tStartCenter
          end if
@@ -5788,7 +5791,7 @@ command revIDEOpenPalette pPaletteName, pAsModeless
          break
       case "dictionary"
       case "guide"
-         if revIDEBrowserWidgetUnavailable() then
+         if oxtIDEBrowserWidgetUnavailable() then
             local tWhich
             if pPaletteName is "dictionary" then
                put "api" into tWhich
@@ -5796,8 +5799,8 @@ command revIDEOpenPalette pPaletteName, pAsModeless
                put "guide" into tWhich
             end if
             
-            revIDEGenerateDictionaryHTML tWhich
-            launch url ("file:" & revIDEGetDictionaryUrl(tWhich))
+            oxtIDEGenerateDictionaryHTML tWhich
+            launch url ("file:" & oxtIDEGetDictionaryUrl(tWhich))
          else
             toplevel stack tStackName
          end if
@@ -5811,25 +5814,25 @@ command revIDEOpenPalette pPaletteName, pAsModeless
          return __revIDEError("No such palette:" && pPaletteName)
    end switch
    show stack tStackName
-   revIDEMessageSend "ideOpenPalette", pPaletteName
-end revIDEOpenPalette
+   oxtIDEMessageSend "ideOpenPalette", pPaletteName
+end oxtIDEOpenPalette
 
-function revIDEPaletteIsVisible pPaletteName
+function oxtIDEPaletteIsVisible pPaletteName
    local tStackName
-   put revIDEPaletteToStackName(pPaletteName) into tStackName
+   put oxtIDEPaletteToStackName(pPaletteName) into tStackName
    return the mode of stack tStackName is not 0 and the visible of stack tStackName
-end revIDEPaletteIsVisible
+end oxtIDEPaletteIsVisible
 
-on revIDEOpenInspectorForObjects pObjects
+on oxtIDEOpenInspectorForObjects pObjects
    lock screen
-   revIDEInspectObjects pObjects
+   oxtIDEInspectObjects pObjects
    unlock screen
-end revIDEOpenInspectorForObjects
+end oxtIDEOpenInspectorForObjects
 
 /*
 Returns a list of all the open Property Inspectors
 */
-function revIDEOpenPalettes pType
+function oxtIDEOpenPalettes pType
    local tStackList
    put the mainStacks into tStackList
    switch pType
@@ -5840,7 +5843,7 @@ function revIDEOpenPalettes pType
    end switch
 
    return __revIDEError("Not a valid palette type")
-end revIDEOpenPalettes
+end oxtIDEOpenPalettes
 
 /**
 Determines whether an object is considered part of the IDE
@@ -5849,20 +5852,20 @@ pLongID: The long id of the object.
 Returns (boolean):
 
 Description:
-Use the <revIDEObjectIsOnIDEStack> function to determine whether an object is
+Use the <oxtIDEObjectIsOnIDEStack> function to determine whether an object is
 considered part of the IDE, that is if it is on a stack whose mainstack is part
-of the IDE, according to the <revIDEStackIsIDEStack> function.
+of the IDE, according to the <oxtIDEStackIsIDEStack> function.
 
-References: revIDEStackIsIDEStack (function)
+References: oxtIDEStackIsIDEStack (function)
 **/
-function revIDEObjectIsOnIDEStack pLongID
+function oxtIDEObjectIsOnIDEStack pLongID
    if not exists(pLongID) then return false
    
    local tMainStack
    put ideMainStackOfObject(pLongID) into tMainStack
    
-   return revIDEStackIsIDEStack(tMainStack)
-end revIDEObjectIsOnIDEStack
+   return oxtIDEStackIsIDEStack(tMainStack)
+end oxtIDEObjectIsOnIDEStack
 
 /**
 Determines whether a stack is considered part of the IDE
@@ -5871,7 +5874,7 @@ pLongID: The long id of the stack.
 Returns (boolean):
 
 Description:
-Use the <revIDEStackIsIDEStack> function to determine whether a stack is
+Use the <oxtIDEStackIsIDEStack> function to determine whether a stack is
 considered part of the IDE.
 
 A stack is considered part of the IDE if it exists, and
@@ -5880,14 +5883,14 @@ A stack is considered part of the IDE if it exists, and
 * Its name is "message box, answer dialog, ask dialog, or home"
 
 >*Note:* If the name of the stack is already available, it is more efficient to
-use the <revIDEStackNameIsIDEStack> function.
+use the <oxtIDEStackNameIsIDEStack> function.
 
-References: revIDEStackNameIsIDEStack (function)
+References: oxtIDEStackNameIsIDEStack (function)
 **/
-function revIDEStackIsIDEStack pLongID
+function oxtIDEStackIsIDEStack pLongID
    if not exists(pLongID) then return false
-   return revIDEStackNameIsIDEStack(the short name of pLongID)
-end revIDEStackIsIDEStack
+   return oxtIDEStackNameIsIDEStack(the short name of pLongID)
+end oxtIDEStackIsIDEStack
 
 /**
 Determines whether a stack is considered part of the IDE
@@ -5896,7 +5899,7 @@ pStackName: The short name of the stack
 Returns (boolean):
 
 Description:
-Use the <revIDEStackNameIsIDEStack> function to determine whether a stack is
+Use the <oxtIDEStackNameIsIDEStack> function to determine whether a stack is
 considered part of the IDE, according to the name of the stack.
 
 A stack is considered part of the IDE if any of the following are satisfied:
@@ -5906,15 +5909,15 @@ A stack is considered part of the IDE if any of the following are satisfied:
 * Its name is "message box, answer dialog, ask dialog, or home"
 * Its _ideoverride property is true
 **/
-function revIDEStackNameIsIDEStack pStackName
-   -- call revStackNameIsIDEStack in revcommonlibrary
-   return revStackNameIsIDEStack(pStackName)
-end revIDEStackNameIsIDEStack
+function oxtIDEStackNameIsIDEStack pStackName
+   -- call oxtStackNameIsIDEStack in revcommonlibrary
+   return oxtStackNameIsIDEStack(pStackName)
+end oxtIDEStackNameIsIDEStack
 
-function revIDEItemiseArray pArray
+function oxtIDEItemiseArray pArray
    if (the keys of pArray) is empty then
       put "not an array"
-      exit revIDEItemiseArray
+      exit oxtIDEItemiseArray
    end if
 
    local pLevel, pCounter, pList, pParent
@@ -5941,7 +5944,7 @@ function revIDEItemiseArray pArray
    end repeat
 
    return pList
-end revIDEItemiseArray
+end oxtIDEItemiseArray
 
 function arrayRecurse pArray, pLevel, @pCounter, @pList, pParent
    local tKeys, tOrderedKeys, tChildren, tSingleKeys, tArrayKeys
@@ -6026,13 +6029,13 @@ end __escapeStringAndConvertLineEndings
 /*
 Install the given extension's user guide
 */
-on revIDEInstallUserGuide pGuideFolder, pExtensionName, pAuthor
+on oxtIDEInstallUserGuide pGuideFolder, pExtensionName, pAuthor
    local tGuideFile
    put pGuideFolder & slash & "guide.md" into tGuideFile
    
    # Convert the user guide to a JSON array to append to user guide data
    local tGuide
-   put revIDEUTF8FileContents(tGuideFile) into tGuide
+   put oxtIDEUTF8FileContents(tGuideFile) into tGuide
    if tGuide is empty then
       return "no user guide data"
    end if
@@ -6043,75 +6046,75 @@ on revIDEInstallUserGuide pGuideFolder, pExtensionName, pAuthor
    put quote & "data" & quote & ":" & __escapeStringAndConvertLineEndings(tGuide) & CR after tGuideJSON
    put "}" after tGuideJSON
    
-   revIDESetUTF8FileContents pGuideFolder & slash & "guide.js", tGuideJSON
+   oxtIDESetUTF8FileContents pGuideFolder & slash & "guide.js", tGuideJSON
    
    # Now regenerate the built guides
-   revIDERegenerateBuiltGuides
-end revIDEInstallUserGuide
+   oxtIDERegenerateBuiltGuides
+end oxtIDEInstallUserGuide
 
 /*
 Install the given extension's API
 */
-on revIDEInstallAPI pAPIFolder, pExtensionName, pAuthor
+on oxtIDEInstallAPI pAPIFolder, pExtensionName, pAuthor
    
    local tAPIFile
    put pAPIFolder & slash & "api.lcdoc" into tAPIFile
    
    # Convert the new API to a JSON array to append to API data
    local tAPIJSON
-   dispatch function "revDocsFormatAPIAsJSON" to stack "revDocsParser" with pExtensionName, pAuthor, tAPIFile
+   dispatch function "oxtDocsFormatAPIAsJSON" to stack "revDocsParser" with pExtensionName, pAuthor, tAPIFile
    put the result into tAPIJSON
    if tAPIJSON is empty then
       return "no documentation found"
    end if
    
-  revIDESetUTF8FileContents pAPIFolder & slash & "api.js", tAPIJSON
+  oxtIDESetUTF8FileContents pAPIFolder & slash & "api.js", tAPIJSON
    
    # Now regenerate the built APIs
-   revIDERegenerateBuiltAPIs
-end revIDEInstallAPI
+   oxtIDERegenerateBuiltAPIs
+end oxtIDEInstallAPI
 
-on revIDEGoToLCSDictionaryEntry pTag, pType
-   revIDEGoToDictionaryEntry "livecode_script", pTag, pType
-end revIDEGoToLCSDictionaryEntry
+on oxtIDEGoToLCSDictionaryEntry pTag, pType
+   oxtIDEGoToDictionaryEntry "livecode_script", pTag, pType
+end oxtIDEGoToLCSDictionaryEntry
 
-on revIDEGoToDictionaryEntry pLibrary, pTag, pType
-   if revIDEBrowserWidgetUnavailable() then
-      revIDEEnsureBrowserDictionary "api"
-      revIDEGenerateDictionaryHTML "api", pLibrary, pTag, pType
-      launch url ("file:" & revIDEGetDictionaryUrl("api"))
+on oxtIDEGoToDictionaryEntry pLibrary, pTag, pType
+   if oxtIDEBrowserWidgetUnavailable() then
+      oxtIDEEnsureBrowserDictionary "api"
+      oxtIDEGenerateDictionaryHTML "api", pLibrary, pTag, pType
+      launch url ("file:" & oxtIDEGetDictionaryUrl("api"))
    else
-      send "goToEntry pLibrary, pTag, pType" to stack revIDEPaletteToStackName("dictionary") 
+      send "goToEntry pLibrary, pTag, pType" to stack oxtIDEPaletteToStackName("dictionary") 
    end if
-   revIDEMessageSend "ideOpenPalette", "dictionary"
-end revIDEGoToDictionaryEntry
+   oxtIDEMessageSend "ideOpenPalette", "dictionary"
+end oxtIDEGoToDictionaryEntry
 
-command revIDEGoToExtensionAPI pKind
+command oxtIDEGoToExtensionAPI pKind
    local tType
-   put revIDEExtensionProperty(pKind, "type") into tType
+   put oxtIDEExtensionProperty(pKind, "type") into tType
    __GoToExtensionAPI pKind, tType
-end revIDEGoToExtensionAPI
+end oxtIDEGoToExtensionAPI
 
 private command __GoToExtensionAPI pKind, pType
    local tName, tLibrary
-   put revIDEExtensionProperty(pKind, "title") into tName
+   put oxtIDEExtensionProperty(pKind, "title") into tName
    put tolower(pKind) into tLibrary
-   revIDEGoToDictionaryEntry tLibrary, tName, pType
+   oxtIDEGoToDictionaryEntry tLibrary, tName, pType
 end __GoToExtensionAPI
 
-command revIDEGoToWidgetAPI pKind
+command oxtIDEGoToWidgetAPI pKind
    __GoToExtensionAPI pKind, "widget"
-end revIDEGoToWidgetAPI
+end oxtIDEGoToWidgetAPI
 
-on revIDEGoToObjectAPI pObjectID
+on oxtIDEGoToObjectAPI pObjectID
    local tType
    put word 1 of pObjectID into tType
    if tType is "widget" then
-      revIDEGoToWidgetAPI the kind of pObjectID
+      oxtIDEGoToWidgetAPI the kind of pObjectID
    else
-      revIDEGoToDictionaryEntry "livecode_script", tType, "object"
+      oxtIDEGoToDictionaryEntry "livecode_script", tType, "object"
    end if
-end revIDEGoToObjectAPI
+end oxtIDEGoToObjectAPI
 
 #############
 # Properties API
@@ -6130,48 +6133,48 @@ private command __UnlockPropertyUpdates
    put false into sLockUpdates
 end __UnlockPropertyUpdates
 
-on revIDEPropertyLibraryInitialise
+on oxtIDEPropertyLibraryInitialise
    __UnlockPropertyUpdates
-end revIDEPropertyLibraryInitialise
+end oxtIDEPropertyLibraryInitialise
 
 ## Register new listeners for objects
-on revIDEPropertyRegisterListenerForObject pObject
+on oxtIDEPropertyRegisterListenerForObject pObject
    if exists(pObject) then
       _internal listen to pObject
    end if
-end revIDEPropertyRegisterListenerForObject
+end oxtIDEPropertyRegisterListenerForObject
 
 ## Deregister listeners for objects
-on revIDEPropertyDeregisterListenerForObject pObject
+on oxtIDEPropertyDeregisterListenerForObject pObject
    if exists(pObject) then
       _internal cancel listener for pObject
    end if
-end revIDEPropertyDeregisterListenerForObject
+end oxtIDEPropertyDeregisterListenerForObject
 
 ## Cancel all object listeners
-on revIDEPropertyCancelAllListeners
+on oxtIDEPropertyCancelAllListeners
    local tOldListeners
    put the revObjectListeners into tOldListeners
    repeat for each line tTarget in tOldListeners
       _internal cancel listener for tTarget
    end repeat
-end revIDEPropertyCancelAllListeners
+end oxtIDEPropertyCancelAllListeners
 
 local sObjListA
-on revIDEUnlockPropertyUpdates
+on oxtIDEUnlockPropertyUpdates
    __UnlockPropertyUpdates
-   revIDESendPropertyChanged the keys of sObjListA
+   oxtIDESendPropertyChanged the keys of sObjListA
    put empty into sObjListA
-end revIDEUnlockPropertyUpdates
+end oxtIDEUnlockPropertyUpdates
 
-on revIDESendPropertyChanged pObjectList
+on oxtIDESendPropertyChanged pObjectList
    repeat for each line tObject in pObjectList
       ideMessageSendWithTrigger "idePropertyChanged", tObject, tObject
    end repeat
-end revIDESendPropertyChanged
+end oxtIDESendPropertyChanged
 
 local sPropertyChangedMsgID
-on revIDEPropertyChanged pObjectList
+on oxtIDEPropertyChanged pObjectList
    if sLockUpdates is true then
       -- Accumulate a list of objects whose property changes were locked
       -- from triggering an ide message.
@@ -6179,30 +6182,30 @@ on revIDEPropertyChanged pObjectList
          put true into sObjListA[tObj]
       end repeat  
       
-      if "revIDEUnlockPropertyUpdates" is in the pendingMessages then
+      if "oxtIDEUnlockPropertyUpdates" is in the pendingMessages then
          cancel sPropertyChangedMsgID
       end if
       
       -- Postpone update until sThrottleTime millisecs has passed
-      send "revIDEUnlockPropertyUpdates" to me in sThrottleTime millisecs
+      send "oxtIDEUnlockPropertyUpdates" to me in sThrottleTime millisecs
       put the result into sPropertyChangedMsgID
-      exit revIDEPropertyChanged
+      exit oxtIDEPropertyChanged
    end if
    
-   revIDESendPropertyChanged pObjectList
-end revIDEPropertyChanged
+   oxtIDESendPropertyChanged pObjectList
+end oxtIDEPropertyChanged
 
-on revIDEHideProperty pProperty
+on oxtIDEHideProperty pProperty
 
-end revIDEHideProperty
+end oxtIDEHideProperty
 
-on revIDEShowProperty pProperty
+on oxtIDEShowProperty pProperty
 
-end revIDEShowProperty
+end oxtIDEShowProperty
 
-function revIDEPropertiesInfo pObjectList
-   return revIDEPropertiesInfoOfSection(pObjectList)
-end revIDEPropertiesInfo
+function oxtIDEPropertiesInfo pObjectList
+   return oxtIDEPropertiesInfoOfSection(pObjectList)
+end oxtIDEPropertiesInfo
 
 function __revIDEPropertiesInfoOfSection pObjectList, pSection
    repeat for each line tObject in pObjectList
@@ -6228,13 +6231,13 @@ function __revIDEPropertiesInfoOfSection pObjectList, pSection
    return tProperties
 end __revIDEPropertiesInfoOfSection
 
-function revIDEPropertiesInfoOfSection pObjectList, pSection
+function oxtIDEPropertiesInfoOfSection pObjectList, pSection
    local tSharedPropertiesA
    put __revIDEPropertiesInfoOfSection(pObjectList, pSection) into tSharedPropertiesA
 
    # Return ordered list
    if pSection is empty then
-      return __orderPropArray(tSharedPropertiesA, revIDEPropertySections())
+      return __orderPropArray(tSharedPropertiesA, oxtIDEPropertySections())
    else
       -- OXT-Beyond: one section's rows, ordered as that section is in the
       -- whole list (its "grouplist" there). This called __orderPropSection,
@@ -6244,7 +6247,7 @@ function revIDEPropertiesInfoOfSection pObjectList, pSection
       -- hands __orderPropSubArray for each section of the whole list
       return __orderPropSubArray(tSharedPropertiesA, true)
    end if
-end revIDEPropertiesInfoOfSection
+end oxtIDEPropertiesInfoOfSection
 
 private on __setPropertyOfObject pObject, pProperty, pValue
    if pProperty is "customProperties" then
@@ -6267,30 +6270,30 @@ function ideCheckStackName pName
    -- tperry, stop the error if I try to pick a name of a stack already in use
    put the openStacks into tOpenStacksList
    if tOpenStacksList contains pName then
-      answer error revIDELocalise("This stack name is already in use. Please choose a different name.")
+      answer error oxtIDELocalise("This stack name is already in use. Please choose a different name.")
       return false
    end if
    if char 1 to 3 of pName is "rev" then
-      answer warning revIDELocalise("Using rev in the first three characters of a stack name is reserved for use by the OXT-Beyond development environment and advanced users creating Plug-ins. If you use these characters, your stack may not behave as expected.") with revIDELocalise("OK") and revIDELocalise("Cancel")
-      if it is revIDELocalise("Cancel") then
+      answer warning oxtIDELocalise("Using rev in the first three characters of a stack name is reserved for use by the OXT-Beyond development environment and advanced users creating Plug-ins. If you use these characters, your stack may not behave as expected.") with oxtIDELocalise("OK") and oxtIDELocalise("Cancel")
+      if it is oxtIDELocalise("Cancel") then
          return false
       end if
    end if
    if pName is a number then
       beep
-      answer error revIDELocalise("You cannot set the name of a stack to a number.")
+      answer error oxtIDELocalise("You cannot set the name of a stack to a number.")
       return false
    end if
    if pName contains quote then 
       beep
-      answer error revIDELocalise("The name of the stack cannot contain quotes")
+      answer error oxtIDELocalise("The name of the stack cannot contain quotes")
       return false
    end if 
    
    return true
 end ideCheckStackName
 
-on revIDEPropertySet pObjectList, pProperty, pValue, pLockUpdates
+on oxtIDEPropertySet pObjectList, pProperty, pValue, pLockUpdates
    local tThrottlePropertyChanged
    put false into tThrottlePropertyChanged
    if the number of lines in pObjectList > 1 then
@@ -6305,7 +6308,7 @@ on revIDEPropertySet pObjectList, pProperty, pValue, pLockUpdates
    # Set stack edited before property change
    local tStacksListA, tStackShortNamesListA, tStack, tStackName
    repeat for each line tObject in pObjectList
-      put revIDEStackOfObject(tObject) into tStack
+      put oxtIDEStackOfObject(tObject) into tStack
       if not tStacksListA[tStack] then
          put true into tStacksListA[tStack]
          
@@ -6316,7 +6319,7 @@ on revIDEPropertySet pObjectList, pProperty, pValue, pLockUpdates
                local tOldName
                put the short name of tStack into tOldName
                set the name of tStack to tOldName
-               exit revIDEPropertySet
+               exit oxtIDEPropertySet
             end if
             
             put pValue into tStackName
@@ -6328,7 +6331,7 @@ on revIDEPropertySet pObjectList, pProperty, pValue, pLockUpdates
    end repeat
    
    repeat for each key tStackName in tStackShortNamesListA
-      revIDESetEdited tStackName
+      oxtIDESetEdited tStackName
    end repeat
    
    # Multi-object properties require the object list to be passed
@@ -6343,22 +6346,22 @@ on revIDEPropertySet pObjectList, pProperty, pValue, pLockUpdates
    end if
    
    unlock screen
-end revIDEPropertySet
+end oxtIDEPropertySet
 
 local sStoredPropsA
-on revIDEPropertyStore pObjectList, pProperty, pValue
+on oxtIDEPropertyStore pObjectList, pProperty, pValue
    put pValue into sStoredPropsA[pObjectList][pProperty]
-end revIDEPropertyStore
+end oxtIDEPropertyStore
 
-function revIDEPropertyRetrieveStored pObjectList, pProperty
+function oxtIDEPropertyRetrieveStored pObjectList, pProperty
    return sStoredPropsA[pObjectList][pProperty]
-end revIDEPropertyRetrieveStored
+end oxtIDEPropertyRetrieveStored
 
-function revIDECustomPropertiesGet pObjectID, pProperty
+function oxtIDECustomPropertiesGet pObjectID, pProperty
    return __customPropertyValue(pObjectID)
-end revIDECustomPropertiesGet
+end oxtIDECustomPropertiesGet
 
-on revIDECustomPropertiesSet pObject, pProperty, pValue
+on oxtIDECustomPropertiesSet pObject, pProperty, pValue
    local tOldPropertySet
    put the custompropertyset of pObject into tOldPropertySet
    set the custompropertysets of pObject to empty
@@ -6373,7 +6376,7 @@ on revIDECustomPropertiesSet pObject, pProperty, pValue
       set the customKeys of pObject to empty
    end if
    set the custompropertyset of pObject to tOldPropertySet
-end revIDECustomPropertiesSet
+end oxtIDECustomPropertiesSet
 
 private on __populatePropertyArray pObject, pPropertyValues, @xPropertiesA
    repeat for each key tPropertyName in pPropertyValues
@@ -6412,18 +6415,18 @@ private function __revIDEPropertiesOfObjectsInSection pObjectList, pSectionInfoA
    return tPropertyValuesA
 end __revIDEPropertiesOfObjectsInSection
 
-function revIDEPropertiesOfObjects pObjectList, pPropertyList
+function oxtIDEPropertiesOfObjects pObjectList, pPropertyList
    local tSharedProperties
-   put revIDEPropertiesInfo(pObjectList) into tSharedProperties
+   put oxtIDEPropertiesInfo(pObjectList) into tSharedProperties
    # Error if we didn't get an array back
    if tSharedProperties is not an array then
       return tSharedProperties
    end if
 
    return __revIDEPropertiesOfObjectsWithList(pObjectList, pPropertyList, tSharedProperties)
-end revIDEPropertiesOfObjects
+end oxtIDEPropertiesOfObjects
 
-function revIDEPropertiesOfSection pObjectList, pSection
+function oxtIDEPropertiesOfSection pObjectList, pSection
    local tSharedProperties
    put __revIDEPropertiesInfoOfSection(pObjectList, pSection) into tSharedProperties
    # Error if we didn't get an array back
@@ -6432,21 +6435,21 @@ function revIDEPropertiesOfSection pObjectList, pSection
    end if
 
    return __revIDEPropertiesOfObjectsInSection(pObjectList, tSharedProperties["grouplist"])
-end revIDEPropertiesOfSection
+end oxtIDEPropertiesOfSection
 
-function revIDEProperty pObjectList, pProperty
+function oxtIDEProperty pObjectList, pProperty
    return revIDEPropertiesOfObjectsWithList(pObjectList, pProperty)
-end revIDEProperty
+end oxtIDEProperty
 
-on revIDEPropertyReset pObjectList, pProperty
-end revIDEPropertyReset
+on oxtIDEPropertyReset pObjectList, pProperty
+end oxtIDEPropertyReset
 
-function revIDEPropertySections
+function oxtIDEPropertySections
 	// AL-2015-03-03: [[ Bug 14769 ]] Add 'Table' section to the property inspector
    return "Basic,Stack Files,Data Grid,Contents,Columns,Custom,Table,Colors,Effects,Icons,Position,Text,Advanced,Geometry Manager,Align Controls"
-end revIDEPropertySections
+end oxtIDEPropertySections
 
-function revIDEPropertySectionNameToIconName pName
+function oxtIDEPropertySectionNameToIconName pName
    switch pName
       case "basic"
          return "home"
@@ -6500,31 +6503,31 @@ function revIDEPropertySectionNameToIconName pName
          return "remove"
          break
    end switch
-end revIDEPropertySectionNameToIconName
+end oxtIDEPropertySectionNameToIconName
 
-function revIDEPaletteResourcePath pFilename, pTarget
+function oxtIDEPaletteResourcePath pFilename, pTarget
    if pTarget is empty then put the long ID of the target into pTarget
    local tPalettePath
    set the itemdel to slash
-   put item 1 to -2 of the filename of revIDEStackOfObject(pTarget) into tPalettePath
+   put item 1 to -2 of the filename of oxtIDEStackOfObject(pTarget) into tPalettePath
    if there is not a file tPalettePath & slash  & pFilename then
       return "file not found"
    end if
 
    return  tPalettePath & slash  & pFilename
-end revIDEPaletteResourcePath
+end oxtIDEPaletteResourcePath
 
-function revIDELastModifiedTimeOfFile pFolder, pFile
+function oxtIDELastModifiedTimeOfFile pFolder, pFile
    local tDetailedFiles
-   revIDEPushDefaultFolder pFolder
+   oxtIDEPushDefaultFolder pFolder
    put the detailed files into tDetailedFiles
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
    return item 5 of line lineOffset(urlEncode(pFile), tDetailedFiles) of tDetailedFiles
-end revIDELastModifiedTimeOfFile
+end oxtIDELastModifiedTimeOfFile
 
-function revIDELastModifiedTimeOfFilesInFolder pFolder, pRecursive
+function oxtIDELastModifiedTimeOfFilesInFolder pFolder, pRecursive
    local tDetailedFiles, tMax
-   revIDEPushDefaultFolder pFolder
+   oxtIDEPushDefaultFolder pFolder
    put the detailed files into tDetailedFiles
    sort tDetailedFiles descending numeric by item 5 of each
    put item 5 of line 1 of tDetailedFiles into tMax
@@ -6532,50 +6535,50 @@ function revIDELastModifiedTimeOfFilesInFolder pFolder, pRecursive
    if pRecursive then
       repeat for each line tFolder in the folders
          if tFolder is ".." then next repeat
-         put max(revIDELastModifiedTimeOfFilesInFolder(pFolder & slash & tFolder, pRecursive), tMax) into tMax
+         put max(oxtIDELastModifiedTimeOfFilesInFolder(pFolder & slash & tFolder, pRecursive), tMax) into tMax
       end repeat
    end if
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
    return tMax
-end revIDELastModifiedTimeOfFilesInFolder
+end oxtIDELastModifiedTimeOfFilesInFolder
 
-function revIDEExtensionFolders
+function oxtIDEExtensionFolders
    local tFoldersA
-   put revIDESpecialFolderPath("user extensions") into tFoldersA["user"]
+   put oxtIDESpecialFolderPath("user extensions") into tFoldersA["user"]
    
    local tCount = 0
-   repeat for each line tFolder in revEnvironmentExtensionsPaths()
+   repeat for each line tFolder in oxtEnvironmentExtensionsPaths()
       add 1 to tCount
       put tFolder into tFoldersA["ide" && tCount]
    end repeat
    return tFoldersA
-end revIDEExtensionFolders
+end oxtIDEExtensionFolders
 
-function revIDEDefaultExtensionIcon pType, pRetina
+function oxtIDEDefaultExtensionIcon pType, pRetina
    switch pType
       case "library"
          if pRetina is true then
-            return revIDESpecialFolderPath("images") & slash & "extension-library@extra-high.png"
+            return oxtIDESpecialFolderPath("images") & slash & "extension-library@extra-high.png"
          else
-            return revIDESpecialFolderPath("images") & slash & "extension-library.png"
+            return oxtIDESpecialFolderPath("images") & slash & "extension-library.png"
          end if
       case "widget"
       default
          if pRetina is true then
-            return revIDESpecialFolderPath("images") & slash & "extension-widget@extra-high.png"
+            return oxtIDESpecialFolderPath("images") & slash & "extension-widget@extra-high.png"
          else
-            return revIDESpecialFolderPath("images") & slash & "extension-widget.png"
+            return oxtIDESpecialFolderPath("images") & slash & "extension-widget.png"
          end if
    end switch
-end revIDEDefaultExtensionIcon
+end oxtIDEDefaultExtensionIcon
 
-function revIDEDefaultScript pObject, pHandler
+function oxtIDEDefaultScript pObject, pHandler
    local tDefaultScript, tType
    put ideObjectTypeFromObject(pObject) into tType
-   if revIDETypeOfObject(the name of pObject) is "widget" then
-      put revIDEWidgetDefaultScript(tType) into tDefaultScript
+   if oxtIDETypeOfObject(the name of pObject) is "widget" then
+      put oxtIDEWidgetDefaultScript(tType) into tDefaultScript
    else
-      put revIDEClassicObjectDefaultScript(tType) into tDefaultScript
+      put oxtIDEClassicObjectDefaultScript(tType) into tDefaultScript
    end if
    
    lock screen
@@ -6604,24 +6607,24 @@ function revIDEDefaultScript pObject, pHandler
    unlock messages
    unlock screen
    return line tHandlerStart to tHandlerEnd of tDefaultScript
-end revIDEDefaultScript
+end oxtIDEDefaultScript
 
-function revIDEClassicObjectDefaultScript pType
+function oxtIDEClassicObjectDefaultScript pType
    local tFolder
-   put revIDESpecialFolderPath("Object Default Scripts") into tFolder
+   put oxtIDESpecialFolderPath("Object Default Scripts") into tFolder
    if there is a stack (tFolder & slash & pType & ".livecodescript") then
       return the script of stack (tFolder & slash & pType & ".livecodescript")
    end if
    return empty
-end revIDEClassicObjectDefaultScript
+end oxtIDEClassicObjectDefaultScript
 
-function revIDEWidgetDefaultScript pKind
-   return revIDEExtensionProperty(pKind, "defaultScript")
-end revIDEWidgetDefaultScript
+function oxtIDEWidgetDefaultScript pKind
+   return oxtIDEExtensionProperty(pKind, "defaultScript")
+end oxtIDEWidgetDefaultScript
 
-function revIDEScriptEditorBehavior pWhich
+function oxtIDEScriptEditorBehavior pWhich
    local tPathToBehaviors
-   put revIDESpecialFolderPath("Toolset") & slash & "palettes" & slash & "script editor" & slash & "behaviors" into tPathToBehaviors
+   put oxtIDESpecialFolderPath("Toolset") & slash & "palettes" & slash & "script editor" & slash & "behaviors" into tPathToBehaviors
    switch pWhich
       case "common editor"
          return tPathToBehaviors & slash & "revsecommoneditorbehavior.livecodescript"
@@ -6668,11 +6671,11 @@ function revIDEScriptEditorBehavior pWhich
       default
          return empty
    end switch
-end revIDEScriptEditorBehavior
+end oxtIDEScriptEditorBehavior
 
-function revIDEMessageBoxBehavior pWhich
+function oxtIDEMessageBoxBehavior pWhich
    local tPathToBehaviors
-   put revIDESpecialFolderPath("Toolset") & slash & "palettes" & slash & "message box" & slash & "behaviors" into tPathToBehaviors
+   put oxtIDESpecialFolderPath("Toolset") & slash & "palettes" & slash & "message box" & slash & "behaviors" into tPathToBehaviors
    switch pWhich
       case "single line message"
          return tPathToBehaviors & slash & "revmessageboxsinglelinemessagebehavior.livecodescript"
@@ -6685,28 +6688,28 @@ function revIDEMessageBoxBehavior pWhich
       default
          return empty  
    end switch
-end revIDEMessageBoxBehavior
+end oxtIDEMessageBoxBehavior
 
-on revIDEAnswerDialogClosed
+on oxtIDEAnswerDialogClosed
    local tPopupSource
    put item 1 of line 1 of the executionContexts into tPopupSource
    ideMessageSend "ideAnswerDialogClosed", tPopupSource
-end revIDEAnswerDialogClosed
+end oxtIDEAnswerDialogClosed
 
-function revIDEAbsoluteRectOfPaletteObject pPaletteName, pObjectData
+function oxtIDEAbsoluteRectOfPaletteObject pPaletteName, pObjectData
    local tPaletteID
-   put the long id of stack revIDEPaletteToStackName(pPaletteName) into tPaletteID
-   return revIDEAbsoluteRectOfObject(tPaletteID, pObjectData)
-end revIDEAbsoluteRectOfPaletteObject
+   put the long id of stack oxtIDEPaletteToStackName(pPaletteName) into tPaletteID
+   return oxtIDEAbsoluteRectOfObject(tPaletteID, pObjectData)
+end oxtIDEAbsoluteRectOfPaletteObject
 
-function revIDEAbsoluteRectOfObject pStackID, pObjectData
+function oxtIDEAbsoluteRectOfObject pStackID, pObjectData
    dispatch function "absoluteRectOfObject" to stack pStackID with pObjectData
    return the result
-end revIDEAbsoluteRectOfObject
+end oxtIDEAbsoluteRectOfObject
 
-function revIDERelativeRectToAbsolute pRect, pStack
+function oxtIDERelativeRectToAbsolute pRect, pStack
    
-   if the short name of pStack begins with revIDEScriptEditorPrefix() and the platform is "macos" then
+   if the short name of pStack begins with oxtIDEScriptEditorPrefix() and the platform is "macos" then
       put item 1 of pRect + the effective left of pStack into item 1 of pRect
       put item 3 of pRect + the effective left of pStack into item 3 of pRect
       
@@ -6720,17 +6723,17 @@ function revIDERelativeRectToAbsolute pRect, pStack
       put item 4 of pRect + the top of pStack into item 4 of pRect
    end if
    return pRect
-end revIDERelativeRectToAbsolute
+end oxtIDERelativeRectToAbsolute
 
-on revIDEHighlightPaletteObject pPaletteName, pObjectData
+on oxtIDEHighlightPaletteObject pPaletteName, pObjectData
    local tPaletteID
-   put the long id of stack revIDEPaletteToStackName(pPaletteName) into tPaletteID
-   revIDEHighlightObject tPaletteID, pObjectData
-end revIDEHighlightPaletteObject
+   put the long id of stack oxtIDEPaletteToStackName(pPaletteName) into tPaletteID
+   oxtIDEHighlightObject tPaletteID, pObjectData
+end oxtIDEHighlightPaletteObject
 
-on revIDEHighlightObject pStackID, pObjectData
+on oxtIDEHighlightObject pStackID, pObjectData
    dispatch "highlightObject" to pStackID with pObjectData
-end revIDEHighlightObject
+end oxtIDEHighlightObject
 
 #############
 # Data grid
@@ -6913,7 +6916,7 @@ command CreateTemplateForControl pStack
    return theTemplateGroup
 end CreateTemplateForControl
 
-on revIDEDataGridAction pObj, pProperty
+on oxtIDEDataGridAction pObj, pProperty
    switch pProperty 
       case "row template"
          local tTemplate
@@ -6929,10 +6932,10 @@ on revIDEDataGridAction pObj, pProperty
          dispatch "ResetList" to pObj
          break
    end switch
-end revIDEDataGridAction
+end oxtIDEDataGridAction
 
 local sFirstRowHeaders
-on revIDESetDataGridProperty pObj, pProperty, pValue
+on oxtIDESetDataGridProperty pObj, pProperty, pValue
    switch pProperty 
       case "text"
          if sFirstRowHeaders[pObj] then
@@ -6949,13 +6952,13 @@ on revIDESetDataGridProperty pObj, pProperty, pValue
             put the dgText of pObj into tText
          end if
          put pValue into sFirstRowHeaders[pObj]
-         revIDESetDataGridProperty pObj, "text", tText
+         oxtIDESetDataGridProperty pObj, "text", tText
          break
       default
          set the dgProps[pProperty] of pObj to pValue
          break
    end switch
-end revIDESetDataGridProperty
+end oxtIDESetDataGridProperty
 
 private function __DataGridTextProperty pObject, pProperty, @rEffective
    local tRealProperty
@@ -6982,7 +6985,7 @@ private function __DataGridTextProperty pObject, pProperty, @rEffective
    return tValue
 end __DataGridTextProperty
 
-function revIDEGetDataGridProperty pObject, pProperty, @rEffective
+function oxtIDEGetDataGridProperty pObject, pProperty, @rEffective
    switch pProperty 
       case "row behavior"
          local tTemplate
@@ -7021,10 +7024,10 @@ function revIDEGetDataGridProperty pObject, pProperty, @rEffective
          return the dgProps[pProperty] of pObject
          break
    end switch
-end revIDEGetDataGridProperty
+end oxtIDEGetDataGridProperty
 
 local sCurrentColumn
-on revIDESetDataGridColumns pObject, pProperty, pValue
+on oxtIDESetDataGridColumns pObject, pProperty, pValue
    local tColumns, tCurrentColumn
    repeat with x = 1 to the number of elements in pValue
       if tColumns is empty then
@@ -7043,9 +7046,9 @@ on revIDESetDataGridColumns pObject, pProperty, pValue
    put tCurrentColumn into sCurrentColumn
    
    set the dgProps["columns"] of pObject to tColumns
-end revIDESetDataGridColumns
+end oxtIDESetDataGridColumns
 
-function revIDEGetDataGridColumns pObject, pProperty
+function oxtIDEGetDataGridColumns pObject, pProperty
    local tArray, tColumns, tCount
    put the dgProps["columns"] of pObject into tColumns
    repeat for each line tColumn in tColumns
@@ -7056,11 +7059,11 @@ function revIDEGetDataGridColumns pObject, pProperty
       put tColumn into tArray[tCount]["name"]
    end repeat
    return tArray
-end revIDEGetDataGridColumns
+end oxtIDEGetDataGridColumns
 
-on revIDESetDataGridColumnProperty pObject, pProperty, pValue
+on oxtIDESetDataGridColumnProperty pObject, pProperty, pValue
    if sCurrentColumn is empty then
-      exit revIDESetDataGridColumnProperty
+      exit oxtIDESetDataGridColumnProperty
    end if
    
    switch pProperty
@@ -7105,13 +7108,13 @@ on revIDESetDataGridColumnProperty pObject, pProperty, pValue
          set the dgColumnSortIsCaseSensitive[sCurrentColumn] of pObject to pValue
          break
       case "column behavior"
-         revIDENewDataGridColumnBehavior pObject
+         oxtIDENewDataGridColumnBehavior pObject
          break
    end switch
-   revIDEPropertyChanged pObject
-end revIDESetDataGridColumnProperty
+   oxtIDEPropertyChanged pObject
+end oxtIDESetDataGridColumnProperty
 
-function revIDEGetDataGridColumnProperty pObject, pProperty
+function oxtIDEGetDataGridColumnProperty pObject, pProperty
    switch pProperty
       case "column name"
          return sCurrentColumn
@@ -7168,9 +7171,9 @@ function revIDEGetDataGridColumnProperty pObject, pProperty
          return the dgColumnTemplate[sCurrentColumn] of pObject
          break
    end switch
-end revIDEGetDataGridColumnProperty
+end oxtIDEGetDataGridColumnProperty
 
-command revIDENewDataGridColumnBehavior pObject
+command oxtIDENewDataGridColumnBehavior pObject
    local tDefault
    put the defaultStack into tDefault
    
@@ -7226,9 +7229,9 @@ command revIDENewDataGridColumnBehavior pObject
    unlock messages
    
    send "resetList" to pObject
-end revIDENewDataGridColumnBehavior
+end oxtIDENewDataGridColumnBehavior
 
-on revIDESetTableProperty pObject, pProperty, pValue
+on oxtIDESetTableProperty pObject, pProperty, pValue
    local tWasTableObject
    put the cREVGeneral["table"] of pObject into tWasTableObject
    switch pProperty
@@ -7252,7 +7255,7 @@ on revIDESetTableProperty pObject, pProperty, pValue
          
          # Only change the contents if this was a table or is becoming one
          if pValue or tWasTableObject then
-         revDisplayFormattedData pObject
+         oxtDisplayFormattedData pObject
          end if
          
          if pValue then
@@ -7264,9 +7267,9 @@ on revIDESetTableProperty pObject, pProperty, pValue
          set the cRevTable[pProperty] of pObject to pValue
          break
    end switch
-end revIDESetTableProperty
+end oxtIDESetTableProperty
 
-function revIDEGetTableProperty pObject, pProperty
+function oxtIDEGetTableProperty pObject, pProperty
    switch pProperty
       case "basicTableObject"
          return the cREVGeneral["table"] of pObject
@@ -7277,17 +7280,17 @@ function revIDEGetTableProperty pObject, pProperty
          return the cRevTable[pProperty] of pObject
          break
    end switch
-end revIDEGetTableProperty
+end oxtIDEGetTableProperty
 
 
 constant kGradientSetOrder = "type,ramp,quality,repeat,mirror,wrap"
-on revIDESetGradientProperty pObject, pProperty, pValue
+on oxtIDESetGradientProperty pObject, pProperty, pValue
    local tOldValue
    put the pProperty of pObject into tOldValue
    
    if tOldValue is empty or pValue is empty then
       set the pProperty of pObject to pValue
-      exit revIDESetGradientProperty
+      exit oxtIDESetGradientProperty
    end if
    
    # Find out which keys have changed
@@ -7323,7 +7326,7 @@ on revIDESetGradientProperty pObject, pProperty, pValue
             break
       end switch
    end repeat
-end revIDESetGradientProperty
+end oxtIDESetGradientProperty
 
 private function __resolveStackFilePath pBasePath, pOtherPath
    set the itemdelimiter to "/"
@@ -7415,7 +7418,7 @@ private function __makePathRelative pFilename, pRootFolder
    return pFilename
 end __makePathRelative
 
-command revIDESetStackFilesProperty pObject, pProperty, pValue
+command oxtIDESetStackFilesProperty pObject, pProperty, pValue
    local tProcessedValue
    put empty into tProcessedValue
    
@@ -7443,10 +7446,10 @@ command revIDESetStackFilesProperty pObject, pProperty, pValue
    
    -- Set the stackFile property to the processed stackFile list
    set the stackFiles of pObject to tProcessedValue
-end revIDESetStackFilesProperty
+end oxtIDESetStackFilesProperty
 
 local sResizeA
-command revIDESetRectProperty pObject, pProperty, pValue
+command oxtIDESetRectProperty pObject, pProperty, pValue
    switch pProperty
       case "width"
          if pValue is "fit" then
@@ -7490,14 +7493,14 @@ command revIDESetRectProperty pObject, pProperty, pValue
          set the bottom of pObject to pValue
          break
    end switch
-end revIDESetRectProperty
+end oxtIDESetRectProperty
 
-function revIDEGetRectProperty pObject, pProperty
+function oxtIDEGetRectProperty pObject, pProperty
    switch pProperty
       case "resize"
          return sResizeA[pObject]
    end switch
-end revIDEGetRectProperty
+end oxtIDEGetRectProperty
 
 -- OXT-Beyond: a field's Scrollbar width in the Inspector, 12 or Standard.
 -- The engine takes a field's scrollbar width of 16 or 20 as the standard
@@ -7519,11 +7522,11 @@ end revIDEGetRectProperty
 -- set to, so it gets the look's 16 or 20 back, which it turns into the
 -- standard width when it shows a scrollbar. Any other value is set as a
 -- script sets it.
-command revIDESetScrollbarWidthProperty pObject, pProperty, pValue
+command oxtIDESetScrollbarWidthProperty pObject, pProperty, pValue
    local tStandard, tOther
    if pValue is not "standard" then
       set the scrollbarWidth of pObject to pValue
-      exit revIDESetScrollbarWidthProperty
+      exit oxtIDESetScrollbarWidthProperty
    end if
    if the lookAndFeel is "Motif" or the lookAndFeel is "Macintosh" then
       put 20 into tStandard
@@ -7538,7 +7541,7 @@ command revIDESetScrollbarWidthProperty pObject, pProperty, pValue
    if the scrollbarWidth of pObject is tOther then
       set the scrollbarWidth of pObject to tStandard
    end if
-end revIDESetScrollbarWidthProperty
+end oxtIDESetScrollbarWidthProperty
 
 -- The Inspector's Orientation of a scrollbar (a slider and a progress bar
 -- are scrollbars too). The engine has no setter for it: a scrollbar is
@@ -7553,11 +7556,11 @@ end revIDESetScrollbarWidthProperty
 -- sets it.
 --
 -- The Inspector reads the orientation through
--- revIDEGetScrollbarOrientationProperty, from the rect as the engine works
+-- oxtIDEGetScrollbarOrientationProperty, from the rect as the engine works
 -- it out, because the orientation property catches up only when the
 -- scrollbar is next drawn: on macOS that is after the script has finished,
 -- so straight after a change the Inspector would show the old one.
-function revIDEGetScrollbarOrientationProperty pObject, pProperty
+function oxtIDEGetScrollbarOrientationProperty pObject, pProperty
    if word 1 of the name of pObject is not "scrollbar" then
       return the pProperty of pObject
    end if
@@ -7565,21 +7568,21 @@ function revIDEGetScrollbarOrientationProperty pObject, pProperty
       return "horizontal"
    end if
    return "vertical"
-end revIDEGetScrollbarOrientationProperty
+end oxtIDEGetScrollbarOrientationProperty
 
-command revIDESetScrollbarOrientationProperty pObject, pProperty, pValue
+command oxtIDESetScrollbarOrientationProperty pObject, pProperty, pValue
    local tWidth, tHeight, tLoc
    if word 1 of the name of pObject is not "scrollbar" then
       set the pProperty of pObject to pValue
-      exit revIDESetScrollbarOrientationProperty
+      exit oxtIDESetScrollbarOrientationProperty
    end if
    if pValue is not among the items of "horizontal,vertical" then
-      exit revIDESetScrollbarOrientationProperty
+      exit oxtIDESetScrollbarOrientationProperty
    end if
    put the width of pObject into tWidth
    put the height of pObject into tHeight
    if (pValue is "horizontal") is (tWidth > tHeight) then
-      exit revIDESetScrollbarOrientationProperty
+      exit oxtIDESetScrollbarOrientationProperty
    end if
    put the loc of pObject into tLoc
    lock screen
@@ -7591,15 +7594,15 @@ command revIDESetScrollbarOrientationProperty pObject, pProperty, pValue
    end if
    set the loc of pObject to tLoc
    unlock screen
-end revIDESetScrollbarOrientationProperty
+end oxtIDESetScrollbarOrientationProperty
 
-command revIDESetImageFilename pObjectID, pProperty, pFilename
-   if revIDEGetPreference("cImageFileRelative") is not false then
+command oxtIDESetImageFilename pObjectID, pProperty, pFilename
+   if oxtIDEGetPreference("cImageFileRelative") is not false then
       local tStackPath, tFilePath
       set the itemDelimiter to "/"
-      put item 1 to -2 of the filename of stack revTargetStack(pObjectID) into tStackPath
+      put item 1 to -2 of the filename of stack oxtTargetStack(pObjectID) into tStackPath
       if tStackPath is not empty then
-         put revCalculateRelativePath(tStackPath, pFilename) into tFilePath
+         put oxtCalculateRelativePath(tStackPath, pFilename) into tFilePath
          if tFilePath begins with "./" then delete char 1 to 2 of tFilePath
          if tFilePath ends with pFilename then
             --full path contained in relative path, likely a different volume
@@ -7610,30 +7613,30 @@ command revIDESetImageFilename pObjectID, pProperty, pFilename
       end if
    end if
    set the filename of pObjectID to pFilename
-end revIDESetImageFilename
+end oxtIDESetImageFilename
 
 #############
 # Standalone Settings
 #############
 
-on revIDEStandaloneSettingsForStack pStackID
+on oxtIDEStandaloneSettingsForStack pStackID
    send "revStandaloneSettings" && quote & the short name of pStackID & quote to stack "revStandaloneSettings"
-end revIDEStandaloneSettingsForStack
+end oxtIDEStandaloneSettingsForStack
 
 private function __standaloneSettingsInfoFilename
    return "standaloneSettings.tsv"
 end __standaloneSettingsInfoFilename
 
-function revIDEStandaloneSettings pStack, pSection
+function oxtIDEStandaloneSettings pStack, pSection
    local tInfo
-   put revIDEStandaloneSettingsInfoOfSection(pSection) into tInfo
+   put oxtIDEStandaloneSettingsInfoOfSection(pSection) into tInfo
    
    return __revIDEStandaloneSettingsOfStackForExtension(pStack, tInfo)
-end revIDEStandaloneSettings
+end oxtIDEStandaloneSettings
 
-function revIDEStandaloneSettingsInfoOfSection pSection
+function oxtIDEStandaloneSettingsInfoOfSection pSection
    local tStandaloneDefinitionsPath
-   put revIDESpecialFolderPath("Standalone Settings Definitions") into tStandaloneDefinitionsPath
+   put oxtIDESpecialFolderPath("Standalone Settings Definitions") into tStandaloneDefinitionsPath
    
    local tInfoA
    put __propertyDataFromInfoFile(tStandaloneDefinitionsPath & slash & __standaloneSettingsInfoFilename()) into tInfoA
@@ -7642,25 +7645,25 @@ function revIDEStandaloneSettingsInfoOfSection pSection
    put __organisePropertyInfo(tInfoA) into tOrganisedA
    
    return __orderPropSubArray(tOrganisedA[pSection], true)
-end revIDEStandaloneSettingsInfoOfSection
+end oxtIDEStandaloneSettingsInfoOfSection
 
-function revIDEStandaloneSettingsInfoOfExtension pKind
+function oxtIDEStandaloneSettingsInfoOfExtension pKind
    local tInfoA
-   put revIDEExtensionStandaloneSettingsInfo(pKind, true) into tInfoA
+   put oxtIDEExtensionStandaloneSettingsInfo(pKind, true) into tInfoA
    
    local tSectionList
    -- At the moment all per-extension standalone settings are in
    -- the 'basic' section
    put __orderPropArray(tInfoA, "Basic") into tSectionList
    return tSectionList[1]["grouplist"]
-end revIDEStandaloneSettingsInfoOfExtension
+end oxtIDEStandaloneSettingsInfoOfExtension
 
-function revIDEStandaloneSettingsOfExtension pStack, pKind
+function oxtIDEStandaloneSettingsOfExtension pStack, pKind
    local tInfoA
-   put revIDEStandaloneSettingsInfoOfExtension(pKind) into tInfoA
+   put oxtIDEStandaloneSettingsInfoOfExtension(pKind) into tInfoA
    
    return __revIDEStandaloneSettingsOfStackForExtension(pStack, tInfoA, pKind)
-end revIDEStandaloneSettingsOfExtension
+end oxtIDEStandaloneSettingsOfExtension
 
 private function __revIDEStandaloneSettingsOfStackForExtension pStack, pInfoA, pExtension
    local tSettings
@@ -7690,34 +7693,34 @@ private function __revIDEStandaloneSettingsOfStackForExtension pStack, pInfoA, p
    return tPropsA
 end __revIDEStandaloneSettingsOfStackForExtension
 
-function revIDEStandaloneSettingsInfo
+function oxtIDEStandaloneSettingsInfo
    local tStandaloneDefinitionsPath
-   put revIDESpecialFolderPath("Standalone Settings Definitions") into tStandaloneDefinitionsPath
+   put oxtIDESpecialFolderPath("Standalone Settings Definitions") into tStandaloneDefinitionsPath
 
    local tInfoA
    put __propertyDataFromInfoFile(tStandaloneDefinitionsPath & slash & __standaloneSettingsInfoFilename()) into tInfoA
 
-   return __orderPropArray(__organisePropertyInfo(tInfoA), revIDEStandaloneSections())
-end revIDEStandaloneSettingsInfo
+   return __orderPropArray(__organisePropertyInfo(tInfoA), oxtIDEStandaloneSections())
+end oxtIDEStandaloneSettingsInfo
 
-on revIDEStandaloneSettingsSet pStack, pProperty, pValue
+on oxtIDEStandaloneSettingsSet pStack, pProperty, pValue
    set the cRevStandaloneSettings[pProperty] of pStack to pValue
-end revIDEStandaloneSettingsSet
+end oxtIDEStandaloneSettingsSet
 
-function revIDEStandaloneSections
+function oxtIDEStandaloneSections
 	// AL-2015-03-03: [[ Bug 14769 ]] Add 'Table' section to the property inspector
    return "General,Stacks,Copy Files,Mac,Windows,Linux,iOS,Android,Bug Reports"
-end revIDEStandaloneSections
+end oxtIDEStandaloneSections
 
-function revIDEStandaloneSectionNameToIconName pName
+function oxtIDEStandaloneSectionNameToIconName pName
    switch pName
       default
          return "remove"
          break
    end switch
-end revIDEStandaloneSectionNameToIconName
+end oxtIDEStandaloneSectionNameToIconName
 
-on revIDEOpenStack pFilePath
+on oxtIDEOpenStack pFilePath
    local tError, tStackName
    
    if there is not a file pFilePath then return __revIDEError("Specified file does not exist")
@@ -7732,27 +7735,27 @@ on revIDEOpenStack pFilePath
       answer error "There was a problem opening stack:" && pFilePath & cr & tError
       set the cursor to 1
    else
-      revIDEAddRecentStack pFilePath
+      oxtIDEAddRecentStack pFilePath
       
       # AL-2015-06-09: [[ Bug 14831 ]] If stack is script only, open in script editor
       if the scriptOnly of stack pFilePath then
-         revIDEEditScriptOfObject the long id of stack pFilePath
+         oxtIDEEditScriptOfObject the long id of stack pFilePath
       end if
    end if
-end revIDEOpenStack
+end oxtIDEOpenStack
 
-on revIDEHelpKeyPressed
+on oxtIDEHelpKeyPressed
    --send "menuPick" && quote & "Help Contents" & quote to btn "Help" of stack "revMenuBar"
-end revIDEHelpKeyPressed
+end oxtIDEHelpKeyPressed
 
-on revIDETogglePaletteView
+on oxtIDETogglePaletteView
    global gRevPalettes
    local tOpenStacks
    put the openStacks into tOpenStacks
    lock screen
    if gREVPalettes is empty then
       repeat for each line tStack in tOpenStacks
-         if tStack is revIDEPaletteToStackName("menubar") or not revIDEStackNameIsIDEStack(tStack) then next repeat
+         if tStack is oxtIDEPaletteToStackName("menubar") or not oxtIDEStackNameIsIDEStack(tStack) then next repeat
          if the mode of stack tStack is 4 and the visible of stack tStack then
             hide stack tStack
             put tStack & comma & lineOffset(tStack, tOpenStacks) & return after gREVPalettes
@@ -7776,49 +7779,49 @@ on revIDETogglePaletteView
       put empty into gREVPalettes
    end if
    unlock screen
-end revIDETogglePaletteView
+end oxtIDETogglePaletteView
 
 /**
 Lists the plugin stacks of the IDE.
 
 Example:
-put revIDEGetAllPlugins() -- the plugin stacks, one per line
+put oxtIDEGetAllPlugins() -- the plugin stacks, one per line
 
 Returns: The full paths of the stacks in the plugins folders of the IDE and
 of the user, and in the development plugins folder when there is one, one
 per line.
 
-References: revIDEPlugins (function)
+References: oxtIDEPlugins (function)
 */
-function revIDEGetAllPlugins
+function oxtIDEGetAllPlugins
    local tUserPlugins
-   put revAbsoluteFolderListing(revEnvironmentUserPluginsPath()) into tUserPlugins
+   put oxtAbsoluteFolderListing(oxtEnvironmentUserPluginsPath()) into tUserPlugins
    
    local tEnvironmentPlugins
-   put revAbsoluteFolderListing(revEnvironmentPluginsPath()) into tEnvironmentPlugins
+   put oxtAbsoluteFolderListing(oxtEnvironmentPluginsPath()) into tEnvironmentPlugins
    
    local tFinal
-   put revCombineFilePaths(tUserPlugins,tEnvironmentPlugins) into tFinal
+   put oxtCombineFilePaths(tUserPlugins,tEnvironmentPlugins) into tFinal
    
    local tDevelopmentPlugins
-   put revAbsoluteFolderListing(revEnvironmentDevelopmentPluginsPath()) into tDevelopmentPlugins
+   put oxtAbsoluteFolderListing(oxtEnvironmentDevelopmentPluginsPath()) into tDevelopmentPlugins
    
    if tDevelopmentPlugins is not empty then
-      put revCombineFilePaths(tFinal,tDevelopmentPlugins) into tFinal
+      put oxtCombineFilePaths(tFinal,tDevelopmentPlugins) into tFinal
    end if
    return tFinal
-end revIDEGetAllPlugins
+end oxtIDEGetAllPlugins
    
-on revIDEPopupContextualMenu pTargets
-   dispatch "revMenubarPopupContextualMenu" to stack revIDEPaletteToStackName("menubar") with pTargets
-end revIDEPopupContextualMenu
+on oxtIDEPopupContextualMenu pTargets
+   dispatch "oxtMenubarPopupContextualMenu" to stack oxtIDEPaletteToStackName("menubar") with pTargets
+end oxtIDEPopupContextualMenu
 
 local sPluginsA
-on revIDEUpdatePlugins
+on oxtIDEUpdatePlugins
    global gREVStartupList, gREVShutdownlist, gREVDontLoadMenus
    
    local tFinal
-   put revIDEGetAllPlugins() into tFinal
+   put oxtIDEGetAllPlugins() into tFinal
    
    put empty into gREVStartupList
    put empty into gREVShutdownList
@@ -7829,7 +7832,7 @@ on revIDEUpdatePlugins
       if there is a stack tStack then
          -- OXT-Beyond: with the settings kept in the user's preferences
          -- when the plugin's stack could not be saved
-         revIDEApplyPluginSettings tStack
+         oxtIDEApplyPluginSettings tStack
          put the short name of stack tStack into tName
          put tStack into tPluginsA[tName]["path"]
          if the cREVLoadInfo["load"] of stack tStack is "chosen" or the cREVLoadInfo["load"] of stack tStack is empty or the cREVLoadInfo["inMenu"] of stack tStack is true then
@@ -7866,27 +7869,27 @@ on revIDEUpdatePlugins
    if tPluginsChanged then
       ideMessageSend "idePluginsChanged"
    end if
-end revIDEUpdatePlugins
+end oxtIDEUpdatePlugins
 
 /**
 Information about the plugins of the IDE.
 
 Example:
-put the keys of revIDEPlugins() -- the names of the plugins
+put the keys of oxtIDEPlugins() -- the names of the plugins
 
 Returns: An array with an element for each plugin
 
 Description:
-The array that <revIDEPlugins> returns is keyed by the names of the
+The array that <oxtIDEPlugins> returns is keyed by the names of the
 plugin stacks. The element of a plugin has the "path" of its stack, and
 true in "menu" when it is in the Plugins menu, in "startup" when it opens
 when the IDE starts and in "shutdown" when it opens when the IDE quits.
 
-References: revIDEGetAllPlugins (function)
+References: oxtIDEGetAllPlugins (function)
 */
-function revIDEPlugins
+function oxtIDEPlugins
    return sPluginsA
-end revIDEPlugins
+end oxtIDEPlugins
 
 /*
 OXT-Beyond: the name of the open Application Browser, for the IDE's
@@ -7907,9 +7910,9 @@ them, and only the plugin's own stack (by its file) is taken for it, not a
 user's stack of the same name. Asking loads no stack: it reads the
 mainStacks and the openStacks.
 
-References: revIDEAppBrowserAppearance (command)
+References: oxtIDEAppBrowserAppearance (command)
 */
-function revIDEAppBrowserStack
+function oxtIDEAppBrowserStack
    if "App Browser" is among the lines of the openStacks then
       if the effective filename of stack "App Browser" ends with "/App Browser.livecode" then
          return "App Browser"
@@ -7919,24 +7922,24 @@ function revIDEAppBrowserStack
       return "revApplicationOverview"
    end if
    return empty
-end revIDEAppBrowserStack
+end oxtIDEAppBrowserStack
 
 -- OXT-Beyond: the stacks pStacks (a main stack and its substacks, by
 -- name, a line each), just removed from memory, leave the open
 -- Application Browser's list. The stacks are gone, so they are named, never
 -- asked about: asking about a stack that is not in memory reads it from
 -- its file
-command revIDEAppBrowserStacksRemoved pStacks
+command oxtIDEAppBrowserStacksRemoved pStacks
    local tBrowser, tError
-   put revIDEAppBrowserStack() into tBrowser
+   put oxtIDEAppBrowserStack() into tBrowser
    if tBrowser is empty or pStacks is empty then
-      exit revIDEAppBrowserStacksRemoved
+      exit oxtIDEAppBrowserStacksRemoved
    end if
    try
       send "revAODeleteStack line 1 of pStacks, pStacks" to stack tBrowser
    catch tError
    end try
-end revIDEAppBrowserStacksRemoved
+end oxtIDEAppBrowserStacksRemoved
 
 /*
 OXT-Beyond: the open Application Browser's names (its tree's links) in a
@@ -7947,7 +7950,7 @@ The App Browser plugin shows the names of stacks, cards and controls as
 links in mid grey (127,127,127), which hardly reads on a dark window and
 is only 4 to 1 against its light one, under the 4.5 to 1 that text needs
 (richmond62 asked for clearer text, openxtalk.org p=26048). With the
-desktop dark (revIDEAppearanceIsDark), its stack's linkColor is a light
+desktop dark (oxtIDEAppearanceIsDark), its stack's linkColor is a light
 grey (208,208,208); light, a dark grey (64,64,64), 10 to 1 against white.
 A linkColor that is none of the three (set by hand) is kept. It is run
 when the plugin opens and when the system's appearance changes. The
@@ -7955,18 +7958,18 @@ plugin's file is not changed and it is not marked as edited.
 
 Parameters:
 pDark (boolean): true for a dark window, false for a light one; empty asks
-revIDEAppearanceIsDark
+oxtIDEAppearanceIsDark
 
-References: revIDEAppBrowserStack (function)
+References: oxtIDEAppBrowserStack (function)
 */
-command revIDEAppBrowserAppearance pDark
+command oxtIDEAppBrowserAppearance pDark
    local tBrowser
-   put revIDEAppBrowserStack() into tBrowser
+   put oxtIDEAppBrowserStack() into tBrowser
    if tBrowser is not "App Browser" then
-      exit revIDEAppBrowserAppearance
+      exit oxtIDEAppBrowserAppearance
    end if
    if pDark is not among the items of "true,false" then
-      put revIDEAppearanceIsDark() into pDark
+      put oxtIDEAppearanceIsDark() into pDark
    end if
    if pDark then
       if the linkColor of stack tBrowser is among the lines of ("127,127,127" & return & "64,64,64") then
@@ -7976,8 +7979,8 @@ command revIDEAppBrowserAppearance pDark
       set the linkColor of stack tBrowser to "64,64,64"
    end if
    -- OXT-Beyond: its drawn icons in the ink of the window it now has
-   revIDEAppBrowserIcons tBrowser, pDark
-end revIDEAppBrowserAppearance
+   oxtIDEAppBrowserIcons tBrowser, pDark
+end oxtIDEAppBrowserAppearance
 
 /*
 OXT-Beyond: the Application Browser's lists in bigger text.
@@ -7990,27 +7993,27 @@ p=26048). Before the plugin opens, its four lists (the fields "Cards",
 so is the field it measures their columns with ("measure width", 12
 points), so that a column still fits its widest name. Their rows are 24
 pixels high instead of the plugin's 22, for its larger icons
-(revIDEAppBrowserIcons, 0.2.7-rc.6.18); the plugin sets its 22 as it
+(oxtIDEAppBrowserIcons, 0.2.7-rc.6.18); the plugin sets its 22 as it
 first opens, so this is run again once it is open. A list whose size or
 row height is not the plugin's own (set by hand) is kept. A list that
 the taller rows make overflow gets its scroll bar, as the plugin gives
-one (its revSetVScrollbar). The plugin's file is not changed and it is
+one (its oxtSetVScrollbar). The plugin's file is not changed and it is
 not marked as edited.
 
 Parameters:
 pStack: the App Browser plugin's stack, by its name or its file; any other
 stack is left as it is
 
-References: revIDEAppBrowserAppearance (command)
+References: oxtIDEAppBrowserAppearance (command)
 */
-command revIDEAppBrowserText pStack
+command oxtIDEAppBrowserText pStack
    local tCard, tField, tTaller, tLine, tTabs, tError
    if there is not a stack pStack then
-      exit revIDEAppBrowserText
+      exit oxtIDEAppBrowserText
    end if
    if the short name of stack pStack is not "App Browser" or \
          not (the effective filename of stack pStack ends with "/App Browser.livecode") then
-      exit revIDEAppBrowserText
+      exit oxtIDEAppBrowserText
    end if
    lock messages
    repeat with tCard = 1 to the number of cards of stack pStack
@@ -8021,7 +8024,7 @@ command revIDEAppBrowserText pStack
                set the textHeight of field tField of card tCard of stack pStack to 22
             end if
             -- rows 24 pixels high, for the larger icons
-            -- (revIDEAppBrowserIcons): the plugin sets its own 22 as it
+            -- (oxtIDEAppBrowserIcons): the plugin sets its own 22 as it
             -- first opens, so this is run again once it is open
             if the textSize of field tField of card tCard of stack pStack is 13 and \
                   the textHeight of field tField of card tCard of stack pStack is 22 then
@@ -8038,7 +8041,7 @@ command revIDEAppBrowserText pStack
    end repeat
    unlock messages
    -- taller rows can overflow a list that fitted: the plugin's
-   -- revSetVScrollbar shows its scroll bar (and fits its column
+   -- oxtSetVScrollbar shows its scroll bar (and fits its column
    -- headings beside it) as the plugin does when it fills a list, so that
    -- its last rows are not cut off with no scroll bar until a resize
    repeat for each line tLine in tTaller
@@ -8055,7 +8058,7 @@ command revIDEAppBrowserText pStack
          default
             put "Videoclip Tabs" into tTabs
       end switch
-      put the short id of revIDEAppBrowserCardOf(tLine) into tCard
+      put the short id of oxtIDEAppBrowserCardOf(tLine) into tCard
       if there is a group tTabs of card id tCard of stack pStack then
          try
             dispatch "revSetVScrollbar" to stack pStack with tLine, \
@@ -8064,7 +8067,7 @@ command revIDEAppBrowserText pStack
          end try
       end if
    end repeat
-end revIDEAppBrowserText
+end oxtIDEAppBrowserText
 
 /*
 OXT-Beyond: white names on the App Browser's selected rows, in the web
@@ -8073,7 +8076,7 @@ IDE.
 Description:
 The App Browser plugin paints the names of the selected rows of its
 controls, audio clips and video clips black while its window is
-suspended (its cSuspended, its revHiliteControlLine), so that they read
+suspended (its cSuspended, its oxtHiliteControlLine), so that they read
 on the grey it gives an inactive window on Windows. Only Windows sets
 and clears cSuspended (its suspendStack and resumeStack), and the
 plugin's file was saved with it true, so on every other platform each
@@ -8081,7 +8084,7 @@ selected row's name was black on the blue hilite. In the web IDE
 (littlenemo, openxtalk.org p=26169; seth's decision of 2026-11-08) it is
 set false as the plugin opens, so the engine draws the selected names
 in the list's background colour, white, as the stacks list already
-does (the plugin's revSelectLine). In memory only: the plugin's file is
+does (the plugin's oxtSelectLine). In memory only: the plugin's file is
 not changed and it is not marked as edited. The desktops are left as
 they were.
 
@@ -8089,40 +8092,40 @@ Parameters:
 pStack: the App Browser plugin's stack, by its name or its file; any other
 stack is left as it is
 pWeb (boolean): true to act as in the web IDE, false as on a desktop;
-empty asks revEnvironmentIsWeb
+empty asks oxtEnvironmentIsWeb
 
-References: revIDEOpenPlugin (command), revIDEHilitedTextColor (function)
+References: oxtIDEOpenPlugin (command), oxtIDEHilitedTextColor (function)
 */
-command revIDEAppBrowserHilitedNames pStack, pWeb
+command oxtIDEAppBrowserHilitedNames pStack, pWeb
    if pWeb is not among the items of "true,false" then
-      put revEnvironmentIsWeb() is true into pWeb
+      put oxtEnvironmentIsWeb() is true into pWeb
    end if
    if not pWeb then
-      exit revIDEAppBrowserHilitedNames
+      exit oxtIDEAppBrowserHilitedNames
    end if
    if there is not a stack pStack then
-      exit revIDEAppBrowserHilitedNames
+      exit oxtIDEAppBrowserHilitedNames
    end if
    if the short name of stack pStack is not "App Browser" or \
          not (the effective filename of stack pStack ends with "/App Browser.livecode") then
-      exit revIDEAppBrowserHilitedNames
+      exit oxtIDEAppBrowserHilitedNames
    end if
    if the cSuspended of stack pStack is true then
       lock messages
       set the cSuspended of stack pStack to false
       unlock messages
    end if
-end revIDEAppBrowserHilitedNames
+end oxtIDEAppBrowserHilitedNames
 
 -- The long id of the card the control pControl (a long id) is on
-function revIDEAppBrowserCardOf pControl
+function oxtIDEAppBrowserCardOf pControl
    local tOwner
    put pControl into tOwner
    repeat while word 1 of tOwner is not "card"
       put the long id of the owner of tOwner into tOwner
    end repeat
    return tOwner
-end revIDEAppBrowserCardOf
+end oxtIDEAppBrowserCardOf
 
 /*
 OXT-Beyond: the Application Browser's icons, larger and drawn.
@@ -8134,7 +8137,7 @@ IDE's icon stacks: bitmaps 9 to 14 points high, made for the 11-point
 lists of LiveCode's IDE. richmond62 asked for larger icons (openxtalk.org
 p=26048). Before the plugin opens, each is drawn again, larger: 20
 points for a stack, card, clip or control, in rows 24 high instead of 22
-(revIDEAppBrowserText); 12 for the triangles that open and close a stack
+(oxtIDEAppBrowserText); 12 for the triangles that open and close a stack
 (on every platform; Windows and Linux had a box with a plus or a minus);
 14 for a tick and the lock of a password. They are drawn as the modern
 Tools palette draws its icons, from SVG, so that they are sharp at any
@@ -8145,28 +8148,28 @@ properties that name its icons (cMainStackIcon and the others) name
 those images, in memory only: the plugin's file is not changed and it is
 not marked as edited. They are inked as the names are, dark grey on a
 light window and light grey on a dark one, and inked again when the
-system's appearance changes (revIDEAppBrowserAppearance). Run again, it
+system's appearance changes (oxtIDEAppBrowserAppearance). Run again, it
 draws on the images it made.
 
 Parameters:
 pStack: the App Browser plugin's stack, by its name or its file; any other
 stack is left as it is
 pDark (boolean): true for a dark window, false for a light one; empty asks
-revIDEAppearanceIsDark
+oxtIDEAppearanceIsDark
 
-References: revIDEAppBrowserText (command), revIDEAppBrowserAppearance (command)
+References: oxtIDEAppBrowserText (command), oxtIDEAppBrowserAppearance (command)
 */
-command revIDEAppBrowserIcons pStack, pDark
+command oxtIDEAppBrowserIcons pStack, pDark
    local tInk, tHex, tProp, tSvg, tSize, tGroup, tImage, tCard, tError, tDefault, tId
    if there is not a stack pStack then
-      exit revIDEAppBrowserIcons
+      exit oxtIDEAppBrowserIcons
    end if
    if the short name of stack pStack is not "App Browser" or \
          not (the effective filename of stack pStack ends with "/App Browser.livecode") then
-      exit revIDEAppBrowserIcons
+      exit oxtIDEAppBrowserIcons
    end if
    if pDark is not among the items of "true,false" then
-      put revIDEAppearanceIsDark() into pDark
+      put oxtIDEAppearanceIsDark() into pDark
    end if
    if pDark then
       put "208,208,208" into tInk
@@ -8192,10 +8195,10 @@ command revIDEAppBrowserIcons pStack, pDark
          create invisible group "oxtAppBrowserIcons"
          put it into tGroup
       end if
-      repeat for each item tProp in revIDEAppBrowserIconProps()
-         put revIDEAppBrowserIconSvg(tProp) into tSvg
+      repeat for each item tProp in oxtIDEAppBrowserIconProps()
+         put oxtIDEAppBrowserIconSvg(tProp) into tSvg
          if tSvg is empty then next repeat
-         put revIDEAppBrowserIconSize(tProp) into tSize
+         put oxtIDEAppBrowserIconSize(tProp) into tSize
          replace "@ink" with tHex in tSvg
          put "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='" & tHex & \
                "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" & \
@@ -8224,23 +8227,23 @@ command revIDEAppBrowserIcons pStack, pDark
    set the defaultStack to tDefault
    unlock messages
    unlock screen
-end revIDEAppBrowserIcons
+end oxtIDEAppBrowserIcons
 
 -- The App Browser plugin's custom properties that name its icons, which
--- revIDEAppBrowserIcons draws again: its stacks, cards and clips, the
+-- oxtIDEAppBrowserIcons draws again: its stacks, cards and clips, the
 -- triangles that open and close a stack (the Mac's, OS X and classic, and
 -- the box of Windows and Linux), a tick, the lock of a password, and its
--- controls by their types (its revTreeHtml: "c" & the type & "Icon").
+-- controls by their types (its oxtTreeHtml: "c" & the type & "Icon").
 -- cUnTickIcon names no image (nothing is drawn for false), and is left so
-function revIDEAppBrowserIconProps
+function oxtIDEAppBrowserIconProps
    return "cMainStackIcon,cSubstackIcon,cCardIcon,cAudioclipIcon,cVideoclipIcon," & \
          "cOSXInIcon,cOSXOutIcon,cClassicInIcon,cClassicOutIcon,cWindowsInIcon,cWindowsOutIcon," & \
          "cTickIcon,cPasswordIcon," & \
          "cButtonIcon,cFieldIcon,cGraphicIcon,cGroupIcon,cImageIcon,cScrollbarIcon,cPlayerIcon,cWidgetIcon"
-end revIDEAppBrowserIconProps
+end oxtIDEAppBrowserIconProps
 
 -- The size an icon of the App Browser is drawn at, in points
-function revIDEAppBrowserIconSize pProp
+function oxtIDEAppBrowserIconSize pProp
    switch pProp
       case "cOSXInIcon"
       case "cOSXOutIcon"
@@ -8254,7 +8257,7 @@ function revIDEAppBrowserIconSize pProp
          return 14
    end switch
    return 20
-end revIDEAppBrowserIconSize
+end oxtIDEAppBrowserIconSize
 
 -- An icon of the App Browser as the inside of an <svg> of 24 by 24 drawn
 -- with a stroke of 2, as Lucide's icons (ISC licence, see
@@ -8265,7 +8268,7 @@ end revIDEAppBrowserIconSize
 -- app-window, the clips its volume-2 and film, a graphic its shapes, a
 -- group its group, a widget its puzzle, the tick its check, the password
 -- its lock. Empty for a property it does not draw
-function revIDEAppBrowserIconSvg pProp
+function oxtIDEAppBrowserIconSvg pProp
    switch pProp
       case "cMainStackIcon"
          return "<path d='m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z'/>" & \
@@ -8323,20 +8326,20 @@ function revIDEAppBrowserIconSvg pProp
          return "<path d='M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z'/>"
    end switch
    return empty
-end revIDEAppBrowserIconSvg
+end oxtIDEAppBrowserIconSvg
 
-on revIDEOpenPlugin pName
+on oxtIDEOpenPlugin pName
    local tStackPath
    put sPluginsA[pName]["path"] into tStackPath
    
    if there is not a stack tStackPath then
       delete variable sPluginsA[pName]
-      exit revIDEOpenPlugin
+      exit oxtIDEOpenPlugin
    end if
    
    -- OXT-Beyond: with the settings kept in the user's preferences when
    -- the plugin's stack could not be saved
-   revIDEApplyPluginSettings tStackPath
+   oxtIDEApplyPluginSettings tStackPath
    
    local tMode
    if the cREVLoadInfo["mode"] of stack tStackPath is not empty then 
@@ -8349,9 +8352,9 @@ on revIDEOpenPlugin pName
    -- larger, before it draws them; in the web IDE, white names on its
    -- selected rows
    if pName is "App Browser" then
-      revIDEAppBrowserText tStackPath
-      revIDEAppBrowserIcons tStackPath
-      revIDEAppBrowserHilitedNames tStackPath
+      oxtIDEAppBrowserText tStackPath
+      oxtIDEAppBrowserIcons tStackPath
+      oxtIDEAppBrowserHilitedNames tStackPath
    end if
    if tMode is "invisible" then
       go invisible stack tStackPath
@@ -8359,10 +8362,10 @@ on revIDEOpenPlugin pName
       do "go stack" && quote &  tStackPath & quote && "as" && tMode
    end if
    if pName is "App Browser" then
-      revIDEAppBrowserText tStackPath
-      revIDEAppBrowserAppearance
+      oxtIDEAppBrowserText tStackPath
+      oxtIDEAppBrowserAppearance
    end if
-end revIDEOpenPlugin
+end oxtIDEOpenPlugin
 
 /*
 OXT-Beyond: Plugin Settings in an install for all users. A plugin's
@@ -8384,9 +8387,9 @@ The settings of a plugin kept in the user's preferences.
 Returns (array): the plugin's cREVLoadInfo as it was when its stack could
 not be saved, or empty when the plugin's own stack holds its settings.
 */
-function revIDEPluginSettingsSaved pStackPath
+function oxtIDEPluginSettingsSaved pStackPath
    local tEncoded
-   put revIDEGetPreferenceOfSet(kPluginSettingsSet, pStackPath) into tEncoded
+   put oxtIDEGetPreferenceOfSet(kPluginSettingsSet, pStackPath) into tEncoded
    if tEncoded is empty then
       return empty
    end if
@@ -8397,7 +8400,7 @@ function revIDEPluginSettingsSaved pStackPath
       put empty into tSettings
    end try
    return tSettings
-end revIDEPluginSettingsSaved
+end oxtIDEPluginSettingsSaved
 
 /**
 Puts a plugin's settings kept in the user's preferences into its stack.
@@ -8406,33 +8409,33 @@ Description:
 Does nothing when the preferences keep no settings for the plugin, as
 they do not where the plugin's stack can be saved.
 */
-command revIDEApplyPluginSettings pStackPath
+command oxtIDEApplyPluginSettings pStackPath
    local tSettings
-   put revIDEPluginSettingsSaved(pStackPath) into tSettings
+   put oxtIDEPluginSettingsSaved(pStackPath) into tSettings
    if tSettings is not an array then
-      exit revIDEApplyPluginSettings
+      exit oxtIDEApplyPluginSettings
    end if
    if there is not a stack pStackPath then
-      exit revIDEApplyPluginSettings
+      exit oxtIDEApplyPluginSettings
    end if
    if the customProperties["cREVLoadInfo"] of stack pStackPath is tSettings then
-      exit revIDEApplyPluginSettings
+      exit oxtIDEApplyPluginSettings
    end if
    lock messages
    set the customProperties["cREVLoadInfo"] of stack pStackPath to tSettings
    unlock messages
-end revIDEApplyPluginSettings
+end oxtIDEApplyPluginSettings
 
 -- OXT-Beyond: the textSize File > New Stack gives a stack, which its
 -- controls inherit: the preference cNewStackTextSize (Preferences >
 -- Object Sizes), or 16, the size every new stack has had since OXT Lite,
 -- when none was chosen or it is not a size (micmac, openxtalk.org p=27029)
-function revIDENewStackTextSize
+function oxtIDENewStackTextSize
    local tSize
-   put revIDEGetPreference("cNewStackTextSize") into tSize
+   put oxtIDEGetPreference("cNewStackTextSize") into tSize
    if tSize is an integer and tSize >= 6 and tSize <= 144 then return tSize + 0
    return 16
-end revIDENewStackTextSize
+end oxtIDENewStackTextSize
 
 /**
 Saves a plugin's settings, as Plugin Settings does when it closes.
@@ -8444,10 +8447,10 @@ Description:
 The plugin's stack is saved in its own file format, as it always was.
 When that fails (the program folder of an install for all users is
 read-only), its cREVLoadInfo is kept in the user's preferences instead,
-and <revIDEApplyPluginSettings> puts it back when the IDE loads the
+and <oxtIDEApplyPluginSettings> puts it back when the IDE loads the
 plugin again.
 */
-command revIDESavePluginSettings pStackPath
+command oxtIDESavePluginSettings pStackPath
    local tSavedStackVersion, tResult, tError
    put the stackFileVersion into tSavedStackVersion
    set the stackFileVersion to revIDEStackFileVersion(pStackPath)
@@ -8459,25 +8462,25 @@ command revIDESavePluginSettings pStackPath
    set the stackFileVersion to tSavedStackVersion
    
    if tResult is empty and tError is empty then
-      if revIDEGetPreferenceOfSet(kPluginSettingsSet, pStackPath) is not empty then
-         revIDESetPreferenceOfSet kPluginSettingsSet, pStackPath, empty
+      if oxtIDEGetPreferenceOfSet(kPluginSettingsSet, pStackPath) is not empty then
+         oxtIDESetPreferenceOfSet kPluginSettingsSet, pStackPath, empty
       end if
       return empty
    end if
    
    local tSettings
    put the customProperties["cREVLoadInfo"] of stack pStackPath into tSettings
-   revIDESetPreferenceOfSet kPluginSettingsSet, pStackPath, arrayEncode(tSettings)
+   oxtIDESetPreferenceOfSet kPluginSettingsSet, pStackPath, arrayEncode(tSettings)
    return "preferences"
-end revIDESavePluginSettings
+end oxtIDESavePluginSettings
 
-function revIDELocalise pString, pSubstitutions
+function oxtIDELocalise pString, pSubstitutions
    repeat for each key tKey in pSubstitutions
       replace ("%" & tKey) with pSubstitutions[tKey] in pString
    end repeat
    --return pString && "(Localised String)"
    return pString
-end revIDELocalise
+end oxtIDELocalise
 
 ########################
 # Standard IDE Library actions
@@ -8492,13 +8495,13 @@ pWidth (optional number): The width of the newly created stack. If left empty, 4
 pHeight (optional number): The height of the newly created stack. If left empty, 400 is used
 
 Example:
-revIDENewMainstack
+oxtIDENewMainstack
 
-revIDENewMainstack 100,100
+oxtIDENewMainstack 100,100
 
 Tags: ide
 */
-on revIDENewMainstack pWidth, pHeight
+on oxtIDENewMainstack pWidth, pHeight
    # Set the width and height of the template stack
    
    # Generate a unique name for the stack
@@ -8513,7 +8516,7 @@ on revIDENewMainstack pWidth, pHeight
    set the name of the templateStack to "Untitled" && tNumber
    set the visible of the templateStack to false
    -- OXT-Beyond: 16 unless Preferences > Object Sizes names another size
-   set the textSize of the templateStack to revIDENewStackTextSize()  --tl 26-5, new stack textSize 16
+   set the textSize of the templateStack to oxtIDENewStackTextSize()  --tl 26-5, new stack textSize 16
    if pWidth > 100 then
       set the width of the templateStack to pWidth
    else
@@ -8524,19 +8527,19 @@ on revIDENewMainstack pWidth, pHeight
    else
       set the height of the templateStack to 400
    end if
-   if revIDEGetPreference("cDestroyStack") then
+   if oxtIDEGetPreference("cDestroyStack") then
       set the destroyStack of the templateStack to true
       set the destroyWindow of the templateStack to true
    end if
    
    local tToolsRight
-   put the right of stack revIDEPaletteToStackName("tools") into tToolsRight
+   put the right of stack oxtIDEPaletteToStackName("tools") into tToolsRight
    
    local tLeft, tScreenRect
-   put revIDEStackScreenRect(revIDEPaletteToStackName("tools"), true) into tScreenRect
+   put oxtIDEStackScreenRect(oxtIDEPaletteToStackName("tools"), true) into tScreenRect
    if tToolsRight < (item 3 of tScreenRect / 2) then put tToolsRight + 20 into tLeft
    else put item 1 of tScreenRect + 20 into tLeft
-   set the topLeft of the templateStack to tLeft,(the bottom of stack revIDEPaletteToStackName("menubar") + 40)
+   set the topLeft of the templateStack to tLeft,(the bottom of stack oxtIDEPaletteToStackName("menubar") + 40)
    
    # Create the new stack
    lock messages
@@ -8555,7 +8558,7 @@ on revIDENewMainstack pWidth, pHeight
    
    # Return the created stack long id
    return it
-end revIDENewMainstack
+end oxtIDENewMainstack
 
 /*
 Summary: Get the screenLoc for a stack based on the screen the stack is on
@@ -8566,9 +8569,9 @@ pWorking (boolean): If true return the loc relative to OS screen furniture rathe
 
 Returns: The screenLoc of the screen the stack is on
 */
-function revIDEStackScreenLoc pStackName, pWorking
+function oxtIDEStackScreenLoc pStackName, pWorking
    local tScreenRect
-   put revIDEStackScreenRect(pStackName, pWorking) into tScreenRect
+   put oxtIDEStackScreenRect(pStackName, pWorking) into tScreenRect
    
    local tScreenWidth
    put item 3 of tScreenRect - item 1 of tScreenRect into tScreenWidth
@@ -8577,7 +8580,7 @@ function revIDEStackScreenLoc pStackName, pWorking
    put item 4 of tScreenRect - item 2 of tScreenRect into tScreenHeight
    
    return item 1 of tScreenRect + (tScreenWidth div 2),item 2 of tScreenRect + (tScreenHeight div 2)
-end revIDEStackScreenLoc
+end oxtIDEStackScreenLoc
 
 /*
 Summary: Move a stack's window so that its title bar can be reached
@@ -8605,21 +8608,21 @@ scripts see no moveStack they did not see before, and it does not mark the
 stack as changed. It is the IDE's only: a standalone opens its windows
 where the engine always has.
 */
-on revIDEKeepTitleBarOnScreen pStack
+on oxtIDEKeepTitleBarOnScreen pStack
    local tWasLocked, tDecorations, tRect, tFrame, tTitle, tEdge, tGrip
    local tArea, tReachable, tLeft, tTop, tWidth, tHeight
-   if pStack is empty or not exists(pStack) then exit revIDEKeepTitleBarOnScreen
+   if pStack is empty or not exists(pStack) then exit oxtIDEKeepTitleBarOnScreen
    -- Only a window with a title bar to grab: one that shows, of a mode
    -- the user moves (not a menu, sheet or drawer), not full screen or shaped
    if not the visible of pStack or the mode of pStack < 1 or the mode of pStack > 5 then
-      exit revIDEKeepTitleBarOnScreen
+      exit oxtIDEKeepTitleBarOnScreen
    end if
    if the fullScreen of pStack or (the windowShape of pStack is not empty and the windowShape of pStack is not 0) then
-      exit revIDEKeepTitleBarOnScreen
+      exit oxtIDEKeepTitleBarOnScreen
    end if
    put the decorations of pStack into tDecorations
    if tDecorations is not "default" and "title" is not among the items of tDecorations then
-      exit revIDEKeepTitleBarOnScreen
+      exit oxtIDEKeepTitleBarOnScreen
    end if
 
    put the rect of pStack into tRect
@@ -8643,12 +8646,12 @@ on revIDEKeepTitleBarOnScreen pStack
          exit repeat
       end if
    end repeat
-   if tReachable then exit revIDEKeepTitleBarOnScreen
+   if tReachable then exit oxtIDEKeepTitleBarOnScreen
 
    put line (the screen of pStack) of the working screenRects into tArea
    if tArea is empty then put line 1 of the working screenRects into tArea
    if item 3 of tArea <= item 1 of tArea or item 4 of tArea <= item 2 of tArea then
-      exit revIDEKeepTitleBarOnScreen
+      exit oxtIDEKeepTitleBarOnScreen
    end if
    put item 1 of tRect into tLeft
    put item 2 of tRect into tTop
@@ -8668,7 +8671,7 @@ on revIDEKeepTitleBarOnScreen pStack
       set the topLeft of pStack to tLeft, tTop
       set the lockMessages to tWasLocked
    end if
-end revIDEKeepTitleBarOnScreen
+end oxtIDEKeepTitleBarOnScreen
 
 /*
 Summary: Get the screenRect for a stack based on the screen the stack is on
@@ -8679,7 +8682,7 @@ pWorking (boolean): If true return the loc relative to OS screen furniture rathe
 
 Returns: The screenRect of the screen the stack is on
 */
-function revIDEStackScreenRect pStackName, pWorking
+function oxtIDEStackScreenRect pStackName, pWorking
    local tRect
    if pWorking then
       put line (the screen of stack pStackName) of the working screenRects into tRect
@@ -8691,14 +8694,14 @@ function revIDEStackScreenRect pStackName, pWorking
    end if
    
    return tRect
-end revIDEStackScreenRect
+end oxtIDEStackScreenRect
 
-on revIDEActionNewMainstack pStackType
+on oxtIDEActionNewMainstack pStackType
    local tNewLongID
    if  pStackType is "default" then
-      revIDENewMainstack
+      oxtIDENewMainstack
    else if pStackType is "script only" then
-      revIDEActionNewScriptOnlyStack
+      oxtIDEActionNewScriptOnlyStack
    else
       # Parse the tag to look for size
       set the itemdel to "("
@@ -8708,9 +8711,9 @@ on revIDEActionNewMainstack pStackType
       
       # Check that the width and height are valid numbers
       if item 1 of pStackType is a number and item 2 of pStackType is a number then
-         revIDENewMainstack item 1 of pStackType, item 2 of pStackType
+         oxtIDENewMainstack item 1 of pStackType, item 2 of pStackType
       else
-         revIDENewMainstack
+         oxtIDENewMainstack
       end if
    end if
    
@@ -8718,36 +8721,36 @@ on revIDEActionNewMainstack pStackType
    put the result into tNewLongID
   if the cAskForNewStackRename of stack "revPreferences" is true then send tNameNewStack(tNewLongID) to me in 10 ticks
    return tNewLongID
-end revIDEActionNewMainstack
+end oxtIDEActionNewMainstack
 
-on revIDEActionNewCard
+on oxtIDEActionNewCard
    local tFilterStack
    put the short name of the topStack into tFilterStack
-   if revFilterStacksList(tFilterStack) is empty then 
-      revIDEActionNewMainstack "default"
+   if oxtFilterStacksList(tFilterStack) is empty then 
+      oxtIDEActionNewMainstack "default"
    end if
    set the defaultStack to the topStack 
    local tCardID
    create card
    put the long id of it into tCardID
-   revIDESetEdited the short name of this stack
+   oxtIDESetEdited the short name of this stack
    ideMessageSend "ideNewCard tCardID"
    
    # Return the card id
    return tCardID
-end revIDEActionNewCard
+end oxtIDEActionNewCard
 
-on revIDEActionDeleteCard
-   revIDEDeleteCard the long id of this card of the topStack
-end revIDEActionDeleteCard
+on oxtIDEActionDeleteCard
+   oxtIDEDeleteCard the long id of this card of the topStack
+end oxtIDEActionDeleteCard
 
-on revIDEDeleteCard pLongID
+on oxtIDEDeleteCard pLongID
    answer error "Are you sure you want to delete" && the long name of pLongID & "?" with "Yes" or "No"
-   if it is not "yes" then exit revIDEDeleteCard
+   if it is not "yes" then exit oxtIDEDeleteCard
    delete pLongID
    
-  revIDESetEdited the short name of ideStackOfObject(pLongID)
-end revIDEDeleteCard
+  oxtIDESetEdited the short name of ideStackOfObject(pLongID)
+end oxtIDEDeleteCard
 
 /*
 Creates a new script only stack in memory.
@@ -8757,18 +8760,18 @@ Associations: stack
 pName (String): The name of the script only stack.
 
 Example:
-revIDENewScriptOnlyStack "MyNewScriptOnlyStack"
+oxtIDENewScriptOnlyStack "MyNewScriptOnlyStack"
 
 Tags: ide
 */
-on revIDENewScriptOnlyStack pName
-   revIDENewScriptOnlyStackWithScript pName
+on oxtIDENewScriptOnlyStack pName
+   oxtIDENewScriptOnlyStackWithScript pName
    if the result is empty then
       return it for value
    else
       return the result for error
    end if
-end revIDENewScriptOnlyStack
+end oxtIDENewScriptOnlyStack
 
 /*
 Creates a new script only stack in memory with a given script.
@@ -8779,7 +8782,7 @@ pName (String): The name of the script only stack.
 pScript (String): The script of the stack.
 
 Example:
-revIDENewScriptOnlyStack "MyNewScriptOnlyStack"
+oxtIDENewScriptOnlyStack "MyNewScriptOnlyStack"
 
 The result:
 An error string if the stack could not be created
@@ -8789,7 +8792,7 @@ The long id of the newly created stack
 
 Tags: ide
 */
-on revIDENewScriptOnlyStackWithScript pName, pScript
+on oxtIDENewScriptOnlyStackWithScript pName, pScript
    if pName is empty then return __revIDEError("Script only stacks cannot be created without a name") for error
    if there is a stack pName then return "A stack with that name already exists" for error
    
@@ -8801,29 +8804,29 @@ on revIDENewScriptOnlyStackWithScript pName, pScript
    
    edit the script of tLongID
    return tLongID for value
-end revIDENewScriptOnlyStackWithScript
+end oxtIDENewScriptOnlyStackWithScript
 
-on revIDEActionNewScriptOnlyStack
+on oxtIDEActionNewScriptOnlyStack
    # Get the name of the stack
-   ask revIDELocalise("Please enter a name for the script only stack")
-   if the result is "cancel" then exit revIDEActionNewScriptOnlyStack
-   if it is empty then exit revIDEActionNewScriptOnlyStack
+   ask oxtIDELocalise("Please enter a name for the script only stack")
+   if the result is "cancel" then exit oxtIDEActionNewScriptOnlyStack
+   if it is empty then exit oxtIDEActionNewScriptOnlyStack
 
    # Create script only
-   revIDENewScriptOnlyStack it
+   oxtIDENewScriptOnlyStack it
 
    # If an error occurred, tell the user
    if the result is not empty then
       answer the result
    end if
-end revIDEActionNewScriptOnlyStack
+end oxtIDEActionNewScriptOnlyStack
 
-on revIDENewSubstack
+on oxtIDENewSubstack
    # Get the current stack
    local tCurrentStack
    put the short name of the topStack into tCurrentStack
-   revIDENewSubstackOfStack tCurrentStack
-end revIDENewSubstack
+   oxtIDENewSubstackOfStack tCurrentStack
+end oxtIDENewSubstack
 
 /*
 Creates a new substack.
@@ -8833,25 +8836,25 @@ Associations: stack
 pStack (String): The long ID of the stack to attach the substack to.
 
 Example:
-revIDENewSubstackOfStack the long ID of the topstack
+oxtIDENewSubstackOfStack the long ID of the topstack
 
 Tags: ide
 */
-on revIDENewSubstackOfStack pStack
+on oxtIDENewSubstackOfStack pStack
    lock screen
    if the mainStack of stack pStack is not pStack then put the mainStack of stack pStack into pStack
    
    # Create a new stack
-   revIDENewMainstack
+   oxtIDENewMainstack
    
    # Make the new stack a substack of the current stack
    set the mainStack of the topStack to pStack
    unlock screen
-end revIDENewSubstackOfStack
+end oxtIDENewSubstackOfStack
 
-on revIDEActionOpenStack
+on oxtIDEActionOpenStack
    # Popup a file choose
-   revIDEAnswerFileWithTypes "stack,all"
+   oxtIDEAnswerFileWithTypes "stack,all"
    
    # Get the path of to the file
    local tStackFilePaths
@@ -8859,18 +8862,18 @@ on revIDEActionOpenStack
    
    repeat for each line tStackFilePath in tStackFilePaths
       # Check the stack exists
-      if there is not a file tStackFilePath then exit revIDEActionOpenStack
+      if there is not a file tStackFilePath then exit oxtIDEActionOpenStack
       
       -- OXT-Beyond: the web IDE keeps the stack in the browser's storage,
       -- where saving it keeps it (revWebIDELibrary)
-      if revEnvironmentIsWeb() then put revWebIDEKeepFile(tStackFilePath) into tStackFilePath
+      if oxtEnvironmentIsWeb() then put oxtWebIDEKeepFile(tStackFilePath) into tStackFilePath
       
       # Open the stack
       -- tperry 21-1-25 -- caution prompt when opening stacks
       if the cDontUseCaution of stack "revPreferences" is true then
          -- we aren't using caution prompt
-         revIDEOpenStack tStackFilePath
-      else if revIDECautionBeforeOpening(tStackFilePath) then
+         oxtIDEOpenStack tStackFilePath
+      else if oxtIDECautionBeforeOpening(tStackFilePath) then
          -- OXT-Beyond: the warning in the look of Learn (revKitDialog),
          -- which asked and opened the stack if the user chose to
       else
@@ -8891,7 +8894,7 @@ on revIDEActionOpenStack
    
    -- we should create a thumbnail for it
    send "generateThumbOfStack" to stack "revIDElibrary"
-end revIDEActionOpenStack
+end oxtIDEActionOpenStack
 
 -- OXT-Beyond: the warning before a stack opens (Preferences, "Use caution
 -- when opening stacks"), in the look of Learn: the classic window's text,
@@ -8901,9 +8904,9 @@ end revIDEActionOpenStack
 -- (Alt) key down, in the web IDE, or when the dialog cannot open. As the
 -- classic window's button does, Continue to open opens the stack with
 -- open stack.
-private function revIDECautionBeforeOpening pStackFilePath
+private function oxtIDECautionBeforeOpening pStackFilePath
    local tSpec, tChoice, tName, tError
-   if the optionKey is down or revEnvironmentIsWeb() then
+   if the optionKey is down or oxtEnvironmentIsWeb() then
       return false
    end if
    set the itemDelimiter to slash
@@ -8921,7 +8924,7 @@ private function revIDECautionBeforeOpening pStackFilePath
    put pStackFilePath into tSpec["peek"]
    put "Cancel" & return & "Continue to open" into tSpec["buttons"]
    put "Cancel" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       return false
    end if
    if tChoice is "Continue to open" then
@@ -8935,7 +8938,7 @@ private function revIDECautionBeforeOpening pStackFilePath
       end if
    end if
    return true
-end revIDECautionBeforeOpening
+end oxtIDECautionBeforeOpening
 
 /*
 Asks the user something in a dialog in the look of Learn, Home and the
@@ -8954,7 +8957,7 @@ Example:
 local tSpec, tChoice
 put "Save the changes?" into tSpec["heading"]
 put "Don't Save" & return & "Save" into tSpec["buttons"]
-if revIDEKitDialog(tSpec, tChoice) then
+if oxtIDEKitDialog(tSpec, tChoice) then
    -- tChoice is "Don't Save" or "Save"
 end if
 
@@ -8972,18 +8975,18 @@ References: answer (command)
 
 Tags: ide
 */
-function revIDEKitDialog pSpec, @rChoice
+function oxtIDEKitDialog pSpec, @rChoice
    local tFile, tError
    put empty into rChoice
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       return false
    end if
-   put revIDESpecialFolderPath("Toolset") & "/palettes/kitdialog/revkitdialog.livecodescript" into tFile
+   put oxtIDESpecialFolderPath("Toolset") & "/palettes/kitdialog/revkitdialog.livecodescript" into tFile
    if there is no file tFile then
       return false
    end if
    try
-      dispatch "revKitDialogAsk" to stack tFile with pSpec
+      dispatch "oxtKitDialogAsk" to stack tFile with pSpec
       if it is not "handled" then
          return false
       end if
@@ -8992,7 +8995,7 @@ function revIDEKitDialog pSpec, @rChoice
       return false
    end try
    return true
-end revIDEKitDialog
+end oxtIDEKitDialog
 
 /*
 Packs a stack for the OXT Community Stacks, the gallery of stacks that
@@ -9005,7 +9008,7 @@ pFolder (optional): The folder the package is written to. The Desktop
 when empty.
 
 Example:
-revIDEActionShareStack the long id of stack "Beat Box"
+oxtIDEActionShareStack the long id of stack "Beat Box"
 
 Description:
 Asks for what the gallery shows about the stack (a title, the author's
@@ -9026,12 +9029,12 @@ The result is the package's path, or empty when none was made.
 
 Tags: ide
 */
-command revIDEActionShareStack pStack, pFolder
+command oxtIDEActionShareStack pStack, pFolder
    local tFile, tMain, tName, tSpec, tChoice, tResult, tError, tAsked, tHadFile, tSaved
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       return empty
    end if
-   put revIDESpecialFolderPath("Toolset") & "/palettes/share/revsharestack.livecodescript" into tFile
+   put oxtIDESpecialFolderPath("Toolset") & "/palettes/share/revsharestack.livecodescript" into tFile
    if there is no file tFile then
       answer error "Share Stack is missing from this copy of OXT-Beyond." with "OK"
       return empty
@@ -9061,7 +9064,7 @@ command revIDEActionShareStack pStack, pFolder
          put "Cancel" & return & "Share As Last Saved" & return & "Save and Continue" into tSpec["buttons"]
       end if
       put "Cancel" into tSpec["cancel"]
-      put revIDEKitDialog(tSpec, tChoice) into tAsked
+      put oxtIDEKitDialog(tSpec, tChoice) into tAsked
       if not tAsked then
          if the effective filename of tMain is empty then
             answer question tSpec["text"] with "Cancel" or "Save and Continue"
@@ -9072,7 +9075,7 @@ command revIDEActionShareStack pStack, pFolder
       end if
       if tChoice is "Save and Continue" then
          put the effective filename of tMain is not empty into tHadFile
-         revIDESaveStack tMain
+         oxtIDESaveStack tMain
          put the result into tSaved
          -- (a save that failed, or that the user gave up at its question
          -- about the file's format, says so in its result, and has told
@@ -9095,7 +9098,7 @@ command revIDEActionShareStack pStack, pFolder
    end if
 
    try
-      dispatch "revShareStackShow" to stack tFile with tMain, pFolder
+      dispatch "oxtShareStackShow" to stack tFile with tMain, pFolder
       put the result into tResult
       if it is not "handled" then
          put "error: Share Stack could not open." into tResult
@@ -9117,7 +9120,7 @@ command revIDEActionShareStack pStack, pFolder
       put tResult into tSpec["text"]
       put "OK" into tSpec["buttons"]
       put "OK" into tSpec["cancel"]
-      if not revIDEKitDialog(tSpec, tChoice) then
+      if not oxtIDEKitDialog(tSpec, tChoice) then
          answer information tResult with "OK"
       end if
       return empty
@@ -9126,17 +9129,17 @@ command revIDEActionShareStack pStack, pFolder
    -- Packed: what to do with the file, until the user is done
    __shareStackPacked tResult
    return tResult
-end revIDEActionShareStack
+end oxtIDEActionShareStack
 
 -- True when the stack pMain, or one of its substacks, has changes the
 -- IDE knows are not saved
 private function __shareStackIsEdited pMain
    local tStack
-   if revIDEStackIsEdited(the short name of pMain) then
+   if oxtIDEStackIsEdited(the short name of pMain) then
       return true
    end if
    repeat for each line tStack in the substacks of pMain
-      if revIDEStackIsEdited(tStack) then
+      if oxtIDEStackIsEdited(tStack) then
          return true
       end if
    end repeat
@@ -9172,7 +9175,7 @@ private command __shareStackPacked pPackage
    put "Show the File" & return & "Open the Forum" & return & "Done" into tSpec["buttons"]
    put "Done" into tSpec["cancel"]
    repeat
-      if not revIDEKitDialog(tSpec, tChoice) then
+      if not oxtIDEKitDialog(tSpec, tChoice) then
          answer information "Your stack is packed: the file" && tFileName && "is" && tWhere & "." & return & return & \
                "To share it, attach it to a post on the OpenXTalk forum and say that you would like it in the community stacks." \
                with "Show the File" or "Open the Forum" or "Done"
@@ -9235,7 +9238,7 @@ pMode (optional): "libraries" to show the gallery's script libraries;
 its stacks otherwise.
 
 Example:
-revIDEActionCommunityStacks
+oxtIDEActionCommunityStacks
 
 Description:
 The window (Toolset/palettes/community/revcommunitystacks.livecodescript)
@@ -9243,11 +9246,11 @@ asks the gallery's site for its list of stacks and shows it only when the
 list carries the gallery's signature. Each stack can be played in the
 browser, on the gallery's site, where it runs in a box that keeps it away
 from the computer; its scripts can be read there; and a copy of it can be
-brought to this computer (<revIDECommunityStacksGetCopy>).
+brought to this computer (<oxtIDECommunityStacksGetCopy>).
 
 The gallery's script libraries are listed in the same window, under
 Libraries: each can be read there and installed
-(<revIDECommunityLibraryInstall>). pMode "libraries" opens the window
+(<oxtIDECommunityLibraryInstall>). pMode "libraries" opens the window
 on them.
 
 It opens nothing of a stack by itself and sends nothing but requests for
@@ -9256,13 +9259,13 @@ away.
 
 The result is empty, or "error: " and why the window did not open.
 
-References: revIDECommunityStacksGetCopy (command), revIDECommunityLibraryInstall (command), revIDEActionShareStack (command)
+References: oxtIDECommunityStacksGetCopy (command), oxtIDECommunityLibraryInstall (command), oxtIDEActionShareStack (command)
 
 Tags: ide
 */
-command revIDEActionCommunityStacks pSite, pPublicKey, pMode
+command oxtIDEActionCommunityStacks pSite, pPublicKey, pMode
    local tFile, tError
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       return empty
    end if
    put __communityStacksFile() into tFile
@@ -9270,7 +9273,7 @@ command revIDEActionCommunityStacks pSite, pPublicKey, pMode
       if there is no file tFile then
          throw "missing"
       end if
-      dispatch "revCommunityStacksShow" to stack tFile with pSite, pPublicKey, pMode
+      dispatch "oxtCommunityStacksShow" to stack tFile with pSite, pPublicKey, pMode
       if it is not "handled" then
          throw "unhandled"
       end if
@@ -9279,10 +9282,10 @@ command revIDEActionCommunityStacks pSite, pPublicKey, pMode
       return "error: The Community Stacks window could not open."
    end try
    return empty
-end revIDEActionCommunityStacks
+end oxtIDEActionCommunityStacks
 
 private function __communityStacksFile
-   return revIDESpecialFolderPath("Toolset") & "/palettes/community/revcommunitystacks.livecodescript"
+   return oxtIDESpecialFolderPath("Toolset") & "/palettes/community/revcommunitystacks.livecodescript"
 end __communityStacksFile
 
 /*
@@ -9290,7 +9293,7 @@ Brings a copy of a stack of the Community Stacks to this computer, after
 asking, and offers to open it for looking at (the window's Get a Copy).
 
 pEntry (array): The stack, as the gallery's list gives it
-(revCommunityStacksParse).
+(oxtCommunityStacksParse).
 
 pSite (optional): The gallery's site; the OXT Community Stacks' own when
 empty.
@@ -9319,13 +9322,13 @@ look at (richmond62, openxtalk.org p=26654), and the dialog says that.
 The result is the path of the copy's main file, empty when the user
 chose not to, or "error: " and why there is no copy.
 
-References: revIDEActionCommunityStacks (command)
+References: oxtIDEActionCommunityStacks (command)
 
 Tags: ide
 */
-command revIDECommunityStacksGetCopy pEntry, pSite, pFolder
+command oxtIDECommunityStacksGetCopy pEntry, pSite, pFolder
    local tFile, tSpec, tChoice, tResult, tError, tFileName, tFolder, tOpened
-   if revEnvironmentIsWeb() or pEntry is not an array then
+   if oxtEnvironmentIsWeb() or pEntry is not an array then
       return empty
    end if
    put __communityStacksFile() into tFile
@@ -9345,7 +9348,7 @@ command revIDECommunityStacksGetCopy pEntry, pSite, pFolder
    put "note" into tSpec["calloutKind"]
    put "Cancel" & return & "Get a Copy" into tSpec["buttons"]
    put "Cancel" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       answer information "Get a copy of" && pEntry["title"] & "?" & return & return & \
             "A stack is a program. To try one, play it in your browser, where it cannot reach your computer. " & \
             "A copy is for reading how it is made." with "Cancel" or "Get a Copy"
@@ -9359,7 +9362,7 @@ command revIDECommunityStacksGetCopy pEntry, pSite, pFolder
    lock cursor
    set the cursor to watch
    try
-      dispatch "revCommunityStacksGet" to stack tFile with pEntry, pFolder, pSite
+      dispatch "oxtCommunityStacksGet" to stack tFile with pEntry, pFolder, pSite
       put the result into tResult
       if it is not "handled" then
          put "error: The copy could not be fetched." into tResult
@@ -9393,7 +9396,7 @@ command revIDECommunityStacksGetCopy pEntry, pSite, pFolder
    put "Show the Folder" & return & "Done" & return & "Open and Run" & return & "Open It to Look" into tSpec["buttons"]
    put "Done" into tSpec["cancel"]
    repeat
-      if not revIDEKitDialog(tSpec, tChoice) then
+      if not oxtIDEKitDialog(tSpec, tChoice) then
          answer information "Your copy is ready:" && tResult & return & return & \
                "Open It to Look opens it with the pointer tool and runs none of its opening scripts. " & \
                "Its scripts run once you choose the browse tool and use it. " & \
@@ -9407,7 +9410,7 @@ command revIDECommunityStacksGetCopy pEntry, pSite, pFolder
             break
          case "Open It to Look"
             try
-               dispatch "revCommunityStacksOpenToRead" to stack tFile with tResult
+               dispatch "oxtCommunityStacksOpenToRead" to stack tFile with tResult
                put the result into tOpened
             catch tError
                put "error: The copy could not be opened." into tOpened
@@ -9416,8 +9419,8 @@ command revIDECommunityStacksGetCopy pEntry, pSite, pFolder
             exit repeat
             break
          case "Open and Run"
-            -- (sent, not called: see revIDECommunityStacksRunCopy)
-            send "revIDECommunityStacksRunCopy tResult, tFileName" to me in 0 milliseconds
+            -- (sent, not called: see oxtIDECommunityStacksRunCopy)
+            send "oxtIDECommunityStacksRunCopy tResult, tFileName" to me in 0 milliseconds
             exit repeat
             break
          default
@@ -9425,11 +9428,11 @@ command revIDECommunityStacksGetCopy pEntry, pSite, pFolder
       end switch
    end repeat
    return tResult
-end revIDECommunityStacksGetCopy
+end oxtIDECommunityStacksGetCopy
 
 /*
 Opens a copy of a stack of the Community Stacks to run it: Open and Run in
-the dialog after Get a Copy (revIDECommunityStacksGetCopy).
+the dialog after Get a Copy (oxtIDECommunityStacksGetCopy).
 
 pFile (string): The path of the copy's main file
 
@@ -9438,27 +9441,27 @@ pFileName (string): Its name, as the dialog showed it
 Description:
 The copy opens as File > Open opens a stack, with the browse tool and its
 opening scripts running, unless it is one the IDE would take for a part
-of itself (revCommunityStacksOpenToRun says why, and the user is told).
-revIDECommunityStacksGetCopy sends this, and does not call it: what
+of itself (oxtCommunityStacksOpenToRun says why, and the user is told).
+oxtIDECommunityStacksGetCopy sends this, and does not call it: what
 called that (the Community Stacks window's Get a Copy) waits with a try
 around it, and while a try is waiting the engine shows no error. So an
 error of the copy's own opening scripts would be lost there; here nothing
 waits under it, and the IDE shows it as it shows any stack's (Codex
 review of #617).
 
-References: revIDECommunityStacksGetCopy (command)
+References: oxtIDECommunityStacksGetCopy (command)
 
 Tags: ide
 */
-command revIDECommunityStacksRunCopy pFile, pFileName
+command oxtIDECommunityStacksRunCopy pFile, pFileName
    local tOpened
-   if revEnvironmentIsWeb() or pFile is empty then
-      exit revIDECommunityStacksRunCopy
+   if oxtEnvironmentIsWeb() or pFile is empty then
+      exit oxtIDECommunityStacksRunCopy
    end if
-   dispatch "revCommunityStacksOpenToRun" to stack __communityStacksFile() with pFile
+   dispatch "oxtCommunityStacksOpenToRun" to stack __communityStacksFile() with pFile
    put the result into tOpened
    __communityStacksOpened tOpened, pFile, pFileName
-end revIDECommunityStacksRunCopy
+end oxtIDECommunityStacksRunCopy
 
 -- After a copy was opened (pOpened is empty), or was not (pOpened is
 -- "error: " and why): the copy's file pFile among the recent stacks, or
@@ -9469,7 +9472,7 @@ private command __communityStacksOpened pOpened, pFile, pFileName
       __communityStacksSay "The copy was not opened", pFileName, word 2 to -1 of pOpened
    else
       try
-         revIDEAddRecentStack pFile
+         oxtIDEAddRecentStack pFile
       catch tError
       end try
    end if
@@ -9480,7 +9483,7 @@ Installs a script library of the Community Stacks' gallery, after asking
 (the Community Stacks window's Install, with Libraries in front).
 
 pEntry (array): The library, as the gallery's list gives it
-(revCommunityLibrariesParse).
+(oxtCommunityLibrariesParse).
 
 pSite (optional): The gallery's site; the OXT Community Stacks' own when
 empty.
@@ -9497,20 +9500,20 @@ fetched unless Install is pressed there.
 The package is then fetched and checked: it must be the bytes that the
 gallery's signed list names, with every file the list names in it, and
 a manifest that names the library the list does. Only then is it given
-to the Extension Manager (revIDEExtensionInstall), which installs it
+to the Extension Manager (oxtIDEExtensionInstall), which installs it
 as it installs any extension, in place of an older version of it, and
 which lists it and uninstalls it afterwards.
 
 The result is "installed", empty when the user chose not to, or
 "error: " and why it was not installed.
 
-References: revIDEActionCommunityStacks (command)
+References: oxtIDEActionCommunityStacks (command)
 
 Tags: ide
 */
-command revIDECommunityLibraryInstall pEntry, pSite, pFolder
+command oxtIDECommunityLibraryInstall pEntry, pSite, pFolder
    local tFile, tSpec, tChoice, tResult, tError, tStatus, tVersion
-   if revEnvironmentIsWeb() or pEntry is not an array then
+   if oxtEnvironmentIsWeb() or pEntry is not an array then
       return empty
    end if
    put __communityStacksFile() into tFile
@@ -9531,7 +9534,7 @@ command revIDECommunityLibraryInstall pEntry, pSite, pFolder
    put "caution" into tSpec["calloutKind"]
    put "Cancel" & return & "Install" into tSpec["buttons"]
    put "Cancel" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       answer warning "Install" && pEntry["title"] & "?" & return & return & \
             "A library runs on this computer as your own scripts do: there is no box around it. " & \
             "Install libraries only from people you trust." with "Cancel" or "Install"
@@ -9545,7 +9548,7 @@ command revIDECommunityLibraryInstall pEntry, pSite, pFolder
    lock cursor
    set the cursor to watch
    try
-      dispatch "revCommunityLibrariesGet" to stack tFile with pEntry, pFolder, pSite
+      dispatch "oxtCommunityLibrariesGet" to stack tFile with pEntry, pFolder, pSite
       put the result into tResult
       if it is not "handled" then
          put "error: The library could not be fetched." into tResult
@@ -9561,14 +9564,14 @@ command revIDECommunityLibraryInstall pEntry, pSite, pFolder
 
    -- The Extension Manager installs it (and says itself what went wrong)
    try
-      revIDEExtensionInstall tResult
+      oxtIDEExtensionInstall tResult
    catch tError
    end try
    if there is a file tResult then
       delete file tResult
    end if
-   put revIDEExtensionProperty(pEntry["name"], "status") into tStatus
-   put revIDEExtensionProperty(pEntry["name"], "version") into tVersion
+   put oxtIDEExtensionProperty(pEntry["name"], "status") into tStatus
+   put oxtIDEExtensionProperty(pEntry["name"], "version") into tVersion
    if tStatus is not "installed" or tVersion is not pEntry["version"] then
       __communityStacksSay "The library was not installed", pEntry["title"], \
             "The Extension Manager could not install its package."
@@ -9585,11 +9588,11 @@ command revIDECommunityLibraryInstall pEntry, pSite, pFolder
          "The Extension Manager (Tools > Extension Manager) lists it as" && pEntry["name"] & ", and uninstalls it." into tSpec["text"]
    put "OK" into tSpec["buttons"]
    put "OK" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       answer information "The library" && pEntry["title"] && "is installed." with "OK"
    end if
    return "installed"
-end revIDECommunityLibraryInstall
+end oxtIDECommunityLibraryInstall
 
 -- Tells the user something of the Community Stacks that went wrong
 private command __communityStacksSay pHeading, pSubheading, pText
@@ -9602,12 +9605,12 @@ private command __communityStacksSay pHeading, pSubheading, pText
    put pText into tSpec["text"]
    put "OK" into tSpec["buttons"]
    put "OK" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       answer information pHeading & return & return & pText with "OK"
    end if
 end __communityStacksSay
 
--- The stack the last revIDEImportHyperCardStack imported
+-- The stack the last oxtIDEImportHyperCardStack imported
 local sHyperCardImported
 
 /*
@@ -9615,62 +9618,62 @@ Asks for a HyperCard stack and imports it (File > Import Stack >
 HyperCard Stack...).
 
 Example:
-revIDEActionImportHyperCardStack
+oxtIDEActionImportHyperCardStack
 
 Description:
 HyperCard stacks have no file extension and, outside macOS, no file
 type, so the dialog lists all files; on macOS it lists the files of type
-STAK first. The stack is imported by <revIDEImportHyperCardStack>.
+STAK first. The stack is imported by <oxtIDEImportHyperCardStack>.
 A Mac disk image (a floppy or CD image with an HFS volume) can be chosen
 too: a second dialog lists the stacks on it, and the one chosen is
-imported with its resource fork by <revIDEImportHyperCardFromDiskImage>.
+imported with its resource fork by <oxtIDEImportHyperCardFromDiskImage>.
 A disk image whose stacks cannot be read, an HFS+ volume or a compressed
-.dmg, is named as one (revHyperCardImageProblem), not called "not a
+.dmg, is named as one (oxtHyperCardImageProblem), not called "not a
 HyperCard stack".
 
-References: revIDEImportHyperCardStack (command), revIDEImportHyperCardFromDiskImage (command), revIDEActionOpenStack (command)
+References: oxtIDEImportHyperCardStack (command), oxtIDEImportHyperCardFromDiskImage (command), oxtIDEActionOpenStack (command)
 
 Tags: ide
 */
-on revIDEActionImportHyperCardStack
+on oxtIDEActionImportHyperCardStack
    local tTypesA
    if the platform is "MacOS" then
-      put revIDELocalise("HyperCard Stacks") & "||STAK|" into tTypesA[1]
+      put oxtIDELocalise("HyperCard Stacks") & "||STAK|" into tTypesA[1]
       put __answerGetTypeString("all") into tTypesA[2]
    else
       put __answerGetTypeString("all") into tTypesA[1]
    end if
-   revIDEAnswerFile "", revIDELocalise("Please select a HyperCard stack or a disk image"), "", tTypesA, true
+   oxtIDEAnswerFile "", oxtIDELocalise("Please select a HyperCard stack or a disk image"), "", tTypesA, true
 
    local tFilePath
    put line 1 of the result into tFilePath
-   if tFilePath is empty or there is not a file tFilePath then exit revIDEActionImportHyperCardStack
+   if tFilePath is empty or there is not a file tFilePath then exit oxtIDEActionImportHyperCardStack
    -- OXT-Beyond: a disk image holding stacks
    put empty into sHyperCardImported
-   if revHyperCardIsDiskImage(tFilePath) then
-      revIDEImportHyperCardFromDiskImage tFilePath
-   else if not __revIDEIsHyperCardFile(tFilePath) and revHyperCardImageProblem(tFilePath) is not empty then
+   if oxtHyperCardIsDiskImage(tFilePath) then
+      oxtIDEImportHyperCardFromDiskImage tFilePath
+   else if not __revIDEIsHyperCardFile(tFilePath) and oxtHyperCardImageProblem(tFilePath) is not empty then
       -- OXT-Beyond: a disk image the library knows but does not read (an
       -- HFS+ volume, a compressed .dmg) is not "not a HyperCard stack"
-      answer error revIDELocalise("This disk image cannot be read:") && tFilePath & cr & \
-            revHyperCardImageProblem(tFilePath)
+      answer error oxtIDELocalise("This disk image cannot be read:") && tFilePath & cr & \
+            oxtHyperCardImageProblem(tFilePath)
    else
-      revIDEImportHyperCardStack tFilePath
+      oxtIDEImportHyperCardStack tFilePath
    end if
    -- OXT-Beyond: what came in and what is missing, unless turned off (the
    -- preference cHyperCardImportSummary set to false)
    if the result is empty and sHyperCardImported is not empty and there is a sHyperCardImported \
-         and revIDEGetPreference("cHyperCardImportSummary") is not false then
+         and oxtIDEGetPreference("cHyperCardImportSummary") is not false then
       send "__revIDEShowHyperCardSummary sHyperCardImported, the hcImportStat" to me in 100 milliseconds
    end if
-end revIDEActionImportHyperCardStack
+end oxtIDEActionImportHyperCardStack
 
--- A window with revHyperCardImportSummary's text for the stack just
+-- A window with oxtHyperCardImportSummary's text for the stack just
 -- imported, which a person can read, copy and close
 command __revIDEShowHyperCardSummary pStack, pImportLog
    local tText, tName, tDefault
    try
-      put revHyperCardImportSummary(pStack, pImportLog) into tText
+      put oxtHyperCardImportSummary(pStack, pImportLog) into tText
    catch tError
       exit __revIDEShowHyperCardSummary
    end try
@@ -9694,7 +9697,7 @@ command __revIDEShowHyperCardSummary pStack, pImportLog
       set the rect of button "Close" to 420, 322, 510, 348
       set the script of button "Close" to "on mouseUp" & return & "close this stack" & return & "end mouseUp"
    end if
-   set the title of stack tName to revIDELocalise("HyperCard Import:") && the short name of pStack
+   set the title of stack tName to oxtIDELocalise("HyperCard Import:") && the short name of pStack
    set the text of field "Summary" of stack tName to tText
    -- OXT-Beyond: made open and invisible, the window stayed invisible, as
    -- modeless does not show an invisible stack: it is closed (still in
@@ -9715,19 +9718,19 @@ image), a DiskCopy 4.2 image, or a disk or CD image with an Apple
 partition map (as Toast writes).
 
 pStackPath (String): The stack's HFS path on the volume, for example
-"HyperStacks:Games:Home", as revHyperCardImageStacks lists them; several,
+"HyperStacks:Games:Home", as oxtHyperCardImageStacks lists them; several,
 one per line, are each imported. When empty, a dialog lists the stacks on
 the image to choose from.
 
 Example:
-revIDEImportHyperCardFromDiskImage "/Users/me/HyperCard-Stacks.img", "HyperStacks:Home"
+oxtIDEImportHyperCardFromDiskImage "/Users/me/HyperCard-Stacks.img", "HyperStacks:Home"
 
 Returns: Empty, or an error when the image cannot be read or the import
 fails.
 
 Description:
 The stack's data fork and resource fork are copied out of the image to a
-temporary folder, imported from there by <revIDEImportHyperCardStack>
+temporary folder, imported from there by <oxtIDEImportHyperCardStack>
 (with messages locked, as it does), and deleted. The image is only read.
 HFS+ volumes are not read. Of several stacks, the first in the list is
 imported last, so that it is the one in front; one that cannot be
@@ -9735,21 +9738,21 @@ imported does not stop the others, and a stack of the same name as one
 just imported from the list, or as one already open, is left out, the
 user being told which.
 
-References: revIDEImportHyperCardStack (command), revIDEActionImportHyperCardStack (command)
+References: oxtIDEImportHyperCardStack (command), oxtIDEActionImportHyperCardStack (command)
 
 Tags: ide
 */
-on revIDEImportHyperCardFromDiskImage pImage, pStackPath
+on oxtIDEImportHyperCardFromDiskImage pImage, pStackPath
    local tError, tResult, tName, tImported, tLeftOut, i
 
    if there is not a file pImage then return __revIDEError("Specified file does not exist")
    if pStackPath is empty then
-      put revHyperCardImageChoose(pImage) into pStackPath
+      put oxtHyperCardImageChoose(pImage) into pStackPath
       put the result into tError
       if tError is empty and pStackPath is empty then return empty
    end if
    if tError is not empty then
-      answer error revIDELocalise("There was a problem reading the disk image:") && pImage & cr & tError
+      answer error oxtIDELocalise("There was a problem reading the disk image:") && pImage & cr & tError
       return __revIDEError(tError)
    end if
    if the number of lines of pStackPath < 2 then
@@ -9775,10 +9778,10 @@ on revIDEImportHyperCardFromDiskImage pImage, pStackPath
    end repeat
    put tImported into sHyperCardImported
    if tLeftOut is not empty then
-      answer information revIDELocalise("Left out, as a stack of that name is open:") & tLeftOut
+      answer information oxtIDELocalise("Left out, as a stack of that name is open:") & tLeftOut
    end if
    return tError
-end revIDEImportHyperCardFromDiskImage
+end oxtIDEImportHyperCardFromDiskImage
 
 -- The name a stack of that HFS path takes here (on Windows, a name its
 -- files cannot have is given back: __revIDEImportHyperCardFromImage)
@@ -9801,25 +9804,25 @@ private function __revIDEHyperCardNameTaken pName
    return false
 end __revIDEHyperCardNameTaken
 
--- Imports one stack for revIDEImportHyperCardFromDiskImage
+-- Imports one stack for oxtIDEImportHyperCardFromDiskImage
 private command __revIDEImportHyperCardFromImage pImage, pStackPath
    local tError, tFolder, tPath, tResult
 
    put the temporary folder & "/oxt-hypercard-" & the milliseconds into tFolder
    create folder tFolder
-   put revHyperCardImageExtract(pImage, pStackPath, tFolder) into tPath
+   put oxtHyperCardImageExtract(pImage, pStackPath, tFolder) into tPath
    put the result into tError
    if tError is not empty then
-      answer error revIDELocalise("There was a problem reading the disk image:") && pImage & cr & tError
+      answer error oxtIDELocalise("There was a problem reading the disk image:") && pImage & cr & tError
       if tFolder is not empty then __revIDEDeleteHyperCardCopy tFolder
       return __revIDEError(tError)
    end if
 
-   revIDEImportHyperCardStack tPath, pImage, pStackPath
+   oxtIDEImportHyperCardStack tPath, pImage, pStackPath
    put the result into tResult
    __revIDEDeleteHyperCardCopy tFolder
    -- OXT-Beyond: a name Windows refuses for a file ("WhatIsIt?") was
-   -- copied out under another (revHyperCardImageExtract), and the
+   -- copied out under another (oxtHyperCardImageExtract), and the
    -- importer names the stack after its file: give it back its name
    if tResult is empty and the platform is "Win32" and sHyperCardImported is not empty \
          and there is a sHyperCardImported then
@@ -9837,7 +9840,7 @@ private command __revIDEImportHyperCardFromImage pImage, pStackPath
    return tResult
 end __revIDEImportHyperCardFromImage
 
--- Delete the folder revIDEImportHyperCardFromDiskImage copied a stack to
+-- Delete the folder oxtIDEImportHyperCardFromDiskImage copied a stack to
 private command __revIDEDeleteHyperCardCopy pFolder
    local tFile
    repeat for each line tFile in files(pFolder)
@@ -9859,7 +9862,7 @@ pImagePath (String): For a stack copied out of a disk image, its HFS path
 on the image (optional).
 
 Example:
-revIDEImportHyperCardStack "/Users/me/Stacks/Home"
+oxtIDEImportHyperCardStack "/Users/me/Stacks/Home"
 
 Returns: Empty, or an error when the file is not a HyperCard stack or
 the import fails.
@@ -9884,23 +9887,23 @@ runs.
 
 Its MACE sounds, which the engine's importer leaves out, are then
 decoded from its resource fork and added as audio clips by
-<revHyperCardConvertMACESounds>.
+<oxtHyperCardConvertMACESounds>.
 
 Unless the preference cHyperCardClassicLook is false, the stack is then
-given HyperCard's look by <revHyperCardClassicLook>: white cards, black
+given HyperCard's look by <oxtHyperCardClassicLook>: white cards, black
 ink, and flat black-and-white buttons and fields.
 
 Unless File > Import Stack > Mac Font Look-alikes is turned off (the
 preference cHyperCardMacFonts set to false), the Mac fonts the stack
 names that this system does not have are then shown in look-alikes by
-<revHyperCardMacFonts>: Chicago in ChicagoFLF (public domain, shipped
+<oxtHyperCardMacFonts>: Chicago in ChicagoFLF (public domain, shipped
 with the IDE and loaded only for imported stacks), and Geneva, New York,
 Monaco and Palatino in faces of their kind.
 
 Unless File > Import Stack > Make HyperTalk Scripts Compile is turned off
 (the preference cHyperCardFixScripts set to false), the stack's scripts
 that do not compile here are then rewritten by
-<revHyperCardFixScripts>: HyperTalk let a variable be called "group" or a
+<oxtHyperCardFixScripts>: HyperTalk let a variable be called "group" or a
 handler "doMenu", and took forms this engine's parser refuses. The
 HyperTalk of each script that changes is kept in the custom property
 uHyperCard["script"] of its object, and the import log (the
@@ -9910,16 +9913,16 @@ The stack's uHyperCard["file"] (or, from a disk image, its
 uHyperCard["image"] and uHyperCard["imagepath"]) says where it came
 from, so that a "go" to another stack finds one beside it.
 
-References: revIDEActionImportHyperCardStack (command), revIDEOpenStack (command), revHyperCardFixScripts (function), revHyperCardMacFonts (command)
+References: oxtIDEActionImportHyperCardStack (command), oxtIDEOpenStack (command), oxtHyperCardFixScripts (function), oxtHyperCardMacFonts (command)
 
 Tags: ide
 */
-on revIDEImportHyperCardStack pFilePath, pImage, pImagePath
+on oxtIDEImportHyperCardStack pFilePath, pImage, pImagePath
    local tError, tStack, tWasLocked, tMACEError
 
    if there is not a file pFilePath then return __revIDEError("Specified file does not exist")
    if not __revIDEIsHyperCardFile(pFilePath) then
-      answer error revIDELocalise("This file is not a HyperCard stack:") && pFilePath
+      answer error oxtIDELocalise("This file is not a HyperCard stack:") && pFilePath
       return __revIDEError("File is not a HyperCard stack")
    end if
 
@@ -9951,33 +9954,33 @@ on revIDEImportHyperCardStack pFilePath, pImage, pImagePath
    -- OXT-Beyond: HyperCard's message order (a background part's messages
    -- reach the card first, doMenu is a message before it runs), unless
    -- turned off; before the scripts are fixed, which may compile them
-   if tError is empty and revIDEGetPreference("cHyperCardMessageOrder") is not false then
+   if tError is empty and oxtIDEGetPreference("cHyperCardMessageOrder") is not false then
       set the hyperTalkCompatible of tStack to true
    end if
    -- OXT-Beyond: HyperTalk that compiles here, unless turned off
-   if tError is empty and revIDEGetPreference("cHyperCardFixScripts") is not false then
-      get revHyperCardFixScripts(tStack)
+   if tError is empty and oxtIDEGetPreference("cHyperCardFixScripts") is not false then
+      get oxtHyperCardFixScripts(tStack)
    end if
    -- OXT-Beyond: the MACE sounds the engine's importer leaves out,
    -- decoded from the stack's resource fork (revHyperCardMACELibrary)
    if tError is empty then
       try
-         get revHyperCardConvertMACESounds(tStack, pFilePath)
+         get oxtHyperCardConvertMACESounds(tStack, pFilePath)
       catch tMACEError
       end try
    end if
    -- OXT-Beyond: HyperCard's white paper and flat black-and-white
    -- buttons, unless turned off
-   if tError is empty and revIDEGetPreference("cHyperCardClassicLook") is not false then
-      revHyperCardClassicLook tStack
+   if tError is empty and oxtIDEGetPreference("cHyperCardClassicLook") is not false then
+      oxtHyperCardClassicLook tStack
    end if
    -- OXT-Beyond: the Mac fonts it names (Chicago, Geneva, New York,
    -- Monaco, Palatino) shown in look-alikes this system has, unless
    -- turned off; never an error the import stops for
-   if tError is empty and revIDEGetPreference("cHyperCardMacFonts") is not false then
+   if tError is empty and oxtIDEGetPreference("cHyperCardMacFonts") is not false then
       try
-         revHyperCardUseMacFonts
-         revHyperCardMacFonts tStack
+         oxtHyperCardUseMacFonts
+         oxtHyperCardMacFonts tStack
       catch tMACEError
       end try
    end if
@@ -9985,17 +9988,17 @@ on revIDEImportHyperCardStack pFilePath, pImage, pImagePath
    set the lockMessages to tWasLocked
 
    if tError is not empty then
-      answer error revIDELocalise("There was a problem importing the HyperCard stack:") && pFilePath & cr & tError
+      answer error oxtIDELocalise("There was a problem importing the HyperCard stack:") && pFilePath & cr & tError
       set the cursor to 1
       return __revIDEError(tError)
    end if
 
    -- OXT-Beyond: it opened with messages locked, so the front script did
    -- not see it: a HyperCard stack is at 0,0, its title bar off the screen
-   send "revIDEKeepTitleBarOnScreen tStack" to me in 0 milliseconds
+   send "oxtIDEKeepTitleBarOnScreen tStack" to me in 0 milliseconds
    ideMessageSend "ideOpenStack", tStack
    return empty
-end revIDEImportHyperCardStack
+end oxtIDEImportHyperCardStack
 
 # The tests hc_import (engine/src/hc.cpp) makes of the first bytes of a
 # file: a HyperCard data fork (STAK at offset 4), an AppleSingle file
@@ -10031,28 +10034,28 @@ pDestroy (Optional Boolean): True if the stack should be deleted from memory
 
 Example:
 # Close the stack be keep in memory
-revIDECloseStack the long ID of the topstack
+oxtIDECloseStack the long ID of the topstack
 
 # Close the stack completely removing it from memory
-revIDECloseStack the long ID of the topstack, true
+oxtIDECloseStack the long ID of the topstack, true
 
 Tags: ide
 */
-on revIDECloseStack pStackID, pDestroy
-   if not exists(pStackID) then return revIDELocalise("Cannot close stack, it doesn't exist")
+on oxtIDECloseStack pStackID, pDestroy
+   if not exists(pStackID) then return oxtIDELocalise("Cannot close stack, it doesn't exist")
 
-   if revSaveCheck(pStackID) is not false then
+   if oxtSaveCheck(pStackID) is not false then
       if pDestroy is true then
-         revIDERemoveFromMemory pStackID
+         oxtIDERemoveFromMemory pStackID
       else
          close stack pStackID
       end if
    end if
-end revIDECloseStack
+end oxtIDECloseStack
 
 private on __ideRemoveFromMemory pStackID
    # OK-2008-08-18: Bug 6932 - Update the script editor here as messages is locked when deleting the stack
-   revIDEHandleObjectDeleted pStackID
+   oxtIDEHandleObjectDeleted pStackID
    
    local tSubstacks
    put the subStacks of stack pStackID into tSubstacks
@@ -10065,7 +10068,7 @@ private on __ideRemoveFromMemory pStackID
    unlock messages
 end __ideRemoveFromMemory
 
-on revIDERemoveFromMemory pStackID
+on oxtIDERemoveFromMemory pStackID
    local tMainstack
    put the mainStack of stack pStackID into tMainstack
    
@@ -10081,7 +10084,7 @@ on revIDERemoveFromMemory pStackID
    else
       answer warning "Really remove the stack file" && pStackID && "from memory?" & cr & "Any changes made since saving will be lost from the following stacks:" & cr & cr & tStacks with "Cancel" or "OK" as sheet
       if it is "Cancel" then 
-         exit revIDERemoveFromMemory
+         exit oxtIDERemoveFromMemory
       end if
       if it is "Ok" then
          __ideRemoveFromMemory the long id of stack tMainstack
@@ -10094,17 +10097,17 @@ on revIDERemoveFromMemory pStackID
    -- OXT-Beyond: the stack was deleted with messages locked, so the
    -- Application Browser heard nothing of it
    if tMainstack is not among the lines of the mainStacks then
-      revIDEAppBrowserStacksRemoved tStacks
+      oxtIDEAppBrowserStacksRemoved tStacks
    end if
-end revIDERemoveFromMemory
+end oxtIDERemoveFromMemory
 
-on revIDEActionCloseStack
+on oxtIDEActionCloseStack
    # Can't close revMenuBar
-   if the short name of the topStack is "revMenuBar" then exit revIDEActionCloseStack
+   if the short name of the topStack is "revMenuBar" then exit oxtIDEActionCloseStack
 
    # Validate the stack you are closing
    if the mode of the topStack is not among the items of "1,2,3" then
-      exit revIDEActionCloseStack
+      exit oxtIDEActionCloseStack
    end if
 
    local tStackList
@@ -10118,22 +10121,22 @@ on revIDEActionCloseStack
    set the defaultStack to tStack
    if word 1 of the short name of this stack is "revScriptEditor" then
       close this stack
-      exit revIDEActionCloseStack
+      exit oxtIDEActionCloseStack
    end if
 
-   revIDECloseStack the long ID of stack tStack, false
-end revIDEActionCloseStack
+   oxtIDECloseStack the long ID of stack tStack, false
+end oxtIDEActionCloseStack
 
-on revIDEDeleteSubstack pSubstackID
+on oxtIDEDeleteSubstack pSubstackID
    if the mainstack of pSubstackID is the short name of pSubstackID then
       # Not a substack
-      exit revIDEDeleteSubstack
+      exit oxtIDEDeleteSubstack
    end if
    
-   if revSaveCheck(pSubstackID) is not false then
+   if oxtSaveCheck(pSubstackID) is not false then
       answer warning "Really remove the stack file" && pSubstackID && "from memory?" & cr & "Any changes made since saving will be lost" with "Cancel" or "OK" as sheet
       if it is "Cancel" then 
-         exit revIDEDeleteSubstack
+         exit oxtIDEDeleteSubstack
       end if
       
       # Detach from mainstack
@@ -10148,7 +10151,7 @@ on revIDEDeleteSubstack pSubstackID
       # Send the 'ideDestroyStack' message
       ideMessageSend "ideDestroyStack", pSubstackID
    end if
-end revIDEDeleteSubstack
+end oxtIDEDeleteSubstack
 
 /*
 Returns a list control types that can be imported by LiveCode.
@@ -10159,31 +10162,31 @@ Returns: A return delimeted list of control types that can be imported
 
 Example:
 local tImportableControls
-put revIDEImportableControls() into tImportableControls
+put oxtIDEImportableControls() into tImportableControls
 
-# put revIDEImportableControls
+# put oxtIDEImportableControls
 # image
 # video
 # audio
 
 Tags: ide
 */
-function revIDEImportableControls
+function oxtIDEImportableControls
    return "image,video,audio,text,graph"
-end revIDEImportableControls
+end oxtIDEImportableControls
 
-function revIDELiveCodeFileExtensions
-   return revIDEAcceptedTypes("stack")
-end revIDELiveCodeFileExtensions
+function oxtIDELiveCodeFileExtensions
+   return oxtIDEAcceptedTypes("stack")
+end oxtIDELiveCodeFileExtensions
 
-function revIDEFileHasStackfileExtension pFile
+function oxtIDEFileHasStackfileExtension pFile
    local tExtensions
-   put revIDELiveCodeFileExtensions() into tExtensions
+   put oxtIDELiveCodeFileExtensions() into tExtensions
    set the linedelimiter to "."
    return line -1 of pFile is among the items of tExtensions
-end revIDEFileHasStackfileExtension
+end oxtIDEFileHasStackfileExtension
 
-function revIDEAcceptedTypes pType
+function oxtIDEAcceptedTypes pType
    local tTypes
    switch pType
       case "image"
@@ -10201,7 +10204,7 @@ function revIDEAcceptedTypes pType
          end if
          return tTypes
       case "media"
-         return revIDEAcceptedTypes("audio") & comma & revIDEAcceptedTypes("video")
+         return oxtIDEAcceptedTypes("audio") & comma & oxtIDEAcceptedTypes("video")
       case "stack"
       -- this bit makes OpenXTalk Lite aware of oxtfiles in the file > open dialog (added by tperry 24-09-2023)
          return "livecode,rev,lc,livecodescript,mc,oxtstack,oxtscript,stk" -- (nicked this from the RC3 appimage, by Paul McClernan 23-9-2021)
@@ -10213,16 +10216,16 @@ function revIDEAcceptedTypes pType
       default
          return ""
    end switch
-end revIDEAcceptedTypes
+end oxtIDEAcceptedTypes
 
-on revIDEActionImportControl pType, pReferenced
-   if pType is not among the items of revIDEImportableControls() then exit revIDEActionImportControl
+on oxtIDEActionImportControl pType, pReferenced
+   if pType is not among the items of oxtIDEImportableControls() then exit oxtIDEActionImportControl
    
    # Ask the user to pick a file of the given type
-   revIDEAnswerFile pType
+   oxtIDEAnswerFile pType
    
    # User has not chosen a file
-   if the result is "cancel" then exit revIDEActionImportControl
+   if the result is "cancel" then exit oxtIDEActionImportControl
    
    local tFiles
    put the result into tFiles
@@ -10232,28 +10235,28 @@ on revIDEActionImportControl pType, pReferenced
       if there is not a file tFile then next repeat
       # Import the control
       if pReferenced is true then
-         revIDEImportControl pType, tFile, true
+         oxtIDEImportControl pType, tFile, true
       else
-         revIDEImportControl pType, tFile
+         oxtIDEImportControl pType, tFile
       end if
    end repeat
    unlock messages
    unlock screen
-end revIDEActionImportControl
+end oxtIDEActionImportControl
 
-on revIDEActionImportControlFromFolder pType, pReference
-   answer folder revIDELocalise("Please select a folder to import from")
+on oxtIDEActionImportControlFromFolder pType, pReference
+   answer folder oxtIDELocalise("Please select a folder to import from")
    
-   if the result is "cancel" then exit revIDEActionImportControlFromFolder
+   if the result is "cancel" then exit oxtIDEActionImportControlFromFolder
    local tFolderPath
    put it into tFolderPath
    
    local tAcceptedTypes
-   put revIDEAcceptedTypes(pType) into tAcceptedTypes
+   put oxtIDEAcceptedTypes(pType) into tAcceptedTypes
    replace "," with "." in tAcceptedTypes
    
    # Store the current default folder
-   revIDEPushDefaultFolder tFolderPath
+   oxtIDEPushDefaultFolder tFolderPath
    set the itemdel to "."
    lock screen
    lock messages
@@ -10261,18 +10264,18 @@ on revIDEActionImportControlFromFolder pType, pReference
       if char 1 of tFile is "." then next repeat
       if the last item of tFile is not among the items of tAcceptedTypes then next repeat
       
-      revIDEImportControl pType, tFolderPath & slash & tFile, pReference
+      oxtIDEImportControl pType, tFolderPath & slash & tFile, pReference
    end repeat
    unlock messages
    unlock screen
    
    # Restore the previous defaul folder 
-   revIDEPopDefaultFolder
-end revIDEActionImportControlFromFolder
+   oxtIDEPopDefaultFolder
+end oxtIDEActionImportControlFromFolder
 
-on revIDEImportControl pType, pFileName, pReferenced
-   if pType is not among the items of revIDEImportableControls() then return __revIDEError("Cannot import that type of control")
-   if there is not a file pFileName then exit revIDEImportControl
+on oxtIDEImportControl pType, pFileName, pReferenced
+   if pType is not among the items of oxtIDEImportableControls() then return __revIDEError("Cannot import that type of control")
+   if there is not a file pFileName then exit oxtIDEImportControl
    
    local tTargetStack, tCreatedControlLocation
    put the long ID of the topstack into tTargetStack
@@ -10290,13 +10293,13 @@ on revIDEImportControl pType, pFileName, pReferenced
             -- such as "grad-1"), which the compiler leaves out unless
             -- asked, so an SVG saved by Illustrator, Inkscape or a minifier
             -- does not come in black or opaque
-            revIDECreateObject "com.livecode.interface.classic.image", tTargetStack, tCreatedControlLocation
+            oxtIDECreateObject "com.livecode.interface.classic.image", tTargetStack, tCreatedControlLocation
             put the long id of the last control into tCreatedControlID
             set the text of tCreatedControlID to drawingSvgCompileFile(pFileName, "all")
          else if pReferenced is true then
             ## Create a classic image control with default properties
             ## Set the filename of the new image control to the referenced image
-            revIDECreateObject "com.livecode.interface.classic.image", tTargetStack, tCreatedControlLocation
+            oxtIDECreateObject "com.livecode.interface.classic.image", tTargetStack, tCreatedControlLocation
             put the long id of the last control into tCreatedControlID
             set the filename of tCreatedControlID to pFileName
          else
@@ -10315,7 +10318,7 @@ on revIDEImportControl pType, pFileName, pReferenced
          break
       case "video"
          if pReferenced is true then
-            revIDECreateObject "com.livecode.interface.classic.player", tTargetStack, tCreatedControlLocation
+            oxtIDECreateObject "com.livecode.interface.classic.player", tTargetStack, tCreatedControlLocation
             put the result into tCreatedControlID
             set the filename of tCreatedControlID to pFileName
          else
@@ -10324,16 +10327,16 @@ on revIDEImportControl pType, pFileName, pReferenced
          end if
          break
       case "text"
-         revIDECreateObject "com.livecode.interface.classic.field", tTargetStack, tCreatedControlLocation
+         oxtIDECreateObject "com.livecode.interface.classic.field", tTargetStack, tCreatedControlLocation
          put the result into tCreatedControlID
-         put revIDEUTF8FileContents(pFileName) into tFileContents
+         put oxtIDEUTF8FileContents(pFileName) into tFileContents
          set the text of tCreatedControlID to tFileContents
          select tCreatedControlID
          break
       case "graph"
-         revIDECreateObject "com.livecode.widget.lineGraph", tTargetStack, tCreatedControlLocation
+         oxtIDECreateObject "com.livecode.widget.lineGraph", tTargetStack, tCreatedControlLocation
          put the result into tCreatedControlID
-         put revIDEUTF8FileContents(pFileName) into tFileContents
+         put oxtIDEUTF8FileContents(pFileName) into tFileContents
          set the graphData of tCreatedControlID to tFileContents
          select tCreatedControlID
          break
@@ -10344,7 +10347,7 @@ on revIDEImportControl pType, pFileName, pReferenced
    unlock messages
    unlock screen
    return tCreatedControlID
-end revIDEImportControl
+end oxtIDEImportControl
 
 ##################################################
 #
@@ -10355,12 +10358,12 @@ end revIDEImportControl
 -- Whether the image pImage (any reference) shows a drawing, an SVG compiled
 -- by the drawing library, rather than a picture: its text then begins with
 -- the drawing's mark, LCD
-function revIDEImageIsDrawing pImage
+function oxtIDEImageIsDrawing pImage
    if pImage is empty or not exists(pImage) then return false
    if word 1 of the name of pImage is not "image" then return false
    if the fileName of pImage is not empty then return false
    return byte 1 to 3 of the text of pImage is "LCD"
-end revIDEImageIsDrawing
+end oxtIDEImageIsDrawing
 
 -- Convert to Graphics, on the context menu of an image made from an SVG
 -- (richmond62, openxtalk.org p=25843): a group of polygon graphics, one for
@@ -10373,9 +10376,9 @@ end revIDEImageIsDrawing
 -- has one blendLevel.
 -- The image is left as it was, under the group. Returns the long id of the
 -- group, or empty with the result set to what went wrong
-function revIDEConvertDrawingToGraphics pImage
+function oxtIDEConvertDrawingToGraphics pImage
    local tFlat, tRect, tScaleX, tScaleY, tScale, tShape, tGroup, tCount, tName
-   if not revIDEImageIsDrawing(pImage) then
+   if not oxtIDEImageIsDrawing(pImage) then
       return "not an image made from an SVG" for error
    end if
    put the long id of pImage into pImage
@@ -10403,7 +10406,7 @@ function revIDEConvertDrawingToGraphics pImage
    try
       -- made where the image is: in its group, or on its card, which is
       -- the card on show when its context menu is
-      set the defaultStack to revTargetStack(pImage)
+      set the defaultStack to oxtTargetStack(pImage)
       if word 1 of tOwner is "group" then
          create group (tName && "graphics") in tOwner
       else
@@ -10445,7 +10448,7 @@ function revIDEConvertDrawingToGraphics pImage
    unlock messages
    unlock screen
    return tGroup for value
-end revIDEConvertDrawingToGraphics
+end oxtIDEConvertDrawingToGraphics
 
 -- The graphics of the flattened shape pShape (drawingFlatten's) in the
 -- group pGroup, its points mapped from the drawing to the image's rect by
@@ -10822,7 +10825,7 @@ end __revIDEDrawingPoint
 -- what other programs show, by the result of "import snapshot": macOS and
 -- Linux desktops that use Wayland leave it to the user whether a program sees
 -- the whole screen. Empty when nothing is missing
-function revIDESnapshotWarning pResult
+function oxtIDESnapshotWarning pResult
    local tText
    switch pResult
       case "screen not allowed"
@@ -10832,14 +10835,14 @@ function revIDESnapshotWarning pResult
          else
             put return & return & "You can allow it in the settings of your desktop." after tText
          end if
-         return revIDELocalise(tText)
+         return oxtIDELocalise(tText)
       case "screen not available"
-         return revIDELocalise("Parts of this snapshot are missing, because your desktop does not give OXT-Beyond a picture of the whole screen.")
+         return oxtIDELocalise("Parts of this snapshot are missing, because your desktop does not give OXT-Beyond a picture of the whole screen.")
    end switch
    return empty
-end revIDESnapshotWarning
+end oxtIDESnapshotWarning
 
-on revIDEImportSnapshot pScope, pObjectID
+on oxtIDEImportSnapshot pScope, pObjectID
    local tError, tWarning
    if pScope is not among the items of "screen,object" then put "screen" into pScope
    
@@ -10851,14 +10854,14 @@ on revIDEImportSnapshot pScope, pObjectID
          catch tError
             -- OXT-Beyond: no picture was wanted when the user presses Escape
             -- in place of drawing the area (EE-0903)
-            if item 1 of line 1 of tError is 903 then exit revIDEImportSnapshot
+            if item 1 of line 1 of tError is 903 then exit oxtIDEImportSnapshot
             throw tError
          end try
-         put revIDESnapshotWarning(the result) into tWarning
+         put oxtIDESnapshotWarning(the result) into tWarning
          if tWarning is not empty then answer warning tWarning
          break
       case "object"
-         if pObjectID is empty then exit revIDEImportSnapshot
+         if pObjectID is empty then exit oxtIDEImportSnapshot
          
          if word 1 of pObjectID is "stack" then 
             import snapshot from rect (the rect of pObjectID)
@@ -10868,7 +10871,7 @@ on revIDEImportSnapshot pScope, pObjectID
          select the last image
          break
    end switch 
-end revIDEImportSnapshot
+end oxtIDEImportSnapshot
 
 /*
 Launches the standard ask dialog and returns the users selection.
@@ -10888,22 +10891,22 @@ pType (String): The type of file the be selected. If pType is not empty and not 
  The result: Sets the result to "cancel" if the user cancels the ask dialog.
 
 Example:
-revIDEAsk "image"
+oxtIDEAsk "image"
 
-revIDEAsk "image", "/Users/xxx/Desktop/"
+oxtIDEAsk "image", "/Users/xxx/Desktop/"
 
-revIDEAsk "image", "/Users/xxx/Desktop/", "Please choose the video you would like to load"
+oxtIDEAsk "image", "/Users/xxx/Desktop/", "Please choose the video you would like to load"
 
-revIDEAsk "image", "", "Please choose the video you would like to load"
+oxtIDEAsk "image", "", "Please choose the video you would like to load"
 
 Tags: ide
 */
-function revIDEAsk pType, pBasePath, pInstructions
+function oxtIDEAsk pType, pBasePath, pInstructions
    # validate pType, pBasePath, pInstructions
    # pop up ask dialog
    # validate response
    # return response
-end revIDEAsk
+end oxtIDEAsk
 
 /*
 Launches the standard ask dialog and returns the users selection.
@@ -10923,25 +10926,25 @@ pType (String): The type of file the be selected. If pType is not empty and not 
  The result: Sets the result to "cancel" if the user cancels the ask dialog.
 
 Example:
-revIDEAsk "image"
+oxtIDEAsk "image"
 
-revIDEAsk "image", "/Users/xxx/Desktop/"
+oxtIDEAsk "image", "/Users/xxx/Desktop/"
 
-revIDEAsk "image", "/Users/xxx/Desktop/", "Please choose the video you would like to load"
+oxtIDEAsk "image", "/Users/xxx/Desktop/", "Please choose the video you would like to load"
 
-revIDEAsk "image", "", "Please choose the video you would like to load"
+oxtIDEAsk "image", "", "Please choose the video you would like to load"
 
 Tags: ide
 */
-on revIDEAskFile pType, pInstructions, pBasePath
+on oxtIDEAskFile pType, pInstructions, pBasePath
    # validate pType, pBasePath, pInstructions
    # pop up ask dialog
    # validate response
    # return response
-end revIDEAskFile
+end oxtIDEAskFile
 
 /*
-A version of revIDEAnswerFile with a higher level notion of 'type'.
+A version of oxtIDEAnswerFile with a higher level notion of 'type'.
 
 pTypes: a comma delimited list of types, which can be any of the following:
 - "stack": select a stackfile
@@ -10956,7 +10959,7 @@ pInstructions (optional string): the text to use as the file selection prompt.
 pBasePath (optional string): the default path to open the dialog at.
 pSingleFile (optional boolean): whether to restrict the selection to a single file or not 
 */
-on revIDEAnswerFileWithTypes pTypes, pInstructions, pBasePath, pSingleFile
+on oxtIDEAnswerFileWithTypes pTypes, pInstructions, pBasePath, pSingleFile
    local tTypesA
    repeat with x = 1 to the number of items in pTypes
       put __answerGetTypeString(item x of pTypes) into tTypesA[x]
@@ -10964,65 +10967,65 @@ on revIDEAnswerFileWithTypes pTypes, pInstructions, pBasePath, pSingleFile
    if pInstructions is empty then
       put __answerGetDefaultInstructions(item 1 of pTypes) into pInstructions
    end if
-   revIDEAnswerFile "", pInstructions, pBasePath, tTypesA, pSingleFile
-end revIDEAnswerFileWithTypes
+   oxtIDEAnswerFile "", pInstructions, pBasePath, tTypesA, pSingleFile
+end oxtIDEAnswerFileWithTypes
    
 private function __answerGetTypeString pType
    local tTagString
    switch pType
       case "stack"
-         put revIDELocalise("OpenXTalk and Livecode Stacks") into tTagString -- (tperry 24-09-2023) -- changed to show we can open both formats in stack open dialog.
+         put oxtIDELocalise("OpenXTalk and Livecode Stacks") into tTagString -- (tperry 24-09-2023) -- changed to show we can open both formats in stack open dialog.
          break
       case "image"
-         put revIDELocalise("Images") into tTagString
+         put oxtIDELocalise("Images") into tTagString
          break
       case "video"
-         put revIDELocalise("Videos") into tTagString
+         put oxtIDELocalise("Videos") into tTagString
          break
       case "text"
-         put revIDELocalise("Text Files") into tTagString
+         put oxtIDELocalise("Text Files") into tTagString
          break
       case "audio"
-         put revIDELocalise("Audio Files") into tTagString
+         put oxtIDELocalise("Audio Files") into tTagString
          break
       case "media"
-         put revIDELocalise("All Media Files") into tTagString
+         put oxtIDELocalise("All Media Files") into tTagString
          break
       case "graph"
-         put revIDELocalise("All CSV Files") into tTagString
+         put oxtIDELocalise("All CSV Files") into tTagString
          break
       case "all"
       default
-         put revIDELocalise("All Files") into tTagString
+         put oxtIDELocalise("All Files") into tTagString
          break
    end switch
    
-   return tTagString & "|" & revIDEAcceptedTypes(pType) & "|"
+   return tTagString & "|" & oxtIDEAcceptedTypes(pType) & "|"
 end __answerGetTypeString
 
 private function __answerGetDefaultInstructions pType
    switch pType
       case "stack"
-         return revIDELocalise("Please select an OpenXTalk stack") 
+         return oxtIDELocalise("Please select an OpenXTalk stack") 
       case "image"
-         return revIDELocalise("Please select an image") 
+         return oxtIDELocalise("Please select an image") 
       case "video"
-         return revIDELocalise("Please select a video")
+         return oxtIDELocalise("Please select a video")
       case "text"
-         return revIDELocalise("Please select the file containing the text to import")
+         return oxtIDELocalise("Please select the file containing the text to import")
       case "audio"
-         return revIDELocalise("Please select an audio file")
+         return oxtIDELocalise("Please select an audio file")
       case "media"
-         return revIDELocalise("Please select a media file")
+         return oxtIDELocalise("Please select a media file")
       case "graph"
-         return revIDELocalise("Please select a csv file")
+         return oxtIDELocalise("Please select a csv file")
       case "all"
       default
-         return revIDELocalise("Please select a file")
+         return oxtIDELocalise("Please select a file")
    end switch
 end __answerGetDefaultInstructions
 
-on revIDEAnswerFile pType, pInstructions, pBasePath, pTypesA, pSingleFile
+on oxtIDEAnswerFile pType, pInstructions, pBasePath, pTypesA, pSingleFile
    local tInstructions
    if pInstructions is empty then
       put __answerGetDefaultInstructions(pType) into pInstructions
@@ -11047,9 +11050,9 @@ on revIDEAnswerFile pType, pInstructions, pBasePath, pTypesA, pSingleFile
    
    # If there is a tutorial in progress, open dialog browsing tutorial resource folder
    local tTutorial
-   put revIDETutorialInProgress() into tTutorial
+   put oxtIDETutorialInProgress() into tTutorial
    if tTutorial is not empty then
-      put " with" && quote & revIDETutorialResourcePath(tTutorial) & quote after tAnswerString
+      put " with" && quote & oxtIDETutorialResourcePath(tTutorial) & quote after tAnswerString
    end if
    
    # Add any types defined in the type array
@@ -11074,7 +11077,7 @@ on revIDEAnswerFile pType, pInstructions, pBasePath, pTypesA, pSingleFile
    -- belongs to the user's frontmost stack when the defaultStack is one of
    -- the IDE's; with no user stack on the screen it stays as it was.
    local tOldDefaultStack, tDialogStack
-   put revIDEAnswerDialogStack(the platform, the defaultStack, the openStacks) into tDialogStack
+   put oxtIDEAnswerDialogStack(the platform, the defaultStack, the openStacks) into tDialogStack
    if tDialogStack is not empty then
       put the defaultStack into tOldDefaultStack
       set the defaultStack to tDialogStack
@@ -11096,7 +11099,7 @@ on revIDEAnswerFile pType, pInstructions, pBasePath, pTypesA, pSingleFile
    else
       return tIt
    end if
-end revIDEAnswerFile
+end oxtIDEAnswerFile
 
 /**
 The stack a file dialog of the IDE should belong to, on Linux
@@ -11113,24 +11116,24 @@ before.
 Description:
 On Linux the engine makes a file dialog transient for the defaultStack's
 window, and a window manager that fixes a modal dialog to its window
-(GNOME's Mutter) moves that window with the dialog. <revIDEAnswerFile>
+(GNOME's Mutter) moves that window with the dialog. <oxtIDEAnswerFile>
 uses this so that a dialog opened from the menu bar does not move the menu
 bar.
 **/
-function revIDEAnswerDialogStack pPlatform, pDefaultStack, pOpenStacks
+function oxtIDEAnswerDialogStack pPlatform, pDefaultStack, pOpenStacks
    if pPlatform is not "Linux" then return empty
-   if pDefaultStack is empty or not revIDEStackNameIsIDEStack(pDefaultStack) then
+   if pDefaultStack is empty or not oxtIDEStackNameIsIDEStack(pDefaultStack) then
       return empty
    end if
    local tStack
    repeat for each line tStack in pOpenStacks
-      if tStack is empty or revIDEStackNameIsIDEStack(tStack) then next repeat
+      if tStack is empty or oxtIDEStackNameIsIDEStack(tStack) then next repeat
       if there is not a stack tStack then next repeat
       if not the visible of stack tStack then next repeat
       return tStack
    end repeat
    return empty
-end revIDEAnswerDialogStack
+end oxtIDEAnswerDialogStack
 
 /**
 Whether the IDE opens its palettes as modeless windows on this desktop
@@ -11145,17 +11148,17 @@ Returns: True on Linux when pSessionWM or pSession is "icewm", "xubuntu",
 Description:
 On those desktops a palette does not take the keyboard, so the IDE makes
 the Tools palette, the Message Box and the Inspector modeless windows:
-<revIDETogglePalette> opens them so, and the front script's mouseDown makes
+<oxtIDETogglePalette> opens them so, and the front script's mouseDown makes
 any of them that is still a palette modeless at the first click.
 **/
-function revIDEModelessPaletteSession pPlatform, pSessionWM, pSession
+function oxtIDEModelessPaletteSession pPlatform, pSessionWM, pSession
    if pPlatform is not "Linux" then return false
    local tSessions
    put "icewm,xubuntu,ubuntu,xfce" into tSessions
    set the itemDelimiter to comma
    return (pSessionWM is not empty and pSessionWM is among the items of tSessions) \
          or (pSession is not empty and pSession is among the items of tSessions)
-end revIDEModelessPaletteSession
+end oxtIDEModelessPaletteSession
 
 /**
 Whether a session is one of Xfce's
@@ -11167,18 +11170,18 @@ pSession: The value of $DESKTOP_SESSION
 Returns: True on Linux when pDesktop names Xfce ("XFCE") or pSession is
 one of its sessions ("xfce", "xubuntu"); otherwise false.
 **/
-function revIDEXfceSession pPlatform, pDesktop, pSession
+function oxtIDEXfceSession pPlatform, pDesktop, pSession
    if pPlatform is not "Linux" then return false
    return pDesktop contains "xfce" or pSession contains "xfce" or pSession is "xubuntu"
-end revIDEXfceSession
+end oxtIDEXfceSession
 
 local sRaisedWindowTakesKeyboard
 
 /**
 Whether a window that the IDE raises gets the keyboard too on this desktop
 
-Returns: True in a session of Xfce (<revIDEXfceSession>), and anywhere else
-once <revIDESetRaisedWindowTakesKeyboard> has said so; otherwise false.
+Returns: True in a session of Xfce (<oxtIDEXfceSession>), and anywhere else
+once <oxtIDESetRaisedWindowTakesKeyboard> has said so; otherwise false.
 
 Description:
 Xfce's window manager (xfwm4) gives the keyboard to a window that its
@@ -11189,13 +11192,13 @@ raises itself as it follows the selection. Where this is true both leave a
 window that shows already where it is: the stack that was clicked lost the
 keyboard to it.
 **/
-function revIDERaisedWindowTakesKeyboard
+function oxtIDERaisedWindowTakesKeyboard
    if sRaisedWindowTakesKeyboard is empty then
-      put revIDEXfceSession(the platform, $XDG_CURRENT_DESKTOP, $DESKTOP_SESSION) \
+      put oxtIDEXfceSession(the platform, $XDG_CURRENT_DESKTOP, $DESKTOP_SESSION) \
             into sRaisedWindowTakesKeyboard
    end if
    return sRaisedWindowTakesKeyboard
-end revIDERaisedWindowTakesKeyboard
+end oxtIDERaisedWindowTakesKeyboard
 
 /**
 Says whether a window that the IDE raises gets the keyboard too
@@ -11204,11 +11207,11 @@ pTakesKeyboard: True or false, or empty to go by the session again
 
 Description:
 The menu bar's mbNoticeRaiseCircle calls this when it sees that this desktop
-does what <revIDERaisedWindowTakesKeyboard> is about.
+does what <oxtIDERaisedWindowTakesKeyboard> is about.
 **/
-command revIDESetRaisedWindowTakesKeyboard pTakesKeyboard
+command oxtIDESetRaisedWindowTakesKeyboard pTakesKeyboard
    put pTakesKeyboard into sRaisedWindowTakesKeyboard
-end revIDESetRaisedWindowTakesKeyboard
+end oxtIDESetRaisedWindowTakesKeyboard
 
 /**
 Shows the Tools palette when the IDE has started
@@ -11217,7 +11220,7 @@ pStackName: The name of the Tools palette's stack, hidden
 
 Description:
 Opens pStackName as a palette, or as a modeless window where
-<revIDEModelessPaletteSession> is true. There its style is made modeless
+<oxtIDEModelessPaletteSession> is true. There its style is made modeless
 first, while it is hidden: setting the style of a stack on the screen makes
 its window again, and the front script's mouseDown did that at the IDE's
 first click, so on Ubuntu the Tools palette went and came back the first
@@ -11225,9 +11228,9 @@ time a menu was opened, the IDE's or a plugin's (forum, bwmilby, 0.2.9 and
 experimental.6). It ends as before: a modeless window there, a palette
 elsewhere.
 **/
-command revIDEShowToolsAfterStartup pStackName
-   if there is not a stack pStackName then exit revIDEShowToolsAfterStartup
-   if revIDEModelessPaletteSession(the platform, $DESKTOP_SESSION_WM, $DESKTOP_SESSION) then
+command oxtIDEShowToolsAfterStartup pStackName
+   if there is not a stack pStackName then exit oxtIDEShowToolsAfterStartup
+   if oxtIDEModelessPaletteSession(the platform, $DESKTOP_SESSION_WM, $DESKTOP_SESSION) then
       if the style of stack pStackName is not "modeless" then
          set the style of stack pStackName to "modeless"
       end if
@@ -11235,7 +11238,7 @@ command revIDEShowToolsAfterStartup pStackName
    else
       palette stack pStackName
    end if
-end revIDEShowToolsAfterStartup
+end oxtIDEShowToolsAfterStartup
 
 -- Where the menu bar was before it moved, while no Tools palette is shown;
 -- where the palette was before the bar moved over it, and where it was moved
@@ -11254,7 +11257,7 @@ Empty for that of the screen the palette is on
 
 Description:
 The Tools palette stands below the menu bar, with room for a title bar 25
-points high (revIDEPositionPaletteDefault). A window manager's can be
+points high (oxtIDEPositionPaletteDefault). A window manager's can be
 higher: GNOME's has 37, and it lay over the lower edge of the menu bar when
 the IDE had started. And when the menu bar becomes a window with a title bar
 of its own (Preferences: Show the menu bar in a window), its contents come
@@ -11262,29 +11265,29 @@ down over the palette. The palette is moved just below the bar then, and its
 place is kept. A palette that would go off the lower end of the screen is
 made as much lower when it can be sized, as the modern one can; else it
 stays where it is, as does one that the user put on the bar, beside it or
-above it. When it was the bar that moved, <revIDEGiveToolsTheirPlaceBack>
+above it. When it was the bar that moved, <oxtIDEGiveToolsTheirPlaceBack>
 can undo it.
 **/
-command revIDEKeepToolsBelowMenubar pBarBefore, pScreenBottom
+command oxtIDEKeepToolsBelowMenubar pBarBefore, pScreenBottom
    local tTools, tBar, tTop, tRect, tFrame, tBottom, tBarMoved
    -- (the web IDE keeps its windows below its menu bar itself)
-   if revEnvironmentIsWeb() then exit revIDEKeepToolsBelowMenubar
-   put revIDEPaletteToStackName("tools") into tTools
-   put revIDEPaletteToStackName("menubar") into tBar
-   if there is not a stack tTools or there is not a stack tBar then exit revIDEKeepToolsBelowMenubar
+   if oxtEnvironmentIsWeb() then exit oxtIDEKeepToolsBelowMenubar
+   put oxtIDEPaletteToStackName("tools") into tTools
+   put oxtIDEPaletteToStackName("menubar") into tBar
+   if there is not a stack tTools or there is not a stack tBar then exit oxtIDEKeepToolsBelowMenubar
    if pBarBefore is not empty then put pBarBefore into sMenubarBefore
-   if the mode of stack tTools is 0 or not the visible of stack tTools then exit revIDEKeepToolsBelowMenubar
-   if the mode of stack tBar is 0 or not the visible of stack tBar then exit revIDEKeepToolsBelowMenubar
+   if the mode of stack tTools is 0 or not the visible of stack tTools then exit oxtIDEKeepToolsBelowMenubar
+   if the mode of stack tBar is 0 or not the visible of stack tBar then exit oxtIDEKeepToolsBelowMenubar
    put sMenubarBefore is not empty into tBarMoved
    if tBarMoved then put sMenubarBefore into pBarBefore
    else put the rect of stack tBar into pBarBefore
    put empty into sMenubarBefore
    put the rect of stack tTools into tRect
    put the effective rect of stack tTools into tFrame
-   if item 2 of tRect < item 4 of pBarBefore then exit revIDEKeepToolsBelowMenubar
+   if item 2 of tRect < item 4 of pBarBefore then exit oxtIDEKeepToolsBelowMenubar
 
-   put revIDEToolsTopBelowMenubar(item 2 of tRect, tFrame, the effective rect of stack tBar) into tTop
-   if tTop is item 2 of tRect then exit revIDEKeepToolsBelowMenubar
+   put oxtIDEToolsTopBelowMenubar(item 2 of tRect, tFrame, the effective rect of stack tBar) into tTop
+   if tTop is item 2 of tRect then exit oxtIDEKeepToolsBelowMenubar
    add tTop - item 2 of tRect to item 4 of tRect
    put tTop into item 2 of tRect
    -- the lower end of the screen, less the window's lower border
@@ -11294,7 +11297,7 @@ command revIDEKeepToolsBelowMenubar pBarBefore, pScreenBottom
       subtract max(0, item 4 of tFrame - the bottom of stack tTools) from tBottom
       if item 4 of tRect > tBottom then
          if not the resizable of stack tTools or tBottom - tTop < the minHeight of stack tTools then
-            exit revIDEKeepToolsBelowMenubar
+            exit oxtIDEKeepToolsBelowMenubar
          end if
          put tBottom into item 4 of tRect
       end if
@@ -11305,8 +11308,8 @@ command revIDEKeepToolsBelowMenubar pBarBefore, pScreenBottom
       put tRect into sToolsMovedTo
    end if
    set the rect of stack tTools to tRect
-   revIDESetPaletteRectPreference tTools
-end revIDEKeepToolsBelowMenubar
+   oxtIDESetPaletteRectPreference tTools
+end oxtIDEKeepToolsBelowMenubar
 
 /**
 Summary: Moves the Tools palette back to where it was before the menu bar
@@ -11314,20 +11317,20 @@ became a window
 
 Description:
 The menu bar calls this when it is no window any more. The palette goes back
-to the rect it had before <revIDEKeepToolsBelowMenubar> moved it, unless the
+to the rect it had before <oxtIDEKeepToolsBelowMenubar> moved it, unless the
 user has moved or sized it since.
 **/
-command revIDEGiveToolsTheirPlaceBack
+command oxtIDEGiveToolsTheirPlaceBack
    local tTools
-   put revIDEPaletteToStackName("tools") into tTools
+   put oxtIDEPaletteToStackName("tools") into tTools
    if sToolsMovedFrom is a rect and there is a stack tTools and the rect of stack tTools is sToolsMovedTo then
       set the rect of stack tTools to sToolsMovedFrom
-      revIDESetPaletteRectPreference tTools
+      oxtIDESetPaletteRectPreference tTools
    end if
    put empty into sToolsMovedFrom
    put empty into sToolsMovedTo
    put empty into sMenubarBefore
-end revIDEGiveToolsTheirPlaceBack
+end oxtIDEGiveToolsTheirPlaceBack
 
 /**
 Summary: The top of the Tools palette at which its title bar is below the
@@ -11344,7 +11347,7 @@ lie over each other, else pTop. A window that begins 100 points or more
 above its contents, or below them, is not the palette's: no title bar is
 that high.
 **/
-function revIDEToolsTopBelowMenubar pTop, pFrame, pBar
+function oxtIDEToolsTopBelowMenubar pTop, pFrame, pBar
    local tTitleBar
    if pTop is not an integer or pFrame is not a rect or pBar is not a rect then return pTop
    put pTop - item 2 of pFrame into tTitleBar
@@ -11352,29 +11355,29 @@ function revIDEToolsTopBelowMenubar pTop, pFrame, pBar
    if item 3 of pFrame <= item 1 of pBar or item 1 of pFrame >= item 3 of pBar then return pTop
    if item 4 of pFrame <= item 2 of pBar or item 2 of pFrame >= item 4 of pBar then return pTop
    return item 4 of pBar + tTitleBar
-end revIDEToolsTopBelowMenubar
+end oxtIDEToolsTopBelowMenubar
 
-function revIDESnapshotScreenImageData
+function oxtIDESnapshotScreenImageData
    # Take a snapshot of the screen
    # Return the image data
-end revIDESnapshotScreenImageData
+end oxtIDESnapshotScreenImageData
 
-on revIDESnapshopScreen
+on oxtIDESnapshopScreen
    # get screen image data
    # create image
    # set data of image
-end revIDESnapshopScreen
+end oxtIDESnapshopScreen
 
-function revIDESnapshotSelectedObjectsImageData
+function oxtIDESnapshotSelectedObjectsImageData
    # Take a snapshot of the selected objects
    # Return the image data
-end revIDESnapshotSelectedObjectsImageData
+end oxtIDESnapshotSelectedObjectsImageData
 
-on revIDESnapshotSelectedObjects
+on oxtIDESnapshotSelectedObjects
    # get image data for selected objects
    # create image
    # set data of image
-end revIDESnapshotSelectedObjects
+end oxtIDESnapshotSelectedObjects
 
 function revIDEStackFileVersion pStackFile
    open file pStackFile for binary read
@@ -11393,14 +11396,14 @@ function revIDEStackFileVersion pStackFile
    end if
 end revIDEStackFileVersion
 
-function revIDEStackFileIsScriptOnly pStackFile
+function oxtIDEStackFileIsScriptOnly pStackFile
    open file pStackFile for text read
    read from file pStackFile for 1 line
    close file pStackFile
    return matchText(it, "script \".*\"")
-end revIDEStackFileIsScriptOnly
+end oxtIDEStackFileIsScriptOnly
 
--- The revIDESaveStack and revIDESaveStackAs handlers use the "save"
+-- The oxtIDESaveStack and oxtIDESaveStackAs handlers use the "save"
 -- command with messages locked, which prevents the "saveStackRequest"
 -- message from being sent to the stack being operated on.  However,
 -- stacks may want to do work in "saveStackRequest", or even try block
@@ -11437,25 +11440,25 @@ private function ideDispatchSaveStackRequest pStackName
 end ideDispatchSaveStackRequest
 
 local sStackEdited
-command revIDESetEdited pStackName
+command oxtIDESetEdited pStackName
    # Don't set edited on a transient IDE stack (i.e. SE or PI generated)
    if there is a stack pStackName and  \
          the cIDETransient of stack pStackName then
-      exit revIDESetEdited
+      exit oxtIDESetEdited
    end if
    
    # Don't set edited on a stack if it is currently saving
    if pStackName is "revSaving" or the mode of stack "revSaving" is 0 then 
       put true into sStackEdited[pStackName]
    end if
-end revIDESetEdited
+end oxtIDESetEdited
 
-command revIDESetUnedited pStackName
+command oxtIDESetUnedited pStackName
    put false into sStackEdited[pStackName]
-end revIDESetUnedited
+end oxtIDESetUnedited
 
-function revIDEStackIsEdited pStackName
-   if revIDEStackNameIsIDEStack(pStackName) then
+function oxtIDEStackIsEdited pStackName
+   if oxtIDEStackNameIsIDEStack(pStackName) then
       global gRevDevelopment
       # Ignore status of IDE stacks if gRevDevelopment is false
       if not gRevDevelopment then
@@ -11469,9 +11472,9 @@ function revIDEStackIsEdited pStackName
    end if
    
    return sStackEdited[pStackName] is true
-end revIDEStackIsEdited
+end oxtIDEStackIsEdited
 
-on revIDESaveStack pStackID
+on oxtIDESaveStack pStackID
    local tStackFullPath, tOldDelim
    local tDefaultStack
    put the defaultStack into tDefaultStack
@@ -11488,7 +11491,7 @@ on revIDESaveStack pStackID
    
    # Check if the stack has a filename. IF not, redirect to save as
    if the effective filename of stack tStackName is empty then
-      revIDEActionSaveStackAs the long ID of stack tStackName
+      oxtIDEActionSaveStackAs the long ID of stack tStackName
       -- terryL's script for renaming the stack on save
       put the itemDelimiter into tOldDelim
       set the itemDelimiter to slash
@@ -11500,7 +11503,7 @@ on revIDESaveStack pStackID
       end if
       set the itemDelimiter to tOldDelim
       -- end terryL's script (28-12-24)
-      exit revIDESaveStack
+      exit oxtIDESaveStack
    end if
    
    set the defaultStack to "revSaving"
@@ -11545,35 +11548,35 @@ on revIDESaveStack pStackID
    
    local tStackFileVersion
    
-   if revIDEGetPreference("cPreserveStackVersion") is true and the scriptOnly of stack tMainStack is false then
+   if oxtIDEGetPreference("cPreserveStackVersion") is true and the scriptOnly of stack tMainStack is false then
       put revIDEStackFileVersion(tStackFilename) into tStackFileVersion
       
       local tFileVersions
       put tStackFileVersion into tFileVersions[1]
       put the minStackFileVersion of stack tStackName into tFileVersions[2]
       if highestVersionNumber(tStackFileVersion, tFileVersions[2]) is 2 then
-         answer revIDELocalise("The preference to preserve stack file formats is set," && \
+         answer oxtIDELocalise("The preference to preserve stack file formats is set," && \
                "however, saving this stack file as version %1 will result in data loss." && \
                "The minimum stack file version for this stack is %2.", tFileVersions) \
-               with revIDELocalise("Save as %1", tFileVersions) and  revIDELocalise("Save as %2", tFileVersions) and revIDELocalise("Cancel")
-         if it is revIDELocalise("Cancel") then
-            revIDESetEdited tStackName
+               with oxtIDELocalise("Save as %1", tFileVersions) and  oxtIDELocalise("Save as %2", tFileVersions) and oxtIDELocalise("Cancel")
+         if it is oxtIDELocalise("Cancel") then
+            oxtIDESetEdited tStackName
             close stack "revSaving"
             return "Cancelled"
-         else if it is revIDELocalise("Save as %2", tFileVersions) then
+         else if it is oxtIDELocalise("Save as %2", tFileVersions) then
             put tFileVersions[2] into tStackFileVersion
          end if
       end if
    end if
    
    local tStackFileIsScriptOnly
-   put revIDEStackFileIsScriptOnly(tStackFilename) into tStackFileIsScriptOnly
+   put oxtIDEStackFileIsScriptOnly(tStackFilename) into tStackFileIsScriptOnly
    
    if the scriptOnly of stack tMainStack and not tStackFileIsScriptOnly then
-      answer revIDELocalise("Saving in script only format will result in loss of data as only the script will be saved." && \
-            "Are you sure you wish to continue?") with revIDELocalise("No") and revIDELocalise("Yes")
-      if it is not revIDELocalise("Yes") then
-         revIDESetEdited tStackName
+      answer oxtIDELocalise("Saving in script only format will result in loss of data as only the script will be saved." && \
+            "Are you sure you wish to continue?") with oxtIDELocalise("No") and oxtIDELocalise("Yes")
+      if it is not oxtIDELocalise("Yes") then
+         oxtIDESetEdited tStackName
          close stack "revSaving"
          return "Cancelled"
       end if
@@ -11640,16 +11643,16 @@ on revIDESaveStack pStackID
       -- Dispatch the post-save hook, straight after the save, but only if it succeeded.
       dispatch "revHookPostSaveStack" to me with pStackID
       
-      revIDESetUnedited tStackName
+      oxtIDESetUnedited tStackName
       
       local tMainStackList
       put the mainStack of stack tStackName into tMainStackList
       put return & the substacks of stack tStackName after tMainStackList
       repeat for each line tStack in tMainStackList
          if tStack is empty then next repeat
-         revIDESetUnedited tStack
+         oxtIDESetUnedited tStack
       end repeat
-      revUpdateRecentFiles tStackName
+      oxtUpdateRecentFiles tStackName
    end if
    
    repeat for each line tSelectedObject in tSelectedList
@@ -11657,7 +11660,7 @@ on revIDESaveStack pStackID
    end repeat
    
    delete last char of tResultLog
-   put revIDELocalise("Save complete - click to continue") into line -1 of field 1 of stack "revSaving"
+   put oxtIDELocalise("Save complete - click to continue") into line -1 of field 1 of stack "revSaving"
    
    -- MW-2012-09-17: [[ Bug 10388 ]] Flush events to stop bunching.
    get flushEvents("all")
@@ -11677,7 +11680,7 @@ on revIDESaveStack pStackID
       if tStackFullPath contains "toolset" or tStackFullPath contains ".app" then
          -- we don't save a custom icon, because this is an IDE stack!
       else
-         put revIDELocalise("Saving custom icon...") into line -1 of field 1 of stack "revSaving"
+         put oxtIDELocalise("Saving custom icon...") into line -1 of field 1 of stack "revSaving"
          set the pStackCustIcon of stack "revSaving" to tStackFullPath
          send "saveCustomIcon" to card 1 of stack "revSaving"
       end if
@@ -11688,36 +11691,36 @@ on revIDESaveStack pStackID
    set the defaultStack to tStackName
    
    return tResultLog
-end revIDESaveStack
+end oxtIDESaveStack
 
-on revIDERevertToSavedStack pStackID
+on oxtIDERevertToSavedStack pStackID
    set the defaultStack to pStackID
    
    local tLocalData
    put the topStack into tLocalData[1]
-   answer warning revIDELocalise("Are you sure you want to revert to the last version saved?  All changes to stack %1 will be lost.", tLocalData)  with revIdeLocalise("No") or revIdeLocalise("Yes")
-   if it is revIdeLocalise("Yes") then
+   answer warning oxtIDELocalise("Are you sure you want to revert to the last version saved?  All changes to stack %1 will be lost.", tLocalData)  with oxtIDELocalise("No") or oxtIDELocalise("Yes")
+   if it is oxtIDELocalise("Yes") then
       revert
    end if
-end revIDERevertToSavedStack
+end oxtIDERevertToSavedStack
 
-on revIDEActionSaveStack pStackID
+on oxtIDEActionSaveStack pStackID
    -- OXT-Beyond: in the web IDE a stack whose file is in the uploads
    -- folder, which the browser does not keep, is saved into the stacks
    -- folder, which it does (revWebIDELibrary)
-   if revEnvironmentIsWeb() and exists(pStackID) then
+   if oxtEnvironmentIsWeb() and exists(pStackID) then
       -- (the stack's long id names its file, which moves)
-      revWebIDEKeepStack pStackID
+      oxtWebIDEKeepStack pStackID
       put the result into pStackID
    end if
    if there is a file the filename of pStackID then
-      revIDESaveStack pStackID
+      oxtIDESaveStack pStackID
    else
-      revIDEActionSaveStackAs pStackID
+      oxtIDEActionSaveStackAs pStackID
    end if
-end revIDEActionSaveStack
+end oxtIDEActionSaveStack
 
-on revIDESaveStackAs pStackID, pFileName, pVersion
+on oxtIDESaveStackAs pStackID, pFileName, pVersion
    if not exists (pStackID) then return __revIDEError("Target stack does not exist")
    if pFileName is empty then return __revIDEError("No path provided to save to")
 
@@ -11733,23 +11736,23 @@ on revIDESaveStackAs pStackID, pFileName, pVersion
    if tResult is not empty then
       local tLocaliseSubstitutions
       put tShortName into tLocaliseSubstitutions[1]
-      answer revIDELocalise("Can't save stack %1 with error:", tLocaliseSubstitutions) & return & tResult
+      answer oxtIDELocalise("Can't save stack %1 with error:", tLocaliseSubstitutions) & return & tResult
       close stack "revSaving"
    else
-      revIDESetUnedited tShortName
+      oxtIDESetUnedited tShortName
       
       local tMainStackList
       put the mainStack of pStackID into tMainStackList
       put return & the substacks of pStackID after tMainStackList
       repeat for each line tStack in tMainStackList
          if tStack is empty then next repeat
-         revIDESetUnedited tStack
+         oxtIDESetUnedited tStack
       end repeat
-      revUpdateRecentFiles the short name of pStackID
+      oxtUpdateRecentFiles the short name of pStackID
    end if
-end revIDESaveStackAs
+end oxtIDESaveStackAs
 
-on revIDEActionSaveStackAs pStackID, pSubstackOnly
+on oxtIDEActionSaveStackAs pStackID, pSubstackOnly
    if not exists(pStackID) then __revIDEError("Target stack does not exist")
    
    local tMakeMainStack, tMainStackName, tStackName, tShortName
@@ -11773,15 +11776,15 @@ on revIDEActionSaveStackAs pStackID, pSubstackOnly
       end if
    end if
    
-   put revFixPath(tShortName) into tStackName
+   put oxtFixPath(tShortName) into tStackName
    
    // MM-2012-03-09: Added new 5.5 stack file format to drop down.
    local tStackFileType
    local tStackFileIsScriptOnly = true
    
    if there is a file the filename of stack tShortName then 
-      put revStackFileVersion(the filename of stack tShortName) into tStackFileType
-      put revIDEStackFileIsScriptOnly(the filename of stack tShortName) into tStackFileIsScriptOnly
+      put oxtStackFileVersion(the filename of stack tShortName) into tStackFileType
+      put oxtIDEStackFileIsScriptOnly(the filename of stack tShortName) into tStackFileIsScriptOnly
    end if
    
    # Prepare substitutions for localisation
@@ -11789,25 +11792,25 @@ on revIDEActionSaveStackAs pStackID, pSubstackOnly
    put tShortName into tSubstitutions[1]
    
    local tStackFilter, tStack24Filter, tStack27Filter, tStack55Filter, tStack70Filter, tStack80Filter
-   put (revIDELocalise("OpenXTalk Stack") & "|oxtstack,livecode,rev|STAK|RSTK") into tStackFilter
-   put (revIDELocalise("Legacy LiveCode Stack (2.4)") & "|livecode,rev|RSTK") into tStack24Filter
-   put (revIDELocalise("Legacy LiveCode Stack (2.7)") & "|livecode,rev|RSTK") into tStack27Filter
-   put (revIDELocalise("Legacy LiveCode Stack (5.5)") & "|livecode,rev|RSTK") into tStack55Filter
-   put (revIDELocalise("Legacy LiveCode Stack (7.0)") & "|livecode,rev|RSTK") into tStack70Filter
-   put (revIDELocalise("Legacy LiveCode Stack (8.0)") & "|livecode,rev|RSTK") into tStack80Filter
+   put (oxtIDELocalise("OpenXTalk Stack") & "|oxtstack,livecode,rev|STAK|RSTK") into tStackFilter
+   put (oxtIDELocalise("Legacy LiveCode Stack (2.4)") & "|livecode,rev|RSTK") into tStack24Filter
+   put (oxtIDELocalise("Legacy LiveCode Stack (2.7)") & "|livecode,rev|RSTK") into tStack27Filter
+   put (oxtIDELocalise("Legacy LiveCode Stack (5.5)") & "|livecode,rev|RSTK") into tStack55Filter
+   put (oxtIDELocalise("Legacy LiveCode Stack (7.0)") & "|livecode,rev|RSTK") into tStack70Filter
+   put (oxtIDELocalise("Legacy LiveCode Stack (8.0)") & "|livecode,rev|RSTK") into tStack80Filter
    
    replace "livecode" with "oxtstack" in tStackName -- (tperry) this part gives us the 'oxtstack' extension as default!
    local tVersion
    switch 
       default
-         ask file revIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStackFilter or type tStack80Filter or type tStack70Filter or type tStack55Filter or type tStack27Filter or type tStack24Filter
+         ask file oxtIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStackFilter or type tStack80Filter or type tStack70Filter or type tStack55Filter or type tStack27Filter or type tStack24Filter
          break
       case the scriptOnly of stack tShortName
          put "script" after tStackName
-         ask file revIDELocalise("Save script only stack %1 as:", tSubstitutions) with tStackName with type (revIDELocalise("OpenXTalk Script Only Stack") & "|livecodescript|RSTK")
+         ask file oxtIDELocalise("Save script only stack %1 as:", tSubstitutions) with tStackName with type (oxtIDELocalise("OpenXTalk Script Only Stack") & "|livecodescript|RSTK")
          break
       case tStackFileType is 8.0
-         ask file revIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack80Filter or type tStackFilter or type tStack70Filter or type tStack55Filter or type tStack27Filter or type tStack24Filter
+         ask file oxtIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack80Filter or type tStackFilter or type tStack70Filter or type tStack55Filter or type tStack27Filter or type tStack24Filter
          break
       -- OXT-Beyond: a 7.0 stack is offered 7.0 first, as LiveCode
       -- Community offered it, so that Save As keeps it in the format it
@@ -11815,37 +11818,37 @@ on revIDEActionSaveStackAs pStackID, pSubstackOnly
       -- the OpenXTalk (8.0) type first here, so Save As turned every 7.0
       -- stack into an 8.0 one unless the type was changed by hand.
       case tStackFileType is 7.0
-         ask file revIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack70Filter or type tStackFilter or type tStack80Filter or type tStack55Filter or type tStack27Filter or type tStack24Filter
+         ask file oxtIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack70Filter or type tStackFilter or type tStack80Filter or type tStack55Filter or type tStack27Filter or type tStack24Filter
          break
       case tStackFileType is 5.5
-         ask file revIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack55Filter or type tStackFilter or type tStack80Filter or type tStack70Filter or type tStack27Filter or type tStack24Filter
+         ask file oxtIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack55Filter or type tStackFilter or type tStack80Filter or type tStack70Filter or type tStack27Filter or type tStack24Filter
          break
       case tStackFileType is 2.7
-         ask file revIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack27Filter or type tStackFilter or type tStack80Filter or type tStack70Filter or type tStack55Filter or type tStack24Filter
+         ask file oxtIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack27Filter or type tStackFilter or type tStack80Filter or type tStack70Filter or type tStack55Filter or type tStack24Filter
          break
       case tStackFileType is 2.4
-         ask file revIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack24Filter or type tStackFilter or type tStack80Filter or type tStack70Filter or type tStack55Filter or type tStack27Filter
+         ask file oxtIDELocalise("Save stack %1 as:", tSubstitutions) with tStackName with type tStack24Filter or type tStackFilter or type tStack80Filter or type tStack70Filter or type tStack55Filter or type tStack27Filter
          break
    end switch
    put the result into tVersion
    
    switch tVersion
-      case revIDELocalise("OpenXTalk Stack")
+      case oxtIDELocalise("OpenXTalk Stack")
          put 8.0 into tVersion
          break
-      case revIDELocalise("Legacy LiveCode Stack (8.0)")
+      case oxtIDELocalise("Legacy LiveCode Stack (8.0)")
          put 8.0 into tVersion
          break
-      case revIDELocalise("Legacy LiveCode Stack (7.0)")
+      case oxtIDELocalise("Legacy LiveCode Stack (7.0)")
          put 7.0 into tVersion
          break
-      case revIDELocalise("Legacy LiveCode Stack (5.5)")
+      case oxtIDELocalise("Legacy LiveCode Stack (5.5)")
          put 5.5 into tVersion
          break
-      case revIDELocalise("Legacy LiveCode Stack (2.7)")
+      case oxtIDELocalise("Legacy LiveCode Stack (2.7)")
          put 2.7 into tVersion
          break
-      case revIDELocalise("Legacy LiveCode Stack (2.4)")
+      case oxtIDELocalise("Legacy LiveCode Stack (2.4)")
          put 2.4 into tVersion
          break
       default
@@ -11855,47 +11858,47 @@ on revIDEActionSaveStackAs pStackID, pSubstackOnly
    
    # User cancelled the the ask dialog
    if it is empty then
-      revIDESetEdited tShortName
+      oxtIDESetEdited tShortName
       return "Cancelled"
    end if
    
    -- OXT-Beyond: the web IDE keeps the stack in the browser's storage, not
    -- in the downloads folder that ask file answers (revWebIDELibrary)
-   if revEnvironmentIsWeb() then get revWebIDESavePath(it)
+   if oxtEnvironmentIsWeb() then get oxtWebIDESavePath(it)
    
    # MacOS Auotmatically appends the filetype to the filename
    local tFilePath
-   put revIDESaveAsFilePath(it, the scriptOnly of stack tShortName, the platform) into tFilePath
+   put oxtIDESaveAsFilePath(it, the scriptOnly of stack tShortName, the platform) into tFilePath
    
    local tFileVersions
    put tVersion into tFileVersions[1]
    put the minStackFileVersion of stack tShortName into tFileVersions[2]
    if tVersion is not empty and highestVersionNumber(tVersion, tFileVersions[2]) is 2 then
-      answer revIDELocalise("Saving this stack file as version %1 will result in data loss." && \
+      answer oxtIDELocalise("Saving this stack file as version %1 will result in data loss." && \
             "The minimum stack file version for this stack is %2.", tFileVersions) \
-            with revIDELocalise("Save as %1", tFileVersions) and  revIDELocalise("Save as %2", tFileVersions) and revIDELocalise("Cancel")
-      if it is revIDELocalise("Cancel") then
-         revIDESetEdited tShortName
+            with oxtIDELocalise("Save as %1", tFileVersions) and  oxtIDELocalise("Save as %2", tFileVersions) and oxtIDELocalise("Cancel")
+      if it is oxtIDELocalise("Cancel") then
+         oxtIDESetEdited tShortName
          return "Cancelled"
-      else if it is revIDELocalise("Save as %2", tFileVersions) then
+      else if it is oxtIDELocalise("Save as %2", tFileVersions) then
          put tFileVersions[2] into tVersion
       end if
    end if
    
    # Display warning if user has not selected the latest file format
    if the scriptOnly of stack tShortName and not tStackFileIsScriptOnly then
-      answer revIDELocalise("Saving in script only format will result in loss of data as only" & \
-            " the script will be saved. Are you sure you wish to continue?") with revIDELocalise("No") and revIDELocalise("Yes")
-      if it is not revIDELocalise("Yes") then
-         revIDESetEdited tShortName
+      answer oxtIDELocalise("Saving in script only format will result in loss of data as only" & \
+            " the script will be saved. Are you sure you wish to continue?") with oxtIDELocalise("No") and oxtIDELocalise("Yes")
+      if it is not oxtIDELocalise("Yes") then
+         oxtIDESetEdited tShortName
          return "Cancelled"
       end if
    end if
    
    # Window and Mac automatically present overwrite dialog
    if the platform is not in "Win32,MacOS" and there is a file tFilePath then
-      answer warning revIDELocalise("File exists. Overwrite?") with revIDELocalise("Cancel") or revIDELocalise("OK")
-      if it is revIDELocalise("Cancel") then
+      answer warning oxtIDELocalise("File exists. Overwrite?") with oxtIDELocalise("Cancel") or oxtIDELocalise("OK")
+      if it is oxtIDELocalise("Cancel") then
          return "Cancelled"
       end if
    end if
@@ -11914,8 +11917,8 @@ on revIDEActionSaveStackAs pStackID, pSubstackOnly
       set mainStack stack tShortName to tShortName
       set the cursor to watch
       -- remove revOnline fingerprint
-      revRemoveRevOnlineKey "fingerprint",tMainStackName
-      revIDESaveStack tMainStackName
+      oxtRemoveRevOnlineKey "fingerprint",tMainStackName
+      oxtIDESaveStack tMainStackName
    end if
    
    
@@ -11924,17 +11927,17 @@ on revIDEActionSaveStackAs pStackID, pSubstackOnly
    
    # RevOnline fingerprint enables the revOnline uploader automatically overwrite the stack if already uploaded.
    # Because you're saving as a new stack, this fingerprint should be removed.
-   revRemoveRevOnlineKey "fingerprint",tShortName
+   oxtRemoveRevOnlineKey "fingerprint",tShortName
    
    -- Synthesize a "saveStackRequest" message
    if ideDispatchSaveStackRequest(tShortName) is not "handled" then
-      revIDESaveStackAs the long id of stack tShortName, tFilePath, tVersion
+      oxtIDESaveStackAs the long id of stack tShortName, tFilePath, tVersion
    end if
    
    unlock messages
    
    return empty
-end revIDEActionSaveStackAs
+end oxtIDEActionSaveStackAs
 
 -- OXT-Beyond: the file Save As writes, from the path the ask file dialog
 -- answered. Outside macOS (whose dialog adds the type's extension itself)
@@ -11945,7 +11948,7 @@ end revIDEActionSaveStackAs
 -- became "x.livecode.oxtstack" and "x.oxtscript" "x.oxtscript.oxtstackscript",
 -- and gave a script only stack typed without an extension ".oxtstackscript",
 -- which nothing opens as a script only stack.
-function revIDESaveAsFilePath pPath, pScriptOnly, pPlatform
+function oxtIDESaveAsFilePath pPath, pScriptOnly, pPlatform
    local tExtension
    if pPath is empty or pPlatform is "MacOS" then return pPath
    repeat for each item tExtension in ".oxtstack,.livecode,.rev,.livecodescript,.oxtscript"
@@ -11953,16 +11956,16 @@ function revIDESaveAsFilePath pPath, pScriptOnly, pPlatform
    end repeat
    if pScriptOnly then return pPath & ".livecodescript"
    return pPath & ".oxtstack"
-end revIDESaveAsFilePath
+end oxtIDESaveAsFilePath
 
-on revIDEMoveSubstackToFile pStackID
+on oxtIDEMoveSubstackToFile pStackID
    # Validate stack exists
    # Validate stack has a parent
    # Ask for the file to move it for
    # Set filename of stack / remove parent link
-end revIDEMoveSubstackToFile
+end oxtIDEMoveSubstackToFile
 
-on revIDESaveAsStandalone pTarget
+on oxtIDESaveAsStandalone pTarget
    local tStack
    if exists(pTarget) then
       put the short name of pTarget into tStack
@@ -11973,21 +11976,21 @@ on revIDESaveAsStandalone pTarget
    try
       -- OXT-Beyond: somebody is here who can answer the builder's question
       -- about a library that Android has built in
-      dispatch "revSBAskAboutInclusions" with true
+      dispatch "oxtSBAskAboutInclusions" with true
       revSaveAsStandalone tStack
    finally
-      dispatch "revSBAskAboutInclusions" with false
+      dispatch "oxtSBAskAboutInclusions" with false
       # Bug 5111: Standalone has been built, process should now be interruptable.
       set the allowInterrupts to true
       //ideMessagesSupressSet "false"
    end try
-end revIDESaveAsStandalone
+end oxtIDESaveAsStandalone
 
-on revIDEPrintPageSetup
+on oxtIDEPrintPageSetup
    answer page setup
-end revIDEPrintPageSetup
+end oxtIDEPrintPageSetup
 
-on revIDEPrintCurrentCard
+on oxtIDEPrintCurrentCard
    local tResult
    set the defaultStack to the topstack
    answer printer
@@ -11997,12 +12000,12 @@ on revIDEPrintCurrentCard
       print this card
       close printing
    end if
-end revIDEPrintCurrentCard
+end oxtIDEPrintCurrentCard
 
-on revIDEPrintField pFieldID
-   if not exists(pFieldID) then exit revIDEPrintField
+on oxtIDEPrintField pFieldID
+   if not exists(pFieldID) then exit oxtIDEPrintField
    local tStackName, tLabel
-   put revIDEStackOfObject(pFieldID) into tStackName
+   put oxtIDEStackOfObject(pFieldID) into tStackName
    put the label of stack tStackName into tLabel
    if tLabel is not empty then
       set the printTitle to tLabel
@@ -12010,11 +12013,11 @@ on revIDEPrintField pFieldID
       set the printTitle to tStackName
    end if
    
-   revShowPrintDialog false,true
-   revPrintField line 1 of pFieldID
-end revIDEPrintField
+   oxtShowPrintDialog false,true
+   oxtPrintField line 1 of pFieldID
+end oxtIDEPrintField
 
-on revIDEUndo
+on oxtIDEUndo
    # Check the IDE undo list (cached object rects)
    global gRevUndoList
    if gREVUndoList is not empty then
@@ -12056,12 +12059,12 @@ on revIDEUndo
 
    # The selected object may change after undo
    ideMessageSend "ideSelectedObjectChanged"
-end revIDEUndo
+end oxtIDEUndo
 
-on revIDECut
+on oxtIDECut
    # Don't try and cut from a field with lockText true
    if the selectedField is not empty and the lockText of the selectedField then
-      exit revIDECut
+      exit oxtIDECut
    end if
    
    lock screen
@@ -12074,61 +12077,61 @@ on revIDECut
          select empty
          unlock messages
       end if
-      set the defaultStack to revTargetStack(the long id of the selectedImage)
+      set the defaultStack to oxtTargetStack(the long id of the selectedImage)
       cut
       unlock screen
-      exit revIDECut
+      exit oxtIDECut
    end if
    
    # Ensure the user is aware of the consequences of the cut wrt groups
-   if revCheckGroupDelete() then
+   if oxtCheckGroupDelete() then
       cut
    end if
    
    unlock screen
    
    ideMessageSend "ideSelectedObjectChanged"
-end revIDECut
+end oxtIDECut
 
-on revIDECutText pTextChunk
+on oxtIDECutText pTextChunk
    select pTextChunk
-   revIDECut
-end revIDECutText
+   oxtIDECut
+end oxtIDECutText
 
-on revIDECutObjects pObjectList
-   revIDESelectObjects pObjectList
-   revIDECut
-end revIDECutObjects
+on oxtIDECutObjects pObjectList
+   oxtIDESelectObjects pObjectList
+   oxtIDECut
+end oxtIDECutObjects
 
-on revIDECopy
+on oxtIDECopy
    # If the there is a selection in an image using the image selection tool
    # Then make sure no text is selected before doing the copy
    if the selectedImage is not empty then
       if the selectedText is not empty then
          select empty
       end if
-      set the defaultStack to revTargetStack(the long id of the selectedImage)
+      set the defaultStack to oxtTargetStack(the long id of the selectedImage)
    end if
    copy
-end revIDECopy
+end oxtIDECopy
 
-on revIDECopyText pTextChunk
+on oxtIDECopyText pTextChunk
    select pTextChunk
-   revIDECopy
-end revIDECopyText
+   oxtIDECopy
+end oxtIDECopyText
 
-on revIDECopyObjects pObjectList
-   revIDESelectObjects pObjectList
-   revIDECopy
-end revIDECopyObjects
+on oxtIDECopyObjects pObjectList
+   oxtIDESelectObjects pObjectList
+   oxtIDECopy
+end oxtIDECopyObjects
 
-on revIDEPaste
+on oxtIDEPaste
    lock messages
    set the defaultStack to the topStack
    # Can't paste onto an IDE stack or a stack with cantModify set to true
    if the clipBoard is not text and (the mode of the topStack is not 1 or the cantModify of the topStack) then
       beep
-      exit revIDEPaste
+      exit oxtIDEPaste
    end if
    
    
@@ -12170,11 +12173,11 @@ on revIDEPaste
    if the clipboard is "objects" or tObjects then
       ideMessageSend "ideSelectedObjectChanged"
    end if
-end revIDEPaste
+end oxtIDEPaste
 
-on revIDEPasteOntoStack pStack
+on oxtIDEPasteOntoStack pStack
    if not pStack begins with "stack" then
-      exit revIDEPasteOntoStack
+      exit oxtIDEPasteOntoStack
    end if
    
    lock screen
@@ -12196,20 +12199,20 @@ on revIDEPasteOntoStack pStack
    unlock screen
    
    repeat for each line tObj in tSelObj
-      revIDEMessageSend tMessage, tObj
+      oxtIDEMessageSend tMessage, tObj
    end repeat
-end revIDEPasteOntoStack
+end oxtIDEPasteOntoStack
 
-on revIDEActionPasteUnformatted
+on oxtIDEActionPasteUnformatted
    put the clipBoardData["text"] into the selection
-end revIDEActionPasteUnformatted
+end oxtIDEActionPasteUnformatted
 
-on revIDEActionClearObjects pObjects
-   revIDESelectObjects pObjects
-   revIDEActionClear
-end revIDEActionClearObjects
+on oxtIDEActionClearObjects pObjects
+   oxtIDESelectObjects pObjects
+   oxtIDEActionClear
+end oxtIDEActionClearObjects
 
-function revIDECheckClear pObjectList
+function oxtIDECheckClear pObjectList
    local tNames, tWarning
    put empty into tNames
    repeat for each line tControl in pObjectList
@@ -12247,21 +12250,21 @@ function revIDECheckClear pObjectList
    put "Are you sure you want to delete the following controls?" & cr & cr & tNames into tWarning
    answer warning tWarning with "No" or "Yes"
    return the result is "Yes"
-end revIDECheckClear
+end oxtIDECheckClear
 
-on revIDEActionClear
+on oxtIDEActionClear
    lock screen
    lock messages
    # Clear the selection in image selection context
    if the selectedImage is not empty then
-      set the defaultStack to revTargetStack(the long id of the selectedImage)
+      set the defaultStack to oxtTargetStack(the long id of the selectedImage)
       delete
-      exit revIDEActionClear
+      exit oxtIDEActionClear
    end if
    
    # Can't clear locked text
    if the selectedField is not empty and the lockText of the selectedField then
-      exit revIDEActionClear
+      exit oxtIDEActionClear
    end if
    
    # Otherwise delete objects or text
@@ -12273,17 +12276,17 @@ on revIDEActionClear
    
    unlock messages
    repeat for each line tObj in tSelObj
-      revIDEMessageSend "ideControlDeleted", tObj
+      oxtIDEMessageSend "ideControlDeleted", tObj
    end repeat
    
    ideMessageSend "ideSelectedObjectChanged"
    unlock screen
-end revIDEActionClear
+end oxtIDEActionClear
 
-on revIDEActionDuplicate
+on oxtIDEActionDuplicate
    lock screen
    if the selObj is not empty then
-      set the defaultStack to revIDEStackOfObject(line 1 of (the selobj))
+      set the defaultStack to oxtIDEStackOfObject(line 1 of (the selobj))
       
       # OK-2007-07-31 : Bug 4917. Instead of assuming that the duplicated controls will have the highest layer
       # numbers, we make certain that we select the correct objects by saving a list of each newly created control
@@ -12323,9 +12326,9 @@ on revIDEActionDuplicate
    end if
    unlock screen
    return tCreatedObjects
-end revIDEActionDuplicate
+end oxtIDEActionDuplicate
 
-on revIDEDuplicateCard
+on oxtIDEDuplicateCard
    local tStoreDefaultStack  --tl 26-5, restore clone card
    lock screen; lock messages
    put the defaultStack into tStoreDefaultStack
@@ -12333,30 +12336,30 @@ on revIDEDuplicateCard
    clone this card
    set the defaultStack to tStoreDefaultStack
    unlock screen; unlock messages
-end revIDEDuplicateCard
+end oxtIDEDuplicateCard
 
-on revIDESelectAll
+on oxtIDESelectAll
    # Can't select all objects on IDE stacks, but can in theory select text
    if the mode of the topStack is not 1 and the selectedField is empty then
       beep
-      exit revIDESelectAll
+      exit oxtIDESelectAll
    end if
 
    # In image selection context, select all creates a selection around the entire rect of the image
    if the selectedImage is not empty then
       lock screen
-      set the defaultStack to revTargetStack(the long id of the selectedImage)
+      set the defaultStack to oxtTargetStack(the long id of the selectedImage)
       local tRect
       put the rect of the selectedImage into tRect
       choose select tool
       drag from item 1 to 2 of tRect to item 3 to 4 of tRect
       unlock screen
-      exit revIDESelectAll
+      exit oxtIDESelectAll
    end if
 
    # In text selection context, ensure the target field is the focused one
    if the selectedField is not empty \
-         and revTargetStack(the focusedObject) is revTargetStack(the long id of the selectedField) then
+         and oxtTargetStack(the focusedObject) is oxtTargetStack(the long id of the selectedField) then
       if the lockText of the selectedField then exit to top
       select text of the selectedField
    else
@@ -12366,7 +12369,7 @@ on revIDESelectAll
       end if
       if the tool is not "pointer tool" then
          beep
-         exit revIDESelectAll
+         exit oxtIDESelectAll
       end if
 
       # Select all objects that can be selected
@@ -12393,18 +12396,18 @@ on revIDESelectAll
       unlock messages
       ideMessageSend "ideSelectedObjectChanged"
    end if
-end revIDESelectAll
+end oxtIDESelectAll
 
-on revIDEDeselectAll
+on oxtIDEDeselectAll
    select empty
    ideMessageSend "ideSelectedObjectChanged"
-end revIDEDeselectAll
+end oxtIDEDeselectAll
 
-on revIDEInvertObjectSelection
+on oxtIDEInvertObjectSelection
    # Can't select objects on IDE stacks
    if the mode of the topStack is not 1 then
       beep
-      exit reviDEInvertObjectSelection
+      exit oxtIDEInvertObjectSelection
    end if
    lock screen
    lock messages
@@ -12418,15 +12421,15 @@ on revIDEInvertObjectSelection
    unlock screen
    unlock messages
    ideMessageSend "ideSelectedObjectChanged"
-end revIDEInvertObjectSelection
+end oxtIDEInvertObjectSelection
 
-on revIDEChooseBrowseTool
-   revIDESetTool "browse"
-end revIDEChooseBrowseTool
+on oxtIDEChooseBrowseTool
+   oxtIDESetTool "browse"
+end oxtIDEChooseBrowseTool
 
-on revIDEChoosePointerTool
-   revIDESetTool "pointer"
-end revIDEChoosePointerTool
+on oxtIDEChoosePointerTool
+   oxtIDESetTool "pointer"
+end oxtIDEChoosePointerTool
 
 private function ideUserCanStyleText pObject
    if the owner of pObject is not empty then
@@ -12444,14 +12447,14 @@ on ideActionStyleText pWhich, pValue
       put the long id of the selectedField into tSelectedObjects
       put true into tIsField
    else if the selectedObject is not empty then
-      put revIDESelectedObjects() into tSelectedObjects
+      put oxtIDESelectedObjects() into tSelectedObjects
    end if
    
    put the selectedChunk into tSelectedChunk
    
    local tTargetStack, tIDEStack
-   put revIDEStackOfObject(line 1 of tSelectedObjects) into tTargetStack
-   put revIDEStackIsIDEStack(tTargetStack) into tIDEStack
+   put oxtIDEStackOfObject(line 1 of tSelectedObjects) into tTargetStack
+   put oxtIDEStackIsIDEStack(tTargetStack) into tIDEStack
    repeat for each line tSelectedObject in tSelectedObjects
       if tIDEStack then
          // Allow IDE stacks to handle whether user text style actions are valid on the target
@@ -12629,47 +12632,47 @@ on ideStyleText pSelectedChunk, pSelectedObject, pIsField, pWhich, pValue
    end if
 end ideStyleText
 
-on revIDEStyleTextPlain
+on oxtIDEStyleTextPlain
    ideActionStyleText "plain"
-end revIDEStyleTextPlain
+end oxtIDEStyleTextPlain
 
-on revIDEStyleTextBold
+on oxtIDEStyleTextBold
       ideActionStyleText "bold"
-end revIDEStyleTextBold
+end oxtIDEStyleTextBold
 
-on revIDEStyleTextItalic
+on oxtIDEStyleTextItalic
       ideActionStyleText "italic"
-end revIDEStyleTextItalic
+end oxtIDEStyleTextItalic
 
-on revIDEStyleTextUnderline
+on oxtIDEStyleTextUnderline
       ideActionStyleText "underline"
-end revIDEStyleTextUnderline
+end oxtIDEStyleTextUnderline
 
-on revIDEStyleTextStrikeOut
+on oxtIDEStyleTextStrikeOut
       ideActionStyleText "strikeout"
-end revIDEStyleTextStrikeOut
+end oxtIDEStyleTextStrikeOut
 
-on revIDEStyleTextBox
+on oxtIDEStyleTextBox
       ideActionStyleText "box"
-end revIDEStyleTextBox
+end oxtIDEStyleTextBox
 
-on revIDEStyleText3DBox
+on oxtIDEStyleText3DBox
       ideActionStyleText "threedbox"
-end revIDEStyleText3DBox
+end oxtIDEStyleText3DBox
 
-on revIDEStyleTextLink
+on oxtIDEStyleTextLink
       ideActionStyleText "link"
-end revIDEStyleTextLink
+end oxtIDEStyleTextLink
 
-on revIDEStyleTextSubscript
+on oxtIDEStyleTextSubscript
       ideActionStyleText "subscript"
-end revIDEStyleTextSubscript
+end oxtIDEStyleTextSubscript
 
-on revIDEStyleTextSuperscript
+on oxtIDEStyleTextSuperscript
       ideActionStyleText "superscript"
-end revIDEStyleTextSuperscript
+end oxtIDEStyleTextSuperscript
 
-on revIDESetTextFont pFont
+on oxtIDESetTextFont pFont
    local tCapChar
    -- adding part 2 of TerryL's "Frequent Fonts" script here 7-11-24 (tperry)
    local tSkipAddFont
@@ -12685,11 +12688,11 @@ on revIDESetTextFont pFont
    if pPick contains "use Owner's font" then put true into tSkipAddFont -- we don't want duplicates of "use owner's font"
    if pPick contains "rebuild font menu" then 
       put true into tSkipAddFont -- we skip & exit if this is chosen
-      exit revIDESetTextFont
+      exit oxtIDESetTextFont
    end if
    if pPick contains "Clear recent fonts list" then 
       put true into tSkipAddFont -- we skip & exit if this is chosen
-      exit revIDESetTextFont
+      exit oxtIDESetTextFont
    end if
    --
    if tSkipAddFont is false then
@@ -12712,49 +12715,49 @@ on revIDESetTextFont pFont
       send "setupTextMenu" to stack "revMenubar" in 1 millisecond -- need to trigger font menu rebuild
    end if
    ideActionStyleText "font", pFont
-end revIDESetTextFont
+end oxtIDESetTextFont
 
-on revIDESetTextSize pSize
+on oxtIDESetTextSize pSize
       ideActionStyleText "size", pSize
-end revIDESetTextSize
+end oxtIDESetTextSize
 
-on revIDESetTextColor pColor
+on oxtIDESetTextColor pColor
       ideActionStyleText "color", pColor
-end revIDESetTextColor
+end oxtIDESetTextColor
 
-on revIDESetTextAlign pAlign
+on oxtIDESetTextAlign pAlign
       ideActionStyleText "align", pAlign
-end revIDESetTextAlign
+end oxtIDESetTextAlign
 
-on revIDEActionClearAllBreakpoints
+on oxtIDEActionClearAllBreakpoints
    answer warning "Really clear all breakpoints from all open stacks?  This operation cannot be undone." with "Don't Clear" or "Clear"
    if it is "Clear" then 
-      revDebuggerClearAllBreakpoints
+      oxtDebuggerClearAllBreakpoints
    end if
-end revIDEActionClearAllBreakpoints
+end oxtIDEActionClearAllBreakpoints
 
-function revIDETestTargets
-   return revIDEDeployListTargets()
-end revIDETestTargets
+function oxtIDETestTargets
+   return oxtIDEDeployListTargets()
+end oxtIDETestTargets
 
-function revIDETestTarget
-   return revIDEDeployGetTarget()
-end revIDETestTarget
+function oxtIDETestTarget
+   return oxtIDEDeployGetTarget()
+end oxtIDETestTarget
 
-function revIDETestCanDeployToTarget pTarget
-   return revIDEDeployIsPossible(pTarget)
-end revIDETestCanDeployToTarget
+function oxtIDETestCanDeployToTarget pTarget
+   return oxtIDEDeployIsPossible(pTarget)
+end oxtIDETestCanDeployToTarget
 
-on revIDESetTestTarget pTarget
-   revIDEDeploySetTarget pTarget
-end revIDESetTestTarget
+on oxtIDESetTestTarget pTarget
+   oxtIDEDeploySetTarget pTarget
+end oxtIDESetTestTarget
 
-on revIDEActionTest
-   revIDEDeployAction
-end revIDEActionTest
+on oxtIDEActionTest
+   oxtIDEDeployAction
+end oxtIDEActionTest
 
 local sRestoreState
-on revIDEToggle pProperty
+on oxtIDEToggle pProperty
    local tToggleMessage
    switch pProperty
       case "Suppress Messages"
@@ -12769,7 +12772,7 @@ on revIDEToggle pProperty
                "Suppressing IDE Messages is likely to prevent parts of the IDE working properly. It's best to leave this alone if you are unsure.<br> <br>" &¬
                "You can turn off this warning in the 'General' section of the preferences." with "Suppress" or "Cancel"
                if it is "Cancel" then
-                  exit revIDEToggle
+                  exit oxtIDEToggle
                end if
             end if
             --- end confirmation
@@ -12778,30 +12781,30 @@ on revIDEToggle pProperty
             ideMessageSend "ideToggleChanged:" & tToggleMessage
             set the lockCursor to false
             repeat for each line tLine in the pendingMessages
-               if not revIDEObjectIsOnIDEStack(item 4 to -1 of tLine) then
+               if not oxtIDEObjectIsOnIDEStack(item 4 to -1 of tLine) then
                   cancel (item 1 of tLine)
                end if
             end repeat
             repeat for each line tLine in the frontScripts
-               if not revIDEObjectIsOnIDEStack(tLine) then
+               if not oxtIDEObjectIsOnIDEStack(tLine) then
                   put tLine & cr after sRestoreState["front"]
                   remove script of tLine from front
                end if
             end repeat
             repeat for each line tLine in the backScripts
-               if not revIDEObjectIsOnIDEStack(tLine) then
+               if not oxtIDEObjectIsOnIDEStack(tLine) then
                   put tLine & cr after sRestoreState["back"]
                   remove script of tLine from back
                end if
             end repeat
             repeat for each line tLine in the stacksInUse
-               if not revIDEObjectIsOnIDEStack(tLine) then
+               if not oxtIDEObjectIsOnIDEStack(tLine) then
                   put tLine & cr after sRestoreState["inUse"]
                   stop using stack tLine
                end if
             end repeat
             revInternal__LoadLibrary "revNoMessagesLibrary"
-            exit revIDEToggle
+            exit oxtIDEToggle
          else
             revInternal__UnloadLibrary "revNoMessagesLibrary"
             put false into gREVSuppressMessages
@@ -12843,12 +12846,12 @@ on revIDEToggle pProperty
          put "selectionMode" into tToggleMessage
          break
       case "Script Debug Mode"
-         revIDESetPreference "cREVScriptDebugMode", not revIDEGetPreference("cREVScriptDebugMode")
+         oxtIDESetPreference "cREVScriptDebugMode", not oxtIDEGetPreference("cREVScriptDebugMode")
          put "scriptDebugMode" into tToggleMessage
          break
       case "Show IDE Stacks In Lists"
          put "ideStacksInLists" into tToggleMessage
-         revIDEToggleShowIDEStacksInLists
+         oxtIDEToggleShowIDEStacksInLists
          break
       case "Show Invisible Objects"
          put "showInvisibles" into tToggleMessage
@@ -12864,7 +12867,7 @@ on revIDEToggle pProperty
             unlock messages
          else
             lock messages
-            revCalculateRulers
+            oxtCalculateRulers
             if the mode of the topStack is 1 then
                palette "revRulersH"
                palette "revRulersV"
@@ -12880,7 +12883,7 @@ on revIDEToggle pProperty
             revInternal__UnloadLibrary "community.ferruslogic.plugin.devguides"
             -- lock messages
             close stack "community.ferruslogic.plugin.devguides"
-            revIDESetPreference "cLayoutGuides", false
+            oxtIDESetPreference "cLayoutGuides", false
             -- unlock messages
             unlock screen
          else -- the guides are off so turn them on
@@ -12889,47 +12892,47 @@ on revIDEToggle pProperty
             revInternal__LoadLibrary "community.ferruslogic.plugin.devguides"
             -- lock messages
             open stack "community.ferruslogic.plugin.devguides"
-            revIDESetPreference "cLayoutGuides", true
+            oxtIDESetPreference "cLayoutGuides", true
             -- unlock messages
             unlock screen
          end if
          # No need to send toggle message as idePreferenceChanged will be sent
-         exit revIDEToggle
+         exit oxtIDEToggle
          break
       case "Backdrop"
          if the backDrop is "none" then
-            set the backDrop to revIDEGetPreference("cBackDropColor")
-            revIDESetPreference "cBackDrop", the backDrop
+            set the backDrop to oxtIDEGetPreference("cBackDropColor")
+            oxtIDESetPreference "cBackDrop", the backDrop
          else
             set the backDrop to "none"
-            revIDESetPreference "cBackDrop", "none"
+            oxtIDESetPreference "cBackDrop", "none"
          end if
          # No need to send toggle message as idePreferenceChanged will be sent
-         exit revIDEToggle
+         exit oxtIDEToggle
       case "Grid"
          if the grid is false then
             set the grid to true
-            revIDESetPreference "cGrid", true
+            oxtIDESetPreference "cGrid", true
          else
             set the grid to false
-            revIDESetPreference "cGrid", false
+            oxtIDESetPreference "cGrid", false
          end if
          # No need to send toggle message as idePreferenceChanged will be sent
-         exit revIDEToggle
+         exit oxtIDEToggle
    end switch
    # Invisible objects
    # Ruler
    ideMessageSend "ideToggleChanged:" & tToggleMessage
-end revIDEToggle
+end oxtIDEToggle
 
-on revIDEToggleToolbar pWhich
+on oxtIDEToggleToolbar pWhich
    local tCurrentPref
    if pWhich is "Toolbar Text" then
-      put revIDEGetPreference("cToolbarText") is true into tCurrentPref
-      revIDESetPreference "cToolbarText", not tCurrentPref
+      put oxtIDEGetPreference("cToolbarText") is true into tCurrentPref
+      oxtIDESetPreference "cToolbarText", not tCurrentPref
    else if pWhich is "Toolbar Icons" then
-      put revIDEGetPreference("cToolbarIcons") is true into tCurrentPref
-      revIDESetPreference "cToolbarIcons", not tCurrentPref
+      put oxtIDEGetPreference("cToolbarIcons") is true into tCurrentPref
+      oxtIDESetPreference "cToolbarIcons", not tCurrentPref
    end if
    
    -- respect the new OXT Lite icon spacing (tperry 30-11-23)
@@ -12937,41 +12940,41 @@ on revIDEToggleToolbar pWhich
    set the topleft of cd btn "Dictionary" of card 1 of wd "revMenuBar" to the left of cd btn "errors" of cd 1 of wd "revMenuBar" + 80, the top of cd btn "errors" of cd 1 of wd "revMenuBar"
    send "mbAdjustWindowSize" to stack "revMenuBar"
    set the left of group "toolbar" of stack "revMenubar" to the left of stack "revMenubar" +12 -- position toolbar group to the right-hand edge of wd (tperry)   
-end revIDEToggleToolbar
+end oxtIDEToggleToolbar
 
 -- View > Show IDE Stacks In Lists. Adapted from HyperXTalk 084195cbe and
 -- e02b2627d (Emily-Elizabeth Howard): the preference is toggled here
 -- instead of through the checkbox of the Preferences stack. The old way
--- sent revToggleShowStacks to that checkbox, which, the first time in a
+-- sent oxtToggleShowStacks to that checkbox, which, the first time in a
 -- session, loaded revPreferencesGUI, whose opening reset the checkbox
 -- before it was read, so the menu item took several clicks. The Project
 -- Browser and the Message Box subscribe to idePreferenceChanged:
 -- cShowRevolutionStacks; the other lists are refreshed as the checkbox
--- does it (revToggleShowStacks), and the checkbox follows if it is open.
-on revIDEToggleShowIDEStacksInLists
+-- does it (oxtToggleShowStacks), and the checkbox follows if it is open.
+on oxtIDEToggleShowIDEStacksInLists
    global gREVShowStacks
    local tShow
-   put revIDEGetPreference("cShowRevolutionStacks") is not true into tShow
+   put oxtIDEGetPreference("cShowRevolutionStacks") is not true into tShow
    put tShow into gREVShowStacks
    lock screen
-   revIDESetPreference "cShowRevolutionStacks", tShow
+   oxtIDESetPreference "cShowRevolutionStacks", tShow
    if "revPreferencesGUI" is among the lines of the openStacks then
       set the hilite of button "show revolution stacks" of card "general" of stack "revPreferencesGUI" to tShow
    end if
    if the mode of stack "revSearch" is not 0 then
-      send "revFeedback" to stack "revSearch"
+      send "oxtFeedBack" to stack "revSearch"
    end if
-   revUpdateAB
-   repeat for each line tPalette in revPalettesList()
+   oxtUpdateAB
+   repeat for each line tPalette in oxtPalettesList()
       send "revUpdatePalette" to this card of stack tPalette
    end repeat
    unlock screen
-end revIDEToggleShowIDEStacksInLists
+end oxtIDEToggleShowIDEStacksInLists
 
-on revIDETogglePalette pPaletteName
+on oxtIDETogglePalette pPaletteName
    local tChangeWDMode, tFixDistros
    local tStackName
-   put revIDEPaletteToStackName(pPaletteName) into tStackName
+   put oxtIDEPaletteToStackName(pPaletteName) into tStackName
    --
    lock screen
    lock messages
@@ -12998,14 +13001,14 @@ on revIDETogglePalette pPaletteName
          if the style of stack tStackName is not "modeless" then
             set the style of stack tStackName to "modeless"
          end if
-         revIDEOpenPalette pPaletteName, true
-         -- a palette revIDEOpenPalette opens in another mode is still made
+         oxtIDEOpenPalette pPaletteName, true
+         -- a palette oxtIDEOpenPalette opens in another mode is still made
          -- modeless, as before
          if the mode of stack tStackName is not 3 then
             set the style of stack tStackName to "modeless" -- mode of this stack
          end if
       else
-         revIDEOpenPalette pPaletteName -- open the wd as palette
+         oxtIDEOpenPalette pPaletteName -- open the wd as palette
       end if
       -- OXT-Beyond: a palette shown from its menu item is seen. One that
       -- opened while the IDE still took itself to be starting got the
@@ -13014,7 +13017,7 @@ on revIDETogglePalette pPaletteName
       -- picked (richmond62, openxtalk.org p=26724). Only the IDE's
       -- palettes take that blendLevel; one a script gave its own is kept
       if there is a stack tStackName and the blendLevel of stack tStackName is 99 and \
-            the visible of stack tStackName and not revIDEStartupSplashIsOpen() then
+            the visible of stack tStackName and not oxtIDEStartupSplashIsOpen() then
          set the blendLevel of stack tStackName to 0
       end if
    else
@@ -13023,17 +13026,17 @@ on revIDETogglePalette pPaletteName
    end if
    unlock messages
    unlock screen
-end revIDETogglePalette
+end oxtIDETogglePalette
 
 -- OXT-Beyond: true while the start-up's splash is on the screen, the
 -- time the IDE's palettes are kept at a blendLevel of 99 for
-function revIDEStartupSplashIsOpen
+function oxtIDEStartupSplashIsOpen
    return there is a stack "revSplash" and the mode of stack "revSplash" is not 0
-end revIDEStartupSplashIsOpen
+end oxtIDEStartupSplashIsOpen
 
-on revIDETogglePaintAndDrawTools
+on oxtIDETogglePaintAndDrawTools
    local tToolsOnShow
-   put revIDEGetPreference("revTools_show") into tToolsOnShow
+   put oxtIDEGetPreference("revTools_show") into tToolsOnShow
    if "paint" is among the items of tToolsOnShow then
       delete item itemoffset("paint", tToolsOnShow) of tToolsOnShow
    else
@@ -13043,28 +13046,28 @@ on revIDETogglePaintAndDrawTools
          put comma & "paint" after tToolsOnShow
       end if
    end if
-   revIDESetPreference "revTools_show", tToolsOnShow
-end revIDETogglePaintAndDrawTools
+   oxtIDESetPreference "revTools_show", tToolsOnShow
+end oxtIDETogglePaintAndDrawTools
 
-function revIDEAvailablePaletteState
+function oxtIDEAvailablePaletteState
    # return palette name & visibility
    local tState
-   repeat for each item tPalette in revIDEAvailablePalettes()
+   repeat for each item tPalette in oxtIDEAvailablePalettes()
       if tState is empty then
-         put tPalette & comma & revIDEPaletteIsVisible(tPalette) into tState
+         put tPalette & comma & oxtIDEPaletteIsVisible(tPalette) into tState
       else
-         put return & tPalette & comma & revIDEPaletteIsVisible(tPalette) after tState
+         put return & tPalette & comma & oxtIDEPaletteIsVisible(tPalette) after tState
       end if
    end repeat
    return tState
-end revIDEAvailablePaletteState
+end oxtIDEAvailablePaletteState
 
-on revIDEDocumentationLoad pSection, pItem, pExtra
+on oxtIDEDocumentationLoad pSection, pItem, pExtra
    # For now, just open the dictionary
-   revIDEOpenPalette "dictionary"
-end revIDEDocumentationLoad
+   oxtIDEOpenPalette "dictionary"
+end oxtIDEDocumentationLoad
 
-on revIDELaunchResource pName
+on oxtIDELaunchResource pName
    switch pName
       case "Buy"
          launch url "https://livecode.com/products/livecode-platform/pricing/"
@@ -13073,10 +13076,10 @@ on revIDELaunchResource pName
          launch url "https://livecode.com/resources/support/"
          break
       case "License Agreement"
-         launch document (revEnvironmentToolsPath() & slash & "License Agreement.txt")
+         launch document (oxtEnvironmentToolsPath() & slash & "License Agreement.txt")
          break
       case "Release Notes"
-         launch document (revEnvironmentToolsPath() & slash & "Release Notes.pdf")
+         launch document (oxtEnvironmentToolsPath() & slash & "Release Notes.pdf")
          break
       case "User Guide"
          set the itemdelimiter to "/"
@@ -13134,27 +13137,27 @@ on revIDELaunchResource pName
          launch url "http://livecode.com/links/livecode/newsletters"
          break
       case "Resources"
-         launch document revEnvironmentToolsPath() & slash & "Resources"
+         launch document oxtEnvironmentToolsPath() & slash & "Resources"
          break
    end switch
-end revIDELaunchResource
+end oxtIDELaunchResource
 
-on revIDEActionRelicense
+on oxtIDEActionRelicense
    answer question "Are you sure you want to re-license? Clicking " & quote & "Ok" & quote & " will restart LiveCode and you will be asked re-activate." with "Cancel" or "OK"
    if it is "OK" then
-      revIDERelicense
+      oxtIDERelicense
    end if
-end revIDEActionRelicense
+end oxtIDEActionRelicense
 
-on revIDERelicense
+on oxtIDERelicense
    revReLicense
-end revIDERelicense
+end oxtIDERelicense
 
-on revIDEQuit
+on oxtIDEQuit
    quit
-end revIDEQuit
+end oxtIDEQuit
 
-on revIDEErrorDialog pExecutionError, pScriptError
+on oxtIDEErrorDialog pExecutionError, pScriptError
    set the executionError of stack "revErrorDisplay" to pExecutionError
    set the scriptError of stack "revErrorDisplay" to pScriptError
    local tObject
@@ -13176,38 +13179,38 @@ on revIDEErrorDialog pExecutionError, pScriptError
    else
       modeless "revErrorDisplay"
    end if
-end revIDEErrorDialog
+end oxtIDEErrorDialog
 
-on revIDEToggleLockLocationOfObjects pObjects
+on oxtIDEToggleLockLocationOfObjects pObjects
    repeat for each line tObject in pObjects
       set the lockLoc of tObject to not (the lockLoc of tObject)
    end repeat
-end revIDEToggleLockLocationOfObjects
+end oxtIDEToggleLockLocationOfObjects
 
-on revIDEActionEditGroup
-   revIDEEditGroup the selobj
-end revIDEActionEditGroup
+on oxtIDEActionEditGroup
+   oxtIDEEditGroup the selobj
+end oxtIDEActionEditGroup
 
-on revIDEEditGroup pGroup
+on oxtIDEEditGroup pGroup
    set the defaultStack to the topStack
    if word 1 of pGroup is "group" then
-      if revMenuManagerGroup(pGroup) then
+      if oxtMenuManagerGroup(pGroup) then
          answer error "Can't edit group that is in use by the Menu Manager.  To edit this group close the Menu Manager."
-         exit revIDEEditGroup
+         exit oxtIDEEditGroup
       end if
       start editing pGroup
    else if the editBg then
       set the editBg to false
    end if
-end revIDEEditGroup
+end oxtIDEEditGroup
 
-on revIDEStopEditingGroup
+on oxtIDEStopEditingGroup
    # TS-2015-09-02: [[ Bug 15854 ]] Set the defaultStack before executing the "stop editing" command.
    set the defaultStack to the topStack
    stop editing
-end revIDEStopEditingGroup
+end oxtIDEStopEditingGroup
 
-on revIDEPasteIntoGroup pGroup
+on oxtIDEPasteIntoGroup pGroup
    lock screen
    start editing pGroup
    choose pointer tool
@@ -13215,15 +13218,15 @@ on revIDEPasteIntoGroup pGroup
    paste
    stop editing
    unlock screen
-end revIDEPasteIntoGroup
+end oxtIDEPasteIntoGroup
 
-on revIDEEditImage pImages
+on oxtIDEEditImage pImages
    # Make sure we have an image
-   if revIDETypeOfObject(line 1 of pImages) is not "image" then
-      exit revIDEEditImage
+   if oxtIDETypeOfObject(line 1 of pImages) is not "image" then
+      exit oxtIDEEditImage
    end if
    local tImageEditor
-   put revIDEGetPreference("cEditorPath") into tImageEditor
+   put oxtIDEGetPreference("cEditorPath") into tImageEditor
    
    local tAppExists
    put false into tAppExists
@@ -13235,14 +13238,14 @@ on revIDEEditImage pImages
    
    if tImageEditor is empty or not tAppExists then
       answer warning "You haven't selected an external image editor application, or I couldn't find the editor selected.  Would you like to select one?  (Note the editor you select must be able to handle PNG format images.)" with "Cancel" or "Select now"
-      if it is "Cancel" then exit revIDEEditImage
+      if it is "Cancel" then exit oxtIDEEditImage
       if it is "select now" then
          if the platform is "MacOS"
          then answer file "Select an image editor:" with filter "APPL"
          else answer file "Select an image editor:"
-         if it is empty then exit revIDEEditImage
+         if it is empty then exit oxtIDEEditImage
          put it into tImageEditor
-         revIDESetPreference "cEditorPath", tImageEditor
+         oxtIDESetPreference "cEditorPath", tImageEditor
       end if
    end if
    
@@ -13280,7 +13283,7 @@ on revIDEEditImage pImages
          catch tError
             answer error line (item 1 of line 1 of tError) of the cErrorsList \
                   of cd 1 of stack "revErrorDisplay"
-            exit revIDEEditImage
+            exit oxtIDEEditImage
          end try
          set the fileType to tReturn
          put the directory & "/" & tTempFiles[tLineNo] into tImagePath
@@ -13292,7 +13295,7 @@ on revIDEEditImage pImages
       launch tImagePath with tImageEditor
       if the result is not empty then
          answer error "There was a problem launching the editor." & cr & the result with "Cancel"
-         exit revIDEEditImage
+         exit oxtIDEEditImage
       end if
    end repeat
    
@@ -13311,7 +13314,7 @@ on revIDEEditImage pImages
             set the fileName of tImage to empty
             set the fileName of tImage to tFileName
          end repeat
-         exit revIDEEditImage
+         exit oxtIDEEditImage
       end if
       if it is "cancel" then
          repeat with tLineNo = 1 to the number of lines of pImages
@@ -13325,36 +13328,36 @@ on revIDEEditImage pImages
             delete file tTempFiles[tLineNo]
          end repeat
       end if
-end revIDEEditImage
+end oxtIDEEditImage
 
-on revIDEToggleMagnifyOfImage pImage
+on oxtIDEToggleMagnifyOfImage pImage
    # Make sure we have an image
-   if revIDETypeOfObject(pImage) is not "image" then
-      exit revIDEToggleMagnifyOfImage
+   if oxtIDETypeOfObject(pImage) is not "image" then
+      exit oxtIDEToggleMagnifyOfImage
    end if
    
    set the magnify of pImage to not (the magnify of pImage)
    if the magnify of pImage then
       if the tool is "pointer tool" or the tool is "browse tool" then 
-         revIDESetTool "select tool"
+         oxtIDESetTool "select tool"
       end if
    end if
-end revIDEToggleMagnifyOfImage
+end oxtIDEToggleMagnifyOfImage
 
-on revIDEMakeImageOriginalSize pImage
+on oxtIDEMakeImageOriginalSize pImage
    # Make sure we have an image
-   if revIDETypeOfObject(pImage) is not "image" then
-      exit revIDEMakeImageOriginalSize
+   if oxtIDETypeOfObject(pImage) is not "image" then
+      exit oxtIDEMakeImageOriginalSize
    end if
    
    set the width of pImage to the formattedWidth of pImage
    set the height of pImage to the formattedHeight of pImage
-end revIDEMakeImageOriginalSize
+end oxtIDEMakeImageOriginalSize
 
-on revIDEActionPasteTextIntoField pField
+on oxtIDEActionPasteTextIntoField pField
    # Make sure we have an field
-   if revIDETypeOfObject(pField) is not "field" then
-      exit revIDEActionPasteTextIntoField
+   if oxtIDETypeOfObject(pField) is not "field" then
+      exit oxtIDEActionPasteTextIntoField
    end if
    lock screen
    lock messages
@@ -13373,54 +13376,54 @@ on revIDEActionPasteTextIntoField pField
    set the traversalOn of pField to tTraversalOn
    unlock messages
    unlock screen
-end revIDEActionPasteTextIntoField
+end oxtIDEActionPasteTextIntoField
 
-on revIDEToggleLockTextOfField pField
+on oxtIDEToggleLockTextOfField pField
    # Make sure we have an field
-   if revIDETypeOfObject(pField) is not "field" then
-      exit revIDEToggleLockTextOfField
+   if oxtIDETypeOfObject(pField) is not "field" then
+      exit oxtIDEToggleLockTextOfField
    end if
    
    set the lockText of pField to not (the lockText of pField)
-end revIDEToggleLockTextOfField
+end oxtIDEToggleLockTextOfField
 
-on revIDEToggleTraversalOnOfField pField
+on oxtIDEToggleTraversalOnOfField pField
    # Make sure we have an field
-   if revIDETypeOfObject(pField) is not "field" then
-      exit revIDEToggleTraversalOnOfField
+   if oxtIDETypeOfObject(pField) is not "field" then
+      exit oxtIDEToggleTraversalOnOfField
    end if
    
    set the traversalOn of pField to not (the traversalOn of pField)
-end revIDEToggleTraversalOnOfField
+end oxtIDEToggleTraversalOnOfField
 
-on revIDEStartPlayingPlayer pPlayer
+on oxtIDEStartPlayingPlayer pPlayer
    # Make sure we have an player
-   if revIDETypeOfObject(pPlayer) is not "player" then
-      exit revIDEStartPlayingPlayer
+   if oxtIDETypeOfObject(pPlayer) is not "player" then
+      exit oxtIDEStartPlayingPlayer
    end if
    
    start playing pPlayer 
-end revIDEStartPlayingPlayer
+end oxtIDEStartPlayingPlayer
 
-on revIDEStopPlayingPlayer pPlayer
+on oxtIDEStopPlayingPlayer pPlayer
    # Make sure we have an player
-   if revIDETypeOfObject(pPlayer) is not "player" then
-      exit revIDEStopPlayingPlayer
+   if oxtIDETypeOfObject(pPlayer) is not "player" then
+      exit oxtIDEStopPlayingPlayer
    end if
    
    stop playing pPlayer 
-end revIDEStopPlayingPlayer
+end oxtIDEStopPlayingPlayer
 
-on revIDETogglePausedOfPlayer pPlayer
+on oxtIDETogglePausedOfPlayer pPlayer
    # Make sure we have an player
-   if revIDETypeOfObject(pPlayer) is not "player" then
-      exit revIDETogglePausedOfPlayer
+   if oxtIDETypeOfObject(pPlayer) is not "player" then
+      exit oxtIDETogglePausedOfPlayer
    end if
 
    set the paused of pPlayer to not the paused of pPlayer
-end revIDETogglePausedOfPlayer
+end oxtIDETogglePausedOfPlayer
 
-on revIDESendMessageToObject pMessage, pTarget
+on oxtIDESendMessageToObject pMessage, pTarget
    # Make sure message is not handled by a frontscript
    local tScriptsList
    put the frontScripts into tScriptsList
@@ -13444,36 +13447,36 @@ on revIDESendMessageToObject pMessage, pTarget
    repeat for each line tScript in tRemoveFrontList
       insert script of tScript into front
    end repeat
-end revIDESendMessageToObject
+end oxtIDESendMessageToObject
 
-on revIDEActionInspectCard
-   revIDEOpenInspectorForObjects the long id of this card of the topStack
-end revIDEActionInspectCard
+on oxtIDEActionInspectCard
+   oxtIDEOpenInspectorForObjects the long id of this card of the topStack
+end oxtIDEActionInspectCard
 
-on revIDEActionInspectStack
-   revIDEOpenInspectorForObjects the topStack
-end revIDEActionInspectStack
+on oxtIDEActionInspectStack
+   oxtIDEOpenInspectorForObjects the topStack
+end oxtIDEActionInspectStack
 
-on revIDEActionInspectObjects
-   revIDEOpenInspectorForObjects the selobj
-end revIDEActionInspectObjects
+on oxtIDEActionInspectObjects
+   oxtIDEOpenInspectorForObjects the selobj
+end oxtIDEActionInspectObjects
 
-on revIDEActionEditScriptOfObjects
-   revIDEEditScriptOfObjects the selobj
-end revIDEActionEditScriptOfObjects
+on oxtIDEActionEditScriptOfObjects
+   oxtIDEEditScriptOfObjects the selobj
+end oxtIDEActionEditScriptOfObjects
 
-on revIDEActionEditScriptOfCard
-   revIDEEditscriptOfObject the long ID of this card of the topstack
-end revIDEActionEditScriptOfCard
+on oxtIDEActionEditScriptOfCard
+   oxtIDEEditScriptOfObject the long ID of this card of the topstack
+end oxtIDEActionEditScriptOfCard
 
-on revIDEActionEditScriptOfStack
-   revIDEEditScriptOfObject the topStack
-end revIDEActionEditScriptOfStack
+on oxtIDEActionEditScriptOfStack
+   oxtIDEEditScriptOfObject the topStack
+end oxtIDEActionEditScriptOfStack
 
 /*
 Returns an array with keys the object types and values the corresponding 'kinds'
 */
-function revIDEAvailableControls
+function oxtIDEAvailableControls
    -- tperry 13-4-24 (this needs to be modular)
    local tObjectsA, tType, tTitle
    repeat for each key tTypeID in sClassicObjectProperties
@@ -13481,7 +13484,7 @@ function revIDEAvailableControls
       if tType is "card" or tType is "stack" or tType is "group" then
          next repeat
       end if
-      -- OXT-Beyond: as the Tools palette (revIDEClassicControls)
+      -- OXT-Beyond: as the Tools palette (oxtIDEClassicControls)
       if tTypeID is "com.livecode.interface.classic.Player" and __playerToolHidden() then
          next repeat
       end if
@@ -13493,11 +13496,11 @@ function revIDEAvailableControls
       put tType into tObjectsA[tTitle]["type"]
    end repeat
    return tObjectsA
-end revIDEAvailableControls
+end oxtIDEAvailableControls
 
-function revIDEAvailableWidgets
+function oxtIDEAvailableWidgets
    local tWidgetsA, tType, tTitle, tDataA
-   put revIDEExtensions("widget", "installed", true) into tDataA
+   put oxtIDEExtensions("widget", "installed", true) into tDataA
    repeat for each key tTypeID in tDataA
       put tDataA[tTypeID]["title"] into tTitle
       if tTitle is empty then
@@ -13506,21 +13509,21 @@ function revIDEAvailableWidgets
       put tTypeID into tWidgetsA[tTitle]["kind"]
    end repeat 
    return tWidgetsA
-end revIDEAvailableWidgets
+end oxtIDEAvailableWidgets
 
-on revIDEToggleReshapeGraphic
+on oxtIDEToggleReshapeGraphic
    if "revReshapeLibrary" is not among the lines of revInternal__ListLoadedLibraries() then
       choose pointer tool
       revInternal__LoadLibrary "revReshapeLibrary"
-      revSetMarkers
+      oxtSetMarkers
    else
-      revSetMarkers "true"
+      oxtSetMarkers "true"
 
       revInternal__UnloadLibrary "revReshapeLibrary"
    end if
-end revIDEToggleReshapeGraphic
+end oxtIDEToggleReshapeGraphic
 
-on revIDEPlaceGroupOnCard pGroupID
+on oxtIDEPlaceGroupOnCard pGroupID
    # OK-2009-10-02 : Code was breaking with groups named "Background", and seemed to be overcomplicated.
    set the defaultStack to the topStack
    if pGroupID is not empty then
@@ -13529,20 +13532,20 @@ on revIDEPlaceGroupOnCard pGroupID
          do ("select background id" & quote & pGroupID & quote)
       end if
    end if
-end revIDEPlaceGroupOnCard
+end oxtIDEPlaceGroupOnCard
 
-on revIDEActionRemoveGroupFromCard
+on oxtIDEActionRemoveGroupFromCard
    set the defaultStack to the topStack
    
    if the editBg of this stack then
       answer error "This group is nested and cannot be removed separately from its owner group."
-      exit revIDEActionRemoveGroupFromCard
+      exit oxtIDEActionRemoveGroupFromCard
    end if
    
    repeat for each line tObject in (the selobj)
       if word 1 of the owner of tObject is among the items of "background,group" then
          answer error "This group is nested and cannot be removed separately from its owner group."
-         exit revIDEActionRemoveGroupFromCard
+         exit oxtIDEActionRemoveGroupFromCard
       end if
    end repeat
    
@@ -13551,13 +13554,13 @@ on revIDEActionRemoveGroupFromCard
          remove tObject from this cd
       end if
    end repeat
-end revIDEActionRemoveGroupFromCard
+end oxtIDEActionRemoveGroupFromCard
 
-on revIDEActionAlign pAlignment
-   revIDEAlignControls the selobj, pAlignment
-end revIDEActionAlign
+on oxtIDEActionAlign pAlignment
+   oxtIDEAlignControls the selobj, pAlignment
+end oxtIDEActionAlign
 
-on revIDERelayerControls pObjectList, pMode
+on oxtIDERelayerControls pObjectList, pMode
    #maintain the layer order of the target objects
    local tObjectArray
    repeat for each line tObject in pObjectList
@@ -13598,39 +13601,39 @@ on revIDERelayerControls pObjectList, pMode
          break
    end switch
    set the relayerGroupedControls to tRelayerGrouped
-end revIDERelayerControls
+end oxtIDERelayerControls
 
-on revIDEActionSendToBack
-   revIDESendToBack the selobj
-end revIDEActionSendToBack
+on oxtIDEActionSendToBack
+   oxtIDESendToBack the selobj
+end oxtIDEActionSendToBack
 
-on revIDESendToBack pObjectList
-   revIDERelayerControls pObjectList, "send to back"
-end revIDESendToBack
+on oxtIDESendToBack pObjectList
+   oxtIDERelayerControls pObjectList, "send to back"
+end oxtIDESendToBack
 
-on revIDEActionBringToFront
-   revIDEBringToFront the selobj
-end revIDEActionBringToFront
+on oxtIDEActionBringToFront
+   oxtIDEBringToFront the selobj
+end oxtIDEActionBringToFront
 
-on revIDEBringToFront pObjectList
-   revIDERelayerControls pObjectList, "bring to front"
-end revIDEBringToFront
+on oxtIDEBringToFront pObjectList
+   oxtIDERelayerControls pObjectList, "bring to front"
+end oxtIDEBringToFront
 
-on revIDEActionMoveBackward
-   revIDEMoveBackward the selobj
-end revIDEActionMoveBackward
+on oxtIDEActionMoveBackward
+   oxtIDEMoveBackward the selobj
+end oxtIDEActionMoveBackward
 
-on revIDEMoveBackward pObjectList
-   revIDERelayerControls pObjectList, "move backward"
-end revIDEMoveBackward
+on oxtIDEMoveBackward pObjectList
+   oxtIDERelayerControls pObjectList, "move backward"
+end oxtIDEMoveBackward
 
-on revIDEActionMoveForward
-   revIDEMoveForward the selobj
-end revIDEActionMoveForward
+on oxtIDEActionMoveForward
+   oxtIDEMoveForward the selobj
+end oxtIDEActionMoveForward
 
-on revIDEMoveForward pObjectList
-   revIDERelayerControls pObjectList, "move forward"
-end revIDEMoveForward
+on oxtIDEMoveForward pObjectList
+   oxtIDERelayerControls pObjectList, "move forward"
+end oxtIDEMoveForward
 
 -- OXT-Beyond: true when the Object menu may flip or rotate the images
 -- pImages (pAction is "Flip" or "Rotate"), after asking when any of them
@@ -13641,11 +13644,11 @@ end revIDEMoveForward
 -- (openxtalk.org p=25392). So the menu asks first, as
 -- OpenXTalkPaul suggested (p=25417). A referenced image is not asked
 -- about: flip draws it flipped from its file, and rotate refuses it. The
--- commands themselves, and revIDEFlipImages and revIDERotateImages, ask
+-- commands themselves, and oxtIDEFlipImages and oxtIDERotateImages, ask
 -- nothing, as before.
 private function framesLostAgreed pImages, pAction
    local tImage, tList, tDoing, tMessage, tSubstitutions
-   if not revIDEEnsureControlsOfType(pImages, "image") then return true
+   if not oxtIDEEnsureControlsOfType(pImages, "image") then return true
    repeat for each line tImage in pImages
       if the filename of tImage is empty and the frameCount of tImage > 1 then
          put the name of tImage & ":" && the frameCount of tImage && "frames" & return after tList
@@ -13660,24 +13663,24 @@ private function framesLostAgreed pImages, pAction
    end if
    put tDoing into tSubstitutions[1]
    put tList into tSubstitutions[2]
-   put revIDELocalise("%1 an animated image keeps only the frame it is showing. Its other frames will be lost, and Undo can't bring them back." & return & return & "%2", tSubstitutions) into tMessage
-   answer warning tMessage with revIDELocalise("Cancel") or revIDELocalise(pAction)
-   return it is revIDELocalise(pAction)
+   put oxtIDELocalise("%1 an animated image keeps only the frame it is showing. Its other frames will be lost, and Undo can't bring them back." & return & return & "%2", tSubstitutions) into tMessage
+   answer warning tMessage with oxtIDELocalise("Cancel") or oxtIDELocalise(pAction)
+   return it is oxtIDELocalise(pAction)
 end framesLostAgreed
 
-on revIDEActionFlipImage pOrientation
-   if not framesLostAgreed(the selobj, "Flip") then exit revIDEActionFlipImage
-   revIDEFlipImages the selobj, pOrientation
-end revIDEActionFlipImage
+on oxtIDEActionFlipImage pOrientation
+   if not framesLostAgreed(the selobj, "Flip") then exit oxtIDEActionFlipImage
+   oxtIDEFlipImages the selobj, pOrientation
+end oxtIDEActionFlipImage
 
-on revIDEActionFlipGraphic pOrientation
-   revIDEFlipGraphics the selobj, pOrientation
-end revIDEActionFlipGraphic
+on oxtIDEActionFlipGraphic pOrientation
+   oxtIDEFlipGraphics the selobj, pOrientation
+end oxtIDEActionFlipGraphic
 
-on revIDEFlipGraphics pGraphics, pOrientation
+on oxtIDEFlipGraphics pGraphics, pOrientation
    # Make sure targets are all graphics
-   if not revIDEEnsureControlsOfType(pGraphics, "graphic") then
-      exit revIDEFlipGraphics
+   if not oxtIDEEnsureControlsOfType(pGraphics, "graphic") then
+      exit oxtIDEFlipGraphics
    end if
    
    repeat for each line tGraphic in pGraphics
@@ -13717,12 +13720,12 @@ on revIDEFlipGraphics pGraphics, pOrientation
       end if
       set the points of tGraphic to tNewPoints
    end repeat
-end revIDEFlipGraphics
+end oxtIDEFlipGraphics
 
-on revIDEFlipImages pImages, pOrientation
+on oxtIDEFlipImages pImages, pOrientation
    # Make sure targets are all images
-   if not revIDEEnsureControlsOfType(pImages, "image") then
-      exit revIDEFlipImages
+   if not oxtIDEEnsureControlsOfType(pImages, "image") then
+      exit oxtIDEFlipImages
    end if
    
    lock screen
@@ -13737,37 +13740,37 @@ on revIDEFlipImages pImages, pOrientation
       end if
    end repeat
    unlock screen
-end revIDEFlipImages
+end oxtIDEFlipImages
 
-on revIDEActionRotateImageBy
+on oxtIDEActionRotateImageBy
    modal "revRotate"
-   if the cRotateImage of stack "revRotate" is empty then exit revIDEActionRotateImageBy
+   if the cRotateImage of stack "revRotate" is empty then exit oxtIDEActionRotateImageBy
    
    local tRotateImage
    put the cRotateImage of stack "revRotate" into tRotateImage
    
-   revIDEActionRotateImage tRotateImage
-end revIDEActionRotateImageBy
+   oxtIDEActionRotateImage tRotateImage
+end oxtIDEActionRotateImageBy
 
-on revIDEActionRotateImage pAngle
-   if not framesLostAgreed(the selobj, "Rotate") then exit revIDEActionRotateImage
-   revIDERotateImages the selobj, pAngle
-end revIDEActionRotateImage
+on oxtIDEActionRotateImage pAngle
+   if not framesLostAgreed(the selobj, "Rotate") then exit oxtIDEActionRotateImage
+   oxtIDERotateImages the selobj, pAngle
+end oxtIDEActionRotateImage
 
 private command rotateImageByLongID pLongID, pAngle
    # Force the image reference to begin with the explicit token 'image'
    local tStack
-   put revIDEStackOfObject(pLongID) into tStack
+   put oxtIDEStackOfObject(pLongID) into tStack
    
    local tImageID
    put the id of pLongID into tImageID
    rotate image id tImageID of stack tStack by pAngle
 end rotateImageByLongID
 
-on revIDERotateImages pImages, pAngle
+on oxtIDERotateImages pImages, pAngle
    # Make sure targets are all images
-   if not revIDEEnsureControlsOfType(pImages, "image") then
-      exit revIDERotateImages
+   if not oxtIDEEnsureControlsOfType(pImages, "image") then
+      exit oxtIDERotateImages
    end if
    
    lock screen
@@ -13781,48 +13784,48 @@ on revIDERotateImages pImages, pAngle
       rotateImageByLongID tImageLongID, pAngle
       set the resizeQuality of tImageLongID to tPreviousImageQualitySetting
    end repeat
-   revIDESetTool "pointer"
+   oxtIDESetTool "pointer"
    unlock screen
-end revIDERotateImages
+end oxtIDERotateImages
 
-on revIDEActionRotateGraphicBy
+on oxtIDEActionRotateGraphicBy
    modal "revRotate"
-   if the cRotateGraphic of stack "revRotate" is empty then exit revIDEActionRotateGraphicBy
+   if the cRotateGraphic of stack "revRotate" is empty then exit oxtIDEActionRotateGraphicBy
    
    local tRotateGraphic
    put the cRotateGraphic of stack "revRotate" into tRotateGraphic
    
-   revIDEActionRotateGraphic tRotateGraphic
-end revIDEActionRotateGraphicBy
+   oxtIDEActionRotateGraphic tRotateGraphic
+end oxtIDEActionRotateGraphicBy
 
-on revIDEActionRotateGraphic pAngle
-   revIDERotateGraphics the selobj, pAngle
-end revIDEActionRotateGraphic
+on oxtIDEActionRotateGraphic pAngle
+   oxtIDERotateGraphics the selobj, pAngle
+end oxtIDEActionRotateGraphic
 
-on revIDERotateGraphics pGraphics, pAngle
+on oxtIDERotateGraphics pGraphics, pAngle
    # Make sure targets are all graphics
-   if not revIDEEnsureControlsOfType(pGraphics, "graphic") then
-      exit revIDERotateGraphics
+   if not oxtIDEEnsureControlsOfType(pGraphics, "graphic") then
+      exit oxtIDERotateGraphics
    end if
    
    lock screen
    repeat for each line tLine in pGraphics
-      revRotatePoly tLine, pAngle
+      oxtRotatePoly tLine, pAngle
    end repeat
-   revIDESetTool "pointer"
+   oxtIDESetTool "pointer"
    unlock screen
-end revIDERotateGraphics
+end oxtIDERotateGraphics
 
-function revIDEEnsureControlsOfType pControls, pType
+function oxtIDEEnsureControlsOfType pControls, pType
    repeat for each line tControl in pControls
       if word 1 of tControl is not pType then
          return false
       end if
    end repeat
    return true
-end revIDEEnsureControlsOfType
+end oxtIDEEnsureControlsOfType
 
-on revIDESetModeOfStack pStack, pMode
+on oxtIDESetModeOfStack pStack, pMode
    switch pMode
       case "modeless"
          modeless pStack
@@ -13837,7 +13840,7 @@ on revIDESetModeOfStack pStack, pMode
          modal pStack
          break
    end switch
-end revIDESetModeOfStack
+end oxtIDESetModeOfStack
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -13877,16 +13880,16 @@ end stackModeName
 --  Note at present, holding down shift will cause *all* back and front
 --  scripts to be removed including library scripts such as Table, PrintBack etc.
 --
-command revIDESuspendDevelopmentTools
+command oxtIDESuspendDevelopmentTools
    global gREVRestore
    
    -- Store the old setting of scriptdebugmode and disable it
-   put revIDEGetPreference("cREVScriptDebugMode") into gREVRestore["scriptdebugmode"]
+   put oxtIDEGetPreference("cREVScriptDebugMode") into gREVRestore["scriptdebugmode"]
    
-   revIDESetPreference "cREVScriptDebugMode",false
+   oxtIDESetPreference "cREVScriptDebugMode",false
    
    # OK-2008-05-23 : Suspend any script editors.
-   send "revSESuspendEditors" to revScriptEditorMain()
+   send "oxtSESuspendEditors" to oxtScriptEditorMain()
    
    -- Remove front and back scripts that pertain to the IDE
    -- If the shift-key is down, we remove *all* 'rev' front and back scripts, including
@@ -13896,14 +13899,14 @@ command revIDESuspendDevelopmentTools
    if the shiftKey is down then
       put the frontScripts into tScriptsList
       repeat for each line tLine in tScriptsList
-         if revIDEObjectIsOnIDEStack(tLine) then
+         if oxtIDEObjectIsOnIDEStack(tLine) then
             put tLine & cr after tRemoveFrontList
             remove script of tLine from front
          end if
       end repeat
       put the backScripts into tScriptsList
       repeat for each line tLine in tScriptsList
-         if revIDEObjectIsOnIDEStack(tLine) then
+         if oxtIDEObjectIsOnIDEStack(tLine) then
             put tLine & cr after tRemoveBackList
             remove script of tLine from back
          end if
@@ -13932,7 +13935,7 @@ command revIDESuspendDevelopmentTools
    put the openStacks into tList
    lock messages
    repeat for each line tStack in tList
-      if revIDEStackNameIsIDEStack(tStack) then
+      if oxtIDEStackNameIsIDEStack(tStack) then
          # OK-2008-05-23 : Compare the stack's mode to its style. If they are equal then we don't need to store the mode, as opening the 
          # stack will result in the default mode being that which matches its style.
          local tModeName
@@ -13958,7 +13961,7 @@ command revIDESuspendDevelopmentTools
    
    -- Reset the windowBoundingRect
    local tWindowRect
-   put revIDEStackScreenRect(the short name of the topStack, true) into tWindowRect
+   put oxtIDEStackScreenRect(the short name of the topStack, true) into tWindowRect
    set the windowBoundingRect to tWindowRect
    
    -- Show the restore dialog
@@ -13970,13 +13973,13 @@ command revIDESuspendDevelopmentTools
    set the defaultMenuBar to the long id of group "Restore Development Tools" of stack "revRestore"
    
    unlock messages
-end revIDESuspendDevelopmentTools
+end oxtIDESuspendDevelopmentTools
 
 -- Restore Development Tools
 --
 -- Reverts the IDE to the state it was before 'Suspend Development Tools' was called.
 --
-command revIDERestoreDevelopmentTools
+command oxtIDERestoreDevelopmentTools
    global gREVRestore, gREVDontLoadMenus, gREVDontError
    lock messages
    repeat for each line l in gREVRestore["backscripts"]
@@ -14023,28 +14026,28 @@ command revIDERestoreDevelopmentTools
       end try
    end repeat
    close stack "revRestore"
-   set the defaultMenuBar to the long id of group "revMenuBar" of stack revIDEPaletteToStackName("menubar")
+   set the defaultMenuBar to the long id of group "revMenuBar" of stack oxtIDEPaletteToStackName("menubar")
    set the width of stack "revMenuBar" to the width of stack "revMenuBar" + 1 -- bug 1806
    set the width of stack "revMenuBar" to the width of stack "revMenuBar" - 1
    ideSetWindowBoundingRect
    choose gREVRestore["tool"]
    
    -- Restore the script debug mode
-   revIDESetPreference "cREVScriptDebugMode", gREVRestore["scriptdebugmode"]
+   oxtIDESetPreference "cREVScriptDebugMode", gREVRestore["scriptdebugmode"]
    
    # OK-2008-05-23 : Restore any script editors.
-   send "revSERestoreEditors" to revScriptEditorMain()
+   send "oxtSERestoreEditors" to oxtScriptEditorMain()
    
    unlock messages
-end revIDERestoreDevelopmentTools
+end oxtIDERestoreDevelopmentTools
 
-command revIDECheckForUpdates
+command oxtIDECheckForUpdates
    -- OXT-Beyond: LiveCode ran its own installer here (.setup.exe install
    -- -foregroundupdate), which OXT-Beyond does not ship. Check this project's
    -- GitHub Releases instead; the oxtBeyondUpdater library only reports new
    -- releases and links to them, it does not download or install anything.
    dispatch "oxtBeyondCheckForUpdates" to stack "oxtBeyondUpdater" with true
-end revIDECheckForUpdates
+end oxtIDECheckForUpdates
 
 # OK-2009-10-07 : Noticed that View -> Go Prev wasn't working, decided to rewrite code
 # as it depended on the state that the menubar was saved in, and was duplicated.
@@ -14053,9 +14056,9 @@ constant kMoveBufferSize = 20
 
 # OK-2009-10-07 : This command does "go pMoveSpecifier" with a buffering effect to prevent it
 # getting carried out more frequently than every kMoveBufferSize milliseconds
-on revIDEGoCard pMoveSpecifier
+on oxtIDEGoCard pMoveSpecifier
    if the milliseconds - sMoveBuffers[pMoveSpecifier] < kMoveBufferSize then
-      exit revIDEGoCard
+      exit oxtIDEGoCard
    end if
    
    set the defaultStack to the topStack
@@ -14063,32 +14066,32 @@ on revIDEGoCard pMoveSpecifier
    put "go " & pMoveSpecifier into tCommand
    do tCommand
    put the milliseconds into sMoveBuffers[pMoveSpecifier]
-end revIDEGoCard
+end oxtIDEGoCard
 
-function revIDEScriptEditorPrefix
+function oxtIDEScriptEditorPrefix
    return "revNewScriptEditor "
-end revIDEScriptEditorPrefix
+end oxtIDEScriptEditorPrefix
 
 /*
 User stacks, script editors, the dictionary and resource center are considered windows 
 from the point of view of the menubar
 */
-function revIDEStackIsWindow pStackName
-   if revIDEStackIsIDEWindow(pStackName) then
+function oxtIDEStackIsWindow pStackName
+   if oxtIDEStackIsIDEWindow(pStackName) then
       return true
    end if
    
-   return not revIDEStackNameIsIDEStack(pStackName)
-end revIDEStackIsWindow
+   return not oxtIDEStackNameIsIDEStack(pStackName)
+end oxtIDEStackIsWindow
 
 local sWindowList
-on revIDEUpdateWindowList
+on oxtIDEUpdateWindowList
    local tOpenstacks
    put the openStacks into tOpenstacks
    
    local tStacks, tName
    repeat for each line tStackName in tOpenstacks
-      if revIDEStackIsWindow(tStackName) then
+      if oxtIDEStackIsWindow(tStackName) then
          put the name of stack tStackName into tName
          if tStacks is empty then 
             put tName into tStacks
@@ -14119,17 +14122,17 @@ on revIDEUpdateWindowList
          set the cWindowList of stack "revmenubar" to tTrimStackNames -- keep track of wds with custom prop (tperry 15-11-24)
       end if
    end if
-end revIDEUpdateWindowList
+end oxtIDEUpdateWindowList
 
 # Returns the list of the open stack names which should be included in a window menu. 
-function revIDEWindowList
+function oxtIDEWindowList
    return sWindowList
-end revIDEWindowList
+end oxtIDEWindowList
 
 /*
 Sends the current top window to the back
 */
-on revIDESendCurrentWindowToBack
+on oxtIDESendCurrentWindowToBack
    lock messages
    
    local tWindowsList
@@ -14160,15 +14163,15 @@ on revIDESendCurrentWindowToBack
       show stack l
    end repeat
    unlock messages
-end revIDESendCurrentWindowToBack
+end oxtIDESendCurrentWindowToBack
 
 /*
 Brings the specified window to the front
 */
-on revIDESendWindowToFront pStackID
+on oxtIDESendWindowToFront pStackID
    go pStackID
    show pStackID
-end revIDESendWindowToFront
+end oxtIDESendWindowToFront
 
 /*
 Returns an array describing the recently opened stacks.
@@ -14192,13 +14195,13 @@ put tRecentList
 
 Tags: ide
 */
-function revIDERecentStacks
+function oxtIDERecentStacks
    # Get recent paths from preferences
    local tRecentPaths
-   put revIDEGetPreference("cRecentStackPaths") into tRecentPaths
+   put oxtIDEGetPreference("cRecentStackPaths") into tRecentPaths
    
    # If users have preference to sort recent list alphabetic, sort.
-   if revIDEGetPreference("cRecentSort") is "alphabetically" then
+   if oxtIDEGetPreference("cRecentSort") is "alphabetically" then
       set the itemdel to "/"
       sort lines of tRecentPaths by last item of each 
    end if
@@ -14216,53 +14219,53 @@ function revIDERecentStacks
    # distinguish the entries
    repeat with x = 1 to the number of elements in tRecentPathData
       put tRecentPathData[x] into tRecentPathData[x]["filename"]
-      put revIDEFilepathUniqueLabel(tRecentPaths,tRecentPathData[x]["filename"]) into tRecentPathData[x]["label"] 
+      put oxtIDEFilepathUniqueLabel(tRecentPaths,tRecentPathData[x]["filename"]) into tRecentPathData[x]["label"] 
       
    end repeat
    
    return tRecentPathData
-end revIDERecentStacks
+end oxtIDERecentStacks
 
 /*
 Adds an entry to the recent file paths
 */
-on revIDEAddRecentStack pFilePath
+on oxtIDEAddRecentStack pFilePath
    # Validate parameters
-   if there is not a file pFilePath then exit revIDEAddRecentStack
+   if there is not a file pFilePath then exit oxtIDEAddRecentStack
    
    # Get recent paths preferences 
    local tRecentPaths
-   put revIDEGetPreference("cRecentStackPaths") into tRecentPaths
+   put oxtIDEGetPreference("cRecentStackPaths") into tRecentPaths
    
    if tRecentPaths is empty then 
       put pFilePath into tRecentPaths
    else
       put pFilePath & return & tRecentPaths into tRecentPaths
-      put revIDECleanRecentStackList(tRecentPaths) into tRecentPaths
+      put oxtIDECleanRecentStackList(tRecentPaths) into tRecentPaths
    end if
    
    __trimRecentStacks tRecentPaths
    
    #Set the preference
-   revIDESetPreference "cRecentStackPaths", tRecentPaths
+   oxtIDESetPreference "cRecentStackPaths", tRecentPaths
    
    # Notify registered stack of the change by sending an ideRecentStacksChanged message
    -- BB needs to be implemented? Question. The general message sending in the IDE does not have "lock ide messages" option
-   -- So calling revIDEAddRecentStack is quick succession.. lets say in an "openAllStacks" handler is going to cause this message 
+   -- So calling oxtIDEAddRecentStack is quick succession.. lets say in an "openAllStacks" handler is going to cause this message 
    -- fire multiple times in quick succession. lock ide messages could prevent the sending of messages and stack/replace them 
    -- and flush the queue on unlock ide messages.. resulting in just one version of the message being sent. 
    ideMessageSend "ideRecentFilesChanged"
-end revIDEAddRecentStack
+end oxtIDEAddRecentStack
 
 /*
 Trims the recent files to the user's preferred number
 */
 private command __trimRecentStacks @xStackFiles
    local tNumRecent
-   put revIDEGetPreference("cNumRecent") into tNumRecent
+   put oxtIDEGetPreference("cNumRecent") into tNumRecent
    
    if tNumRecent is not an integer then
-      revIDESetPreference "cNumRecent",15
+      oxtIDESetPreference "cNumRecent",15
       put 15 into tNumRecent
    end if
    
@@ -14282,7 +14285,7 @@ test1/ben.livecode
 test2/ben.livecode
 myProject.livecode
 */
-private function revIDEFilepathUniqueLabel pFilepaths, pFilepath
+private function oxtIDEFilepathUniqueLabel pFilepaths, pFilepath
    set the itemdel to "/"
    local tItemIsUnique, tLabel
    
@@ -14314,13 +14317,13 @@ private function revIDEFilepathUniqueLabel pFilepaths, pFilepath
    end repeat
    
    return tLabel
-end revIDEFilepathUniqueLabel
+end oxtIDEFilepathUniqueLabel
 
 /*
 Cleans the list of recent file paths. Removes broken links (Stacks that have been subsequently removed), 
 removed duplicates and resolves the label when two stack have the same name but stored in different paths.
 */
-function revIDECleanRecentStackList pRecentStackList
+function oxtIDECleanRecentStackList pRecentStackList
    local tCleanList
    
    repeat for each line tRecentStack in pRecentStackList
@@ -14338,7 +14341,7 @@ function revIDECleanRecentStackList pRecentStackList
    end repeat
    
    return tCleanList
-end revIDECleanRecentStackList
+end oxtIDECleanRecentStackList
 
 // Keep track of the current transient text field
 local sTransientTextField
@@ -14347,9 +14350,9 @@ local sTransientTextField
 Adds a text field (usually to the property inspector) at a specified rect pRect, which, when its text is changed, dispatches 
 a callback pCallback to the specified target and deletes the text field. pCallbackParams is sent to the callback target as a parameter
 */
-on revIDECreateTransientTextField pRect, pCallback, pCallbackParams, pCurrentText
+on oxtIDECreateTransientTextField pRect, pCallback, pCallbackParams, pCurrentText
    if sTransientTextField is not empty then
-      revIDERemoveTransientTextField
+      oxtIDERemoveTransientTextField
    end if
    
    lock screen
@@ -14368,9 +14371,9 @@ on revIDECreateTransientTextField pRect, pCallback, pCallbackParams, pCurrentTex
    put the left of tLongID into tLeft
    
    local tScript
-   put "on closeField;revIDETransientTextChanged;end closeField" into tScript
-   put ";on returnInField; revIDETransientTextChanged;end returnInField" after tScript
-   put ";on exitField;revIDETransientTextChanged;end exitField" after tScript
+   put "on closeField;oxtIDETransientTextChanged;end closeField" into tScript
+   put ";on returnInField; oxtIDETransientTextChanged;end returnInField" after tScript
+   put ";on exitField;oxtIDETransientTextChanged;end exitField" after tScript
    set the script of tLongID to tScript
    set the text of tLongID to pCurrentText
    
@@ -14393,31 +14396,31 @@ on revIDECreateTransientTextField pRect, pCallback, pCallbackParams, pCurrentTex
    select char 1 to -1 of tLongID
    unlock messages
    unlock screen
-end revIDECreateTransientTextField
+end oxtIDECreateTransientTextField
 
 /*
 Deletes the transient text field
 */
-on revIDERemoveTransientTextField pTarget
+on oxtIDERemoveTransientTextField pTarget
    lock screen
    lock messages
    if pTarget is empty then
-      exit revIDERemoveTransientTextField
+      exit oxtIDERemoveTransientTextField
    end if
    delete pTarget
    unlock messages
    unlock screen
-end revIDERemoveTransientTextField
+end oxtIDERemoveTransientTextField
 
 /*
 Sends the callback with params as specified by prior call to revIDEAddTransientTextField
 Called by transient text fields on closeField, returnInField or exitField
 */
-on revIDETransientTextChanged
+on oxtIDETransientTextChanged
    lock screen
    lock messages
    if sTransientTextField is empty then
-      exit revIDETransientTextChanged
+      exit oxtIDETransientTextChanged
    end if
    local tCallbackInfo, tValue, tField
    put sTransientTextField["id"] into tField
@@ -14425,34 +14428,34 @@ on revIDETransientTextChanged
    put sTransientTextField into tCallbackInfo
    put empty into sTransientTextField
    unlock messages
-   send "revIDERemoveTransientTextField tField" to me in 0 millisecs
+   send "oxtIDERemoveTransientTextField tField" to me in 0 millisecs
    dispatch tCallbackInfo["callback"] to tCallbackInfo["callback_target"] with tValue, tCallbackInfo["callback_params"]
    unlock screen
-end revIDETransientTextChanged
+end oxtIDETransientTextChanged
 
 /*
 Simply delete the transient text field without sending the text changed callback.
 */
-on revIDEDismissTransient
+on oxtIDEDismissTransient
    lock screen
    lock messages
    if sTransientTextField is empty then
-      exit revIDEDismissTransient
+      exit oxtIDEDismissTransient
    end if
    local tCallbackInfo, tValue, tField
    put sTransientTextField["id"] into tField
    put empty into sTransientTextField
    unlock messages
-   send "revIDERemoveTransientTextField tField" to me in 0 millisecs
+   send "oxtIDERemoveTransientTextField tField" to me in 0 millisecs
    unlock screen
-end revIDEDismissTransient
+end oxtIDEDismissTransient
 
-function revIDEFolderListing pFolder, pListFiles
+function oxtIDEFolderListing pFolder, pListFiles
    if there is not a folder pFolder then
       return empty
    end if
    
-   revIDEPushDefaultFolder pFolder
+   oxtIDEPushDefaultFolder pFolder
    
    local tList
    if pListFiles then
@@ -14462,39 +14465,39 @@ function revIDEFolderListing pFolder, pListFiles
    end if
    
    filter tList without ".*"
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
    return tList
-end revIDEFolderListing
+end oxtIDEFolderListing
 
 #############
 # Tutorial support
 #############
 
 local sTutorialInfo
-on revIDETutorialInfoSet pCourse, pTutorial, pLesson, pLocation
+on oxtIDETutorialInfoSet pCourse, pTutorial, pLesson, pLocation
    put pLesson into sTutorialInfo["lesson"]
    put pTutorial into sTutorialInfo["tutorial"]
    put pCourse into sTutorialInfo["course"]
    if pLocation is empty then
-      put revIDESpecialFolderPath("tutorial") into pLocation
+      put oxtIDESpecialFolderPath("tutorial") into pLocation
    end if
    put pLocation into sTutorialInfo["location"]
-end revIDETutorialInfoSet
+end oxtIDETutorialInfoSet
 
-on revIDETutorialInfoSetEmpty
+on oxtIDETutorialInfoSetEmpty
    put empty into sTutorialInfo
-end revIDETutorialInfoSetEmpty
+end oxtIDETutorialInfoSetEmpty
 
 private function __tutorialLocations
-   return (revIDESpecialFolderPath("tutorial") & return & \
-         revIDESpecialFolderPath("user tutorial"))
+   return (oxtIDESpecialFolderPath("tutorial") & return & \
+         oxtIDESpecialFolderPath("user tutorial"))
 end __tutorialLocations
 
 private function __findTutorialLocation pCourse, pTutorial, pLesson
    local tLocation 
    repeat for each line tLocation in __tutorialLocations()
       local tLessonPath
-      put revIDETutorialLessonPath(pCourse, pTutorial, pLesson, tLocation) into tLessonPath
+      put oxtIDETutorialLessonPath(pCourse, pTutorial, pLesson, tLocation) into tLessonPath
       if there is a file tLessonPath then
          return tLocation
       end if
@@ -14503,40 +14506,40 @@ private function __findTutorialLocation pCourse, pTutorial, pLesson
    return __revIDEError("tutorial not found" && pCourse && "-" && pTutorial && "-" && pLesson) for error
 end __findTutorialLocation
 
-on revIDEStartTutorial pCourse, pTutorial, pLesson
+on oxtIDEStartTutorial pCourse, pTutorial, pLesson
    local tLocation
    put __findTutorialLocation(pCourse, pTutorial, pLesson) into tLocation
    if tLocation is empty then
-      exit revIDEStartTutorial
+      exit oxtIDEStartTutorial
    end if
    
-   revIDETutorialInfoSet pCourse, pTutorial, pLesson, tLocation
+   oxtIDETutorialInfoSet pCourse, pTutorial, pLesson, tLocation
    dispatch "revTutorialStart" to stack "revTutorial"
-   revIDETutorialProgressChanged
-end revIDEStartTutorial
+   oxtIDETutorialProgressChanged
+end oxtIDEStartTutorial
 
-on revIDEStopTutorial   
+on oxtIDEStopTutorial   
    dispatch "revTutorialStop" to stack "revTutorial"
-   revIDETutorialProgressChanged
+   oxtIDETutorialProgressChanged
    close stack "revTutorial"
-end revIDEStopTutorial
+end oxtIDEStopTutorial
 
-function revIDETutorialInProgress
-   exit revIDETutorialInProgress -- not using
+function oxtIDETutorialInProgress
+   exit oxtIDETutorialInProgress -- not using
    return sTutorialInfo
-end revIDETutorialInProgress
+end oxtIDETutorialInProgress
 
-function revIDETutorialResourcePath pTutorialInfo
+function oxtIDETutorialResourcePath pTutorialInfo
    local tTutorialPath
-   put revIDETutorialPath(pTutorialInfo["course"], pTutorialInfo["tutorial"], \
+   put oxtIDETutorialPath(pTutorialInfo["course"], pTutorialInfo["tutorial"], \
          pTutorialInfo["location"]) & "/resources" into tTutorialPath
    if there is a folder tTutorialPath then
       return tTutorialPath
    end if
    return __revIDEError("Tutorial resource path not found") 
-end revIDETutorialResourcePath
+end oxtIDETutorialResourcePath
 
-function revIDETutorialInternalResource pRelativePath
+function oxtIDETutorialInternalResource pRelativePath
    -- first check to see if there is a platform-specific version
    local tPlatformFolder
    switch the platform
@@ -14554,7 +14557,7 @@ function revIDETutorialInternalResource pRelativePath
    end switch
    
    local tInternalResourceBase
-   put revIDETutorialPath(sTutorialInfo["course"], sTutorialInfo["tutorial"], \ 
+   put oxtIDETutorialPath(sTutorialInfo["course"], sTutorialInfo["tutorial"], \ 
          sTutorialInfo["location"]) & "/_resources/" into tInternalResourceBase
    
    local tCandidateFile
@@ -14571,13 +14574,13 @@ function revIDETutorialInternalResource pRelativePath
    end if
    
    return empty
-end revIDETutorialInternalResource
+end oxtIDETutorialInternalResource
 
-function revIDETutorialUserStackPath pStackTag
-   return (revIDESpecialFolderPath("user tutorial") & slash & "Tutorial Data" & slash & sTutorialInfo["course"] & slash & sTutorialInfo["tutorial"] & slash & sTutorialInfo["lesson"] & "-" & pStackTag &".livecode")
-end revIDETutorialUserStackPath
+function oxtIDETutorialUserStackPath pStackTag
+   return (oxtIDESpecialFolderPath("user tutorial") & slash & "Tutorial Data" & slash & sTutorialInfo["course"] & slash & sTutorialInfo["tutorial"] & slash & sTutorialInfo["lesson"] & "-" & pStackTag &".livecode")
+end oxtIDETutorialUserStackPath
 
-on revIDETutorialSave pTaggedObjects, pStepName
+on oxtIDETutorialSave pTaggedObjects, pStepName
    if sTutorialInfo is empty then
       return __revIDEError("No tutorial in progress")
    end if
@@ -14596,8 +14599,8 @@ on revIDETutorialSave pTaggedObjects, pStepName
    if pTaggedObjects["stack"] is not empty then
       set the itemdelimiter to slash
       local tUserTutorialFolder
-      put item 1 to -2 of revIDETutorialUserStackPath() into tUserTutorialFolder
-      revIDEEnsurePath tUserTutorialFolder
+      put item 1 to -2 of oxtIDETutorialUserStackPath() into tUserTutorialFolder
+      oxtIDEEnsurePath tUserTutorialFolder
    end if
    
    # Save a copy of the current tagged stacks to the user data folder
@@ -14605,7 +14608,7 @@ on revIDETutorialSave pTaggedObjects, pStepName
    repeat for each key tStackTag in pTaggedObjects["stack"]
       put pTaggedObjects["stack"][tStackTag] into tMainstack
       put the filename of tMainstack into tOldFilename
-      put revIDETutorialUserStackPath(tStackTag) into tFilename
+      put oxtIDETutorialUserStackPath(tStackTag) into tFilename
       save stack tMainstack as tFilename with newest format
       set the filename of tMainstack to tOldFilename
       
@@ -14619,19 +14622,19 @@ on revIDETutorialSave pTaggedObjects, pStepName
    
    # Update the stored course data
    local tCourseDataA
-   put revIDETutorialSavedCourseProgress(sTutorialInfo["course"]) into tCourseDataA
+   put oxtIDETutorialSavedCourseProgress(sTutorialInfo["course"]) into tCourseDataA
    
    local tLessonDataA
    put tCourseDataA[sTutorialInfo["tutorial"]][sTutorialInfo["lesson"]] into tLessonDataA
    
-   put revIDETutorialDonePercentage() into tLessonDataA["progress"]
+   put oxtIDETutorialDonePercentage() into tLessonDataA["progress"]
    put pStepName into tLessonDataA["step"]
    put tStackTags into tLessonDataA["stacks"]
    
    put tLessonDataA into tCourseDataA[sTutorialInfo["tutorial"]][sTutorialInfo["lesson"]]
    
-   revIDETutorialSaveCourseProgress sTutorialInfo["course"], tCourseDataA
-end revIDETutorialSave
+   oxtIDETutorialSaveCourseProgress sTutorialInfo["course"], tCourseDataA
+end oxtIDETutorialSave
 
 private function __fetchAndRemoveTags pStack
    local tTags
@@ -14661,29 +14664,29 @@ private function __fetchAndRemoveControlTags pCard
    return tTags
 end __fetchAndRemoveControlTags
 
-command revIDETutorialUpdateAndRemoveTags pStackName, @xTags
+command oxtIDETutorialUpdateAndRemoveTags pStackName, @xTags
       union xTags with __fetchAndRemoveTags(pStackName)
-end revIDETutorialUpdateAndRemoveTags
+end oxtIDETutorialUpdateAndRemoveTags
 
-on revIDETutorialLoad pCourse, pTutorial, pLesson
+on oxtIDETutorialLoad pCourse, pTutorial, pLesson
    local tLocation
    put __findTutorialLocation(pCourse, pTutorial, pLesson) into tLocation
    
    if tLocation is empty then
-      exit revIDETutorialLoad
+      exit oxtIDETutorialLoad
    end if
 
-   revIDETutorialInfoSet pCourse, pTutorial, pLesson, tLocation
+   oxtIDETutorialInfoSet pCourse, pTutorial, pLesson, tLocation
    
    local tCourseProgressA, tLessonDataA
-   put revIDETutorialSavedCourseProgress(pCourse) into tCourseProgressA
+   put oxtIDETutorialSavedCourseProgress(pCourse) into tCourseProgressA
    put tCourseProgressA[pTutorial][pLesson] into tLessonDataA
    
    # Get all the tagged mainstacks and all object tags
    local tStackList, tTags, tStackName
    repeat for each line tStackTag in tLessonDataA["stacks"]
-      put the name of stack revIDETutorialUserStackPath(tStackTag) into tStackName
-      go invisible stack revIDETutorialUserStackPath(tStackTag)
+      put the name of stack oxtIDETutorialUserStackPath(tStackTag) into tStackName
+      go invisible stack oxtIDETutorialUserStackPath(tStackTag)
       set the filename of stack tStackName to empty
       if tStackList is empty then
          put tStackName into tStackList
@@ -14691,133 +14694,133 @@ on revIDETutorialLoad pCourse, pTutorial, pLesson
          put return & tStackName after tStackList
       end if
       
-      revIDETutorialUpdateAndRemoveTags tStackName, tTags
+      oxtIDETutorialUpdateAndRemoveTags tStackName, tTags
    end repeat
    
    dispatch "revTutorialResume" to stack "revTutorial" with tStackList, tTags, tLessonDataA["step"]
-end revIDETutorialLoad
+end oxtIDETutorialLoad
 
 /* 
 Returns the preference name corresponding to the given course
 */
-function revIDETutorialCoursePreferenceName pName
+function oxtIDETutorialCoursePreferenceName pName
    replace " " with "_" in pName
    return "c" & pName & "Info"
-end revIDETutorialCoursePreferenceName
+end oxtIDETutorialCoursePreferenceName
 
 /*
 Returns the course progress data stored in the preferences for the given course
 */
-function revIDETutorialSavedCourseProgress pName
-   return revIDEGetPreference(revIDETutorialCoursePreferenceName(pName))
-end revIDETutorialSavedCourseProgress
+function oxtIDETutorialSavedCourseProgress pName
+   return oxtIDEGetPreference(oxtIDETutorialCoursePreferenceName(pName))
+end oxtIDETutorialSavedCourseProgress
 
 /*
 Stores the course progress data for the given course in the preferences
 */
-on revIDETutorialSaveCourseProgress pCourse, pData
-   revIDESetPreference revIDETutorialCoursePreferenceName(pCourse), pData
-end revIDETutorialSaveCourseProgress
+on oxtIDETutorialSaveCourseProgress pCourse, pData
+   oxtIDESetPreference oxtIDETutorialCoursePreferenceName(pCourse), pData
+end oxtIDETutorialSaveCourseProgress
 
 /*
 Returns the percentage of the currently open tutorial lesson that is finished
 */
-function revIDETutorialDonePercentage
+function oxtIDETutorialDonePercentage
    if sTutorialInfo is empty then
       return 0
    end if
    
    dispatch function "revTutorialDonePercentage" to stack "revTutorial"
    return the result
-end revIDETutorialDonePercentage
+end oxtIDETutorialDonePercentage
 
 /*
 Lists the courses in the IDE tutorial folder
 */
-function revIDETutorialListCourses
-   return revIDEFolderListing(revIDESpecialFolderPath("tutorial") & "/courses", false)
-end revIDETutorialListCourses
+function oxtIDETutorialListCourses
+   return oxtIDEFolderListing(oxtIDESpecialFolderPath("tutorial") & "/courses", false)
+end oxtIDETutorialListCourses
 
 /*
 Returns the path to the folder containing the given course
 */
-function revIDETutorialCoursePath pCourse, pLocation
+function oxtIDETutorialCoursePath pCourse, pLocation
    return pLocation & "/courses/" & pCourse
-end revIDETutorialCoursePath
+end oxtIDETutorialCoursePath
 
 /*
 Returns the description of the given course
 */
-function revIDETutorialCourseDescription pCourse, pLocation
-   return revIDEUTF8FileContents(revIDETutorialCoursePath(pCourse, pLocation) \ 
+function oxtIDETutorialCourseDescription pCourse, pLocation
+   return oxtIDEUTF8FileContents(oxtIDETutorialCoursePath(pCourse, pLocation) \ 
          & slash & "description.txt")
-end revIDETutorialCourseDescription
+end oxtIDETutorialCourseDescription
 
 /*
 Lists the tutorials in the folder for the given course
 */
-function revIDETutorialListTutorials pCourse
-   return revIDEFolderListing(revIDETutorialCoursePath(pCourse, \ 
-         revIDESpecialFolderPath("tutorial")) & slash & "tutorials", false)
-end revIDETutorialListTutorials
+function oxtIDETutorialListTutorials pCourse
+   return oxtIDEFolderListing(oxtIDETutorialCoursePath(pCourse, \ 
+         oxtIDESpecialFolderPath("tutorial")) & slash & "tutorials", false)
+end oxtIDETutorialListTutorials
 
 /*
 Returns the path to the folder containing the given tutorial
 */
-function revIDETutorialPath pCourse, pTutorial, pLocation
-   return revIDETutorialCoursePath(pCourse, pLocation) & "/tutorials/" & pTutorial
-end revIDETutorialPath
+function oxtIDETutorialPath pCourse, pTutorial, pLocation
+   return oxtIDETutorialCoursePath(pCourse, pLocation) & "/tutorials/" & pTutorial
+end oxtIDETutorialPath
 
 /*
 Returns the description of the given tutorial
 */
-function revIDETutorialDescription pCourse, pTutorial, pLocation
-   return revIDEUTF8FileContents(revIDETutorialPath(pCourse, pTutorial, pLocation) \ 
+function oxtIDETutorialDescription pCourse, pTutorial, pLocation
+   return oxtIDEUTF8FileContents(oxtIDETutorialPath(pCourse, pTutorial, pLocation) \ 
          & slash & "description.txt")
-end revIDETutorialDescription
+end oxtIDETutorialDescription
 
 /*
 Lists the lessons in the folder for the given tutorial of the given course
 */
-function revIDETutorialListLessons pCourse, pTutorial, pLocation
+function oxtIDETutorialListLessons pCourse, pTutorial, pLocation
    local tFiles
-   put revIDEFolderListing(revIDETutorialPath(pCourse, pTutorial, pLocation) \ 
+   put oxtIDEFolderListing(oxtIDETutorialPath(pCourse, pTutorial, pLocation) \ 
          & slash & "lessons", true) into tFiles
    replace ".txt" with empty in tFiles
    return tFiles
-end revIDETutorialListLessons
+end oxtIDETutorialListLessons
 
 /*
 Returns the path to the specified lesson
 */
-function revIDETutorialLessonPath pCourse, pTutorial, pLesson, pLocation
-   return revIDETutorialPath(pCourse, pTutorial, pLocation) \ 
+function oxtIDETutorialLessonPath pCourse, pTutorial, pLesson, pLocation
+   return oxtIDETutorialPath(pCourse, pTutorial, pLocation) \ 
          & slash &"lessons" & slash & pLesson & ".txt"
-end revIDETutorialLessonPath
+end oxtIDETutorialLessonPath
 
 /*
 Returns the content of the specified lesson
 */
-function revIDETutorialLessonContent pCourse, pTutorial, pLesson, pLocation
-   return revIDEUTF8FileContents(revIDETutorialLessonPath(pCourse, pTutorial, pLesson, pLocation))
-end revIDETutorialLessonContent
+function oxtIDETutorialLessonContent pCourse, pTutorial, pLesson, pLocation
+   return oxtIDEUTF8FileContents(oxtIDETutorialLessonPath(pCourse, pTutorial, pLesson, pLocation))
+end oxtIDETutorialLessonContent
 
 /*
 Lists the courses that are always present in the order they should display
 */
-function revIDETutorialFixedCourses
+function oxtIDETutorialFixedCourses
    return "Welcome,Getting Started,General Tutorials"
-end revIDETutorialFixedCourses
+end oxtIDETutorialFixedCourses
 
 /*
 Returns a structured array representing the info of all of the currently available courses
 */
-function revIDETutorialCourseInfo
+function oxtIDETutorialCourseInfo
    local tCourseList
-   put revIDETutorialListCourses() into tCourseList
+   put oxtIDETutorialListCourses() into tCourseList
    
    local tFixedCourses
-   put revIDETutorialFixedCourses() into tFixedCourses
+   put oxtIDETutorialFixedCourses() into tFixedCourses
    repeat for each item tItem in tFixedCourses
       delete line lineoffset(tItem, tCourseList) of tCourseList
    end repeat
@@ -14832,9 +14835,9 @@ function revIDETutorialCourseInfo
    local tCourseDataA, tCount, tCourseProgress, tPercentage
    repeat for each line tCourse in tCourseList
       add 1 to tCount
-      put revIDETutorialInfo(tCourse) into tCourseDataA[tCount]["tutorials"]
+      put oxtIDETutorialInfo(tCourse) into tCourseDataA[tCount]["tutorials"]
       put tCourse into tCourseDataA[tCount]["name"]
-      put revIDETutorialCourseDescription(tCourse) into tCourseDataA[tCount]["description"]
+      put oxtIDETutorialCourseDescription(tCourse) into tCourseDataA[tCount]["description"]
       put 0 into tPercentage
       repeat for each element tTutorial in tCourseDataA[tCount]["tutorials"]
          add tTutorial["progress"] to tPercentage
@@ -14844,23 +14847,23 @@ function revIDETutorialCourseInfo
    end repeat
    
    return tCourseDataA
-end revIDETutorialCourseInfo
+end oxtIDETutorialCourseInfo
 
 /*
 Returns a structured array representing the info of all of the currently available tutorials in the given course
 */
-function revIDETutorialInfo pCourse
+function oxtIDETutorialInfo pCourse
    local tTutorialList
-   put revIDETutorialListTutorials(pCourse) into tTutorialList
+   put oxtIDETutorialListTutorials(pCourse) into tTutorialList
    
    sort tTutorialList ascending numeric
    
    local tTutorialDataA, tCount, tPercentage
    repeat for each line tTutorial in tTutorialList
       add 1 to tCount
-      put revIDETutorialLessonInfo(pCourse, tTutorial) into tTutorialDataA[tCount]["lessons"]
+      put oxtIDETutorialLessonInfo(pCourse, tTutorial) into tTutorialDataA[tCount]["lessons"]
       put tTutorial into tTutorialDataA[tCount]["name"]
-      put revIDETutorialDescription(pCourse, tTutorial) into tTutorialDataA[tCount]["description"]
+      put oxtIDETutorialDescription(pCourse, tTutorial) into tTutorialDataA[tCount]["description"]
       put 0 into tPercentage
       
       if tTutorialDataA[tCount]["lessons"] is not empty then
@@ -14873,17 +14876,17 @@ function revIDETutorialInfo pCourse
    end repeat
    
    return tTutorialDataA
-end revIDETutorialInfo
+end oxtIDETutorialInfo
 
 /*
 Returns a structured array representing the info of all of the currently available lessons in the given tutorial of the given course
 */
-function revIDETutorialLessonInfo pCourse, pTutorial
+function oxtIDETutorialLessonInfo pCourse, pTutorial
    local tLessonList
-   put revIDETutorialListLessons(pCourse, pTutorial) into tLessonList
+   put oxtIDETutorialListLessons(pCourse, pTutorial) into tLessonList
    
    local tProgressInfoA
-   put revIDETutorialSavedCourseProgress(pCourse) into tProgressInfoA
+   put oxtIDETutorialSavedCourseProgress(pCourse) into tProgressInfoA
    
    local tLessonDataA, tCount
    repeat for each line tLesson in tLessonList
@@ -14893,12 +14896,12 @@ function revIDETutorialLessonInfo pCourse, pTutorial
    end repeat
    
    return tLessonDataA
-end revIDETutorialLessonInfo
+end oxtIDETutorialLessonInfo
 
 /*
 Called when the tutorial starts a new step
 */
-on revIDETutorialProgressChanged
+on oxtIDETutorialProgressChanged
    # Save the current progress
    if sTutorialInfo is not empty then
        dispatch "revTutorialSaveProgress" to stack "revTutorial"
@@ -14906,11 +14909,11 @@ on revIDETutorialProgressChanged
    
    # Notify any subscribed objects
    ideMessageSend "ideTutorialProgressChanged"
-end revIDETutorialProgressChanged
+end oxtIDETutorialProgressChanged
 
-on revIDETutorialSkipToNextSkipPoint
+on oxtIDETutorialSkipToNextSkipPoint
    dispatch "revTutorialSkip" to stack "revTutorial"
-end revIDETutorialSkipToNextSkipPoint
+end oxtIDETutorialSkipToNextSkipPoint
 
 ##################################################
 #
@@ -14926,10 +14929,10 @@ end revIDETutorialSkipToNextSkipPoint
 -- one) and do nothing while Preferences > Dictionary chooses the text
 -- dictionary, so a start-up spends no time on them (bar the extensions'
 -- docs, which go into the docs database all the same:
--- revIDEUpdateExtensionDocsDatabase). The browser
+-- oxtIDEUpdateExtensionDocsDatabase). The browser
 -- Dictionary still opens with that choice (Help > Dictionary with Shift,
 -- the Script Editor's and the inspector's links to an entry), and it was
--- blank: its page and data had never been made. revIDEEnsureBrowserDictionary,
+-- blank: its page and data had never been made. oxtIDEEnsureBrowserDictionary,
 -- which the Dictionary palette calls, turns them on for the rest of the
 -- session and makes what is missing.
 local sBrowserDictionaryWanted
@@ -14939,19 +14942,19 @@ private function __browserDictionaryOff
          and sBrowserDictionaryWanted is not true
 end __browserDictionaryOff
 
-command revIDEEnsureBrowserDictionary pWhich
+command oxtIDEEnsureBrowserDictionary pWhich
    local tCache
-   put revIDESpecialFolderPath("documentation cache") into tCache
+   put oxtIDESpecialFolderPath("documentation cache") into tCache
    if __browserDictionaryOff() then
       -- the start-up skipped the data: make it now
       put true into sBrowserDictionaryWanted
-      revIDERegenerateBuiltDictionaryData
+      oxtIDERegenerateBuiltDictionaryData
    else if there is not a file (tCache & slash & "built_api.js") \
          or there is not a file (tCache & slash & "built_guide.js") then
-      revIDERegenerateBuiltDictionaryData
+      oxtIDERegenerateBuiltDictionaryData
    end if
-   revIDEEnsureDictionaryUrl pWhich
-end revIDEEnsureBrowserDictionary
+   oxtIDEEnsureDictionaryUrl pWhich
+end oxtIDEEnsureBrowserDictionary
 
 private function escape pString, pConvertLineEndings
    -- do not generate if this is turned off
@@ -14976,28 +14979,28 @@ private function __getLCBSourceFile pFolder
    -- do not generate if this is turned off
    if __browserDictionaryOff() then exit __getLCBSourceFile -- we exit this handler if not using it (tperry 24-7-24)
    --
-   revIDEPushDefaultFolder pFolder
+   oxtIDEPushDefaultFolder pFolder
    # Isolate the source file
    local tSource
    put the files into tSource
    filter tSource with "*.lcb"
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
    return tSource
 end __getLCBSourceFile
 
-private function revIDEGetBaseDocsData pWhich
+private function oxtIDEGetBaseDocsData pWhich
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEGetBaseDocsData -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEGetBaseDocsData -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tData
    
    local tAPIPath, tLibs
-   put revIDESpecialFolderPath("api", pWhich) into tAPIPath
+   put oxtIDESpecialFolderPath("api", pWhich) into tAPIPath
    put files(tAPIPath) into tLibs
    filter tLibs with "*.js"
    local tDoc
    repeat for each line tLibraryJS in tLibs
-      put revIDEUTF8FileContents(tAPIPath & slash & tLibraryJS) into tDoc
+      put oxtIDEUTF8FileContents(tAPIPath & slash & tLibraryJS) into tDoc
       if tData is empty then
          put tDoc into tData
       else
@@ -15006,7 +15009,7 @@ private function revIDEGetBaseDocsData pWhich
    end repeat
    
    return tData
-end revIDEGetBaseDocsData 
+end oxtIDEGetBaseDocsData 
 
 -- OXT-Beyond: on the web the engine unpacks the IDE into /boot at every
 -- start, so every file there is newer than the docs cache made on the last
@@ -15035,7 +15038,7 @@ end __webDocsInputsKey
 
 -- OXT-Beyond: the docs of the externals in the user's Externals folder
 -- (ideDocsUserExternalsDocs in revIDEDocumentationLibrary), added to
--- xDataA as installed extensions' docs are (revIDEExtensionDocsData), for
+-- xDataA as installed extensions' docs are (oxtIDEExtensionDocsData), for
 -- the xTalk Script API. Each .lcdoc is its own source, so it is read again
 -- when it changes, with no need to empty the docs cache, and its docs leave
 -- the cache with it (ideDocsNoteUserExternalsDocs). Without a .lcdoc there,
@@ -15044,16 +15047,16 @@ private command __addUserExternalsDocsData pAPI, @xDataA
    if pAPI is not empty and pAPI is not "livecode_script" then
       exit __addUserExternalsDocsData
    end if
-   if revEnvironmentIsWeb() then
+   if oxtEnvironmentIsWeb() then
       exit __addUserExternalsDocsData
    end if
    try
       local tDocsA, tKeepTitles, tCount, tIndex, tExtension
-      put ideDocsUserExternalsDocs(revEnvironmentUserExternalsPath()) into tDocsA
-      repeat for each element tExtension in revIDEExtensionDocsData()
+      put ideDocsUserExternalsDocs(oxtEnvironmentUserExternalsPath()) into tDocsA
+      repeat for each element tExtension in oxtIDEExtensionDocsData()
          put tExtension["title"] & return after tKeepTitles
       end repeat
-      ideDocsNoteUserExternalsDocs revEnvironmentUserDocsPath() & "/Externals", \
+      ideDocsNoteUserExternalsDocs oxtEnvironmentUserDocsPath() & "/Externals", \
             tDocsA, tKeepTitles
 
       put the number of elements of xDataA into tCount
@@ -15071,13 +15074,13 @@ private command __addUserExternalsDocsData pAPI, @xDataA
 end __addUserExternalsDocsData
 
 -- (OXT-Beyond: with pDatabaseOnly true, the docs database is brought up to
--- date while the browser Dictionary is off: revIDEUpdateExtensionDocsDatabase)
-private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
+-- date while the browser Dictionary is off: oxtIDEUpdateExtensionDocsDatabase)
+private function oxtIDEGetExtensionDocsData pAPI, pDatabaseOnly
    -- do not generate if this is turned off
-   if __browserDictionaryOff() and pDatabaseOnly is not true then exit revIDEGetExtensionDocsData -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() and pDatabaseOnly is not true then exit oxtIDEGetExtensionDocsData -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tExtensionDocsDataA
-   put revIDEExtensionDocsData(pAPI) into tExtensionDocsDataA
+   put oxtIDEExtensionDocsData(pAPI) into tExtensionDocsDataA
    -- OXT-Beyond: and the docs of the externals the user added
    __addUserExternalsDocsData pAPI, tExtensionDocsDataA
 
@@ -15093,8 +15096,8 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
       put tExtensionData["source_file"] into tSource
       
       # Check if the lcdoc file is out of date
-      put revEnvironmentUserDocsPath() & slash & tExtensionData["name"] into tCachedDataFolder
-      revIDEEnsurePath tCachedDataFolder
+      put oxtEnvironmentUserDocsPath() & slash & tExtensionData["name"] into tCachedDataFolder
+      oxtIDEEnsurePath tCachedDataFolder
       
       local tInputs
       put empty into tInputs
@@ -15104,7 +15107,7 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
       
       # If we are running from source, also add the docs parser as an input 
       # dependency of the docs files
-      if not revEnvironmentIsInstalled() then
+      if not oxtEnvironmentIsInstalled() then
          put the effective filename of stack "revDocsParser" into \
                tInputs[the number of elements in tInputs + 1]
       end if
@@ -15125,12 +15128,12 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
       -- OXT-Beyond: on the web, keep a cache made from these same inputs
       local tWebKey, tWebKeyFile
       put empty into tWebKey
-      if revEnvironmentIsWeb() then
+      if oxtEnvironmentIsWeb() then
          put tCachedDataFolder & slash & kWebDocsInputsFile into tWebKeyFile
          put __webDocsInputsKey(tInputs, tSourceAPI, tExtensionData) into tWebKey
          if there is a file tAPIJS and there is a file tWebKeyFile and \
                url ("binfile:" & tWebKeyFile) is tWebKey then
-            put revIDEUTF8FileContents(tAPIJS) into tExtensionAPI
+            put oxtIDEUTF8FileContents(tAPIJS) into tExtensionAPI
             if tExtensionAPI is not empty then
                if tData is not empty then
                   put comma & tExtensionAPI after tData
@@ -15142,7 +15145,7 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
          end if
       end if
       
-      put revIDEIsFilesetStale(tInputs, tAPIDoc, false, tError) \
+      put oxtIDEIsFilesetStale(tInputs, tAPIDoc, false, tError) \
             into tNeedUpdate
       
       # If there is an up-to-date api.lcdoc in the source folder, just copy that across
@@ -15150,13 +15153,13 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
          if tSource is empty then
             put false into tNeedUpdate
             if there is no file tAPIDoc then
-               revIDESetUTF8FileContents tAPIDoc, revIDEUTF8FileContents(tSourceAPI)
+               oxtIDESetUTF8FileContents tAPIDoc, oxtIDEUTF8FileContents(tSourceAPI)
             end if
          else if tNeedUpdate then
-            if revIDEIsFilesetStale(tInputs, tSourceAPI, false, tError) \
+            if oxtIDEIsFilesetStale(tInputs, tSourceAPI, false, tError) \
                   is false then 
                
-               revIDESetUTF8FileContents tAPIDoc, revIDEUTF8FileContents(tSourceAPI)
+               oxtIDESetUTF8FileContents tAPIDoc, oxtIDEUTF8FileContents(tSourceAPI)
                put false into tNeedUpdate
             end if 
          end if
@@ -15166,7 +15169,7 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
          # Generate the docs text in lcdoc format 
          local tDoc
          if tExtensionData["source_type"] is "lcb" then
-            dispatch function "revDocsGenerateDocsFileFromModularFile" to stack "revDocsParser" with \
+            dispatch function "oxtDocsGenerateDocsFileFromModularFile" to stack "revDocsParser" with \
                   tFolder & slash & tSource
             put the result into tDoc
          else if tExtensionData["source_type"] is "lcs" then
@@ -15176,7 +15179,7 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
                put the password of tStack into tPassword
             end try
             if tStack is not empty and tPassword is empty then
-               dispatch function "revDocsGenerateDocsFileFromText" \
+               dispatch function "oxtDocsGenerateDocsFileFromText" \
                      to stack "revDocsParser" with \
                      the script of tStack, tStack
                put the result into tDoc
@@ -15184,34 +15187,34 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
          end if
          if tDoc is not empty then
             # Output the lcdoc file
-            revIDESetUTF8FileContents tAPIDoc, tDoc
+            oxtIDESetUTF8FileContents tAPIDoc, tDoc
          end if
       end if
       
       # Check if the .js is out of date
       if tNeedUpdate is not true then
          put tAPIDoc into tInputs[1]
-         put revIDEIsFilesetStale(tInputs, tAPIJS , false, tError) \
+         put oxtIDEIsFilesetStale(tInputs, tAPIJS , false, tError) \
                into tNeedUpdate
       end if
       
       if tNeedUpdate is false then
-         put revIDEUTF8FileContents(tAPIJS) into tExtensionAPI
+         put oxtIDEUTF8FileContents(tAPIJS) into tExtensionAPI
       else if tNeedUpdate is true then
          local tLibraryArray, Lcdoc
-         dispatch function "revDocsParseDocFileToLibraryArray" to stack "revDocsParser" \ 
+         dispatch function "oxtDocsParseDocFileToLibraryArray" to stack "revDocsParser" \ 
                with tAPIDoc, tExtensionData["title"], \ 
                tExtensionData["author"]
          put the result into tLibraryArray
          
-         dispatch function "revDocsFormatLibraryDocArrayAsJSON" to stack "revDocsParser" \
+         dispatch function "oxtDocsFormatLibraryDocArrayAsJSON" to stack "revDocsParser" \
                with tLibraryArray
          put the result into tExtensionAPI
          
          # Update the dictionary database
          ideDocsUpdateDatabase pAPI, tLibraryArray, false
          
-         revIDESetUTF8FileContents tAPIJS, tExtensionAPI
+         oxtIDESetUTF8FileContents tAPIJS, tExtensionAPI
       end if
       
       -- OXT-Beyond: on the web, note what this cache was made from
@@ -15229,33 +15232,33 @@ private function revIDEGetExtensionDocsData pAPI, pDatabaseOnly
       end if
    end repeat
    return tData
-end revIDEGetExtensionDocsData
+end oxtIDEGetExtensionDocsData
 
-private function revIDEGetDocsAPIData pWhich
+private function oxtIDEGetDocsAPIData pWhich
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEGetDocsAPIData -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEGetDocsAPIData -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tData, tExtensions
-   put revIDEGetBaseDocsData(pWhich) into tData
-   put revIDEGetExtensionDocsData(pWhich) into tExtensions
+   put oxtIDEGetBaseDocsData(pWhich) into tData
+   put oxtIDEGetExtensionDocsData(pWhich) into tExtensions
    if tExtensions is not empty then
       put comma & tExtensions after tData
    end if
    return tData
-end revIDEGetDocsAPIData 
+end oxtIDEGetDocsAPIData 
 
-private function revIDEGetDocsGuideData
+private function oxtIDEGetDocsGuideData
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEGetDocsGuideData -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEGetDocsGuideData -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tData
    
    local tGuidePath
-   put revIDESpecialFolderPath("guide") into tGuidePath
-   put revIDEUTF8FileContents(tGuidePath & slash & "distributed_guide.js") into tData
+   put oxtIDESpecialFolderPath("guide") into tGuidePath
+   put oxtIDEUTF8FileContents(tGuidePath & slash & "distributed_guide.js") into tData
    
    local tExtensionDocsDataA
-   put revIDEExtensionDocsData() into tExtensionDocsDataA
+   put oxtIDEExtensionDocsData() into tExtensionDocsDataA
    
    local tFolder, tCachedDataFolder
    set the itemdelimiter to slash
@@ -15263,7 +15266,7 @@ private function revIDEGetDocsGuideData
       local tExtensionGuide, tGuideFile
       put empty into tExtensionGuide
       put tExtensionData["folder"] into tFolder
-      put revEnvironmentUserDocsPath() & slash & \ 
+      put oxtEnvironmentUserDocsPath() & slash & \ 
             tExtensionData["name"] into tCachedDataFolder
       put tFolder & slash & "guide.md" into tGuideFile
       if there is not a file tGuideFile then
@@ -15272,19 +15275,19 @@ private function revIDEGetDocsGuideData
          put tFolder & slash & "guide.md" into tGuideFile
       end if
       if there is not a file tGuideFile then next repeat
-      revIDEEnsurePath tCachedDataFolder
+      oxtIDEEnsurePath tCachedDataFolder
       
       # Check if the .js is out of date
       local tNeedUpdate, tError, tGuideJS
       put tCachedDataFolder & "/guide.js" into tGuideJS
-      put revIDEIsFilesetStale(tGuideFile, tGuideJS, false, tError) \
+      put oxtIDEIsFilesetStale(tGuideFile, tGuideJS, false, tError) \
             into tNeedUpdate
       
       if tNeedUpdate is false then
-         put revIDEUTF8FileContents(tGuideJS) into tExtensionGuide
+         put oxtIDEUTF8FileContents(tGuideJS) into tExtensionGuide
       else if tNeedUpdate is true then
          local tGuide
-         put revIDEUTF8FileContents(tGuideFile) into tGuide
+         put oxtIDEUTF8FileContents(tGuideFile) into tGuide
          
          if tGuide is not empty then
             put "{" & CR after tExtensionGuide
@@ -15295,7 +15298,7 @@ private function revIDEGetDocsGuideData
             put quote & "data" & quote & ":" & escape(tGuide, true) & CR after tExtensionGuide
             put "}" after tExtensionGuide
             
-            revIDESetUTF8FileContents tGuideJS, tExtensionGuide
+            oxtIDESetUTF8FileContents tGuideJS, tExtensionGuide
          end if
       else
          -- FIXME There is some inconsistency in the guide's files that we
@@ -15308,46 +15311,46 @@ private function revIDEGetDocsGuideData
    end repeat
    
    return tData
-end revIDEGetDocsGuideData
+end oxtIDEGetDocsGuideData
 
-on revIDERegenerateBuiltGuides
+on oxtIDERegenerateBuiltGuides
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDERegenerateBuiltGuides -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDERegenerateBuiltGuides -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tData
    
    # Get the location of the distributed guide
    local tGuidePath
-   put revIDESpecialFolderPath("guide") into tGuidePath
+   put oxtIDESpecialFolderPath("guide") into tGuidePath
    
    put "var tUserGuideData =" & CR & "{" & CR & tab & quote & "guides" & quote & ":[" into tData
    
-   put revIDEGetDocsGuideData() after tData
+   put oxtIDEGetDocsGuideData() after tData
    
    put CR & tab & "]" & CR & "}" after tData
    
    local tDocsCache
-   put revIDESpecialFolderPath("documentation cache") into tDocsCache
-   revIDESetUTF8FileContents tDocsCache & slash & "built_guide.js", tData
-end revIDERegenerateBuiltGuides
+   put oxtIDESpecialFolderPath("documentation cache") into tDocsCache
+   oxtIDESetUTF8FileContents tDocsCache & slash & "built_guide.js", tData
+end oxtIDERegenerateBuiltGuides
 
 -- (OXT-Beyond: the names the dictionary's API menu shows, as the text
 -- dictionary and the guides name the languages)
 constant kAPIs = "xTalk Script,livecode_script|xTalk Builder,livecode_builder|IDE,livecode_ide"
-on revIDERegenerateBuiltAPIs
+on oxtIDERegenerateBuiltAPIs
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDERegenerateBuiltAPIs -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDERegenerateBuiltAPIs -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tData, tAPIData
    set the lineDelimiter to "|"
    repeat for each line tAPI in kAPIs
       -- For now, the IDE API is BFS only
-      if item 2 of tAPI is "livecode_ide" and revEnvironmentIsInstalled() then
+      if item 2 of tAPI is "livecode_ide" and oxtEnvironmentIsInstalled() then
          next repeat
       end if
       
-      put revIDEGetDocsAPIData(item 2 of tAPI) into tAPIData
-      dispatch function "revDocsCreateAPIJSON" to stack "revDocsParser" \
+      put oxtIDEGetDocsAPIData(item 2 of tAPI) into tAPIData
+      dispatch function "oxtDocsCreateAPIJSON" to stack "revDocsParser" \
             with item 1 of tAPI, item 2 of tAPI, "", tAPIData
       if tData is empty then
          put the result into tData
@@ -15363,27 +15366,27 @@ on revIDERegenerateBuiltAPIs
          into tDictionaryData
    
    local tDocsCache
-   put revIDESpecialFolderPath("documentation cache") into tDocsCache
-   revIDESetUTF8FileContents tDocsCache & slash & "built_api.js", tDictionaryData
-end revIDERegenerateBuiltAPIs
+   put oxtIDESpecialFolderPath("documentation cache") into tDocsCache
+   oxtIDESetUTF8FileContents tDocsCache & slash & "built_api.js", tDictionaryData
+end oxtIDERegenerateBuiltAPIs
 
-on revIDERegenerateBuiltDictionaryData
+on oxtIDERegenerateBuiltDictionaryData
    -- do not generate if this is turned off
    if __browserDictionaryOff() then
-      revIDEUpdateExtensionDocsDatabase
-      exit revIDERegenerateBuiltDictionaryData -- we exit this handler if not using it (tperry 24-7-24)
+      oxtIDEUpdateExtensionDocsDatabase
+      exit oxtIDERegenerateBuiltDictionaryData -- we exit this handler if not using it (tperry 24-7-24)
    end if
    --
-   revIDERegenerateBuiltAPIs
-   revIDERegenerateBuiltGuides
-end revIDERegenerateBuiltDictionaryData
+   oxtIDERegenerateBuiltAPIs
+   oxtIDERegenerateBuiltGuides
+end oxtIDERegenerateBuiltDictionaryData
 
 -- OXT-Beyond: the Script Editor's documentation, the xTalk Assistant and
 -- the MCP bridge look entries up in the docs database (api.sqlite in the
 -- documentation cache: revIDEDocumentationLibrary). It starts as a copy of
 -- the distributed one, which has the xTalk dictionary alone, and an
 -- extension's docs go into it as the browser Dictionary's data is made,
--- when they have changed (revIDEGetExtensionDocsData). With the text
+-- when they have changed (oxtIDEGetExtensionDocsData). With the text
 -- dictionary chosen in Preferences that data is never made, so the docs of
 -- an extension the user installed never got there (bwmilby, openxtalk.org
 -- p=25441), nor, in a new docs cache, those of the extensions the IDE
@@ -15392,46 +15395,46 @@ end revIDERegenerateBuiltDictionaryData
 -- browser Dictionary's own data is still not made. Only the docs that
 -- changed are read again, as there. Nothing that fails here stops the IDE,
 -- which made none of this with that choice before
-private command revIDEUpdateExtensionDocsDatabase
+private command oxtIDEUpdateExtensionDocsDatabase
    set the lineDelimiter to "|"
    repeat for each line tAPI in kAPIs
-      if item 2 of tAPI is "livecode_ide" and revEnvironmentIsInstalled() then
+      if item 2 of tAPI is "livecode_ide" and oxtEnvironmentIsInstalled() then
          next repeat
       end if
       try
-         get revIDEGetExtensionDocsData(item 2 of tAPI, true)
+         get oxtIDEGetExtensionDocsData(item 2 of tAPI, true)
       catch tError
       end try
    end repeat
-end revIDEUpdateExtensionDocsDatabase
+end oxtIDEUpdateExtensionDocsDatabase
 
-on revIDEGenerateDistributedDocs
+on oxtIDEGenerateDistributedDocs
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEGenerateDistributedDocs -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEGenerateDistributedDocs -- we exit this handler if not using it (tperry 24-7-24)
    --
-   start using stack (revEnvironmentRepositoryPath() & slash & "ide-support" & slash & "revdocsparser.livecodescript")
-   revIDEGenerateDistributedGuide
-   revIDEGenerateDistributedAPI
-   revIDERegenerateBuiltDictionaryData
-end revIDEGenerateDistributedDocs
+   start using stack (oxtEnvironmentRepositoryPath() & slash & "ide-support" & slash & "revdocsparser.livecodescript")
+   oxtIDEGenerateDistributedGuide
+   oxtIDEGenerateDistributedAPI
+   oxtIDERegenerateBuiltDictionaryData
+end oxtIDEGenerateDistributedDocs
 
-private on revIDEGenerateDistributedGuide
+private on oxtIDEGenerateDistributedGuide
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEGenerateDistributedGuide -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEGenerateDistributedGuide -- we exit this handler if not using it (tperry 24-7-24)
    --
    # Set the default folder to where the guide markdown files are stored in the IDE
    local tGuideFoldersWithLocationA
-   put revIDESpecialFolderPath("ide guides") into tGuideFoldersWithLocationA[1]["folder"]
+   put oxtIDESpecialFolderPath("ide guides") into tGuideFoldersWithLocationA[1]["folder"]
    put "ide" into tGuideFoldersWithLocationA[1]["location"]
    
-   if not revEnvironmentIsInstalled() then
+   if not oxtEnvironmentIsInstalled() then
       
-      put revIDESpecialFolderPath("repo guides") into tGuideFoldersWithLocationA[2]["folder"]
+      put oxtIDESpecialFolderPath("repo guides") into tGuideFoldersWithLocationA[2]["folder"]
       put "repo" into tGuideFoldersWithLocationA[2]["location"]
    end if
    
    local tGuideJSONFile
-   put revIDESpecialFolderPath("guide") & slash & "distributed_guide.js" \
+   put oxtIDESpecialFolderPath("guide") & slash & "distributed_guide.js" \
          into tGuideJSONFile
    
    # Check if the distributed guide is out of date
@@ -15439,36 +15442,36 @@ private on revIDEGenerateDistributedGuide
    repeat for each key tKey in tGuideFoldersWithLocationA
       put tGuideFoldersWithLocationA[tKey]["folder"] into tInputFiles[tKey]
    end repeat
-   put revIDEIsFilesetStale(tInputFiles, tGuideJSONFile, true, tError) \
+   put oxtIDEIsFilesetStale(tInputFiles, tGuideJSONFile, true, tError) \
          into tNeedUpdate
    
    # If we don't need to regenerate, exit
    if tNeedUpdate is not true then
-      exit revIDEGenerateDistributedGuide
+      exit oxtIDEGenerateDistributedGuide
    end if
    
    local tOrderedGuidesA, tOrderFolder
-   put revIDESpecialFolderPath("ide guides") into tOrderFolder
-   put revDocsOrderedGuideData(tGuideFoldersWithLocationA, tOrderFolder) into tOrderedGuidesA
+   put oxtIDESpecialFolderPath("ide guides") into tOrderFolder
+   put oxtDocsOrderedGuideData(tGuideFoldersWithLocationA, tOrderFolder) into tOrderedGuidesA
    
    local tGuideData
    repeat for each element tGuideA in tOrderedGuidesA
       put tab & "{" after tGuideData
-      put return & revDocsFormatGuideDataAsJSON(tGuideA) after tGuideData
+      put return & oxtDocsFormatGuideDataAsJSON(tGuideA) after tGuideData
       put return & tab & "}," after tGuideData
    end repeat
    delete the last char of tGuideData
    
    # Write out to apropriate location
-   revIDESetUTF8FileContents tGuideJSONFile, tGuideData
-end revIDEGenerateDistributedGuide
+   oxtIDESetUTF8FileContents tGuideJSONFile, tGuideData
+end oxtIDEGenerateDistributedGuide
 
-private command revIDEGenerateDistributedAPI
+private command oxtIDEGenerateDistributedAPI
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEGenerateDistributedAPI -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEGenerateDistributedAPI -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tRepoPath
-   put revEnvironmentRepositoryPath() into tRepoPath
+   put oxtEnvironmentRepositoryPath() into tRepoPath
    
    local tDocsFolder
    put tRepoPath & slash & "docs" into tDocsFolder
@@ -15481,36 +15484,36 @@ private command revIDEGenerateDistributedAPI
    put the effective filename of stack "revDocsParser" into tInputs[0]
    put tDocsFolder & slash & "dictionary" into tInputs[1]
    put tDocsFolder & slash & "glossary" into tInputs[2]
-   put revIDESpecialFolderPath("api", "livecode_script") & slash & "script.js" into tOutput
+   put oxtIDESpecialFolderPath("api", "livecode_script") & slash & "script.js" into tOutput
    
-   put revIDEIsFilesetStale(tInputs, tOutput, true, tError) into tNeedUpdate
+   put oxtIDEIsFilesetStale(tInputs, tOutput, true, tError) into tNeedUpdate
    
    # Regenerate dictionary if necessary
    if tNeedUpdate then      
       local tScriptA
       put "LiveCode Script" into tScriptA["display name"]
-      put revDocsModifyForUrl(tScriptA["display name"]) into tScriptA["name"]
+      put oxtDocsModifyForURL(tScriptA["display name"]) into tScriptA["name"]
       put "LiveCode" into tScriptA["author"]
       put "dictionary" into tScriptA["type"]
       # Parse the dictionary files into a structured array
-      put revDocsParseDictionaryToLibraryArray(tDocsFolder) into tScriptA["doc"]
+      put oxtDocsParseDictionaryToLibraryArray(tDocsFolder) into tScriptA["doc"]
       
       # Update the database
       ideDocsUpdateDatabase "livecode_script", tScriptA, true
       
       local tJSON
-      put revDocsFormatLibraryDocArrayAsJSON(tScriptA) into tJSON
-      revIDESetUTF8FileContents revIDESpecialFolderPath("api", "livecode_script") & slash & "script.js", \
+      put oxtDocsFormatLibraryDocArrayAsJSON(tScriptA) into tJSON
+      oxtIDESetUTF8FileContents oxtIDESpecialFolderPath("api", "livecode_script") & slash & "script.js", \
             tJSON
    end if
    
    # Check to see if we need to regenerate the builder dictionary
    local tModuleList
-   put revDocsGetBuiltinModuleList(revEnvironmentBinariesPath() & slash & "modules" & slash & "lci", tRepoPath) into tModuleList
+   put oxtDocsGetBuiltinModuleList(oxtEnvironmentBinariesPath() & slash & "modules" & slash & "lci", tRepoPath) into tModuleList
    
    set the itemdelimiter to slash
    put empty into tInputs
-   put revIDESpecialFolderPath("api", "livecode_builder") & slash & "builder.js" into tOutput
+   put oxtIDESpecialFolderPath("api", "livecode_builder") & slash & "builder.js" into tOutput
    put the effective filename of stack "revDocsParser" into tInputs[0]
    local tCount
    put 1 into tCount
@@ -15519,7 +15522,7 @@ private command revIDEGenerateDistributedAPI
       add 1 to tCount
    end repeat
    
-   put revIDEIsFilesetStale(tInputs, tOutput, false, tError) into tNeedUpdate
+   put oxtIDEIsFilesetStale(tInputs, tOutput, false, tError) into tNeedUpdate
    
    # Regenerate dictionary if necessary
    if tNeedUpdate then
@@ -15530,7 +15533,7 @@ private command revIDEGenerateDistributedAPI
          if item -1 of tLine is "lcdoc" then
             get url("file:" & tLine)
          else
-            get revDocsGenerateDocsFileFromModularFile(tLine)
+            get oxtDocsGenerateDocsFileFromModularFile(tLine)
          end if
          if it is not empty then
             put it into tModularA[tModularCount]
@@ -15541,7 +15544,7 @@ private command revIDEGenerateDistributedAPI
       local tBuilderA
       put 1 into tModularCount
       repeat for each element tElement in tModularA
-         put revDocsParseDocText(tElement) into tParsedA
+         put oxtDocsParseDocText(tElement) into tParsedA
          repeat for each key tEntry in tParsedA["doc"]
             put tParsedA["doc"][tEntry] into tBuilderA["doc"][tModularCount]
             add 1 to tModularCount
@@ -15549,35 +15552,35 @@ private command revIDEGenerateDistributedAPI
          put empty into tParsedA
       end repeat
       put "LiveCode Builder" into tBuilderA["display name"]
-      put revDocsModifyForUrl(tBuilderA["display name"]) into tBuilderA["name"]
+      put oxtDocsModifyForURL(tBuilderA["display name"]) into tBuilderA["name"]
       put "LiveCode" into tBuilderA["author"]
       put "dictionary" into tBuilderA["type"]
       
       # Update the database
       ideDocsUpdateDatabase "livecode_builder", tBuilderA, true
       
-      put revDocsFormatLibraryDocArrayAsJSON(tBuilderA) into tJSON
-      revIDESetUTF8FileContents revIDESpecialFolderPath("api", "livecode_builder") & slash & "builder.js", \
+      put oxtDocsFormatLibraryDocArrayAsJSON(tBuilderA) into tJSON
+      oxtIDESetUTF8FileContents oxtIDESpecialFolderPath("api", "livecode_builder") & slash & "builder.js", \
             tJSON
    end if
    
    # Check to see if we need to regenerate the datagrid docs
    put empty into tInputs
-   put revIDESpecialFolderPath("api", "livecode_script") & slash & "dg.js" into tOutput
+   put oxtIDESpecialFolderPath("api", "livecode_script") & slash & "dg.js" into tOutput
    put the effective filename of stack "revDocsParser" into tInputs[0]
    local tDatagridDoc, tFolder
-   put revIDESpecialFolderPath("Documentation") &"/dictionary" into tFolder
+   put oxtIDESpecialFolderPath("Documentation") &"/dictionary" into tFolder
    put tFolder & slash & "datagrid.lcdoc" into tInputs[1]
-   put revIDEIsFilesetStale(tInputs, tOutput, false, tError) into tNeedUpdate
+   put oxtIDEIsFilesetStale(tInputs, tOutput, false, tError) into tNeedUpdate
    # Regenerate if necessary   
    if tNeedUpdate then
       local tLibA
-      put revDocsParseDocFileToLibraryArray(tFolder & slash & "datagrid.lcdoc", "DataGrid", "LiveCode") into tLibA
+      put oxtDocsParseDocFileToLibraryArray(tFolder & slash & "datagrid.lcdoc", "DataGrid", "LiveCode") into tLibA
       
       # Update the database
       ideDocsUpdateDatabase "livecode_script", tLibA, true
-      put revDocsFormatLibraryDocArrayAsJSON(tLibA) into tJSON
-      revIDESetUTF8FileContents revIDESpecialFolderPath("api", "livecode_script") & slash & "dg.js", \
+      put oxtDocsFormatLibraryDocArrayAsJSON(tLibA) into tJSON
+      oxtIDESetUTF8FileContents oxtIDESpecialFolderPath("api", "livecode_script") & slash & "dg.js", \
             tJSON
    end if
    
@@ -15590,9 +15593,9 @@ private command revIDEGenerateDistributedAPI
    put the effective filename of stack "revDocsParser" into tInputs[0]
    put tIdeSupportFolder into tInputs[1]
    put tIDELibsFolder into tInputs[2]
-   put revIDESpecialFolderPath("api", "livecode_ide") & slash & "ide.js" into tOutput
+   put oxtIDESpecialFolderPath("api", "livecode_ide") & slash & "ide.js" into tOutput
    
-   put revIDEIsFilesetStale(tInputs, tOutput, true, tError) into tNeedUpdate
+   put oxtIDEIsFilesetStale(tInputs, tOutput, true, tError) into tNeedUpdate
    # Regenerate dictionary if necessary
    if tNeedUpdate then
       local tIDELibs, tIDEA, tIDECount, tIDEParsedA
@@ -15606,7 +15609,7 @@ private command revIDEGenerateDistributedAPI
             put the password of tStack into tPassword
          end try
          if tStack is not empty and tPassword is empty then
-            put revDocsGenerateDocsFileFromText(the script of tStack, \ 
+            put oxtDocsGenerateDocsFileFromText(the script of tStack, \ 
                   tStack) into tDoc
          end if
          if tDoc is not empty then
@@ -15618,7 +15621,7 @@ private command revIDEGenerateDistributedAPI
       local tIDELibraryA
       put 1 into tIDECount
       repeat for each element tElement in tIDEA
-         put revDocsParseDocText(tElement) into tIDEParsedA
+         put oxtDocsParseDocText(tElement) into tIDEParsedA
          repeat for each key tEntry in tIDEParsedA["doc"]
             put tIDEParsedA["doc"][tEntry] into tIDELibraryA["doc"][tIDECount]
             add 1 to tIDECount
@@ -15626,20 +15629,20 @@ private command revIDEGenerateDistributedAPI
          put empty into tIDEParsedA
       end repeat
       put "LiveCode IDE" into tIDELibraryA["display name"]
-      put revDocsModifyForUrl(tIDELibraryA["display name"]) into tIDELibraryA["name"]
+      put oxtDocsModifyForURL(tIDELibraryA["display name"]) into tIDELibraryA["name"]
       put "LiveCode" into tIDELibraryA["author"]
       put "dictionary" into tIDELibraryA["type"]
       
       # Update the database
       ideDocsUpdateDatabase "livecode_ide", tIDELibraryA, true
       
-      put revDocsFormatLibraryDocArrayAsJSON(tIDELibraryA) into tJSON
-      revIDESetUTF8FileContents revIDESpecialFolderPath("api", "livecode_ide") & slash & "ide.js", \
+      put oxtDocsFormatLibraryDocArrayAsJSON(tIDELibraryA) into tJSON
+      oxtIDESetUTF8FileContents oxtIDESpecialFolderPath("api", "livecode_ide") & slash & "ide.js", \
             tJSON
    end if
    
    local tExtractedDocsFolder
-   put revEnvironmentBinariesPath() & slash & "extracted_docs" into tExtractedDocsFolder
+   put oxtEnvironmentBinariesPath() & slash & "extracted_docs" into tExtractedDocsFolder
    
    local tFiles
    put files(tExtractedDocsFolder) into tFiles
@@ -15650,32 +15653,32 @@ private command revIDEGenerateDistributedAPI
    repeat for each line tFile in tFiles
       # Check to see if we need to regenerate the docs
       put empty into tInputs
-      put revIDESpecialFolderPath("api", "livecode_script") & slash & toLower(item 1 to -2 of tFile) & ".js" into tOutput
+      put oxtIDESpecialFolderPath("api", "livecode_script") & slash & toLower(item 1 to -2 of tFile) & ".js" into tOutput
       put the effective filename of stack "revDocsParser" into tInputs[0]
       put tExtractedDocsFolder & slash & tFile into tInputs[1]
-      put revIDEIsFilesetStale(tInputs, tOutput, false, tError) into tNeedUpdate
+      put oxtIDEIsFilesetStale(tInputs, tOutput, false, tError) into tNeedUpdate
       # Regenerate if necessary
       if tNeedUpdate then
-         put revDocsParseDocFileToLibraryArray(tExtractedDocsFolder & slash & tFile, item -2 of tFile, "LiveCode") into tLibA
+         put oxtDocsParseDocFileToLibraryArray(tExtractedDocsFolder & slash & tFile, item -2 of tFile, "LiveCode") into tLibA
          # Update the database
          ideDocsUpdateDatabase "livecode_script", tLibA, true
-         put revDocsFormatLibraryDocArrayAsJSON(tLibA) into tJSON
-         revIDESetUTF8FileContents tOutput, tJSON
+         put oxtDocsFormatLibraryDocArrayAsJSON(tLibA) into tJSON
+         oxtIDESetUTF8FileContents tOutput, tJSON
       end if
    end repeat
-end revIDEGenerateDistributedAPI
+end oxtIDEGenerateDistributedAPI
 
-on revIDEEnsureDictionaryUrl pWhich
+on oxtIDEEnsureDictionaryUrl pWhich
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEEnsureDictionaryUrl -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEEnsureDictionaryUrl -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tInput, tOutput
-   put revIDEGetDictionaryHTMLTemplate(pWhich) into tInput
-   put revIDEGetDictionaryUrl(pWhich) into tOutput
+   put oxtIDEGetDictionaryHTMLTemplate(pWhich) into tInput
+   put oxtIDEGetDictionaryUrl(pWhich) into tOutput
    
    local tNeedUpdate, tError
-   put revIDEIsFilesetStale(revIDEGetDictionaryHTMLTemplate(pWhich), \
-         revIDEGetDictionaryUrl(pWhich), false, tError) into tNeedUpdate
+   put oxtIDEIsFilesetStale(oxtIDEGetDictionaryHTMLTemplate(pWhich), \
+         oxtIDEGetDictionaryUrl(pWhich), false, tError) into tNeedUpdate
    
    -- OXT-Beyond: the page is kept with the preferences and names its style
    -- sheets and scripts by their full paths, in the folder of the IDE that
@@ -15686,38 +15689,38 @@ on revIDEEnsureDictionaryUrl pWhich
    end if
    
    if tNeedUpdate is true then
-      revIDEGenerateDictionaryHTML pWhich
+      oxtIDEGenerateDictionaryHTML pWhich
    end if
-end revIDEEnsureDictionaryUrl
+end oxtIDEEnsureDictionaryUrl
 
 -- OXT-Beyond: whether the page of the Dictionary in the file pPage takes its
--- style sheets from this IDE's folder (revIDEGenerateDictionaryHTML)
+-- style sheets from this IDE's folder (oxtIDEGenerateDictionaryHTML)
 private function __dictionaryPageIsOurs pPage
    set the caseSensitive to true
-   return (quote & revIDESpecialFolderPath("documentation") & "/html_viewer/css/") \
-         is in revIDEUTF8FileContents(pPage)
+   return (quote & oxtIDESpecialFolderPath("documentation") & "/html_viewer/css/") \
+         is in oxtIDEUTF8FileContents(pPage)
 end __dictionaryPageIsOurs
 
-function revIDEGetDictionaryUrl pWhich
+function oxtIDEGetDictionaryUrl pWhich
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEGetDictionaryUrl -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEGetDictionaryUrl -- we exit this handler if not using it (tperry 24-7-24)
    --
-   return revEnvironmentUserDocsPath() & slash & pWhich & ".html"
-end revIDEGetDictionaryUrl
+   return oxtEnvironmentUserDocsPath() & slash & pWhich & ".html"
+end oxtIDEGetDictionaryUrl
 
-function revIDEGetDictionaryHTMLTemplate pWhich
+function oxtIDEGetDictionaryHTMLTemplate pWhich
    -- do not generate if this is turned off
-   if __browserDictionaryOff() then exit revIDEGetDictionaryHTMLTemplate -- we exit this handler if not using it (tperry 24-7-24)
+   if __browserDictionaryOff() then exit oxtIDEGetDictionaryHTMLTemplate -- we exit this handler if not using it (tperry 24-7-24)
    --
-   return revIDESpecialFolderPath("documentation") & slash & "html_viewer" & slash & pWhich & ".html.template"
-end revIDEGetDictionaryHTMLTemplate
+   return oxtIDESpecialFolderPath("documentation") & slash & "html_viewer" & slash & pWhich & ".html.template"
+end oxtIDEGetDictionaryHTMLTemplate
 
-on revIDEGenerateDictionaryHTML pWhich, pInitialLibrary, pInitialEntryName, pInitialEntryType
+on oxtIDEGenerateDictionaryHTML pWhich, pInitialLibrary, pInitialEntryName, pInitialEntryType
    -- do not generate if this is turned off
-  if __browserDictionaryOff() then exit revIDEGenerateDictionaryHTML -- we exit this handler if not using it (tperry 24-7-24)
+  if __browserDictionaryOff() then exit oxtIDEGenerateDictionaryHTML -- we exit this handler if not using it (tperry 24-7-24)
    --
    local tGeneratedHTMLFile
-   put revIDEGetDictionaryUrl(pWhich) into tGeneratedHTMLFile
+   put oxtIDEGetDictionaryUrl(pWhich) into tGeneratedHTMLFile
    
    local tLibraryName, tEntryName, tEntryType
    put pInitialLibrary into tLibraryName
@@ -15725,22 +15728,22 @@ on revIDEGenerateDictionaryHTML pWhich, pInitialLibrary, pInitialEntryName, pIni
    put pInitialEntryType into tEntryType
    
    local tDocsBase
-   put revIDESpecialFolderPath("documentation") & slash & "html_viewer" into tDocsBase
+   put oxtIDESpecialFolderPath("documentation") & slash & "html_viewer" into tDocsBase
    
    local tDocsCSSFolder, tDocsJSFolder, tDataPath
    put tDocsBase & slash & "css" into tDocsCSSFolder
    put tDocsBase & slash & "js" into tDocsJSFolder
-   put revIDESpecialFolderPath("documentation cache") & slash & "built_" & pWhich & ".js" into tDataPath
+   put oxtIDESpecialFolderPath("documentation cache") & slash & "built_" & pWhich & ".js" into tDataPath
    
    local tIDEGuidesFolder, tRepoGuidesFolder
-   put revIDESpecialFolderPath("ide guides") into tIDEGuidesFolder
-   put revIDESpecialFolderPath("repo guides") into tRepoGuidesFolder
+   put oxtIDESpecialFolderPath("ide guides") into tIDEGuidesFolder
+   put oxtIDESpecialFolderPath("repo guides") into tRepoGuidesFolder
    
    local tTemplate
-   put revIDEUTF8FileContents(revIDEGetDictionaryHTMLTemplate(pWhich)) into tTemplate
+   put oxtIDEUTF8FileContents(oxtIDEGetDictionaryHTMLTemplate(pWhich)) into tTemplate
    put merge(tTemplate) into tTemplate
-   revIDESetUTF8FileContents tGeneratedHTMLFile, tTemplate
-end revIDEGenerateDictionaryHTML
+   oxtIDESetUTF8FileContents tGeneratedHTMLFile, tTemplate
+end oxtIDEGenerateDictionaryHTML
 
 */
 ##################################################
@@ -15771,25 +15774,25 @@ end __fetchNamesToColors
 
 private on __fetchColorsToNames
     repeat for each line tColor in the colorNames
-  	   put tColor into sColorsToNamesA[revIDENamedColorToRGB(tColor)]
+  	   put tColor into sColorsToNamesA[oxtIDENamedColorToRGB(tColor)]
 	end repeat
 end __fetchColorsToNames
 
-function revIDENamedColorToRGB pName
+function oxtIDENamedColorToRGB pName
    if sNamesToColorsA is empty then
       __fetchNamesToColors
    end if
    
    return sNamesToColorsA[pName]
-end revIDENamedColorToRGB
+end oxtIDENamedColorToRGB
 
-function revIDERGBToNamedColor pColor
+function oxtIDERGBToNamedColor pColor
    if sColorsToNamesA is empty then
       __fetchColorsToNames
    end if
    
    return sColorsToNamesA[pColor]
-end revIDERGBToNamedColor
+end oxtIDERGBToNamedColor
 
 ##################################################
 #
@@ -15812,11 +15815,11 @@ end revIDERGBToNamedColor
 -- try keeps the clipboard from staying locked
 constant kSVGClipboardTypes = "com.adobe.illustrator.svg,com.adobe.illustrator.svgm,com.adobe.svg"
 
-command revOXTIDEGraphicPointsToSVGPath pObjects
+command oxtOXTIDEGraphicPointsToSVGPath pObjects
    local tSVG, tData, tType, tError
-   put revOXTIDEGraphicsToSVG(pObjects) into tSVG
+   put oxtOXTIDEGraphicsToSVG(pObjects) into tSVG
    if tSVG is empty then
-      exit revOXTIDEGraphicPointsToSVGPath
+      exit oxtOXTIDEGraphicPointsToSVGPath
    end if
    put textEncode(tSVG, "UTF-8") into tData
    lock the clipboard
@@ -15828,7 +15831,7 @@ command revOXTIDEGraphicPointsToSVGPath pObjects
    catch tError
    end try
    unlock the clipboard
-end revOXTIDEGraphicPointsToSVGPath
+end oxtOXTIDEGraphicPointsToSVGPath
 
 -- An SVG document with a path for each graphic of pObjects (an object a
 -- line; any other object is left out), in card coordinates: an oval, an
@@ -15836,7 +15839,7 @@ end revOXTIDEGraphicPointsToSVGPath
 -- (__revOXTIDESVGCurves), any other graphic its effective points. Its box
 -- holds every graphic's rect and half its line beyond, where SVG draws the
 -- line of a rectangle's edge. Empty when there is no graphic
-function revOXTIDEGraphicsToSVG pObjects
+function oxtOXTIDEGraphicsToSVG pObjects
    local tObject, tPaths, tRect, tPad, tLeft, tTop, tRight, tBottom
    repeat for each line tObject in pObjects
       if tObject is empty or not exists(tObject) then next repeat
@@ -15863,7 +15866,7 @@ function revOXTIDEGraphicsToSVG pObjects
          "width=" & quote & tRight - tLeft & quote && "height=" & quote & tBottom - tTop & quote && \
          "viewBox=" & quote & tLeft && tTop && tRight - tLeft && tBottom - tTop & quote & ">" & return & \
          tPaths & "</svg>" & return
-end revOXTIDEGraphicsToSVG
+end oxtOXTIDEGraphicsToSVG
 
 -- A path element for the graphic pGraphic (its long id). A rectangle,
 -- rounded rectangle, regular polygon, oval, or filled arc is closed; a
@@ -16040,13 +16043,13 @@ private function __revOXTIDESVGColor pColor, pDefault
    if pColor is empty then put pDefault into pColor
    if char 1 of pColor is "#" then return pColor
    if the number of items of pColor >= 3 then return "rgb(" & item 1 to 3 of pColor & ")"
-   put revIDENamedColorToRGB(pColor) into tRGB
+   put oxtIDENamedColorToRGB(pColor) into tRGB
    if the number of items of tRGB >= 3 then return "rgb(" & item 1 to 3 of tRGB & ")"
    return pColor
 end __revOXTIDESVGColor
 
 on ideCorePropertyInspectorRefreshPropertyLabels
-   revIDESetPreference "idePropertyInspector_labels", the cLanguageNames of cd 1 of stack "revPreferences"
+   oxtIDESetPreference "idePropertyInspector_labels", the cLanguageNames of cd 1 of stack "revPreferences"
 end ideCorePropertyInspectorRefreshPropertyLabels
 
 ##################################################
@@ -16055,22 +16058,22 @@ end ideCorePropertyInspectorRefreshPropertyLabels
 #
 ##################################################
 
-on revIDESetGeometry pObject, pProperty, pGeometryArray
-   revSetGeometryObject pObject
+on oxtIDESetGeometry pObject, pProperty, pGeometryArray
+   oxtSetGeometryObject pObject
    repeat for each key tKey in pGeometryArray["geometry"]
-      revSetGeometry tKey, pGeometryArray["geometry"][tKey]
+      oxtSetGeometry tKey, pGeometryArray["geometry"][tKey]
    end repeat
-   revClearExtraGeometrySettings
-end revIDESetGeometry
+   oxtClearExtraGeometrySettings
+end oxtIDESetGeometry
 
-function revIDEGetGeometry pObject, pProperty
+function oxtIDEGetGeometry pObject, pProperty
    local tValue
 
-   revSetGeometryObject pObject
+   oxtSetGeometryObject pObject
    put pObject into tValue["object"]
-   put revGetGeometry() into tValue["geometry"]
+   put oxtGetGeometry() into tValue["geometry"]
    return tValue
-end revIDEGetGeometry
+end oxtIDEGetGeometry
 
 ##################################################
 #
@@ -16315,7 +16318,7 @@ on ideCompileCheck pScript
 end ideCompileCheck
 
 function ideIsDebugging
-   return revTopMostScriptEditor("debug") is not empty
+   return oxtTopMostScriptEditor("debug") is not empty
 end ideIsDebugging
 
 private command __removeMessageBoxFromDebugContexts @xContexts
@@ -16359,7 +16362,7 @@ command ideDoMessage pScript, pDebugMode, pObject
    try
       if pDebugMode then
          local tContext, tScriptEditor
-         put revTopMostScriptEditor("debug") into tScriptEditor
+         put oxtTopMostScriptEditor("debug") into tScriptEditor
          -- Ensure a user-selected debug context in the script editor is the first
          -- option for execution context in the message box
          if tScriptEditor is not empty then
@@ -16370,12 +16373,12 @@ command ideDoMessage pScript, pDebugMode, pObject
          -- from the list, and take the next one.
          if tContext is empty then
             local tContexts
-            put revDebuggerContexts() into tContexts
+            put oxtDebuggerContexts() into tContexts
             __removeMessageBoxFromDebugContexts tContexts
             put line 1 of tContexts into tContext
          end if
          local tResult
-         revDebuggerDo pScript, tContext
+         oxtDebuggerDo pScript, tContext
          put the result into tResult
          put line 2 to -1 of tResult into tScriptError
          put line 1 of tResult into tResult
@@ -16405,7 +16408,7 @@ private function shouldShow pType, pFilter
    return pType is among the items of pFilter
 end shouldShow
 
-function revIDEObjectSelectionMenu pTargetObjects, pTypeFilter
+function oxtIDEObjectSelectionMenu pTargetObjects, pTypeFilter
    local tStack, tDefaultStack
    local tStacks,tCards,tControls,tStackList
    local tNumControls, tNumCards
@@ -16486,7 +16489,7 @@ function revIDEObjectSelectionMenu pTargetObjects, pTypeFilter
       
       global gRevShowStacks
       if not gREVShowStacks then 
-         put revFilterStacksList(tStackList) into tStackList
+         put oxtFilterStacksList(tStackList) into tStackList
       end if
       put empty into tStacks
       repeat for each line l in tStackList
@@ -16521,30 +16524,30 @@ function revIDEObjectSelectionMenu pTargetObjects, pTypeFilter
    
    delete the last char of tMenu
    return tMenu
-end revIDEObjectSelectionMenu
+end oxtIDEObjectSelectionMenu
 
 # OK-2007-07-06 : Reworked recent paths system
-command revUpdateRecentFiles pStack
+command oxtUpdateRecentFiles pStack
    if there is no stack pStack then
-      exit revUpdateRecentFiles
+      exit oxtUpdateRecentFiles
    end if
 
-   if revIDEStackNameIsIDEStack(pStack) then
-      exit revUpdateRecentFiles
+   if oxtIDEStackNameIsIDEStack(pStack) then
+      exit oxtUpdateRecentFiles
    end if
 
    if the effective filename of stack pStack is empty then
-      exit revUpdateRecentFiles
+      exit oxtUpdateRecentFiles
    end if
 
-   revIDEAddRecentStack the effective filename of stack pStack
-end revUpdateRecentFiles
+   oxtIDEAddRecentStack the effective filename of stack pStack
+end oxtUpdateRecentFiles
 
 /*
 Returns the number of lines in the script of an object
 If  the object is on a password protected stack "pwd" is returned
 */
-function revIDEObjectScriptLines pObject
+function oxtIDEObjectScriptLines pObject
    local tScriptLines
    try
       put the number of lines in the script of pObject into tScriptLines      
@@ -16552,7 +16555,7 @@ function revIDEObjectScriptLines pObject
       put "pwd" into tScriptLines
    end try
    return tScriptLines
-end revIDEObjectScriptLines
+end oxtIDEObjectScriptLines
 
 /* 
 Returns true if the object is currently open, i.e. determines
@@ -16560,9 +16563,9 @@ Returns true if the object is currently open, i.e. determines
 - if the object is a card, whether it is the current card of an open stack
 - if the object is a control, whether it is on the current card of an open stack
 */
-function revIDEObjectIsOpen pLongID
+function oxtIDEObjectIsOpen pLongID
    local tStack
-   put revIDEStackOfObject(pLongID) into tStack
+   put oxtIDEStackOfObject(pLongID) into tStack
    
    if the mode of tStack is 0 then
       return false
@@ -16573,7 +16576,7 @@ function revIDEObjectIsOpen pLongID
    end if
    
    local tCard
-   put revIDECardOfObject(pLongID) into tCard
+   put oxtIDECardOfObject(pLongID) into tCard
    
    if tCard is not the long id of this card of tStack then
       return false
@@ -16584,7 +16587,7 @@ function revIDEObjectIsOpen pLongID
    end if
    
    return exists(pLongID)
-end revIDEObjectIsOpen
+end oxtIDEObjectIsOpen
 
 constant kExtensionErrorCode = 863
 constant kExternalHandlerErrorCode = 634
@@ -16599,7 +16602,7 @@ Returns : The description of the specified error.
 >*Note:* if <pType> is "warning", this function will currently return 
 empty.
 */
-function revIDELookupError pType, pError
+function oxtIDELookupError pType, pError
    local tCode
    put item 1 of line 1 of pError into tCode
    if pType is "compilation" then
@@ -16625,17 +16628,17 @@ function revIDELookupError pType, pError
    else if pType is "warning" then
       return empty
    end if
-end revIDELookupError
+end oxtIDELookupError
 
-function revIDEExternalsMapping
-   dispatch function "revSBExternalsMapping" to stack "revSBLibrary"
+function oxtIDEExternalsMapping
+   dispatch function "oxtSBExternalsMapping" to stack "revSBLibrary"
    return the result
-end revIDEExternalsMapping
+end oxtIDEExternalsMapping
 
-function revIDEDatabaseDriversMapping
-   dispatch function "revSBDatabaseDriversMapping" to stack "revSBLibrary"
+function oxtIDEDatabaseDriversMapping
+   dispatch function "oxtSBDatabaseDriversMapping" to stack "revSBLibrary"
    return the result
-end revIDEDatabaseDriversMapping
+end oxtIDEDatabaseDriversMapping
 
 ----------------------------------------------------------------
 -- Dependency management functions
@@ -16644,7 +16647,7 @@ end revIDEDatabaseDriversMapping
 /**
 Summary: Compute whether derived files are up-to-date
 
-Syntax: revIDEIsFilesetStale(pInputs, pOutputs, pRecursive, rError)
+Syntax: oxtIDEIsFilesetStale(pInputs, pOutputs, pRecursive, rError)
 
 Parameters:
 pInputs: A numerically-keyed array of filenames, or a filename
@@ -16675,7 +16678,7 @@ that is a directory is scanned recursively and its files are added to
 the fileset.  If <pRecursive> is false, it is an error for either file
 set to contain directories.
 */
-function revIDEIsFilesetStale pInputs, pOutputs, pRecursive, @rError
+function oxtIDEIsFilesetStale pInputs, pOutputs, pRecursive, @rError
    local tError
    try
       if pRecursive is empty then
@@ -16712,7 +16715,7 @@ function revIDEIsFilesetStale pInputs, pOutputs, pRecursive, @rError
       put tError into rError
       return empty
    end try
-end revIDEIsFilesetStale
+end oxtIDEIsFilesetStale
 
 -- Converts pFileset to an array of at least one element and returns it.
 -- Return false if pFileset is an empty array or the empty string.
@@ -16783,7 +16786,7 @@ private function __ScanFileMTime pFilename, pRecursive, pAllowMissing, \
    -- Regular file
    local tMTime
    if there is a file pFilename then
-      put revIDELastModifiedTimeOfFile(tDirname, tBasename) into tMTime
+      put oxtIDELastModifiedTimeOfFile(tDirname, tBasename) into tMTime
       if tMTime is empty then
          throw "Failed to check modification time for file" && pFilename
       end if
@@ -16802,7 +16805,7 @@ private function __ScanFileMTime pFilename, pRecursive, pAllowMissing, \
       if pRecursive then
          
          -- List directory contents
-         revIDEPushDefaultFolder pFilename
+         oxtIDEPushDefaultFolder pFilename
          if the result is not empty then
             throw "Failed to set default folder" && pFilename
          end if
@@ -16811,7 +16814,7 @@ private function __ScanFileMTime pFilename, pRecursive, pAllowMissing, \
          filter tContents without ".."
          filter tContents without empty
          
-         revIDEPopDefaultFolder pFilename
+         oxtIDEPopDefaultFolder pFilename
          if the result is not empty then
             throw "Failed to set default folder" && pFilename
          end if
@@ -16850,7 +16853,7 @@ private command __removeByteOrderMark @xData
    end if
 end __removeByteOrderMark
 
-function revIDEUTF8FileContents pFile
+function oxtIDEUTF8FileContents pFile
    local tContents
    put url("binfile:" & pFile) into tContents
    
@@ -16858,11 +16861,11 @@ function revIDEUTF8FileContents pFile
    __removeByteOrderMark tContents
    
    return textDecode(tContents, "utf-8")
-end revIDEUTF8FileContents
+end oxtIDEUTF8FileContents
 
-command revIDESetUTF8FileContents pFile, pContents
+command oxtIDESetUTF8FileContents pFile, pContents
    put textEncode(pContents, "utf-8") into url("binfile:" & pFile)
-end revIDESetUTF8FileContents
+end oxtIDESetUTF8FileContents
 
 /**
 
@@ -16880,7 +16883,7 @@ Returns: True if the objects can be selected
 
 */
 
-function revIDEObjectsAreSelectable pObjects
+function oxtIDEObjectsAreSelectable pObjects
    local tOwner, tObject
    split pObjects by return
    
@@ -16903,7 +16906,7 @@ function revIDEObjectsAreSelectable pObjects
       end if
       
       local tStack
-      put revIDEStackOfObject(tObject) into tStack
+      put oxtIDEStackOfObject(tObject) into tStack
       if the mode of tStack is not 1 then
          return false
       end if
@@ -16913,22 +16916,22 @@ function revIDEObjectsAreSelectable pObjects
       end if
       
       if word 1 of tObject is not among the words of "card stack" then
-         if revIDECardOfObject(tObject) is not the long id of this card of tStack then
+         if oxtIDECardOfObject(tObject) is not the long id of this card of tStack then
             return false
          end if
       end if
    end repeat
    
    return true
-end revIDEObjectsAreSelectable
+end oxtIDEObjectsAreSelectable
 
-on revIDEFindMoreWidgets
+on oxtIDEFindMoreWidgets
    lock screen
-   revIDEOpenPalette "extension manager"
+   oxtIDEOpenPalette "extension manager"
    send "showExtensionStore" to \ 
-         stack revIDEPaletteToStackName("extension manager")
+         stack oxtIDEPaletteToStackName("extension manager")
    unlock screen
-end revIDEFindMoreWidgets
+end oxtIDEFindMoreWidgets
 
 command ideShowUpgradeOptions
    -- OXT-Beyond: the "OpenXTalk" pill of the menubar's toolbar opens the
@@ -16937,14 +16940,14 @@ command ideShowUpgradeOptions
    -- opened LiveCode Ltd's page for its paid Community Plus edition, in
    -- the Start Center (not installed since 0.2.7-rc.6.12) or the browser
    if ideShouldShowUpgradeOptions() then
-      launch url revEnvironmentEditionProperty("upgrade_url")
+      launch url oxtEnvironmentEditionProperty("upgrade_url")
    end if
 end ideShowUpgradeOptions
 
 function ideShouldShowUpgradeOptions
    return \
-         revEnvironmentEditionProperty("upgrade_mini_url") is not empty \
-         and revEnvironmentEditionProperty("upgrade_edition") is not empty
+         oxtEnvironmentEditionProperty("upgrade_mini_url") is not empty \
+         and oxtEnvironmentEditionProperty("upgrade_edition") is not empty
 end ideShouldShowUpgradeOptions
 
 on ideDesktopChanged
@@ -16959,16 +16962,16 @@ Update the window bounding rect for the current IDE palette layout
 
 command ideSetWindowBoundingRect
    local tMenuBar
-   put revIDEPaletteToStackName("menubar") into tMenuBar
+   put oxtIDEPaletteToStackName("menubar") into tMenuBar
    
    local tTools
-   put revIDEPaletteToStackName("tools") into tTools
+   put oxtIDEPaletteToStackName("tools") into tTools
    
    local tToolsSlop
    put the width of stack tTools + 50 into tToolsSlop
    
    local tWindowRect
-   put revIDEStackScreenRect(tMenuBar, true) into tWindowRect
+   put oxtIDEStackScreenRect(tMenuBar, true) into tWindowRect
    if tWindowRect is not empty then
       if the screen of stack tTools is the screen of stack tMenubar then
          if the right of stack tTools < (item 1 of tWindowRect + tToolsSlop) then 

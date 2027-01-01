@@ -32,7 +32,7 @@ end resizeStack
 command getDataArray
    local tShow, tFilteredFrontScripts, tFrontScripts, tDisplay, tLine, tCount, tFrontScript, tScriptLines
    
-   put revIDEGetPreference("cShowRevolutionStacks") into tShow
+   put oxtIDEGetPreference("cShowRevolutionStacks") into tShow
    if tShow is true then
       put the frontScripts into tFilteredFrontScripts
    else
@@ -59,14 +59,14 @@ command getDataArray
       put line tCount of the cREVFrontScripts of this stack into tFrontScript
       put tFrontScript into sDataA[tCount]["long id"]
       
-      put revIDEObjectScriptLines(tFrontScript) into tScriptLines
+      put oxtIDEObjectScriptLines(tFrontScript) into tScriptLines
       if tScriptLines is empty
       then put 0 into sDataA[tCount]["script lines"]
       else put tScriptLines into sDataA[tCount]["script lines"]
       
       if the behavior of tFrontScript is empty
       then put "-" into sDataA[tCount]["behavior lines"]
-      else put revIDEObjectScriptLines(the behavior of tFrontScript) into sDataA[tCount]["behavior lines"]
+      else put oxtIDEObjectScriptLines(the behavior of tFrontScript) into sDataA[tCount]["behavior lines"]
    end repeat
    
    if tDisplay is empty then 

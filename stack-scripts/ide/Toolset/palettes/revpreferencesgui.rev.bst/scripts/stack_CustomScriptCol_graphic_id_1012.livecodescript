@@ -39,7 +39,7 @@ on mouseup
    end if
    -- OXT-Beyond: make every folder that is missing, as the script editor
    -- does (seColorizationLoadScheme in revSEUtilities)
-   revEnsurePath sFilePath
+   oxtEnsurePath sFilePath
    -- write the file
    -- reusing variables as I got fed up with having to keep declaring 'local'. Tiresome.
    if the number of words of line 2 of myNewSECols <3 then
@@ -65,9 +65,9 @@ end mouseup
 
 
 on defaultAll
-   revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"
+   oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"
    -- OXT-Beyond: Custom shows in light and dark; drop the second, dark
    -- scheme early Beyond builds kept.
-   revIDESetPreference "cScriptEditor,colorization,schemedark", empty
+   oxtIDESetPreference "cScriptEditor,colorization,schemedark", empty
    updateOpenScriptEditors
 end defaultAll

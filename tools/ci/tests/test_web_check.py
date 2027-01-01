@@ -308,7 +308,7 @@ class OneNameAndValue(unittest.TestCase):
         put = re.search(r'case "card"\n\s+put (.+) after tHead\n', branch)
         self.assertIsNotNone(put)
         self.assertEqual(livecode_text(put.group(1)), web_check.FIELDS_META)
-        self.assertIn('revStandaloneAddWarning "HTML5: unknown background of the page\'s fields:"', branch)
+        self.assertIn('oxtStandaloneAddWarning "HTML5: unknown background of the page\'s fields:"', branch)
 
     def test_the_engine_reads_it(self):
         name, value = self.meta_parts()

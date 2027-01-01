@@ -122,7 +122,7 @@ class Deciding(unittest.TestCase):
             self.assertEqual(ar.decide([path])[:2], (False, False), path)
 
     def test_an_ide_library_a_test_reads_runs_them(self):
-        # tests/lcs/dialogs/save-check-text-size reads revSaveCheckSmallSize
+        # tests/lcs/dialogs/save-check-text-size reads oxtSaveCheckSmallSize
         # out of the back script's text, so a change to it is a change to
         # what the tests read (the path is on one line in the test: split
         # by a continuation, the packager did not see it, and the test

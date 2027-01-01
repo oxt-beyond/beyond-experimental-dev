@@ -35,7 +35,7 @@ on mouseUp
    
    local tOpenStacks
    put the openStacks into tOpenStacks
-   if not gREVShowStacks then put revFilterStacksList(tOpenStacks) into tOpenStacks
+   if not gREVShowStacks then put oxtFilterStacksList(tOpenStacks) into tOpenStacks
    
    if tOpenStacks is empty and "this" is in the label of button "search in" then
       answer "There are no open user stacks. Please open a stack or, to enable searching of IDE stacks instead, select 'Show IDE Stacks in Lists' from the View menu."
@@ -90,8 +90,8 @@ on mouseUp
          end if
          
          local tReturnAddressing
-         put the hcAddressing of stack revTargetStack(line 1 of the selObj) into tReturnAddressing
-         set the hcAddressing of stack revTargetStack(line 1 of the selObj) to false
+         put the hcAddressing of stack oxtTargetStack(line 1 of the selObj) into tReturnAddressing
+         set the hcAddressing of stack oxtTargetStack(line 1 of the selObj) to false
          if lObeyDontSearch then --CHECK FOR DONTSEARCH PROPERTIES ON FIELDS
             repeat for each line l in the selobj
                if word 1 of the name of l is "field" then
@@ -110,7 +110,7 @@ on mouseUp
             end repeat
          end if
          hPropertySearch
-         set the hcAddressing of stack revTargetStack(line 1 of the selObj) to tReturnAddressing
+         set the hcAddressing of stack oxtTargetStack(line 1 of the selObj) to tReturnAddressing
          break
       case "This Card"
          if the topStack is not "revSearch" then set the defaultStack to the topStack
@@ -268,7 +268,7 @@ on mouseUp
          else
             set the loc of scrollbar "progress" of stack "revSearch" to the cOffScreenLoc of scrollbar "progress" of stack "revSearch"
             set the cResult of stack "revSearch" to lResult
-            revAdjustText
+            oxtAdjustText
             set the text of field "name" of stack "revSearch" to lResult
             if the num of lines in lResult is 1 then
                set the text of field "feedback" of stack "revSearch" to (the num of lines in lResult) && "global found"
@@ -280,7 +280,7 @@ on mouseUp
             enable button "remove from list" of stack "revSearch"
             enable field "replace" of stack "revSearch"
             enable field "replace label" of stack "revSearch"
-            send "revEnabler" to field "replace" of stack "revSearch"
+            send "oxtEnabler" to field "replace" of stack "revSearch"
          end if
          break
          
@@ -322,8 +322,8 @@ end mouseUp
 
 function cardSearch pCardLongId
   local tReturnAddressing
-  put the hcAddressing of stack revTargetStack(pCardLongID) into tReturnAddressing
-  set the hcAddressing of stack revTargetStack(pCardLongID) to false
+  put the hcAddressing of stack oxtTargetStack(pCardLongID) into tReturnAddressing
+  set the hcAddressing of stack oxtTargetStack(pCardLongID) to false
   
   local tCardName
   put the name of pCardLongId into tCardName --CARD SHORT NAME FOR COMMUNICATING TO USER ONLY
@@ -332,7 +332,7 @@ function cardSearch pCardLongId
     if the label of button "search in" of stack "revSearch" is "this card" then
       answer "The 'dontSearch' property of" &&tCardName&& "is set to true. To search" && tCardName && ", turn off the 'Obey dontSearch Properties' checkbox and restart your search or set the 'dontSearch' property of" && tCardName && "to false."
     end if
-    set the hcAddressing of stack revTargetStack(pCardLongID) to tReturnAddressing
+    set the hcAddressing of stack oxtTargetStack(pCardLongID) to tReturnAddressing
     exit cardSearch
   end if
   if lSearchMarkedCardsOnly then --CHECK THE MARKED OF THIS CARD
@@ -342,7 +342,7 @@ function cardSearch pCardLongId
         if the label of button "search in" of stack "revSearch" is "this card" then
           answer "The 'mark' property of" && tCardName && "is set to false. To search" && tCardName && ", turn off the 'Search marked/unmarked Cards Only' checkbox and restart your search or set the 'mark' property of" && tCardName && "to true."
         end if
-        set the hcAddressing of stack revTargetStack(pCardLongID) to tReturnAddressing
+        set the hcAddressing of stack oxtTargetStack(pCardLongID) to tReturnAddressing
         exit cardSearch
       end if
       break
@@ -351,7 +351,7 @@ function cardSearch pCardLongId
         if the label of button "search in" of stack "revSearch" is "this card" then
           answer "The 'mark' property of" && tCardName && "is set to true. To search" && tCardName && ", turn off the 'Search marked/unmarked Cards Only' checkbox and restart your search or set the 'mark' property of" && tCardName && "to false."
         end if
-        set the hcAddressing of stack revTargetStack(pCardLongID) to tReturnAddressing
+        set the hcAddressing of stack oxtTargetStack(pCardLongID) to tReturnAddressing
         exit cardSearch
       end if
       break
@@ -433,7 +433,7 @@ function cardSearch pCardLongId
   end if
   put the long id of pCardLongId & return after tTempObjectList
   hAnimateIndeterminate
-  set the hcAddressing of stack revTargetStack(pCardLongID) to tReturnAddressing
+  set the hcAddressing of stack oxtTargetStack(pCardLongID) to tReturnAddressing
   return tTempObjectList
 end cardSearch
 
@@ -577,7 +577,7 @@ private command updateSearchResults pResults
    enable button "remove from list" of stack "revSearch"
    enable field "replace" of stack "revSearch"
    enable field "replace label" of stack "revSearch"
-   send "revEnabler" to field "replace" of stack "revSearch"
+   send "oxtEnabler" to field "replace" of stack "revSearch"
    unlock screen
 end updateSearchResults
 
@@ -629,7 +629,7 @@ on hPropertySearchRepeatLoop pControl
             exit hPropertySearchRepeatLoop
          end if
       else
-         if matchText(revMatchScript(pControl), gREVSearchTerm) then
+         if matchText(oxtMatchScript(pControl), gREVSearchTerm) then
             put pControl & return after lResult
             exit hPropertySearchRepeatLoop
          end if
@@ -731,11 +731,14 @@ on hAnimateIndeterminate
   end if
 end hAnimateIndeterminate
 
-on revAdjustText
-  
-end revAdjustText
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
-function revMatchScript pObject
+on oxtAdjustText
+  
+end oxtAdjustText
+
+function oxtMatchScript pObject
   local tScript
   
   local tWorkAround
@@ -747,7 +750,7 @@ function revMatchScript pObject
   replace "\" & return with empty in tScript
   replace "\" && return with empty in tScript
   return tScript
-end revMatchScript
+end oxtMatchScript
 
 
 

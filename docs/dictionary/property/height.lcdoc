@@ -63,7 +63,7 @@ effect and doesn't change the <card(object)|card's> <height> <property>.
 >*Note:* The current architecture uses 16-bit signed integers for all
 > co-ordinates, which means that the value range is -32768 to 32767.
 
-References: revChangeWindowSize (command), group (command),
+References: oxtChangeWindowSize (command), group (command),
 object (glossary), property (glossary), Mac OS (glossary),
 menu bar (glossary), stack window (glossary), OS X (glossary),
 card (keyword), stack (object), card (object), backSize (property),

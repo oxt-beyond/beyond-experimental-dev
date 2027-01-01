@@ -1,0 +1,79 @@
+Name: oxtCloseVideoGrabber
+
+Synonyms: revCloseVideoGrabber
+
+Type: command
+
+Syntax: oxtCloseVideoGrabber
+
+Summary:
+Closes the <video grabber|video grabber window> and frees any memory
+used. 
+
+Associations: video library
+
+Introduced: 2.0
+
+Deprecated: 9.0
+
+OS: windows
+
+Platforms: desktop
+
+Security: disk, privacy
+
+Example:
+oxtCloseVideoGrabber
+
+Example:
+if there is no stack "Video Control" then
+  oxtCloseVideoGrabber
+end if
+
+Description:
+Use the <oxtCloseVideoGrabber> <command> to free up memory when you're
+done using the <Video library>.
+
+The Video library loads the operating system's video capture software
+into memory when you use the <oxtInitializeVideoGrabber> <command>. The
+<oxtCloseVideoGrabber> <command> unloads this software, freeing up the
+memory it uses, when you're done.
+
+If your application uses video capture, you should execute the
+<oxtCloseVideoGrabber> <command> either when your application is
+finished using <video capture>, when the <stack> that uses 
+<video capture> is closed (in a <closeStack> <handler>), or when your
+application quits (in a <shutdown> <handler>).
+
+If the video grabber was already recording video to a file, the
+<oxtCloseVideoGrabber> <command> stops the recording.
+
+>*Important:*  The <oxtCloseVideoGrabber> <command> is part of the 
+> <Video library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the
+> "Video Grabber" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtCloseVideoGrabber> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtInitializeVideoGrabber (command), close (command),
+video capture (glossary), handler (glossary),
+Standalone Application Settings (glossary),
+standalone application (glossary), video grabber (glossary),
+command (glossary), OpenXTalk custom library (glossary),
+Video library (library), closeStack (message), shutdown (message),
+stack (object)
+
+Changes:
+Support for the "Video Grabber" library on Mac OS X ended in OpenXTalk
+9.0.
+
+Tags: multimedia
+

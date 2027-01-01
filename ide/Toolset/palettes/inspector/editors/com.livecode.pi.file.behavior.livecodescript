@@ -1,4 +1,9 @@
 ﻿script "com.livecode.pi.file.behavior"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026) and Emily-Elizabeth Howard (2026); its Git history and
+-- CHANGELOG.md say what changed.
+
 local sPadding
 on editorInitialize
    set the editorMinWidth of me to 25
@@ -52,7 +57,7 @@ on mouseUp pButton
          replace return with comma in tOptions
             end if
       local tResult
-      revIDEAnswerFileWithTypes tOptions
+      oxtIDEAnswerFileWithTypes tOptions
       put the result into tResult
       
       if there is a file tResult then

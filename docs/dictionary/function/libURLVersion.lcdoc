@@ -43,7 +43,7 @@ There is no special significance to the version number returned by
 > script library is selected.
 
 References: function (control structure), version (function),
-revAppVersion (function), systemVersion (function),
+oxtAppVersion (function), systemVersion (function),
 OpenXTalk custom library (glossary), return (glossary),
 main stack (glossary), handler (glossary),
 Standalone Application Settings (glossary), message (glossary),

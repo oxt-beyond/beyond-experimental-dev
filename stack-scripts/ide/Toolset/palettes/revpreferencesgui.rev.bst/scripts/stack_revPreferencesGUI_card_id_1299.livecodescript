@@ -9,15 +9,15 @@ on preOpenCard
    -- PM-2015-05-14: [Bug 15367] Make sure we use the correct names of custom property keys (as found in installer.rev stack)
    
    ## Set boolean defaults for the preference, a checkbox cannot be set to empty
-   if revIDEGetPreference("cNotifyMeOfStableReleases") is empty then revIDESetPreference "cNotifyMeOfStableReleases",true
-   if revIDEGetPreference("cNotifyMeOfMaintainenceReleases") is empty then revIDESetPreference "cNotifyMeOfMaintainenceReleases",true
-   if revIDEGetPreference("cNotifyMeOfBetaReleases") is empty then revIDESetPreference "cNotifyMeOfBetaReleases",true
-   if revIDEGetPreference("cNotifyMeOfDevelopmentReleases") is empty then revIDESetPreference "cNotifyMeOfDevelopmentReleases",true
+   if oxtIDEGetPreference("cNotifyMeOfStableReleases") is empty then oxtIDESetPreference "cNotifyMeOfStableReleases",true
+   if oxtIDEGetPreference("cNotifyMeOfMaintainenceReleases") is empty then oxtIDESetPreference "cNotifyMeOfMaintainenceReleases",true
+   if oxtIDEGetPreference("cNotifyMeOfBetaReleases") is empty then oxtIDESetPreference "cNotifyMeOfBetaReleases",true
+   if oxtIDEGetPreference("cNotifyMeOfDevelopmentReleases") is empty then oxtIDESetPreference "cNotifyMeOfDevelopmentReleases",true
    
-   set the hilite of button "Notify me of stable releases" to revIDEGetPreference("cNotifyMeOfStableReleases")
-   set the hilite of button "Notify me of maintainence releases" to revIDEGetPreference("cNotifyMeOfMaintainenceReleases")
-   set the hilite of button "Notify me of beta releases" to revIDEGetPreference("cNotifyMeOfBetaReleases") 
-   set the hilite of button "Notify me of development releases" to revIDEGetPreference("cNotifyMeOfDevelopmentReleases") 
+   set the hilite of button "Notify me of stable releases" to oxtIDEGetPreference("cNotifyMeOfStableReleases")
+   set the hilite of button "Notify me of maintainence releases" to oxtIDEGetPreference("cNotifyMeOfMaintainenceReleases")
+   set the hilite of button "Notify me of beta releases" to oxtIDEGetPreference("cNotifyMeOfBetaReleases") 
+   set the hilite of button "Notify me of development releases" to oxtIDEGetPreference("cNotifyMeOfDevelopmentReleases") 
    
    set the enabled of  button "Notify me of stable releases" of cd "Updates" to true
    set the enabled of  button "Notify me of maintainence releases" of cd "Updates" to true

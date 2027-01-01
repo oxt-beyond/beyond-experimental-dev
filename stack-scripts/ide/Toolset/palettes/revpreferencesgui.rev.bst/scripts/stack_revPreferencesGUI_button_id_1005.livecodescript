@@ -7,13 +7,13 @@ script "stack_revPreferencesGUI_button_id_1005"
 on mouseUp
    Answer warning "Are you sure you want to reset your preferences to default? This cannot be undone" with "Reset" or "Cancel"
    if it is "Reset" then
-      revInternal__ResetPreferences
+      oxtInternal__ResetPreferences
       -- however, substitute with these instead (tperry)
-      revIDESetPreference "revTools_show", "paintcontrols,graphictoolscontrols,classic,graphictools,runedit,graphic,paint"
-      revIDESetPreference "revTools_columns", 2
-      revIDESetPreference "cStartPageShow", false
-      revIDESetPreference "cBackdropColor", "Gray40"
-      revIDESetPreference "cToolSelectorColor", "Gray50"
+      oxtIDESetPreference "revTools_show", "paintcontrols,graphictoolscontrols,classic,graphictools,runedit,graphic,paint"
+      oxtIDESetPreference "revTools_columns", 2
+      oxtIDESetPreference "cStartPageShow", false
+      oxtIDESetPreference "cBackdropColor", "Gray40"
+      oxtIDESetPreference "cToolSelectorColor", "Gray50"
       --
       updateIDEWithNewPreferences
    end if
@@ -69,7 +69,7 @@ command updateIDEWithNewPreferences
    set the backgroundColor of grc "Backdrop Swatch" of cd "Appearance" to the label of  button "backdrop color" of cd "Appearance"
    set the cRevSetting of button "backdrop color" of cd "Appearance" to the label of  button "backdrop color" of cd "Appearance"
    set the backdrop to none
-   send "revFullBar" to  button "View" of cd 1 of stack "revMenuBar"
+   send "oxtFullBar" to  button "View" of cd 1 of stack "revMenuBar"
    
    set the hilite of  button "opt edit script shortcut" of cd "general" to true
    send "mouseUp" to  button "opt edit script shortcut" of cd "general"
@@ -111,14 +111,14 @@ command updateIDEWithNewPreferences
    unlock messages
    
    set the hilitedButton of grp "Options in Properties palettes are labeled with:" of cd "general" to 2
-   send "revUpdateLanguageNamePref" to grp "Options in Properties palettes are labeled with:" of cd "general"
+   send "oxtUpdateLanguageNamePref" to grp "Options in Properties palettes are labeled with:" of cd "general"
    
    set the menuHistory of  button "hypertext color" of cd "Appearance" to 3
    
    put 30 into fld "Num Recent Files" of cd "Files & Memory"
    set the hilitedButtonName of grp "Recent files Sort" of cd "Files & Memory" to "modification date"
    
-   revVerboseDebug false
+   oxtVerboseDebug false
    
    # TH-08-01-2008: Part of fix for bug 5708, resetting preferences to defaults is now reflected in the
    # script text size and text height fields
@@ -126,7 +126,7 @@ command updateIDEWithNewPreferences
    set the scriptTextSize to the cREVScriptSize of stack "revPreferences"
    
    # OK-2008-05-27 : New script editor changes
-   send "revSEReloadPreferences" to revScriptEditorMain()
+   send "oxtSEReloadPreferences" to oxtScriptEditorMain()
    
    updateOpenScriptEditors
    
@@ -141,8 +141,8 @@ command updateIDEWithNewPreferences
    # OK-2008-05-27 : New script editor changes
    send "update" to group "Script Editor" of card "Script Editor"
    
-   if the short name of this cd is "Application browser" then revRefreshABprefs
-   revUpdateAB
+   if the short name of this cd is "Application browser" then oxtRefreshABprefs
+   oxtUpdateAB
    
    if the mode of stack "revVariableWatcher" is not 0
    then send "revUpdatePalette" to cd 1 of stack "revVariableWatcher"

@@ -1,5 +1,13 @@
 ﻿script "revMessageBoxMultipleLinesMessageBehavior"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026), Emily-Elizabeth Howard (2026) and docmeth02 (2026);
+-- its Git history and CHANGELOG.md say what changed.
+
 local lHistory, lHistoryIndex, lNumInHistory, lMatchingHistory, lNumMatching, lMatchingIndex
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
 on enterInField
    ideMessageBoxExecuteScript(the text of me)
@@ -8,9 +16,9 @@ on enterInField
       local tMessage
       put the text of me into tMessage
       replace return with "\n" in tMessage
-      revIDEConsoleHistoryAdd(tMessage)
+      oxtIDEConsoleHistoryAdd(tMessage)
    end if
-   revInitialise
+   oxtInitialise
    select the text of me
 end enterInField
 
@@ -37,18 +45,18 @@ end commandKeyDown
 
 on arrowKey which
   if the altKey is down then
-    if which is "down" then revPrevLine
-    if which is "up" then revNextLine
+    if which is "down" then oxtPrevLine
+    if which is "up" then oxtNextLine
   end if
   pass arrowKey
 end arrowKey
 
-command revInitialise
+command oxtInitialise
    textInitialize
    
    local tInHistory, tLine
    
-   put revIDEGetPreference("IDEMultipleLinesMessageHistory") into lHistory
+   put oxtIDEGetPreference("IDEMultipleLinesMessageHistory") into lHistory
    put number of lines of lHistory into lNumInHistory
    if the text of me is not empty then
       repeat for each line tLine in lHistory
@@ -64,9 +72,9 @@ command revInitialise
       put 0 into lHistoryIndex
    end if
    scriptFormat "script"
-end revInitialise
+end oxtInitialise
 
-command revNextLine
+command oxtNextLine
    local tMessage
    add 1 to lHistoryIndex
    if lHistoryIndex > lNumInHistory then put 1 into lHistoryIndex
@@ -74,9 +82,9 @@ command revNextLine
    replace "\n" with return in tMessage
    set the text of me to tMessage
    scriptFormat "script"
-end revNextLine
+end oxtNextLine
 
-command revPrevLine
+command oxtPrevLine
    local tMessage
    add -1 to lHistoryIndex
    if lHistoryIndex < 1 then put lNumInHistory into lHistoryIndex
@@ -84,4 +92,4 @@ command revPrevLine
    replace "\n" with return in tMessage
    set the text of me to tMessage
    scriptFormat "script"
-end revPrevLine
+end oxtPrevLine

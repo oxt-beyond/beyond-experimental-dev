@@ -5,14 +5,14 @@ script "stack_revPreferencesGUI_card_id_1320"
 -- the script that runs, so change it there, not here.
 
 on preOpenCard
-   revIDEUpdatePBPreferences
+   oxtIDEUpdatePBPreferences
    
    ## Object Type Indicator
-   set the hilitedButtonName of group "objectType" to revIDEGetPreference("pb_indicator")
+   set the hilitedButtonName of group "objectType" to oxtIDEGetPreference("pb_indicator")
    
    ## Sections to show
    local tSelectedSections, tSections
-   put revIDEGetPreference("pb_sections") into tSelectedSections
+   put oxtIDEGetPreference("pb_sections") into tSelectedSections
    put "Front scripts,Stacks,Back scripts,Stacks in use" into tSections
    repeat for each item tSection in tSections
       set the hilite of button tSection of me to (tSection is among the items of tSelectedSections)
@@ -20,9 +20,9 @@ on preOpenCard
    
    local tStackType, tCardType, tControlType
    local tStackOrder, tCardOrder, tControlOrder
-   revIDEGetPBSortPreferences "pb_stackSort", tStackType, tStackOrder
-   revIDEGetPBSortPreferences "pb_cardSort", tCardType, tCardOrder
-   revIDEGetPBSortPreferences "pb_controlSort", tControlType, tControlOrder
+   oxtIDEGetPBSortPreferences "pb_stackSort", tStackType, tStackOrder
+   oxtIDEGetPBSortPreferences "pb_cardSort", tCardType, tCardOrder
+   oxtIDEGetPBSortPreferences "pb_controlSort", tControlType, tControlOrder
    
    ## Sorting
    set the label of button "stackSortType" of me to tStackType
@@ -38,10 +38,10 @@ on preOpenCard
    set the label of button "controlSortOrder" of me to tControlOrder
    
    local tTextSize
-   put revIDEGetPreference("pb_textSize") into tTextSize
+   put oxtIDEGetPreference("pb_textSize") into tTextSize
    set the label of button "textSize" of me to tTextSize
 end preOpenCard
 
 command updatePreference pName, pValue
-   revIDESetPreference pName, pValue
+   oxtIDESetPreference pName, pValue
 end updatePreference

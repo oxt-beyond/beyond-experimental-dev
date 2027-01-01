@@ -20,7 +20,7 @@ on mouseUp pMouseButton, pOverRide
       answer error "That file is already included." with "OK"
       exit mouseUp
     end if
-    put revRelativePath(it) into line (the number of lines in tPrev+1) of tPrev
+    put oxtRelativePath(it) into line (the number of lines in tPrev+1) of tPrev
     put tPrev into fld "files"
   else
     answer folder "Select a folder to add from:"
@@ -35,7 +35,7 @@ on mouseUp pMouseButton, pOverRide
       if it is among the lines of tPrev then
         next repeat
       end if
-      put revRelativePath(it) into line (the number of lines in tPrev+1) of tPrev
+      put oxtRelativePath(it) into line (the number of lines in tPrev+1) of tPrev
       put tPrev into fld "files"
     end repeat
     set the directory to tReturn
@@ -43,11 +43,14 @@ on mouseUp pMouseButton, pOverRide
   setProps
 end mouseUp
 
-function revRelativePath pPath
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+function oxtRelativePath pPath
   local tMainstackPath,tChars
   set the itemDel to "/"
   put item 1 to -2 of the effective filename of stack the cRevTargetStack of this stack & "/" into tMainStackPath
   put the number of chars of tMainStackPath into tChars
   if char 1 to tChars of pPath = tMainStackPath then delete char 1 to tChars of pPath
   return pPath
-end revRelativePath
+end oxtRelativePath

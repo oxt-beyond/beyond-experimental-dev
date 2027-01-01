@@ -4,6 +4,9 @@
 -- Seth Morrow (2026) and Tom Perry (2023-2026); its Git history and
 -- CHANGELOG.md say what changed.
 
+-- The names the handlers of this library had before go on working
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is me then
       insert the script of me into back
@@ -16,7 +19,7 @@ on extensionFinalize
    end if
 end extensionFinalize
 
-function revTargetStack pWhich
+function oxtTargetStack pWhich
    local tParse
    if pWhich is not empty and there is a pWhich and word 1 of pWhich is not "the"
    then put the long id of pWhich into tParse
@@ -27,15 +30,15 @@ function revTargetStack pWhich
    put word (it) to (it+1) of tParse into tStackName
    put the short name of tStackName into tStackName
    return tStackName
-end revTargetstack
+end oxtTargetStack
 
 # OK-2008-03-24 : Bug 6186
-on revGoURL pUrl
+on oxtGoURL pUrl
    global gREVWebBrowser
-   revSetWindowsShellCommand
+   oxtSetWindowsShellCommand
    
    local tNT
-   put revRunningWindowsNT() into tNT
+   put oxtRunningWindowsNT() into tNT
    if "file://" is not in pUrl then
       replace "file:/" with "file:///" in pUrl
    end if
@@ -49,23 +52,23 @@ on revGoURL pUrl
    end if
    
    launch url pUrl
-end revGoURL
+end oxtGoURL
 
-on revGoPDF pFilename
+on oxtGoPDF pFilename
   launch document pFilename
-end revGoPDF
+end oxtGoPDF
 
-# TH-2008-06-27 :: Bug 6521/6432, have seperated revMail into two alternative handlers.  revMailUnicode
-# should be ussed by people sending unicode characters, the original revMail can be used otherwise
-command revMail pTo, pCC, pSubject, pBody
+# TH-2008-06-27 :: Bug 6521/6432, have seperated oxtMail into two alternative handlers.  oxtMailUnicode
+# should be ussed by people sending unicode characters, the original oxtMail can be used otherwise
+command oxtMail pTo, pCC, pSubject, pBody
    if the environment is "mobile" then
       mobileComposeMail pSubject, pTo, pCC, , pBody
    else
-      revMailUnicode pTo, pCC, uniEncode(pSubject), uniEncode(pBody)
+      oxtMailUnicode pTo, pCC, uniEncode(pSubject), uniEncode(pBody)
    end if
-end revMail
+end oxtMail
 
-command revMailUnicode pTo, pCC, pSubject, pBody
+command oxtMailUnicode pTo, pCC, pSubject, pBody
    put uniDecode(pSubject, "UTF8") into pSubject
    put uniDecode(pBody, "UTF8") into pBody
    put urlEncode(pSubject) into pSubject
@@ -123,31 +126,31 @@ command revMailUnicode pTo, pCC, pSubject, pBody
       end if
       open process tMailApp for neither
    end if
-end revMailUnicode
+end oxtMailUnicode
 
 
-function revRunningWindowsNT
+function oxtRunningWindowsNT
   if the platform is not "Win32" then return false
   if word 1 of the systemVersion is "Windows"
   then return false
   else return true
-end revRunningWindowsNT
+end oxtRunningWindowsNT
 
-on revSetWindowsShellCommand
-  if the platform is not "Win32" then exit revSetWindowsShellCommand
+on oxtSetWindowsShellCommand
+  if the platform is not "Win32" then exit oxtSetWindowsShellCommand
   set the hideConsoleWindows to true
   if $COMSPEC is not empty then set the shellCommand to $COMSPEC
   else
     --just in case some windows versions don't use $COMSPEC
-    if revRunningWindowsNT() then set the shellCommand to "cmd.exe"
+    if oxtRunningWindowsNT() then set the shellCommand to "cmd.exe"
     else set the shellCommand to "command.com"
   end if
-end revSetWindowsShellCommand
+end oxtSetWindowsShellCommand
 
 
-getProp revProfile
+getProp oxtProfile
   return the cREVGeneral["profile"] of the target
-end revProfile
+end oxtProfile
 
 getProp cREVGeneral[pWhichProp]
    if pWhichProp is "revUniqueID" then
@@ -165,7 +168,7 @@ getProp cREVGeneral[pWhichProp]
    
    # OK-2009-02-11 : Global not declared...
    global gREVSuppressMessages
-   if pWhichProp is not "profile" then if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass cREVGeneral
+   if pWhichProp is not "profile" then if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass cREVGeneral
    lock messages
    
    local tProfile
@@ -176,9 +179,9 @@ getProp cREVGeneral[pWhichProp]
 end cREVGeneral
 
 
-setProp revProfile pWhich
+setProp oxtProfile pWhich
   set the cREVGeneral["profile"] of the target to pWhich
-end revProfile
+end oxtProfile
 
 setProp cREVGeneral[pWhichProp] pWhichProfile
    local tTarget
@@ -198,9 +201,9 @@ setProp cREVGeneral[pWhichProp] pWhichProfile
       put tOriginalWidth - pWhichProfile into tDifference
       
       local tRect
-      put the rect of stack revTargetStack() into tRect
+      put the rect of stack oxtTargetStack() into tRect
       put item 3 of tRect + tDifference into item 3 of tRect
-      set the rect of stack revtargetStack() to tRect
+      set the rect of stack oxtTargetStack() to tRect
       unlock messages
       exit cREVGeneral
    end if
@@ -211,9 +214,9 @@ setProp cREVGeneral[pWhichProp] pWhichProfile
       put the cREVGeneral["virtualHeight"] of tTarget into tOriginalHeight
       set the cREVGeneral["virtualHeight"] of tTarget to pWhichProfile
       put tOriginalHeight - pWhichProfile into tDifference
-      put the rect of stack revTargetStack() into tRect
+      put the rect of stack oxtTargetStack() into tRect
       put item 4 of tRect + tDifference into item 4 of tRect
-      set the rect of stack revtargetStack() to tRect
+      set the rect of stack oxtTargetStack() to tRect
       unlock messages
       exit cREVGeneral
    end if
@@ -352,10 +355,10 @@ setProp cREVGeneral[pWhichProp] pWhichProfile
       if "revUpdateGeometry" is in the pendingMessages then 
          cancel item 1 of line (lineOffset("revUpdateGeometry",the pendingMessages)) of the pendingMessages
       end if
-      send "revUpdateGeometry" to stack revTargetStack(tTarget) in 250 milliseconds -- update geometry
+      send "revUpdateGeometry" to stack oxtTargetStack(tTarget) in 250 milliseconds -- update geometry
    end if
    if pWhichProfile is not empty and pWhichprofile is not "master" and pWhichProfile is not the cREVGeneral["masterName"] of tTarget and pWhichProfile is not among the lines of the cREVGeneral["profileList"] of tTarget then
-      if gREVAutoCreateProfiles then revNewProfile pWhichProfile, tTarget
+      if gREVAutoCreateProfiles then oxtNewProfile pWhichProfile, tTarget
       unlock screen
       unlock messages
       exit cREVGeneral
@@ -430,11 +433,11 @@ setProp cREVGeneral[pWhichProp] pWhichProfile
    unlock messages
 end cREVGeneral
 
-function revAppVersion
+function oxtAppVersion
   return the version
-end revAppVersion
+end oxtAppVersion
 
-function revLoadedStacks pWhich
+function oxtLoadedStacks pWhich
    global gREVShowStacks
    
    local tMainstacks
@@ -444,10 +447,10 @@ function revLoadedStacks pWhich
          break
       case "preference"
          if not gREVShowStacks
-         then put revFilterStacksList(tMainStacks) into tMainStacks --filters LiveCode stacks
+         then put oxtFilterStacksList(tMainStacks) into tMainStacks --filters LiveCode stacks
          break
       default
-         put revFilterStacksList(tMainStacks) into tMainStacks
+         put oxtFilterStacksList(tMainStacks) into tMainStacks
    end switch
    
    local tStacksInMemory
@@ -459,9 +462,9 @@ function revLoadedStacks pWhich
    end repeat
    delete last char of tStacksInMemory
    return tStacksInMemory
-end revLoadedStacks
+end oxtLoadedStacks
 
-function revStackNameIsIDEStack pStackName
+function oxtStackNameIsIDEStack pStackName
    if there is a stack pStackName and the _ideoverride of stack pStackName then
       return true
    else if pStackName is among the items of "message box,answer dialog,ask dialog,home" then
@@ -481,15 +484,15 @@ function revStackNameIsIDEStack pStackName
       -- revApplicationOverview: until 0.2.7-rc.6.17 it listed itself
       -- among the user's stacks. Not a user's stack of that name
       return true
-   else if revInternal__IDEToolsetStackFile(pStackName) is not empty \
+   else if oxtInternal__IDEToolsetStackFile(pStackName) is not empty \
          and pStackName is among the lines of the mainStacks \
-         and the effective filename of stack pStackName ends with revInternal__IDEToolsetStackFile(pStackName) then
+         and the effective filename of stack pStackName ends with oxtInternal__IDEToolsetStackFile(pStackName) then
       -- OXT-Beyond: the IDE's windows from OpenXTalk Lite, whose names do
       -- not begin with "rev" (below): until 0.2.7-rc.6.17 the rest of the
       -- IDE took them for the user's stacks (openxtalk.org p=26111). Not a
       -- user's stack of the same name
       return true
-   else if revInternal__IsRemoteKitWindow(pStackName) then
+   else if oxtInternal__IsRemoteKitWindow(pStackName) then
       -- OXT-Beyond Experimental: the windows of File > Deploy to Server
       -- (Experimental)..., from the Beyond Remote kit (below)
       return true
@@ -500,7 +503,7 @@ function revStackNameIsIDEStack pStackName
    else
       return pStackName begins with "rev"
    end if   
-end revStackNameIsIDEStack
+end oxtStackNameIsIDEStack
 
 -- OXT-Beyond: the IDE's own stacks in its Toolset whose names do not begin
 -- with "rev", each by its name and the end of its file's path: the Card
@@ -510,7 +513,7 @@ end revStackNameIsIDEStack
 -- the other libraries: the editor loads it by its name once Autocomplete is
 -- ticked, and the browsers then listed it among the user's stacks. Empty
 -- for any other name
-private function revInternal__IDEToolsetStackFile pStackName
+private function oxtInternal__IDEToolsetStackFile pStackName
    switch pStackName
       case "Card Navigator"
          return "/Toolset/palettes/navigatorIDE.oxtstack"
@@ -522,7 +525,7 @@ private function revInternal__IDEToolsetStackFile pStackName
          return "/Toolset/libraries/ideautocompletelibrary.livecodescript"
    end switch
    return empty
-end revInternal__IDEToolsetStackFile
+end oxtInternal__IDEToolsetStackFile
 
 -- OXT-Beyond Experimental: whether a stack is one of the Beyond Remote
 -- kit's windows that File > Deploy to Server (Experimental)... opens (the
@@ -531,7 +534,7 @@ end revInternal__IDEToolsetStackFile
 -- in the checkout the IDE runs from (tools/remote). Until this, an open
 -- one was listed among the user's stacks (the App Browser's list,
 -- Standalone Settings'). Not a user's stack of the same name
-private function revInternal__IsRemoteKitWindow pStackName
+private function oxtInternal__IsRemoteKitWindow pStackName
    local tFile
    switch pStackName
       case "BeyondRemoteDeploy"
@@ -549,13 +552,13 @@ private function revInternal__IsRemoteKitWindow pStackName
    if pStackName is not among the lines of the mainStacks then return false
    if the effective filename of stack pStackName ends with "/Toolset/remote-kit/ide/" & tFile then return true
    return the effective filename of stack pStackName ends with "/tools/remote/ide/" & tFile
-end revInternal__IsRemoteKitWindow
+end oxtInternal__IsRemoteKitWindow
 
 -- MW-2010-09-29: Slight tweak to this so that IDE stacks never appear in lists - regardless of mode.
-function revFilterStacksList pStacks
+function oxtFilterStacksList pStacks
    local tReturnValue
    repeat for each line l in pStacks
-      if revStackNameIsIDEStack(l) then
+      if oxtStackNameIsIDEStack(l) then
          next repeat
       end if
       
@@ -567,10 +570,10 @@ function revFilterStacksList pStacks
    end repeat
    delete last char of tReturnValue
    return tReturnValue
-end revFilterStacksList
+end oxtFilterStacksList
 
 
-# OK-2007-07-05: Rewrote revRotatePoly and revPoints to fix bug 4882
+# OK-2007-07-05: Rewrote oxtRotatePoly and oxtPoints to fix bug 4882
 
 # Parameters
 #   pGraphic : A reference to a graphic
@@ -579,7 +582,7 @@ end revFilterStacksList
 #   Performs a rotation transformation whose origin is the loc of the graphic and
 #   whose magnitude is pAngle degrees. Preserves the topLeft of the graphic, but may
 #   cause distortion due to rounding errors.
-command revRotatePoly pGraphic, pAngle
+command oxtRotatePoly pGraphic, pAngle
     local tPoints, tFinalPoints
     local tLoc
     local tSinAngle, tCosAngle
@@ -615,14 +618,14 @@ command revRotatePoly pGraphic, pAngle
     set loc of pGraphic to tLoc
     unlock messages
     unlock screen
-end revRotatePoly
+end oxtRotatePoly
 
-command revRotatePolygonOld pGraphic, pAngle
+command oxtRotatePolygonOld pGraphic, pAngle
   local tTopLeft
   put the topLeft of pGraphic into tTopLeft
   
   local tPoints
-  put revPoints(pGraphic) into tPoints
+  put oxtPoints(pGraphic) into tPoints
   
   local tLoc
   put the loc of pGraphic into tLoc
@@ -657,7 +660,7 @@ command revRotatePolygonOld pGraphic, pAngle
   
   set the points of pGraphic to tFinalPoints
   set the topLeft of pGraphic to tTopLeft
-end revRotatePolygonOld
+end oxtRotatePolygonOld
 
 # Parameters
 #   pGraphic : A reference to a graphic
@@ -667,7 +670,7 @@ end revRotatePolygonOld
 #   Note that the return format is different to the old behavior (changed in 2.9-0-dp-1). The 
 #   points returned by this function are relative to the centre of the graphic,
 #   unlike the points returned by the engine which are absolute.
-function revPoints pGraphic
+function oxtPoints pGraphic
   local tNumPoints
   put the number of lines in the points of pGraphic into tNumPoints
   
@@ -698,11 +701,11 @@ function revPoints pGraphic
   delete the last char of tResult
   
   return tResult
-end revPoints
+end oxtPoints
 
 --Path Conversion Functions
 
-function revUnixFromMacPath thePath
+function oxtUnixFromMacPath thePath
    local numberOfLevels
    
    if char 1 of thePath is colon then -- relative path
@@ -728,9 +731,9 @@ function revUnixFromMacPath thePath
    replace "/" with colon in thePath
    replace linefeed with "/" in thePath
    return thePath
-end revUnixFromMacPath
+end oxtUnixFromMacPath
 
-function revMacFromUnixPath thePath
+function oxtMacFromUnixPath thePath
   local numberOfLevels
   
   -- MW-2008-02-28: [[ Bug 5678 ]] Make sure we resolve the UNIX ~ component as MacOS
@@ -767,18 +770,18 @@ function revMacFromUnixPath thePath
     else put line 1 of the drives & ":" before thePath -- need to prepend startup disk name
   end if
   return thePath
-end revMacFromUnixPath
+end oxtMacFromUnixPath
 
 
 
 
 --File transfer functions
-function revWindowsFromUnixPath pUnixPath
+function oxtWindowsFromUnixPath pUnixPath
   replace "/" with "\" in pUnixPath
   return pUnixPath
-end revWindowsFromUnixPath
+end oxtWindowsFromUnixPath
 
-on revCopyFile pSrcFile, pDestFile
+on oxtCopyFile pSrcFile, pDestFile
    replace "//" with "/" in pSrcFile
    replace "//" with "/" in pDestFile
    
@@ -804,7 +807,7 @@ on revCopyFile pSrcFile, pDestFile
    if the platform is "MacOS" then
       if "applescript" is in the alternateLanguages then
          if there is a file pDestFile then delete file pDestfile -- overwrite before copying
-         do revAppleScriptFull("copyFile",pSrcFile,pDestFile) as "applescript"
+         do oxtApplescriptFull("copyFile",pSrcFile,pDestFile) as "applescript"
          if word 1 to 2 of the result is "document file" then
             #Copy successful so don't return anything
             return empty
@@ -815,10 +818,10 @@ on revCopyFile pSrcFile, pDestFile
          end if
       else return "Error: AppleScript not installed"
    else if the platform is "Win32" then
-      revSetWindowsShellCommand
+      oxtSetWindowsShellCommand
       
       # OK-2008-03-24 : Bug 6180, standardise the paths so that we can refer to items in them,
-      # The paths will get converted back into Windows paths by revWindowsFromUnixPath.
+      # The paths will get converted back into Windows paths by oxtWindowsFromUnixPath.
       replace "\" with "/" in pDestFile
       replace "\" with "/" in pSrcFile
       
@@ -833,18 +836,18 @@ on revCopyFile pSrcFile, pDestFile
          set the itemDel to comma
          put "/" & tDestFileName after pDestFile
       end if
-      get shell ("copy" && revWindowsFromUnixPath(quote&pSrcFile&quote) && revWindowsFromUnixPath(quote&pDestFile&quote))
+      get shell ("copy" && oxtWindowsFromUnixPath(quote&pSrcFile&quote) && oxtWindowsFromUnixPath(quote&pDestFile&quote))
    else
       get shell ("cp -f" && __revShellPath(pSrcFile, false) && __revShellPath(pDestFile, true))
    end if
    return the result
-end revCopyFile
+end oxtCopyFile
 
 -- OXT-Beyond: a path for the Unix shell commands of this library (cp, mv,
 -- rm), in double quotes. A name with a dollar sign, a backtick, a double
 -- quote or a backslash in it was read by the shell as its own syntax, so
--- revCopyFile and the folder commands failed on such a file or copied
--- another one, in LiveCode Community too (openxtalk.org, "revCopyFile on
+-- oxtCopyFile and the folder commands failed on such a file or copied
+-- another one, in LiveCode Community too (openxtalk.org, "oxtCopyFile on
 -- Linux"). Those four characters are now escaped when the path names
 -- something that is there: the file or folder itself, or for a destination
 -- the folder it goes into. A path that names nothing there is written as
@@ -872,7 +875,7 @@ private function __revShellPath pPath, pIsDestination
    return quote & pPath & quote
 end __revShellPath
 
--- OXT-Beyond: revCopyFile on the web engine, which has no shell. As cp
+-- OXT-Beyond: oxtCopyFile on the web engine, which has no shell. As cp
 -- does, a destination that is a folder receives the file under its own
 -- name, and an existing file is overwritten. Empty on success, else an
 -- error naming the file.
@@ -897,7 +900,7 @@ private function __revWebCopyFile pSrcFile, pDestFile
    return empty
 end __revWebCopyFile
 
--- OXT-Beyond: revCopyFolder on the web engine. As cp -rf does, the source
+-- OXT-Beyond: oxtCopyFolder on the web engine. As cp -rf does, the source
 -- folder is copied INTO a destination folder that exists, and becomes it
 -- when it does not.
 private function __revWebCopyFolder pSrcFolder, pDestFolder
@@ -943,7 +946,7 @@ on mouseDoubleUp pButtonNo, pTarget
    then put the long id of the target into pTarget
    
    local tStack
-   put revTargetStack(pTarget) into tStack
+   put oxtTargetStack(pTarget) into tStack
    
    local tDefaultStack
    put the defaultStack into tDefaultStack
@@ -955,9 +958,9 @@ on mouseDoubleUp pButtonNo, pTarget
    set the defaultStack to tDefaultStack
 end mouseDoubleUp
 
-on revCopyFolder pSrcFolder, pDestFolder
+on oxtCopyFolder pSrcFolder, pDestFolder
    if the last char of pSrcFolder is "/" then delete the last char of pSrcFolder
-   -- OXT-Beyond: as revCopyFile, the web engine copies without a shell
+   -- OXT-Beyond: as oxtCopyFile, the web engine copies without a shell
    if the platform is "HTML5" then
       return __revWebCopyFolder(pSrcFolder, pDestFolder)
    end if
@@ -966,7 +969,7 @@ on revCopyFolder pSrcFolder, pDestFolder
          if there is not a folder pDestFolder then
             create folder pDestFolder
          end if
-         do revAppleScriptFull("copyFolder",pSrcFolder,pDestFolder) as "applescript"
+         do oxtApplescriptFull("copyFolder",pSrcFolder,pDestFolder) as "applescript"
          if word 1 of the result is "folder" then
             #Copy successful so don't return anything
             return empty
@@ -975,7 +978,7 @@ on revCopyFolder pSrcFolder, pDestFolder
          end if
       else return "Error: AppleScript not installed"
    else if the platform is "Win32" then
-      revSetWindowsShellCommand
+      oxtSetWindowsShellCommand
       if there is a directory pDestFolder then
          set the itemDel to "/"
          if char -1 of pDestFolder is "/" then delete char -1 of pDestFolder
@@ -989,25 +992,25 @@ on revCopyFolder pSrcFolder, pDestFolder
       # TH-2008-03-11 : Fix for 5465, should remedy problem with copy sometimes crashing on vista
       # now use robocopy instead of xcopy if operating under vista.
       if the systemVersion is "NT 6.0" then
-         get shell ("robocopy" && revWindowsFromUnixPath(quote&pSrcFolder&quote) && revWindowsFromUnixPath(quote&pDestFolder&quote) && "/E /NFL /NDL /NS /NC /NJH /NJS")
+         get shell ("robocopy" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote) && oxtWindowsFromUnixPath(quote&pDestFolder&quote) && "/E /NFL /NDL /NS /NC /NJH /NJS")
       else
-         get shell ("xcopy /I /E /Y /R" && revWindowsFromUnixPath(quote&pSrcFolder&quote) && revWindowsFromUnixPath(quote&pDestFolder&quote))
+         get shell ("xcopy /I /E /Y /R" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote) && oxtWindowsFromUnixPath(quote&pDestFolder&quote))
       end if
       
    else
       get shell ("cp -rf" && __revShellPath(pSrcFolder, false) && __revShellPath(pDestFolder, true))
    end if
    return the result
-end revCopyFolder
+end oxtCopyFolder
 
-on revCopyFolder__Standalone pSrcFolder, pDestFolder
+on oxtCopyFolder__Standalone pSrcFolder, pDestFolder
    if the last char of pSrcFolder is "/" then delete the last char of pSrcFolder
    if the platform is "MacOS" then
       if "applescript" is in the alternateLanguages then
          if there is not a folder pDestFolder then
             create folder pDestFolder
          end if
-         do revAppleScriptFull("copyFolder",pSrcFolder,pDestFolder) as "applescript"
+         do oxtApplescriptFull("copyFolder",pSrcFolder,pDestFolder) as "applescript"
          if word 1 of the result is "folder" then
             #Copy successful so don't return anything
             return empty
@@ -1016,7 +1019,7 @@ on revCopyFolder__Standalone pSrcFolder, pDestFolder
          end if
       else return "Error: AppleScript not installed"
    else if the platform is "Win32" then
-      revSetWindowsShellCommand
+      oxtSetWindowsShellCommand
       if there is a directory pDestFolder then
          set the itemDel to "/"
          if char -1 of pDestFolder is "/" then delete char -1 of pDestFolder
@@ -1030,29 +1033,29 @@ on revCopyFolder__Standalone pSrcFolder, pDestFolder
       # TH-2008-03-11 : Fix for 5465, should remedy problem with copy sometimes crashing on vista
       # now use robocopy instead of xcopy if operating under vista.
       if the systemVersion is "NT 6.0" then
-         get shell ("robocopy" && revWindowsFromUnixPath(quote&pSrcFolder&quote) && revWindowsFromUnixPath(quote&pDestFolder&quote) && "/E /NFL /NDL /NS /NC /NJH /NJS")
+         get shell ("robocopy" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote) && oxtWindowsFromUnixPath(quote&pDestFolder&quote) && "/E /NFL /NDL /NS /NC /NJH /NJS")
       else
-         get shell ("xcopy /I /E /Y /R" && revWindowsFromUnixPath(quote&pSrcFolder&quote) && revWindowsFromUnixPath(quote&pDestFolder&quote))
+         get shell ("xcopy /I /E /Y /R" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote) && oxtWindowsFromUnixPath(quote&pDestFolder&quote))
       end if
       
    else
       get shell ("cp -rf" && __revShellPath(pSrcFolder, false) && __revShellPath(pDestFolder, true))
    end if
    return the result
-end revCopyFolder__Standalone
+end oxtCopyFolder__Standalone
 
 
 
-on revCopyPackage pSrcFolder, pDestFolder
+on oxtCopyPackage pSrcFolder, pDestFolder
    if the platform is "MacOS" then
       if "applescript" is in the alternateLanguages then
          if there is not a folder pDestFolder then
             create folder pDestFolder
          end if
-         do revAppleScriptFull("copyPackage",pSrcFolder,pDestFolder) as "applescript"
+         do oxtApplescriptFull("copyPackage",pSrcFolder,pDestFolder) as "applescript"
       else return "Error: AppleScript not installed"
    else if the platform is "Win32" then
-      revSetWindowsShellCommand
+      oxtSetWindowsShellCommand
       if there is a directory pDestFolder then
          set the itemDel to "/"
          if char -1 of pDestFolder is "/" then delete char -1 of pDestFolder
@@ -1066,9 +1069,9 @@ on revCopyPackage pSrcFolder, pDestFolder
       # TH-2008-03-11 : Fix for 5465, should remedy problem with copy sometimes crashing on vista
       # now use robocopy instead of xcopy if operating under vista.
       if the systemVersion is "NT 6.0" then
-         get shell ("robocopy" && revWindowsFromUnixPath(quote&pSrcFolder&quote) && revWindowsFromUnixPath(quote&pDestFolder&quote) && "/E /NFL /NDL /NS /NC /NJH /NJS")
+         get shell ("robocopy" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote) && oxtWindowsFromUnixPath(quote&pDestFolder&quote) && "/E /NFL /NDL /NS /NC /NJH /NJS")
       else
-         get shell ("xcopy /I /E /Y /R" && revWindowsFromUnixPath(quote&pSrcFolder&quote) && revWindowsFromUnixPath(quote&pDestFolder&quote))
+         get shell ("xcopy /I /E /Y /R" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote) && oxtWindowsFromUnixPath(quote&pDestFolder&quote))
       end if
       
       
@@ -1076,52 +1079,52 @@ on revCopyPackage pSrcFolder, pDestFolder
       get shell ("cp -rf" && __revShellPath(pSrcFolder, false) && __revShellPath(pDestFolder, true))
    end if
    return the result
-end revCopyPackage
+end oxtCopyPackage
 
 
-on revDeleteFolder pSrcFolder
+on oxtDeleteFolder pSrcFolder
    set the itemdelimiter to "."
    if the platform is "Win32" then
-      revSetWindowsShellCommand
+      oxtSetWindowsShellCommand
       -- check for Win 2000, XP, Vista
       if item 1 of (word 2 of the systemVersion) >= "5" then
-         get shell ("rmdir /s /q" && revWindowsFromUnixPath(quote&pSrcFolder&quote))
+         get shell ("rmdir /s /q" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote))
       else
-         get shell ("deltree /Y" && revWindowsFromUnixPath(quote&pSrcFolder&quote))
+         get shell ("deltree /Y" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote))
       end if
    else
       get shell ("rm -rf" && __revShellPath(pSrcFolder, false))
    end if
    return the result
-end revDeleteFolder
+end oxtDeleteFolder
 
-on revDeleteFile pWhich
+on oxtDeleteFile pWhich
    close file pWhich
    if the platform is "MacOS" then put empty into URL ("resfile:"&pWhich)
    put empty into URL ("binfile:"&pWhich)
    delete file pWHich
-end revDeleteFile
+end oxtDeleteFile
 
-on revMoveFolder pSrcFolder, pDestFolder
+on oxtMoveFolder pSrcFolder, pDestFolder
    if the platform is "Win32" then
-      revSetWindowsShellCommand
-      get shell ("move /Y" && revWindowsFromUnixPath(quote&pSrcFolder&quote) && revWindowsFromUnixPath(quote&pDestFolder&quote))
+      oxtSetWindowsShellCommand
+      get shell ("move /Y" && oxtWindowsFromUnixPath(quote&pSrcFolder&quote) && oxtWindowsFromUnixPath(quote&pDestFolder&quote))
    else
       get shell ("mv -f" && __revShellPath(pSrcFolder, false) && __revShellPath(pDestFolder, true))
    end if
    return the result
-end revMoveFolder
+end oxtMoveFolder
 
-function revPathtoApplescript pPath
+function oxtPathtoApplescript pPath
    local tApplescript
    put empty into tApplescript
    replace "\" with "\\" in pPath
    replace quote with "\" & quote in pPath
-   put quote & revMacFromUnixPath(pPath) & quote into tApplescript
+   put quote & oxtMacFromUnixPath(pPath) & quote into tApplescript
    return tApplescript
-end revPathtoApplescript
+end oxtPathtoApplescript
 
-# OK-2009-02-11 : Bug 7580 - Added to allow revCopyFile to return something useful
+# OK-2009-02-11 : Bug 7580 - Added to allow oxtCopyFile to return something useful
 # Currently, it just returns empty. However the disabled branch of code will convert
 # the parameters into an absolute file path in case we want to use this in the future.
 private function createCopyFileResult pPath, pDestination
@@ -1144,7 +1147,7 @@ private function createCopyFileResult pPath, pDestination
    if not tIsFilename then
       # Assume absolute path and convert
       local tUnixPath
-      put revUnixFromMacPath(tPath) into tUnixPath
+      put oxtUnixFromMacPath(tPath) into tUnixPath
       
       replace ("\" & quote) with quote in tUnixPath
       replace "\\" with "\" in tUnixPath
@@ -1164,31 +1167,31 @@ private function createCopyFileResult pPath, pDestination
    end if
 end createCopyFileResult
 
-function revApplescriptFull pFunction, pSrc, pDest
+function oxtApplescriptFull pFunction, pSrc, pDest
    local tScript
    switch pFunction
       case "deleteFolder"
-         put "tell application" && quote & "Finder" & quote & cr & tab & "delete folder" && revPathtoApplescript(pSrc) && cr & "end tell" into tScript
+         put "tell application" && quote & "Finder" & quote & cr & tab & "delete folder" && oxtPathtoApplescript(pSrc) && cr & "end tell" into tScript
          break
       case "copyFile"
          # OK-2009-02-11 : Bug 7580 - Rewritten to take some extra cases into account
          put buildCopyFileApplescript(pSrc, pDest, false) into tScript
          break
       case "copyPackage"
-         put "tell application" && quote & "Finder" & quote & cr & tab & "copy package" && revPathtoApplescript(pSrc) && "to folder" && revPathtoApplescript(pDest) && cr & "end tell" into tScript
+         put "tell application" && quote & "Finder" & quote & cr & tab & "copy package" && oxtPathtoApplescript(pSrc) && "to folder" && oxtPathtoApplescript(pDest) && cr & "end tell" into tScript
          break
       case "copyFolder"
-         put "tell application" && quote & "Finder" & quote & cr & tab & "copy folder" && revPathtoApplescript(pSrc) && "to folder" && revPathtoApplescript(pDest) && cr & "end tell" into tScript
+         put "tell application" && quote & "Finder" & quote & cr & tab & "copy folder" && oxtPathtoApplescript(pSrc) && "to folder" && oxtPathtoApplescript(pDest) && cr & "end tell" into tScript
          break
       case "moveFolder"
-         put "tell application" && quote & "Finder" & quote & cr & tab & "move folder" && revPathtoApplescript(pSrc) && "to folder" && revPathtoApplescript(pDest) && cr & "end tell" into tScript
+         put "tell application" && quote & "Finder" & quote & cr & tab & "move folder" && oxtPathtoApplescript(pSrc) && "to folder" && oxtPathtoApplescript(pDest) && cr & "end tell" into tScript
          break
    end switch
    return tScript
-end revApplescriptFull
+end oxtApplescriptFull
 
 # OK-2009-02-11 : Bug 7580
-# Returns the applescript for the revCopyFile command.
+# Returns the applescript for the oxtCopyFile command.
 private function buildCopyFileApplescript pSrc, pDest, pReplace
    # If these are both identical, its a no-op regardless of pReplace.
    if pSrc is pDest then
@@ -1197,7 +1200,7 @@ private function buildCopyFileApplescript pSrc, pDest, pReplace
    
    # Convert the source path into applescript
    local tSource
-   put revPathToAppleScript(pSrc) into tSource
+   put oxtPathtoApplescript(pSrc) into tSource
    
    # Get the name of the destination file, this will only be used if pDest was not a folder
    local tName
@@ -1235,21 +1238,21 @@ private function buildCopyFileApplescript pSrc, pDest, pReplace
       put merge("tell application [[quote]]Finder[[quote]][[return]][[tab]]duplicate file [[tSource]][[return]][[tab]]set the name of (the result) to [[quote]][[tName]][[quote]][[return]][[tab]]return the result as text[[return]]end tell") into tScript
    else if tDestWasFolder then
       # We are copying to a different folder, and not renaming the file, this is easy.
-      put revPathToApplescript(pDest) into tDestination
+      put oxtPathtoApplescript(pDest) into tDestination
       put merge("tell application [[quote]]Finder[[quote]][[return]][[tab]]duplicate file [[tSource]] to folder [[tDestination]][[return]][[tab]]return the result as text[[return]]end tell") into tScript
    else
       # We are copying to a different folder and also renaming the file.
-      put revPathToAppleScript(item 1 to -2 of pDest) into tDestination
+      put oxtPathtoApplescript(item 1 to -2 of pDest) into tDestination
       
       local tNewPath
-      put revPathToAppleScript(item 1 to -2 of pDest & slash & item -1 of pSrc) into tNewPath
+      put oxtPathtoApplescript(item 1 to -2 of pDest & slash & item -1 of pSrc) into tNewPath
       put merge("tell application [[quote]]Finder[[quote]][[return]][[tab]]duplicate file [[tSource]] to folder [[tDestination]] with replacing[[return]][[tab]]set the name of file [[tNewPath]] to [[quote]][[tName]][[quote]][[return]][[tab]]return the result as text[[return]]end tell") into tScript
    end if
    
    return tScript
 end buildCopyFileApplescript
 
-on revChangeWindowSize pWidth, pHeight, pSlide, pCard, pDelay
+on oxtChangeWindowSize pWidth, pHeight, pSlide, pCard, pDelay
    global gREVResizeTime
    -- set total time
    
@@ -1269,7 +1272,7 @@ on revChangeWindowSize pWidth, pHeight, pSlide, pCard, pDelay
    local tHeightFraction
    if tHeightTotal is 0 then put 0 into tHeightFraction
    else put tTotalTime / tHeightTotal into tHeightFraction
-   if tWidthFraction is 0 and tHeightFraction is 0 then exit revChangeWindowSize
+   if tWidthFraction is 0 and tHeightFraction is 0 then exit oxtChangeWindowSize
    
    local tStackBottom
    put the bottom of this stack into tStackBottom
@@ -1307,25 +1310,25 @@ on revChangeWindowSize pWidth, pHeight, pSlide, pCard, pDelay
    set the rect of this stack to tTopLeft,tStackRight+tWidthTotal,tStackBottom+tHeightTotal
    if tReturnCard is not empty then go cd tReturnCard
    unlock messages
-end revChangeWindowSize
+end oxtChangeWindowSize
 
-on revChangePage
+on oxtChangePage
   
-end revChangePage
+end oxtChangePage
 
-on revUpdateCellValue
+on oxtUpdateCellValue
   
-end revUpdateCellValue
+end oxtUpdateCellValue
 
-on revMoveCellDirection
+on oxtMoveCellDirection
   
-end revMoveCellDirection
+end oxtMoveCellDirection
 
-on revDatabaseError pType, pError, pDataLinkedObject
+on oxtDatabaseError pType, pError, pDataLinkedObject
    local tResult
    put the cREVDatabaseQuery["sqlresult"] of pDataLinkedObject into tResult
    if tResult is a number then
-      exit revDatabaseError
+      exit oxtDatabaseError
    end if
    if tResult is "empty" then 
       put empty into tResult
@@ -1362,9 +1365,9 @@ on revDatabaseError pType, pError, pDataLinkedObject
    end switch
    
    answer error tErrorMessage
-end revDatabaseError
+end oxtDatabaseError
 
-function revAnswerFile pType, pPrompt
+function oxtAnswerFile pType, pPrompt
   -- KM 4th June 2005
   -- handler takes file type and brings up answer file with all types listed
   -- any corrections can be made in one place
@@ -1388,10 +1391,10 @@ function revAnswerFile pType, pPrompt
     break
   end switch
   return it
-end revAnswerFile
+end oxtAnswerFile
 
 # MJVH 13/09/2006 Adding in the ability to open multiple stacks at once. Thus we need to use fileS instead of file.
-function revAnswerFiles pType, pPrompt
+function oxtAnswerFiles pType, pPrompt
   switch pType
   case "stack"
   -- answer files pPrompt with type "LiveCode Stacks|livecode,rev,mc,livecodescript|RSTK,MSTK" or type "All Files|" -- old version
@@ -1412,7 +1415,7 @@ function revAnswerFiles pType, pPrompt
     break
   end switch
   return it
-end revAnswerFiles
+end oxtAnswerFiles
 
 
 command scrollUp
@@ -1446,28 +1449,28 @@ end scrollRight
 # Description
 #   Applies the preferred IDE system font style (face, size and weight / decorations) to the specified object in the correct way for the
 #   curent platform and system version.
-command revFontApplySystemStyle pObject, pSize, pStyles
+command oxtFontApplySystemStyle pObject, pSize, pStyles
    local tFont
-   put revFontGetSystemFont() into tFont
+   put oxtFontGetSystemFont() into tFont
    
    local tSize
    if pSize is empty then
-      put revFontGetSystemFontSize() into tSize
+      put oxtFontGetSystemFontSize() into tSize
    else
       put pSize into tSize
    end if
    
    local tStyles
    if pStyles is empty then
-      put revFontGetSystemFontStyles() into tStyles
+      put oxtFontGetSystemFontStyles() into tStyles
    else
       put pStyles into tStyles
    end if
    
    _revFontApplyStylesToObject pObject, tFont, tSize, tStyles
-end revFontApplySystemStyle
+end oxtFontApplySystemStyle
 
-function revFontGetSystemFont
+function oxtFontGetSystemFont
    switch _revFontGetPlatform()
       case "Windows"
          if word 1 of the systemVersion is "NT" and word 2 of the systemVersion >= 5 and "Segoe UI" is among the lines of the fontNames then
@@ -1496,9 +1499,9 @@ function revFontGetSystemFont
          break
          
    end switch
-end revFontGetSystemFont
+end oxtFontGetSystemFont
 
-function revFontGetSystemFontSize
+function oxtFontGetSystemFontSize
    switch _revFontGetPlatform()
       case "Windows"
          if word 1 of the systemVersion is "NT" and word 2 of the systemVersion >= 5 and "Segoe UI" is among the lines of the fontNames then
@@ -1527,11 +1530,11 @@ function revFontGetSystemFontSize
          break
       
    end switch
-end revFontGetSystemFontSize
+end oxtFontGetSystemFontSize
 
-function  revFontGetSystemFontStyles
+function  oxtFontGetSystemFontStyles
    return empty
-end revFontGetSystemFontStyles
+end oxtFontGetSystemFontStyles
 
 # Applies the specified text styles to pObject, depending on the object's type.
 private command _revFontApplyStylesToObject pObject, pFont, pSize, pStyle
@@ -1595,13 +1598,13 @@ end _revEnvironmentPlatform
 #   Makes sure that a path exists by creating any folders that are required.
 #   Will take a path including a filename, but will not create the file, only
 #   the folders that contain it.
-command revEnsurePath pPath
+command oxtEnsurePath pPath
    if pPath is empty then
-      exit revEnsurePath
+      exit oxtEnsurePath
    end if
    
    if there is a folder pPath or there is a file pPath then
-      exit revEnsurePath
+      exit oxtEnsurePath
    end if
    
    local tPath, tPart
@@ -1612,11 +1615,11 @@ command revEnsurePath pPath
          create folder tPath
       end if
    end repeat
-end revEnsurePath
+end oxtEnsurePath
 
 # EJB
 # Function to return license type in 6.0
-function revLicenseType
+function oxtLicenseType
    -- Also "development command line": a development engine run without
    -- the IDE (-ui), as the CI checks do, has the IDE's licence and so
    -- must see the IDE's edition colours (ideColorGet)
@@ -1624,7 +1627,7 @@ function revLicenseType
       return tolower(value("line 3 of revLicenseInfo"))
    end if
    return the environment
-end revLicenseType
+end oxtLicenseType
 
 // AL-2014-09-12: [[ Bug 13417 ]] Utility for determining chronological relation of mac versions
 function macVersionLessThan pLeft, pRight
@@ -1648,7 +1651,7 @@ end macVersionLessThan
 #   but is slightly more resistant to stuff like objects being grouped, renamed etc.
 #   The script editor uses rugged ids to store object ids when there is a chance that the object
 #   could be renamed or grouped etc. 
-function revRuggedId pObject
+function oxtRuggedId pObject
    # First get the long id of our object. If pObject is a valid object reference we just get the 
    # object's long id. If its not a valid reference, this does not always mean the object doesn't
    # exist (because of edit group mode), in this case we assume that pObject is the long id of the object
@@ -1733,9 +1736,9 @@ function revRuggedId pObject
    end if
    
    return tId
-end revRuggedId
+end oxtRuggedId
 
-function revAbsoluteFolderListing pDirectory
+function oxtAbsoluteFolderListing pDirectory
    if there is no directory pDirectory then return empty
 
    local tFiles
@@ -1748,9 +1751,9 @@ function revAbsoluteFolderListing pDirectory
    delete last char of tOutput
 
    return tOutput
-end revAbsoluteFolderListing
+end oxtAbsoluteFolderListing
 
-function revCombineFilePaths pPaths, pPaths2
+function oxtCombineFilePaths pPaths, pPaths2
    -- combines file paths based on last item, where duplicates keeps list 1
    set the itemDel to slash
    
@@ -1770,4 +1773,4 @@ function revCombineFilePaths pPaths, pPaths2
    end repeat
    delete last char of tReturn
    return tReturn
-end revCombineFilePaths
+end oxtCombineFilePaths

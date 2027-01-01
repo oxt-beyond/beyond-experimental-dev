@@ -36,7 +36,7 @@ The list includes stacks that are part of the OpenXTalk development
 environment (such as the message box and menu bar).
 
 References: function (control structure), stacks (function),
-openStacks (function), revLoadedStacks (function), topStack (function),
+openStacks (function), oxtLoadedStacks (function), topStack (function),
 property (glossary), main stack (glossary), return (glossary),
 loaded into memory (glossary), line (keyword), reloadStack (message),
 stack (object), defaultStack (property), substacks (property),

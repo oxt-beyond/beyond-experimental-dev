@@ -1,0 +1,29 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/inspector/editors/com.livecode.pi.decorations.livecode
+object: group id 1011 of card id 1002 of stack "revTitleBarSelector"
+replace:
+|   revUpdateDescription tDecorations|
+with:
+|   oxtUpdateDescription tDecorations|
+replace:
+|    revUpdateDescription tDecorations   |
+with:
+|    oxtUpdateDescription tDecorations   |
+replace:
+|on revUpdateDescription pDecorations|
+|  put toUpper(char 1 of pDecorations) into char 1 of pDecorations|
+|  replace comma with comma & space in pDecorations    |
+|  put pDecorations into fld "Description"|
+|end revUpdateDescription|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|on oxtUpdateDescription pDecorations|
+|  put toUpper(char 1 of pDecorations) into char 1 of pDecorations|
+|  replace comma with comma & space in pDecorations    |
+|  put pDecorations into fld "Description"|
+|end oxtUpdateDescription|

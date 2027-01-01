@@ -53,6 +53,8 @@ OXTHandlerArray::OXTHandlerArray(void)
 {
 	m_count = 0;
 	m_handlers = NULL;
+	m_other_count = 0;
+	m_others = NULL;
 }
 
 OXTHandlerArray::~OXTHandlerArray(void)
@@ -71,6 +73,13 @@ void OXTHandlerArray::clear(void)
 
 	m_handlers = NULL;
 	m_count = 0;
+
+	for(uint32_t i = 0; i < m_other_count; ++i)
+		OXTValueRelease(m_others[i] . name);
+	free(m_others);
+
+	m_others = NULL;
+	m_other_count = 0;
 }
 
 void OXTHandlerArray::append(OXTHandler *p_handler)
@@ -105,7 +114,81 @@ OXTHandler *OXTHandlerArray::find(OXTNameRef p_name)
 		else
 			return m_handlers[t_mid];
 	}
+
+	uint32_t t_other;
+	if (m_other_count != 0 && findother(p_name, t_other))
+		return m_others[t_other] . handler;
+
 	return NULL;
+}
+
+bool OXTHandlerArray::findother(OXTNameRef p_name, uint32_t& r_index)
+{
+	uint32_t t_low, t_high;
+	t_low = 0;
+	t_high = m_other_count;
+	while(t_low < t_high)
+	{
+		uint32_t t_mid;
+		t_mid = t_low + (t_high - t_low) / 2;
+
+		compare_t d;
+		d = OXTCompare(OXTNameGetCaselessSearchKey(p_name), OXTNameGetCaselessSearchKey(m_others[t_mid] . name));
+
+		if (d < 0)
+			t_high = t_mid;
+		else if (d > 0)
+			t_low = t_mid + 1;
+		else
+		{
+			r_index = t_mid;
+			return true;
+		}
+	}
+	r_index = t_low;
+	return false;
+}
+
+void OXTHandlerArray::addothernames(OXTStringRef p_other, OXTStringRef p_beginning, bool p_begins)
+{
+	for(uint32_t i = 0; i < m_count; ++i)
+	{
+		if (m_handlers[i] -> isprivate())
+			continue;
+
+		OXTStringRef t_name;
+		t_name = OXTNameGetString(m_handlers[i] -> getname());
+
+		OXTNewAutoNameRef t_other;
+		if (p_begins)
+		{
+			if (!OXTStringBeginsWith(t_name, p_beginning, kOXTStringOptionCompareCaseless))
+				continue;
+
+			OXTAutoStringRef t_rest, t_whole;
+			if (!OXTStringCopySubstring(t_name, OXTRangeMake(OXTStringGetLength(p_beginning), UINDEX_MAX), &t_rest) ||
+					!OXTStringFormat(&t_whole, "%@%@", p_other, *t_rest) ||
+					!OXTNameCreate(*t_whole, &t_other))
+				return;
+		}
+		else if (!OXTStringIsEqualTo(t_name, p_beginning, kOXTStringOptionCompareCaseless) ||
+				!OXTNameCreate(p_other, &t_other))
+			continue;
+
+		uint32_t t_index;
+		if (find(*t_other) != NULL || findother(*t_other, t_index))
+			continue;
+
+		OtherName *t_others;
+		t_others = (OtherName *)realloc(m_others, sizeof(OtherName) * (m_other_count + 1));
+		if (t_others == NULL)
+			return;
+		m_others = t_others;
+		memmove(m_others + t_index + 1, m_others + t_index, sizeof(OtherName) * (m_other_count - t_index));
+		m_others[t_index] . name = t_other . Take();
+		m_others[t_index] . handler = m_handlers[i];
+		m_other_count += 1;
+	}
 }
 
 // This method searches the handler array to determine if a handler already
@@ -504,6 +587,10 @@ Parse_stat OXTHandlerlist::parse(OXTObject *objptr, OXTDataRef script_utf8)
 {
 	Parse_stat status = PS_NORMAL;
 
+	// OXT-Beyond: the lines that give the handlers other names, two
+	// strings each (OXTScriptPoint::readalias)
+	OXTAutoStringRefArray t_aliases;
+
 	// MW-2008-01-30: [[ Bug 5781 ]] Make sure we clear the parse error stack before
 	//   parsing. Otherwise we get bogus errors...
 	if (!OXTperror -> isempty())
@@ -555,7 +642,16 @@ Parse_stat OXTHandlerlist::parse(OXTObject *objptr, OXTDataRef script_utf8)
 		{
 		case PS_NORMAL:
 			if (sp.lookup(SP_HANDLER, te) != PS_NORMAL)
+			{
+				OXTAutoStringRef t_other, t_name;
+				if (type == ST_ID && sp . readalias(&t_other, &t_name) &&
+						!(t_aliases . Push(*t_other) && t_aliases . Push(*t_name)))
+				{
+					status = PS_ERROR;
+					break;
+				}
 				sp.skip_eol();
+			}
 			else
 			{
 				OXTHandler *newhandler;
@@ -706,6 +802,9 @@ Parse_stat OXTHandlerlist::parse(OXTObject *objptr, OXTDataRef script_utf8)
 		// MW-2012-10-17: [[ Bug 10475 ]] Make sure we sort all the handler arrays!
 		for(uint32_t i = 0; i < 6; i++)
 			handlers[i] . sort();
+
+		for(uindex_t i = 0; i + 1 < t_aliases . Count(); i += 2)
+			addothernames(t_aliases[i], t_aliases[i + 1]);
 	}
 
 	if (t_is_parent_script)
@@ -741,6 +840,20 @@ Exec_stat OXTHandlerlist::findhandler(Handler_type type, OXTNameRef name, OXTHan
 		return ES_NORMAL;
 
 	return ES_NOT_FOUND;
+}
+
+void OXTHandlerlist::addothernames(OXTStringRef p_other, OXTStringRef p_name)
+{
+	bool t_begins;
+	t_begins = OXTStringEndsWithCString(p_name, (const char_t *)"*", kOXTStringOptionCompareExact);
+
+	OXTAutoStringRef t_other, t_name;
+	if (!OXTStringCopySubstring(p_other, OXTRangeMake(0, OXTStringGetLength(p_other) - (t_begins ? 1 : 0)), &t_other) ||
+			!OXTStringCopySubstring(p_name, OXTRangeMake(0, OXTStringGetLength(p_name) - (t_begins ? 1 : 0)), &t_name))
+		return;
+
+	for(uint32_t i = 0; i < 6; i++)
+		handlers[i] . addothernames(*t_other, *t_name, t_begins);
 }
 
 bool OXTHandlerlist::hashandler(Handler_type type, OXTNameRef name)

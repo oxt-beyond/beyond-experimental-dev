@@ -151,16 +151,16 @@ class TestPreferences(unittest.TestCase):
     def test_debug_properties_names_are_in_the_colour_of_a_selected_rows_words(self):
         body = code(handler(read(PREFS, 'stack_revPreferencesGUI_field_id_1475.livecodescript'), 'fFormatCols'))
         self.assertIn('set the backgroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" '
-                      'to revIDEColor("dataView_hiliteColor")', body)
+                      'to oxtIDEColor("dataView_hiliteColor")', body)
         self.assertIn('set the foregroundColor of char tFromCharNum to tToCharNum of line tcount of cd fld "fPREFFS" '
-                      'to revIDEHilitedTextColor(revIDEColor("dataView_hiliteColor"))', body)
+                      'to oxtIDEHilitedTextColor(oxtIDEColor("dataView_hiliteColor"))', body)
         # the accentColor, which is what dataView_TextHiliteColor gives: blue on that blue
         self.assertNotIn('dataView_TextHiliteColor', body)
         self.assertNotIn('the accentColor', body)
 
     def test_the_ide_library_has_what_the_pane_calls(self):
         library = read('ide', 'Toolset', 'libraries', 'revidelibrary.8.livecodescript')
-        self.assertRegex(library, r'(?m)^function revIDEHilitedTextColor pHiliteColor')
+        self.assertRegex(library, r'(?m)^function oxtIDEHilitedTextColor pHiliteColor')
         self.assertIn('"dataView_hiliteColor"', library)
 
 

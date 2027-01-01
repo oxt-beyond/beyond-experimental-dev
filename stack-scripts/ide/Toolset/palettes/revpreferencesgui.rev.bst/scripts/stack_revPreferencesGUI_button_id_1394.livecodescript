@@ -6,5 +6,5 @@ script "stack_revPreferencesGUI_button_id_1394"
 
 on mouseUp
    set the cPrePopulateScripts of stack "revPreferences" to the hilite of me
-   revUpdateAB
+   oxtUpdateAB
 end mouseUp

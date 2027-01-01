@@ -3,6 +3,9 @@
 -- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
 -- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
 
+-- The names the handlers of this library had before go on working
+alias "rev*" for "oxt*"
+
 on extensionInitialize
 	if the target is not me then
 		pass "extensionInitialize"
@@ -37,8 +40,8 @@ local lObject, lxmovevalue
   repeat with i = 1 to the number of fields
     put the long id of field i into pObject
     if (the cREVTable["cellformat"] of pObject is true) and (the cREVGeneral["table"] of pObject is true) then
-      revGetTableSettings pObject
-      revDisplayFormattedData pObject
+      oxtGetTableSettings pObject
+      oxtDisplayFormattedData pObject
     end if
   end repeat
   pass preOpenCard
@@ -46,19 +49,19 @@ end preOpenCard
 
 on focusOut
   if lObject is empty or there is not a lObject then 
-    revDeleteCellFields
+    oxtDeleteCellFields
     pass focusOut
   end if
-  revDeleteUnwantedFields
+  oxtDeleteUnwantedFields
   pass focusOut    
 end focusOut
 
 on focusIn
   if lObject is empty or there is not a lObject then 
-    revDeleteCellFields
+    oxtDeleteCellFields
     pass focusIn
   end if
-  revDeleteUnwantedFields
+  oxtDeleteUnwantedFields
   pass focusIn    
 end focusIn
 
@@ -67,7 +70,7 @@ end focusIn
 --js::20040715::new_code
 on openField
   --  try -- fix for 4555, don't access this function in standalone
-  --    set the cCurrentObject of the target to revPaletteObjects()
+  --    set the cCurrentObject of the target to oxtPaletteObjects()
   --  end try
   if word 1 of the target is "field" and the cREVGeneral["table"] of the target is "true" \
       and the cREVTable["celledit"] of the target is "true" and the lockText of the target is false
@@ -77,9 +80,9 @@ on openField
   else pass openField
 end openField
 
-on revDoFocusIn
+on oxtDoFocusIn
   focus on the target
-end revDoFocusIn
+end oxtDoFocusIn
 --js::20040715::end
 
 on exitField
@@ -93,10 +96,10 @@ on exitField
    end if
    
    if lObject is empty or there is not a lObject then 
-      revDeleteCellFields
+      oxtDeleteCellFields
       pass exitField
    end if
-   revDeleteUnwantedFields
+   oxtDeleteUnwantedFields
    
    # OK-2009-01-29 : If tOwner is not empty then it is assumed that were we editing a cell and have now finished.
    # Closefield should be sent directly to the table to simulate the standard field behavior. It should be fine to pass
@@ -113,7 +116,7 @@ end exitField
 on scrollBarDrag pValue
   if (lObject is empty) or (there is not a lObject) or (the long id of the target is lObject) or (the cREVTable["acell"] of the long id of the target is true) then 
     if (the long id of the target is lObject) then
-      revDeleteCellFields
+      oxtDeleteCellFields
     end if
     pass scrollBarDrag
   end if
@@ -122,9 +125,9 @@ on scrollBarDrag pValue
       (within(lObject, the clickLoc))
   then
     lock screen
-    revWriteCellField lObject
-    revDeleteCellFields
-    --revSetScrollInfo lObject
+    oxtWriteCellField lObject
+    oxtDeleteCellFields
+    --oxtSetScrollInfo lObject
     unlock screen
   end if
   pass scrollBarDrag
@@ -134,7 +137,7 @@ on returnInField
   if (word 1 of the tool is "browse") and \ --(within(lObject, the clickLoc)) and \
       (the cREVTable["acell"] of the long id of the target is true)
   then
-    revMoveCellDown
+    oxtMoveCellDown
   end if
   pass returnInField
 end returnInField
@@ -144,34 +147,34 @@ on tabKey
       (the cREVTable["acell"] of the long id of the target is true)
   then
     if shiftKey() is down then
-      revMoveCellLeft
+      oxtMoveCellLeft
     else
-      revMoveCellRight
+      oxtMoveCellRight
     end if
   else
     pass tabKey
   end if
 end tabKey
 
-on revDeleteUnwantedFields
+on oxtDeleteUnwantedFields
   if (word 1 of the tool is not "pointer") and \
       (the cREVTable["celledit"] of lObject is true) and \ --(within(lObject, the clickLoc)) and \
       not (within(lObject, the clickLoc))
   then
     lock screen
-    revWriteCellField lObject
-    revDeleteCellFields
+    oxtWriteCellField lObject
+    oxtDeleteCellFields
     unlock screen
   else
     lock screen
-    revDeleteCellFields
+    oxtDeleteCellFields
     unlock screen
   end if
-end revDeleteUnwantedFields
+end oxtDeleteUnwantedFields
 
-on revDeleteCellFields
+on oxtDeleteCellFields
    local tObject
-   if the cREVTable["acell"] of this card is not true then exit revDeleteCellFields  -- performance
+   if the cREVTable["acell"] of this card is not true then exit oxtDeleteCellFields  -- performance
    set the lockMessages to true  -- performance
    
    local tDefault
@@ -180,7 +183,7 @@ on revDeleteCellFields
    local tDeleteList
    put empty into tDeleteList
    if lObject is not empty then
-      set the defaultStack to revTargetStack(lObject)
+      set the defaultStack to oxtTargetStack(lObject)
    end if
    repeat with i = 1 to the number of fields
       put the long id of field i into tObject
@@ -196,29 +199,29 @@ on revDeleteCellFields
    set the cREVTable["acell"] of this card to false
    set the defaultStack to tDefault
    set the lockMessages to false
-end revDeleteCellFields
+end oxtDeleteCellFields
 
 
-on revMoveCellRight
+on oxtMoveCellRight
   local tDirection, txcell, tycell
   if the cREVTable["maxColumnCount"] of lObject is a number \
       and the cREVTable["currentxcell"] of lObject \
       >= the cREVTable["maxColumnCount"] of lObject then
     lock screen
     repeat the cREVTable["currentxcell"] of lObject - 1
-      revMoveCellLeft
+      oxtMoveCellLeft
     end repeat
-    revMoveCellDown
+    oxtMoveCellDown
     unlock screen
-    exit revMoveCellRight
+    exit oxtMoveCellRight
   end if
   lock screen
-  revWriteCellField lObject
-  revDeleteCellFields
-  revMoveNextColumn lObject
-  revCalculateCellRect lObject
-  revResizeTemplates lObject
-  revCreateCellField lObject
+  oxtWriteCellField lObject
+  oxtDeleteCellFields
+  oxtMoveNextColumn lObject
+  oxtCalculateCellRect lObject
+  oxtResizeTemplates lObject
+  oxtCreateCellField lObject
   if exists(lObject) then
     put "right" into tDirection
     put the cREVTable["currentxcell"] of lObject into txcell
@@ -226,17 +229,17 @@ on revMoveCellRight
     send "revMoveCellDirection lObject,txcell,tycell,tDirection" to lObject
   end if
   unlock screen
-end revMoveCellRight
+end oxtMoveCellRight
 
-on revMoveCellDown
+on oxtMoveCellDown
   local tDirection, txcell, tycell
   lock screen
-  revWriteCellField lObject
-  revDeleteCellFields
-  revMoveNextRow lObject
-  revCalculateCellRect lObject
-  revResizeTemplates lObject
-  revCreateCellField lObject
+  oxtWriteCellField lObject
+  oxtDeleteCellFields
+  oxtMoveNextRow lObject
+  oxtCalculateCellRect lObject
+  oxtResizeTemplates lObject
+  oxtCreateCellField lObject
   if exists(lObject) then
     put "down" into tDirection
     put the cREVTable["currentxcell"] of lObject into txcell
@@ -244,17 +247,17 @@ on revMoveCellDown
     send "revMoveCellDirection lObject,txcell,tycell,tDirection" to lObject
   end if
   unlock screen
-end revMoveCellDown
+end oxtMoveCellDown
 
-on revMoveCellUp
+on oxtMoveCellUp
   local tDirection, txcell, tycell
   lock screen
-  revWriteCellField lObject
-  revDeleteCellFields
-  revMovePrevRow lObject
-  revCalculateCellRect lObject
-  revResizeTemplates lObject
-  revCreateCellField lObject
+  oxtWriteCellField lObject
+  oxtDeleteCellFields
+  oxtMovePrevRow lObject
+  oxtCalculateCellRect lObject
+  oxtResizeTemplates lObject
+  oxtCreateCellField lObject
   if exists(lObject) then
     put "up" into tDirection
     put the cREVTable["currentxcell"] of lObject into txcell
@@ -262,17 +265,17 @@ on revMoveCellUp
     send "revMoveCellDirection lObject,txcell,tycell,tDirection" to lObject
   end if
   unlock screen
-end revMoveCellUp
+end oxtMoveCellUp
 
-on revMoveCellLeft
+on oxtMoveCellLeft
   local tDirection, txcell, tycell
   lock screen
-  revWriteCellField lObject
-  revDeleteCellFields
-  revMovePrevColumn lObject
-  revCalculateCellRect lObject
-  revResizeTemplates lObject
-  revCreateCellField lObject
+  oxtWriteCellField lObject
+  oxtDeleteCellFields
+  oxtMovePrevColumn lObject
+  oxtCalculateCellRect lObject
+  oxtResizeTemplates lObject
+  oxtCreateCellField lObject
   if exists(lObject) then
     put "left" into tDirection
     put the cREVTable["currentxcell"] of lObject into txcell
@@ -280,7 +283,7 @@ on revMoveCellLeft
     send "revMoveCellDirection lObject,txcell,tycell,tDirection" to lObject
   end if
   unlock screen
-end revMoveCellLeft
+end oxtMoveCellLeft
 
 on arrowKey pWhich
   if (word 1 of the tool is "browse") and \ --(within(lObject, the clickLoc)) and \
@@ -288,16 +291,16 @@ on arrowKey pWhich
   then
     switch pWhich
     case "right"
-      revMoveCellRight
+      oxtMoveCellRight
       break
     case "left"
-      revMoveCellLeft
+      oxtMoveCellLeft
       break
     case "up"
-      revMoveCellUp
+      oxtMoveCellUp
       break
     case "down"
-      revMoveCellDown
+      oxtMoveCellDown
       break
     end switch
   else
@@ -320,13 +323,13 @@ on closeField
    
    if (word 1 of the tool is "browse") and (the cREVTable["acell"] of tTarget) then
       lock screen
-      revWriteCellField lObject
-      revDeleteCellFields
+      oxtWriteCellField lObject
+      oxtDeleteCellFields
       unlock screen
    end if
    if there is a tTarget then
       if the cREVGeneral["table"] of tTarget then
-         revUpdateTable tTarget
+         oxtUpdateTable tTarget
       end if
    end if
    
@@ -342,7 +345,7 @@ on closeField
    pass closeField
 end closeField
 
-on revUpdateTable pTable
+on oxtUpdateTable pTable
   local tHtml, tHtml2, tText
   put the htmlText of pTable into tHtml
   put tHtml into tHtml2
@@ -353,7 +356,7 @@ on revUpdateTable pTable
   put the text of pTable into tText
   if tText is tHtml2 then set the cREVTable["currentview"] of pTable to tText
   else set the cREVTable["currentview"] of pTable to tHtml
-end revUpdateTable
+end oxtUpdateTable
 --mf::20050706::end
 
 --js::20040715::start
@@ -361,14 +364,14 @@ end revUpdateTable
 --js::20040203::start
 --    improved table field interaction with databases
 --js::20040715::old_code
---on revWriteCellField pObject
---  --revSetScrollInfo pObject
+--on oxtWriteCellField pObject
+--  --oxtSetScrollInfo pObject
 --  put the cREVTable["currentxcell"] of pObject into txcell
 --  put the cREVTable["currentycell"] of pObject into tycell 
 --  put the cREVTable["currentview"] of pObject into tNewField
---  put revGetCellName(pObject) into tFieldName 
+--  put oxtGetCellName(pObject) into tFieldName 
 --  
---  if there is not a field tFieldName then exit revWriteCellField
+--  if there is not a field tFieldName then exit oxtWriteCellField
 --  set the itemDelimiter to tab
 --  put the text of field tFieldName into tNewText
 --  put item txcell of line tycell of tNewField into tcurrentcell
@@ -419,23 +422,23 @@ end revUpdateTable
 --      put item i of line tycell of tNewField & cr after tColumnValues
 --    end repeat
 --    delete last char of tColumnValues
---    send "revUpdateDatabase pObject,txcell,tNewText,tColumnValues" to pObject
+--    send "oxtUpdateDatabase pObject,txcell,tNewText,tColumnValues" to pObject
 --  end if
---  revUpdateScrollInfo pObject
---  revDisplayFormattedData pObject
+--  oxtUpdateScrollInfo pObject
+--  oxtDisplayFormattedData pObject
 --  if exists(pObject) then
---    send "revUpdateCellValue pObject,txcell,tycell,tcurrentcell,tNewText" to pObject
+--    send "oxtUpdateCellValue pObject,txcell,tycell,tcurrentcell,tNewText" to pObject
 --  end if
---end revWriteCellField
+--end oxtWriteCellField
 --js::20040203::new_code
---on revWriteCellField pObject
---  --revSetScrollInfo pObject
+--on oxtWriteCellField pObject
+--  --oxtSetScrollInfo pObject
 --  put the cREVTable["currentxcell"] of pObject into txcell
 --  put the cREVTable["currentycell"] of pObject into tycell 
 --  put the cREVTable["currentview"] of pObject into tNewField
---  put revGetCellName(pObject) into tFieldName 
+--  put oxtGetCellName(pObject) into tFieldName 
 --  
---  if there is not a field tFieldName then exit revWriteCellField
+--  if there is not a field tFieldName then exit oxtWriteCellField
 --  set the itemDelimiter to tab
 --  put the text of field tFieldName into tNewText
 --  put item txcell of line tycell of tNewField into tcurrentcell
@@ -486,24 +489,24 @@ end revUpdateTable
 --      put item i of line tycell of tNewField & cr after tColumnValues
 --    end repeat
 --    delete last char of tColumnValues
---    send "revUpdateDatabase pObject,txcell,tycell,tNewText" to pObject
+--    send "oxtUpdateDatabase pObject,txcell,tycell,tNewText" to pObject
 --  end if
---  revUpdateScrollInfo pObject
---  revDisplayFormattedData pObject
+--  oxtUpdateScrollInfo pObject
+--  oxtDisplayFormattedData pObject
 --  if exists(pObject) then
---    send "revUpdateCellValue pObject,txcell,tycell,tcurrentcell,tNewText" to pObject
+--    send "oxtUpdateCellValue pObject,txcell,tycell,tcurrentcell,tNewText" to pObject
 --  end if
---end revWriteCellField
+--end oxtWriteCellField
 --js::20040203::new_code
-on revWriteCellField pObject
+on oxtWriteCellField pObject
   local txcell, tycell, tCurrentView, tFieldName, tFieldRef, tNewText, tNewHtmlText, tCurrentHtmlText
-  --revSetScrollInfo pObject
+  --oxtSetScrollInfo pObject
   put the cREVTable["currentxcell"] of pObject into txcell
   put the cREVTable["currentycell"] of pObject into tycell 
   put the cREVTable["currentview"] of pObject into tCurrentView
-  put revGetCellName(pObject) into tFieldName 
+  put oxtGetCellName(pObject) into tFieldName 
   
-  if there is not a field tFieldName then exit revWriteCellField
+  if there is not a field tFieldName then exit oxtWriteCellField
   put the long ID of field tFieldName into tFieldRef
   put the text of field tFieldName into tNewText
   put the htmltext of field tFieldName into tNewHtmlText
@@ -543,42 +546,42 @@ on revWriteCellField pObject
   unlock messages
   unlock screen
   -- move on with the other updates
-  revUpdateScrollInfo pObject
-  revDisplayFormattedData pObject
+  oxtUpdateScrollInfo pObject
+  oxtDisplayFormattedData pObject
   if exists(pObject) then
     send "revUpdateCellValue pObject,txcell,tycell,tcurrentcell,tNewText" to pObject
   end if
-end revWriteCellField
+end oxtWriteCellField
 --js::20040203::end
 --js::20040715::end
 
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---on revDisplayFormattedData pObject
+--on oxtDisplayFormattedData pObject
 --  put the cREVTable["currentview"] of pObject into tField
 --  set the cREVTable["formattedview"] of pObject to tField
 --  if the cREVTable["cellformat"] of pObject is true then
---    revDoFormatting pObject
+--    oxtDoFormatting pObject
 --  end if
 --  set the text of pObject to the cREVTable["formattedview"] of pObject
---end revDisplayFormattedData
+--end oxtDisplayFormattedData
 --js::20040715::new_code
-on revDisplayFormattedData pObject
+on oxtDisplayFormattedData pObject
   local tField, tFormattedView
   put the cREVTable["currentview"] of pObject into tField
   set the cREVTable["formattedview"] of pObject to tField
   if the cREVTable["cellformat"] of pObject is true then
-    revDoFormatting pObject
+    oxtDoFormatting pObject
   end if
   put the cREVTable["formattedview"] of pObject into tFormattedView
   if isHTML(tFormattedView)
   then set the htmltext of pObject to tFormattedView
   else set the text of pObject to tFormattedView
-end revDisplayFormattedData
+end oxtDisplayFormattedData
 --js::20040715::end
 
-function revPercentageDisplay pPrefixList, pNumber, pGroup
+function oxtPercentageDisplay pPrefixList, pNumber, pGroup
   local tDecimalPlaces, tFormat, tFormattedNumber
   put pPrefixList into tDecimalPlaces
   if pGroup >= (the number of items in tDecimalPlaces) then
@@ -593,9 +596,9 @@ function revPercentageDisplay pPrefixList, pNumber, pGroup
   put format(tFormat,pNumber) into tFormattedNumber
   put "%" after tFormattedNumber
   return tFormattedNumber
-end revPercentageDisplay
+end oxtPercentageDisplay
 
-function revGenericDisplay pPrefixList, pNumber, pGroup
+function oxtGenericDisplay pPrefixList, pNumber, pGroup
   local tGenericSymbol, tFormattedNumber
   set the itemDelimiter to comma
   --  put the cREVTable["genericsymbol"] of pObject into tGenericSymbol
@@ -608,9 +611,9 @@ function revGenericDisplay pPrefixList, pNumber, pGroup
   put tGeneric into tFormattedNumber
   put pNumber after tFormattedNumber
   return tFormattedNumber
-end revGenericDisplay
+end oxtGenericDisplay
 
-function revPrefixDisplay pPrefixList, pNumber, pGroup
+function oxtPrefixDisplay pPrefixList, pNumber, pGroup
   local tGenericSymbol, tFormattedNumber
   set the itemDelimiter to comma
   --  put the cREVTable["genericsymbol"] of pObject into tGenericSymbol
@@ -623,9 +626,9 @@ function revPrefixDisplay pPrefixList, pNumber, pGroup
   put tGeneric into tFormattedNumber
   put pNumber after tFormattedNumber
   return tFormattedNumber
-end revPrefixDisplay
+end oxtPrefixDisplay
 
-function revSuffixDisplay pPrefixList, pNumber, pGroup
+function oxtSuffixDisplay pPrefixList, pNumber, pGroup
   local tGenericSymbol, tFormattedNumber
   set the itemDelimiter to comma
   --  put the cREVTable["genericsymbol"] of pObject into tGenericSymbol
@@ -638,9 +641,9 @@ function revSuffixDisplay pPrefixList, pNumber, pGroup
   put pNumber into tFormattedNumber
   put tGeneric after tFormattedNumber
   return tFormattedNumber
-end revSuffixDisplay
+end oxtSuffixDisplay
 
-function revDecimalDisplay pPrefixList, pNumber, pGroup
+function oxtDecimalDisplay pPrefixList, pNumber, pGroup
   local tDecimalPlaces, tFormat, tFormattedNumber
   set the itemDelimiter to comma
   --  put the cREVTable["decimalplaces"] of pObject into tDecimalPlaces
@@ -655,9 +658,9 @@ function revDecimalDisplay pPrefixList, pNumber, pGroup
   put "f" after tFormat
   put format(tFormat,pNumber) into tFormattedNumber
   return tFormattedNumber
-end revDecimalDisplay
+end oxtDecimalDisplay
 
-function revScientificDisplay pPrefixList, pNumber, pGroup
+function oxtScientificDisplay pPrefixList, pNumber, pGroup
   local tScientificPlaces, tFormat, tFormattedNumber
   set the itemDelimiter to comma
   --  put the cREVTable["scientificplaces"] of pObject into tScientificPlaces
@@ -672,9 +675,9 @@ function revScientificDisplay pPrefixList, pNumber, pGroup
   put "e" after tFormat
   put format(tFormat,pNumber) into tFormattedNumber
   return tFormattedNumber
-end revScientificDisplay
+end oxtScientificDisplay
   
-function revDateDisplay pPrefixList, pNumber, pGroup
+function oxtDateDisplay pPrefixList, pNumber, pGroup
   local tDateType, tFormattedNumber
   set the itemDelimiter to comma
   --  put the cREVTable["datetypes"] of pObject into tDateType
@@ -703,9 +706,9 @@ function revDateDisplay pPrefixList, pNumber, pGroup
   
   put pNumber into tFormattedNumber
   return tFormattedNumber
-end revDateDisplay
+end oxtDateDisplay
     
-on revDoFormatting pObject
+on oxtDoFormatting pObject
   local tFormatList, tCellList, tTypeList, tType, tPrefixList
   put the cREVTable["formatlist"] of pObject into tFormatList
   if tFormatList is not empty then
@@ -719,45 +722,45 @@ on revDoFormatting pObject
         put item 2 of tTypeList into tPrefixList
         switch tType
         case "Date"
-          revDateFormat pObject,tCellList,tPrefixList
+          oxtDateFormat pObject,tCellList,tPrefixList
           break
         case "Prefix"
-          revPrefixFormat pObject,tCellList,tPrefixList
+          oxtPrefixFormat pObject,tCellList,tPrefixList
           break
         case "Suffix"
-          revSuffixFormat pObject,tCellList,tPrefixList
+          oxtSuffixFormat pObject,tCellList,tPrefixList
           break
           --        case "Generic"
-          --          revGenericFormat pObject,tCellList,tPrefixList
+          --          oxtGenericFormat pObject,tCellList,tPrefixList
           --          break
         case "Scientific"
-          revScientificFormat pObject,tCellList,tPrefixList
+          oxtScientificFormat pObject,tCellList,tPrefixList
           break
         case "Percentage"
-          revPercentageFormat pObject,tCellList,tPrefixList
+          oxtPercentageFormat pObject,tCellList,tPrefixList
           break
         case "Decimal"
-          revDecimalFormat pObject,tCellList,tPrefixList
+          oxtDecimalFormat pObject,tCellList,tPrefixList
           break
         end switch
       end if
       set the itemDelimiter to tab
     end repeat
   end if
-  --  revPercentageFormat pObject
-  --  revGenericFormat pObject
-  --  revDecimalFormat pObject
-  --  revScientificFormat pObject
-  --  revDateFormat pObject
-end revDoFormatting
+  --  oxtPercentageFormat pObject
+  --  oxtGenericFormat pObject
+  --  oxtDecimalFormat pObject
+  --  oxtScientificFormat pObject
+  --  oxtDateFormat pObject
+end oxtDoFormatting
 
-on revDecimalFormat pObject,pCellList,pPrefixList
+on oxtDecimalFormat pObject,pCellList,pPrefixList
   local tRawList, tList, tCell, txcell, tycell, tgroup, tValue, tFormattedValue
   --  if the cREVTable["decimalformat"] of pObject is not empty then 
   --    put the cREVTable["decimalformat"] of pObject into tRawList
   if pCellList is not empty then
     put pCellList into tRawList
-    put revUnParseCellList(tRawList) into tList
+    put oxtUnParseCellList(tRawList) into tList
     set the itemDelimiter to space
     repeat with i = 1 to the number of items in tList
       put item i of tList into tCell
@@ -765,23 +768,23 @@ on revDecimalFormat pObject,pCellList,pPrefixList
       put item 1 of tCell into txcell
       put item 2 of tCell into tycell
       put item 3 of tCell into tgroup
-      put revReadCellValue(pObject,txcell,tycell) into tValue
+      put oxtReadCellValue(pObject,txcell,tycell) into tValue
       if (tValue is not empty) and (tValue is a number) then
-        put revDecimalDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
-        revWriteCellValue pObject,txcell,tycell,tFormattedValue
+        put oxtDecimalDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
+        oxtWriteCellValue pObject,txcell,tycell,tFormattedValue
       end if
       set the itemDelimiter to space
     end repeat
   end if
-end revDecimalFormat
+end oxtDecimalFormat
 
-on revScientificFormat pObject,pCellList,pPrefixList
+on oxtScientificFormat pObject,pCellList,pPrefixList
   local tRawList, tList, tCell, txcell, tycell, tgroup, tValue, tFormattedValue
   --  if the cREVTable["scientificformat"] of pObject is not empty then 
   --    put the cREVTable["scientificformat"] of pObject into tRawList
   if pCellList is not empty then
     put pCellList into tRawList
-    put revUnParseCellList(tRawList) into tList
+    put oxtUnParseCellList(tRawList) into tList
     set the itemDelimiter to space
     repeat with i = 1 to the number of items in tList
       put item i of tList into tCell
@@ -789,23 +792,23 @@ on revScientificFormat pObject,pCellList,pPrefixList
       put item 1 of tCell into txcell
       put item 2 of tCell into tycell
       put item 3 of tCell into tgroup
-      put revReadCellValue(pObject,txcell,tycell) into tValue
+      put oxtReadCellValue(pObject,txcell,tycell) into tValue
       if (tValue is not empty) and (tValue is a number) then
-        put revScientificDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
-        revWriteCellValue pObject,txcell,tycell,tFormattedValue
+        put oxtScientificDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
+        oxtWriteCellValue pObject,txcell,tycell,tFormattedValue
       end if
       set the itemDelimiter to space
     end repeat
   end if
-end revScientificFormat
+end oxtScientificFormat
 
-on revDateFormat pObject,pCellList,pPrefixList
+on oxtDateFormat pObject,pCellList,pPrefixList
   local tRawList, tList, tCell, txcell, tycell, tgroup, tValue, tFormattedValue
   --  if the cREVTable["dateformat"] of pObject is not empty then 
   --    put the cREVTable["dateformat"] of pObject into tRawList
   if pCellList is not empty then
     put pCellList into tRawList
-    put revUnParseCellList(tRawList) into tList
+    put oxtUnParseCellList(tRawList) into tList
     set the itemDelimiter to space
     repeat with i = 1 to the number of items in tList
       put item i of tList into tCell
@@ -813,23 +816,23 @@ on revDateFormat pObject,pCellList,pPrefixList
       put item 1 of tCell into txcell
       put item 2 of tCell into tycell
       put item 3 of tCell into tgroup
-      put revReadCellValue(pObject,txcell,tycell) into tValue
+      put oxtReadCellValue(pObject,txcell,tycell) into tValue
       if (tValue is not empty) and (tValue is a date) then
-        put revDateDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
-        revWriteCellValue pObject,txcell,tycell,tFormattedValue
+        put oxtDateDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
+        oxtWriteCellValue pObject,txcell,tycell,tFormattedValue
       end if
       set the itemDelimiter to space
     end repeat
   end if
-end revDateFormat
+end oxtDateFormat
     
-on revPercentageFormat pObject,pCellList,pPrefixList
+on oxtPercentageFormat pObject,pCellList,pPrefixList
   local tRawList, tList, tCell, txcell, tycell, tgroup, tValue, tFormattedValue
   --  if the cREVTable["percentageformat"] of pObject is not empty then 
   --    put the cREVTable["percentageformat"] of pObject into tRawList
   if pCellList is not empty then
     put pCellList into tRawList
-    put revUnParseCellList(tRawList) into tList
+    put oxtUnParseCellList(tRawList) into tList
     set the itemDelimiter to space
     repeat with i = 1 to the number of items in tList
       put item i of tList into tCell
@@ -837,23 +840,23 @@ on revPercentageFormat pObject,pCellList,pPrefixList
       put item 1 of tCell into txcell
       put item 2 of tCell into tycell
       put item 3 of tCell into tgroup
-      put revReadCellValue(pObject,txcell,tycell) into tValue
+      put oxtReadCellValue(pObject,txcell,tycell) into tValue
       if (tValue is not empty) and (tValue is a number) then
-        put revPercentageDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
-        revWriteCellValue pObject,txcell,tycell,tFormattedValue
+        put oxtPercentageDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
+        oxtWriteCellValue pObject,txcell,tycell,tFormattedValue
       end if
       set the itemDelimiter to space
     end repeat
   end if
-end revPercentageFormat
+end oxtPercentageFormat
 
-on revGenericFormat pObject,pCellList,pPrefixList
+on oxtGenericFormat pObject,pCellList,pPrefixList
   local tRawList, tList, tCell, txcell, tycell, tgroup, tValue, tFormattedValue
   --  if the cREVTable["genericformat"] of pObject is not empty then 
   --    put the cREVTable["genericformat"] of pObject into tRawList
   if pCellList is not empty then
     put pCellList into tRawList
-    put revUnParseCellList(tRawList) into tList
+    put oxtUnParseCellList(tRawList) into tList
     set the itemDelimiter to space
     repeat with i = 1 to the number of items in tList
       put item i of tList into tCell
@@ -861,23 +864,23 @@ on revGenericFormat pObject,pCellList,pPrefixList
       put item 1 of tCell into txcell
       put item 2 of tCell into tycell
       put item 3 of tCell into tgroup
-      put revReadCellValue(pObject,txcell,tycell) into tValue
+      put oxtReadCellValue(pObject,txcell,tycell) into tValue
       if tValue is not empty then
-        put revGenericDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
-        revWriteCellValue pObject,txcell,tycell,tFormattedValue
+        put oxtGenericDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
+        oxtWriteCellValue pObject,txcell,tycell,tFormattedValue
       end if
       set the itemDelimiter to space
     end repeat
   end if
-end revGenericFormat
+end oxtGenericFormat
 
-on revPrefixFormat pObject,pCellList,pPrefixList
+on oxtPrefixFormat pObject,pCellList,pPrefixList
   local tRawList, tList, tCell, txcell, tycell, tgroup, tValue, tFormattedValue
   --  if the cREVTable["genericformat"] of pObject is not empty then 
   --    put the cREVTable["genericformat"] of pObject into tRawList
   if pCellList is not empty then
     put pCellList into tRawList
-    put revUnParseCellList(tRawList) into tList
+    put oxtUnParseCellList(tRawList) into tList
     set the itemDelimiter to space
     repeat with i = 1 to the number of items in tList
       put item i of tList into tCell
@@ -885,23 +888,23 @@ on revPrefixFormat pObject,pCellList,pPrefixList
       put item 1 of tCell into txcell
       put item 2 of tCell into tycell
       put item 3 of tCell into tgroup
-      put revReadCellValue(pObject,txcell,tycell) into tValue
+      put oxtReadCellValue(pObject,txcell,tycell) into tValue
       if tValue is not empty then
-        put revPrefixDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
-        revWriteCellValue pObject,txcell,tycell,tFormattedValue
+        put oxtPrefixDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
+        oxtWriteCellValue pObject,txcell,tycell,tFormattedValue
       end if
       set the itemDelimiter to space
     end repeat
   end if
-end revPrefixFormat
+end oxtPrefixFormat
 
-on revSuffixFormat pObject,pCellList,pPrefixList
+on oxtSuffixFormat pObject,pCellList,pPrefixList
   local tRawList, tList, tCell, txcell, tycell, tgroup, tValue, tFormattedValue
   --  if the cREVTable["genericformat"] of pObject is not empty then 
   --    put the cREVTable["genericformat"] of pObject into tRawList
   if pCellList is not empty then
     put pCellList into tRawList
-    put revUnParseCellList(tRawList) into tList
+    put oxtUnParseCellList(tRawList) into tList
     set the itemDelimiter to space
     repeat with i = 1 to the number of items in tList
       put item i of tList into tCell
@@ -909,17 +912,17 @@ on revSuffixFormat pObject,pCellList,pPrefixList
       put item 1 of tCell into txcell
       put item 2 of tCell into tycell
       put item 3 of tCell into tgroup
-      put revReadCellValue(pObject,txcell,tycell) into tValue
+      put oxtReadCellValue(pObject,txcell,tycell) into tValue
       if tValue is not empty then
-        put revSuffixDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
-        revWriteCellValue pObject,txcell,tycell,tFormattedValue
+        put oxtSuffixDisplay(pPrefixList,tValue,tgroup) into tFormattedValue
+        oxtWriteCellValue pObject,txcell,tycell,tFormattedValue
       end if
       set the itemDelimiter to space
     end repeat
   end if
-end revSuffixFormat
+end oxtSuffixFormat
 
-function revUnParseCellList pRawList
+function oxtUnParseCellList pRawList
   local tCellList, tRawCell, topleftcell, bottomrightcell, columnstart, columnfinish, rowstart, rowfinish
   set the itemDelimiter to space
   put empty into tCellList
@@ -948,9 +951,9 @@ function revUnParseCellList pRawList
     delete the last char of tCellList  
   end if
   return tCellList
-end revUnParseCellList
+end oxtUnParseCellList
 
-function revParseCellList pObject, pColumnList
+function oxtParseCellList pObject, pColumnList
   local maxrows, tParseList, tParseColumn, leftcolumn, rightcolumn
   set the itemDelimiter to comma
   put the cREVTable["viewablerows"] of pObject into maxrows
@@ -971,7 +974,7 @@ function revParseCellList pObject, pColumnList
     delete last char of tParseList  
   end if
   return tParseList
-end revParseCellList
+end oxtParseCellList
 
 on mouseUp
   if (word 1 of the tool is "browse") and \
@@ -980,13 +983,13 @@ on mouseUp
       (within(the long id of the target, the clickLoc))
   then
     lock screen
-    revDeleteCellFields
+    oxtDeleteCellFields
     put the long id of the target into lObject
-    revGetTableSettings lObject
-    revCalculateCellLoc lObject
-    revCalculateCellRect lObject
-    revResizeTemplates lObject
-    revCreateCellField lObject
+    oxtGetTableSettings lObject
+    oxtCalculateCellLoc lObject
+    oxtCalculateCellRect lObject
+    oxtResizeTemplates lObject
+    oxtCreateCellField lObject
     unlock screen
   end if
   pass mouseUp
@@ -995,7 +998,7 @@ end mouseUp
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---on revGetTableSettings pObject
+--on oxtGetTableSettings pObject
 --  set the cREVTable["currentxmouseloc"] of pObject to item 1 of the clickloc
 --  set the cREVTable["currentymouseloc"] of pObject to item 2 of the clickloc
 --  set the cREVTable["leftfieldloc"] of pObject to item 1 of the rect of pObject
@@ -1012,11 +1015,11 @@ end mouseUp
 --  if the cREVTable["currentview"] of pObject is empty then
 --    set the cREVTable["currentview"] of pObject to the text of pObject
 --  end if
---  revCalculateCellSpacing pObject
---  revCalculateViewableArea pObject
---end revGetTableSettings
+--  oxtCalculateCellSpacing pObject
+--  oxtCalculateViewableArea pObject
+--end oxtGetTableSettings
 --js::20040715::new_code
-on revGetTableSettings pObject
+on oxtGetTableSettings pObject
    set the cREVTable["currentxmouseloc"] of pObject to item 1 of the clickloc
    set the cREVTable["currentymouseloc"] of pObject to item 2 of the clickloc
    set the cREVTable["leftfieldloc"] of pObject to item 1 of the rect of pObject
@@ -1039,45 +1042,45 @@ on revGetTableSettings pObject
       set the cREVTable["currentview"] of pObject to the htmltext of pObject
    end if
    
-   revCalculateCellSpacing pObject
+   oxtCalculateCellSpacing pObject
    
-   revCalculateViewableArea pObject   
-end revGetTableSettings
+   oxtCalculateViewableArea pObject   
+end oxtGetTableSettings
 --js::20040715::end
 
-on revMoveNextRow pObject
+on oxtMoveNextRow pObject
   local tycell
   put the cREVTable["currentycell"] of pObject into tycell  
   if tycell >= 1 then
     set the cREVTable["currentycell"] of pObject to (tycell + 1)
   end if
-end revMoveNextRow
+end oxtMoveNextRow
 
-on revMovePrevRow pObject
+on oxtMovePrevRow pObject
   local tycell
   put the cREVTable["currentycell"] of pObject into tycell  
   if tycell > 1 then
     set the cREVTable["currentycell"] of pObject to (tycell - 1)
   end if
-end revMovePrevRow
+end oxtMovePrevRow
 
-on revMoveNextColumn pObject
+on oxtMoveNextColumn pObject
   local txcell
   put the cREVTable["currentxcell"] of pObject into txcell
   if txcell >= 1 then
     set the cREVTable["currentxcell"] of pObject to (txcell + 1)
   end if
-end revMoveNextColumn
+end oxtMoveNextColumn
 
-on revMovePrevColumn pObject
+on oxtMovePrevColumn pObject
   local txcell
   put the cREVTable["currentxcell"] of pObject into txcell
    if txcell > 1 then
     set the cREVTable["currentxcell"] of pObject to (txcell - 1)
   end if
-end revMovePrevColumn
+end oxtMovePrevColumn
 
-on revCalculateCellSpacing pObject
+on oxtCalculateCellSpacing pObject
   local tnumbertabs, tyspacing
   put the cREVTable["numbertabstops"] of pObject into tnumbertabs
    if tnumbertabs = 1 then
@@ -1088,12 +1091,12 @@ on revCalculateCellSpacing pObject
   put the effective textheight of pObject into tyspacing
   set the cREVTable["cellxspacing"] of pObject to txspacing
   set the cREVTable["cellyspacing"] of pObject to tyspacing
-end revCalculateCellSpacing
+end oxtCalculateCellSpacing
 
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---on revCreateNextColumn pObject, pNumberofColumns
+--on oxtCreateNextColumn pObject, pNumberofColumns
 --  put the cREVTable["currentxcell"] of pObject into txcell
 --  put the cREVTable["currentycell"] of pObject into tycell 
 --  put the cREVTable["currentview"] of pObject into tNewField
@@ -1107,12 +1110,12 @@ end revCalculateCellSpacing
 --  end repeat
 --  put tNewline into line tycell of tNewField
 --  set the cREVTable["currentview"] of pObject to tNewField 
---  revDisplayFormattedData pObject
---end revCreateNextColumn
+--  oxtDisplayFormattedData pObject
+--end oxtCreateNextColumn
 --js::20040715::new_code
 
 -- new code implemented 25th august 2004
-on revCreateNextColumn pObject, pNumberofColumns
+on oxtCreateNextColumn pObject, pNumberofColumns
   local txcell, tycell, tCurrentView, tFieldRef
   put the cREVTable["currentxcell"] of pObject into txcell
   put the cREVTable["currentycell"] of pObject into tycell
@@ -1144,15 +1147,15 @@ on revCreateNextColumn pObject, pNumberofColumns
   unlock messages
   unlock screen
   set the cREVTable["currentview"] of pObject to tCurrentView
-  revDisplayFormattedData pObject
-end revCreateNextColumn
+  oxtDisplayFormattedData pObject
+end oxtCreateNextColumn
 
 --js::20040715::end
 
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---on revCheckNextColumn pObject
+--on oxtCheckNextColumn pObject
 --  put the cREVTable["currentxcell"] of pObject into txcell
 --  put the cREVTable["currentycell"] of pObject into tycell 
 --  set the itemDelimiter to tab
@@ -1168,10 +1171,10 @@ end revCreateNextColumn
 --    put tNewline into line tycell of tNewField
 --  end if
 --  set the cREVTable["currentview"] of pObject to tNewField 
---  revDisplayFormattedData pObject
---end revCheckNextColumn
+--  oxtDisplayFormattedData pObject
+--end oxtCheckNextColumn
 --js::20040715::new_code
-on revCheckNextColumn pObject
+on oxtCheckNextColumn pObject
   local txcell, tycell, tCurrentView, tColumns
   put the cREVTable["currentxcell"] of pObject into txcell
   put the cREVTable["currentycell"] of pObject into tycell 
@@ -1191,14 +1194,14 @@ on revCheckNextColumn pObject
   unlock messages
   unlock screen
   set the cREVTable["currentview"] of pObject to tCurrentView
-  revDisplayFormattedData pObject
-end revCheckNextColumn
+  oxtDisplayFormattedData pObject
+end oxtCheckNextColumn
 --js::20040715::end
 
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---on revCheckNextRow pObject
+--on oxtCheckNextRow pObject
 --  put the cREVTable["currentxcell"] of pObject into txcell
 --  put the cREVTable["currentycell"] of pObject into tycell 
 --  put the number of lines of the cREVTable["currentview"] of pObject into tMaxRows 
@@ -1229,10 +1232,10 @@ end revCheckNextColumn
 --    end if
 --  end if
 --  set the cREVTable["currentview"] of pObject to tNewField 
---  revDisplayFormattedData pObject
---end revCheckNextRow
+--  oxtDisplayFormattedData pObject
+--end oxtCheckNextRow
 --js::20040715::new_code
-on revCheckNextRow pObject
+on oxtCheckNextRow pObject
   local txcell, tycell, tCurrentView, tFieldRef, tMaxRows, tMaxColumns
   put the cREVTable["currentxcell"] of pObject into txcell
   put the cREVTable["currentycell"] of pObject into tycell 
@@ -1279,8 +1282,8 @@ on revCheckNextRow pObject
   unlock messages
   unlock screen
   set the cREVTable["currentview"] of pObject to tCurrentView
-  revDisplayFormattedData pObject
-end revCheckNextRow
+  oxtDisplayFormattedData pObject
+end oxtCheckNextRow
 --js::20040715::end
 
 # OK-2008-01-25 : Refactored and optimized duplicated code
@@ -1313,9 +1316,9 @@ end calculateMaxColumns
 
 
 
-on revCalculateCellLoc pObject
+on oxtCalculateCellLoc pObject
   local txmouseloc, tymouseloc, txfieldloc, tyfieldloc, thscroll, tvscroll, txspacing, tyspacing, tnumbertabs, tcolumnpixel, trowpixel, txpixel, typixel, txcount, tycount
-  revUpdateScrollInfo pObject
+  oxtUpdateScrollInfo pObject
   put the cREVTable["currentxmouseloc"] of pObject into txmouseloc
   put the cREVTable["currentymouseloc"] of pObject into tymouseloc
   put the cREVTable["leftfieldloc"] of pObject into txfieldloc
@@ -1370,13 +1373,13 @@ on revCalculateCellLoc pObject
    
   set the cREVTable["currentxcell"] of pObject to txcount
   set the cREVTable["currentycell"] of pObject to tycount  
-end revCalculateCellLoc
+end oxtCalculateCellLoc
 
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---on revCalculateViewableArea pObject
---  revUpdateScrollInfo pObject
+--on oxtCalculateViewableArea pObject
+--  oxtUpdateScrollInfo pObject
 --  put the cREVTable["rightfieldloc"] of pObject into txmouseloc
 --  put the cREVTable["bottomfieldloc"] of pObject into tymouseloc
 --  put the cREVTable["leftfieldloc"] of pObject into txfieldloc
@@ -1434,11 +1437,11 @@ end revCalculateCellLoc
 --  
 --  set the cREVTable["viewablecolumns"] of pObject to txcount
 --  set the cREVTable["viewablerows"] of pObject to tycount  
---end revCalculateViewableArea
+--end oxtCalculateViewableArea
 --js::20040715::new_code
-on revCalculateViewableArea pObject
+on oxtCalculateViewableArea pObject
    local txmouseloc, tymouseloc, txfieldloc, tyfieldloc, thscroll, tvscroll, txspacing, tyspacing, tnumbertabs, tcurrentview, tMaxRows, tcolumnpixel, trowpixel, txpixel, typixel, txcount, tycount, tMaxColumns
-   revUpdateScrollInfo pObject
+   oxtUpdateScrollInfo pObject
    put the cREVTable["rightfieldloc"] of pObject into txmouseloc
    put the cREVTable["bottomfieldloc"] of pObject into tymouseloc
    put the cREVTable["leftfieldloc"] of pObject into txfieldloc
@@ -1507,7 +1510,7 @@ on revCalculateViewableArea pObject
    set the cREVTable["viewablecolumns"] of pObject to txcount
    set the cREVTable["viewablerows"] of pObject to tycount  
 
-end revCalculateViewableArea
+end oxtCalculateViewableArea
 --js::20040715::end
 
 // SN-2015-06-24: [[ ImprovedTable ]] Take in consideration spaceBelow,
@@ -1539,9 +1542,9 @@ private function isHTML pText
    return tresult
 end isHTML
 
-on revCalculateCellRect pObject
+on oxtCalculateCellRect pObject
   local txfieldloc, tyfieldloc, trightfieldloc, tscrollbarwidth, thscroll, tvscroll, txspacing, tyspacing, txcell, tycell, tnumbertabs, tcellvalue, txpixel, typixel, ttoprect, tBottomrect, tTestHScroll, tCreateColumn, txmoveorg
-  revUpdateScrollInfo pObject
+  oxtUpdateScrollInfo pObject
   put the cREVTable["leftfieldloc"] of pObject into txfieldloc
   put the cREVTable["topfieldloc"] of pObject into tyfieldloc 
   put the cREVTable["rightfieldloc"] of pObject into trightfieldloc
@@ -1553,8 +1556,8 @@ on revCalculateCellRect pObject
   put the cREVTable["currentxcell"] of pObject into txcell
   put the cREVTable["currentycell"] of pObject into tycell
   put the cREVTable["numbertabstops"] of pObject into tnumbertabs  
-  --  put revReadCellValue(pObject,txcell,tycell) into tcellvalue
-  put revReadCellValue(pObject,txcell,tycell,"html") into tcellvalue
+  --  put oxtReadCellValue(pObject,txcell,tycell) into tcellvalue
+  put oxtReadCellValue(pObject,txcell,tycell,"html") into tcellvalue
   set the cREVTable["currentcellvalue"] of pObject to tcellvalue
   set the itemDelimiter to comma
   
@@ -1600,12 +1603,12 @@ on revCalculateCellRect pObject
   
   // SN-2015-06-24: [[ ImprovedTableNav ]] Use the bottom fudge
   if tbottomrect > (the cREVTable["bottomfieldloc"] of pObject - the cREVTable["scrollbarwidth"] of pObject - t_bottom_fudge) then
-    revCheckNextRow pObject
+    oxtCheckNextRow pObject
     // SN-2015-06-24: [[ ImprovedTableNav ]] Refactored line height calculation
      put lineHeight(pObject, tycell, tyspacing) into tymove
     put tvscroll + tymove into tnewvscroll
     set the cREVTable["currentvscroll"] of pObject to tnewvscroll
-    revUpdateScrollInfo pObject
+    oxtUpdateScrollInfo pObject
     put ttoprect - tymove into ttoprect
     put tbottomrect - tymove into tbottomrect
  end if
@@ -1623,10 +1626,10 @@ on revCalculateCellRect pObject
       put ttoprect + tymove into ttoprect
       put tbottomrect + tymove into tbottomrect
     end if
-    revUpdateScrollInfo pObject
+    oxtUpdateScrollInfo pObject
   end if
   if trightrect > (the cREVTable["rightfieldloc"] of pObject - the cREVTable["scrollbarwidth"] of pObject - t_right_fudge) then
-    revCheckNextColumn pObject
+    oxtCheckNextColumn pObject
     if txcell <= tnumbertabs then
       if txcell = 1 then
         put (item txcell of the tabStops of pObject) into txmove
@@ -1645,13 +1648,13 @@ on revCalculateCellRect pObject
       put trightfieldloc - tscrollbarwidth into trightrect
     end if
     set the cREVTable["currenthscroll"] of pObject to tnewhscroll
-    revUpdateScrollInfo pObject
+    oxtUpdateScrollInfo pObject
     -- creates extra columns if necessary for the scrollbar
     put the hscroll of pObject into tTestHScroll
     put 1 into tCreateColumn
     repeat until tTestHScroll = tnewhscroll
-      revCreateNextColumn pObject, tCreateColumn
-      revUpdateScrollInfo pObject
+      oxtCreateNextColumn pObject, tCreateColumn
+      oxtUpdateScrollInfo pObject
       put the hscroll of pObject into tTestHScroll
     end repeat
  end if
@@ -1677,7 +1680,7 @@ on revCalculateCellRect pObject
       put trightfieldloc - tscrollbarwidth into trightrect
     end if
     set the cREVTable["currenthscroll"] of pObject to tnewhscroll
-    revUpdateScrollInfo pObject
+    oxtUpdateScrollInfo pObject
   end if
   
   // SN-2015-06-23: [[ ImprovedTableNav ]] Aesthetical fudge, to have
@@ -1705,9 +1708,9 @@ on revCalculateCellRect pObject
      put 0 into tEditionCellTopMargin
      end if
   set the cRevTable["topmargincell"] of pObject to tEditionCellTopMargin
-end revCalculateCellRect
+end oxtCalculateCellRect
 
-function revGetCellRect pObject
+function oxtGetCellRect pObject
   local tResult
   put the cREVTable["leftcellloc"] of pObject into tResult
   put "," after tResult
@@ -1717,28 +1720,28 @@ function revGetCellRect pObject
   put "," after tResult
   put the cREVTable["bottomcellloc"] of pObject after tResult 
   return tResult
-end revGetCellRect
+end oxtGetCellRect
 
-function revGetCellName pObject
+function oxtGetCellName pObject
   local tResult
   put "revCell-" into tResult
   put the cREVTable["currentxcell"] of pObject after tResult
   put "," after tResult
   put the cREVTable["currentycell"] of pObject after tResult 
   return tResult
-end revGetCellName
+end oxtGetCellName
 
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---function revReadCellValue pObject, pColumn, pRow
+--function oxtReadCellValue pObject, pColumn, pRow
 --  set the itemDelimiter to tab
 --  put the cREVTable["currentview"] of pObject into tField
 --  put item pColumn of line pRow of tField into tValue
 --  return tValue
---end revReadCellValue
+--end oxtReadCellValue
 --js::20040715::new_code
-function revReadCellValue pObject, pColumn, pRow, pFormat
+function oxtReadCellValue pObject, pColumn, pRow, pFormat
   local tCurrentView, tFieldRef
   set the itemDelimiter to tab
   put the cREVTable["currentview"] of pObject into tCurrentView
@@ -1761,20 +1764,20 @@ function revReadCellValue pObject, pColumn, pRow, pFormat
   unlock messages
   unlock screen
   return tValue
-end revReadCellValue
+end oxtReadCellValue
 --js::20040715::end
 
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---on revWriteCellValue pObject, pColumn, pRow, pValue
+--on oxtWriteCellValue pObject, pColumn, pRow, pValue
 --  set the itemDelimiter to tab
 --  put the cREVTable["formattedview"] of pObject into tNewField
 --  put pValue into item pColumn of line pRow tNewField
 --  set the cREVTable["formattedview"] of pobject to tNewField
---end revWriteCellValue
+--end oxtWriteCellValue
 --js::20040715::new_code
-on revWriteCellValue pObject, pColumn, pRow, pValue
+on oxtWriteCellValue pObject, pColumn, pRow, pValue
   local tCurrentView, tFieldRef
   set the itemDelimiter to tab
   put the cREVTable["currentview"] of pObject into tCurrentView
@@ -1795,15 +1798,15 @@ on revWriteCellValue pObject, pColumn, pRow, pValue
   unlock screen
   set the cREVTable["currentview"] of pObject to tCurrentView
   set the htmlText of pObject to tCurrentView--mf::20050708 bug #2225
-end revWriteCellValue
+end oxtWriteCellValue
 --js::20040715::end
 
 --js::20040715::start
 --    fixed bug #67
 --js::20040715::old_code
---on revResizeTemplates pObject
---  put revGetCellName(pObject) into lFieldName
---  put revGetCellRect(pObject) into tRect
+--on oxtResizeTemplates pObject
+--  put oxtGetCellName(pObject) into lFieldName
+--  put oxtGetCellRect(pObject) into tRect
 --  put ((item 1 of tRect) + (item 3 of tRect)) / 2 into tavlength
 --  put ((item 2 of tRect) + (item 4 of tRect)) / 2 into tavheight
 --  put (item 3 of tRect) - (item 1 of tRect) into tLength
@@ -1822,12 +1825,12 @@ end revWriteCellValue
 --  --  set the width of the templategraphic to tLength
 --  --  set the threeD of the templategraphic to false
 --  --  set the opaque of the templategraphic to false
---end revResizeTemplates
+--end oxtResizeTemplates
 --js::20040715::new_code
-on revResizeTemplates pObject
+on oxtResizeTemplates pObject
   local lFieldName, tRect, tLength, tHeight
-  put revGetCellName(pObject) into lFieldName
-  put revGetCellRect(pObject) into tRect
+  put oxtGetCellName(pObject) into lFieldName
+  put oxtGetCellRect(pObject) into tRect
   put (item 3 of tRect) - (item 1 of tRect) into tLength
   put (item 4 of tRect) - (item 2 of tRect) into tHeight
   // SN-2015-06-24: [[ ImprovedTableNav ]] Remove use of magic numbers
@@ -1849,15 +1852,15 @@ on revResizeTemplates pObject
   
   set the cREVTable["acell"] of the templatefield to true
   set the cREVTable["acell"] of this card to true -- needed to avoid cycling through controls unnecessarily
-end revResizeTemplates
+end oxtResizeTemplates
 --js::20040715::end
 
-on revCreateCellField pObject
+on oxtCreateCellField pObject
   local tDelay, tFieldName
   put the cREVTable["celldelay"] of pObject into tDelay
-  if not revIsColumnLocked(pObject) then
-    put revGetCellName(pObject) into tFieldName
-    revCellDelay tDelay
+  if not oxtIsColumnLocked(pObject) then
+    put oxtGetCellName(pObject) into tFieldName
+    oxtCellDelay tDelay
     lock messages
     create field
     --create graphic tName
@@ -1867,14 +1870,14 @@ on revCreateCellField pObject
     reset templatefield
     --reset templategraphic
   end if
-end revCreateCellField
+end oxtCreateCellField
 
-function revIsColumnLocked pObject
+function oxtIsColumnLocked pObject
   local tColumn, tLockList, tLock
   put the cREVTable["currentxcell"] of pObject into tColumn
   if the cREVTable["columnlock"] of pObject is not empty then
     put the cREVTable["columnlock"] of pObject into tLockList
-    put revParseRangeList(tLockList) into tLock
+    put oxtParseRangeList(tLockList) into tLock
     if tColumn is among the items of tLock then
       return true
     else 
@@ -1883,9 +1886,9 @@ function revIsColumnLocked pObject
   else 
     return false
   end if
-end revIsColumnLocked
+end oxtIsColumnLocked
 
-function revParseRangeList pRawList
+function oxtParseRangeList pRawList
   local tRangeList, tRawLineList, tRawRange, tstart, tfinish
   set the itemDelimiter to comma
   put empty into tRangeList
@@ -1909,29 +1912,29 @@ function revParseRangeList pRawList
   end if
   
   return tRangeList
-end revParseRangeList
+end oxtParseRangeList
 
-on revUpdateScrollInfo pObject
+on oxtUpdateScrollInfo pObject
   lock messages
   set the hscroll of pObject to the cREVTable["currenthscroll"] of pObject
   set the vscroll of pObject to the cREVTable["currentvscroll"] of pObject
   unlock messages
-end revUpdateScrollInfo
+end oxtUpdateScrollInfo
 
-on revSetScrollInfo pObject
+on oxtSetScrollInfo pObject
   lock messages
   set the cREVTable["currenthscroll"] of pObject to the hscroll of pObject
   set the cREVTable["currentvscroll"] of pObject to the vscroll of pObject
   unlock messages
-end revSetScrollInfo
+end oxtSetScrollInfo
 
-on revCellDelay pTime
+on oxtCellDelay pTime
   if (pTime is not empty) and (pTime is a number) then
     wait for pTime milliseconds
   end if
-end revCellDelay
+end oxtCellDelay
 
-on revEmptyTable pObject
+on oxtEmptyTable pObject
   local tObject
   put the long id of pObject into tObject
   if (word 1 of tObject is "field") and (the cREVGeneral["table"] of tObject is true) and (exists(tObject)) then
@@ -1939,4 +1942,4 @@ on revEmptyTable pObject
     set the cREVTable["currentview"] of tObject to empty
     set the cREVtable["returnedview"] of tObject to empty
   end if
-end revEmptyTable
+end oxtEmptyTable

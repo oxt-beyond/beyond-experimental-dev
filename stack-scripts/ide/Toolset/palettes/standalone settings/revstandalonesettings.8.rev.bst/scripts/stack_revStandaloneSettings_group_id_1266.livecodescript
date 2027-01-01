@@ -9,7 +9,7 @@ on mouseUp
    put false into tEnable
    repeat with x = 1 to the number of buttons of me
       if the hilite of button x of me then
-         put revDownloadEngine(the short name of button x of me) into tEnable
+         put oxtDownloadEngine(the short name of button x of me) into tEnable
          if not tEnable then
             set the hilite of button x of me to false
          end if
@@ -17,7 +17,7 @@ on mouseUp
       set the cRevStandaloneSettings[the short name of button x of me] of stack the cRevTargetStack of this stack to the hilite of button x of me
    end repeat
    buildForEnabled "Windows"
-   revSetEdit
+   oxtSetEdit
    uacUpdateUIStatus
    checkUUID
    set the enabled of group "Windows" to tEnable 

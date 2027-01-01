@@ -3424,6 +3424,77 @@ void XML_xsltApplyStylesheetFile(char *args[], int nargs, char **retstring, Bool
 }
 
 EXTERNAL_BEGIN_DECLARATIONS("revXML")
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLinit", XML_Init)
+	EXTERNAL_DECLARE_FUNCTION("oxtXML_version", REVXML_Version)
+
+//HS-2010-10-11: [[ Bug 7586 ]] Reinstate libxml2 to create name spaces. Implement new liveCode commands to suppress name space creation.
+	EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTree", XML_NewDocumentNS)
+    EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTreeWithNamespaces", XML_NewDocumentNNS)
+    EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTreeFromFile", XML_NewDocumentFromFileNS)
+    EXTERNAL_DECLARE_FUNCTION("oxtCreateXMLTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
+
+    EXTERNAL_DECLARE_FUNCTION("oxtXMLText", XML_GetDocText)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLTrees", XML_Documents)
+	EXTERNAL_DECLARE_COMMAND("oxtDeleteXMLTree", XML_FreeDocument)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLAddDTD", XML_AddDTD)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLValidateDTD", XML_ValidateDTD)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLSetMaxEntityAmplification", XML_SetMaxEntityAmplification)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLMaxEntityAmplification", XML_MaxEntityAmplification)
+	EXTERNAL_DECLARE_COMMAND("oxtAppendXML", XML_AddXML)
+	EXTERNAL_DECLARE_COMMAND("oxtDeleteAllXMLTrees", XML_FreeAll)
+
+	EXTERNAL_DECLARE_COMMAND("oxtAddXMLNode", XML_AddElement)
+	EXTERNAL_DECLARE_COMMAND("oxtDeleteXMLNode", XML_RemoveElement)
+	EXTERNAL_DECLARE_COMMAND("oxtInsertXMLNode", XML_InsertElement)
+	EXTERNAL_DECLARE_COMMAND("oxtMoveXMLNode", XML_MoveElement)
+	EXTERNAL_DECLARE_COMMAND("oxtCopyXMLNode", XML_CopyElement)
+	EXTERNAL_DECLARE_COMMAND("oxtCopyRemoteXMLNode", XML_CopyRemoteElement)
+	EXTERNAL_DECLARE_COMMAND("oxtMoveRemoteXMLNode", XML_MoveRemoteElement)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLNodeContents", XML_GetElementContents)
+	EXTERNAL_DECLARE_COMMAND("oxtPutIntoXMLNode", XML_SetElementContents)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLRootNode", XML_RootName)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLFirstChild", XML_GetChildPath)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLNextSibling", XML_GetNextSiblingPath)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLPreviousSibling", XML_GetPrevSiblingPath)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLParent", XML_GetParentPath)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLNumberOfChildren", XML_ChildCount)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLChildNames", XML_Children)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLTree", XML_Tree)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLChildContents", XML_ListOfChildText)
+
+	EXTERNAL_DECLARE_COMMAND("oxtSetXMLAttribute", XML_SetAttributeValue)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttribute", XML_GetAttributeValue)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLRemoveAttribute", XML_RemoveAttribute)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttributes", XML_ListOfAttributes)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLMatchingNode", XML_FindElementByAttributeValue)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLAttributeValues", XML_ListByAttributeValue)
+// MDW-2013-06-22: [[ RevXmlXPath ]]
+	// declared preferred synonyms for consistency and sanity
+	// propose deprecating the old keywords
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLCreateTree", XML_NewDocumentNS)
+    	EXTERNAL_DECLARE_FUNCTION("oxtXMLCreateTreeWithNamespaces", XML_NewDocumentNNS)
+    	EXTERNAL_DECLARE_FUNCTION("oxtXMLCreateTreeFromFile", XML_NewDocumentFromFileNS)
+    	EXTERNAL_DECLARE_FUNCTION("oxtXMLCreateTreeFromFileWithNamespaces", XML_NewDocumentFromFileNNS)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLDeleteTree", XML_FreeDocument)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLAppend", XML_AddXML)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLDeleteAllTrees", XML_FreeAll)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLAddNode", XML_AddElement)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLDeleteNode", XML_RemoveElement)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLInsertNode", XML_InsertElement)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLMoveNode", XML_MoveElement)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLCopyNode", XML_CopyElement)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLCopyRemoteNode", XML_CopyRemoteElement)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLMoveRemoteNode", XML_MoveRemoteElement)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLPutIntoNode", XML_SetElementContents)
+	EXTERNAL_DECLARE_COMMAND("oxtXMLSetAttribute", XML_SetAttributeValue)
+
+// MDW-2013-06-22: [[ RevXmlXPath ]]
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLEvaluateXPath", XML_EvalXPath)
+	EXTERNAL_DECLARE_FUNCTION("oxtXMLDataFromXPathQuery", XML_XPathDataFromQuery)
+
+// MDW-2013-08-09: [[ RevXmlXslt ]]
+
+	// OXT-Beyond: the same by the names they had before, which go on working
 	EXTERNAL_DECLARE_FUNCTION("revXMLinit", XML_Init)
 	EXTERNAL_DECLARE_FUNCTION("revXML_version", REVXML_Version)
 

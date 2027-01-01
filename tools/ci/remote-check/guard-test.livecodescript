@@ -1,6 +1,6 @@
 script "ServerOnlyGuardTest"
 -- Beyond Remote: the Standalone Builder's guard against building a
--- server's script into a standalone (revSBServerOnlyScripts of
+-- server's script into a standalone (oxtSBServerOnlyScripts of
 -- ide-support/revsaveasstandalone.livecodescript), with the builder's
 -- script as it is (tools/ci/remote_check.py runs this with a standalone
 -- engine and -ui). REMOTE_CHECK_REPO is the checkout, REMOTE_CHECK_KIT a
@@ -89,22 +89,22 @@ command runChecks
 
    -- nothing marked: nothing found, whatever is listed
    set the stackFiles of stack "GuardMain" to "Helper,assets/deep/helper.livecodescript" & return & "Gone,no/such/file.livecodescript"
-   put revSBServerOnlyScripts("GuardMain", "assets/*" & return & "assets/about.livecodescript" & return & "!revxml" & return & "no-such-folder") into tFound
+   put oxtSBServerOnlyScripts("GuardMain", "assets/*" & return & "assets/about.livecodescript" & return & "!revxml" & return & "no-such-folder") into tFound
    check "guard a stack with no marked script builds as before", tFound is empty, tFound
    check "guard the mark in a sentence or a string marks nothing", \
-         revSBServerOnlyScripts("GuardMain", tWork & "/assets/about.livecodescript") is empty, "found"
-   check "guard no settings at all", revSBServerOnlyScripts("GuardMain", empty) is empty, "found"
+         oxtSBServerOnlyScripts("GuardMain", tWork & "/assets/about.livecodescript") is empty, "found"
+   check "guard no settings at all", oxtSBServerOnlyScripts("GuardMain", empty) is empty, "found"
 
    -- a file in the Copy Files, by each way to list one
-   put revSBServerOnlyScripts("GuardMain", "back/inner/rules.livecodescript") into tFound
+   put oxtSBServerOnlyScripts("GuardMain", "back/inner/rules.livecodescript") into tFound
    check "guard a marked file in Copy Files", tFound is (tWork & "/back/inner/rules.livecodescript"), tFound
-   put revSBServerOnlyScripts("GuardMain", tWork & "/back/inner/rules.livecodescript") into tFound
+   put oxtSBServerOnlyScripts("GuardMain", tWork & "/back/inner/rules.livecodescript") into tFound
    check "guard a marked file by its full path", tFound is (tWork & "/back/inner/rules.livecodescript"), tFound
-   put revSBServerOnlyScripts("GuardMain", "assets" & return & "back") into tFound
+   put oxtSBServerOnlyScripts("GuardMain", "assets" & return & "back") into tFound
    check "guard marked files in a folder of Copy Files, however deep", \
          the number of lines of tFound is 2 and (tWork & "/back/inner/rules.livecodescript") is among the lines of tFound \
          and (tWork & "/back/page.lc") is among the lines of tFound, tFound
-   put revSBServerOnlyScripts("GuardMain", "back/*") into tFound
+   put oxtSBServerOnlyScripts("GuardMain", "back/*") into tFound
    check "guard the same with folder/*", the number of lines of tFound is 2, tFound
    check "guard a picture is not read", not (tFound contains "picture.png"), tFound
 
@@ -125,7 +125,7 @@ command runChecks
       -- (where the system's locale gives the engine no way to name a
       -- file with such a letter, there is no such file to find)
       if there is no file (tWork & "/ends/" & tCase) and tCase begins with "with accents" then next repeat
-      put revSBServerOnlyScripts("GuardMain", "ends/" & tCase) into tFound
+      put oxtSBServerOnlyScripts("GuardMain", "ends/" & tCase) into tFound
       check "guard marked:" && tCase, tFound is (tWork & "/ends/" & tCase), tFound
       delete file (tWork & "/ends/" & tCase)
    end repeat
@@ -138,7 +138,7 @@ command runChecks
    put textEncode(tName & return & theMark() & return, "UTF-16") into tCases["utf16.livecodescript"]
    repeat for each key tCase in tCases
       writeFile tWork & "/ends/" & tCase, tCases[tCase]
-      put revSBServerOnlyScripts("GuardMain", "ends/" & tCase) into tFound
+      put oxtSBServerOnlyScripts("GuardMain", "ends/" & tCase) into tFound
       check "guard not marked:" && tCase, tFound is empty, tFound
       delete file (tWork & "/ends/" & tCase)
    end repeat
@@ -178,7 +178,7 @@ command runChecks
          end switch
          put tWork & "/first-" & tWhere & "-" & tFormat & ".livecode" into tSaved
          save stack "GuardFirst" as tSaved with format tFormat
-         put revSBServerOnlyScripts("GuardFirst", empty) into tFound
+         put oxtSBServerOnlyScripts("GuardFirst", empty) into tFound
          check "guard marked on the first line of a script in a stack file:" && tWhere & ", format" && tFormat, tFound is tSaved, tFound
       end repeat
       -- and words before it on that first line still mark nothing
@@ -186,7 +186,7 @@ command runChecks
       set the script of button "b" of stack "GuardFirst" to "x" && theMark() & return & "-- see" && theMark() && "above"
       put tWork & "/first-not-" & tFormat & ".livecode" into tSaved
       save stack "GuardFirst" as tSaved with format tFormat
-      put revSBServerOnlyScripts("GuardFirst", empty) into tFound
+      put oxtSBServerOnlyScripts("GuardFirst", empty) into tFound
       check "guard not marked: words before it on a script's first line, format" && tFormat, tFound is empty, tFound
    end repeat
    set the defaultStack to "GuardMain"
@@ -194,7 +194,7 @@ command runChecks
 
    -- the in-memory look agrees with the look through a file
    set the script of stack "GuardSub" to toUpper(theMark()) & return & "-- x" && theMark()
-   check "guard not marked in memory: another case, after other words", revSBServerOnlyScripts("GuardMain", empty) is empty, "found"
+   check "guard not marked in memory: another case, after other words", oxtSBServerOnlyScripts("GuardMain", empty) is empty, "found"
    set the script of stack "GuardSub" to empty
 
    -- 32 MB is read, more is not (said in the builder's comment)
@@ -211,9 +211,9 @@ command runChecks
    end repeat
    writeFile tWork & "/ends/big.txt", tBig & return & theMark() & return
    check "guard a mark at the end of a file just under 32 MB", \
-         revSBServerOnlyScripts("GuardMain", "ends/big.txt") is (tWork & "/ends/big.txt"), "not found"
+         oxtSBServerOnlyScripts("GuardMain", "ends/big.txt") is (tWork & "/ends/big.txt"), "not found"
    writeFile tWork & "/ends/big.txt", tBig & tBig
-   check "guard a file over 32 MB is not read", revSBServerOnlyScripts("GuardMain", "ends/big.txt") is empty, "found"
+   check "guard a file over 32 MB is not read", oxtSBServerOnlyScripts("GuardMain", "ends/big.txt") is empty, "found"
    delete file (tWork & "/ends/big.txt")
    put empty into tBig
 
@@ -222,23 +222,23 @@ command runChecks
    create button "accented"
    set the script of button "accented" of stack "GuardMain" to "-- " & numToCodepoint(233) & numToCodepoint(20385) & return & theMark() & return & "on mouseUp" & return & "end mouseUp"
    save stack "GuardMain"
-   check "guard a marked control script with letters outside ASCII, saved", revSBServerOnlyScripts("GuardMain", empty) is tMain, "not found"
+   check "guard a marked control script with letters outside ASCII, saved", oxtSBServerOnlyScripts("GuardMain", empty) is tMain, "not found"
    delete button "accented" of stack "GuardMain"
    save stack "GuardMain"
 
    -- a stack file
    set the stackFiles of stack "GuardMain" to "Rules,back/inner/rules.livecodescript"
-   put revSBServerOnlyScripts("GuardMain", empty) into tFound
+   put oxtSBServerOnlyScripts("GuardMain", empty) into tFound
    check "guard a marked script among the stackFiles", tFound is (tWork & "/back/inner/rules.livecodescript"), tFound
    set the stackFiles of stack "GuardMain" to empty
 
    -- the stack's own scripts
    set the script of stack "GuardSub" to theMark() & return & "on mouseUp" & return & "end mouseUp"
-   put revSBServerOnlyScripts("GuardMain", empty) into tFound
+   put oxtSBServerOnlyScripts("GuardMain", empty) into tFound
    check "guard a marked substack", tFound is ("the script of stack" && quote & "GuardSub" & quote), tFound
    set the script of stack "GuardSub" to empty
    set the script of stack "GuardMain" to "on mouseUp" & return & "end mouseUp" & return & "   " & theMark()
-   put revSBServerOnlyScripts("GuardMain", empty) into tFound
+   put oxtSBServerOnlyScripts("GuardMain", empty) into tFound
    check "guard a marked stack script", tFound is ("the script of stack" && quote & "GuardMain" & quote), tFound
    set the script of stack "GuardMain" to "on mouseUp" & return & "   beep" & return & "end mouseUp"
 
@@ -246,14 +246,14 @@ command runChecks
    set the defaultStack to "GuardMain"
    create button "priced"
    set the script of button "priced" of stack "GuardMain" to "on mouseUp" & return & theMark() & return & "end mouseUp"
-   put revSBServerOnlyScripts("GuardMain", empty) into tFound
+   put oxtSBServerOnlyScripts("GuardMain", empty) into tFound
    check "guard an unsaved control script is not seen (said in the builder's comment)", tFound is empty, tFound
    save stack "GuardMain"
-   put revSBServerOnlyScripts("GuardMain", empty) into tFound
+   put oxtSBServerOnlyScripts("GuardMain", empty) into tFound
    check "guard a marked control script in the saved stack file", tFound is tMain, tFound
    delete button "priced" of stack "GuardMain"
    save stack "GuardMain"
-   check "guard and gone when the control is", revSBServerOnlyScripts("GuardMain", empty) is empty, "found"
+   check "guard and gone when the control is", oxtSBServerOnlyScripts("GuardMain", empty) is empty, "found"
 
    -- the builder says so and builds nothing
    put "back" into sSettingsFiles
@@ -269,9 +269,9 @@ command runChecks
    -- the kit: the sample's application script is marked, and nothing a
    -- user is given is
    set the stackFiles of stack "GuardMain" to empty
-   put revSBServerOnlyScripts("GuardMain", tKit & "/private") into tFound
+   put oxtSBServerOnlyScripts("GuardMain", tKit & "/private") into tFound
    check "guard the sample's application script is marked", tFound is (tKit & "/private/quote-app.livecodescript"), tFound
-   check "guard nothing of the kit's client folder is marked", revSBServerOnlyScripts("GuardMain", tKit & "/client") is empty, "found"
+   check "guard nothing of the kit's client folder is marked", oxtSBServerOnlyScripts("GuardMain", tKit & "/client") is empty, "found"
    -- (in steps, each said before it is taken: on an Intel Mac the IDE's
    -- engine ended here on signal 11, twice of twice, and its last words
    -- were the check before this one)
@@ -279,7 +279,7 @@ command runChecks
    put $REMOTE_CHECK_REPO & "/ide-support/revsaveasstandalone.livecodescript" into tBuilder
    emit "NOTE guard the builder's own script:" && tBuilder
    emit "NOTE guard the builder's own script: there is a file" && (there is a file tBuilder)
-   put revSBServerOnlyScripts("GuardMain", tBuilder) into tFound
+   put oxtSBServerOnlyScripts("GuardMain", tBuilder) into tFound
    emit "NOTE guard the builder's own script: looked through"
    check "guard the builder's own script is not marked", tFound is empty, tFound
    emit "NOTE guard: the checks are done"
@@ -288,18 +288,18 @@ end runChecks
 ----------------------------------------------------------------------
 -- In place of the IDE's libraries, for revSaveAsStandalone up to the guard
 
-function revSBGetSettings pStack
+function oxtSBGetSettings pStack
    local tSettings
    put "Guard" into tSettings["name"]
    put true into tSettings["Linux x64"]
    put sSettingsFiles into tSettings["files"]
    return tSettings
-end revSBGetSettings
+end oxtSBGetSettings
 
-function revSBNoPlatforms pSettings
+function oxtSBNoPlatforms pSettings
    return false
-end revSBNoPlatforms
+end oxtSBNoPlatforms
 
-function revSBSuppressDialogs
+function oxtSBSuppressDialogs
    return true
-end revSBSuppressDialogs
+end oxtSBSuppressDialogs

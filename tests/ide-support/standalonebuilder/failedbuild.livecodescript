@@ -123,12 +123,12 @@ private command stopBuildAt pStep
       create button "front"
    end if
    set the script of button "front" of stack kHolder to \
-         "on revStandaloneProgress pStep" & return & \
+         "on oxtStandaloneProgress pStep" & return & \
          "if pStep is" && quote & pStep & quote && "then" & return & \
          "throw" && quote & kStopped && pStep & quote & return & \
          "end if" & return & \
-         "pass revStandaloneProgress" & return & \
-         "end revStandaloneProgress"
+         "pass oxtStandaloneProgress" & return & \
+         "end oxtStandaloneProgress"
    insert the script of button "front" of stack kHolder into front
    set the defaultStack to tDefault
 end stopBuildAt

@@ -51,7 +51,12 @@ def home():
 
 
 def handlers(text):
-    return {n.lower() for n in re.findall(r'^(?:on|command|function)\s+(\w+)', text, re.M | re.I)}
+    """The names that a script answers to: a library has those from before
+    too (alias "rev*" for "oxt*")."""
+    names = {n.lower() for n in re.findall(r'^(?:on|command|function)\s+(\w+)', text, re.M | re.I)}
+    if re.search(r'^alias "rev\*" for "oxt\*"$', text, re.M):
+        names |= {'rev' + n[3:] for n in names if n.startswith('oxt')}
+    return names
 
 
 def sent_to_home():
@@ -80,7 +85,7 @@ class Messages(unittest.TestCase):
     def test_the_binary_stacks_are_among_them(self):
         # (their scripts are read from their text copies, stack-scripts/)
         messages = {m for m, p in sent_to_home() if p.startswith('stack-scripts/')}
-        self.assertLessEqual({'revUpdBrowseCursors', 'revToggleScreenSharedMemory'}, messages)
+        self.assertLessEqual({'oxtUpdBrowseCursors', 'oxtToggleScreenSharedMemory'}, messages)
 
     def test_every_message_home_sends_itself_has_a_handler(self):
         text = home()
@@ -91,22 +96,22 @@ class Messages(unittest.TestCase):
 
 class TheStart(unittest.TestCase):
     def test_the_tools_palette_is_shown_at_its_end(self):
-        body = handler(home(), 'revCloseSplashFully')
-        shown = body.index('revInternal__ShowToolsAtStart')
+        body = handler(home(), 'oxtCloseSplashFully')
+        shown = body.index('oxtInternal__ShowToolsAtStart')
         self.assertLess(body.index('set the cREVLaunching of stack "Home" to false'), shown)
-        self.assertRegex(handler(home(), 'revInternal__ShowToolsAtStart'),
-                         r'\n   revInternal__InitialiseTools\nend revInternal__ShowToolsAtStart')
+        self.assertRegex(handler(home(), 'oxtInternal__ShowToolsAtStart'),
+                         r'\n   oxtInternal__InitialiseTools\nend oxtInternal__ShowToolsAtStart')
 
     def test_the_plugins_open_after_the_palettes(self):
-        body = handler(home(), 'revInternal__openStack')
+        body = handler(home(), 'oxtInternal__openStack')
         order = [body.index('\n' + ' ' * indent + step + '\n') for indent, step in (
-            (9, 'revInternal__InitialiseMenus'), (9, 'revInternal__InitialisePlugIns'),
-            (6, 'revInternal__InitialiseTools'), (6, 'revInternal__InitialiseMessageBox'),
-            (6, 'revInternal__OpenStartupPlugIns'))]
+            (9, 'oxtInternal__InitialiseMenus'), (9, 'oxtInternal__InitialisePlugIns'),
+            (6, 'oxtInternal__InitialiseTools'), (6, 'oxtInternal__InitialiseMessageBox'),
+            (6, 'oxtInternal__OpenStartupPlugIns'))]
         self.assertEqual(order, sorted(order))
-        self.assertLess(order[-1], body.index('send "revDelayClosingSplash" to me'))
-        self.assertNotIn('revIDEOpenPlugin', handler(home(), 'revInternal__InitialisePlugIns'))
-        self.assertIn('revIDEOpenPlugin', handler(home(), 'revInternal__OpenStartupPlugIns'))
+        self.assertLess(order[-1], body.index('send "oxtDelayClosingSplash" to me'))
+        self.assertNotIn('oxtIDEOpenPlugin', handler(home(), 'oxtInternal__InitialisePlugIns'))
+        self.assertIn('oxtIDEOpenPlugin', handler(home(), 'oxtInternal__OpenStartupPlugIns'))
 
 
 class TheFolderName(unittest.TestCase):
@@ -119,11 +124,11 @@ class TheFolderName(unittest.TestCase):
     def test_the_dictionary_uses_the_folder_home_makes(self):
         # lower case on Linux, as it is elsewhere. Experimental's folder there is
         # not its name in lower case, so the global is what the folder is called
-        paths = handler(home(), 'revInternal__SetupPaths')
+        paths = handler(home(), 'oxtInternal__SetupPaths')
         linux = paths[paths.index('case "Linux"'):paths.index('case "MacOS X"')]
-        named = linux.index('put revInternal__LinuxUserFolderName() into gForkName')
+        named = linux.index('put oxtInternal__LinuxUserFolderName() into gForkName')
         self.assertLess(paths.index('put kUserFolderName into gForkName'), paths.index('case "Linux"'))
-        self.assertLess(named, linux.index('slash & "." & revInternal__LinuxUserFolderName() & "/preferences"'))
+        self.assertLess(named, linux.index('slash & "." & oxtInternal__LinuxUserFolderName() & "/preferences"'))
         for name in re.findall(r'(?m)^constant k(?:Linux|Web)UserFolderName = "(.*)"$', home()):
             self.assertEqual(name, name.lower())
         body = handler(code(read(DICTIONARY)), 'hUserPrefsFolder')
@@ -135,7 +140,7 @@ class TheCheckOfAStart(unittest.TestCase):
     TITLES = {2: 'OXT-Beyond 0.2.10', 3: 'Tools', 4: starts.PLUGIN}
 
     def test_its_plugins_are_where_the_ide_looks(self):
-        paths = handler(home(), 'revInternal__SetupCustomizationPath')
+        paths = handler(home(), 'oxtInternal__SetupCustomizationPath')
         self.assertIn('put the folder & slash & "%s" into sCustomizationPath' % starts.USER_FOLDER, paths)
 
     def start(self, *events):

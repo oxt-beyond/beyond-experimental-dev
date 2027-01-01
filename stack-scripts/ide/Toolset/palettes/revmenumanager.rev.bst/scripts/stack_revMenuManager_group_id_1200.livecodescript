@@ -18,7 +18,7 @@ end mouseDown
 on mouseUp
   if the owner of the target is me then 
     put false into lMouseDown
-    revMouseReleased
+    oxtMouseReleased
   end if
   pass mouseUp
 end mouseUp
@@ -26,7 +26,7 @@ end mouseUp
 on mouseRelease
   if the owner of the target is me then 
     put false into lMouseDown
-    revMouseReleased
+    oxtMouseReleased
   end if
   pass mouseRelease
 end mouseRelease
@@ -38,7 +38,7 @@ on mouseMove x,y
   pass mouseMove
 end mouseMove
 
-on revMouseReleased
+on oxtMouseReleased
   local tMouseV, tVertical
   global gREVTextHeight
   put the mouseV - lTop into tMouseV
@@ -55,7 +55,10 @@ on revMouseReleased
   set the loc of me to item 1 of the loc of me, tVertical
   set the cREVLine of me to round (the scroll of fld "Menu Buttons"/gREVTextHeight) + tLineScroll
   set the cREVLastWidgetLine of me to empty
-end revMouseReleased
+end oxtMouseReleased
+
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
 on mouseDoubleUp
   local tNumLines

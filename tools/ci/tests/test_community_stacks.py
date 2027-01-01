@@ -16,14 +16,14 @@
 
 """File > Community Stacks...
 (ide/Toolset/palettes/community/revcommunitystacks.livecodescript,
-revIDEActionCommunityStacks and revIDECommunityStacksGetCopy), the gallery
+oxtIDEActionCommunityStacks and oxtIDECommunityStacksGetCopy), the gallery
 of stacks that people share (github.com/oxt-stacks/oxt-community-stacks)
 in the IDE. What the source can show without an engine:
 
   - the window's file is there, a script-only stack with a name of the
     IDE's own, drawn by revLearnKit;
   - the File menu has the item and its pick goes to
-    revIDEActionCommunityStacks; the web IDE leaves it out;
+    oxtIDEActionCommunityStacks; the web IDE leaves it out;
   - the key the gallery's list is checked with is the gallery's: the one
     line of signing-key.pub in its repository, as it was on 2026-11-17.
     A new key there is a new key here and in this test, and nowhere else;
@@ -149,17 +149,17 @@ class Window(unittest.TestCase):
         fetch = code(handler(self.text, 'csFetch'))
         self.assertIn('if pSite begins with "https://" then', fetch)
         # (the request itself: no word of the user or this computer)
-        get = code(handler(self.text, 'revCommunityStacksHttpGet'))
+        get = code(handler(self.text, 'oxtCommunityStacksHttpGet'))
         self.assertEqual(re.findall(r'set the httpHeaders to (.+)', get)[0],
                          '"User-Agent: OXT-Beyond" & return & "Connection: close"')
         self.assertIn('set the httpHeaders to tOldHeaders', get)
 
     def test_the_list_is_checked_before_it_is_read(self):
-        load = code(handler(self.text, 'revCommunityStacksLoad'))
-        check = load.index('revCommunityStacksVerify(tIndex, tSignature, pPublicKey)')
-        parse = load.index('revCommunityStacksParse(tIndex)')
+        load = code(handler(self.text, 'oxtCommunityStacksLoad'))
+        check = load.index('oxtCommunityStacksVerify(tIndex, tSignature, pPublicKey)')
+        parse = load.index('oxtCommunityStacksParse(tIndex)')
         self.assertLess(check, parse)
-        self.assertEqual(load.count('revCommunityStacksParse('), 1)
+        self.assertEqual(load.count('oxtCommunityStacksParse('), 1)
         # every way out before the list is read carries a problem
         before = load[:parse]
         self.assertEqual(before.count('return tOut'), before.count('into tOut["problem"]'))
@@ -167,7 +167,7 @@ class Window(unittest.TestCase):
         self.assertIn('put true into tOut["unsigned"]', load)
 
     def test_the_check_fails_closed(self):
-        verify = code(handler(self.text, 'revCommunityStacksVerify'))
+        verify = code(handler(self.text, 'oxtCommunityStacksVerify'))
         self.assertIn('put sxSignVerifyDetached(tSignature, pIndex, tKey) into tGood', verify)
         # believed only on true: an error, or anything else, is a refusal
         self.assertIn('if tGood is not true then', verify)
@@ -176,7 +176,7 @@ class Window(unittest.TestCase):
         # through
         self.assertRegex(verify, r'catch tError\s+(?:if csSodiumLeftOut\(\) then\s+return "[^"\n]+"\s+end if\s+)?'
                                  r'return "[^"\n]+"\s+end try')
-        self.assertTrue(verify.rstrip().endswith('return empty\nend revCommunityStacksVerify'))
+        self.assertTrue(verify.rstrip().endswith('return empty\nend oxtCommunityStacksVerify'))
         self.assertEqual(verify.count('return empty'), 1)
 
     def test_no_address_comes_from_the_list(self):
@@ -190,7 +190,7 @@ class Window(unittest.TestCase):
         self.assertIn('if not csIsText(tValue) or not (tValue begins with tPrefix) then', clean)
 
     def test_a_copy_is_only_the_listed_bytes(self):
-        get = code(handler(self.text, 'revCommunityStacksGet'))
+        get = code(handler(self.text, 'oxtCommunityStacksGet'))
         whole = get.index('csSha256(tZip) is not pEntry["sha256"]')
         each = get.index('csSha256(tData) is not pEntry["files"][tIndex]["sha256"]')
         write = get.index('csWrite(tDest["folder"], pEntry, tFiles)')
@@ -203,7 +203,7 @@ class Window(unittest.TestCase):
         self.assertIn('if there is a folder pFolder or there is a file pFolder then', code(handler(self.text, 'csWrite')))
 
     def test_a_copy_opens_without_running(self):
-        self.assertIn('return csOpenCopy(pFile, false)', code(handler(self.text, 'revCommunityStacksOpenToRead')))
+        self.assertIn('return csOpenCopy(pFile, false)', code(handler(self.text, 'oxtCommunityStacksOpenToRead')))
         opened = code(handler(self.text, 'csOpenCopy'))
         lock = opened.index('lock messages')
         names = opened.index('csIsIDEName(tName)')
@@ -212,7 +212,7 @@ class Window(unittest.TestCase):
         self.assertLess(lock, names)
         self.assertLess(names, go)
         self.assertLess(go, unlock)
-        self.assertIn('revIDESetTool "pointer"', opened)
+        self.assertIn('oxtIDESetTool "pointer"', opened)
         # the only places a stack of the gallery is opened: this one, and
         # Open and Run's below
         self.assertEqual(self.code.count('go stack'), 2)
@@ -221,13 +221,13 @@ class Window(unittest.TestCase):
         # Open and Run (openxtalk.org p=26654): the same checks, with
         # messages locked, and the stack opened only after they pass, with
         # messages, as File > Open opens one, and with the browse tool
-        self.assertIn('return csOpenCopy(pFile, true)', code(handler(self.text, 'revCommunityStacksOpenToRun')))
+        self.assertIn('return csOpenCopy(pFile, true)', code(handler(self.text, 'oxtCommunityStacksOpenToRun')))
         opened = code(handler(self.text, 'csOpenCopy'))
         unlock = opened.index('unlock messages')
         self.assertIn('else if pRun then\n         put true into tGo\n      else\n         go stack pFile', opened)
         run = opened.index('if tGo then\n      go stack pFile')
         self.assertLess(unlock, run)
-        self.assertIn('revIDESetTool "browse"', opened)
+        self.assertIn('oxtIDESetTool "browse"', opened)
         # a refusal sets no tGo: tGo is set only in the branch after the
         # three refusals (a name taken, the IDE's name, a substack of one)
         self.assertLess(opened.index('else if tKept is tName then'), opened.index('else if pRun then'))
@@ -443,10 +443,10 @@ class Menu(unittest.TestCase):
         self.assertLess(item - share, 400)
         pick = re.search(r'case "Community Stacks\.\.\."\n\s+(.+)\n\s+break', menubar)
         self.assertIsNotNone(pick)
-        self.assertEqual(pick.group(1), 'revIDEActionCommunityStacks')
+        self.assertEqual(pick.group(1), 'oxtIDEActionCommunityStacks')
 
     def test_the_web_ide_leaves_it_out(self):
-        web = handler(read(WEB), 'revWebIDEMenu')
+        web = handler(read(WEB), 'oxtWebIDEMenu')
         self.assertRegex(web, r'"Share Stack\.\.\.,Community Stacks\.\.\.,Quit,Exit" into tLeaveOut')
 
     def test_the_guide_says_what_it_does(self):
@@ -462,18 +462,18 @@ class Actions(unittest.TestCase):
         self.text = read(LIBRARY)
 
     def test_the_action_opens_the_window_and_not_in_the_web_ide(self):
-        action = code(handler(self.text, 'revIDEActionCommunityStacks'))
-        self.assertIn('if revEnvironmentIsWeb() then\n      return empty', action)
-        self.assertIn('dispatch "revCommunityStacksShow" to stack tFile with pSite, pPublicKey', action)
+        action = code(handler(self.text, 'oxtIDEActionCommunityStacks'))
+        self.assertIn('if oxtEnvironmentIsWeb() then\n      return empty', action)
+        self.assertIn('dispatch "oxtCommunityStacksShow" to stack tFile with pSite, pPublicKey', action)
         self.assertIn('"/palettes/community/revcommunitystacks.livecodescript"',
                       handler(self.text, '__communityStacksFile'))
 
     def test_a_copy_is_asked_about_first(self):
-        copy = code(handler(self.text, 'revIDECommunityStacksGetCopy'))
+        copy = code(handler(self.text, 'oxtIDECommunityStacksGetCopy'))
         ask = copy.index('put "Get a copy of this stack?" into tSpec["heading"]')
         agreed = copy.index('if tChoice is not "Get a Copy" then\n      return empty')
-        fetch = copy.index('dispatch "revCommunityStacksGet" to stack tFile with pEntry, pFolder, pSite')
-        opened = copy.index('dispatch "revCommunityStacksOpenToRead" to stack tFile with tResult')
+        fetch = copy.index('dispatch "oxtCommunityStacksGet" to stack tFile with pEntry, pFolder, pSite')
+        opened = copy.index('dispatch "oxtCommunityStacksOpenToRead" to stack tFile with tResult')
         self.assertLess(ask, agreed)
         self.assertLess(agreed, fetch)
         self.assertLess(fetch, opened)
@@ -491,10 +491,10 @@ class Actions(unittest.TestCase):
         # sent, so that no try waits under the copy's opening scripts: the
         # window's Get a Copy calls this inside one, and while a try waits
         # the engine shows no error (Codex review of #617)
-        self.assertIn('send "revIDECommunityStacksRunCopy tResult, tFileName" to me in 0 milliseconds', copy)
-        self.assertNotIn('revCommunityStacksOpenToRun', copy)
-        run = code(handler(self.text, 'revIDECommunityStacksRunCopy'))
-        self.assertIn('dispatch "revCommunityStacksOpenToRun" to stack __communityStacksFile() with pFile', run)
+        self.assertIn('send "oxtIDECommunityStacksRunCopy tResult, tFileName" to me in 0 milliseconds', copy)
+        self.assertNotIn('oxtCommunityStacksOpenToRun', copy)
+        run = code(handler(self.text, 'oxtIDECommunityStacksRunCopy'))
+        self.assertIn('dispatch "oxtCommunityStacksOpenToRun" to stack __communityStacksFile() with pFile', run)
         self.assertNotIn('try', run)
         self.assertIn('shows its cards bare', copy)
         self.assertIn('"Show the Folder" & return & "Done" & return & "Open and Run" & return & "Open It to Look" into tSpec["buttons"]', copy)
@@ -504,11 +504,11 @@ class Actions(unittest.TestCase):
         self.assertNotIn('://', copy)
 
     def test_every_question_falls_back_to_answer(self):
-        copy = code(handler(self.text, 'revIDECommunityStacksGetCopy'))
-        self.assertEqual(copy.count('if not revIDEKitDialog(tSpec, tChoice) then'), 2)
+        copy = code(handler(self.text, 'oxtIDECommunityStacksGetCopy'))
+        self.assertEqual(copy.count('if not oxtIDEKitDialog(tSpec, tChoice) then'), 2)
         self.assertEqual(copy.count('answer information'), 2)
         say = code(handler(self.text, '__communityStacksSay'))
-        self.assertIn('if not revIDEKitDialog(tSpec, tChoice) then\n      answer information', say)
+        self.assertIn('if not oxtIDEKitDialog(tSpec, tChoice) then\n      answer information', say)
 
 
 class Tests(unittest.TestCase):

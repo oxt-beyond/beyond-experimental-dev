@@ -40,7 +40,7 @@ end ideDocsDigest
 private on ideDocsEnsureDatabase pLocation
    local tData
    if there is not a file (pLocation & slash & "api.sqlite") then
-      put url ("binfile:" & revIDESpecialFolderPath("API") & slash & "api.sqlite") into tData
+      put url ("binfile:" & oxtIDESpecialFolderPath("API") & slash & "api.sqlite") into tData
       put tData into url ("binfile:" & pLocation & slash & "api.sqlite")
       # A fresh copy holds the distributed entries already
       if the result is empty and tData is not empty then
@@ -54,7 +54,7 @@ end ideDocsEnsureDatabase
 # fails leaves the cache as it was.
 private on ideDocsRefreshCache pConnection, pLocation
    local tSource, tDigest
-   put revIDESpecialFolderPath("API") & slash & "api.sqlite" into tSource
+   put oxtIDESpecialFolderPath("API") & slash & "api.sqlite" into tSource
    if there is not a file tSource then
       exit ideDocsRefreshCache
    end if
@@ -80,11 +80,11 @@ private function ideDocsMergeDistributed pConnection, pSource
    local tSourceUTF8, tFailed
 
    # A cache made before any extension wrote to it has no tables
-   revExecuteSQL pConnection, "CREATE TABLE IF NOT EXISTS apis(api_id integer primary key, api_name text)"
+   oxtExecuteSQL pConnection, "CREATE TABLE IF NOT EXISTS apis(api_id integer primary key, api_name text)"
    if the result is not a number then
       return "unable to create table 'apis'" & return & the result
    end if
-   revExecuteSQL pConnection, "CREATE TABLE IF NOT EXISTS dictionary_data(api_id integer," && \
+   oxtExecuteSQL pConnection, "CREATE TABLE IF NOT EXISTS dictionary_data(api_id integer," && \
          "library_name text, entry_name text, entry_type text, entry_data blob)"
    if the result is not a number then
       return "unable to create table 'dictionary_data'" & return & the result
@@ -92,12 +92,12 @@ private function ideDocsMergeDistributed pConnection, pSource
 
    # SQLite reads an attached file's name as UTF-8
    put textEncode(pSource, "UTF-8") into tSourceUTF8
-   revExecuteSQL pConnection, "ATTACH DATABASE :1 AS oxtdist", "tSourceUTF8"
+   oxtExecuteSQL pConnection, "ATTACH DATABASE :1 AS oxtdist", "tSourceUTF8"
    if the result is not a number then
       return "unable to open" && pSource & return & the result
    end if
    put ideDocsMergeAttached(pConnection) into tFailed
-   revExecuteSQL pConnection, "DETACH DATABASE oxtdist"
+   oxtExecuteSQL pConnection, "DETACH DATABASE oxtdist"
    return tFailed
 end ideDocsMergeDistributed
 
@@ -105,25 +105,25 @@ private function ideDocsMergeAttached pConnection
    local tCount, tPairs, tFailed, tAPI, tLibrary
 
    # Only a distributed file that holds entries replaces any
-   put revDataFromQuery(tab, return, pConnection, "SELECT count(*) FROM oxtdist.dictionary_data") into tCount
+   put oxtDataFromQuery(tab, return, pConnection, "SELECT count(*) FROM oxtdist.dictionary_data") into tCount
    if tCount is not an integer or tCount < 1 then
       return "no distributed entries" & return & tCount
    end if
    # Each distributed library, with the name of its API
-   put revDataFromQuery(tab, return, pConnection, \
+   put oxtDataFromQuery(tab, return, pConnection, \
          "SELECT DISTINCT s.api_name, d.library_name FROM oxtdist.dictionary_data d" && \
          "JOIN oxtdist.apis s ON s.api_id = d.api_id") into tPairs
    if tPairs is empty or tPairs begins with "revdberr" then
       return "no distributed libraries" & return & tPairs
    end if
 
-   revExecuteSQL pConnection, "BEGIN TRANSACTION"
+   oxtExecuteSQL pConnection, "BEGIN TRANSACTION"
    if the result is not a number then
       return "unable to begin" & return & the result
    end if
 
    # The distributed APIs the cache lacks
-   revExecuteSQL pConnection, "INSERT INTO main.apis(api_name) SELECT DISTINCT api_name" && \
+   oxtExecuteSQL pConnection, "INSERT INTO main.apis(api_name) SELECT DISTINCT api_name" && \
          "FROM oxtdist.apis WHERE api_name IS NOT NULL AND api_name NOT IN" && \
          "(SELECT api_name FROM main.apis WHERE api_name IS NOT NULL)"
    if the result is not a number then
@@ -138,7 +138,7 @@ private function ideDocsMergeAttached pConnection
       end if
       put item 1 of tPair into tAPI
       put item 2 of tPair into tLibrary
-      revExecuteSQL pConnection, "DELETE FROM main.dictionary_data WHERE library_name = :1" && \
+      oxtExecuteSQL pConnection, "DELETE FROM main.dictionary_data WHERE library_name = :1" && \
             "AND api_id IN (SELECT api_id FROM main.apis WHERE api_name = :2)", "tLibrary", "tAPI"
       if the result is not a number then
          put "unable to remove the entries of" && tLibrary & return & the result into tFailed
@@ -147,7 +147,7 @@ private function ideDocsMergeAttached pConnection
 
    # ...and the distributed ones come in, under the cache's id for their API
    if tFailed is empty then
-      revExecuteSQL pConnection, "INSERT INTO main.dictionary_data(api_id, library_name," && \
+      oxtExecuteSQL pConnection, "INSERT INTO main.dictionary_data(api_id, library_name," && \
             "entry_name, entry_type, entry_data) SELECT (SELECT min(a.api_id) FROM main.apis a" && \
             "WHERE a.api_name = s.api_name), d.library_name, d.entry_name, d.entry_type," && \
             "d.entry_data FROM oxtdist.dictionary_data d JOIN oxtdist.apis s ON s.api_id = d.api_id"
@@ -157,13 +157,13 @@ private function ideDocsMergeAttached pConnection
    end if
 
    if tFailed is empty then
-      revExecuteSQL pConnection, "COMMIT"
+      oxtExecuteSQL pConnection, "COMMIT"
       if the result is not a number then
          put "unable to commit" & return & the result into tFailed
       end if
    end if
    if tFailed is not empty then
-      revExecuteSQL pConnection, "ROLLBACK"
+      oxtExecuteSQL pConnection, "ROLLBACK"
    end if
    return tFailed
 end ideDocsMergeAttached
@@ -171,7 +171,7 @@ end ideDocsMergeAttached
 constant kDocsBusyTimeout = 3000
 local sConnectionsA
 command ideDocsInitialize pDistributed
-   If pDistributed is true and revEnvironmentIsInstalled() then
+   If pDistributed is true and oxtEnvironmentIsInstalled() then
       ideThrow "can't write to installed IDE"
       return empty
    end if
@@ -179,19 +179,19 @@ command ideDocsInitialize pDistributed
    local tConnection, tLocation, tKey
    if pDistributed is true then
       put "ide" into tKey
-      put revIDESpecialFolderPath("API") into tLocation
+      put oxtIDESpecialFolderPath("API") into tLocation
    else
       put "cache" into tKey
-      put revIDESpecialFolderPath("documentation cache") into tLocation
+      put oxtIDESpecialFolderPath("documentation cache") into tLocation
       ideDocsEnsureDatabase tLocation
    end if
    put sConnectionsA[tKey] into tConnection
    
-   if tConnection is among the items of revOpenDatabases() then
+   if tConnection is among the items of oxtOpenDatabases() then
       return tConnection
    end if
    
-   dispatch "revDocsOpenAPIDatabase" to stack "revDocsParser" with tLocation
+   dispatch "oxtDocsOpenAPIDatabase" to stack "revDocsParser" with tLocation
    put the result into tConnection
    if tConnection is not a number then
       ideThrow "unable to open database", tConnection
@@ -203,7 +203,7 @@ command ideDocsInitialize pDistributed
    -- adds an extension's docs. With no busy timeout another copy's lookup
    -- failed at once with "The database file is locked", and its Script Editor
    -- showed no suggested handlers. Wait up to kDocsBusyTimeout ms instead.
-   revExecuteSQL tConnection, "PRAGMA busy_timeout =" && kDocsBusyTimeout
+   oxtExecuteSQL tConnection, "PRAGMA busy_timeout =" && kDocsBusyTimeout
    if tKey is "cache" then
       ideDocsRefreshCache tConnection, tLocation
    end if
@@ -224,7 +224,7 @@ private function __fetchDocsData pAPI, pLibraryName, pEntryName, pType
    local tSQL, tAPIID, tResult
    if pAPI is not empty then
       put "SELECT api_id FROM apis WHERE api_name = :1" into tSQL
-      put revDataFromQuery(comma, return, tConnection, tSQL, "pAPI") into tAPIID
+      put oxtDataFromQuery(comma, return, tConnection, tSQL, "pAPI") into tAPIID
       
       put the result into tResult
       if tResult is not a number then
@@ -265,7 +265,7 @@ private function __fetchDocsData pAPI, pLibraryName, pEntryName, pType
    put tWhereString after tSQL
 
    # Execute the query, keeping the record set ID.
-   put revQueryDatabase(tConnection, tSql, "tAPIID", "pLibraryName", "pEntryName", "pType") into tRecordSet
+   put oxtQueryDatabase(tConnection, tSql, "tAPIID", "pLibraryName", "pEntryName", "pType") into tRecordSet
    if the result is not a number then
       return "entry" && pEntryName && "not found" & return & the result
    end if
@@ -274,19 +274,19 @@ private function __fetchDocsData pAPI, pLibraryName, pEntryName, pType
    local tCount, tMoreRecords, tData, tLibrary
    put true into tMoreRecords
    repeat while tMoreRecords
-      get revDatabaseColumnNamed(tRecordSet, "entry_data", "tData")
+      get oxtDatabaseColumnNamed(tRecordSet, "entry_data", "tData")
       if tData is not empty then 
-         get revDatabaseColumnNamed(tRecordSet, "library_name", "tLibrary")
+         get oxtDatabaseColumnNamed(tRecordSet, "library_name", "tLibrary")
          add 1 to tCount
          put tData into tDataSet[tCount]["data"]
          put tLibrary into tDataSet[tCount]["library"]
       end if
-      revMoveToNextRecord tRecordSet
+      oxtMoveToNextRecord tRecordSet
       put the result into tMoreRecords
    end repeat
    
    # Close the record set
-   revCloseCursor tRecordSet
+   oxtCloseCursor tRecordSet
    
    return tDataSet
 end __fetchDocsData
@@ -302,9 +302,33 @@ private function __ideDocsFetchData pAPI, pLibraryName, pEntryName, pType
       put tDataA[tCount]["library"] into tDecodedDataA[tCount]["library"]
    end repeat
    
+   # OXT-Beyond: a handler that began with "rev" has its entry under the name
+   # that begins with "oxt", with the older one as a synonym
+   if tDecodedDataA is empty and pEntryName begins with "rev" then
+      put __ideDocsFetchData(pAPI, pLibraryName, "oxt" & char 4 to -1 of pEntryName, pType) into tDataA
+      repeat for each key tCount in tDataA
+         if ideDocsEntryHasSynonym(tDataA[tCount], pEntryName) then
+            put tDataA[tCount] into tDecodedDataA[the number of elements of tDecodedDataA + 1]
+         end if
+      end repeat
+   end if
+   
    # Return the decoded array
    return tDecodedDataA
 end __ideDocsFetchData
+
+/*
+Whether the Dictionary's entry <pEntryA>, an array, has the synonym <pName>
+*/
+function ideDocsEntryHasSynonym pEntryA, pName
+   local tSynonym
+   if pEntryA["synonyms"] is an array then
+      repeat for each element tSynonym in pEntryA["synonyms"]
+         if tSynonym is pName then return true
+      end repeat
+   end if
+   return false
+end ideDocsEntryHasSynonym
 
 private function ideDocsFetchElementOfType pAPI, pLibraryName, pEntryName, pType, pElement
    local tDataA
@@ -443,8 +467,8 @@ pertaining to an entry in the API for the given extension with the given name.
 */
 function ideDocsFetchExtensionData pID, pEntryName
    local tLibraryName, tAPI
-   put revIDEExtensionProperty(pID, "title") into tLibraryName
-   put revIDEExtensionProperty(pID, "api") into tAPI
+   put oxtIDEExtensionProperty(pID, "title") into tLibraryName
+   put oxtIDEExtensionProperty(pID, "api") into tAPI
    return ideDocsFetchData(tAPI, tLibraryName, pEntryName)
 end ideDocsFetchExtensionData
 
@@ -459,8 +483,8 @@ given name and type.
 */
 function ideDocsFetchExtensionDataOfType pID, pEntryName, pType
    local tLibraryName, tAPI
-   put revIDEExtensionProperty(pID, "title") into tLibraryName
-   put revIDEExtensionProperty(pID, "api") into tAPI
+   put oxtIDEExtensionProperty(pID, "title") into tLibraryName
+   put oxtIDEExtensionProperty(pID, "api") into tAPI
    return ideDocsFetchDataOfType(tAPI, tLibraryName, pEntryName, pType)
 end ideDocsFetchExtensionDataOfType
 
@@ -475,8 +499,8 @@ pertaining to the entry in the API for the given extension with the given name a
 */
 function ideDocsFetchExtensionElementOfType pID, pEntryName, pType, pElement
    local tLibraryName, tAPI
-   put revIDEExtensionProperty(pID, "title") into tLibraryName
-   put revIDEExtensionProperty(pID, "api") into tAPI
+   put oxtIDEExtensionProperty(pID, "title") into tLibraryName
+   put oxtIDEExtensionProperty(pID, "api") into tAPI
    return ideDocsFetchElementOfType(tAPI, tLibraryName, pEntryName, pType, pElement)
 end ideDocsFetchExtensionElementOfType
 
@@ -489,8 +513,8 @@ pertaining to a LiveCode script dictionary entry with the given type.
 */
 function ideDocsFetchExtensionElementsOfType pID, pType
    local tLibraryName, tAPI
-   put revIDEExtensionProperty(pID, "title") into tLibraryName
-   put revIDEExtensionProperty(pID, "api") into tAPI
+   put oxtIDEExtensionProperty(pID, "title") into tLibraryName
+   put oxtIDEExtensionProperty(pID, "api") into tAPI
    return __ideDocsFetchData(tAPI, tLibraryName, "", pType)
 end ideDocsFetchExtensionElementsOfType
 
@@ -509,7 +533,7 @@ function ideDocsFetchLibraryNames
    
    local tRecordSet, tData, tDataSet, tSQL
    put "SELECT library_name FROM dictionary_data" into tSQL
-   put revQueryDatabase(tConnection, tSQL) into tRecordSet
+   put oxtQueryDatabase(tConnection, tSQL) into tRecordSet
    if the result is not a number then
       return "error fetching library names" & return & the result
    end if
@@ -519,14 +543,14 @@ function ideDocsFetchLibraryNames
    put true into tMoreRecords
    repeat while tMoreRecords
       add 1 to tCount
-      get revDatabaseColumnNamed(tRecordSet, "library_name", "tData")
+      get oxtDatabaseColumnNamed(tRecordSet, "library_name", "tData")
       put true into tDataSet[tData]
-      revMoveToNextRecord tRecordSet
+      oxtMoveToNextRecord tRecordSet
       put the result into tMoreRecords
    end repeat
 
    # Close the record set
-   revCloseCursor tRecordSet
+   oxtCloseCursor tRecordSet
 
    combine tDataSet with return as set
    sort tDataSet
@@ -578,13 +602,13 @@ pertaining to an entry in the API for the given extension.
 */
 function ideDocsFetchExtensionEntries pID
    local tLibraryName, tAPI
-   put revIDEExtensionProperty(pID, "title") into tLibraryName
-   put revIDEExtensionProperty(pID, "api") into tAPI
+   put oxtIDEExtensionProperty(pID, "title") into tLibraryName
+   put oxtIDEExtensionProperty(pID, "api") into tAPI
    return ideDocsFetchLibraryEntries(tAPI, tLibraryName)
 end ideDocsFetchExtensionEntries
 
 on ideDocsUpdateDatabase pAPI, pLibraryA, pDistributed
-   if pDistributed is true and revEnvironmentIsInstalled() then
+   if pDistributed is true and oxtEnvironmentIsInstalled() then
       exit ideDocsUpdateDatabase
    end if
    
@@ -593,22 +617,22 @@ on ideDocsUpdateDatabase pAPI, pLibraryA, pDistributed
    put the result into tConnection
    
    local tResult
-   revExecuteSQL tConnection,"BEGIN TRANSACTION"
-   dispatch "revDocsUpdateDatabase" to stack "revDocsParser" with tConnection, pAPI, pLibraryA
+   oxtExecuteSQL tConnection,"BEGIN TRANSACTION"
+   dispatch "oxtDocsUpdateDatabase" to stack "revDocsParser" with tConnection, pAPI, pLibraryA
    put the result into tResult
    
    if tResult is not empty then
-      revExecuteSQL tConnection,"ROLLBACK"
+      oxtExecuteSQL tConnection,"ROLLBACK"
       return tResult
    end if
    
-   revExecuteSQL tConnection, "COMMIT"
+   oxtExecuteSQL tConnection, "COMMIT"
    return empty
 end ideDocsUpdateDatabase
 
 # OXT-Beyond: an extension's entries stayed in the cache after it was
 # uninstalled, so the Script Editor and the xTalk Assistant still found
-# them (openxtalk.org p=25441). revIDEExtensionUninstall removes them with
+# them (openxtalk.org p=25441). oxtIDEExtensionUninstall removes them with
 # this: every entry of the library pLibraryName under the API pAPI goes,
 # and where the distributed api.sqlite has a library of that name under
 # that API (it has the xTalk dictionary's: LiveCode Script, LiveCode
@@ -628,16 +652,16 @@ command ideDocsRemoveLibrary pAPI, pLibraryName
    # SQLite attaches no file inside a transaction
    local tSource, tSourceUTF8, tAttached, tFailed
    put false into tAttached
-   put revIDESpecialFolderPath("API") & slash & "api.sqlite" into tSource
+   put oxtIDESpecialFolderPath("API") & slash & "api.sqlite" into tSource
    if there is a file tSource then
       # SQLite reads an attached file's name as UTF-8
       put textEncode(tSource, "UTF-8") into tSourceUTF8
-      revExecuteSQL tConnection, "ATTACH DATABASE :1 AS oxtdist", "tSourceUTF8"
+      oxtExecuteSQL tConnection, "ATTACH DATABASE :1 AS oxtdist", "tSourceUTF8"
       put the result is a number into tAttached
    end if
    put ideDocsRemoveAttached(tConnection, pAPI, pLibraryName, tAttached) into tFailed
    if tAttached then
-      revExecuteSQL tConnection, "DETACH DATABASE oxtdist"
+      oxtExecuteSQL tConnection, "DETACH DATABASE oxtdist"
    end if
    return tFailed
 end ideDocsRemoveLibrary
@@ -646,38 +670,38 @@ private function ideDocsRemoveAttached pConnection, pAPI, pLibraryName, pAttache
    local tFailed, tCount
 
    # A cache made before any extension wrote to it has no tables
-   revExecuteSQL pConnection, "CREATE TABLE IF NOT EXISTS apis(api_id integer primary key, api_name text)"
+   oxtExecuteSQL pConnection, "CREATE TABLE IF NOT EXISTS apis(api_id integer primary key, api_name text)"
    if the result is not a number then
       return "unable to create table 'apis'" & return & the result
    end if
-   revExecuteSQL pConnection, "CREATE TABLE IF NOT EXISTS dictionary_data(api_id integer," && \
+   oxtExecuteSQL pConnection, "CREATE TABLE IF NOT EXISTS dictionary_data(api_id integer," && \
          "library_name text, entry_name text, entry_type text, entry_data blob)"
    if the result is not a number then
       return "unable to create table 'dictionary_data'" & return & the result
    end if
 
-   revExecuteSQL pConnection, "BEGIN TRANSACTION"
+   oxtExecuteSQL pConnection, "BEGIN TRANSACTION"
    if the result is not a number then
       return "unable to begin" & return & the result
    end if
 
-   dispatch "revDocsRemoveLibrary" to stack "revDocsParser" with pConnection, pAPI, pLibraryName
+   dispatch "oxtDocsRemoveLibrary" to stack "revDocsParser" with pConnection, pAPI, pLibraryName
    put the result into tFailed
 
    # The distributed entries of a library of that name under that API, if
    # the distributed file has any (a file that is no dictionary has none)
    if tFailed is empty and pAttached then
-      put revDataFromQuery(tab, return, pConnection, "SELECT count(*) FROM oxtdist.dictionary_data d" && \
+      put oxtDataFromQuery(tab, return, pConnection, "SELECT count(*) FROM oxtdist.dictionary_data d" && \
             "JOIN oxtdist.apis s ON s.api_id = d.api_id WHERE d.library_name = :1 AND s.api_name = :2", \
             "pLibraryName", "pAPI") into tCount
       if tCount is an integer and tCount > 0 then
-         revExecuteSQL pConnection, "INSERT INTO main.apis(api_name) SELECT :1 WHERE NOT EXISTS" && \
+         oxtExecuteSQL pConnection, "INSERT INTO main.apis(api_name) SELECT :1 WHERE NOT EXISTS" && \
                "(SELECT 1 FROM main.apis WHERE api_name = :1)", "pAPI"
          if the result is not a number then
             put "unable to add the API" && pAPI & return & the result into tFailed
          end if
          if tFailed is empty then
-            revExecuteSQL pConnection, "INSERT INTO main.dictionary_data(api_id, library_name," && \
+            oxtExecuteSQL pConnection, "INSERT INTO main.dictionary_data(api_id, library_name," && \
                   "entry_name, entry_type, entry_data) SELECT (SELECT min(a.api_id) FROM main.apis a" && \
                   "WHERE a.api_name = s.api_name), d.library_name, d.entry_name, d.entry_type," && \
                   "d.entry_data FROM oxtdist.dictionary_data d JOIN oxtdist.apis s ON s.api_id = d.api_id" && \
@@ -690,25 +714,25 @@ private function ideDocsRemoveAttached pConnection, pAPI, pLibraryName, pAttache
    end if
 
    if tFailed is empty then
-      revExecuteSQL pConnection, "COMMIT"
+      oxtExecuteSQL pConnection, "COMMIT"
       if the result is not a number then
          put "unable to commit" & return & the result into tFailed
       end if
    end if
    if tFailed is not empty then
-      revExecuteSQL pConnection, "ROLLBACK"
+      oxtExecuteSQL pConnection, "ROLLBACK"
    end if
    return tFailed
 end ideDocsRemoveAttached
 
 # OXT-Beyond: the docs of the externals the user added. The IDE loads every
-# external of the user's Externals folder (revEnvironmentUserExternalsPath),
+# external of the user's Externals folder (oxtEnvironmentUserExternalsPath),
 # as LiveCode did, but the Dictionary only ever read the docs of extensions,
 # so an external's .lcdoc was ignored, and the way round it was to wrap the
 # docs in an empty LiveCode Builder library (Skids, openxtalk.org p=25608).
 # The .lcdoc files of that folder, beside the externals or in a folder of one
 # (blur/ or blur.bundle/, and a bundle's Contents/Resources), now go in as an
-# installed extension's api.lcdoc does (revIDEGetExtensionDocsData in
+# installed extension's api.lcdoc does (oxtIDEGetExtensionDocsData in
 # revidelibrary). A folder with none, as every one had before, adds nothing.
 # Returns a numerically keyed array, in the order of the files' names: "file"
 # the .lcdoc, "key" its folder in the docs cache's Externals folder, and

@@ -20,9 +20,9 @@
 mbWindowDecorations put the docked menu bar at the left of the screen,
 so with the Dock on the left it sat under the Dock, where LiveCode's own
 bar keeps clear of it (forum, bwmilby, 0.2.8-experimental.2; dp.2 on an
-Intel Mac too). It now takes its left from revMenubarClearOfDock, on a Mac
+Intel Mac too). It now takes its left from oxtMenubarClearOfDock, on a Mac
 only, framed or docked, after every other place has been chosen and before
-the left is set. What revMenubarClearOfDock answers is checked by the
+the left is set. What oxtMenubarClearOfDock answers is checked by the
 engine, in tests/lcs/menubar/dock.livecodescript; this checks that it is
 called where it must be.
 
@@ -57,8 +57,8 @@ class MenubarDockTest(unittest.TestCase):
         self.place = handler(self.text, 'mbWindowDecorations')
 
     def test_left_is_cleared_of_the_dock_before_it_is_set(self):
-        call = self.place.find('revMenubarClearOfDock(tOldLeft')
-        self.assertNotEqual(call, -1, 'mbWindowDecorations does not call revMenubarClearOfDock')
+        call = self.place.find('oxtMenubarClearOfDock(tOldLeft')
+        self.assertNotEqual(call, -1, 'mbWindowDecorations does not call oxtMenubarClearOfDock')
         set_left = self.place.find('set the left of this stack to tOldLeft')
         self.assertNotEqual(set_left, -1)
         self.assertLess(call, set_left)
@@ -66,23 +66,23 @@ class MenubarDockTest(unittest.TestCase):
         self.assertGreater(call, self.place.find('--end allowances for macOS'))
 
     def test_only_on_a_mac(self):
-        before = self.place[:self.place.find('revMenubarClearOfDock(tOldLeft')]
+        before = self.place[:self.place.find('oxtMenubarClearOfDock(tOldLeft')]
         last_if = before.rfind('\n   if ')
         self.assertIn('the platform contains "mac"', before[last_if:])
 
     def test_with_the_working_screenrect_of_the_bars_screen(self):
-        call = self.place[self.place.find('revMenubarClearOfDock(tOldLeft'):]
+        call = self.place[self.place.find('oxtMenubarClearOfDock(tOldLeft'):]
         call = call[:call.find(' into tOldLeft')]
         self.assertIn('the working screenRects', call)
         self.assertIn('the screen of this stack', call)
 
     def test_the_handler_and_its_constant(self):
-        self.assertEqual(len(re.findall(r'^function revMenubarClearOfDock pLeft, pWidth, pWorkingRect$',
+        self.assertEqual(len(re.findall(r'^function oxtMenubarClearOfDock pLeft, pWidth, pWorkingRect$',
                                         self.text, re.M)), 1)
         const = self.text.find('constant kMenubarDockStripMax')
         self.assertNotEqual(const, -1)
         # (declared before the handler that reads it)
-        self.assertLess(const, self.text.find('function revMenubarClearOfDock'))
+        self.assertLess(const, self.text.find('function oxtMenubarClearOfDock'))
 
 
 if __name__ == '__main__':

@@ -26,7 +26,7 @@ notice that was already batched. The tour's step extensions-theme-pass
 unloads and loads three libraries (six changes) and counts the hook
 messages: 6 on the released 0.2.7-rc.6.13 Linux IDE, 1 with this library.
 
-Launch Editor (revIDEEditImage, and revEditImage from a script). In a
+Launch Editor (oxtIDEEditImage, and oxtEditImage from a script). In a
 stack whose hcAddressing is true a card's image and a background's can
 have one number; both were exported to one temp<N>.png, so Update gave the
 first the second's picture and emptied the second. Each image has its own
@@ -113,7 +113,7 @@ class TheExtensionsThemeHook(unittest.TestCase):
 
 class TheLaunchEditorFiles(unittest.TestCase):
     def setUp(self):
-        self.edit = handler(read(*IDE_LIBRARY), 'revIDEEditImage')
+        self.edit = handler(read(*IDE_LIBRARY), 'oxtIDEEditImage')
 
     def test_each_image_has_a_file_of_its_own(self):
         self.assertIn('put "temp" & tNumber & "-" & tLineNo & ".png" into tTempFiles[tLineNo]', self.edit)

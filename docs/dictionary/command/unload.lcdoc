@@ -56,7 +56,7 @@ that have been <cache|cached> with the <load> <command>.
 > even after it has been unloaded from the <cache>, but <cache|caching>
 > speeds up access to the <URL(keyword)>.
 
-References: revUnloadSpeech (command), libURLftpUpload (command),
+References: oxtUnloadSpeech (command), libURLftpUpload (command),
 libURLDownloadToFile (command), get (command), load (command),
 function (control structure), result (function), cachedURLs (function),
 URLStatus (function), non-blocking (glossary), upload (glossary),

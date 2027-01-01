@@ -17,7 +17,7 @@ on preOpenCard
    
    send tUpdMBTheme(the id of this card) to this stack -- update the theming for the message box (tperry 21-4-24)
    
-   revAutoRefresh
+   oxtAutoRefresh
    
    send "resizeStack" to me
 end preOpenCard
@@ -36,19 +36,22 @@ on resizeStack
    pass resizeStack
 end resizeStack
 
-command revAutoRefresh
-   if revIDEGetPreference("ideMessageBox_autoupdate") is true then
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+command oxtAutoRefresh
+   if oxtIDEGetPreference("ideMessageBox_autoupdate") is true then
       getDataArray
       send "renderView" to group "objectList" of this card
-      send "revAutoRefresh" to me in 200 milliseconds
+      send "oxtAutoRefresh" to me in 200 milliseconds
       set the cREVRefreshTimerID of me to the result
    end if
-end revAutoRefresh
+end oxtAutoRefresh
 
 command getDataArray
    local tShow, tFilteredMessages, tPendingMessages
    
-   put revIDEGetPreference("cShowRevolutionStacks") into tShow
+   put oxtIDEGetPreference("cShowRevolutionStacks") into tShow
    if tShow is true then
       put the pendingMessages into tFilteredMessages
    else

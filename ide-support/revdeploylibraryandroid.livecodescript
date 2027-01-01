@@ -50,7 +50,7 @@ command deployDo pTargetStack, pTargetDevice
    put empty into tError
    
    local tSettings
-   put revSBGetSettings(pTargetStack, true) into tSettings
+   put oxtSBGetSettings(pTargetStack, true) into tSettings
    
    local tIdentifier
    put tSettings["android,identifier"] into tIdentifier
@@ -59,7 +59,7 @@ command deployDo pTargetStack, pTargetDevice
    end if
    
    if tError is empty then
-      revStandaloneProgress "Checking target device architecture..."
+      oxtStandaloneProgress "Checking target device architecture..."
       
       executeShellCommand pathToAdb(), "-s", word 2 to -1 of pTargetDevice, "shell", "getprop", "ro.product.cpu.abi"
       local tABI
@@ -70,7 +70,7 @@ command deployDo pTargetStack, pTargetDevice
       
       local tArch
       put __ABIArch(tABI) into tArch
-      repeat for each item tItem in revSBPlatformArchitectures("Android")
+      repeat for each item tItem in oxtSBPlatformArchitectures("Android")
          put tItem is tArch into tSettings["Android",tItem]
       end repeat
    end if
@@ -80,7 +80,7 @@ command deployDo pTargetStack, pTargetDevice
       // SN-2014-10-27: [[ Bug 13800 ]] The APK must be "specified as a full path to an .apk file"
       put tempName() & ".apk" into tTempApkFIle
       try
-         dispatch "revSaveAsMobileStandalone" to stack "revSaveAsAndroidStandalone" with \
+         dispatch "oxtSaveAsMobileStandalone" to stack "revSaveAsAndroidStandalone" with \
                pTargetStack, tTempApkFile, "Test", tSettings
       catch tException
          put "Unable to build app for testing:" && tException into tError
@@ -88,7 +88,7 @@ command deployDo pTargetStack, pTargetDevice
    end if
    
    if tError is empty then
-      revStandaloneProgress "Installing app on target device..."
+      oxtStandaloneProgress "Installing app on target device..."
       
       executeShellCommand pathToAdb(), "-s", word 2 to -1 of pTargetDevice, "install", "-r", tTempApkFile
       if not (the result contains "Success") then
@@ -97,7 +97,7 @@ command deployDo pTargetStack, pTargetDevice
    end if
    
    if tError is empty then
-      revStandaloneProgress "Launching app on target device..."
+      oxtStandaloneProgress "Launching app on target device..."
       
       executeShellCommand pathToAdb(), "-s", word 2 to -1 of pTargetDevice, "shell", "am", "start", "-n", tIdentifier & "/.mblandroid"
       if the result contains "Error:" then
@@ -192,7 +192,7 @@ on androidDevicesChanged
       put word 2 of tDevice into sAvailableDevices[word 1 of tDevice]
    end repeat
    
-   revIDEDeployTargetsChanged
+   oxtIDEDeployTargetsChanged
 end androidDevicesChanged
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -519,20 +519,20 @@ end searchBuildTools
 
 function searchMobileRuntimeFolder pCommand
    local tPath
-   put revEnvironmentUserRuntimePath() & slash & "Android" & slash & pCommand into tPath
+   put oxtEnvironmentUserRuntimePath() & slash & "Android" & slash & pCommand into tPath
    if there is a file tPath then return tPath
    
-   put revEnvironmentRuntimePath() & slash & "Android" & slash & pCommand into tPath
+   put oxtEnvironmentRuntimePath() & slash & "Android" & slash & pCommand into tPath
    if there is a file tPath then return tPath
    
    -- OXT-Beyond: then the runtime pack installed for this version of the
-   -- IDE (revEnvironmentUserRuntimePackPath), after every folder before.
+   -- IDE (oxtEnvironmentUserRuntimePackPath), after every folder before.
    -- These files also run in a released IDE that has no runtime packs
    -- (tools/ci/android_check.py overlay), where the function is not
    -- there: then no pack
    local tPackFolder
    try
-      put revEnvironmentUserRuntimePackPath() into tPackFolder
+      put oxtEnvironmentUserRuntimePackPath() into tPackFolder
    catch tError
       put empty into tPackFolder
    end try

@@ -5,7 +5,7 @@ script "stack_revMenuManager_button_id_4855"
 -- the script that runs, so change it there, not here.
 
 on mouseUp
-  revNewMenuItem "divider"
+  oxtNewMenuItem "divider"
 end mouseUp
 
 setProp cREVDisabled pDisabled

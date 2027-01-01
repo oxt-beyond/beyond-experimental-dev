@@ -6,8 +6,8 @@ script "stack_revDictionary"
 
 on preOpenStack
    set the cantModify of me to false	
-   dispatch  "setAsBehavior" to  stack  (revEnvironmentToolsetPath() & "/palettes/dictionary/behaviors/revdictionarybehavior.livecodescript") with the long id of me
-   -- dispatch "setAsBehavior" to stack revIDEPaletteResourcePath("behaviors/revdictionarybehavior.livecodescript") with the long id of me
+   dispatch  "setAsBehavior" to  stack  (oxtEnvironmentToolsetPath() & "/palettes/dictionary/behaviors/revdictionarybehavior.livecodescript") with the long id of me
+   -- dispatch "setAsBehavior" to stack oxtIDEPaletteResourcePath("behaviors/revdictionarybehavior.livecodescript") with the long id of me
    set the showPreferenceAction of me to false	
    set the navigationDisplayStyle of me to "names"
    clearFrameData
@@ -16,7 +16,7 @@ on preOpenStack
 end preOpenStack
 
 on goToEntry pLibrary, pName, pType
-   dispatch  "setAsBehavior" to  stack  (revEnvironmentToolsetPath() & "/palettes/dictionary/behaviors/revdictionarybehavior.livecodescript") with the long id of me
-   -- dispatch "setAsBehavior" to stack revIDEPaletteResourcePath("behaviors/revdictionarybehavior.livecodescript") with the long id of me
+   dispatch  "setAsBehavior" to  stack  (oxtEnvironmentToolsetPath() & "/palettes/dictionary/behaviors/revdictionarybehavior.livecodescript") with the long id of me
+   -- dispatch "setAsBehavior" to stack oxtIDEPaletteResourcePath("behaviors/revdictionarybehavior.livecodescript") with the long id of me
    dispatch "navigateToEntry" to me with pLibrary, pName, pType
 end goToEntry

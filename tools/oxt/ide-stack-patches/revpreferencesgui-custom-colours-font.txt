@@ -36,7 +36,7 @@ replace:
 |   end repeat|
 with:
 |   repeat for each line getThisProp in myPropsToGather|
-|      put revIDEGetPreference(getThisProp) & return after myImportantInfo|
+|      put oxtIDEGetPreference(getThisProp) & return after myImportantInfo|
 |   end repeat|
 |   delete the last char of myImportantInfo|
 |   put myImportantInfo into line 1 to 3 of field "importantBits" of stack "CustomScriptCol"|

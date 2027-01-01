@@ -1,0 +1,70 @@
+Name: oxtdb_moveprev
+
+Synonyms: revdb_moveprev
+
+Type: function
+
+Syntax: oxtdb_moveprev(<recordSetID>)
+
+Summary:
+<execute|Executes> the <oxtMoveToPreviousRecord> <command>.
+
+Associations: database library
+
+Introduced: 1.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtdb_moveprev(testresults)
+
+Parameters:
+recordSetID:
+The number returned by the oxtQueryDatabase or oxtQueryDatabaseBLOB
+function when the record set (database cursor) was created.
+
+Returns:
+The <oxtdb_moveprev> <function> returns true if it successfully moved to
+the previous record, false if it could not move to the next record
+because it's already at the beginning.
+
+Description:
+Use the <oxtdb_moveprev> <function> to move around within the selected
+set of records.
+
+Evaluating the <oxtdb_moveprev> <function> has the same effect as
+<execute|executing> the <oxtMoveToPreviousRecord> <command>. The only
+difference is that one is a <function call> and the other is a
+<command>. 
+
+>*Important:*  The <oxtdb_moveprev> <function> is part of the 
+> <Database library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure both the 
+> "Database" library checkbox and those of the database drivers you are 
+> using are checked.
+
+>*Note:* The word <oxtdb_moveprev> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtMoveToFirstRecord (command), oxtMoveToNextRecord (command),
+oxtMoveToPreviousRecord (command), oxtMoveToLastRecord (command),
+function (control structure), oxtCurrentRecord (function),
+oxtCurrentRecordIsFirst (function), oxtCurrentRecordIsLast (function),
+OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary), command (glossary),
+standalone application (glossary), execute (glossary),
+function call (glossary), Database library (library)
+
+Tags: database
+

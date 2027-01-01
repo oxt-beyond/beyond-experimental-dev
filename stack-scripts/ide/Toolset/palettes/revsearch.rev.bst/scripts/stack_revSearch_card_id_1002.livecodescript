@@ -16,7 +16,7 @@ end preOpenCard
 on resizeStack
    local tHilited
    put the hilitedLines of fld "stack" of stack "revSearch" into tHilited
-   revUpdateGeometry
+   oxtUpdateGeometry
    layoutWidth
    
    set the hilitedLines of fld "type" of stack "revSearch" to tHilited
@@ -30,7 +30,7 @@ on resizeStack
 end resizeStack
 
 -- OXT-Beyond: the window can be made wider than the 450 pixels that it always
--- had (#793). The Geometry Manager (revUpdateGeometry) has settings for its
+-- had (#793). The Geometry Manager (oxtUpdateGeometry) has settings for its
 -- height alone, so its width is laid out here.
 
 -- The narrowest that the dividers' scripts leave a column

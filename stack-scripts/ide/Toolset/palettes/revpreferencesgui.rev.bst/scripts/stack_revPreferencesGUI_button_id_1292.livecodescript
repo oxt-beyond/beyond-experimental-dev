@@ -7,10 +7,10 @@ script "stack_revPreferencesGUI_button_id_1292"
 on mouseUp
    answer folder "Please choose the location of your Android development SDK"
    if it is not empty then
-      if revIDEDeployAndroidIsValidSDK(it) then
+      if oxtIDEDeployAndroidIsValidSDK(it) then
          setAndroidSDK it
       else
-         answer error "The chosen folder is not a valid Android SDK. Please ensure you have installed it correctly, and enabled support for" && revIDEDeployAndroidRequiredSDK()
+         answer error "The chosen folder is not a valid Android SDK. Please ensure you have installed it correctly, and enabled support for" && oxtIDEDeployAndroidRequiredSDK()
       end if
    end if
 end mouseUp

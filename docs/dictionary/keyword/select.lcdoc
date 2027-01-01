@@ -27,6 +27,6 @@ dragging to the opposite corner.
 You can drag a selected rectangle to another location in the image or
 cut, copy, or delete it.
 
-References: choose (command), select (command), revRotatePoly (command),
+References: choose (command), select (command), oxtRotatePoly (command),
 keyword (glossary), paint tool (glossary), image (keyword)
 

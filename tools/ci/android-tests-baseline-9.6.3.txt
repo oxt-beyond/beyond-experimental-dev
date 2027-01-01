@@ -187,6 +187,16 @@ lcs: core/engine/dynamic-path: TestTheCardIsDeletedOnTheWayInHyperTalk  # 9.6.3 
 lcs: core/engine/engine: TestEffectiveRectIsUpdatedWhileScreenIsLocked
 lcs: core/engine/execution-contexts: TestDebugContextHasEnded  # 9.6.3 stops when it is asked for a debugContext that is not there; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/engine/execution-contexts: TestDebugContextOfNobody  # 9.6.3 stops when it is asked for a debugContext that is not there; fixed in OXT-Beyond's engine (December 2026)
+lcs: core/engine/handler-aliases: TestAPrivateHandlerHasNoOtherName  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestAlongTheMessagePath  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestOldNamesInABehavior  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestOldNamesOfPropertyHandlers  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestOneNameForOneHandler  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestTheLineAfterTheHandlers  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestTheOldNameInItsOwnScript  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestTheOldNameOfACommand  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestTheOldNameOfAFunction  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestTheScriptIsSetAgain  # 9.6.3 has no alias line, which is new in OXT-Beyond
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleArithmetic
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleBackgroundOrder
 lcs: core/engine/hypertalk-compatible: TestHyperTalkCompatibleCardId
@@ -1145,6 +1155,7 @@ lcs: extensions/libraries/remoteclient-calls: TestRemoteClientRetriesUnderAKey  
 lcs: extensions/libraries/remoteclient-calls: TestRemoteClientTimeout  # 9.6.3's app has no jsonEncode: the Remote Client Library (experimental, #77) needs the JSON Codec library, which does not load there; passes with OXT-Beyond's engine
 lcs: extensions/libraries/remoteclient-calls: TestRemoteClientTokenWithALineBreak  # 9.6.3's app has no jsonEncode: the Remote Client Library (experimental, #77) needs the JSON Codec library, which does not load there; passes with OXT-Beyond's engine
 lcs: extensions/libraries/remoteplayer: TestRemotePlayerOpensAnApplication  # 9.6.3's app has no jsonEncode, which the screen player (experimental, #77) reads a server's answers with; passes with OXT-Beyond's engine
+lcs: standalonebuilder/library-names: TestTheLibraryOfAStandaloneHasTheOldNames  # 9.6.3 has no alias line, so a library answers to its old names only
 lcs: webplayer/nova-rescue: TestTheScreensFitAPhoneOnItsSide
 lcs: webplayer/puzzle-almanac: TestTheScreensFitAPhoneOnItsSide
 lcs: xtalkassistant/build: TestUndoANewStack

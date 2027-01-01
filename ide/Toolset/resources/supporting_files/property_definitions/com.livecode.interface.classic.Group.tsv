@@ -53,8 +53,8 @@ textAlign							empty
 margins		Basic					8					
 lockLoc							false					
 clipsToRect							false					
-width::revIDESetRectProperty			com.livecode.pi.dimension									
-height::revIDESetRectProperty			com.livecode.pi.dimension									
+width::oxtIDESetRectProperty			com.livecode.pi.dimension									
+height::oxtIDESetRectProperty			com.livecode.pi.dimension									
 dropShadow												
 innerShadow												
 outerGlow												

@@ -43,7 +43,7 @@ the same direction restores it to its original appearance.
 > <referenced control|referenced image> is displayed, its original 
 > orientation returns. 
 
-References: choose (command), crop (command), revRotatePoly (command),
+References: choose (command), crop (command), oxtRotatePoly (command),
 command (glossary), referenced control (glossary), paint tool (glossary),
 image (keyword)
 

@@ -1,0 +1,51 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Plugins/Quick Dictionary.livecode
+object: card id 1002
+replace:
+|   set the cConnID of this card to revOpenDatabase("sqlite",tPath)  --sqlite db connection id > custom prop|
+with:
+|   set the cConnID of this card to oxtOpenDatabase("sqlite",tPath)  --sqlite db connection id > custom prop|
+replace:
+|         revCloseDataBase(tID)|
+with:
+|         oxtCloseDatabase(tID)|
+object: field id 1006 of card id 1002
+replace:
+|--put revDatabaseTableNames(tID)  --apis, dictionary_data|
+|--put revDatabaseColumnNames(tID, dictionary_data)  --apis_id, entry_data, entry_name, entry_type, library_name|
+|--put revDatabaseColumnNamed(tRecordSetID, library_name)  --script, builder, data grid|
+with:
+|--put oxtDatabaseTableNames(tID)  --apis, dictionary_data|
+|--put oxtDatabaseColumnNames(tID, dictionary_data)  --apis_id, entry_data, entry_name, entry_type, library_name|
+|--put oxtDatabaseColumnNamed(tRecordSetID, library_name)  --script, builder, data grid|
+replace:
+|   put revDataFromQuery(tab,cr,tID,tSQL) into tRecords|
+with:
+|   put oxtDataFromQuery(tab,cr,tID,tSQL) into tRecords|
+object: field id 16434 of card id 1002
+replace:
+|--put revDatabaseTableNames(tID)  --apis, dictionary_data|
+|--put revDatabaseColumnNames(tID, dictionary_data)  --apis_id, entry_data, entry_name, entry_type, library_name|
+|local tID, temp, tSQL, tRecords, tRiga|
+with:
+|--put oxtDatabaseTableNames(tID)  --apis, dictionary_data|
+|--put oxtDatabaseColumnNames(tID, dictionary_data)  --apis_id, entry_data, entry_name, entry_type, library_name|
+|local tID, temp, tSQL, tRecords, tRiga|
+replace:
+|   put revDataFromQuery(tab,cr,tID,tSQL) into tRecords|
+with:
+|   put oxtDataFromQuery(tab,cr,tID,tSQL) into tRecords|
+object: group id 32677 of card id 1002
+replace:
+|   put revQueryDatabase(tID,tSQL) into tRecordSet  --open database|
+|   put revDatabaseColumnNamed(tRecordSet,"entry_data","tArray") into tError  --tArray contains data, tError contains errors|
+with:
+|   put oxtQueryDatabase(tID,tSQL) into tRecordSet  --open database|
+|   put oxtDatabaseColumnNamed(tRecordSet,"entry_data","tArray") into tError  --tArray contains data, tError contains errors|
+replace:
+|   revCloseCursor tRecordSet  --close database|
+with:
+|   oxtCloseCursor tRecordSet  --close database|

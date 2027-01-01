@@ -6,19 +6,22 @@
 
 local lHistory, lHistoryIndex, lNumInHistory, lMatchingHistory, lNumMatching, lMatchingIndex
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on returnInField
    ideMessageBoxExecuteScript(the text of me)
    if the result is not empty then
       put the result into me
-      dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of me
-      revIDEConsoleHistoryAdd(the text of me)
+      dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of me
+      oxtIDEConsoleHistoryAdd(the text of me)
    end if
-   revInitialise
+   oxtInitialise
    
    # It's possible to close the message box or change the card while 
    # the above is executing, so ensure the field is still open before 
    # selecting its text
-   if revIDEObjectIsOpen(the long id of me) then
+   if oxtIDEObjectIsOpen(the long id of me) then
       select the text of me
    end if
 end returnInField
@@ -32,26 +35,26 @@ local sColorizeMsg
 on textChanged
    cancel sColorizeMsg
    get the long id of me
-   send "revSEColorizeField it" to stack "revSEUtilities" in 100 milliseconds
+   send "oxtSEColorizeField it" to stack "revSEUtilities" in 100 milliseconds
    put the result into sColorizeMsg
-   revDisplayAutoComplete(the text of me)
+   oxtDisplayAutoComplete(the text of me)
 end textChanged
 
 on arrowKey pKey
    if pKey is "up" then 
-      revNextLine
+      oxtNextLine
    else if pKey is "down" then 
-      revPrevLine
+      oxtPrevLine
    else if pKey is "right" and field "auto complete" is not empty  then 
-      revIDEAcceptAutoComplete
+      oxtIDEAcceptAutoComplete
    else 
       pass arrowKey
    end if
 end arrowKey
 
 on commandKeyDown pKey
-   if pKey is "P" and the platform is not "MacOS" then revPrevLine
-   if pKey is "N" and the platform is not "MacOS" then revNextLine
+   if pKey is "P" and the platform is not "MacOS" then oxtPrevLine
+   if pKey is "N" and the platform is not "MacOS" then oxtNextLine
    if pKey is "U" then 
       put empty into me
       put empty into field "auto complete"
@@ -59,19 +62,19 @@ on commandKeyDown pKey
    end if
    if pKey is "V" then
       put clipboardData["text"] into the selectedChunk
-      revDisplayAutoComplete clipboardData["text"]
-      dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of me
+      oxtDisplayAutoComplete clipboardData["text"]
+      dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of me
    else
       pass commandKeyDown
    end if
 end commandKeyDown
 
-command revInitialise
+command oxtInitialise
    set the textStyle of me to empty
    
    local tLine, tInHistory
    
-   put revIDEGetPreference("IDESingleLineMessageHistory") into lHistory
+   put oxtIDEGetPreference("IDESingleLineMessageHistory") into lHistory
    put number of lines of lHistory into lNumInHistory
    if the text of me is not empty then
       repeat for each line tLine in lHistory
@@ -86,14 +89,14 @@ command revInitialise
    else
       put 0 into lHistoryIndex
    end if
-end revInitialise
+end oxtInitialise
 
 local sColorizeAutocompleteMsg
 
-command revDisplayAutoComplete pString
+command oxtDisplayAutoComplete pString
    lock screen
    local tString
-   put revIDEAutoComplete(pString) into tString
+   put oxtIDEAutoComplete(pString) into tString
    
    if tString is not empty then 
       put tString into lMatchingHistory
@@ -114,14 +117,14 @@ command revDisplayAutoComplete pString
    send "__ColorizeAutocomplete" to me in 100 milliseconds
    put the result into sColorizeAutocompleteMsg
    unlock screen
-end revDisplayAutoComplete
+end oxtDisplayAutoComplete
 
 on __ColorizeAutocomplete
-   dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of field "auto complete"
+   dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of field "auto complete"
    set the textColor of char 1 to -1 of field "auto complete" to "gray70"
 end __ColorizeAutocomplete
 
-command revNextLine
+command oxtNextLine
    lock messages
    if field "auto complete" is empty then
       add 1 to lHistoryIndex
@@ -134,13 +137,13 @@ command revNextLine
    end if
    select after field "message" 
    -- OXT-Beyond: with the scheme for the appearance, as typed text is
-   -- (revSEColorizeField); the engine's last scheme, which this used, could
+   -- (oxtSEColorizeField); the engine's last scheme, which this used, could
    -- be the other appearance's after a switch between light and dark
-   dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of me
+   dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of me
    unlock messages
-end revNextLine
+end oxtNextLine
 
-command revPrevLine
+command oxtPrevLine
    lock messages
    if field "auto complete" is empty then
       add -1 to lHistoryIndex
@@ -153,11 +156,11 @@ command revPrevLine
    end if
    select after field "message" 
    -- OXT-Beyond: with the scheme for the appearance, as typed text is
-   -- (revSEColorizeField); the engine's last scheme, which this used, could
+   -- (oxtSEColorizeField); the engine's last scheme, which this used, could
    -- be the other appearance's after a switch between light and dark
-   dispatch "revSEColorizeField" to stack "revSEUtilities" with the long id of me
+   dispatch "oxtSEColorizeField" to stack "revSEUtilities" with the long id of me
    unlock messages
-end revPrevLine
+end oxtPrevLine
 
 on closeField
    put empty into field "auto complete"

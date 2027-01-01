@@ -114,7 +114,7 @@ FILES = ('.version', '.buildnumber', '.codename', 'about.dat', 'edition.txt',
          'Open Source Licenses.txt', 'THIRD-PARTY-NOTICES.md')
 # Left out (paths relative to the layout, and their contents)
 LEAVE_OUT = (
-    # Help > Guides, 23 MB (revWebIDEMenu leaves the item out)
+    # Help > Guides, 23 MB (oxtWebIDEMenu leaves the item out)
     'Toolset/palettes/userguides/allguides.oxtstack',
     # The Resource Center and the tutorials, which the menu bar hides (the
     # tutorials are not installed since 0.2.7-rc.6.12: an older layout's)
@@ -124,7 +124,7 @@ LEAVE_OUT = (
     # beside it, which nothing reads (bwmilby, openxtalk.org p=25582)
     'Toolset/resources/supporting_files/themes/com.livecode.theme.linux.tar.xz',
     # Beyond Remote's kit (tools/oxt/package.py REMOTE_KIT), for File >
-    # Deploy to Server, which the web IDE leaves out (revWebIDEMenu)
+    # Deploy to Server, which the web IDE leaves out (oxtWebIDEMenu)
     'Toolset/remote-kit',
 )
 # The Stack Player's stacks that Learn's gallery leaves out (the player's

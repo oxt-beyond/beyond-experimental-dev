@@ -7,22 +7,25 @@ script "stack_revPreferencesGUI_button_id_1071"
 local lastItem
 
 on mouseDown
-  revRetainLabel
+  oxtRetainLabel
 end mouseDown
 
 on returnKey
-  revRetainLabel
+  oxtRetainLabel
   pass returnKey
 end returnKey
 
 on enterKey
-  revRetainLabel
+  oxtRetainLabel
   pass enterKey
 end enterKey
 
-on revRetainLabel
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtRetainLabel
   put the label of me into lastItem
-end revRetainLabel
+end oxtRetainLabel
 
 on menuPick theItem
   if theItem is empty then

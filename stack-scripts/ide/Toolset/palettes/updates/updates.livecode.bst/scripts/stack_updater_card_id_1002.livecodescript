@@ -342,7 +342,7 @@ on opencard
             put line macCount of myManualMacCommands into myDestFolder
             put "copying: " & myFile into line 2 of cd fld "status"
             delete file (myDestFolder & myFile) -- destructive!
-            revCopyFile (tFolderSupport & myFile),myDestFolder
+            oxtCopyFile (tFolderSupport & myFile),myDestFolder
          end if
       end repeat
       delete file tTestFile -- clean up testwrite
@@ -388,7 +388,7 @@ on opencard
       if the platform contains "win" then get shell("explorer '" & tFolderSupport & "'")
       if the platform contains "lin" then get shell("xdg-open '" & tFolderSupport & "'")
    end if
-   -- hopefully, we managed to copy things using the old revCopyFile method!
+   -- hopefully, we managed to copy things using the old oxtCopyFile method!
    show this stack -- because we found something that needs the user's attention
    set the tLogData of this card to tUpdLogFile -- set the update log file as a custom property
    send tBtnInit to cd btn "tBtnDo" of this card

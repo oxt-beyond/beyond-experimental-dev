@@ -7,7 +7,7 @@ script "stack_revPreferencesGUI_button_id_1305"
 on mouseUp
    answer folder "Please choose the location of your JDK"
    if it is not empty then
-      if revIDEDeployAndroidIsValidJDK(it) then
+      if oxtIDEDeployAndroidIsValidJDK(it) then
          setJDK it
       else
          answer error "The chosen folder is not a valid JDK. Please ensure you have installed it correctly."

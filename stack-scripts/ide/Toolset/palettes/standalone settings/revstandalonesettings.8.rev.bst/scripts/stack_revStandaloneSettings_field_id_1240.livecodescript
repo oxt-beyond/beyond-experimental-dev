@@ -15,7 +15,7 @@ on closeField
   put the hilitedStackFiles of fld "stackfiles" into tStackFiles
   repeat for each line tStackFile in tStackFiles
     set the cRevStandaloneSettings["substackFolder"] of stack tStackFile to me
-    revSetEdit the short name of stack tStackFile
+    oxtSetEdit the short name of stack tStackFile
   end repeat
-  revSetEdit
+  oxtSetEdit
 end closeField

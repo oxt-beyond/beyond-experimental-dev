@@ -4,7 +4,10 @@ script "stack_Message_Box_field_id_2700"
 -- Made from the stack by tools/oxt/stack-scripts.sh; the stack holds
 -- the script that runs, so change it there, not here.
 
-command revFilter
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+command oxtFilter
    local tText
    local tSelectedLine, tTect
    put line (the hilitedLine of field "type") of field "type" into tSelectedLine
@@ -13,10 +16,10 @@ command revFilter
    put tText into field "type"
    set the wholeMatches to true
    set the hilitedLine of field "type" to lineOffset(tSelectedLine,tText)
-   send "revDisplayGlobals" to field "type"
-end revFilter
+   send "oxtDisplayGlobals" to field "type"
+end oxtFilter
 
 on rawKeyUp
-   revFilter
+   oxtFilter
    pass rawKeyUp
 end rawKeyUp

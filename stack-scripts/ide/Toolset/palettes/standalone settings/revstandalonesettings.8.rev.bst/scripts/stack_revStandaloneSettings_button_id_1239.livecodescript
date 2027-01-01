@@ -13,7 +13,7 @@ on mouseUp
     else
       set the cRevStandaloneSettings["substackFolder"] of stack tStackFile to ""
     end if
-    revSetEdit the short name of stack tStackFile
+    oxtSetEdit the short name of stack tStackFile
   end repeat
   set the enabled of fld "substackFolder" to the hilite of me
 end mouseUp

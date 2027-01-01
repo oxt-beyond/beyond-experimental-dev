@@ -8,7 +8,7 @@ on mouseDown
   local tLabel, tStacks
   lock screen
   put the label of me into tLabel
-  put revLoadedStacks("preference") into tStacks
+  put oxtLoadedStacks("preference") into tStacks
   put tStacks into me
   
   set the wholeMatches to true

@@ -1,0 +1,58 @@
+Name: oxtZipAddItemWithData
+
+Synonyms: revZipAddItemWithData
+
+Type: command
+
+Syntax: oxtZipAddItemWithData <archivePath>, <itemName>, <variableName>
+
+Summary:
+Adds an item to a zip archive and puts the specified data into it
+
+Introduced: 2.7.3
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+-- Add a text file directly to the zip file, using the UTF-8
+-- text encoding
+local tContent, tData
+put "Hello, world!" into tContent
+put textEncode(tContent, "utf-8") into tData
+oxtZipAddItemWithData tArchive, "hello-world.txt", "tData"
+
+Parameters:
+archivePath:
+The absolute path to the zip archive to add the file to.
+
+itemName:
+The unique name of the item to create in the zip archive.
+
+variableName:
+The name of a variable in your program containing data to place
+into the item in the zip archive. If the oxtZipAddItemWithData command
+encounters an error then the result will be set to an error code
+beginning with "ziperr", otherwise the result will be empty.
+
+Description:
+Use the <oxtZipAddItemWithData> command to put data from an OpenXTalk
+variable into a file in a zip archive. The archive must have first been
+opened with <oxtZipOpenArchive>.
+
+>*Note:* The word <oxtZipAddItemWithData> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtZipAddUncompressedItemWithFile (command),
+oxtZipOpenArchive (command), oxtZipAddUncompressedItemWithData (command),
+oxtZipAddItemWithFile (command), oxtZipReplaceItemWithData (command)
+
+Tags: text processing
+

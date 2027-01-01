@@ -1,0 +1,90 @@
+Name: oxtVideoGrabDialog
+
+Synonyms: revVideoGrabDialog
+
+Type: command
+
+Syntax: oxtVideoGrabDialog [<settingsType>]
+
+Summary:
+Displays a dialog box for configuring <VFW|Video for Windows> <video capture>.
+
+Associations: video library
+
+Introduced: 2.0
+
+Deprecated: 9.0
+
+OS: windows
+
+Platforms: desktop
+
+Security: disk, privacy
+
+Example:
+oxtVideoGrabDialog
+
+Example:
+oxtVideoGrabDialog "format"
+
+Example:
+oxtVideoGrabDialog the label of button "Dialog Type"
+
+Parameters:
+settingsType (enum):
+-   compression: Settings for compression when recording video
+-   format: Video format, dimensions, and image depth
+-   display: Appearance of previewed video in the video grabber
+-   source: Video input channels and hue, contrast, and saturation settings 
+-   video: Pops up the video compression choice dialog for the videograbber 
+-   audio: Pops up the audio compression choice dialog for the videograbber 
+
+
+Description:
+Use the <oxtVideoGrabDialog> <command> to specify settings for use with
+the <video grabber>.
+
+You must use the oxtInitializeVideoGrabber <command> to open the 
+<video grabber> before you can use the <oxtVideoGrabDialog> <command>.
+
+Use the <settingsType> <parameter> to specify which <dialog box> you
+want to show.
+
+>*Note:* Some video camera drivers don't support some <settingsType>
+> values. 
+
+>*Important:*  The <oxtVideoGrabDialog> <command> is part of the 
+> <Video library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the
+> "Video Grabber" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtVideoGrabDialog> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+Changes:
+The use of <QuickTime> was deprecated in version 8.1 with
+new defaults for <dontUseQT> and <dontUseQTEffects> as true on all
+systems apart from pre OS X 10.8. The Windows build no
+longer supports any <QuickTime> features and setting the <dontUseQT> and
+<dontUseQTEffects> will have no effect.
+
+Support for the "Video Grabber" library on Mac OS X ended in OpenXTalk
+9.0.
+
+References: oxtVideoGrabSettings (command), command (glossary),
+video capture (glossary), VFW (glossary),
+Standalone Application Settings (glossary), QuickTime (glossary),
+statement (glossary), standalone application (glossary),
+parameter (glossary), video grabber (glossary), dialog box (glossary),
+OpenXTalk custom library (glossary), Video library (library),
+dontUseQT (property), dontUseQTEffects (property)
+
+Tags: multimedia
+

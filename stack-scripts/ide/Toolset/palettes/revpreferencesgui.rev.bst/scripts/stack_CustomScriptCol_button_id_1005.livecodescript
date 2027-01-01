@@ -19,7 +19,7 @@ on mousedown
    "cScriptEditor,editor,fontsize" & return &¬
    "cScriptEditor,editor,backgroundcolor" into myPropsToGather
    repeat for each line getThisProp in myPropsToGather
-      put revIDEGetPreference(getThisProp) & return after myImportantInfo
+      put oxtIDEGetPreference(getThisProp) & return after myImportantInfo
    end repeat
    delete the last char of myImportantInfo
    put myImportantInfo into line 1 to 3 of field "importantBits" of stack "CustomScriptCol"
@@ -45,7 +45,7 @@ on mousedown
    end if
    -- OXT-Beyond: make every folder that is missing, as the script editor
    -- does (seColorizationLoadScheme in revSEUtilities)
-   revEnsurePath sFilePath
+   oxtEnsurePath sFilePath
    --
    local myTmpVar
    put sFilePath & "customScriptColours.dat" into myTmpVar 
@@ -57,7 +57,7 @@ on mousedown
       -- use default properties
       -- OXT-Beyond: those are for a dark background, and a light one starts
       -- with the colours of the light scheme (revSEUtilities)
-      dispatch function "revSECustomSchemeStart" to stack "revseutilities" with fld "defaultCustom"
+      dispatch function "oxtSECustomSchemeStart" to stack "revseutilities" with fld "defaultCustom"
       put the result into mySECols
       -- write the file
       put sFilePath & "customScriptColours.dat" into myTmpVar 
@@ -66,7 +66,7 @@ on mousedown
       write mySECols to file myTmpVar
       close file myTmpVar
       -- finished writing
-      revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"
+      oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"
       updateOpenScriptEditors
       send colourScript to button "update" of stack "CustomScriptCol"
    else
@@ -89,7 +89,7 @@ end mousedown
 
 on getSEBkgndCol
    local pBkgndCol
-   put revIDEGetPreference("cScriptEditor,editor,backgroundColor") into pBkgndCol
+   put oxtIDEGetPreference("cScriptEditor,editor,backgroundColor") into pBkgndCol
    put pBkgndCol into field "bkgndValue"
    set the backgroundColor of graphic "bkgndSwatch" to pBkgndCol
    set the backgroundColor of field "scriptPreview" to pBkgndCol
@@ -99,17 +99,17 @@ on getSEBkgndCol
    repeat with tLine = 1 to the number of lines of field "iHateArrays"
       put the textColor of line tLine of field "iHateArrays" & return after tNameCols
    end repeat
-   dispatch function "revSENamesBackground" to stack "revseutilities" with pBkgndCol, tNameCols
+   dispatch function "oxtSENamesBackground" to stack "revseutilities" with pBkgndCol, tNameCols
    put the result into pBkgndCol
    set the backgroundColor of field "iHateArrays" to pBkgndCol
-   dispatch function "revSEChosenNameColor" to stack "revseutilities" with pBkgndCol
+   dispatch function "oxtSEChosenNameColor" to stack "revseutilities" with pBkgndCol
    set the hiliteColor of field "iHateArrays" to the result
 end getSEBkgndCol
 on colourScript
    -- use revSEUtilities to colour the script
    local tEndChar
    put the num of chars of fld "scriptPreview" of this stack into tEndChar 
-   dispatch "revSEColorizeField" to stack "revseutilities" with the long id of field "scriptPreview" of this stack, 1, tEndChar
+   dispatch "oxtSEColorizeField" to stack "revseutilities" with the long id of field "scriptPreview" of this stack, 1, tEndChar
    set the vScroll of field "scriptPreview" to 0
 end colourScript
 
@@ -135,7 +135,7 @@ on colourSEelements
    end if
    -- OXT-Beyond: make every folder that is missing, as the script editor
    -- does (seColorizationLoadScheme in revSEUtilities)
-   revEnsurePath sFilePath
+   oxtEnsurePath sFilePath
    --
    put sFilePath & "customScriptColours.dat" into myTmpVar 
    open file myTmpVar
@@ -146,7 +146,7 @@ on colourSEelements
       -- use default properties
       -- OXT-Beyond: those are for a dark background, and a light one starts
       -- with the colours of the light scheme (revSEUtilities)
-      dispatch function "revSECustomSchemeStart" to stack "revseutilities" with fld "defaultCustom"
+      dispatch function "oxtSECustomSchemeStart" to stack "revseutilities" with fld "defaultCustom"
       put the result into mySECols
       -- write the file
       put sFilePath & "customScriptColours.dat" into myTmpVar 
@@ -155,7 +155,7 @@ on colourSEelements
       write mySECols to file myTmpVar
       close file myTmpVar
       -- finished writing
-      revIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"
+      oxtIDESetPreference "cScriptEditor," & "colorization,scheme", "Custom"
       updateOpenScriptEditors
       send "colourScript" to button "update" of stack "CustomScriptCol"
    else

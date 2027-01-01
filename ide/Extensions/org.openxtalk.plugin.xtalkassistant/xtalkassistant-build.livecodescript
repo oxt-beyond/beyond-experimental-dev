@@ -8606,7 +8606,7 @@ function xtaCodeScan pCode
    if tRunParts["code"] is not empty then
       xtbScanStacks tRunParts["code"], empty, tScan
    end if
-   if matchText(tAll, "\b(topstack|mainstacks?|openstacks|defaultstack|mousestack|clickstack|substacks|revloadedstacks|templatestack)\b") \
+   if matchText(tAll, "\b(topstack|mainstacks?|openstacks|defaultstack|mousestack|clickstack|substacks|(rev|oxt)loadedstacks|templatestack)\b") \
          or matchText(tAll, "\b(mousecontrol|selectedobjects?|selobjs?|selectedfield|selectedimage|selectedbutton|selectedgraphic|focusedobject)\b") \
          or matchText(tAll, "\b(clickfield|foundfield|dragsource|dragdestination|menuobject|controlatloc|controlatscreenloc)\b") \
          or xtbScanBuiltIn(tAll, "stacks|windows") then
@@ -8623,9 +8623,9 @@ function xtaCodeScan pCode
    if matchText(tAll, "url\s*\(?\s*\x22(file|binfile|resfile):") or matchText(tAll, "\b(open|close|read|write|seek)\b[^\n]*\b(file|driver)\b") \
          or matchText(tAll, "\bdelete\s+(file|folder|directory)\b") \
          or matchText(tAll, "\bcreate\s+(folder|directory|alias)\b") or matchText(tAll, "\brename\s") \
-         or matchText(tAll, "\brev(copy|delete|move)(file|folder)\b") or matchText(tAll, "\bthe\s+(defaultfolder|directory)\b") \
-         or matchText(tAll, "\b(export|import)\b[^\n]*\bfile\b") or matchText(tAll, "\brevzip") \
-         or matchText(tAll, "\bset\s+(the\s+)?filename\b") or matchText(tAll, "\brevxml[a-z0-9_]*file") \
+         or matchText(tAll, "\b(rev|oxt)(copy|delete|move)(file|folder)\b") or matchText(tAll, "\bthe\s+(defaultfolder|directory)\b") \
+         or matchText(tAll, "\b(export|import)\b[^\n]*\bfile\b") or matchText(tAll, "\b(rev|oxt)zip") \
+         or matchText(tAll, "\bset\s+(the\s+)?filename\b") or matchText(tAll, "\b(rev|oxt)xml[a-z0-9_]*file") \
          or matchText(tAll, "(?m)^\s*(record|_internal)\b(?!\s*(pause|resume)\b)") \
          or xtbScanBuiltIn(tAll, "files|folders|directories|drives|volumes|setresource|deleteresource|copyresource|getresource|getresources") then
       put "files" & return after tRisks
@@ -8634,7 +8634,7 @@ function xtaCodeScan pCode
          or matchText(tAll, "\bopen\s+(secure\s+)?(datagram\s+)?socket\b") or matchText(tAll, "\baccept\s+(secure\s+)?(datagram\s+)?connections\b") \
          or matchText(tAll, "\b(read|write|close)\b[^\n]*\bsocket\b") or matchText(tAll, "\blaunch\s+url\b") \
          or matchText(tAll, "\bpost\b[^\n]*\bto\s+url\b") or matchText(tAll, "\blibur") \
-         or matchText(tAll, "\b(tsnet|revbrowser)") or xtbScanBuiltIn(tAll, "hostnametoaddress|hostaddresstoname|dnsservers") then
+         or matchText(tAll, "\b(tsnet|revbrowser|oxtbrowser)") or xtbScanBuiltIn(tAll, "hostnametoaddress|hostaddresstoname|dnsservers") then
       put "the network" & return after tRisks
    end if
    if not ("files" is among the lines of tRisks) and not ("the network" is among the lines of tRisks) and matchText(tAll, "\burl\b") then
@@ -8644,12 +8644,12 @@ function xtaCodeScan pCode
          or matchText(tAll, "(?m)^\s*kill\b") \
          or matchText(tAll, "\b(read|write)\b[^\n]*\bprocess\b") \
          or matchText(tAll, "\blaunch\b(?!\s+url)") or matchText(tAll, "\bthe\s+shellcommand\b") \
-         or matchText(tAll, "\bas\s+(applescript|vbscript|javascript|jscript)\b") or matchText(tAll, "\brev(gourl|mail)") \
+         or matchText(tAll, "\bas\s+(applescript|vbscript|javascript|jscript)\b") or matchText(tAll, "\b(rev|oxt)(gourl|mail)") \
          or matchText(tAll, "\b(send|request|reply)\b[^\n]*\b(to\s+program|appleevent)\b") then
       put "other programs" & return after tRisks
    end if
    if matchText(tAll, "\b(save|revert)\b") or matchText(tAll, "\b(delete|close)\s+(this\s+)?stack\b") \
-         or matchText(tAll, "\b(revide|ide)[a-z0-9_]*(save|revert|close|delete|purge)") or matchText(tAll, "\brev(save|revert)") then
+         or matchText(tAll, "\b(revide|oxtide|ide)[a-z0-9_]*(save|revert|close|delete|purge)") or matchText(tAll, "\b(rev|oxt)(save|revert)") then
       put "stacks saved, closed or deleted" & return after tRisks
    end if
    if matchText(tAll, "\bquit\b") then
@@ -8659,7 +8659,7 @@ function xtaCodeScan pCode
          or matchText(tAll, "(?m)^\s*cut\b") or matchText(tAll, "(?m)^\s*copy\b(?![^\n]*\bto\b)") then
       put "the clipboard" & return after tRisks
    end if
-   if matchText(tAll, "\bprint\b") or matchText(tAll, "\bopen\s+printing\b") or matchText(tAll, "\brevprint") then
+   if matchText(tAll, "\bprint\b") or matchText(tAll, "\bopen\s+printing\b") or matchText(tAll, "\b(rev|oxt)print") then
       put "printing" & return after tRisks
    end if
    if matchText(tAll, "\bsend\b[^\n]*\bin\s+[-+.0-9a-z(\x22]") then
@@ -8684,11 +8684,11 @@ function xtaCodeScan pCode
          or matchText(tAll, "(?m)^\s*remove\b[^\n]*\bscript\b") then
       put "scripts that stay in use" & return after tRisks
    end if
-   if matchText(tAll, "\bset\s+(the\s+)?(allowinterrupts|securemode|lockerrordialogs|cantabort|errormode|breakpoints|watchedvariables|tracestack|traceabort|tracereturn|traceuntil|tracedelay|debugcontext|scriptexecutionerrors|scriptparsingerrors|externals|stackfiles|revlibrarymapping)\b") \
+   if matchText(tAll, "\bset\s+(the\s+)?(allowinterrupts|securemode|lockerrordialogs|cantabort|errormode|breakpoints|watchedvariables|tracestack|traceabort|tracereturn|traceuntil|tracedelay|debugcontext|scriptexecutionerrors|scriptparsingerrors|externals|stackfiles|(rev|oxt)librarymapping)\b") \
          or matchText(tAll, "(?m)^\s*choose\b") then
       put "settings that stay changed" & return after tRisks
    end if
-   if matchText(tAll, "\brev(db|opendatabase|closedatabase|executesql|datafromquery|querydatabase|commitdatabase|rollbackdatabase|moveto[a-z]*record|queryresult|database)") then
+   if matchText(tAll, "\b(rev|oxt)(db|opendatabase|closedatabase|executesql|datafromquery|querydatabase|commitdatabase|rollbackdatabase|moveto[a-z]*record|queryresult|database)") then
       put "databases" & return after tRisks
    end if
    if xtbScanBuiltIn(tAll, "setregistry|deleteregistry|queryregistry|listregistry") then

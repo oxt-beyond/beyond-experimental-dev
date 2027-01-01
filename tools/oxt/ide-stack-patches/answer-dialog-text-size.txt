@@ -7,14 +7,14 @@
 # no way to choose a larger size. A size is now chosen with the
 # dialogTextSize of stack "Answer Dialog", which a script sets, or in the
 # IDE with Preferences > Appearance > "Text size of dialogs" (the
-# preference cDialogTextSize, revIDEDialogTextSize). With one, the message
+# preference cDialogTextSize, oxtIDEDialogTextSize). With one, the message
 # and the buttons take that size, the buttons are made taller for it, and
 # the dialog's least width and greatest height grow with it, so the same
 # message keeps about as many words to a line. With none, which is every
 # stack until one is chosen, the dialog is drawn as before.
 #
 # The size field 1006 and the stack had of their own before is put back as
-# the dialog closes (revCleanUpAnswerDialog): a size a script gave the
+# the dialog closes (oxtCleanUpAnswerDialog): a size a script gave the
 # field on Windows, where the dialog never set it, stays the field's own,
 # and a standalone that copies this stack from the IDE's memory copies it
 # as it was.
@@ -50,17 +50,17 @@ with:
 |end switch|
 ||
 |-- OXT-Beyond: the size of the dialog's words, when one is chosen|
-|-- (revAnswerDialogTextSize): the message and the buttons take it, the|
+|-- (oxtAnswerDialogTextSize): the message and the buttons take it, the|
 |-- buttons grow taller for it, and the dialog's least width and greatest|
 |-- height grow with it. With none chosen the dialog is as it was.|
 |local tTextSize, tScale, tButtonExtra, tButton|
 |put 1 into tScale|
 |put 0 into tButtonExtra|
-|revAnswerDialogPlainText|
-|put revAnswerDialogTextSize() into tTextSize|
+|oxtAnswerDialogPlainText|
+|put oxtAnswerDialogTextSize() into tTextSize|
 |if tTextSize is not empty then|
 |   put max(1, tTextSize / max(1, the effective textSize of field 1 of me)) into tScale|
-|   revAnswerDialogSizeText tTextSize|
+|   oxtAnswerDialogSizeText tTextSize|
 |   repeat with tButton = 3 to the number of btns|
 |      put round(the height of button tButton * tScale) - the height of button tButton into tButtonExtra|
 |      set the height of button tButton to the height of button tButton + tButtonExtra|
@@ -120,11 +120,11 @@ with:
 |set the height of this stack to tHeight|
 |set the height of field 1 of me to tHeight - 58 - tButtonExtra|
 replace:
-|end revAnswerDialogOnScreen|
+|end oxtAnswerDialogOnScreen|
 ||
 |on commandKeyDown pKey|
 with:
-|end revAnswerDialogOnScreen|
+|end oxtAnswerDialogOnScreen|
 ||
 |-- OXT-Beyond: the text size chosen for the dialog, or empty for the|
 |-- platform's own (LittleNemo, openxtalk.org p=27667; richmond62, p=27632).|
@@ -132,7 +132,7 @@ with:
 |-- in the IDE, where a script has chosen none, it is the size chosen in|
 |-- Preferences > Appearance (cDialogTextSize). A size is a whole number|
 |-- from 6 to 72; anything else is none.|
-|function revAnswerDialogTextSize|
+|function oxtAnswerDialogTextSize|
 |   local tSize|
 |   put the dialogTextSize of stack "Answer Dialog" into tSize|
 |   if tSize is empty and the environment is "development" and there is a stack "revPreferences" then|
@@ -140,31 +140,31 @@ with:
 |   end if|
 |   if tSize is an integer and tSize >= 6 and tSize <= 72 then return tSize + 0|
 |   return empty|
-|end revAnswerDialogTextSize|
+|end oxtAnswerDialogTextSize|
 ||
 |-- OXT-Beyond: gives the stack and the message the size chosen. What they|
 |-- had of their own before is put back as the dialog closes|
-|-- (revAnswerDialogPlainText, from revCleanUpAnswerDialog), so that a size a|
+|-- (oxtAnswerDialogPlainText, from oxtCleanUpAnswerDialog), so that a size a|
 |-- script or the stack file gave them stays theirs, and a standalone that|
 |-- copies this stack copies it as it was.|
 |local sPlainTextSize|
 ||
-|on revAnswerDialogSizeText pSize|
+|on oxtAnswerDialogSizeText pSize|
 |   if sPlainTextSize is empty then|
 |      put "plain" & comma & the textSize of stack "Answer Dialog" & comma & \|
 |            the textSize of cd fld id 1006 of stack "Answer Dialog" into sPlainTextSize|
 |   end if|
 |   set the textSize of stack "Answer Dialog" to pSize|
 |   set the textSize of cd fld id 1006 of stack "Answer Dialog" to pSize|
-|end revAnswerDialogSizeText|
+|end oxtAnswerDialogSizeText|
 ||
-|on revAnswerDialogPlainText|
+|on oxtAnswerDialogPlainText|
 |   if item 1 of sPlainTextSize is "plain" then|
 |      set the textSize of stack "Answer Dialog" to item 2 of sPlainTextSize|
 |      set the textSize of cd fld id 1006 of stack "Answer Dialog" to item 3 of sPlainTextSize|
 |   end if|
 |   put empty into sPlainTextSize|
-|end revAnswerDialogPlainText|
+|end oxtAnswerDialogPlainText|
 ||
 |on commandKeyDown pKey|
 replace:
@@ -174,6 +174,6 @@ replace:
 with:
 |      set the loc of button i to "-100,-100"|
 |   end repeat|
-|   -- OXT-Beyond: the text size of its own back (revAnswerDialogSizeText)|
-|   revAnswerDialogPlainText|
+|   -- OXT-Beyond: the text size of its own back (oxtAnswerDialogSizeText)|
+|   oxtAnswerDialogPlainText|
 |   set the dialogData to empty|

@@ -10,14 +10,14 @@ on preOpenCard
    -- MW-2013-11-06: [[ LinuxX64 ]] For now, only show the x64 button if we have
    --    and engine to build for (this is only until we integrate 64-bit linux builds
    --    into production builds).
-   set the visible of button "Linux x64" to revEngineCheck("Linux x64")
+   set the visible of button "Linux x64" to oxtEngineCheck("Linux x64")
    
    -- FG-2014-08-19: [[ RPi ]] Don't show the ARMv6 checkbox if the engine isn't present
-   set the visible of button "Linux ARMv6-HF" to revEngineCheck("Linux armv6-hf")
+   set the visible of button "Linux ARMv6-HF" to oxtEngineCheck("Linux armv6-hf")
    
    -- OXT-Beyond: the 64-bit ARM target (Runtime/Linux/arm64, revsblibrary)
    __EnsureArm64Button
-   set the visible of button "Linux arm64" to revEngineCheck("Linux arm64")
+   set the visible of button "Linux arm64" to oxtEngineCheck("Linux arm64")
    
    set the enabled of group "UNIX" to false
    
@@ -61,7 +61,7 @@ private command __EnsureArm64Button
    put the rect of button "Linux ARMv6-HF" of group "Flavors" of me into tRect
    set the name of button (tCount + 1) of group "Flavors" of me to "Linux arm64"
    set the label of button "Linux arm64" of group "Flavors" of me to "Linux arm64"
-   if revEngineCheck("Linux armv6-hf") then
+   if oxtEngineCheck("Linux armv6-hf") then
       set the top of button "Linux arm64" of group "Flavors" of me to item 4 of tRect + 4
    else
       set the rect of button "Linux arm64" of group "Flavors" of me to tRect

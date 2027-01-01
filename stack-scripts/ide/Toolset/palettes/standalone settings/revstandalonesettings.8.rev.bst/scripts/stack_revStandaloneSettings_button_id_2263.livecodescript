@@ -7,7 +7,7 @@ script "stack_revStandaloneSettings_button_id_2263"
 on menuPick pItemName
    // SN-2015-05-13: [[ AndroidVersions ]] Make the Android versions
    //  something changeable from script-only stacks
-   storeSetting "minimum version", revIDEDeployAndroidApiFromVersion(pItemName)
+   storeSetting "minimum version", oxtIDEDeployAndroidApiFromVersion(pItemName)
 end menuPick
 
 on updateSettings pAPI
@@ -15,13 +15,13 @@ on updateSettings pAPI
    
    // SN-2015-05-13: [[ AndroidVersions ]] Dynamically generate the list
    //  of Android versions
-   put revIDEDeployAndroidGetVersionsList() into tVersionsList
+   put oxtIDEDeployAndroidGetVersionsList() into tVersionsList
    replace comma with LF in tVersionsList
    set the text of me to tVersionsList
    
    local tAPIsList
    local tMenuHistory
-   put revIDEDeployAndroidGetAPIsList() into tAPIsList
+   put oxtIDEDeployAndroidGetAPIsList() into tAPIsList
    
    if pAPI < item 1 of tAPIsList then
       menuPick line 1 of the text of me

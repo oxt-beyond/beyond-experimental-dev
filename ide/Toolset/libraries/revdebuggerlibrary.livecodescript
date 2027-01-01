@@ -4,6 +4,9 @@
 -- Seth Morrow (2026) and Paul McClernan (2026); its Git history and
 -- CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is not me then
       pass "extensionInitialize"
@@ -70,19 +73,19 @@ end idePreferenceChanged
 # Returns
 #   Whether or not the debugger is enabled. This is currently defined as whether or not the cREVScriptDebugMode
 #   of stack "revPreferences" is true.
-function revDebuggerEnabled
+function oxtDebuggerEnabled
    return __Enabled()
-end revDebuggerEnabled
+end oxtDebuggerEnabled
 
 # Description
 #   Enables the debugger, should be called when the user switches script debug mode on.
-command revDebuggerEnable
+command oxtDebuggerEnable
    if the environment contains "development" then
-      revIDESetPreference "cREVScriptDebugMode", true
+      oxtIDESetPreference "cREVScriptDebugMode", true
    end if
    
    __Enable
-end revDebuggerEnable
+end oxtDebuggerEnable
 
 private command __Enable
    # OK-2008-08-07 : 6875 - The debugger must be re-initialized when script debug node is switched on.
@@ -111,13 +114,13 @@ local sContext
 
 # Description
 #   Disables the debugger, should be called when the user switches script debug mode off.
-command revDebuggerDisable
+command oxtDebuggerDisable
    if the environment contains "development" then
-      revIDESetPreference "cREVScriptDebugMode", false
+      oxtIDESetPreference "cREVScriptDebugMode", false
    else
       __Disable
    end if
-end revDebuggerDisable
+end oxtDebuggerDisable
 
 private command __Disable
    set the breakpoints to empty
@@ -128,42 +131,42 @@ end __Disable
 # Returns
 #   The current debug context if there is one, empty otherwise. The context returned by this function
 #    is persistent, in that if we are debugging, there is always a debug context. Unless the debug context
-#    is set by using revDebuggerSetContext, it will be the context of the next line to execute in the debugger.
-function revDebuggerGetContext
+#    is set by using oxtDebuggerSetContext, it will be the context of the next line to execute in the debugger.
+function oxtDebuggerGetContext
    # Check that we are definitely still debugging- the user may have manually turned off the debugger.
-   if the traceStack is empty or not revDebuggerEnabled() then
+   if the traceStack is empty or not oxtDebuggerEnabled() then
       return empty
    end if
    
    # If we are debugging, but there is no context set, we use the next line to be executed,
-   # which is the first line of revDebuggerContexts (hopefully).
+   # which is the first line of oxtDebuggerContexts (hopefully).
    local tContext
    if sContext is empty then
-      put line 1 of revDebuggerContexts() into tContext
+      put line 1 of oxtDebuggerContexts() into tContext
    else
       put sContext into tContext
    end if
    
    return tContext
-end revDebuggerGetContext
+end oxtDebuggerGetContext
 
 
 # Parameters
-#   pContext : a debug context in the format returned by revDebuggerContexts. Note this includes a number as the first item.
+#   pContext : a debug context in the format returned by oxtDebuggerContexts. Note this includes a number as the first item.
 # Description
 #   Sets the debugger context to pContext. This value will only remain while the debugger remains on its current line
 #   when the line changes (e.g. because the user has pressed "Step over") the context will be reset to the current one.
-command revDebuggerSetContext pContext
+command oxtDebuggerSetContext pContext
    put pContext into sContext
-end revDebuggerSetContext
+end oxtDebuggerSetContext
 
 # Returns
 #   A list of execution contexts
 # Description
 #   This function returns a filtered list of execution contexts with IDE contexts removed.
 #   The returned list is reversed so that it takes the order of a call stack. Whether the debugger is active
-#   or not is defined as whether the revDebuggerContexts is empty.
-function revDebuggerContexts
+#   or not is defined as whether the oxtDebuggerContexts is empty.
+function oxtDebuggerContexts
    local tContextsRaw, tContexts, tControl, tStack
    global gREVDevelopment
    
@@ -192,7 +195,7 @@ function revDebuggerContexts
       --         put item 1 to -3 of tContext into tControl
       --      end if
       
-      put revTargetStack(the long id of tControl) into tStack
+      put oxtTargetStack(the long id of tControl) into tStack
       
       local tParsedContext
       put tArray["object"], tArray["handler"], tArray["line number"], tArray["behavior"] into tParsedContext
@@ -225,11 +228,11 @@ function revDebuggerContexts
    end repeat
    delete the first char of tContexts
    return tContexts
-end revDebuggerContexts
+end oxtDebuggerContexts
 
 # OK-2009-06-23 : Bug 7954 - Parses an execution context taking into account that object long ids may contain commas.
 private function __ParseExecutionContext pContext
-   # If pContext was from the revDebuggerContexts it will have an extra "context number" at the start,
+   # If pContext was from the oxtDebuggerContexts it will have an extra "context number" at the start,
    # chop this off first.
    local tArray
    if item 1 of pContext is an integer then
@@ -245,26 +248,26 @@ private function __ParseExecutionContext pContext
       if tItem is an integer then
          put tItem into tArray["line number"]
          put item (tItemNumber - 1) of pContext into tArray["handler"]
-         put revRuggedID(item 1 to (tItemNumber - 2) of pContext) into tArray["object"]
+         put oxtRuggedId(item 1 to (tItemNumber - 2) of pContext) into tArray["object"]
          put item (tItemNumber + 1 ) to -1 of pContext into tArray["behavior"]
          if tArray["behavior"] is not empty then
-            put revRuggedID(tArray["behavior"]) into tArray["behavior"]
+            put oxtRuggedId(tArray["behavior"]) into tArray["behavior"]
          end if
          return tArray
       end if
    end repeat
 end __ParseExecutionContext
 
-function revDebuggerParseExecutionContext pContext
+function oxtDebuggerParseExecutionContext pContext
    return __ParseExecutionContext(pContext)
-end revDebuggerParseExecutionContext
+end oxtDebuggerParseExecutionContext
 
 # Returns
 #   A list of global variable names
 # Description
 #   Returns a filtered list of global names. Included for symmetry with other call to get variable names.
 #   The list contains one global name per line.
-function revDebuggerGlobalNames
+function oxtDebuggerGlobalNames
    local tGlobalsRaw, tGlobals
    
    put the globals into tGlobalsRaw
@@ -279,22 +282,22 @@ function revDebuggerGlobalNames
    put tGlobalsRaw into tGlobals
    
    return tGlobals
-end revDebuggerGlobalNames
+end oxtDebuggerGlobalNames
 
 # Parameters
-#   pContext : a debug context in the format returned by revDebuggerContexts (<context number>,<object>,<handler>,<line>
+#   pContext : a debug context in the format returned by oxtDebuggerContexts (<context number>,<object>,<handler>,<line>
 # Returns
 #   A list of local variable names in a given debug context. The list contains three lines, each line is a list of
 #   variable names separated by commas. Line 1 contains the parameter passed to the current handler, line 2 contains
 #   the local variables declared in the current handler up to the current execution point. Line 3 contains the currently
 #   declared script local variables. If pContext is empty, attempts to use the current debugger context.
-function revDebuggerLocalNames pContext
+function oxtDebuggerLocalNames pContext
    local tLocalsRaw, tLocalsCommand, tLocals, tNames
    put "return the localNames" into tLocalsCommand
    
    local tContextNumber
    if pContext is empty then
-      put item 1 of revDebuggerGetContext() into tContextNumber
+      put item 1 of oxtDebuggerGetContext() into tContextNumber
    else
       put item 1 of pContext into tContextNumber
    end if
@@ -319,21 +322,21 @@ function revDebuggerLocalNames pContext
    
    sort lines of tLocals ascending
    return tLocals
-end revDebuggerLocalNames
+end oxtDebuggerLocalNames
 
 # Parameters
-#   pContext : a debug context in the format returned by revDebuggerContexts (<context number>,<object>,<handler>,<line>
+#   pContext : a debug context in the format returned by oxtDebuggerContexts (<context number>,<object>,<handler>,<line>
 # Returns
 #   A list of variable names in the specified context. The return value is in the same format as the variableNames property. If no context is specified
 #   the current debugger context is used.
-function revDebuggerVariableNames pContext
+function oxtDebuggerVariableNames pContext
    local tCommand
    
    put "return the variableNames" into tCommand
    
    local tContextNumber
    if pContext is empty then
-      put item 1 of revDebuggerGetContext() into tContextNumber
+      put item 1 of oxtDebuggerGetContext() into tContextNumber
    else
       put item 1 of pContext into tContextNumber
    end if
@@ -347,27 +350,27 @@ function revDebuggerVariableNames pContext
    
    # For now, return with no processing
    return tVariablesRaw
-end revDebuggerVariableNames
+end oxtDebuggerVariableNames
 
 local sDebuggerElementList
 
-function revDebuggerGetElementList
+function oxtDebuggerGetElementList
    return sDebuggerElementList
-end revDebuggerGetElementList
+end oxtDebuggerGetElementList
 
 
 # Parameters
 #   pVariable : the name of a variable
-#   pContext : the debug context to get the variable's value at. Must be one of the current revDebuggerContexts.
+#   pContext : the debug context to get the variable's value at. Must be one of the current oxtDebuggerContexts.
 #   pElementList : a numeric array of keys if an array element is required. If empty, it is assumed that the whole variable is required.
 # Returns
 #   The value of the variable. If pContext is not specified, uses sContext
-function revDebuggerGetValue pVariable, pContext, pElementList, pIsGlobal
+function oxtDebuggerGetValue pVariable, pContext, pElementList, pIsGlobal
    local tValue, tCommand
    
    local tContextNumber
    if pContext is empty then
-      put item 1 of revDebuggerGetContext() into tContextNumber
+      put item 1 of oxtDebuggerGetContext() into tContextNumber
    else
       put item 1 of pContext into tContextNumber
    end if
@@ -388,7 +391,7 @@ function revDebuggerGetValue pVariable, pContext, pElementList, pIsGlobal
    # because it might have the same name as a global but not actually be declared as one. It is assumed that the 
    # variable is non-global unless pIsGlobal is specified as true.  If the debugger is not actually active, then there
    # will be no debugger contexts, in this case we assume its a global as no other variables could be displayed anyway.
-   if pIsGlobal or the number of lines of revDebuggerContexts() = 0 then
+   if pIsGlobal or the number of lines of oxtDebuggerContexts() = 0 then
       put "global " & tName & "; return " & pVariable into tCommand
    else
       put "return " & pVariable into tCommand
@@ -405,21 +408,21 @@ function revDebuggerGetValue pVariable, pContext, pElementList, pIsGlobal
    set the debugContext to empty
    
    return tValue
-end revDebuggerGetValue
+end oxtDebuggerGetValue
 
 
 # Parameters
 #   pName : the name of an array variable
-#   pContext : the debug context to get the variable's keys at. Must be one of the curent revDebuggerContexts.
+#   pContext : the debug context to get the variable's keys at. Must be one of the curent oxtDebuggerContexts.
 # Returns
 #   A sorted list of keys for the given variable. If the extents of the array are non-empty then the list is sorted
 #   numerically, otherwise it is sorted alphebetically. If pContext is empty then uses sContext.
-function revDebuggerGetKeys pName, pContext
+function oxtDebuggerGetKeys pName, pContext
    local tKeys, tCommand, tExtents, tExtentsCommand
    
    local tContextNumber
    if pContext is empty then
-      put item 1 of revDebuggerGetContext() into tContextNumber
+      put item 1 of oxtDebuggerGetContext() into tContextNumber
    else
       put item 1 of pContext into tContextNumber
    end if
@@ -446,19 +449,19 @@ function revDebuggerGetKeys pName, pContext
    end if
    
    return tKeys
-end revDebuggerGetKeys
+end oxtDebuggerGetKeys
 
 # Parameters
 #   pCommand : a chunk of LiveCode code to execute
-#   pContext : the debug context to execute in, must be in the form returned by revDebuggerContexts
+#   pContext : the debug context to execute in, must be in the form returned by oxtDebuggerContexts
 # Description
 #   Executes the specified code in the debug context pContext,
 #   returns the result on line 1 and any error that may have ocurred on line 2.
 #   If pContext is empty, uses sContext.
-command revDebuggerDo pCommand, pContext
+command oxtDebuggerDo pCommand, pContext
    local tContextNumber
    if pContext is empty then
-      put item 1 of revDebuggerGetContext() into tContextNumber
+      put item 1 of oxtDebuggerGetContext() into tContextNumber
    else
       put item 1 of pContext into tContextNumber
    end if
@@ -474,7 +477,7 @@ command revDebuggerDo pCommand, pContext
    set the debugContext to empty
    
    return tResult & return & tError
-end revDebuggerDo
+end oxtDebuggerDo
 
 local sDebugElements, sDebugValue
 
@@ -485,7 +488,7 @@ local sDebugElements, sDebugValue
 #   pContext : the debug context, if empty, uses sContext
 # Description
 #   Sets the specified value in the specified debug context
-command revDebuggerSetValue pVariableName, pElementList, @pNewValue, pContext
+command oxtDebuggerSetValue pVariableName, pElementList, @pNewValue, pContext
    --   if pVariableName is among the items of the globalNames then
    --      put "global " & the globalNames & return into tStatement
    --   end if
@@ -507,7 +510,7 @@ command revDebuggerSetValue pVariableName, pElementList, @pNewValue, pContext
    
    local tContextNumber
    if pContext is empty then
-      put item 1 of revDebuggerGetContext() into tContextNumber
+      put item 1 of oxtDebuggerGetContext() into tContextNumber
    else
       put item 1 of pContext into tContextNumber
    end if
@@ -525,7 +528,7 @@ command revDebuggerSetValue pVariableName, pElementList, @pNewValue, pContext
    delete variable sDebugElements
    
    return tResult
-end revDebuggerSetValue
+end oxtDebuggerSetValue
 
 command __SetValueDo @pVariable
    local tStatement 
@@ -539,17 +542,17 @@ end __SetValueDo
 
 # Description
 #   Runs the currently debugging script until the next breakpoint
-command revDebuggerRun
+command oxtDebuggerRun
    delete variable sLastBreakInfo
    set the traceStack to empty
    set the traceUntil to 65535
    set the traceReturn to true
-   revDebuggerSetContext empty
-end revDebuggerRun
+   oxtDebuggerSetContext empty
+end oxtDebuggerRun
 
 # Description
 #  Performs the debugger "stop" function, terminates the script currently being debugged
-command revDebuggerStop
+command oxtDebuggerStop
    delete variable sLastBreakInfo
    # When executing certain structures, the debugger will continue to loop until the
    # breakpoints property becomes empty. In order to make sure the debugger always
@@ -567,18 +570,18 @@ command revDebuggerStop
    // [[ Bug 9940 ]]  Close printing when execution is stopped manually in the debugger.
    close printing
    
-   revDebuggerSetContext empty
-   send "revDebuggerSetBreakpoints tBreakpoints" to me in 0 milliseconds
-end revDebuggerStop
+   oxtDebuggerSetContext empty
+   send "oxtDebuggerSetBreakpoints tBreakpoints" to me in 0 milliseconds
+end oxtDebuggerStop
 
 # Parameters
 #   pBreakpoints : the value to set the breakpoints property to.
 # Description
 #   Sets the breakpoints property to the specified value. Please do not call this command
 #   from outside the debugger. It has to be made public due to how the debugger works in the engine.
-command revDebuggerSetBreakpoints pBreakpoints
+command oxtDebuggerSetBreakpoints pBreakpoints
    set the breakpoints to pBreakpoints
-end revDebuggerSetBreakpoints
+end oxtDebuggerSetBreakpoints
 
 # Stores the last trace mode chosen by the user. This is either "Step Over", "Step Into" or "Step Out"
 local sLastTraceMode
@@ -588,44 +591,44 @@ local sLastTraceMode
 # Description
 #   Performs the step into debugger action. If the next line to execute cannot be stepped into,
 #   e.g. because its an engine command, does the same as step over.
-command revDebuggerStepInto pObject
+command oxtDebuggerStepInto pObject
    put "Step Into" into sLastTraceMode
-   set the traceStack to revTargetStack(pObject)
+   set the traceStack to oxtTargetStack(pObject)
    set the traceUntil to 65535
    set the traceReturn to true
-   revDebuggerSetContext empty
-end revDebuggerStepInto
+   oxtDebuggerSetContext empty
+end oxtDebuggerStepInto
 
 # Parameters
 #   pObject : reference to the object to perform the step over on.
 # Description
 #   Performs the step over debugger action.
-command revDebuggerStepOver pObject
+command oxtDebuggerStepOver pObject
    put "Step Over" into sLastTraceMode
-   set the traceStack to revTargetStack(pObject)
+   set the traceStack to oxtTargetStack(pObject)
    set the traceReturn to true
    set the traceUntil to 65535
-   revDebuggerSetContext empty
-end revDebuggerStepOver
+   oxtDebuggerSetContext empty
+end oxtDebuggerStepOver
 
 # Parameters
 #   pObject : reference to the object to perform the step out on.
 # Description
 #   Performs the step out debugger action
-command revDebuggerStepOut pObject
+command oxtDebuggerStepOut pObject
    put "Step Out" into sLastTraceMode
-   set the traceStack to revTargetStack(pObject)
+   set the traceStack to oxtTargetStack(pObject)
    set the traceReturn to true
    
    local tCurrentContexts
-   put revDebuggerContexts() into tCurrentContexts
+   put oxtDebuggerContexts() into tCurrentContexts
    
    local tNextContext
    put item 1 of line 1 of tCurrentContexts - 2 into tNextContext
    
    set the traceUntil to tNextContext
-   revDebuggerSetContext empty
-end revDebuggerStepOut
+   oxtDebuggerSetContext empty
+end oxtDebuggerStepOut
 
 # The maximum number of breakpoints that can be active at any time. The debugger library
 # will not allow more to be activated than this.
@@ -640,14 +643,14 @@ constant kObjectBreakpointLimit = 100
 # Description
 #   Sets a breakpoint on the specified line and object. If the maximum number of
 #   breakpoints has already been reached, does nothing and returns an error string.
-#   Note that the breakpoint must be explicitly activation using the revDebuggerActivateBreakpoint
+#   Note that the breakpoint must be explicitly activation using the oxtDebuggerActivateBreakpoint
 #   command before it will actually trigger the debugger to break.
 # Returns
 #   Empty under normal circumstances. If there are already the maximum number
 #   of breakpoints set then returns an error string.
-command revDebuggerAddBreakpoint pObject, pLine
+command oxtDebuggerAddBreakpoint pObject, pLine
    __AddBreakpoint pObject, pLine, empty
-end revDebuggerAddBreakpoint
+end oxtDebuggerAddBreakpoint
 
 # Parameters
 #   pObject : reference to the object whose script the breakpoint should be put in
@@ -656,7 +659,7 @@ end revDebuggerAddBreakpoint
 # Description
 #   Sets a conditional breakpoint on the specified line and object. If the maximum number of
 #   breakpoints has already been reached, does nothing and returns an error string.
-#   Note that the breakpoint must be explicitly activation using the revDebuggerActivateBreakpoint
+#   Note that the breakpoint must be explicitly activation using the oxtDebuggerActivateBreakpoint
 #   command before it will actually trigger the debugger to break. When creating a conditional
 #   breakpoint, a breakpoint is set on the specified line as normal, but the condition is saved
 #   as metadata along with the breakpoint. When the break is reached, the debugger library
@@ -666,9 +669,9 @@ end revDebuggerAddBreakpoint
 # Returns
 #   Empty under normal circumstances. If there are already the maximum number
 #   of breakpoints set then returns an error string.
-command revDebuggerAddConditionalBreakpoint pObject, pLine, pCondition
+command oxtDebuggerAddConditionalBreakpoint pObject, pLine, pCondition
    __AddBreakpoint pObject, pLine, pCondition
-end revDebuggerAddConditionalBreakpoint
+end oxtDebuggerAddConditionalBreakpoint
 
 # Parameters
 #   pObject : reference to the object whose script the breakpoint was in
@@ -680,9 +683,9 @@ end revDebuggerAddConditionalBreakpoint
 #   returns an error string but does not throw an error. The reason for this is that
 #   breakpoints are stored as stack metadata, which in theory could be changed from
 #   outside this script (although shouldn't).
-command revDebuggerRemoveBreakpoint pObject, pLine
+command oxtDebuggerRemoveBreakpoint pObject, pLine
    # Deactivate the breakpoint then remove it from the object
-   revDebuggerDeactivateBreakpoint pObject, pLine
+   oxtDebuggerDeactivateBreakpoint pObject, pLine
    
    local tStack
    put __TargetStack(pObject) into tStack
@@ -691,13 +694,13 @@ command revDebuggerRemoveBreakpoint pObject, pLine
    put __GetId(pObject) & comma & pLine into tBreakpoint
    
    local tObjectBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tObjectBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tObjectBreakpoints
    
    local tStates
-   put revMetadataGet(tStack, kMetadataType, "breakpointstates") into tStates
+   put oxtMetadataGet(tStack, kMetadataType, "breakpointstates") into tStates
    
    local tConditions
-   put revMetadataGet(tStack, kMetadataType, "breakpointconditions") into tConditions
+   put oxtMetadataGet(tStack, kMetadataType, "breakpointconditions") into tConditions
    
    local tLineNumber
    put __BreakpointOffset(tBreakpoint, tObjectBreakpoints) into tLineNumber
@@ -709,12 +712,12 @@ command revDebuggerRemoveBreakpoint pObject, pLine
    delete line tLineNumber of tStates
    delete line tLineNumber of tConditions
    
-   revMetadataSet tStack, kMetadataType, "breakpoints", tObjectBreakpoints
-   revMetadataSet tStack, kMetadataType, "breakpointstates", tStates
-   revMetadataSet tStack, kMetadataType, "breakpointconditions", tConditions
+   oxtMetadataSet tStack, kMetadataType, "breakpoints", tObjectBreakpoints
+   oxtMetadataSet tStack, kMetadataType, "breakpointstates", tStates
+   oxtMetadataSet tStack, kMetadataType, "breakpointconditions", tConditions
    
    __CleanBreakpoints tStack
-end revDebuggerRemoveBreakpoint
+end oxtDebuggerRemoveBreakpoint
 
 # Parameters
 #   pOldObject : the currently assigned object of the breakpoint
@@ -724,9 +727,9 @@ end revDebuggerRemoveBreakpoint
 # Description
 #   Moves the specified breakpoint to the specified location. This is provided as
 #   a convenience and efficiency helper to the script editor.
-command revDebuggerMoveBreakpoint pOldObject, pOldLine, pNewObject, pNewLine
+command oxtDebuggerMoveBreakpoint pOldObject, pOldLine, pNewObject, pNewLine
    if pOldLine = pNewLine and the long id of pOldObject is the long id of pNewObject then
-      exit revDebuggerMoveBreakpoint
+      exit oxtDebuggerMoveBreakpoint
    end if
    
    if pNewLine < 1 then
@@ -739,13 +742,13 @@ command revDebuggerMoveBreakpoint pOldObject, pOldLine, pNewObject, pNewLine
    #      return "invalid line specified: " & pNewLine
    #   end if
    
-   revDebuggerSuspendBreakpoints pOldObject
+   oxtDebuggerSuspendBreakpoints pOldObject
    
    local tStack
    put __TargetStack(pOldObject) into tStack
    
    local tBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tBreakpoints
    
    local tBreakpoint
    put __GetId(pOldObject) & comma & pOldLine into tBreakpoint
@@ -753,24 +756,24 @@ command revDebuggerMoveBreakpoint pOldObject, pOldLine, pNewObject, pNewLine
    local tLineNumber
    put __BreakpointOffset(tBreakpoint, tBreakpoints) into tLineNumber
    if tLineNumber = 0 then
-      exit revDebuggerMoveBreakpoint
+      exit oxtDebuggerMoveBreakpoint
    end if
    
    local tChanged
    put false into tChanged
    put __GetId(pNewObject) & comma & pNewLine into line tLineNumber of tBreakpoints
    
-   revMetadataSet tStack, kMetadataType, "breakpoints", tBreakpoints
-   revDebuggerRestoreBreakpoints pOldObject
-end revDebuggerMoveBreakpoint
+   oxtMetadataSet tStack, kMetadataType, "breakpoints", tBreakpoints
+   oxtDebuggerRestoreBreakpoints pOldObject
+end oxtDebuggerMoveBreakpoint
 
 # Description
 #   Removes breakpoints from all open stacks. If gREVDevelopment is true this includes IDE stacks.
-command revDebuggerClearAllBreakpoints
+command oxtDebuggerClearAllBreakpoints
    global gREVDevelopment
    local tMainstacks
    if "development" is in the environment and not gREVDevelopment then
-      put revFilterStacksList(the mainstacks) into tMainstacks
+      put oxtFilterStacksList(the mainstacks) into tMainstacks
    else
       put the mainstacks into tMainstacks
    end if
@@ -787,7 +790,7 @@ command revDebuggerClearAllBreakpoints
    repeat for each line tStack in tStacks
       __ClearStackBreakpoints tStack
    end repeat
-end revDebuggerClearAllBreakpoints
+end oxtDebuggerClearAllBreakpoints
 
 # Parameters
 #   pObject : reference to the object to remove breakpoints from
@@ -799,7 +802,7 @@ private command __ClearStackBreakpoints pObject
    put __TargetStack(pObject) into tStack
    
    local tStackBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tStackBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tStackBreakpoints
    
    repeat for each line tBreakpoint in tStackBreakpoints
       # Because the old debugger also used the breakpoints metadata property, we can't assume when
@@ -807,7 +810,7 @@ private command __ClearStackBreakpoints pObject
       try
          local tObjectId
          put __ResolveId(item 1 of tBreakpoint, tStack) into tObjectId
-         revDebuggerRemoveBreakpoint tObjectId, item 2 of tBreakpoint
+         oxtDebuggerRemoveBreakpoint tObjectId, item 2 of tBreakpoint
       end try
    end repeat
 end __ClearStackBreakpoints
@@ -820,7 +823,7 @@ end __ClearStackBreakpoints
 #   Suspends all breakpoints for pObject. This removes them from the breakpoints
 #   property but does not actually mark them as deactivated. Breakpoints are only
 #   suspending temporarily, e.g. next time rev restarts, they will be restored.
-command revDebuggerSuspendBreakpoints pObject
+command oxtDebuggerSuspendBreakpoints pObject
    local tBreakpoints
    put the breakpoints into tBreakpoints
    
@@ -833,16 +836,16 @@ command revDebuggerSuspendBreakpoints pObject
    end repeat
    delete the last char of tNewBreakpoints
    set the breakpoints to tNewBreakpoints
-end revDebuggerSuspendBreakpoints
+end oxtDebuggerSuspendBreakpoints
 
 # Parameters
 #   pObject : reference to the object to deactivate breakpoints for
 # Description
 #   Restores the correct state of all breakpoints for the specified object.
 #   i.e. activates them if their state is "active"
-command revDebuggerRestoreBreakpoints pObject
+command oxtDebuggerRestoreBreakpoints pObject
    __ActivateBreakpoints __TargetStack(pObject), pObject
-end revDebuggerRestoreBreakpoints
+end oxtDebuggerRestoreBreakpoints
 
 constant kMaxActiveWatches = 100
 
@@ -852,7 +855,7 @@ constant kMaxActiveWatches = 100
 #   pVariable : the name of the varaiable being watched
 # Description
 #   Activates the specified watch. I.e by putting it into the watchedVariables
-command revDebuggerActivateWatch pObject, pHandler, pVariable
+command oxtDebuggerActivateWatch pObject, pHandler, pVariable
    local tStoredWatches
    put __GetWatchInformation(pObject, "watches") into tStoredWatches
    
@@ -892,7 +895,7 @@ command revDebuggerActivateWatch pObject, pHandler, pVariable
    
    # Store the breakpoint's status in the object so it is remembered between restarts etc
    __UpdateWatchStatus pObject, tLineNumber, "active"
-end revDebuggerActivateWatch
+end oxtDebuggerActivateWatch
 
 # Parameters
 #   pObject : reference to the object owning the breakpoint
@@ -902,7 +905,7 @@ end revDebuggerActivateWatch
 #   many breakpoints have been activated, so check the result.
 # Returns
 #   Empty if successful, an error string otherwise.
-command revDebuggerActivateBreakpoint pObject, pLine
+command oxtDebuggerActivateBreakpoint pObject, pLine
    local tBreakpoint
    put __GetId(pObject) & comma & pLine into tBreakpoint
    
@@ -910,7 +913,7 @@ command revDebuggerActivateBreakpoint pObject, pLine
    put __TargetStack(pObject) into tStack
    
    local tObjectBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tObjectBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tObjectBreakpoints
    
    local tLineNumber
    put __BreakpointOffset(tBreakpoint, tObjectBreakpoints) into tLineNumber
@@ -940,7 +943,7 @@ command revDebuggerActivateBreakpoint pObject, pLine
    
    # Store the breakpoint's status in the object so it is remembered between restarts etc
    __UpdateBreakpointStatus tStack, tLineNumber, "active"
-end revDebuggerActivateBreakpoint
+end oxtDebuggerActivateBreakpoint
 
 # Parameters
 #   pObject : reference to the object owning the breakpoint
@@ -948,7 +951,7 @@ end revDebuggerActivateBreakpoint
 #   pCondition : the condition to evaluate
 # Description
 #   Sets the specified condition on the breakpoint. Set the condition to empty to remove it.
-command revDebuggerSetBreakpointCondition pObject, pLine, pCondition
+command oxtDebuggerSetBreakpointCondition pObject, pLine, pCondition
    local tBreakpoint
    put __GetId(pObject) & comma & pLine into tBreakpoint
    
@@ -956,20 +959,20 @@ command revDebuggerSetBreakpointCondition pObject, pLine, pCondition
    put __TargetStack(pObject) into tStack
    
    local tObjectBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tObjectBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tObjectBreakpoints
    
    local tLineNumber
    put __BreakpointOffset(tBreakpoint, tObjectBreakpoints) into tLineNumber
    
    __UpdateBreakpointCondition tStack, tLineNumber, pCondition
-end revDebuggerSetBreakpointCondition
+end oxtDebuggerSetBreakpointCondition
 
 # Parameters
 #   pObject : reference to the object owning the breakpoint
 #   pLine : the line number that the breakpoint is on
 # Description
 #   Deactivates the specified breakpoint.
-command revDebuggerDeactivateBreakpoint pObject, pLine
+command oxtDebuggerDeactivateBreakpoint pObject, pLine
    # Ensure that the breakpoint actually exists
    local tBreakpoint
    put __GetId(pObject) & comma & pLine into tBreakpoint
@@ -978,7 +981,7 @@ command revDebuggerDeactivateBreakpoint pObject, pLine
    put __TargetStack(pObject) into tStack
    
    local tObjectBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tObjectBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tObjectBreakpoints
    
    local tStackLineNumber
    put __BreakpointOffset(tBreakpoint, tObjectBreakpoints) into tStackLineNumber
@@ -1004,7 +1007,7 @@ command revDebuggerDeactivateBreakpoint pObject, pLine
    # Update the breakpoint's status
    # Store the breakpoint's status in the object so it is remember between restarts etc
    __UpdateBreakpointStatus tStack, tStackLineNumber, "inactive"
-end revDebuggerDeactivateBreakpoint
+end oxtDebuggerDeactivateBreakpoint
 
 # Parameters
 #   pObject : reference to the object to list breakpoints for.
@@ -1012,14 +1015,14 @@ end revDebuggerDeactivateBreakpoint
 #   Returns a list of the breakpoints set for pObject. This includes both active
 #   inactive and conditional breakpoints. The breakpoints list is returned in the same
 #   format as the engine "breakpoints" property.
-function revDebuggerListBreakpoints pObject
+function oxtDebuggerListBreakpoints pObject
    local tStack
    put __TargetStack(pObject) into tStack
    
    __CleanBreakpoints tStack
    
    local tStackBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tStackBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tStackBreakpoints
    
    local tBreakpointsList
    repeat for each line tBreakpoint in tStackBreakpoints
@@ -1032,11 +1035,11 @@ function revDebuggerListBreakpoints pObject
    delete the last char of tBreakpointsList
    
    return tBreakpointsList
-end revDebuggerListBreakpoints
+end oxtDebuggerListBreakpoints
 
 # Returns
 #   A list of all active breakpoints
-function revDebuggerListActiveBreakpoints
+function oxtDebuggerListActiveBreakpoints
    global gREVDevelopment
    
    # With gREVDevelopment we return all breakpoints exactly as they are
@@ -1054,9 +1057,9 @@ function revDebuggerListActiveBreakpoints
       put item 1 to -2 of tBreakpoint into tObject
       
       local tStack
-      put revTargetStack(revRuggedId(tObject)) into tStack
+      put oxtTargetStack(oxtRuggedId(tObject)) into tStack
       
-      if revIDEStackIsIDEStack(the long id of stack tStack) then
+      if oxtIDEStackIsIDEStack(the long id of stack tStack) then
          next repeat
       end if
       
@@ -1065,15 +1068,15 @@ function revDebuggerListActiveBreakpoints
    delete the last char of tFilteredBreakpoints
    
    return tFilteredBreakpoints
-end revDebuggerListActiveBreakpoints
+end oxtDebuggerListActiveBreakpoints
 
 # Returns
 #   A list of all active watches
-function revDebuggerListActiveWatches
+function oxtDebuggerListActiveWatches
    return the watchedVariables
-end revDebuggerListActiveWatches
+end oxtDebuggerListActiveWatches
 
-function revDebuggerParseWatch pWatch
+function oxtDebuggerParseWatch pWatch
    local tItemNumber
    put 0 into tItemNumber
    
@@ -1101,7 +1104,7 @@ function revDebuggerParseWatch pWatch
          return tArray
       end if
    end repeat
-end revDebuggerParseWatch
+end oxtDebuggerParseWatch
 
 # Parameters
 #   pObject : reference to the object whose script the watch should be in
@@ -1110,7 +1113,7 @@ end revDebuggerParseWatch
 #   pCondition : a LiveCode expression to evaluate on hitting the watch. Pass empty for no condition.
 # Description
 #   Registers a watch with the specified parameters. Does not activate the watch.
-command revDebuggerAddWatch pObject, pHandler, pVariable, pCondition
+command oxtDebuggerAddWatch pObject, pHandler, pVariable, pCondition
    local tWatches
    put __GetWatchInformation(pObject, "watches") into tWatches
    if the number of lines of tWatches >= kMaxActiveWatches then
@@ -1135,7 +1138,7 @@ command revDebuggerAddWatch pObject, pHandler, pVariable, pCondition
    __SetWatchInformation pObject, "watchstates", tStates
    
    __CleanWatches pObject
-end revDebuggerAddWatch
+end oxtDebuggerAddWatch
 
 # Parameters
 #   pObject : reference to the object owning the watch
@@ -1143,9 +1146,9 @@ end revDebuggerAddWatch
 #   pVariable : the name of the variable being watched
 # Description
 #   Removes the specified watch, deactivating it first.
-command revDebuggerRemoveWatch pObject, pHandler, pVariable
+command oxtDebuggerRemoveWatch pObject, pHandler, pVariable
    # Deactivate the watch then remove it from the object
-   revDebuggerDeactivateWatch pObject, pHandler, pVariable
+   oxtDebuggerDeactivateWatch pObject, pHandler, pVariable
    
    local tWatch
    put __BuildWatchLineFromDetails(pObject, pHandler, pVariable) into tWatch
@@ -1167,7 +1170,7 @@ command revDebuggerRemoveWatch pObject, pHandler, pVariable
    __SetWatchInformation pObject, "watches", tStoredWatches
    __SetWatchInformation pObject, "watchstates", tStates
    __CleanWatches pObject
-end revDebuggerRemoveWatch
+end oxtDebuggerRemoveWatch
 
 private function __BuildWatchLineFromDetails pObject, pHandler, pVariable, pCondition, pIncludeTrailingCommaIfConditionEmpty
    local tLine
@@ -1219,7 +1222,7 @@ private command __SetWatchInformation pObject, pInformationType, pValue
    local tMetadataStore
    put __GetWatchDataStoreForObject(pObject) into tMetadataStore
    
-   revMetadataSet tMetadataStore, tMetadataType, pInformationType, pValue
+   oxtMetadataSet tMetadataStore, tMetadataType, pInformationType, pValue
 end __SetWatchInformation
 
 
@@ -1234,7 +1237,7 @@ private function __GetWatchInformation pObject, pInformationType
    local tMetadataStore
    put __GetWatchDataStoreForObject(pObject) into tMetadataStore
    
-   return revMetadataGet(tMetadataStore, tMetadataType, pInformationType)
+   return oxtMetadataGet(tMetadataStore, tMetadataType, pInformationType)
 end __GetWatchInformation
 
 
@@ -1244,7 +1247,7 @@ end __GetWatchInformation
 #   pVariable : the name of the varaiable being watched
 # Description
 #   Deactivates the specified watch, by removing it from the watchedVariables.
-command revDebuggerDeactivateWatch pObject, pHandler, pVariable
+command oxtDebuggerDeactivateWatch pObject, pHandler, pVariable
    --   local tWatch, tDataStore, tMetadataType
    --   if pObject is empty then
    --      put empty & comma & empty & comma & pVariable into tWatch
@@ -1299,13 +1302,13 @@ command revDebuggerDeactivateWatch pObject, pHandler, pVariable
    
    # Store the watch's status in the object so it is remembered between restarts etc
    __UpdateWatchStatus pObject, tStackLineNumber, "inactive"
-end revDebuggerDeactivateWatch
+end oxtDebuggerDeactivateWatch
 
 # Parameters
 #   pObject : reference to the object to list watches for
 # Returns
 #   A list of watches set on the specified object, in the format of the watchedVariables property.
-function revDebuggerListWatches pObject
+function oxtDebuggerListWatches pObject
    local tWatches
    put __GetWatchInformation(pObject, "watches") into tWatches
    
@@ -1322,9 +1325,9 @@ function revDebuggerListWatches pObject
    delete the last char of tMatchingWatches
    
    return tMatchingWatches
-end revDebuggerListWatches
+end oxtDebuggerListWatches
 
-function revDebuggerListWatchStates pObject
+function oxtDebuggerListWatchStates pObject
    local tWatches
    put __GetWatchInformation(pObject, "watches") into tWatches
    
@@ -1354,22 +1357,22 @@ function revDebuggerListWatchStates pObject
    delete the last char of tMatchingStates
    
    return tMatchingStates
-end revDebuggerListWatchStates
+end oxtDebuggerListWatchStates
 
 # Parameters
 #   pObject : reference to the object to list breakpoints for.
 # Description
 #   Returns a list of the statuses of the breakpoints for pObject.
 #   each status is either "active" or "inactive". These cannot be
-#   set directly, but are set by using the revDebuggerActivateBreakpoint
+#   set directly, but are set by using the oxtDebuggerActivateBreakpoint
 #   and revDebuggerDeactiveBreakpoint commands. The statuses are returned
 #   in the same order as the breakpoints list.
-function revDebuggerListBreakpointStates pObject
+function oxtDebuggerListBreakpointStates pObject
    local tStack
    put __TargetStack(pObject) into tStack
    
    local tBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tBreakpoints
    
    local tLineNumber
    put 1 into tLineNumber
@@ -1384,7 +1387,7 @@ function revDebuggerListBreakpointStates pObject
    delete the last char of tMatchingLines
    
    local tStates
-   put revMetadataGet(tStack, kMetadataType, "breakpointstates") into tStates
+   put oxtMetadataGet(tStack, kMetadataType, "breakpointstates") into tStates
    
    local tMatchingStates
    repeat for each line tMatchingLine in tMatchingLines
@@ -1393,18 +1396,18 @@ function revDebuggerListBreakpointStates pObject
    delete the last char of tMatchingStates
    
    return tMatchingStates
-end revDebuggerListBreakpointStates
+end oxtDebuggerListBreakpointStates
 
 # Parameters
 #   pObject : reference to the object to list breakpoints for.
 # Description
 #   Returns a list of the conditions of the breakpoints for pObject.
-function revDebuggerListBreakpointConditions pObject
+function oxtDebuggerListBreakpointConditions pObject
    local tStack
    put __TargetStack(pObject) into tStack
    
    local tBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tBreakpoints
    
    local tLineNumber
    put 1 into tLineNumber
@@ -1419,7 +1422,7 @@ function revDebuggerListBreakpointConditions pObject
    delete the last char of tMatchingLines
    
    local tConditions
-   put revMetadataGet(tStack, kMetadataType, "breakpointconditions") into tConditions
+   put oxtMetadataGet(tStack, kMetadataType, "breakpointconditions") into tConditions
    
    local tMatchingConditions
    repeat for each line tMatchingLine in tMatchingLines
@@ -1428,7 +1431,7 @@ function revDebuggerListBreakpointConditions pObject
    delete the last char of tMatchingConditions
    
    return tMatchingConditions
-end revDebuggerListBreakpointConditions
+end oxtDebuggerListBreakpointConditions
 
 # Parameters
 #   @pScript : The script of the object to find an available line to break on. This is not mutated, its a reference for efficiency
@@ -1438,7 +1441,7 @@ end revDebuggerListBreakpointConditions
 #   The number of the next available line after pLineNumber where a breakpoint can be placed in pScript.
 #   If there is no appropriate line before the end of the script, 0 is returned. Note that pLineNumber must be a valid
 #   line to put a breakpoint on itself, otherwise this may not return a valid line number, e.g. could be outside a handler.
-function revDebuggerNextAvailableBreakpoint @pScript, pLineNumber
+function oxtDebuggerNextAvailableBreakpoint @pScript, pLineNumber
    # For now we have to hack this without access to the parser
    local tMatchingLineNumber
    
@@ -1509,14 +1512,14 @@ function revDebuggerNextAvailableBreakpoint @pScript, pLineNumber
       # Add 1 because we started at line 2...
       return tMatchingLineNumber + 1
    end if
-end revDebuggerNextAvailableBreakpoint
+end oxtDebuggerNextAvailableBreakpoint
 
 
-command revDebuggerReturnToEditMode
-   repeat for each line tScriptEditor in revScriptEditors()
-      send "revSESetMode edit" to tScriptEditor
+command oxtDebuggerReturnToEditMode
+   repeat for each line tScriptEditor in oxtScriptEditors()
+      send "oxtSESetMode edit" to tScriptEditor
    end repeat
-end revDebuggerReturnToEditMode
+end oxtDebuggerReturnToEditMode
 
 
 ################################################################################
@@ -1607,7 +1610,7 @@ private function __EvaluateCondition pObject, pLine, pContext
    put __TargetStack(pObject) into tStack
    
    local tBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tBreakpoints
    
    local tBreakpoint
    put __GetId(pObject) & comma & pLine into tBreakpoint
@@ -1622,7 +1625,7 @@ private function __EvaluateCondition pObject, pLine, pContext
    end if
    
    local tConditions
-   put revMetadataGet(tStack, kMetadataType, "breakpointconditions") into tConditions
+   put oxtMetadataGet(tStack, kMetadataType, "breakpointconditions") into tConditions
    
    local tCondition
    put line tLineNumber of tConditions into tCondition
@@ -1649,18 +1652,18 @@ end __EvaluateCondition
 
 private function __TargetStack pObject
    local tStackName
-   put revTargetStack(pObject) into tStackName
+   put oxtTargetStack(pObject) into tStackName
    return the long id of stack tStackName
 end __TargetStack
 
-# Implements the revDebuggerAddBreakpoint and revDebuggerAddConditionalBreakpoint
+# Implements the oxtDebuggerAddBreakpoint and oxtDebuggerAddConditionalBreakpoint
 # commands, please see the comments above them for semantics and parameters.
 private command __AddBreakpoint pObject, pLine, pCondition
    local tStack
    put __TargetStack(pObject) into tStack
    
    local tStackBreakpoints
-   put revMetadataGet(tStack, kMetadataType, "breakpoints") into tStackBreakpoints
+   put oxtMetadataGet(tStack, kMetadataType, "breakpoints") into tStackBreakpoints
    if the number of lines of tStackBreakpoints >= kObjectBreakpointLimit then
       # Return an error here as the other option, removal of other breakpoints
       # to make room could potentially confuse the user.
@@ -1675,13 +1678,13 @@ private command __AddBreakpoint pObject, pLine, pCondition
    else
       put tStackBreakpoints & return & tNewBreakpoint into tStackBreakpoints
    end if
-   revMetadataSet tStack, kMetadataType, "breakpoints", tStackBreakpoints
+   oxtMetadataSet tStack, kMetadataType, "breakpoints", tStackBreakpoints
    
    # Update the breakpoint state, this is inactive for newly added breakpoints
    local tStates
-   put revMetadataGet(tStack, kMetadataType, "breakpointstates") into tStates
+   put oxtMetadataGet(tStack, kMetadataType, "breakpointstates") into tStates
    put "inactive" into line (the number of lines of tStackBreakpoints) of tStates
-   revMetadataSet tStack, kMetadataType, "breakpointstates", tStates
+   oxtMetadataSet tStack, kMetadataType, "breakpointstates", tStates
    
    if pCondition is empty then
       exit __AddBreakpoint
@@ -1689,9 +1692,9 @@ private command __AddBreakpoint pObject, pLine, pCondition
    
    # Apply the condition if given.
    local tStackConditions
-   put revMetadataGet(tStack, kMetadataType, "breakpointconditions") into tStackConditions
+   put oxtMetadataGet(tStack, kMetadataType, "breakpointconditions") into tStackConditions
    put pCondition into line (the number of lines of tStackBreakpoints) of tStackConditions
-   revMetadataSet tStack, kMetadataType, "breakpointconditions", tStackConditions
+   oxtMetadataSet tStack, kMetadataType, "breakpointconditions", tStackConditions
    
    __CleanBreakpoints tStack
 end __AddBreakpoint
@@ -1710,10 +1713,10 @@ private command __CleanWatches pObject
    put __GetWatchDataStoreTypeForObject(pObject) into tMetadataType
    
    local tWatches
-   put revMetadataGet(tStack, tMetadataType, "watches") into tWatches
+   put oxtMetadataGet(tStack, tMetadataType, "watches") into tWatches
    
    local tStates
-   put revMetadataGet(tStack, tMetadataType, "watchstates") into tStates
+   put oxtMetadataGet(tStack, tMetadataType, "watchstates") into tStates
    
    -- OXT-Beyond: tLineNumber is the watch's own line in tWatches, so
    -- it is counted for a watch that is dropped too. It was counted for
@@ -1749,8 +1752,8 @@ private command __CleanWatches pObject
    delete the last char of tCleanedWatches
    delete the last char of tCleanedStates
    
-   revMetadataSet tStack, tMetadataType, "watches", tCleanedWatches
-   revMetadataSet tStack, tMetadataType, "watchstates", tCleanedStates
+   oxtMetadataSet tStack, tMetadataType, "watches", tCleanedWatches
+   oxtMetadataSet tStack, tMetadataType, "watchstates", tCleanedStates
 end __CleanWatches
 
 # Parameters
@@ -1761,13 +1764,13 @@ end __CleanWatches
 #   and removing any duplicates.
 private command __CleanBreakpoints pStack
    local tBreakpoints
-   put revMetadataGet(pStack, kMetadataType, "breakpoints") into tBreakpoints
+   put oxtMetadataGet(pStack, kMetadataType, "breakpoints") into tBreakpoints
    
    local tStates
-   put revMetadataGet(pStack, kMetadataType, "breakpointstates") into tStates
+   put oxtMetadataGet(pStack, kMetadataType, "breakpointstates") into tStates
    
    local tConditions
-   put revMetadataGet(pStack, kMetadataType, "breakpointconditions") into tConditions
+   put oxtMetadataGet(pStack, kMetadataType, "breakpointconditions") into tConditions
    
    -- OXT-Beyond: tLineNumber is the breakpoint's own line in
    -- tBreakpoints, so it is counted for a breakpoint that is dropped
@@ -1804,9 +1807,9 @@ private command __CleanBreakpoints pStack
    delete the last char of tCleanedStates
    delete the last char of tCleanedConditions
    
-   revMetadataSet pStack, kMetadataType, "breakpoints", tCleanedBreakpoints
-   revMetadataSet pStack, kMetadataType, "breakpointstates", tCleanedStates
-   revMetadataSet pStack, kMetadataType, "breakpointconditions", tCleanedConditions
+   oxtMetadataSet pStack, kMetadataType, "breakpoints", tCleanedBreakpoints
+   oxtMetadataSet pStack, kMetadataType, "breakpointstates", tCleanedStates
+   oxtMetadataSet pStack, kMetadataType, "breakpointconditions", tCleanedConditions
 end __CleanBreakpoints
 
 # Parameters
@@ -1817,9 +1820,9 @@ end __CleanBreakpoints
 #   Sets a breakpoint's status to pStatus.
 private command __UpdateBreakpointStatus pStack, pBreakpointNumber, pStatus
    local tObjectBreakpointStatus
-   put revMetadataGet(pStack, kMetadataType, "breakpointstates") into tObjectBreakpointStatus
+   put oxtMetadataGet(pStack, kMetadataType, "breakpointstates") into tObjectBreakpointStatus
    put pStatus into line pBreakpointNumber of tObjectBreakpointStatus
-   revMetadataSet pStack, kMetadataType, "breakpointstates", tObjectBreakpointStatus
+   oxtMetadataSet pStack, kMetadataType, "breakpointstates", tObjectBreakpointStatus
 end __UpdateBreakpointStatus
 
 # Parameters
@@ -1831,9 +1834,9 @@ end __UpdateBreakpointStatus
 #   Sets a breakpoint's condition to pCondition.
 private command __UpdateBreakpointCondition pStack, pBreakpointNumber, pCondition
    local tConditions
-   put revMetadataGet(pStack, kMetadataType, "breakpointconditions") into tConditions
+   put oxtMetadataGet(pStack, kMetadataType, "breakpointconditions") into tConditions
    put pCondition into line pBreakpointNumber of tConditions
-   revMetadataSet pStack, kMetadataType, "breakpointconditions", tConditions
+   oxtMetadataSet pStack, kMetadataType, "breakpointconditions", tConditions
 end __UpdateBreakpointCondition
 
 private command __UpdateWatchStatus pObject, pWatchNumber, pStatus
@@ -1844,11 +1847,11 @@ private command __UpdateWatchStatus pObject, pWatchNumber, pStatus
    put __GetWatchDataStoreTypeForObject(pObject) into tMetadataType
    
    local tStates
-   put revMetadataGet(tStack, tMetadataType, "watchstates") into tStates
+   put oxtMetadataGet(tStack, tMetadataType, "watchstates") into tStates
    
    put pStatus into line pWatchNumber of tStates
    
-   revMetadataSet tStack, tMetadataType, "watchstates", tStates
+   oxtMetadataSet tStack, tMetadataType, "watchstates", tStates
 end __UpdateWatchStatus
 
 private command __ActivateWatches pStack
@@ -1926,10 +1929,10 @@ private command __ActivateBreakpoints pStack, pObject
    put 1 into tLineNumber
    
    local tStackBreakpoints
-   put revMetadataGet(pStack, kMetadataType, "breakpoints") into tStackBreakpoints
+   put oxtMetadataGet(pStack, kMetadataType, "breakpoints") into tStackBreakpoints
    
    local tStates
-   put revMetadataGet(pStack, kMetadataType, "breakpointstates") into tStates
+   put oxtMetadataGet(pStack, kMetadataType, "breakpointstates") into tStates
    
    local tBreakpointsToActivate
    repeat for each line tBreakpoint in tStackBreakpoints
@@ -2013,7 +2016,7 @@ end __GetId
 #   setting in the LiveCode preferences stack.
 private function __Enabled
    if the environment is "development" then
-      return revIDEGetPreference("cREVScriptDebugMode")
+      return oxtIDEGetPreference("cREVScriptDebugMode")
    end if
    
    return false
@@ -2036,24 +2039,24 @@ private function __StackAllowed pStack
    end if
    
    # AL-2015-09-24: [[ Bug 16010 ]] Use IDE function to determine if this is an IDE stack
-   if revIDEStackIsIDEStack(pStack) then
+   if oxtIDEStackIsIDEStack(pStack) then
       return false
    else
       return true
    end if
 end __StackAllowed
 
-function revDebuggerObjectName pObject
+function oxtDebuggerObjectName pObject
    return the name of pObject
-end revDebuggerObjectName
+end oxtDebuggerObjectName
 
-function revDebuggerObjectLongName pObject
+function oxtDebuggerObjectLongName pObject
    return the long name of pObject
-end revDebuggerObjectLongName
+end oxtDebuggerObjectLongName
 
 private command __UpdateScriptEditor pObject, pHandler, pLine, pState, pError
-   put revDebuggerContexts() into sLastDisplayedContexts
-   revDebuggerUpdateScriptEditor pObject, pHandler, pLine, pState, pError
+   put oxtDebuggerContexts() into sLastDisplayedContexts
+   oxtDebuggerUpdateScriptEditor pObject, pHandler, pLine, pState, pError
 end __UpdateScriptEditor
 
 # Parameters
@@ -2066,27 +2069,27 @@ end __UpdateScriptEditor
 #   of code is about to be executed in the debugger. If there is no script
 #   editor open for pObject then does nothing.
 #   Otherwise tells the script editor to display the appropriate line etc.
-command revDebuggerUpdateScriptEditor pObject, pHandler, pLine, pState, pError
+command oxtDebuggerUpdateScriptEditor pObject, pHandler, pLine, pState, pError
    
    if there is not a pObject then
       return empty
    end if
    
    local tScriptEditor
-   put revScriptEditor(the long id of pObject) into tScriptEditor
+   put oxtScriptEditor(the long id of pObject) into tScriptEditor
    if tScriptEditor is empty then
       __ShowScript pObject
    end if
    
-   put revScriptEditor(the long id of pObject) into tScriptEditor
+   put oxtScriptEditor(the long id of pObject) into tScriptEditor
    
    local tMode
-   send "revSEGetMode" to stack tScriptEditor
+   send "oxtSEGetMode" to stack tScriptEditor
    put the result into tMode
    if pState is not tMode then
       # This must be sent in time to allow the script editor a chance to set its current object,
       # otherwise an infinite loop could occur.
-      send "revSESetMode pState" to stack tScriptEditor in 0 milliseconds
+      send "oxtSESetMode pState" to stack tScriptEditor in 0 milliseconds
    end if
    
    local tFalseString
@@ -2098,19 +2101,19 @@ command revDebuggerUpdateScriptEditor pObject, pHandler, pLine, pState, pError
    
    # These must be sent in time to allow the script editor a chance to set its current object,
    # otherwise an infinite loop could occur.
-   send "revSEGoExecutionPoint pObject, pLine, true" to stack tScriptEditor in 0 milliseconds
-   send "revSEUpdate tFalseString" to stack tScriptEditor in 0 milliseconds
+   send "oxtSEGoExecutionPoint pObject, pLine, true" to stack tScriptEditor in 0 milliseconds
+   send "oxtSEUpdate tFalseString" to stack tScriptEditor in 0 milliseconds
    
    # OK-2008-08-18 : Bug 6935 - Toplevel / uniconify the script editor here.
-   revGoScriptEditor the name of stack tScriptEditor
+   oxtGoScriptEditor the name of stack tScriptEditor
    
    -- OXT-Beyond: in a web page the keyboard stays with the window that has
    -- it when another comes to the front, so the debugger's keys went to the
    -- stack being debugged until the user clicked in the script editor. In
    -- time: a window that the last line opened (put opens the Message Box)
    -- takes the keyboard only once the engine waits.
-   if pState is "debug" and revEnvironmentIsWeb() then
-      send "revDebuggerKeyboardToEditor" && quote & the short name of stack tScriptEditor & quote to me in 100 milliseconds
+   if pState is "debug" and oxtEnvironmentIsWeb() then
+      send "oxtDebuggerKeyboardToEditor" && quote & the short name of stack tScriptEditor & quote to me in 100 milliseconds
    end if
    
    if pError is not empty then
@@ -2119,21 +2122,21 @@ command revDebuggerUpdateScriptEditor pObject, pHandler, pLine, pState, pError
       end if
       # OK-2008-07-10 : This needs to be sent in time so that it arrives after the script
       # editor has finished initializing itself.
-      send "revSEDisplayExecutionError pError, pObject" to stack tScriptEditor in 0 milliseconds
+      send "oxtSEDisplayExecutionError pError, pObject" to stack tScriptEditor in 0 milliseconds
    end if
-end revDebuggerUpdateScriptEditor
+end oxtDebuggerUpdateScriptEditor
 
 -- OXT-Beyond: gives the script editor the keyboard in the web IDE, if the
--- script is still paused (revDebuggerUpdateScriptEditor sends it in time)
-command revDebuggerKeyboardToEditor pEditor
+-- script is still paused (oxtDebuggerUpdateScriptEditor sends it in time)
+command oxtDebuggerKeyboardToEditor pEditor
    if there is not a stack pEditor then
-      exit revDebuggerKeyboardToEditor
+      exit oxtDebuggerKeyboardToEditor
    end if
-   send "revSEGetMode" to stack pEditor
+   send "oxtSEGetMode" to stack pEditor
    if the result is "debug" then
-      revWebIDEGiveKeyboard the long id of stack pEditor
+      oxtWebIDEGiveKeyboard the long id of stack pEditor
    end if
-end revDebuggerKeyboardToEditor
+end oxtDebuggerKeyboardToEditor
 
 # Parameters
 #   pKey : the key that was pressed with the command / ctrl key
@@ -2142,18 +2145,18 @@ end revDebuggerKeyboardToEditor
 # Description
 #   OXT-Beyond: in the web IDE, sends a key to the script editor of a paused
 #   script, whichever window has the keyboard. Always false elsewhere.
-function revDebuggerKeyDone pKey
+function oxtDebuggerKeyDone pKey
    local tEditor
-   if not revEnvironmentIsWeb() then
+   if not oxtEnvironmentIsWeb() then
       return false
    end if
-   put revTopMostScriptEditor("debug") into tEditor
+   put oxtTopMostScriptEditor("debug") into tEditor
    if tEditor is empty then
       return false
    end if
-   dispatch "revSEDebuggerKey" to tEditor with pKey
+   dispatch "oxtSEDebuggerKey" to tEditor with pKey
    return (the result is true)
-end revDebuggerKeyDone
+end oxtDebuggerKeyDone
 
 -- OXT-Beyond: after a click on the stack being debugged the keyboard is on
 -- it, and Ctrl+O, which steps over, opened a stack (jacque, on a
@@ -2161,7 +2164,7 @@ end revDebuggerKeyDone
 -- there to the frontscripts alone, which this library is one of, and then
 -- to the menus.
 on commandKeyDown pKey
-   if revDebuggerKeyDone(pKey) then
+   if oxtDebuggerKeyDone(pKey) then
       exit commandKeyDown
    end if
    pass commandKeyDown
@@ -2172,9 +2175,9 @@ private function __ErrorsSuppressed
    return (gREVSuppressErrors is true)
 end __ErrorsSuppressed
 
-private function revScriptEditors
-   return revListScriptEditors()
-end revScriptEditors
+private function oxtScriptEditors
+   return oxtListScriptEditors()
+end oxtScriptEditors
 
 private command __ShowScript pObject
    edit the script of pObject
@@ -2197,12 +2200,12 @@ private command __ShowErrorDialog pObject, pHandler, pLine, pError
          pError & " What would you like to do?" with "Ignore" or "Debug" or "Script"
    
    if it is "Ignore" then
-      revDebuggerStop
+      oxtDebuggerStop
       exit __ShowErrorDialog
    end if
    
    if it is "Script" then
-      revDebuggerStop
+      oxtDebuggerStop
       __UpdateScriptEditor pObject, pHandler, pLine, "edit"
    end if
    
@@ -2276,10 +2279,10 @@ private command __ShowModalWarning pError, pTarget
       exit __ShowModalWarning
    end if
    try
-      if revIDEObjectIsOnIDEStack(pTarget) then
+      if oxtIDEObjectIsOnIDEStack(pTarget) then
          exit __ShowModalWarning
       end if
-      revIDEErrorDialog pError
+      oxtIDEErrorDialog pError
    catch tError
       -- the error window is a help; the script that failed has stopped
       -- either way
@@ -2294,12 +2297,12 @@ end __ShowModalWarning
 
 # CW-2015-10-05: [[ Bug 16079 ] Activate breakpoints now in case there are any in preOpenStack handlers
 on preOpenStack
-   if revDebuggerEnabled() then
+   if oxtDebuggerEnabled() then
       local tTarget
       put the long id of the target into tTarget
       
       local tStack
-      put revTargetStack(tTarget) into tStack
+      put oxtTargetStack(tTarget) into tStack
       
       if tTarget is not the long id of me then
          __ActivateBreakpoints the long id of stack tStack
@@ -2331,7 +2334,7 @@ on trace pHandler, pLine, pPosition
    put __TargetStack(tTarget) into tStack
    
    local tCurrentContexts
-   put revDebuggerContexts() into tCurrentContexts
+   put oxtDebuggerContexts() into tCurrentContexts
    
    if not __StackAllowed(tStack) then
       # OK-2009-03-13 : Instead of stepping out, instead we just ignore this and wait for the next
@@ -2402,9 +2405,9 @@ on traceDone
    
    # OK-2009-03-13 : Once we've got a traceDone, shut down the debugger first,
    # as otherwise we have to trace through all the script editor code which slows things down.
-   revDebuggerRun
+   oxtDebuggerRun
    
-   revDebuggerReturnToEditMode
+   oxtDebuggerReturnToEditMode
 end traceDone
 
 constant kErrorRecursionLimit = 2
@@ -2420,7 +2423,7 @@ constant kErrorRecursionLimit = 2
 #   via the throw command, or messages are suppressed, exits to top.
 #   Otherwise, launches the debugger, showing the current execution context.
 on traceError pHandler, pLine, pPosition, pError
-   if the environment contains "development" and revTestEnvironment() then
+   if the environment contains "development" and oxtTestEnvironment() then
       pass traceError
    end if
    
@@ -2443,7 +2446,7 @@ on traceError pHandler, pLine, pPosition, pError
             "Execution will be terminated to prevent hang" into tMessage
       
       answer error tMessage
-      revDebuggerStop
+      oxtDebuggerStop
       exit traceError
    end if
    
@@ -2452,7 +2455,7 @@ on traceError pHandler, pLine, pPosition, pError
    
    close printing
    
-   if not revDebuggerEnabled() then
+   if not oxtDebuggerEnabled() then
       pass traceError
    end if
    
@@ -2483,7 +2486,7 @@ on traceError pHandler, pLine, pPosition, pError
    end if
    
    if pError is empty then
-      revDebuggerStop
+      oxtDebuggerStop
       exit traceError
    end if
    
@@ -2492,7 +2495,7 @@ on traceError pHandler, pLine, pPosition, pError
    end if
    
    if not __StackAllowed(tStack) then
-      revDebuggerStop
+      oxtDebuggerStop
       exit traceError
    end if
    
@@ -2536,7 +2539,7 @@ end updateVariable
 # Returns
 #   false if it is not to stop there
 private command __StopAt pName, pLine, pContext, pIsWatched
-   if the environment contains "development" and revTestEnvironment() then
+   if the environment contains "development" and oxtTestEnvironment() then
       return false
    end if
    
@@ -2555,7 +2558,7 @@ private command __StopAt pName, pLine, pContext, pIsWatched
    local tTarget
    put __ResolveTarget(the long id of the target, pContext) into tTarget
    
-   if not revDebuggerEnabled() then
+   if not oxtDebuggerEnabled() then
       return false
    end if
    
@@ -2567,7 +2570,7 @@ private command __StopAt pName, pLine, pContext, pIsWatched
    local tStack
    put __TargetStack(tTarget) into tStack
    if not __StackAllowed(tStack) then
-      revDebuggerRun
+      oxtDebuggerRun
       return true
    end if
    

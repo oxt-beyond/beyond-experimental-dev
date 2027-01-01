@@ -70,19 +70,19 @@ end dvRowControl
 
 setProp dvHilite[pHiliteColor] pBoolean
    if pBoolean then
-      set the foregroundColor of field "message" of me to  revIDEColor("text_3")
-      set the foregroundColor of field "scriptLines" of me to  revIDEColor("text_1")
-      set the foregroundColor of field "behaviorScriptLines" of me to revIDEColor("text_1")
+      set the foregroundColor of field "message" of me to  oxtIDEColor("text_3")
+      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("text_1")
+      set the foregroundColor of field "behaviorScriptLines" of me to oxtIDEColor("text_1")
       
-      set the backgroundColor of field "scriptLines" of me to  revIDEColor("dataView_TextHiliteColor")
-      set the backgroundColor of field "behaviorScriptLines" of me to  revIDEColor("dataView_TextHiliteColor")
+      set the backgroundColor of field "scriptLines" of me to  oxtIDEColor("dataView_TextHiliteColor")
+      set the backgroundColor of field "behaviorScriptLines" of me to  oxtIDEColor("dataView_TextHiliteColor")
    else
-      set the foregroundColor of field "message" of me to revIDEColor("text_1")
-      set the foregroundColor of field "scriptLines" of me to  revIDEColor("text_3")
-      set the foregroundColor of field "behaviorScriptLines" of me to  revIDEColor("text_3")
+      set the foregroundColor of field "message" of me to oxtIDEColor("text_1")
+      set the foregroundColor of field "scriptLines" of me to  oxtIDEColor("text_3")
+      set the foregroundColor of field "behaviorScriptLines" of me to  oxtIDEColor("text_3")
       
-      set the backgroundColor of field "scriptLines" of me to revIDEColor("dataView_hiliteColor")
-      set the backgroundColor of field "behaviorScriptLines" of me to revIDEColor("dataView_hiliteColor")
+      set the backgroundColor of field "scriptLines" of me to oxtIDEColor("dataView_hiliteColor")
+      set the backgroundColor of field "behaviorScriptLines" of me to oxtIDEColor("dataView_hiliteColor")
    end if
 end dvHilite
 
@@ -98,7 +98,7 @@ on mouseUp
          break
       case "remove selected"
          cancel item 1 of lMessage
-         revIDEPendingMessagesRefresh
+         oxtIDEPendingMessagesRefresh
          break
       default
          pass mouseUp

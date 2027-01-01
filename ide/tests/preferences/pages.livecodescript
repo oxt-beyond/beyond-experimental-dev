@@ -141,7 +141,7 @@ private command __On pPlatform, pObject
    replace "the platform" with quote & pPlatform & quote in tScript
    -- (no programs of the Mac are asked)
    replace "shell(devCmd)" with quote & "installed" & quote in tScript
-   replace "revIDEDeployIOSSanitizeSystemVersion()" with "150000" in tScript
+   replace "oxtIDEDeployIOSSanitizeSystemVersion()" with "150000" in tScript
    replace "      updateSimulators" & return & "      updateSDKs" & return & "   end if" with "   end if" in tScript
    set the script of pObject to tScript
 end __On

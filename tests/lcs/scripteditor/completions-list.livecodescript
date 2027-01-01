@@ -196,7 +196,7 @@ on TestTheListForAWord
    -- The IDE's, which the library asks for the object's key
    create button "standIns"
    set the script of button "standIns" to \
-         "function revRuggedId pObject" & return & "return pObject" & return & "end revRuggedId"
+         "function oxtRuggedId pObject" & return & "return pObject" & return & "end oxtRuggedId"
    insert the script of button "standIns" into back
 
    -- The update the editor asks for on each key, run without waiting for
@@ -489,7 +489,7 @@ private command __OpenEditor
    if there is not a button "standIns" then
       create button "standIns"
       set the script of button "standIns" to \
-            "function revRuggedId pObject" & return & "return pObject" & return & "end revRuggedId"
+            "function oxtRuggedId pObject" & return & "return pObject" & return & "end oxtRuggedId"
       insert the script of button "standIns" into back
    end if
 end __OpenEditor

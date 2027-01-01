@@ -19,7 +19,7 @@ on menuPick pWhich
     paste
     break
   case "Refresh"
-    revRefreshControls true, false
+    oxtRefreshControls true, false
     break
   end switch
 end menuPick

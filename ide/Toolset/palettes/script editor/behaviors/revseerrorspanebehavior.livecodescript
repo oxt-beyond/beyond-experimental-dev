@@ -43,7 +43,7 @@ private command ensureListObject
    local tObject
    if listObject() is empty then
       lock messages
-      copy group "List Template" of card "Templates" of stack (revTargetStack(the long id of me)) to me
+      copy group "List Template" of card "Templates" of stack (oxtTargetStack(the long id of me)) to me
       put the long id of it into tObject
       unlock messages
       
@@ -58,8 +58,8 @@ private command ensureListObject
    
    set the cItemTemplate of tObject to itemTemplate()
    -- OXT-Beyond: the pane's own colour; on macOS in the dark appearance the
-   -- list was a lighter grey than the pane (revIDEListGround)
-   set the backgroundColor of tObject to revIDEListGround(the long id of stack (revTargetStack(the long id of me)))
+   -- list was a lighter grey than the pane (oxtIDEListGround)
+   set the backgroundColor of tObject to oxtIDEListGround(the long id of stack (oxtTargetStack(the long id of me)))
 end ensureListObject
 
 # Parameters
@@ -137,7 +137,7 @@ private command updateList
    # Show a nice green tick etc if no errors occurred
    if tData is empty then
       local tObject
-      revSEGetCurrentObject
+      oxtSEGetCurrentObject
       put the result into tObject
       put tObject & tab & "noerror" into tData
    end if
@@ -170,7 +170,7 @@ end updateScrollbar
 # of the control must handle the itemInit message.
 private function itemTemplate
    local tStackName
-   put revTargetStack(the long id of me) into tStackName
+   put oxtTargetStack(the long id of me) into tStackName
    return the long id of group "Error Template" of card "Templates" of stack tStackName
 end itemTemplate
 
@@ -213,7 +213,7 @@ on mouseDoubleUp
    local tHighlightType
    put "position" into tHighlightType
    
-   revSESetCurrentObject tObject
+   oxtSESetCurrentObject tObject
    send "goLine tLine, tHighlightType, tPosition" to group "Editor"
 end mouseDoubleUp
 

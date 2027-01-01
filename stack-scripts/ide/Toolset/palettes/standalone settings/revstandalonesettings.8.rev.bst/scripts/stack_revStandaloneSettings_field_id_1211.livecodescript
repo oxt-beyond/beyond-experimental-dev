@@ -10,5 +10,5 @@ on mouseUp
     put line tItem of me &cr after tList
   end repeat
   set the cRevStandaloneSettings["includeProfiles"] of stack the cRevTargetStack of this stack to tList
-  revSetEdit
+  oxtSetEdit
 end mouseUp

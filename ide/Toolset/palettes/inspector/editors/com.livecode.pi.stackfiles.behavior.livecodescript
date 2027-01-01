@@ -25,7 +25,7 @@ on editorInitialize
    set the editorExpandVertical of me to true
    -- OXT-Beyond: the line between the two columns was as light on a dark
    -- field as on a white one
-   if revIDEAppearanceIsDark() then
+   if oxtIDEAppearanceIsDark() then
       set the borderColor of field "stackFilesField" of me to "90,90,90"
    end if
 end editorInitialize
@@ -95,7 +95,7 @@ on mouseUp
          end if
          break
       case "New key"
-         revIDEAnswerFile "stack"
+         oxtIDEAnswerFile "stack"
          
          # Get the path of to the file
          local tStackFilePaths
@@ -115,7 +115,7 @@ on dragEnter
          local tExtensions, tFile
          
          set the wholematches to true
-         put revIDEAcceptedTypes("stack") into tExtensions
+         put oxtIDEAcceptedTypes("stack") into tExtensions
          repeat for each line tFile in the dragData["files"]
             if fileExtension(tFile) is among the items of tExtensions then
                set the dragAction to "copy"

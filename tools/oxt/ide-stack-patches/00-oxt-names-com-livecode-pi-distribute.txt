@@ -1,0 +1,15 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/inspector/editors/com.livecode.pi.distribute.livecode
+object: button id 1003 of card id 1002
+replace:
+|  revSaveLayout|
+with:
+|  oxtSaveLayout|
+object: button id 1005 of card id 1002
+replace:
+|  revSaveLayout|
+with:
+|  oxtSaveLayout|

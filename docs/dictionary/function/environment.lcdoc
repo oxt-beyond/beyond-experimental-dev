@@ -37,6 +37,6 @@ Description:
 Use the <environment> function to change a stack's behavior depending on
 how the stack was opened.
 
-References: version (function), revLicenseType (function),
+References: version (function), oxtLicenseType (function),
 buildNumber (function), systemVersion (function), secureMode (property)
 

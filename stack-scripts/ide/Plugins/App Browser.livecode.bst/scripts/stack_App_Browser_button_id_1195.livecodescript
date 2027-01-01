@@ -32,7 +32,7 @@ on menuPick pWhich
          select cd id tID of stack tStack
          break    
       case "Property Inspector"
-         revIDEOpenInspectorForObjects tCard
+         oxtIDEOpenInspectorForObjects tCard
          break
       case "Edit Script"
          edit script of tCard

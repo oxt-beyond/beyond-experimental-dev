@@ -7,7 +7,7 @@ script "stack_App_Browser_button_id_1623"
 on menuPick pWhich
   local tSelAudioIDs, taudioclipTabs, tLine, tTab
   lock screen
-  put revSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs
+  put oxtSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs
   if pWhich is "Reset Columns" then
     set the caudioclipTabs of grp "audioclip tabs" to 1,2,3,4,5
   else
@@ -21,10 +21,10 @@ on menuPick pWhich
       set the caudioclipTabs of grp "audioclip tabs" to taudioclipTabs
     end if
   end if
-  revUpdateAudioclips true, revAudioOffsets(tSelAudioIDs)
+  oxtUpdateAudioclips true, oxtAudioOffsets(tSelAudioIDs)
   put the cLastTab of grp "Audioclip Tabs" into tTab
   set the rect of btn tTab of grp "Audioclip Tabs" to the topLeft of btn tTab of grp "Audioclip Tabs", \
-      revLastTabRight(the long id of fld "Audioclips"), \
+      oxtLastTabRight(the long id of fld "Audioclips"), \
       the bottom of btn tTab of grp "Audioclip Tabs"
   unlock screen   
 end menuPick

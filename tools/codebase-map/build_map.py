@@ -360,7 +360,7 @@ def export_scripts(dumps, binaries, out):
 
 
 def boot_order(root):
-    """The library load order in home.livecodescript (revInternal__InitialiseLibraries)."""
+    """The library load order in home.livecodescript (oxtInternal__InitialiseLibraries)."""
     t = open(os.path.join(root, 'ide/Toolset/home.livecodescript'), encoding='utf-8', errors='replace').read()
     load = re.findall(r'put\s+(?:return\s*&\s*)?"([^"]+)"\s+(?:into|after)\s+tLoadList', t)
     back = re.findall(r'put\s+(?:return\s*&\s*)?"([^"]+)"\s+(?:into|after)\s+tBackList', t)
@@ -830,9 +830,9 @@ def main():
     # hand-known edges that no scanner sees (each with its evidence)
     KNOWN = [
         ('engine', 'ide-boot', 'boot', 'The development engine has a start-up stack built in, whose script opens home.livecodescript (engine/src/environment/stackbehavior.livecodescript, made part of the engine by mode_development_startup.cpp and, on the web, em-development-startup.cpp).'),
-        ('ide-boot', 'ide-lib', 'boot', 'home loads every library in a fixed order (revInternal__InitialiseLibraries).'),
+        ('ide-boot', 'ide-lib', 'boot', 'home loads every library in a fixed order (oxtInternal__InitialiseLibraries).'),
         ('ide-lib', 'engine', 'boundary', 'The IDE reads development-only engine properties (revAvailableHandlers, ideOverride, ...) and handles engine messages in its front/back scripts.'),
-        ('ide-lib', 'docs', 'build', 'The dictionary is built from docs/ at start-up (revInternal__BuildDictionary, revdocsparser).'),
+        ('ide-lib', 'docs', 'build', 'The dictionary is built from docs/ at start-up (oxtInternal__BuildDictionary, revdocsparser).'),
         ('packaging', 'ide-palette', 'patch', 'tools/oxt/ide-stack-patch.sh applies tools/oxt/ide-stack-patches/* to binary stacks; CI checks every patch is applied.'),
         ('packaging', 'suite', 'pin', 'tools/oxt/xtalk_extensions.py fetches and builds the pinned suite extensions.'),
         ('web', 'engine', 'build', 'The web IDE runs the Emscripten build of the engine (engine/src/em-*, tools/ci/build-web-ide.sh).'),

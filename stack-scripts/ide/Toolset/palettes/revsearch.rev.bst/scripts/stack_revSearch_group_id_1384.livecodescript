@@ -19,7 +19,7 @@ on mouseDoubleUp
    put item 2 of the selectedText of fld "stack" of stack "revSearch" into tObject
    set the itemDel to comma
    
-   get wordOffset("stack",tObject) -- parse here because passing revTargetStack long id of HC address object = not found
+   get wordOffset("stack",tObject) -- parse here because passing oxtTargetStack long id of HC address object = not found
    put word (it) to (it+1) of tObject into tStackName
    put the short name of tStackName into tStackName
    put the hcAddressing of stack tStackName into tReturnAddressing
@@ -63,7 +63,7 @@ on mouseDoubleUp
       local tCallbackTarget
       put the long id of me into tCallbackTarget 
       
-      send "revSERegisterObjectCallback tCallback, tCallbackTarget, tObject" to revScriptEditorMain()
+      send "oxtSERegisterObjectCallback tCallback, tCallbackTarget, tObject" to oxtScriptEditorMain()
       edit the script of tObject
    end if
    mouseUp
@@ -89,9 +89,9 @@ command scriptOpened pObject, pScriptEditor
    put "current" into tTarget
    
    try
-      send "revSEFindInitialize" to pScriptEditor
-      send "revSEFindNext tQuery, tIsRegExp, tUseWildCards, tWholeMatch, tIgnoreCase, tTarget" to pScriptEditor
-      --send "revSEFindFinalize" to pScriptEditor
+      send "oxtSEFindInitialize" to pScriptEditor
+      send "oxtSEFindNext tQuery, tIsRegExp, tUseWildCards, tWholeMatch, tIgnoreCase, tTarget" to pScriptEditor
+      --send "oxtSEFindFinalize" to pScriptEditor
    catch tError
       log "Error finding message to script editor"
       log tError
@@ -118,7 +118,7 @@ on mouseUp
    put item 2 of the selectedText of fld "stack" of stack "revSearch" into l
    set the itemDel to comma
    
-   get wordOffset("stack",l) -- parse here because passing revTargetStack long id of HC address object = not found
+   get wordOffset("stack",l) -- parse here because passing oxtTargetStack long id of HC address object = not found
    put word (it) to (it+1) of l into tStackName
    put the short name of tStackName into tStackName
    put the hcAddressing of stack tStackName into tReturnAddressing

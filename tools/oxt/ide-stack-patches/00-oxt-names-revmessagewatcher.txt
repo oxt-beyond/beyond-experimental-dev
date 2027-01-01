@@ -1,0 +1,27 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/revmessagewatcher.rev
+object: card id 1002
+replace:
+|   # OK-2008-10-21 : Bug 7170 - Better suppression of IDE messages. Using revOkTarget instead of revFilterStacksList (which assumed that |
+with:
+|   # OK-2008-10-21 : Bug 7170 - Better suppression of IDE messages. Using oxtOKTarget instead of oxtFilterStacksList (which assumed that |
+replace:
+|   and revOKTarget(o) is true then|
+with:
+|   and oxtOKTarget(o) is true then|
+replace:
+|  revInternal__ConstrainStack the short name of the owner of me|
+with:
+|  oxtInternal__ConstrainStack the short name of the owner of me|
+replace:
+|  revSEShowPalettes|
+with:
+|  oxtSEShowPalettes|
+object: card id 1002 of stack "revSuppressMessages"
+replace:
+|  revIDEPlainGroupFrames the long id of this stack|
+with:
+|  oxtIDEPlainGroupFrames the long id of this stack|

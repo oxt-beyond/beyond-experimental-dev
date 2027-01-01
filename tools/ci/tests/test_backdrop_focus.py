@@ -119,11 +119,11 @@ class EngineGivesTheKeyboardOn(unittest.TestCase):
 class IdeOpensPaletteOnce(unittest.TestCase):
     def setUp(self):
         self.text = read(IDE_LIBRARY)
-        self.toggle = handler(self.text, 'on', 'revIDETogglePalette')
-        self.open = handler(self.text, 'command', 'revIDEOpenPalette')
+        self.toggle = handler(self.text, 'on', 'oxtIDETogglePalette')
+        self.open = handler(self.text, 'command', 'oxtIDEOpenPalette')
 
     def test_open_palette_takes_modeless_as_an_option(self):
-        self.assertTrue(self.open.startswith('command revIDEOpenPalette pPaletteName, pAsModeless'))
+        self.assertTrue(self.open.startswith('command oxtIDEOpenPalette pPaletteName, pAsModeless'))
         for label in ('message box', 'snippet viewer'):
             body = statements(case_body(self.open, label))
             self.assertIn('if pAsModeless is true then', body)
@@ -133,7 +133,7 @@ class IdeOpensPaletteOnce(unittest.TestCase):
 
     def test_toggle_opens_modeless_once(self):
         lines = statements(self.toggle)
-        opening = lines.index('revIDEOpenPalette pPaletteName, true')
+        opening = lines.index('oxtIDEOpenPalette pPaletteName, true')
         # the style is set before the window is opened, and only when it is
         # not modeless already (setting it makes an open stack's window again)
         before = lines[:opening]
@@ -146,7 +146,7 @@ class IdeOpensPaletteOnce(unittest.TestCase):
 
     def test_toggle_elsewhere_as_before(self):
         lines = statements(self.toggle)
-        self.assertIn('revIDEOpenPalette pPaletteName', lines)
+        self.assertIn('oxtIDEOpenPalette pPaletteName', lines)
         # the desktops it keeps the palettes modeless on are those of before
         self.assertIn('put "icewm,xubuntu,ubuntu,xfce" into tFixDistros', lines)
         self.assertIn('close stack tStackName', lines)

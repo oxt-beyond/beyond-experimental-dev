@@ -1,0 +1,58 @@
+Name: oxtBrowserRemoveJavaScriptHandler
+
+Synonyms: revBrowserRemoveJavaScriptHandler
+
+Type: command
+
+Syntax: oxtBrowserRemoveJavaScriptHandler <instanceID>, <handlerName>
+
+Summary:
+Removes the named handler from the 'liveCode' object within the current
+JavaScript context of the browser.
+
+Introduced: 6.7
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+oxtBrowserRemoveJavaScriptHandler tBrowserID, "myOpenXTalkHandler"
+
+Parameters:
+instanceID:
+the ID of the browser instance returned by the revOpenBrowser function.
+
+handlerName:
+the name of an OpenXTalk handler previously added with
+oxtBrowserAddJavaScriptHandler. 
+
+Description:
+The <oxtBrowserRemoveJavaScriptHandler> removes the named handler from
+the 'liveCode' object within the current JavaScript context of the
+browser. 
+
+Calling the <oxtBrowserRemoveJavaScriptHandler> function will remove the
+corresponding function from the global JavaScript 'liveCode' object.
+JavaScript within the browser will no longer be able to call the named
+handler. 
+
+The handler must have previously been registered with the
+<oxtBrowserAddJavaScriptHandler> command.
+
+>*Note:* The word <oxtBrowserRemoveJavaScriptHandler> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtBrowserStop (command), oxtBrowserPrint (command),
+oxtBrowserSet (command), oxtBrowserMakeTextBigger (command),
+oxtBrowserNavigate (command), oxtBrowserAddJavaScriptHandler (command),
+oxtBrowserClose (command), oxtBrowserOpenCef (function),
+browserOver (message), browserNewInstance (message),
+browserNewUrlWindow (message), browserDownloadRequest (message),
+browserNavigateCompleteFrame (message)
+

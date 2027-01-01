@@ -5,9 +5,9 @@ script "stack_revIDESnippetViewer"
 -- the script that runs, so change it there, not here.
 
 on resizeStack
-    revIDESnippetViewerResize
+    oxtIDESnippetViewerResize
 end resizeStack
 
 on preOpenStack
-   dispatch "setAsBehavior" to stack revIDEPaletteResourcePath("behaviors/revidesnippetviewerbehavior.livecodescript") with the long id of me
+   dispatch "setAsBehavior" to stack oxtIDEPaletteResourcePath("behaviors/revidesnippetviewerbehavior.livecodescript") with the long id of me
 end preOpenStack

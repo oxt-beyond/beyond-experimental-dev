@@ -1,0 +1,47 @@
+Name: oxtBrowserForward
+
+Synonyms: revBrowserForward, xbrowser_forward
+
+Type: command
+
+Syntax: oxtBrowserForward <instanceId>
+
+Syntax: XBrowser_Forward [ <instanceId>]
+
+Summary:
+Go forward in the specified browser.
+
+Introduced: 2.8.1
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+oxtBrowserForward tBrowserId
+
+Parameters:
+instanceId:
+The integer identifier of a browser object
+
+The result:
+The <oxtBrowserForward> command places empty into the result.
+
+Description:
+The <oxtBrowserForward> command navigates one page forward in the
+browser specified by <instanceId>.
+
+>*Note:* For general information on using the browser library, see the
+> notes in the <oxtBrowserOpen> <function> reference.
+
+>*Note:* The word <oxtBrowserForward> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtBrowserNavigate (command),
+oxtBrowserOpen (function), function (glossary)
+

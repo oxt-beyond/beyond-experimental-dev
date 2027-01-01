@@ -11,9 +11,9 @@ end mouseUp
 
 on speakAlert theText
   if theText is empty then exit speakAlert -- skip the rest
-  try -- in case revSpeak isn't installed
-    revSpeak theText
-  catch theError -- if the "revSpeak" command fails
+  try -- in case oxtSpeak isn't installed
+    oxtSpeak theText
+  catch theError -- if the "oxtSpeak" command fails
     put return & "(Cannot speak text on this system.)" \
        after theText
     beep -- make a sound to get the user's attention

@@ -6,9 +6,9 @@ script "stack_revMenuManager_field_id_4837"
 
 on mouseDown
    if the text of me is empty or the mouseLine is empty then exit mouseDown
-   --put revMenuItemHilitedLines() into tHilitedLines  --TL 12/22, fix to remove multipleHilites
+   --put oxtMenuItemHilitedLines() into tHilitedLines  --TL 12/22, fix to remove multipleHilites
    set the cBroughtUpAnswerDialog of fld "Item Name" to false
-   revCheckNameChanged
+   oxtCheckNameChanged
    lock screen
    --set the hilitedLines of me to tHilitedLines  --TL 12/22, fix to remove multipleHilites
    set the hilitedLine of me to (word 2 of the mouseLine)  --TL 12/22, select line clicked
@@ -17,7 +17,10 @@ on mouseDown
    unlock screen
 end mouseDown
 
-function revMenuItemHilitedLines
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+function oxtMenuItemHilitedLines
   local tMouseLine, tHilitedLines
   if the num of words in the text of me is 0 or the mouseLine is empty then return empty
   put word 2 of the mouseLine into tMouseLine
@@ -32,21 +35,21 @@ function revMenuItemHilitedLines
     end if
     return tHilitedLines
   else return tMouseLine
-end revMenuItemHilitedLines
+end oxtMenuItemHilitedLines
  
 on mouseUp
    if the cAnswerDialog of fld "Menu Name" or the cAnswerDialog of fld "Item Name" then exit mouseUp
    
    
    lock screen  
-   revSetEnabled
+   oxtSetEnabled
    if the text of me is not empty then
-      revSetWidgetPosition
-      revSetHilite
+      oxtSetWidgetPosition
+      oxtSetHilite
    end if
    
    if the num of items in the hilitedLines of me is 1
-   then revFilterItemName
+   then oxtFilterItemName
    
    -- LG 2008-08-29
    -- Need to put the item name into the item name field
@@ -80,10 +83,10 @@ on mouseRelease
   pass mouseRelease
 end mouseRelease
 
-on revSetHilite
+on oxtSetHilite
    local tHilitedLines, tText, tAllSame, tFirstLine, tItemContents, tItemContentsWithoutTabs, tNumTabs, tItemLine, tPrevItemContents, tNextItemContents, tSkip, tOffset, tPrevTabCount, tNextTabCount, tTheHilitedLines
    global gREVActiveMenuButton, gREVMMMenuItems
-   if the text of me is empty then exit revSetHilite
+   if the text of me is empty then exit oxtSetHilite
    if comma is in the effective textFont of gREVActiveMenuButton then
       put true into tUnicode
       put uniEncode(tab) into tTab
@@ -390,9 +393,9 @@ on revSetHilite
       
       if not tUnicode then set the cREVDisabled of btn "ShortCut" to false
    end if
-end revSetHilite
+end oxtSetHilite
 
-on revSetEnabled
+on oxtSetEnabled
    local tHilitedLines, tMenuLine
    global gREVMMMenuItems, gREVActiveMenuButton
    
@@ -582,22 +585,22 @@ on revSetEnabled
       end if
    end if
    --updateControls line (the hilitedLine of me) of the text of me
-end revSetEnabled
+end oxtSetEnabled
 
-on revSetWidgetPosition
+on oxtSetWidgetPosition
   local tBottomHilitedLine, tTop
-  if the hilitedLines of me is empty then exit revSetWidgetPosition
+  if the hilitedLines of me is empty then exit oxtSetWidgetPosition
   put the last item of the hilitedLines of me into tBottomHilitedLine
   put the formattedTop of line tBottomHilitedLine of me + 7 into tTop
   if tTop > the bottom of me then set the top of grp "Item Insert" to - 1000
   else set the top of grp "Item Insert" to tTop
   set the cREVLine of grp "Item Insert" to tBottomHilitedLine
-end revSetWidgetPosition
+end oxtSetWidgetPosition
 
 on scrollbarDrag
   lock messages
   set the thumbPosition of sb "Menu Items" to the scroll of me
-  revResetTriangles
+  oxtResetTriangles
   unlock messages
 end scrollbarDrag
 

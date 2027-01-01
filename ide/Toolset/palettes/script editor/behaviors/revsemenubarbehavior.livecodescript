@@ -74,7 +74,7 @@ private function buildMenusGetContext
    
   # What mode is the script editor in?
   local tMode
-  revSEGetMode
+  oxtSEGetMode
   put the result into tMode
   put tMode into tContext["mode"]
    
@@ -156,7 +156,7 @@ private command buildEditMenu pContext
          "Find Selection/^#F" & return & \
          "Go.../L" & return after tEdit
    
-   if revEnvironmentEditionProperty("autocomplete_pro") then
+   if oxtEnvironmentEditionProperty("autocomplete_pro") then
       put "Autocomplete Snippets..." & return after tEdit
    end if   
    
@@ -179,7 +179,7 @@ private command buildEditMenu pContext
    put toggleMenuItem(tab & "Control Structure Completion", sePrefGet("editor,autocomplete")) & return after tEdit
    
    /*
-   if revEnvironmentEditionProperty("autocomplete") then
+   if oxtEnvironmentEditionProperty("autocomplete") then
       put toggleMenuItem(tab & "Autocomplete", sePrefGet("editor,providercompletion")) & return after tEdit
    end if
    */
@@ -275,7 +275,7 @@ private command buildDebugMenu pContext
              "-" & return into tDebug
    end if
    
-   if revDebuggerEnabled() then
+   if oxtDebuggerEnabled() then
       put "!cScript Debug Mode" after tDebug
    else
       put "!nScript Debug Mode" after tDebug
@@ -286,7 +286,7 @@ end buildDebugMenu
 
 # OK-2010-02-19: Bug 8157 - Escape special characters from stack names in menus, more may 
 # need to be added here.
-private function revMenubarEscapeStackNameForMenu pName
+private function oxtMenubarEscapeStackNameForMenu pName
    replace "!" with "\!" in pName
    if the platform is "MacOS" then 
       replace "/" with "\/" in pName
@@ -295,26 +295,26 @@ private function revMenubarEscapeStackNameForMenu pName
       replace "/" with "//" in pName
    end if
    return pName
-end revMenubarEscapeStackNameForMenu
+end oxtMenubarEscapeStackNameForMenu
 
 private command buildWindowMenu pContext
    #   Set sWindowMenuText to a list of open Windows in suitable format for putting into a menu button.
    #   This will be any script editors or the dictionary or resource center if they are open, and any user stacks.
-   revIDEUpdateWindowList
+   oxtIDEUpdateWindowList
    
    local tWindows
-   put revIDEWindowList() into tWindows
+   put oxtIDEWindowList() into tWindows
    
    // PM-2016-05-14: [[ Bug 18166 ]] Show users stacks by name
    local tMenu, tMenuLine, tStackName
    repeat for each line tStack in tWindows
       put the short name of tStack into tStackName
       // in case we have an instance of of the script editor, the Dictionary or the Resource Center, show their title
-      if revIDEStackNameIsIDEStack(tStackName) then
+      if oxtIDEStackNameIsIDEStack(tStackName) then
          put the title of tStack into tStackName
       end if
       
-      put "!n" & revMenubarEscapeStackNameForMenu(tStackName) & "/|" & tStack into tMenuLine
+      put "!n" & oxtMenubarEscapeStackNameForMenu(tStackName) & "/|" & tStack into tMenuLine
       if tMenu is empty then
          put tMenuLine into tMenu
       else
@@ -336,9 +336,9 @@ private command buildWindowMenu pContext
       local tWdListToShow
       -- added a few checks to return the visibility of the following 3 stacks in the window menu (tperry 26-4-24)
       put tMenu into tWdListToShow
-      if revIDEPaletteIsVisible("Message Box") is true then put tWdListToShow & return & "!nMessage Box/|stack " & QUOTE & "Message Box" & QUOTE into tWdListToShow
-      if revIDEPaletteIsVisible("Project Browser") is true then put tWdListToShow & return & "!nProject Browser/|stack " & QUOTE & "revIDEProjectBrowser" & QUOTE into tWdListToShow
-      if revIDEPaletteIsVisible("Tools") is true then put tWdListToShow & return & "!nTools/|stack " & QUOTE & "revTools" & QUOTE into tWdListToShow
+      if oxtIDEPaletteIsVisible("Message Box") is true then put tWdListToShow & return & "!nMessage Box/|stack " & QUOTE & "Message Box" & QUOTE into tWdListToShow
+      if oxtIDEPaletteIsVisible("Project Browser") is true then put tWdListToShow & return & "!nProject Browser/|stack " & QUOTE & "revIDEProjectBrowser" & QUOTE into tWdListToShow
+      if oxtIDEPaletteIsVisible("Tools") is true then put tWdListToShow & return & "!nTools/|stack " & QUOTE & "revTools" & QUOTE into tWdListToShow
       filter lines of tWdListToShow without empty
       if tWdListToShow is empty then
          put "(No Windows Open" into tWindow
@@ -371,7 +371,7 @@ end buildHelpMenu
 
 private command buildHandlerMenu pContext
    local tHandlers
-   revSEGetHandlerList
+   oxtSEGetHandlerList
    put the result into tHandlers
    
    local tFormattedHandlers
@@ -381,7 +381,7 @@ private command buildHandlerMenu pContext
    delete the last char of tFormattedHandlers
    
    local tDefaultHandlers
-   put revSEDefaultHandlers() into tDefaultHandlers
+   put oxtSEDefaultHandlers() into tDefaultHandlers
    
    local tFormattedDefaultHandlers
    repeat for each line tHandler in tDefaultHandlers
@@ -563,7 +563,7 @@ private command handleEditMenuPick pItemName
       case "Text Size|28"
       case "Text Size|36"
          set the itemDelimiter to "|"
-         revIDESetScriptEditorTextSize the last item of pItemName
+         oxtIDESetScriptEditorTextSize the last item of pItemName
          if the result is not empty then
             answer error "That size cannot be used:" && the result & "."
          end if
@@ -637,8 +637,8 @@ private command handleDebugMenuPick pItemName
       case "Clear all Breakpoints"
          answer warning "Really clear all breakpoints from all open stacks?  This operation cannot be undone." with "Don't Clear" or "Clear"
          if it is "Clear" then 
-            revDebuggerClearAllBreakpoints
-            revSEUpdate false
+            oxtDebuggerClearAllBreakpoints
+            oxtSEUpdate false
          end if
          break
       case "Variables"
@@ -651,10 +651,10 @@ private command handleDebugMenuPick pItemName
          actionEditDebugEntry
          break
       case "Script Debug Mode"
-         if revDebuggerEnabled() then
-            revDebuggerDisable
+         if oxtDebuggerEnabled() then
+            oxtDebuggerDisable
          else
-            revDebuggerEnable
+            oxtDebuggerEnable
          end if
          break
       case "Toggle Breakpoint"
@@ -662,7 +662,7 @@ private command handleDebugMenuPick pItemName
          break
       case "Add Variable Watch"
          seNewBreakpointDialog "watch"
-         revSEUpdate
+         oxtSEUpdate
          break
    end switch
 end handleDebugMenuPick
@@ -702,13 +702,13 @@ private command handleHelpMenuPick pItemName
       case "Dictionary"
       case "Resource Center"
       case "Start Center"
-         revIDEOpenPalette pItemName
+         oxtIDEOpenPalette pItemName
          break
       case "User Guide"
-         revIDELaunchResource pItemName
+         oxtIDELaunchResource pItemName
          break
       case "About LiveCode"
-         revIDEOpenPalette "About"
+         oxtIDEOpenPalette "About"
          break
    end switch
 end handleHelpMenuPick

@@ -7,7 +7,7 @@ script "stack_revMenuManager_button_id_4898"
 on mouseUp
   local tStack, tNumControls, tRect
   if the cAnswerDialog of fld "Menu Name" or the cAnswerDialog of fld "Item Name" then exit mouseUp
-  revCheckNameChanged
+  oxtCheckNameChanged
   beep
   answer warning "Are you sure you want to permanently delete Menu Bar" \
       &&quote& the cREVMenuBar of this stack &quote& "?" with "No" or "Yes"

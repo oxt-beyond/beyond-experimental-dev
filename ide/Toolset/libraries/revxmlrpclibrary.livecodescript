@@ -1,4 +1,10 @@
 ﻿script "revxmlrpclibrary"
+-- Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+-- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+-- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
+
+-- The names the handlers of this library had before go on working
+alias "rev*" for "oxt*"
 
 on extensionInitialize
    if the target is me then
@@ -40,11 +46,11 @@ constant kXMLRPC_DefaultProtocol = "http"
 
 local sXMLRPC_Data
 
-function revXMLRPC_CreateRequest pHost, pPort, pPath, pProtocol
+function oxtXMLRPC_CreateRequest pHost, pPort, pPath, pProtocol
   local tXMLText,tXMLTree
   put "<?xml version=" & quote & "1.0" & quote & "?>" & return & \
       "<methodCall><methodName /><params /></methodCall>" into tXMLText
-  put revCreateXMLTree(tXMLText,false,true,false) into tXMLTree
+  put oxtCreateXMLTree(tXMLText,false,true,false) into tXMLTree
   -- save the XML tree ID in the local data variable
   put tXMLTree into sXMLRPC_Data[tXMLTree,"id"]
   -- now set the additional information if extra params are sent
@@ -53,11 +59,11 @@ function revXMLRPC_CreateRequest pHost, pPort, pPath, pProtocol
   if pPath is not empty then put pPath into sXMLRPC_Data[tXMLTree,"path"]
   if pProtocol is not empty then put pProtocol into sXMLRPC_Data[tXMLTree,"protocol"]
   return tXMLTree
-end revXMLRPC_CreateRequest
+end oxtXMLRPC_CreateRequest
 
-on revXMLRPC_DeleteDocument pXMLRPCDocID
+on oxtXMLRPC_DeleteDocument pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
-  ## introduced this as prefered synonym for revXMLRPC_Free in 2.5b2 for consistency with XML-library
+  ## introduced this as prefered synonym for oxtXMLRPC_Free in 2.5b2 for consistency with XML-library
   local tKeys, tKey
   -- clean up the local variables
   put the keys of sXMLRPC_Data into tKeys
@@ -66,31 +72,31 @@ on revXMLRPC_DeleteDocument pXMLRPCDocID
     delete local sXMLRPC_Data[tKey]
   end repeat
   -- delete the xml tree
-  revDeleteXMLTree pXMLRPCDocID
-end revXMLRPC_DeleteDocument
+  oxtDeleteXMLTree pXMLRPCDocID
+end oxtXMLRPC_DeleteDocument
 
-on revXMLRPC_DeleteAllDocuments
+on oxtXMLRPC_DeleteAllDocuments
   ## introduced this call in 2.5b2 for ease of use
   local tDocuments, tDocument
   -- clean up all documents
-  put revXMLRPC_Documents() into tDocuments
+  put oxtXMLRPC_Documents() into tDocuments
   repeat for each line tDocument in tDocuments
-    revXMLRPC_DeleteDocument tDocument
+    oxtXMLRPC_DeleteDocument tDocument
   end repeat
-end revXMLRPC_DeleteAllDocuments
+end oxtXMLRPC_DeleteAllDocuments
 
-on revXMLRPC_Free pXMLRPCDocID
+on oxtXMLRPC_Free pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
-  ## reworked this to a synonym for revXMLRPC_DeleteDocument in 2.5b2 for consistency with XML-library
-  revXMLRPC_DeleteDocument pXMLRPCDocID
-end revXMLRPC_Free
+  ## reworked this to a synonym for oxtXMLRPC_DeleteDocument in 2.5b2 for consistency with XML-library
+  oxtXMLRPC_DeleteDocument pXMLRPCDocID
+end oxtXMLRPC_Free
 
-on revXMLRPC_FreeAll
-  ## introduced this synonym to revXMLRPC_DeleteAllDocuments call in 2.5b2 for ease of use
-  revXMLRPC_DeleteAllDocuments
-end revXMLRPC_FreeAll
+on oxtXMLRPC_FreeAll
+  ## introduced this synonym to oxtXMLRPC_DeleteAllDocuments call in 2.5b2 for ease of use
+  oxtXMLRPC_DeleteAllDocuments
+end oxtXMLRPC_FreeAll
 
-function revXMLRPC_Documents
+function oxtXMLRPC_Documents
   ## introduced this call in 2.5b2 for ease of use
   local tKeys, tKey, tDocuments
   put the keys of sXMLRPC_Data into tKeys
@@ -99,9 +105,9 @@ function revXMLRPC_Documents
     put sXMLRPC_Data[tKey] & return after tDocuments
   end repeat
   return char 1 to -2 of tDocuments -- without the trailing return
-end revXMLRPC_Documents
+end oxtXMLRPC_Documents
 
-on revXMLRPC_AddParam pXMLRPCDocID, pParamType, pParamValue
+on oxtXMLRPC_AddParam pXMLRPCDocID, pParamType, pParamValue
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   local tHiType,tLoType,tParamData,tKeys,tKey
@@ -138,149 +144,149 @@ on revXMLRPC_AddParam pXMLRPCDocID, pParamType, pParamValue
     break
   end switch
   -- add the data into the xml tree, and pass any error if applicable
-  put "/" & revXMLRootNode(pXMLRPCDocID) & "/params" into tParamsNode
-  revAppendXML pXMLRPCDocID, tParamsNode, "<param>" & tParamData & "</param>"
+  put "/" & oxtXMLRootNode(pXMLRPCDocID) & "/params" into tParamsNode
+  oxtAppendXML pXMLRPCDocID, tParamsNode, "<param>" & tParamData & "</param>"
   if the result is not empty then return the result
-end revXMLRPC_AddParam
+end oxtXMLRPC_AddParam
 
-on revXMLRPC_DeleteParam pXMLRPCDocID, pParamNumber
+on oxtXMLRPC_DeleteParam pXMLRPCDocID, pParamNumber
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   local tParamNode
-  put "/" & revXMLRootNode(pXMLRPCDocID) & "/params/param[" & pParamNumber & "]" into tParamNode
+  put "/" & oxtXMLRootNode(pXMLRPCDocID) & "/params/param[" & pParamNumber & "]" into tParamNode
   -- delete the param node from the xml tree, and pass any error if applicable
-  revDeleteXMLNode pXMLRPCDocID, tParamNode
+  oxtDeleteXMLNode pXMLRPCDocID, tParamNode
   if the result is not empty then return the result
-end revXMLRPC_DeleteParam
+end oxtXMLRPC_DeleteParam
 
-function revXMLRPC_GetParamCount pXMLRPCDocID
+function oxtXMLRPC_GetParamCount pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   local tParamsNode
-  put "/" & revXMLRootNode(pXMLRPCDocID) & "/params" into tParamsNode
-  return revXMLNumberOfChildren(pXMLRPCDocID, tParamsNode,,0)
-end revXMLRPC_GetParamCount
+  put "/" & oxtXMLRootNode(pXMLRPCDocID) & "/params" into tParamsNode
+  return oxtXMLNumberOfChildren(pXMLRPCDocID, tParamsNode,,0)
+end oxtXMLRPC_GetParamCount
 
-function revXMLRPC_GetParam pXMLRPCDocID, pParamNumber, pType
+function oxtXMLRPC_GetParam pXMLRPCDocID, pParamNumber, pType
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   local tParamCount, tValueNode, tValueType, tDataNode
-  put revXMLRPC_GetParamCount(pXMLRPCDocID) into tParamCount
+  put oxtXMLRPC_GetParamCount(pXMLRPCDocID) into tParamCount
   if pParamNumber > tParamCount then return "xmlrpcerr : there are only" && tParamCount && "params"
-  put "/" & revXMLRootNode(pXMLRPCDocID) & "/params/param[" & pParamNumber & "]/value" into tValueNode
-  put revXMLChildNames(pXMLRPCDocID,tValueNode,return,,false) into tValueType
+  put "/" & oxtXMLRootNode(pXMLRPCDocID) & "/params/param[" & pParamNumber & "]/value" into tValueNode
+  put oxtXMLChildNames(pXMLRPCDocID,tValueNode,return,,false) into tValueType
   put tValueNode & "/" & tValueType into tDataNode
   
   local tParamData
   if pType is "xml" or pType is empty then
-    put revXMLText(pXMLRPCDocID,tDataNode) into tParamData
+    put oxtXMLText(pXMLRPCDocID,tDataNode) into tParamData
   else if pType is not tValueType then
     put "xmlrpcerr : requested type" && pType && "does not match the value type" && tValueType into tParamData
   else if pType is among the items of kXMLRPC_ComplexTypes then
-    put revXMLText(pXMLRPCDocID,tDataNode) into tParamData
+    put oxtXMLText(pXMLRPCDocID,tDataNode) into tParamData
   else if pType is among the items of kXMLRPC_SimpleTypes then
-    put revXMLNodeContents(pXMLRPCDocID,tDataNode) into tParamData
+    put oxtXMLNodeContents(pXMLRPCDocID,tDataNode) into tParamData
   else -- if we got all the way here, it is an unkown data type
     put "xmlrpcerr : encountered unknown data type" && tValueType && "while parsing response data" into tParamData
   end if
   return tParamData
-end revXMLRPC_GetParam
+end oxtXMLRPC_GetParam
 
-function revXMLRPC_GetParamType pXMLRPCDocID, pParamNumber
+function oxtXMLRPC_GetParamType pXMLRPCDocID, pParamNumber
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   local tParamCount, tValueNode
-  put revXMLRPC_GetParamCount(pXMLRPCDocID) into tParamCount
+  put oxtXMLRPC_GetParamCount(pXMLRPCDocID) into tParamCount
   if pParamNumber > tParamCount then return "xmlrpcerr : there are only" && tParamCount && "params"
-  put "/" & revXMLRootNode(pXMLRPCDocID) & "/params/param[" & pParamNumber & "]/value" into tValueNode
-  return revXMLChildNames(pXMLRPCDocID,tValueNode,return,,false)
-end revXMLRPC_GetParamType
+  put "/" & oxtXMLRootNode(pXMLRPCDocID) & "/params/param[" & pParamNumber & "]/value" into tValueNode
+  return oxtXMLChildNames(pXMLRPCDocID,tValueNode,return,,false)
+end oxtXMLRPC_GetParamType
 
-function revXMLRPC_GetParamNode pXMLRPCDocID, pParamNumber
+function oxtXMLRPC_GetParamNode pXMLRPCDocID, pParamNumber
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   local tParamCount, tValueNode
-  put revXMLRPC_GetParamCount(pXMLRPCDocID) into tParamCount
+  put oxtXMLRPC_GetParamCount(pXMLRPCDocID) into tParamCount
   if pParamNumber > tParamCount then return "xmlrpcerr : there are only" && tParamCount && "params"
-  return "/" & revXMLRootNode(pXMLRPCDocID) & "/params/param[" & pParamNumber & "]"
-end revXMLRPC_GetParamNode
+  return "/" & oxtXMLRootNode(pXMLRPCDocID) & "/params/param[" & pParamNumber & "]"
+end oxtXMLRPC_GetParamNode
 
-on revXMLRPC_SetMethod pXMLRPCDocID, pMethodName
+on oxtXMLRPC_SetMethod pXMLRPCDocID, pMethodName
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
-  revPutIntoXMLNode pXMLRPCDocID, "/methodCall/methodName", pMethodName
-end revXMLRPC_SetMethod
+  oxtPutIntoXMLNode pXMLRPCDocID, "/methodCall/methodName", pMethodName
+end oxtXMLRPC_SetMethod
 
-function revXMLRPC_GetMethod pXMLRPCDocID
+function oxtXMLRPC_GetMethod pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
-  return revXMLNodeContents(pXMLRPCDocID, "/methodCall/methodName")
-end revXMLRPC_GetMethod
+  return oxtXMLNodeContents(pXMLRPCDocID, "/methodCall/methodName")
+end oxtXMLRPC_GetMethod
 
-on revXMLRPC_SetHost pXMLRPCDocID, pHost, pPort
+on oxtXMLRPC_SetHost pXMLRPCDocID, pHost, pPort
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   put pHost into sXMLRPC_Data[pXMLRPCDocID,"host"]
   put pPort into sXMLRPC_Data[pXMLRPCDocID,"port"]
-end revXMLRPC_SetHost
+end oxtXMLRPC_SetHost
 
-on revXMLRPC_SetPort pXMLRPCDocID, pPort
+on oxtXMLRPC_SetPort pXMLRPCDocID, pPort
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   put pPort into sXMLRPC_Data[pXMLRPCDocID,"port"]
-end revXMLRPC_SetPort
+end oxtXMLRPC_SetPort
 
-function revXMLRPC_GetHost pXMLRPCDocID
+function oxtXMLRPC_GetHost pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"host"]
-end revXMLRPC_GetHost
+end oxtXMLRPC_GetHost
 
-function revXMLRPC_GetPort pXMLRPCDocID
+function oxtXMLRPC_GetPort pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"port"]
-end revXMLRPC_GetPort
+end oxtXMLRPC_GetPort
 
-on revXMLRPC_SetPath pXMLRPCDocID, pPath
+on oxtXMLRPC_SetPath pXMLRPCDocID, pPath
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   put pPath into sXMLRPC_Data[pXMLRPCDocID,"path"]
-end revXMLRPC_SetPath
+end oxtXMLRPC_SetPath
 
-function revXMLRPC_GetPath pXMLRPCDocID
+function oxtXMLRPC_GetPath pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"path"]
-end revXMLRPC_GetPath
+end oxtXMLRPC_GetPath
 
-on revXMLRPC_SetProtocol pXMLRPCDocID, pProtocol
+on oxtXMLRPC_SetProtocol pXMLRPCDocID, pProtocol
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   put pProtocol into sXMLRPC_Data[pXMLRPCDocID,"protocol"]
-end revXMLRPC_SetProtocol
+end oxtXMLRPC_SetProtocol
 
-function revXMLRPC_GetProtocol pXMLRPCDocID
+function oxtXMLRPC_GetProtocol pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"protocol"]
-end revXMLRPC_GetProtocol
+end oxtXMLRPC_GetProtocol
 
-on revXMLRPC_SetSocket pXMLRPCDocID, pSocket
+on oxtXMLRPC_SetSocket pXMLRPCDocID, pSocket
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   if pSocket is not among the lines of the openSockets
   then return "xmlrpcerr :" && pSocket && "is not an open socket"
   put pSocket into sXMLRPC_Data[pXMLRPCDocID,"socket"]
-end revXMLRPC_SetSocket
+end oxtXMLRPC_SetSocket
 
-function revXMLRPC_GetSocket pXMLRPCDocID
+function oxtXMLRPC_GetSocket pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"socket"]
-end revXMLRPC_GetSocket
+end oxtXMLRPC_GetSocket
 
-function revXMLRPC_Execute pXMLRPCDocID
+function oxtXMLRPC_Execute pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"request"] is not empty then return "xmlrpcerr : document id" && pXMLRPCDocID && "is a response"
   ## if it is a valid doc ID, proceed
@@ -297,8 +303,8 @@ function revXMLRPC_Execute pXMLRPCDocID
   if tPath is empty then put kXMLRPC_DefaultPath into tPath
   if tProtocol is empty then put kXMLRPC_DefaultProtocol into tProtocol
   -- prepare the POST payload and HTTP headers
-  put revXMLText(pXMLRPCDocID) into tPayload
-  put "User-Agent: LiveCode/" & revAppVersion() && "(" & the platform & ")" & return & \
+  put oxtXMLText(pXMLRPCDocID) into tPayload
+  put "User-Agent: LiveCode/" & oxtAppVersion() && "(" & the platform & ")" & return & \
       "Host:" && tHost & return & \
       "Content-Type: text/xml" & return & \
       "Content-Length:" && length(tPayload) into tHTTPHeaders
@@ -355,7 +361,7 @@ function revXMLRPC_Execute pXMLRPCDocID
     set the httpHeaders to tSaveHTTPHeaders #mf 03/08/2005 Bug 2444
   end if
   -- parse the response
-  put revCreateXMLTree(tResponseData,true,true,false) into tResponseID
+  put oxtCreateXMLTree(tResponseData,true,true,false) into tResponseID
   if tResponseID is not a number then
     put tResponseID into sXMLRPC_Data[pXMLRPCDocID,"error"]
     return sXMLRPC_Data[pXMLRPCDocID,"error"]
@@ -377,30 +383,30 @@ function revXMLRPC_Execute pXMLRPCDocID
   put tResponseID into sXMLRPC_Data[pXMLRPCDocID,"response"]
   -- finally return the response tree
   return tResponseID
-end revXMLRPC_Execute
+end oxtXMLRPC_Execute
 
-function revXMLRPC_Error pXMLRPCDocID
+function oxtXMLRPC_Error pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"error"]
-end revXMLRPC_Error
+end oxtXMLRPC_Error
 
-function revXMLRPC_GetResponse pXMLRPCDocID
+function oxtXMLRPC_GetResponse pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"response"]
-end revXMLRPC_GetResponse
+end oxtXMLRPC_GetResponse
 
-function revXMLRPC_GetRequest pXMLRPCDocID
+function oxtXMLRPC_GetRequest pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"request"]
-end revXMLRPC_GetRequest
+end oxtXMLRPC_GetRequest
 
-function revXMLRPC_GetHeaders pXMLRPCDocID
+function oxtXMLRPC_GetHeaders pXMLRPCDocID
   if sXMLRPC_Data[pXMLRPCDocID,"id"] is empty then return "xmlrpcerr : bad document id" && pXMLRPCDocID
   ## if it is a valid doc ID, proceed
   return sXMLRPC_Data[pXMLRPCDocID,"headers"]
-end revXMLRPC_GetHeaders
+end oxtXMLRPC_GetHeaders
 
 --

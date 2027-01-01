@@ -4,6 +4,11 @@
 -- Seth Morrow (2026) and Brian Milby (2026); its Git history and
 -- CHANGELOG.md say what changed.
 
+-- The names here are the older ones, because an earlier engine runs this script
+-- when the documentation is built. The IDE calls them by the newer names, which
+-- this line gives them. (An earlier engine takes no notice of it)
+alias "oxt*" for "rev*"
+
 /* 
 Tests the features of the inline documentation parser & display
 
@@ -1330,7 +1335,12 @@ function revDocsParseElements pExtractedA, pBlocksA, pFilename
             local tCount
             put 1 into tCount
             repeat for each item tItem in tElementA["content"]
-               put tolower(word 1 to -1 of tItem) into tParsedA[tKey][tCount]
+               # OXT-Beyond: a synonym is shown as it is written (revCopyFile)
+               if tKey is "synonyms" then
+                  put word 1 to -1 of tItem into tParsedA[tKey][tCount]
+               else
+                  put tolower(word 1 to -1 of tItem) into tParsedA[tKey][tCount]
+               end if
                add 1 to tCount
             end repeat
             break

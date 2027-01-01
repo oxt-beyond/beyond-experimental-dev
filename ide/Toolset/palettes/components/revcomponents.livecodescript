@@ -77,10 +77,13 @@ local sFollowed
 # Opening
 #
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 -- Opens the window on pMode ("runtimes" or "extensions"), and on the
 -- component pId when given, with the components pSelect (ids, a comma or
 -- a line apart) ticked when given
-command revComponentsShow pMode, pId, pSelect
+command oxtComponentsShow pMode, pId, pSelect
    if pMode is not "extensions" then
       put "runtimes" into pMode
    end if
@@ -107,68 +110,68 @@ command revComponentsShow pMode, pId, pSelect
       cpGoId pId
       cpRenderAll
    end if
-end revComponentsShow
+end oxtComponentsShow
 
 -- Shows what this install has now: after an install the window did not
 -- make (Install All, oxtComponentsInstallForStack)
-command revComponentsRefresh
+command oxtComponentsRefresh
    if the mode of me is 0 or sBusy is true then
-      exit revComponentsRefresh
+      exit oxtComponentsRefresh
    end if
    cpRenderAll
-end revComponentsRefresh
+end oxtComponentsRefresh
 
 -- Ticks the components pIds (ids, a comma or a line apart), or, with
 -- pOn false, unticks them (a test's, as a click on their boxes)
-command revComponentsSelect pIds, pOn
+command oxtComponentsSelect pIds, pOn
    if pOn is not false then
       put true into pOn
    end if
    cpTick pIds, pOn
    put empty into sNote
    cpRenderAll
-end revComponentsSelect
+end oxtComponentsSelect
 
 -- The components ticked that Install Selected would install, a comma
 -- apart, in the order of the release's list
-function revComponentsSelected
+function oxtComponentsSelected
    return cpSelectedIds()
-end revComponentsSelected
+end oxtComponentsSelected
 
 -- Install Selected, as its button (a test's). Returns in the result
 -- empty, or "error: " and a sentence.
-command revComponentsInstallSelected
+command oxtComponentsInstallSelected
    cpInstallIds cpSelectedIds()
    return the result
-end revComponentsInstallSelected
+end oxtComponentsInstallSelected
 
 -- What the window lists: "runtimes" or "extensions"
-function revComponentsMode
+function oxtComponentsMode
    return sMode
-end revComponentsMode
+end oxtComponentsMode
 
 -- The component in front (an entry; empty when there is none)
-function revComponentsShown
+function oxtComponentsShown
    if sPage is an integer and sList[sPage] is an array then
       return sList[sPage]
    end if
    return empty
-end revComponentsShown
+end oxtComponentsShown
 
 -- The state of the release's list: "loading", "ready" or "problem"
-function revComponentsState
+function oxtComponentsState
    return sIndexState
-end revComponentsState
+end oxtComponentsState
 
 -- The components listed, a line each: id, a tab and its state
-function revComponentsListed
+function oxtComponentsListed
    local tOut, tIndex
    repeat with tIndex = 1 to sCount
       put sList[tIndex]["id"] & tab & cpStateOf(sList[tIndex]) & return after tOut
    end repeat
    delete the last char of tOut
    return tOut
-end revComponentsListed
+end oxtComponentsListed
 
 on preOpenStack
    local tSaved, tError
@@ -1030,7 +1033,7 @@ private command cpRemove
    put tText into tSpec["text"]
    put "Cancel" & return & "Remove" into tSpec["buttons"]
    put "Cancel" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       answer warning "Remove" && tEntry["title"] & "?" && tText with "Cancel" or "Remove"
       put it into tChoice
    end if
@@ -1064,14 +1067,14 @@ private command cpFromFile
    if it is empty then
       exit cpFromFile
    end if
-   revComponentsInstallFromFile it, false
+   oxtComponentsInstallFromFile it, false
 end cpFromFile
 
 -- Installs the component in the file pFile. It is checked against the
 -- release's list when the list is at hand and has it; when not, the
 -- window asks first, unless pAsked is true (the caller asked). Returns
 -- in the result empty, or "error: " and a sentence (which it has told).
-command revComponentsInstallFromFile pFile, pAsked
+command oxtComponentsInstallFromFile pFile, pAsked
    local tInfo, tEntry, tProblem, tSpec, tChoice, tResult, tName
    set the itemDelimiter to slash
    put the last item of pFile into tName
@@ -1103,7 +1106,7 @@ command revComponentsInstallFromFile pFile, pAsked
                "Install it only if it came from this version's release." into tSpec["text"]
          put "Cancel" & return & "Install" into tSpec["buttons"]
          put "Cancel" into tSpec["cancel"]
-         if not revIDEKitDialog(tSpec, tChoice) then
+         if not oxtIDEKitDialog(tSpec, tChoice) then
             answer warning tSpec["text"] with "Cancel" or "Install"
             put it into tChoice
          end if
@@ -1134,7 +1137,7 @@ command revComponentsInstallFromFile pFile, pAsked
       cpTell tName && "was not installed", word 2 to -1 of tResult, "amber"
    end if
    return tResult
-end revComponentsInstallFromFile
+end oxtComponentsInstallFromFile
 
 -- Says something in the IDE's kit dialog (answer where it cannot open)
 private command cpTell pHeading, pText, pTone
@@ -1146,7 +1149,7 @@ private command cpTell pHeading, pText, pTone
    put pText into tSpec["text"]
    put "OK" into tSpec["buttons"]
    put "OK" into tSpec["cancel"]
-   if not revIDEKitDialog(tSpec, tChoice) then
+   if not oxtIDEKitDialog(tSpec, tChoice) then
       answer information pHeading & "." && pText with "OK"
    end if
 end cpTell

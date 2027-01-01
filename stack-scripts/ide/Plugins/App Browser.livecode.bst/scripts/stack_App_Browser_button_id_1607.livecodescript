@@ -28,7 +28,7 @@ on menuPick pWhich
          else toplevel stack tStack
          break
       case "Property Inspector"
-         revIDEOpenInspectorForObjects the long id of stack tStack         
+         oxtIDEOpenInspectorForObjects the long id of stack tStack         
          break
       case "Edit Script"
          edit script of stack tStack
@@ -40,11 +40,11 @@ on menuPick pWhich
          break
       case "Save"
          if the effective fileName of stack tStack is not empty
-         then revSave tStack
-         else revSaveAs tStack
+         then oxtSave tStack
+         else oxtSaveAs tStack
          break
       case "Close and Remove From Memory"
-         put revBeforeRemovingStackFromMemory(tStack) into tCheck
+         put oxtBeforeRemovingStackFromMemory(tStack) into tCheck
          if tCheck is not empty then
             answer error "Before Revolution can remove this stack from memory please:" & cr & cr & tCheck
             exit menuPick

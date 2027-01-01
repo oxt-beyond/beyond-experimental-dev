@@ -1,0 +1,54 @@
+Name: oxtStopSpeech
+
+Synonyms: revStopSpeech
+
+Type: command
+
+Syntax: oxtStopSpeech
+
+Summary:
+Halts a speech that was started with the <oxtSpeak> <command>.
+
+Associations: speech library
+
+Introduced: 2.0
+
+OS: mac, windows
+
+Platforms: desktop, server
+
+Example:
+oxtStopSpeech
+
+Example:
+if userCanHaltSpeech then oxtStopSpeech
+
+Description:
+Use the <oxtStopSpeech> <command> to let the user interrupt a lengthy
+speech, or to stop a speech before it's finished.
+
+You can use the <oxtIsSpeaking> <function> to determine whether there's
+currently a speech in progress.
+
+>*Important:*  The <oxtStopSpeech> <command> is part of the 
+> <Speech library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "Speech" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtStopSpeech> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtUnloadSpeech (command), oxtSpeak (command),
+function (control structure), oxtIsSpeaking (function),
+command (glossary), Standalone Application Settings (glossary),
+standalone application (glossary), OpenXTalk custom library (glossary),
+Speech library (library)
+
+Tags: multimedia
+
