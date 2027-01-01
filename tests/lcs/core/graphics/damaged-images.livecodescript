@@ -378,6 +378,39 @@ on TestDataIsSetInAPictureWithNoRows
    end repeat
 end TestDataIsSetInAPictureWithNoRows
 
+-- Imports pFile's picture into the stack that is in front
+on _Import pFile
+   import paint from file TestGetInputFile("damaged-images/" & pFile)
+end _Import
+
+on TestPictureTallerThanAnImageCanBeIsNotTaken
+   -- with no width there are no pixels, and a header can say that there are
+   -- more rows than the 2,147,483,647 that an image can have
+   local tFile, tOutcome, tPixels
+   put _Outcome("too-tall.bmp") into tOutcome
+   TestDiagnostic tOutcome
+   TestAssert "a BMP of 2,147,483,648 rows is not taken", tOutcome is "not taken"
+   put _Outcome("too-tall.xwd") into tOutcome
+   TestDiagnostic tOutcome
+   TestAssert "an XWD of 4,294,967,295 rows is not taken", tOutcome is "not taken"
+
+   create invisible stack "DamagedImages"
+   set the defaultStack to "DamagedImages"
+   repeat for each item tFile in "too-tall.bmp,too-tall.xwd"
+      create image tFile
+      set the filename of image tFile to TestGetInputFile("damaged-images/" & tFile)
+      put "none" into tPixels
+      try
+         put the number of bytes of the imageData of image tFile into tPixels
+      catch tError
+      end try
+      TestAssertIs "the pixels of an image that shows the file" && tFile, tPixels, "none"
+      export snapshot from image tFile to tPixels as PNG
+      TestAssertIs "what is seen of it", the result, empty
+      TestAssertThrow "importing" && tFile, "_Import", the long id of me, "EE_IMPORT_CANTREAD", tFile
+   end repeat
+end TestPictureTallerThanAnImageCanBeIsNotTaken
+
 -- A stack with a button and an image, which has pFile's picture, or a red
 -- pixel's when it does not take that one, saved with the paintCompression
 -- pCompression and opened from its file again: the images and buttons it

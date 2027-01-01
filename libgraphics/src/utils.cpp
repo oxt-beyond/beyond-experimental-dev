@@ -642,6 +642,11 @@ bool OXTGHasMemoryFor(size_t p_size)
 	return true;
 }
 
+static void OXTGFreeTakenPixels(void *p_pixels, void *)
+{
+	sk_free(p_pixels);
+}
+
 bool OXTGRasterToSkBitmap(const OXTGRaster& p_raster, OXTGPixelOwnershipType p_ownership, SkBitmap& r_bitmap)
 {
 	bool t_success;
@@ -668,34 +673,24 @@ bool OXTGRasterToSkBitmap(const OXTGRaster& p_raster, OXTGPixelOwnershipType p_o
 				break;
 				
 			case kOXTGPixelOwnershipTypeTake:
-            {
-                sk_sp<SkData> t_data;
-                if (t_success)
-                {
-                    t_data = SkData::MakeFromMalloc(p_raster.pixels, p_raster.stride * p_raster.height);
-                    t_success = t_data != nullptr;
-                }
-                
+			{
+				// The pixel ref frees the pixels when it goes. Where none can be
+				// made they stay the caller's, who frees them after a failure.
 				SkMallocPixelRef *t_pixelref = nullptr;
-                if (t_success)
-                {
-                    t_pixelref = SkMallocPixelRef::NewWithData(t_info, p_raster.stride, nullptr, t_data.get());
-                    t_success = t_pixelref != nullptr;
-                }
-                if (t_success)
+				if (t_info.validRowBytes(p_raster.stride))
+					t_pixelref = SkMallocPixelRef::NewWithProc(t_info, p_raster.stride, nullptr, p_raster.pixels, OXTGFreeTakenPixels, nullptr);
+
+				t_success = t_pixelref != nullptr;
+				if (t_success)
 				{
+					// (Nobody else has them to change them now)
+					t_pixelref->setImmutable();
 					r_bitmap.setPixelRef(t_pixelref);
-					t_pixelref -> unref();
+					t_pixelref->unref();
 				}
-                
-                if (!t_success)
-                {
-                    if (t_pixelref != NULL)
-                        t_pixelref -> unref();
-                }
-                
-                break;
-            }
+
+				break;
+			}
 				
 			case kOXTGPixelOwnershipTypeCopy:
 				t_success = OXTGMadeWithMemory(r_bitmap.tryAllocPixels(t_info));
