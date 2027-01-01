@@ -85,7 +85,7 @@ only reason. Each used to have its own answer, or none: about 1,500 places noted
 not look (`/* UNCHECKED */`), and would have crashed, or gone on with a text that had a hole
 in it.
 
-There are two cases, and they have little in common.
+There are three cases, and they have little in common.
 
 **A large block.** A script puts a text together that is larger than what is left, or makes a
 picture of 30,000 by 30,000 pixels. This happens every day, and there is plenty left for
@@ -94,11 +94,19 @@ catch: number 1, "Running low on memory". Nothing that it had is changed or lost
 
 **A small block.** If 200 bytes can't be had, the next 200 can't either, and not even the
 script can be told. So the engine keeps some memory back for that, 4 MB (1 MB in a web page).
-It is the reserve (`libfoundation/src/foundation-memory.cpp`). When there is none for a block
+It is the reserve (`libfoundation/src/foundation-memory.cpp`): one block, or many pieces where
+what is left has no room for such a block. When there is none for a block
 of up to 64 KB (`kOXTMemorySmallBlock`), the reserve is given up and the block comes from there.
 The statement comes to its end, the script gets the error 1, and it can let go of something.
 As soon as there is enough again, the reserve is filled again. Only when the reserve is used
 up too does the program end, and it says why.
+
+**Many small blocks.** The reserve lasts for some ten thousand small things. That is plenty for
+a statement to come to its end, unless the statement makes a hundred thousand of them: the lines
+of a text, the keys of an array, the objects of a stack. Then the reserve would be used up
+halfway, and the program would end. So what makes many small things looks whether there is room
+for the next one, and stops while there is enough left to clean up (`OXTMemoryHasRoom`, number 7
+below). The script gets the error 1, as for a large block.
 
 What C++ makes with `new` gets the reserve in the same way. `new (nothrow)` gives `nullptr`
 only for a large block. So `new (nothrow) T[n]` needs a look at the result wherever the size
@@ -152,6 +160,31 @@ functions for its memory, as zlib does, gets those.
    extension may have no text, a file may be gone, a name may be wrong. A stack can bring that
    about, and somebody will. It gets its own answer, and a test.
 
+7. **In a loop that makes small things, `OXTMemoryHasRoom()`** (`foundation.h`), wherever a script
+   or a file decides how many rounds it has. It is asked in each round, before the next thing is
+   made, and costs next to nothing as long as there is memory. When it says no, the step has failed
+   for want of memory, like any other.
+
+   ```
+   while (t_next_line(x_text, t_line))
+   {
+       if (!OXTMemoryHasRoom() || !t_list . Add(t_line))
+           return false;
+   }
+   ```
+
+   Where a loop can't stop halfway, as what was there before is gone by then, `OXTMemoryHasRoomFor(size)`
+   comes before it. It says whether there is memory now for so many bytes in small pieces, one of which can
+   be larger (`OXTMemoryHasRoomFor(size, largest)`). `OXTFieldTextSize` in `fields.cpp` shows how a field
+   measures a text before it takes it. A copy of an object is made in one go with all that is in it, so
+   whoever makes one asks `hasroomforcopy()` first (`object.h`). It adds up what each object says
+   in `getsizeofcopy`: a kind of object that can have much in it needs one of its own.
+
+8. **Before something is written to a place from which it can't be taken back, and
+   the statement says in `the result` how it went, `OXTNoMemoryEnsureValueIsWhole(ctxt)`**
+   (`nomemory.h`). `put url tOne into url tTwo` is such a statement: when there is no memory for the first
+   file its text is empty, which is no error, and the second file would be emptied.
+
 Where the system calls the engine, and where the engine calls the system, these come down to:
 
 - **A function that the system calls** (an input method, a window, Java) has nobody to tell.
@@ -183,7 +216,8 @@ libfoundation sets when a block could not be had. If it is set, the script gets 
   failed have something to say, `OXTError::add` puts this line before theirs),
 - if something was left out of it (`OXTOrTellScript`), or
 - if the reserve is used up and can't be filled again. This is said once, until there is
-  memory again.
+  memory again. (A statement that failed with the error 1 has said it, too: what the script does
+  about that, after its `catch`, is not stopped by the same error.)
 
 What the engine left out while no script was running (it drew a window, say) is forgotten when
 the next one begins.
@@ -196,6 +230,10 @@ ones for sockets) say want of memory there too, in the place of the system's own
 * **Another thread** (a browser's page, a player) can't call `OXTNoMemoryTellScript`, as
   libfoundation's errors are the engine's thread's alone. It calls
   `OXTNoMemoryTellScriptFromThread`, and the statement that runs at that time gets the error.
+  What it found out must not be lost, as somebody can be waiting for it. `OXTNotifyPush` takes a small
+  block to put it into the engine's queue, and gives false without one. Then the thread waits until
+  the engine has dealt with it (`socket_resolve.cpp`), or finds it again in a moment
+  (`sysunxsocketwatch.cpp`).
 * **Printing** is over when a job can't begin: `the result` is then "printing failed", as for
   every other reason. Something on a page that there is no memory for is left out, and the
   script is told.
@@ -217,10 +255,34 @@ behind, and the context is no longer valid: everything after that draws nothing.
 picture looks at the error and gives no picture, rather than half of one. A window is drawn again
 the next time.
 
-Skia, which does the drawing, ends the program when it has no memory for a path, or for the smaller
+Skia, which does the drawing, gets its memory from `libgraphics/src/skia-memory.cpp`, so its small
+blocks have the reserve as well. It ends the program when it has none for a path, or for the smaller
 copies of a picture that it scales down. So libgraphics asks for that memory first and gives it back
 (`OXTGHasMemoryFor`). `OXTGMadeWithMemory` is for the steps of Skia's that fail without a word, and
 `OXTGMaskAllocImage` for the pixels of a mask.
+
+A field is laid out before it is drawn. Its text is measured before the field takes it, so there is
+room for the lines. Where there is none all the same (a field of a stack that is opened, say), the
+paragraphs that come after the last one with room have no lines, and the script is told. They get them
+when something asks for a place in them (`OXTParagraph::ensurelines`), or when the field is laid
+out the next time.
+
+### What glibc says, and what is there
+
+The `malloc` of glibc looks at 10,000 of the blocks that were freed before a request at most. After a
+text with a hundred thousand lines has gone, it can say that there is no memory for a large
+block while nearly all of it is free. libfoundation then makes it look at the others, and asks once
+more (`look_at_all_freed_blocks` in `foundation-memory.cpp`). That takes as long as there are free blocks,
+so after a look that was of no use the next one waits for a number of failures that fits theirs.
+`OXTMemoryAllocate` and its like do all of this, and leave an error that says why when they fail. A
+plain `malloc` or `realloc` does neither.
+
+### More than 4,294,967,295
+
+Texts, data, lists and arrays count what is in them in 32 bits, and a 64-bit engine has memory for
+more than that. So a length that is worked out is worked out in `size_t`, or looked at before it is
+too large (`__OXTStringNewChars` and `__OXTStringMakeRoomInRange` in `foundation-string.cpp`). One that does not fit
+is like a block that there is no memory for: the script gets the error 1.
 
 ### What still ends the program
 
@@ -241,7 +303,8 @@ then the small ones. It has to work all the same or to say that there was no mem
 nothing lost or changed. A new function goes into that list.
 
 In `tests/lcs`, the files whose names end in `-without-memory` and `old-external` start an engine
-with little memory (`ulimit -v`). Its stack takes what there is, tries one statement, and says
-whether the script was told, whether everything is as it was, and whether the same statement works
-once there is memory again. What they ask for is 8 MB large. 4 MB could still come from the
-reserve, once that is given up.
+with little memory (`ulimit -v`). Its stack takes what there is, tries one statement, gives some of it
+back and tries again, until there is enough. So the memory ends at another place of the statement each
+time. The stack says whether the script was told each time, whether everything is as it was, and
+whether the statement does what it should once it has enough. What the statements ask for is
+larger than the 4 MB of the reserve, which are free once that is given up.

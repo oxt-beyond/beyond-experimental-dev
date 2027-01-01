@@ -1,6 +1,7 @@
 # For this branch only, not for main: the state of the second joint pull
 # request compiled for Windows with 64 and 32 bits, and its checks beside each
-# other, before it opens: all parts that are there at 12:15, with the repairs (6).
+# other, before it opens: all parts that are there at 13:02, and three that came
+# after it, with the repair of the clicks (7).
 name: Windows, the second joint state, early
 
 on:
@@ -17,6 +18,8 @@ env:
   # The libraries of the first joint state, of which ICU and CEF are the same
   OLD_LIBRARIES: v143_static_release-bfd9f70e7908e65c-e1384b234860
   GH_TOKEN: ${{ github.token }}
+  # The tests in which a script clicks, and those that failed on Windows in round 6
+  CLICKS: '(menu-messages|mouse-at-rest|visual-effect-to|field-keys|layout-after-edits|canvas-drawing|pointer-tool|deletion-in-messages|menus-and-handlers|button-groups|drag|click|popup|menu)'
 
 jobs:
   engine:
@@ -66,9 +69,10 @@ jobs:
         run: |
           $thirdparty = (git rev-parse HEAD:thirdparty).Substring(0, 12)
           if ($LASTEXITCODE -ne 0) { throw 'git rev-parse HEAD:thirdparty failed' }
-          $key = "prebuilt-win32-$env:ARCH-v143_static_release-$($env:SCRIPTS_HASH.Substring(0, 16))-$thirdparty"
+          $same = "prebuilt-win32-$env:ARCH-v143_static_release-$($env:SCRIPTS_HASH.Substring(0, 16))-"
+          $key = "$same$thirdparty"
           Write-Host "Cache key: $key"
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "key=$key" -Encoding utf8
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "key=$key", "same=$same" -Encoding utf8
 
       - name: Restore prebuilt libraries
         id: prebuilt-cache
@@ -76,7 +80,9 @@ jobs:
         with:
           path: prebuilt/packaged
           key: ${{ steps.prebuilt-key.outputs.key }}
+          # (the round before's, of which only our own are others, or the first state's)
           restore-keys: |
+            ${{ steps.prebuilt-key.outputs.same }}
             prebuilt-win32-${{ matrix.arch }}-${{ env.OLD_LIBRARIES }}
 
       - name: Install NASM
@@ -91,8 +97,15 @@ jobs:
         timeout-minutes: 90
         env:
           VSINSTALLDIR: ${{ steps.vs.outputs.install-path }}
+          ONLY_OURS: ${{ startsWith(steps.prebuilt-cache.outputs.cache-matched-key, steps.prebuilt-key.outputs.same) }}
         run: |
           New-Item -ItemType Directory -Force prebuilt/packaged | Out-Null
+          if ($env:ONLY_OURS -eq 'true') {
+            Remove-Item prebuilt/packaged/Thirdparty-* -ErrorAction SilentlyContinue
+            ./prebuilt/build-libraries-windows.ps1 -Libraries Thirdparty -Arch $env:ARCH -Mode release
+            Get-ChildItem -LiteralPath prebuilt/packaged | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+            exit 0
+          }
           Remove-Item prebuilt/packaged/OpenSSL-*, prebuilt/packaged/Curl-*, prebuilt/packaged/Thirdparty-* -ErrorAction SilentlyContinue
           Get-ChildItem -LiteralPath prebuilt/packaged | Format-Table Name, Length -AutoSize | Out-String | Write-Host
           $libraries = @('OpenSSL', 'Curl')
@@ -177,15 +190,33 @@ jobs:
             Select-String -LiteralPath $log.FullName -Pattern 'FAILED|PASSED|Failure|tests ran|not ok' -Context 0, 6 | Select-Object -Last 60 | Out-String -Width 250 | Write-Host
           }
 
+  # (The C++ tests go on in the jobs that have compiled them: nothing else waits for these)
+  there:
+    name: Until the engines are there
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Wait
+        run: |
+          R="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          for i in $(seq 230); do
+            there=$(gh api "$R/artifacts?per_page=100" --jq '[.artifacts[].name | select(startswith("second-win-"))] | length' || echo 0)
+            over=$(gh api "$R/jobs?per_page=100" --jq '[.jobs[] | select((.name | startswith("Engine x")) and .status == "completed")] | length' || echo 0)
+            echo "$(date +%T) $there there, $over over"
+            if [ "$there" = 2 ] || [ "$over" = 2 ]; then exit 0; fi
+            sleep 30
+          done
+          exit 1
+
   check:
     name: ${{ matrix.what }} ${{ matrix.arch }}
-    needs: engine
+    needs: there
     if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
         arch: [x86_64, x86]
-        what: [Engine tests, Windows and keys, Depth, The rest]
+        what: [Engine tests, Windows and keys, Depth, The rest, A mouse that rests]
         exclude:
           - {arch: x86, what: The rest}
     runs-on: windows-2022
@@ -230,7 +261,19 @@ jobs:
         run: python tools/ci/windows_exchange_check.py --engine $env:new --log logs\exchange.log
       - name: Engine tests
         if: ${{ matrix.what == 'Engine tests' }}
-        run: python tools/ci/run_engine_tests.py --bin "win-$env:ARCH-bin" --arch $env:ARCH --jobs 4 --on-screen --with-windows 'core/(network/|interface/(stack-windows|font-names)|engine/other-languages)' --log logs\engine-tests.log
+        run: python tools/ci/run_engine_tests.py --bin "win-$env:ARCH-bin" --arch $env:ARCH --jobs 4 --on-screen --with-windows 'core/(network/|interface/(stack-windows|sheets|font-names)|engine/(other-languages|started-again))' --log logs\engine-tests.log
+      - name: With the mouse in the middle
+        if: ${{ !cancelled() && matrix.what == 'A mouse that rests' }}
+        env: {PART: '0', PARTS: '1', MOUSE: '', ONLY: "${{ env.CLICKS }}"}
+        run: python tools/ci/hidden-desktop/ui_tests.py "new=$PWD\win-$env:ARCH-bin"
+      - name: With the mouse at the end of the screen
+        if: ${{ !cancelled() && matrix.what == 'A mouse that rests' }}
+        env: {PART: '0', PARTS: '1', MOUSE: '100 100', ONLY: "${{ env.CLICKS }}"}
+        run: python tools/ci/hidden-desktop/ui_tests.py "new=$PWD\win-$env:ARCH-bin"
+      - name: With the mouse at the start of the screen
+        if: ${{ !cancelled() && matrix.what == 'A mouse that rests' }}
+        env: {PART: '0', PARTS: '1', MOUSE: '0 0', ONLY: "${{ env.CLICKS }}"}
+        run: python tools/ci/hidden-desktop/ui_tests.py "new=$PWD\win-$env:ARCH-bin"
       - name: Depth
         if: ${{ matrix.what == 'Depth' }}
         run: |

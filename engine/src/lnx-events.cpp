@@ -605,6 +605,8 @@ static bool is_double_click(uint32_t p_count)
 
 void OXTScreenDC::HandleButtonPress(const GdkEventButton& p_event)
 {
+    OXTInputPress t_press(kOXTInputPresserMouse);
+    
     // We're not dragging
     dragclick = false;
     
@@ -670,6 +672,8 @@ void OXTScreenDC::HandleButtonPress(const GdkEventButton& p_event)
 
 void OXTScreenDC::HandleButtonRelease(const GdkEventButton& p_event)
 {
+    OXTInputPress t_press(kOXTInputPresserMouse);
+    
     // No longer in a drag-and-drop situation
     dragclick = false;
     

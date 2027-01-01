@@ -939,12 +939,24 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 	t_scaled_font = nil;
 	OXTGFloat t_scale;
 	t_scale = 1;
+	// OXT-Beyond: when only a part of a window is drawn, this is how far to the
+	// left and up all of it goes for that. At a scale of 1.5 many letters begin in
+	// the middle of a pixel, give or take the last digits of a float, and those are
+	// others that far away: such letters were a pixel beside the rest of their
+	// word. So the text is laid out where it is in all of the window, and goes to
+	// where the part has it when it is drawn.
+	OXTGPoint t_part;
+	t_part = OXTGPointMake(0, 0);
 	if (t_success)
 		t_scaled_font = lnx_pango_copy_scaled_font(p_font, t_transform, t_scale);
 	if (t_scaled_font != nil)
 	{
+		// (A float has every whole number up to this one, and nothing is drawn beyond)
+		if (fabsf(t_transform . tx) <= 16777216 && t_transform . tx == floorf(t_transform . tx) &&
+			fabsf(t_transform . ty) <= 16777216 && t_transform . ty == floorf(t_transform . ty))
+			t_part = OXTGPointMake(t_transform . tx, t_transform . ty);
 		t_transform = OXTGAffineTransformMake(t_transform . a / t_scale, t_transform . b / t_scale,
-				t_transform . c / t_scale, t_transform . d / t_scale, t_transform . tx, t_transform . ty);
+				t_transform . c / t_scale, t_transform . d / t_scale, t_transform . tx - t_part . x, t_transform . ty - t_part . y);
 		t_location = OXTGPointMake(p_location . x * t_scale, p_location . y * t_scale);
 	}
 
@@ -1006,6 +1018,8 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 		
 		OXTGRectangle t_device_clip;
 		t_device_clip = OXTGContextGetDeviceClipBounds(self);
+		t_device_clip . origin . x -= t_part . x;
+		t_device_clip . origin . y -= t_part . y;
 
 		t_bitmap_bounds = OXTGRectangleGetBounds(OXTGRectangleIntersection(t_device_text_bounds, t_device_clip));
 		t_text_origin = OXTGRectangleGetBounds(t_device_text_bounds).origin;
@@ -1046,10 +1060,11 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 		t_ftbitmap . palette = nil;
 
 		// Apply translation to offset drawing into the bitmap
-		t_transform = OXTGAffineTransformPreTranslate(t_transform, -t_bitmap_bounds.origin.x, -t_bitmap_bounds.origin.y);
-		
+		// OXT-Beyond: in the numbers of Pango, which have all the digits for it
 		PangoMatrix t_ptransform;
 		t_ptransform = OXTGAffineTransformToPangoMatrix(t_transform);
+		t_ptransform . x0 -= t_bitmap_bounds.origin.x;
+		t_ptransform . y0 -= t_bitmap_bounds.origin.y;
 		pango_context_set_matrix(s_pango, &t_ptransform);
 		
 		pango_ft2_render_layout_line(&t_ftbitmap, t_line, 0, 0);
@@ -1080,6 +1095,7 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 
             SkAutoCanvasRestore t_restore(self->layer->canvas, true);
             self->layer->canvas->resetMatrix();
+            self->layer->canvas->translate(t_part.x, t_part.y);
 
             self->layer->canvas->drawBitmap(t_bitmap,
                             t_bitmap_bounds.origin.x,

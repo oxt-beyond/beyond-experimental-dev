@@ -614,6 +614,7 @@ IO_stat OXTEPS::load(IO_handle stream, uint32_t version)
 			if (pageIndex == nil)
 			{
 				pagecount = 0;
+				OXTErrorThrowOutOfMemory();
 				return checkloadstat(IO_ERROR);
 			}
 			for (i = 0 ; i < pagecount ; i++)

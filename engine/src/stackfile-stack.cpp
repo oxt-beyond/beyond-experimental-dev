@@ -80,7 +80,8 @@ IO_stat OXTStack::load_substacks(IO_handle stream, uint32_t version)
 		case OT_ENCRYPT_STACK:
 			{
 				OXTAutoPointer<OXTStack> t_new_stack;
-				OXTMust(OXTStackSecurityCreateStack(&t_new_stack));
+				if (!OXTMemoryHasRoom() || !OXTStackSecurityCreateStack(&t_new_stack))
+					return checkloadstat(IO_ERROR);
 				t_new_stack->setparent(this);
 				if ((stat = t_new_stack->load(stream, version, type)) != IO_NORMAL)
 					return checkloadstat(stat);

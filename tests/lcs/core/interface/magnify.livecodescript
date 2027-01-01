@@ -198,6 +198,48 @@ on TestMagnifyLargerThanThePart
    TestAssertIs "   and nothing below it, as there is nothing beside it", tOther, 0
 end TestMagnifyLargerThanThePart
 
+-- The rows of pPixels from pFirst on, which are as wide as Magnify, are all of
+-- one color
+private function _AreAlike pPixels, pFirst
+   local tRows, tSame
+   put byte pFirst * 256 * 4 + 1 to -1 of pPixels into tRows
+   put byte 1 to 4 of tRows into tSame
+   repeat while the number of bytes in tSame < the number of bytes in tRows
+      put tSame after tSame
+   end repeat
+   return tRows is byte 1 to (the number of bytes in tRows) of tSame
+end _AreAlike
+
+-- When Magnify is larger than what it magnifies, there is nothing in the rest of
+-- it. (It was full of dots)
+on TestMagnifyLargerThanWhatItShows
+   local tPixels
+   TestSkipIf "mobile"
+   _Prepare
+   set the magnify of image "one" of card 1 of stack kStack to true
+   set the height of stack "Magnify" to 400
+   TestAssertIs "the magnifier is as large as its stack", the height of magnifier 1 of card 1 of stack "Magnify", 400
+   export snapshot from card 1 of stack "Magnify" to tPixels as raw argb
+   TestAssertIs "   and so is the picture of it", the number of bytes in tPixels, 256 * 400 * 4
+   TestAssertIs "the last of the 32 rows is magnified", _ColorAt(tPixels, 200, 255), "0,0,255"
+   TestAssert "   and there is nothing below it", _AreAlike(tPixels, 256)
+   set the magnify of image "one" of card 1 of stack kStack to false
+
+   -- An image without a size
+   set the defaultStack to kStack
+   put the dragSpeed into sBefore["dragSpeed"]
+   set the dragSpeed to 0
+   choose image tool
+   drag from 200,200 to 150,150
+   choose browse tool
+   TestAssertIs "an image without a size", the width of image 3 && the height of image 3, "0 0"
+   set the magnify of image 3 to true
+   set the width of stack "Magnify" to 256
+   set the height of stack "Magnify" to 100
+   export snapshot from card 1 of stack "Magnify" to tPixels as raw argb
+   TestAssert "   shows nothing at all in Magnify", _AreAlike(tPixels, 0)
+end TestMagnifyLargerThanWhatItShows
+
 -- What is drawn in Magnify is drawn in the image, a point for each eight there
 on TestMagnifyPaints
    local tFile

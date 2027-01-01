@@ -17,6 +17,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #ifndef SYSTEMCERTIFICATES_H
 #define SYSTEMCERTIFICATES_H
 
+#include <openssl/ssl.h>
 #include <openssl/x509.h>
 
 // The certificates that the system trusts, and the ones that were called back, copied
@@ -34,5 +35,16 @@ void free_x509_crl_stack(STACK_OF(X509_CRL) *p_stack);
 // "Error loading default CAs".) False when there is no memory for it.
 bool add_system_certificate(STACK_OF(X509) *p_stack, const void *p_data, size_t p_length);
 bool add_system_crl(STACK_OF(X509_CRL) *p_stack, const void *p_data, size_t p_length);
+
+// For Linux and Android: trusts what is in the first of p_files that has certificates. Without
+// one, what is in the files of the first of p_folders that has some and whose names end with
+// ".pem". False when one of the files was there and nothing could be read from any of them.
+bool load_first_system_certificates(SSL_CTX *p_ssl_ctx, const char *const *p_files, uindex_t p_file_count,
+									const char *const *p_folders, uindex_t p_folder_count);
+
+#if defined(_LINUX_SERVER)
+// The first of the files that a certificate can be read from, or NULL
+const char *first_certificate_file(const char *const *p_files, uindex_t p_count);
+#endif
 
 #endif

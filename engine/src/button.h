@@ -172,6 +172,7 @@ private:
 	static OXTRectangle optionrect;
 	static const Keynames button_keys[];
 	static uint4 clicktime;
+	static uint32_t scriptclick;
 	static uint2 menubuttonheight;
 	static Boolean starthilite;
 	static uint2 starttab;
@@ -239,6 +240,7 @@ public:
 	virtual bool savesasunicode(uint32_t p_version);
 
 	virtual OXTControl *clone(Boolean attach, Object_pos p, bool invisible);
+	virtual size_t getsizeofcopy(size_t& x_largest);
 	virtual OXTControl *findnum(Chunk_term type, uint2 &num);
     virtual OXTControl *findname(Chunk_term type, OXTNameRef p_name);
 	virtual Boolean count(Chunk_term type, OXTObject *stop, uint2 &num);
@@ -357,6 +359,7 @@ public:
 	uint2 getmousetab(int2 &curx);
 	void allocicons();
 	bool tabselectonmouseup();
+	static bool isquickclick(void);
 	// MW-2011-09-06: [[ Redraw ]] Added 'sprite' option - if true, ink and opacity are not set.
 	virtual void draw(OXTDC *dc, const OXTRectangle &dirty, bool p_isolated, bool p_sprite);
 	// The parts of draw

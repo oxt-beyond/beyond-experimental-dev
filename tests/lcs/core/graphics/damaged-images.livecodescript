@@ -363,6 +363,21 @@ on TestXWDWithNoRowsHasNoData
    TestAssert "an XWD with no rows: its size as before, and no data", tOutcome is "5x0 0 0"
 end TestXWDWithNoRowsHasNoData
 
+on TestDataIsSetInAPictureWithNoRows
+   -- each of these waited for ever: the bytes for a row were worked out from none
+   local tFile, tProperty
+   repeat for each item tFile in "no-rows.bmp,no-rows.xwd,no-width.xpm"
+      repeat for each item tProperty in "imageData,alphaData,maskData"
+         create image "empty"
+         set the text of image "empty" to url ("binfile:" & TestGetInputFile("damaged-images/" & tFile))
+         do "set the" && tProperty && "of image" && quote & "empty" & quote && "to" && \
+               quote & "abcdefghijklmnopqrstuvwxyz" & quote
+         TestAssertIs tFile & ":" && tProperty, the number of bytes of the imageData of image "empty", 0
+         delete image "empty"
+      end repeat
+   end repeat
+end TestDataIsSetInAPictureWithNoRows
+
 -- Imports pFile's picture into the stack that is in front
 on _Import pFile
    import paint from file TestGetInputFile("damaged-images/" & pFile)

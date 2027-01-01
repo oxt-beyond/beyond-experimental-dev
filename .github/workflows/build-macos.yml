@@ -827,9 +827,10 @@ jobs:
       # Last: that folder is the build output itself, so the tarballs above
       # must have been made before the test programs are put there. The
       # programs' own output is in xcodebuild's; the results are printed.
-      # (On an Intel Mac they take 18 to 26 minutes, and more on a slow one)
+      # (An Intel Mac takes 17 to 26 minutes for it. A slow one was stopped at
+      # 30, with one program to go.)
       - name: C++ unit tests
-        timeout-minutes: 50
+        timeout-minutes: 60
         run: |
           git submodule update --init libcpptest/googletest
           status=0
@@ -960,6 +961,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           base="$RUNNER_TEMP/drawing-base"
           mkdir -p "$base"
           tag=

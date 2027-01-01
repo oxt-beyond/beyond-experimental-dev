@@ -25,8 +25,14 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "field-host.h"
 #include "graphics.h"
 #include "graphics_util.h"
+#include "line.h"
 #include "lockmessages.h"
+#include "paragraf.h"
 #include "startup.h"
+
+#include <functional>
+#include <string>
+#include <vector>
 
 // What a field asks of the rest of the engine besides what all controls do (field-host.h). The
 // engine's own answers are in the script tests (tests/lcs/core/field and tests/screen); here a
@@ -269,6 +275,96 @@ TEST_F(field_host, a_range_has_the_place_of_its_first_line)
 	EXPECT_EQ(8, ei);
 	EXPECT_EQ(t_first . x, t_later . x);
 	EXPECT_GT(t_later . y, t_empty . y);
+
+	m_field -> close();
+	OXTdispatcher -> flushfonts();
+	OXTGraphicsFinalize();
+	OXTSFinalize();
+	OXTStartupSetHasUI(t_has_ui);
+}
+
+// When there was no memory for the lines of all of a long text, the paragraphs after those that
+// got some have none. What asks one of them for a place in it gets the same answer as ever
+TEST_F(field_host, a_paragraph_without_lines_gets_them_when_it_is_asked)
+{
+	const bool t_has_ui = OXTStartupHasUI();
+	OXTStartupSetHasUI(false);
+	ASSERT_TRUE(OXTSInitialize());
+	OXTGraphicsInitialize();
+
+	OXTMessagesLocked t_locked;
+	m_field -> setrect(OXTRectangleMake(10, 10, 120, 100));
+	m_field -> settext(0, OXTSTR("alpha beta gamma delta epsilon zeta\neta theta iota kappa lambda mu\n\nnu"), False);
+	m_field -> open();
+
+	OXTParagraph *t_paragraph = m_field -> getparagraphs() -> next();
+	const uint2 t_height = m_field -> getfixedheight();
+	ASSERT_GT(t_paragraph -> countlines(), 1u);
+
+	auto t_number_of = [&](OXTLine *p_line)
+	{
+		uindex_t t_number = 0;
+		for (OXTLine *t_line = t_paragraph -> getlines(); p_line != nil && t_line != p_line; t_line = t_line -> next())
+			t_number++;
+		return p_line == nil ? std::string("none") : std::to_string(t_number);
+	};
+	const std::vector<std::function<std::string()>> t_questions =
+	{
+		[&]()
+		{
+			int32_t si = 50, ei = 52;
+			OXTRectangle t_rect = m_field -> firstRectForCharacterRange(si, ei);
+			return std::to_string(t_rect . x) + "," + std::to_string(t_rect . y) + "," +
+				std::to_string(t_rect . width) + "," + std::to_string(t_rect . height);
+		},
+		[&]()
+		{
+			coord_t x = 0, y = 0;
+			t_paragraph -> indextoloc(20, t_height, x, y);
+			return std::to_string(x) + "," + std::to_string(y);
+		},
+		[&]() { return std::to_string(t_paragraph -> getyextent(20, t_height)); },
+		[&]()
+		{
+			findex_t si = 0, ei = 0;
+			t_paragraph -> getclickindex(40, t_height + 2, t_height, si, ei, True, False);
+			return std::to_string(si) + "-" + std::to_string(ei);
+		},
+		[&]() { return std::to_string(t_paragraph -> getdirtyheight(t_height)); },
+		[&]()
+		{
+			uint2 t_left = t_height + 3;
+			OXTLine *t_line = nil;
+			bool t_fits = t_paragraph -> pageheight(t_height, t_left, t_line);
+			return std::to_string(t_fits) + " " + std::to_string(t_left) + " " + t_number_of(t_line);
+		},
+		[&]()
+		{
+			uint2 t_left = t_height + 3;
+			uint4 t_end = 0;
+			OXTLine *t_line = nil;
+			bool t_fits = t_paragraph -> pagerange(t_height, t_left, t_end, t_line);
+			return std::to_string(t_fits) + " " + std::to_string(t_left) + " " + std::to_string(t_end) + " " +
+				t_number_of(t_line);
+		},
+		[&]() { m_field -> recompute(); return std::to_string(t_paragraph -> countlines()); },
+	};
+	for (size_t i = 0; i < t_questions . size(); i++)
+	{
+		const std::string t_answer = t_questions[i]();
+		OXTParagraph *t_each = t_paragraph;
+		do
+		{
+			t_each -> leavewithoutlines();
+			EXPECT_EQ(nullptr, t_each -> getlines());
+			EXPECT_EQ(0u, t_each -> countlines());
+			t_each = t_each -> next();
+		}
+		while (t_each != m_field -> getparagraphs());
+		EXPECT_EQ(t_answer, t_questions[i]()) << i;
+		EXPECT_NE(nullptr, t_paragraph -> getlines()) << i;
+		m_field -> recompute();
+	}
 
 	m_field -> close();
 	OXTdispatcher -> flushfonts();

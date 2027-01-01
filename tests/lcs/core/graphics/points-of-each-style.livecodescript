@@ -104,3 +104,72 @@ on TestStylesWithPoints
       TestAssertIs tStyle && "from its own corner", the effective relativePoints of graphic "g", "0,0" & return & "40,40" & return & "40,0"
    end repeat
 end TestStylesWithPoints
+
+----------------------------------------------------------------
+-- Drawing them
+
+private function _Picture
+   local tPicture
+   export snapshot from rect "0,0,100,100" of this card to tPicture as raw
+   return tPicture
+end _Picture
+
+-- A graphic has no points when it gets a style that is drawn from its points. The
+-- engine ended when it drew one with a fillRule.
+on TestStylesWithoutPointsAreDrawn
+   local tStyle, tRule, tSmooth, tNothing
+   create invisible stack "Points"
+   set the defaultStack to "Points"
+   put _Picture() into tNothing
+   repeat for each item tStyle in "polygon,curve,line"
+      repeat for each item tRule in "none,nonZero,evenOdd"
+         repeat for each item tSmooth in "true,false"
+            create graphic "g"
+            set the rect of graphic "g" to 20, 30, 61, 71
+            set the filled of graphic "g" to true
+            set the antialiased of graphic "g" to tSmooth
+            set the fillRule of graphic "g" to tRule
+            set the style of graphic "g" to tStyle
+            TestAssertIs tStyle && "with the fillRule" && tRule & ", antialiased" && tSmooth & ": no points", the points of graphic "g", empty
+            TestAssert "   and nothing to be seen", _Picture() is tNothing
+            delete graphic "g"
+         end repeat
+      end repeat
+   end repeat
+end TestStylesWithoutPointsAreDrawn
+
+-- The most points that a graphic can have. Filling one of them never ended
+-- without a fillRule, or when it was not antialiased.
+on TestAPolygonWithAllThePointsItCanHave
+   local tPoints, tRule, tSmooth, tSquare
+   _Start "rectangle"
+   set the rect of graphic "g" to 20, 20, 80, 80
+   set the filled of graphic "g" to true
+   set the backgroundColor of graphic "g" to "red"
+   set the lineSize of graphic "g" to 0
+   export snapshot from rect "30,30,70,70" of this card to tSquare as raw
+   put "20,20" & return & "80,20" & return & "80,80" & return into tPoints
+   repeat 65530 times
+      put "20,80" & return after tPoints
+   end repeat
+   put "20,20" after tPoints
+   set the style of graphic "g" to "polygon"
+   set the points of graphic "g" to tPoints
+   set the lineSize of graphic "g" to 0
+   set the filled of graphic "g" to true
+   repeat for each item tRule in "none,nonZero"
+      repeat for each item tSmooth in "true,false"
+         set the antialiased of graphic "g" to tSmooth
+         set the fillRule of graphic "g" to tRule
+         get empty
+         export snapshot from rect "30,30,70,70" of this card to it as raw
+         TestAssert "it is filled with the fillRule" && tRule & ", antialiased" && tSmooth, it is tSquare
+      end repeat
+   end repeat
+   TestAssertIs "   and has all of its points", the number of lines of the points of graphic "g", 65534
+   set the points of graphic "g" to tPoints & return & "20,20"
+   TestAssertIs "   and one more", the number of lines of the points of graphic "g", 65535
+   set the fillRule of graphic "g" to "none"
+   export snapshot from rect "30,30,70,70" of this card to it as raw
+   TestAssert "   which is the most, and drawn too", it is tSquare
+end TestAPolygonWithAllThePointsItCanHave

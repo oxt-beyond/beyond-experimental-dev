@@ -82,7 +82,7 @@ SKIA = os.path.join(REPO, 'thirdparty', 'libskia')
 
 # libgraphics' sources that are not a platform's text
 GRAPHICS_SOURCES = ('context', 'path', 'image', 'drawing', 'blur', 'legacygradients', 'region', 'utils', 'spread',
-                    'cachetable', 'SkStippleMaskFilter')
+                    'cachetable', 'SkStippleMaskFilter', 'skia-memory')
 # What Skia's Linux build is linked with here: the system's
 SYSTEM_PACKAGES = ('fontconfig', 'freetype2', 'libpng', 'libjpeg', 'expat', 'zlib')
 SYSTEM_LIBRARIES = ['-lfontconfig', '-lfreetype', '-lpng', '-ljpeg', '-lexpat', '-lz', '-lpthread', '-ldl']
@@ -290,8 +290,11 @@ def build_graphics(work, root, checks=True):
                        + [os.path.join(root, 'libgraphics', 'src', name + '.cpp'), '-o', obj], check=True)
         return obj
 
+    # (One from before has Skia's own in the place of skia-memory)
+    names = [name for name in GRAPHICS_SOURCES
+             if os.path.exists(os.path.join(root, 'libgraphics', 'src', name + '.cpp'))]
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 2) as pool:
-        objects = list(pool.map(own, GRAPHICS_SOURCES))
+        objects = list(pool.map(own, names))
     program = os.path.join(work, 'graphics_ops')
     subprocess.run([libraries.cxx_compiler()] + graphics + address + undefined
                    + [os.path.join(FIXTURES, 'graphics_ops.cpp')] + objects + [archive] + SYSTEM_LIBRARIES

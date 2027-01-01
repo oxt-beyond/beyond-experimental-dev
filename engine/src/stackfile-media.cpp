@@ -810,10 +810,15 @@ IO_stat OXTAudioClip::load(IO_handle stream, uint32_t version)
 		return checkloadstat(stat);
 	if (size != 0)
 	{
-		// (A damaged stack can say more than there is memory for)
+		// (A damaged stack can say more than the file has)
+		if (IO_too_long_to_read(size, stream))
+			return checkloadstat(IO_ERROR);
 		samples = new (nothrow) int1[size];
 		if (!samples)
+		{
+			OXTErrorThrowOutOfMemory();
 			return checkloadstat(IO_ERROR);
+		}
 		if ((stat = IO_read(*samples, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}
@@ -875,9 +880,14 @@ IO_stat OXTVideoClip::load(IO_handle stream, uint32_t version)
 	if (size != 0)
 	{
 		// (As above)
+		if (IO_too_long_to_read(size, stream))
+			return checkloadstat(IO_ERROR);
 		frames = new (nothrow) uint1[size];
 		if (!frames)
+		{
+			OXTErrorThrowOutOfMemory();
 			return checkloadstat(IO_ERROR);
+		}
 		if ((stat = IO_read(*frames, size, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
 	}

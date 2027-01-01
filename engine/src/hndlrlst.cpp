@@ -350,6 +350,10 @@ Parse_stat OXTHandlerlist::findvar(OXTNameRef p_name, bool p_ignore_uql, OXTVarr
 
 Parse_stat OXTHandlerlist::newvar(OXTNameRef p_name, OXTValueRef p_init, OXTVarref **newptr, Boolean initialised)
 {
+	// (A script can have more of them than there is memory for a list of)
+	if (!OXTOrTellScript(OXTU_tryrealloc((char **)&vinits, nvars, nvars + 1, sizeof(OXTValueRef))))
+		return PS_ERROR;
+
 	OXTVariable *t_new_variable;
 
 	if (!initialised && s_old_variables != NULL)
@@ -407,7 +411,6 @@ Parse_stat OXTHandlerlist::newvar(OXTNameRef p_name, OXTValueRef p_init, OXTVarr
 	// MW-2008-10-28: [[ ParentScripts ]] Extend the vinits array
 	// MW-2011-08-22: [[ Bug ]] Don't clone the init when we are creating a UQL in
 	//   global script scope (never used as parentscript so irrelevant).
-	OXTU_realloc((char **)&vinits, nvars, nvars + 1, sizeof(OXTValueRef));
 	if (p_init != nil)
 		vinits[nvars] = OXTValueRetain(p_init);
 	else
@@ -433,7 +436,8 @@ Parse_stat OXTHandlerlist::findconstant(OXTNameRef p_name, OXTExpression **dptr)
 
 Parse_stat OXTHandlerlist::newconstant(OXTNameRef p_name, OXTValueRef p_value)
 {
-	OXTU_realloc((char **)&cinfo, nconstants, nconstants + 1, sizeof(OXTHandlerConstantInfo));
+	if (!OXTOrTellScript(OXTU_tryrealloc((char **)&cinfo, nconstants, nconstants + 1, sizeof(OXTHandlerConstantInfo))))
+		return PS_ERROR;
     cinfo[nconstants].name = OXTValueRetain(p_name);
 	cinfo[nconstants++].value = OXTValueRetain(p_value);
 	return PS_NORMAL;
@@ -488,7 +492,8 @@ void OXTHandlerlist::newglobal(OXTNameRef p_name)
 	OXTMust(OXTVariable::ensureglobal(p_name, gptr));
 	
 	// Add the global to the list
-	OXTU_realloc((char **)&globals, nglobals, nglobals + 1, sizeof(OXTVariable *));
+	if (!OXTOrTellScript(OXTU_tryrealloc((char **)&globals, nglobals, nglobals + 1, sizeof(OXTVariable *))))
+		return;
 	globals[nglobals++] = gptr;
 }
 

@@ -419,7 +419,7 @@ TEST(chunk, of_more_than_two_billion)
     EXPECT_EQ(2899999999, t_from);
     EXPECT_EQ(100000001, t_many);
     EXPECT_FALSE(OXTChunkGetExtentsByRangeInRange(true, false, false, 2900000000, 3000000001, Many::Count, nullptr, nullptr, t_from, t_many));
-    EXPECT_FALSE(OXTChunkGetExtentsByRangeInRange(true, false, false, -3000000001, 5, Many::Count, nullptr, nullptr, t_from, t_many));
+    EXPECT_FALSE(OXTChunkGetExtentsByRangeInRange(true, false, false, -3000000001LL, 5, Many::Count, nullptr, nullptr, t_from, t_many));
 
     uindex_t t_first, t_count;
     ASSERT_TRUE(OXTChunkGetExtentsByExpressionInRange(true, false, false, -1, Many::Count, nullptr, nullptr, t_first, t_count));

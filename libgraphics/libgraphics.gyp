@@ -63,6 +63,7 @@
 				'src/hb-sk.cpp',
 				'src/path.cpp',
 				'src/region.cpp',
+				'src/skia-memory.cpp',
 				'src/spread.cpp',
 				'src/utils.cpp',
 				'src/SkStippleMaskFilter.cpp',

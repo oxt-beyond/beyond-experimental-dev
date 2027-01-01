@@ -653,7 +653,7 @@ void OXTMacProcesses::SetEnv(OXTStringRef p_name, OXTStringRef p_value)
     if (p_value == NULL)
         unsetenv(*t_name);
     else
-        setenv(*t_name, *t_value, True);
+        OXTOrTellScript(setenv(*t_name, *t_value, True) == 0 || errno != ENOMEM);
 }
 
 bool OXTMacProcesses::GetEnv(OXTStringRef p_name, OXTStringRef& r_value)

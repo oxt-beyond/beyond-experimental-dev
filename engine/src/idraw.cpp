@@ -63,7 +63,8 @@ bool OXTImage::get_rep_and_transform(OXTImageRep *&r_rep, bool &r_has_transform,
 {
 	// IM-2013-11-05: [[ RefactorGraphics ]] Use resampled image rep for best-quality scaling
 	// IM-2014-08-07: [[ Bug 13127 ]] Don't use resampled rep for images with a centerRect
-	if (m_has_transform && OXTGAffineTransformIsRectangular(m_transform) && resizequality == INTERPOLATION_BICUBIC && m_center_rect.x == INT16_MIN)
+	// (An image with no picture can be flipped too: there is nothing to resample then)
+	if (m_rep != nil && m_has_transform && OXTGAffineTransformIsRectangular(m_transform) && resizequality == INTERPOLATION_BICUBIC && m_center_rect.x == INT16_MIN)
 	{
 		bool t_h_flip, t_v_flip;
 		// OXT-Beyond: (-1 is only in a picture that keeps its size: one that
@@ -591,7 +592,7 @@ void OXTImage::magredrawrect(OXTContext *dest_context, const OXTRectangle &drect
 	OXTGContextRelease(t_context);
 
 	// Only the rows that the part of the image has: a script can make Magnify higher than
-	// eight times that
+	// eight times that, and an image without a size has none
 	int4 dy = OXTU_max(drect.y, 0) / kMagnification * kMagnification;
 	int4 t_bottom = OXTU_min(drect.y + drect.height, magrect.height * kMagnification);
 	uint4 yoffset = dy / kMagnification * t_magimage->stride;

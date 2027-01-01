@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 
 #include "filepath.h"
+#include "scrollmessages.h"
 
 #include "module-resources.h"
 
@@ -414,6 +415,8 @@ void OXTImage::reopen(bool p_newfile, bool p_lock_size)
 
 IO_stat OXTImage::import(OXTStringRef newname, IO_handle stream, IO_handle mstream)
 {
+	OXTScrollMessagesWait t_wait;
+
 	bool t_success = true;
 
 	OXTImageCompressedBitmap *t_compressed = nil;

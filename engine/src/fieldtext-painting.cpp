@@ -553,7 +553,7 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
             
             // Single-line fields look better when centred slightly differently
             bool t_single_line;
-            t_single_line = paragraphs->next() == paragraphs && t_pg->getlines()->next() == t_pg->getlines();
+            t_single_line = paragraphs->next() == paragraphs && t_pg->getlines() != nil && t_pg->getlines()->next() == t_pg->getlines();
             if (t_single_line)
             {
                 t_totalpgheight -= paragraphs->getlines()->GetLeading();
@@ -2151,6 +2151,12 @@ void OXTBlock::draw(OXTDC *dc, coord_t x, coord_t lx, coord_t cx, int2 y, findex
 		// Set the clip temporarily.
 		dc->save();
         dc->setclip(t_clip);
+
+		// OXT-Beyond: where a pixel of the stack is not a whole number of the
+		//   screen's, as with the 125 to 175% of Windows, a clip is a little
+		//   larger once it has been read and set again. The lines of the box
+		//   went on into the field's frame.
+		dc->cliprect(f->getshownrect());
 		
 		if (fontstyle & FA_BOX)
 		{

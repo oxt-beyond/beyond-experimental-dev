@@ -1361,8 +1361,30 @@ private:
 	OXTPoint m_old_loc;
 };
 
+// OXT-Beyond: a script presses a button of the mouse and lets it go, while the mouse itself is somewhere
+//   else. The screen knows of it (setscriptpress), and so do the objects (OXTInputPress)
+class OXTInterfaceScriptPress
+{
+public:
+	explicit OXTInterfaceScriptPress(OXTInputPresser p_presser)
+		: m_press(p_presser)
+	{
+		OXTscreen->setscriptpress(true);
+	}
+
+	~OXTInterfaceScriptPress(void)
+	{
+		OXTscreen->setscriptpress(false);
+	}
+
+private:
+	OXTInputPress m_press;
+};
+
 void OXTInterfaceExecDrag(OXTExecContext& ctxt, uint2 p_which, OXTPoint p_start, OXTPoint p_end, uint2 p_modifiers)
 {
+	// (whether a menu that it opens stays open is by the time, as with the mouse)
+	OXTInterfaceScriptPress t_press(kOXTInputPresserMouse);
 	OXTControlDragByScript t_by_script;
 	uint2 oldmstate = OXTInputGetModifiers();
 	uint2 oldbstate = OXTInputGetButtons();
@@ -1587,6 +1609,7 @@ void OXTInterfaceExecClickCmd(OXTExecContext& ctxt, uint2 p_button, OXTPoint p_l
     // IM-2014-01-06: [[ Bug 11624 ]] Use OXTStack::stacktowindowloc to account for stack scroll
 	t_view_clickloc = OXTDefaultStackGet()->stacktowindowloc(p_location);
     
+	OXTInterfaceScriptPress t_press(kOXTInputPresserScript);
 	OXTControlDragByScript t_by_script;
 	uint2 oldmstate = OXTInputGetModifiers();
 	uint2 oldbstate = OXTInputGetButtons();
@@ -1937,6 +1960,12 @@ void OXTInterfaceProcessToContainer(OXTExecContext& ctxt, OXTObjectPtr *p_object
 		{
 			ctxt . SetTheResultToStaticCString("can't cut object (stack is password protected)");
 			continue;
+		}
+
+		if (!p_cut && !t_object -> hasroomforcopy())
+		{
+			ctxt . Throw();
+			return;
 		}
 
 		// OXT-Beyond: a copy of a template clip goes. (It went itself, and stayed the
@@ -2952,6 +2981,12 @@ void OXTInterfaceExecCreateStack(OXTExecContext& ctxt, OXTObject *p_object, OXTS
 		}
 	}
 
+	if (p_with_group && !p_object->hasroomforcopy())
+	{
+		ctxt.Throw();
+		return;
+	}
+
 	if (p_force_invisible)
 		OXTTemplatesGetStack()->setflag(!p_force_invisible, F_VISIBLE);
 
@@ -3205,6 +3240,12 @@ void OXTInterfaceExecClone(OXTExecContext& ctxt, OXTObject *p_target, OXTStringR
 	// group is edited goes when that ends, and is copied all the same
 	OXTObjectKeeper t_keeper(p_target);
 
+	if (!p_target->hasroomforcopy())
+	{
+		ctxt . Throw();
+		return;
+	}
+
     OXTDefaultStackBefore t_default_before;
     
 	OXTObject *t_object = nil;
@@ -3333,15 +3374,17 @@ void OXTInterfaceExecPutIntoField(OXTExecContext& ctxt, OXTStringRef p_string, i
         // SN-2015-05-05: [[ Bug 15315 ]] Changing the whole text of a field
         //  will delete all the settings of the field, so we only append the
         //  chars which were added (similar to OXTExecResolveCharsOfObject).
-        if (!OXTStringCopySubstring((OXTStringRef)p_chunk . mark . text,
-                                   OXTRangeMake(t_added_start, p_chunk.mark.changed),
-                                   &t_string))
-            return;
-        
         // The insertion position of the added chunk delimiters is at
         // the position prior to the added chunk adjustment
-        t_field -> settextindex(p_chunk .part_id, t_added_start,
-                                t_added_start, *t_string, False);
+        if (!OXTStringCopySubstring((OXTStringRef)p_chunk . mark . text,
+                                   OXTRangeMake(t_added_start, p_chunk.mark.changed),
+                                   &t_string) ||
+            t_field -> settextindex(p_chunk .part_id, t_added_start,
+                                    t_added_start, *t_string, False) != ES_NORMAL)
+        {
+            ctxt . Throw();
+            return;
+        }
     }
      
     integer_t t_start, t_finish;
@@ -4285,12 +4328,16 @@ void OXTInterfaceExecReplaceInField(OXTExecContext& ctxt,
 			break;
 		
 		// The range in the field we must replace is t_found_range + start.
-		t_field -> settextindex(p_container . part_id,
+		if (t_field -> settextindex(p_container . part_id,
 								(findex_t)t_found_range . offset + t_delta,
 								(findex_t)(t_found_range . offset + t_found_range . length) + t_delta,
 								p_replacement,
 								False,
-								p_preserve_styles ? kOXTFieldStylingFromAfter : kOXTFieldStylingNone);
+								p_preserve_styles ? kOXTFieldStylingFromAfter : kOXTFieldStylingNone) != ES_NORMAL)
+		{
+			ctxt . Throw();
+			return;
+		}
 		
 		// Update the field index delta.
 		t_delta += OXTStringGetLength(p_replacement) - t_found_range . length;

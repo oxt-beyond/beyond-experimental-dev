@@ -130,21 +130,22 @@ enum OXTCanvasEffectProperty
 
 #define _OXTCanvasEffectPropertyCount (kOXTCanvasEffectPropertySource + 1)
 
+// (Each has a value, also what its kind of effect does not use: an overlay has no size)
 struct __OXTCanvasEffectImpl
 {
-	OXTCanvasEffectType type;
+	OXTCanvasEffectType type = kOXTCanvasEffectTypeColorOverlay;
 	
-	OXTGBlendMode blend_mode;
-	OXTCanvasColorRef color;
+	OXTGBlendMode blend_mode = kOXTGBlendModeSourceOver;
+	OXTCanvasColorRef color = nil;
 	
-	OXTCanvasFloat size;
-	OXTCanvasFloat spread;
+	OXTCanvasFloat size = 0;
+	OXTCanvasFloat spread = 0;
 	
-	OXTCanvasFloat distance;
-	OXTCanvasFloat angle;
+	OXTCanvasFloat distance = 0;
+	OXTCanvasFloat angle = 0;
 	
-	bool knockout;
-	OXTCanvasEffectSource source;
+	bool knockout = false;
+	OXTCanvasEffectSource source = kOXTCanvasEffectSourceEdge;
 };
 
 __OXTCanvasEffectImpl *OXTCanvasEffectGet(OXTCanvasEffectRef p_effect);

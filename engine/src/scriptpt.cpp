@@ -851,6 +851,17 @@ Parse_stat OXTScriptPoint::next(Symbol_type &type)
 	
 	cleartoken();
 
+	// A script can be longer than there is memory for what is made of it. Then the next token is a
+	// mistake, and the one after it the end. (Who is to tell this from a mistake in the script looks at
+	// OXTNoMemoryGetCount.)
+	if (curptr < endptr && !OXTOrTellScript(OXTMemoryHasRoom()))
+	{
+		setcurptr(endptr);
+		token.setstring((const char *)curptr);
+		type = ST_ERR;
+		return PS_ERROR;
+	}
+
 	const unichar_t *startptr = curptr;
 	
 	// MW-2011-06-23: [[ SERVER ]] If we are in tagged mode and not in a tag, we

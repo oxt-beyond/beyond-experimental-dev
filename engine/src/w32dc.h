@@ -246,6 +246,7 @@ public:
 	virtual void platform_boundrect(OXTRectangle &rect, Boolean title, Window_mode m, Boolean resizable);
 	virtual void platform_querymouse(int16_t &r_x, int16_t &r_y);
 	virtual void platform_setmouse(int16_t p_x, int16_t p_y);
+	void setscriptpress(bool p_presses) override;
 	virtual OXTStack *platform_getstackatpoint(int32_t x, int32_t y);
 
 	// IM-2014-01-28: [[ HiDPI ]] Convenience methods to convert logical to screen coords and back
@@ -423,6 +424,10 @@ public:
 
 private:
 	void startleavecheck(void);
+	// Whether the mouse itself rests since a script presses a button
+	bool restsduringpress(void);
+	// Somebody uses it after all
+	void mouseisused(void);
 
 	/* Refetch any system metric information that may be changed by either a
 	 * WM_SETTINGCHANGE or WM_DISPALYCHANGE message. */

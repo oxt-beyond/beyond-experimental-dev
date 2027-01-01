@@ -1749,6 +1749,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: SethMorrowSoftware/beyond-experimental
         run: |
+          . tools/ci/gh-tries.sh
           mkdir -p "$RUNNER_TEMP/release"
           for tag in $(gh release list --repo "$REPO" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]'); do
             if gh release download "$tag" --repo "$REPO" --pattern '*-linux-x86_64-binaries.tar.xz' --dir "$RUNNER_TEMP/release"; then
@@ -2138,6 +2139,7 @@ jobs:
           PACKAGE: ${{ steps.package.outputs.package }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          . tools/ci/gh-tries.sh
           mkdir -p "$RUNNER_TEMP/logs"
           # The pinned runtime and its signature, through GitHub's API with
           # gh first (the releases' web address answered 504 to the runners
@@ -3100,6 +3102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           base="$RUNNER_TEMP/drawing-base"
           mkdir -p "$base"
           tag=
@@ -3437,7 +3440,8 @@ jobs:
       # Community 9.6.3, it crashed on the release), and a plain button
       # that grabs itself still follows the mouse; and "popup button" from
       # a timer with the mouse over none of the program's stacks opens its
-      # menu (it was error 583) (tools/ci/grab_menu_check.py)
+      # menu (it was error 583); and a menu in a dialog that a script's
+      # click has opened takes the system's mouse (tools/ci/grab_menu_check.py)
       - name: Grab from a menu button check
         if: ${{ !cancelled() && env.OXT_ROOT != '' && contains(matrix.checks, ' system ') }}
         timeout-minutes: 10
@@ -3721,6 +3725,7 @@ jobs:
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
           BIN_TAR: ${{ runner.temp }}/ci-build/OXT-Beyond-linux-${{ matrix.arch }}-bin.tar.xz
         run: |
+          . tools/ci/gh-tries.sh
           base="$RUNNER_TEMP/drawing-base-web"
           rm -rf "$base"
           mkdir -p "$base"

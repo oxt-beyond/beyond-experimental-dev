@@ -34,12 +34,16 @@
  * CopyNativePath by using dlinfo and RTLD_DI_LINKMAP. This returns a usable
  * path in all cases *except* when the handle belongs to the executable image.
  * In this case, /proc/self/exe is fetched, resolved and returned as the
- * path of the library.
+ * path of the library (CopyProgramPath).
  */
 
 #include "system-library-posix.hpp"
 
+#include <errno.h>
 #include <link.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/auxv.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -106,18 +110,46 @@ public:
             t_link_map->l_name == NULL ||
             *(t_link_map->l_name) == '\0')
         {
-            char *t_path =
-                    realpath("/proc/self/exe",
-                             nullptr);
+            char *t_path = CopyProgramPath();
             if (t_path == nullptr)
             {
                 return __OXTSLibraryThrowResolvePathFailed();
             }
-            return OXTStringCreateWithSysString(t_path,
-                                               r_native_path);
+            bool t_success = OXTStringCreateWithSysString(t_path,
+                                                         r_native_path);
+            free(t_path);
+            return t_success;
         }
             
         return OXTStringCreateWithSysString(t_link_map->l_name, r_native_path);
+    }
+
+private:
+    /* The path of the program that runs, which the caller frees.
+     *
+     * OXT-Beyond: where there is no /proc to read it in, it is what the program was
+     * started as. A web server can run its programs in a folder that is all they see
+     * of the disk, without a /proc: the server engine crashed there as it started.
+     * (The name comes first if it is a path: for a script that names its program in a
+     * #! line, the other one is the script.) */
+    static char *
+    CopyProgramPath(void)
+    {
+        char *t_path =
+                realpath("/proc/self/exe",
+                         nullptr);
+        if (t_path == nullptr &&
+            strchr(program_invocation_name, '/') != nullptr)
+        {
+            t_path = realpath(program_invocation_name,
+                              nullptr);
+        }
+        if (t_path == nullptr)
+        {
+            t_path = realpath(reinterpret_cast<const char *>(getauxval(AT_EXECFN)),
+                              nullptr);
+        }
+        return t_path;
     }
 };
 

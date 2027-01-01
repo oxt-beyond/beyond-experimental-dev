@@ -1712,6 +1712,9 @@
 			[
 				# Not relevant to the plaforms we support
 				'src/ports/SkMemory_mozalloc.cpp',
+
+				# libgraphics has its own in the place of this (src/skia-memory.cpp)
+				'src/ports/SkMemory_malloc.cpp',
 				
 				# Don't build the LUA bindings
 				'src/utils/SkLua.cpp',

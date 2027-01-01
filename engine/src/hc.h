@@ -190,6 +190,8 @@ public:
 	~OXTHctext();
 	IO_stat parse(char *sptr, uint4 p_avail, uint4 &r_length);
 	OXTCdata *buildf(OXTHcstak *hcsptr, OXTField *parent);
+	// The memory that what buildf makes takes, about, in bytes
+	size_t getsizeofparagraphs() const;
 	OXTCdata *buildb();
 	char *buildm();
 	OXTHctext *next()
@@ -546,6 +548,8 @@ public:
 	void storeinventory(OXTStack *p_stack);
 	bool readsidecarresources();
 	OXTStack *build();
+	// The memory that what build makes takes, about, in bytes
+	size_t getsizeofobjects();
 	// the parts of build()
 	void readpages();
 	void buildcards(OXTStack *sptr);
