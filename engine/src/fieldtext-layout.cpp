@@ -1380,7 +1380,8 @@ void OXTParagraph::formatliststyleindex(uint32_t p_list_style, uint32_t p_index,
 
 #define IMAGE_BLOCK_LEADING  2
 
-static bool OXTUnicodeCanBreakBetween(uint2 x, uint2 y)
+// (fit asks this for each character, so it is not to be a call)
+static inline bool OXTUnicodeCanBreakBetween(uint2 x, uint2 y)
 {
 	// MW-2013-12-19: [[ Bug 11606 ]] We only check for breaks between chars and spaces
 	//   where the space follows the char. This is because a break will consume all space
@@ -1578,6 +1579,17 @@ bool OXTBlock::fit(coord_t x, coord_t maxwidth, findex_t& r_break_index, bool& r
     return t_whole_block;
 }
 
+OXTBlock::MarkFit OXTBlock::fitmark(coord_t p_max_width, findex_t p_index)
+{
+	coord_t t_width;
+	t_width = OXTFontMeasureTextSubstringFloat(m_font, parent -> GetInternalStringRef(), OXTRangeMakeMinMax(m_index, p_index), parent -> getparent() -> getstack() -> getdevicetransform());
+	if (t_width <= p_max_width)
+		return kMarkFits;
+	if (t_width <= p_max_width + 2 * (OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font)))
+		return kMarkTooWide;
+	return kMarkFarTooWide;
+}
+
 bool OXTBlock::fitinword(coord_t p_max_width, findex_t p_end, bool p_at_end, findex_t& r_break_index)
 {
 	if ((flags & F_HAS_IMAGE) && atts -> image != NULL)
@@ -1597,13 +1609,16 @@ bool OXTBlock::fitinword(coord_t p_max_width, findex_t p_end, bool p_at_end, fin
 		if ((t_char != 0x200B && t_char != 0x1361) || (t_index >= t_end && !p_at_end))
 			continue;
 
-		coord_t t_width;
-		t_width = OXTFontMeasureTextSubstringFloat(m_font, parent -> GetInternalStringRef(), OXTRangeMakeMinMax(m_index, t_index), parent -> getparent() -> getstack() -> getdevicetransform());
-		if (t_width > p_max_width)
+		MarkFit t_fit;
+		t_fit = fitmark(p_max_width, t_index);
+		if (t_fit == kMarkFarTooWide)
 			break;
 
-		r_break_index = t_index;
-		t_found = true;
+		if (t_fit == kMarkFits)
+		{
+			r_break_index = t_index;
+			t_found = true;
+		}
 	}
 
 	return t_found;
@@ -1619,11 +1634,6 @@ OXTBlock::WordEnd OXTBlock::followword(coord_t p_max_width, findex_t& x_break_in
 	if (m_size != 0 && parent -> TextIsWordBreak(parent -> GetCodepointAtIndex(m_index)))
 		return kWordEnded;
 
-	// An Arabic letter before a mark can be narrower once the next one joins it, so
-	// a text that is a little too wide may fit with what comes behind it
-	coord_t t_too_wide;
-	t_too_wide = p_max_width + 2 * (OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font));
-
 	findex_t t_index, t_end;
 	t_index = m_index;
 	t_end = m_index + m_size;
@@ -1634,12 +1644,12 @@ OXTBlock::WordEnd OXTBlock::followword(coord_t p_max_width, findex_t& x_break_in
 		t_index = parent -> IncrementIndex(t_index);
 		if (t_char == 0x200B || t_char == 0x1361)
 		{
-			coord_t t_width;
-			t_width = OXTFontMeasureTextSubstringFloat(m_font, parent -> GetInternalStringRef(), OXTRangeMakeMinMax(m_index, t_index), parent -> getparent() -> getstack() -> getdevicetransform());
-			if (t_width > t_too_wide)
+			MarkFit t_fit;
+			t_fit = fitmark(p_max_width, t_index);
+			if (t_fit == kMarkFarTooWide)
 				return kWordTooWide;
 
-			if (t_width <= p_max_width)
+			if (t_fit == kMarkFits)
 			{
 				x_break_index = t_index;
 				x_found = true;
