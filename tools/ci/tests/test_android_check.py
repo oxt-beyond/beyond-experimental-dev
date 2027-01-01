@@ -1601,6 +1601,55 @@ class DevicePlace(unittest.TestCase):
 
 
 @unittest.skipIf(os.name == 'nt', 'the stand-in adb is a shell script')
+class DeviceCheckJNI(unittest.TestCase):
+    """device --check-jni with a stand-in adb: Android is told to check the
+    app's calls into Java before the app starts, must say that it does, and is
+    told to stop at the end"""
+
+    setUp = Device.setUp
+    tearDown = Device.tearDown
+    device = Device.device
+    calls = Device.calls
+    LOG = Device.LOG.split('I/lowmemorykiller')[0]
+    ON = 'I/zygote64( %s): Late-enabling -Xcheck:jni\n'
+
+    def check(self, log, argv=('--check-jni',)):
+        with open(os.path.join(self.tmp.name, 'logcat.txt'), 'w') as f:
+            f.write(log)
+        return self.device('echo 3475', argv=argv)
+
+    def test_on_before_the_start_and_off_after(self):
+        status, out = self.check(self.ON % '3475' + self.LOG)
+        self.assertEqual(status, 0, out)
+        self.assertIn("Android checks the probe's calls into Java\n", out)
+        calls = self.calls()
+        on, off = (calls.index('shell setprop debug.checkjni %d' % x) for x in (1, 0))
+        start = next(i for i, c in enumerate(calls) if c.startswith('shell am start'))
+        self.assertLess(on, start)
+        self.assertGreater(off, start)
+        # and not without the option
+        os.remove(os.path.join(self.tmp.name, 'platform-tools', 'calls'))
+        status, out = self.check(self.LOG, ())
+        self.assertEqual(status, 0, out)
+        self.assertEqual([x for x in self.calls() if 'checkjni' in x], [])
+
+    def test_it_must_be_on(self):
+        # no line, or another app's
+        for log in (self.LOG, self.ON % '3612' + self.LOG):
+            status, out = self.check(log)
+            self.assertEqual(status, 1, out)
+            self.assertIn("PROBLEM: Android does not say that it checks the probe's calls into Java", out)
+
+    def test_a_wrong_call(self):
+        # Android 13's words for a call with the JNIEnv of another thread
+        said = ('F/xtalk.check( 3475): java_vm_ext.cc:594] JNI DETECTED ERROR IN APPLICATION: thread '
+                'Thread[24,3475,Native,Thread*=0x1,peer=0x2,"Thread-3"] using JNIEnv* from thread '
+                'Thread[1,3474,Native,Thread*=0x3,peer=0x4,"main"]\n')
+        status, out = self.check(self.ON % '3475' + self.LOG + said)
+        self.assertEqual(status, 1, out)
+        self.assertRegex(out, r'PROBLEM: .*using JNIEnv\* from thread')
+
+
 class DeviceSound(unittest.TestCase):
     """device --sound with a stand-in adb: once the app has left the screen its
     sound goes on, from a service in the foreground on Android 17 and newer,
@@ -5896,9 +5945,26 @@ class OneSystem(unittest.TestCase):
         at = body.index('      put soundCalls() after tScript\n')
         self.assertLess(at, body.index('\n   put "   set the backgroundColor of me to"'))
         calls = re.search(r'(?s)private function soundCalls\n(.*?)\nend soundCalls', script).group(1)
-        self.assertTrue(calls.endswith('"   androidStartAudioPlayingInBackground tFile" & return'), calls)
+        # it starts the tone, stops it and starts it again, and is green only
+        # when it plays each time: the last start is the one that --sound hears
+        self.assertEqual(re.search(r'constant kSoundStarts = (\d+)\n', script).group(1), '2')
+        order = [calls.index(x) for x in ('"   repeat with tStart = 1 to" && kSoundStarts & return',
+                                          '"      if tStart > 1 then androidStopAudioPlayingInBackground" & return',
+                                          '"      androidStartAudioPlayingInBackground tFile" & return',
+                                          '"      wait until androidIsAudioPlayingInBackground() or',
+                                          '"OXT-Beyond probe: sound started"',
+                                          '"      if tPlays is not true then" & return',
+                                          'quote & kFailColor & quote', '"         exit openStack" & return')]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(calls.count('AudioPlayingInBackground tFile'), 1)
+        self.assertTrue(calls.endswith('"      end if" & return & \\\n         "   end repeat" & return'), calls)
         seconds = int(re.search(r'constant kSoundSeconds = (\d+)\n', script).group(1))
+        waits = int(re.search(r'constant kSoundWait = (\d+)\n', script).group(1))
         self.assertGreater(seconds, 4 * ac.SOUND_AWAY)
+        # (a probe that never plays says so before the check gives up on its green)
+        given = re.findall(r"(?m)^    d\.add_argument\('--timeout', type=int, default=(\d+)\)$",
+                           read('tools', 'ci', 'android_check.py'))
+        self.assertLess(2 * waits, int(given[0]))
 
     def test_a_probe_for_another_target(self):
         # ide --target: the stack's "android,target sdk", as the card's

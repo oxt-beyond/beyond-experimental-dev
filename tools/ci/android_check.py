@@ -138,7 +138,8 @@ the middle of a tablet's screen, and one package's stack must be where
 another's was, as the same stack for API 36 and for API 37 on Android 17,
 which keeps the shape of the first itself and leaves that of the second to
 the Java layer. --sound leaves the app, and asks Android whether its sound
-goes on, and by which service. --serve answers the network probe on this computer, which an
+goes on, and by which service. --check-jni has Android check each call that the
+engine makes into Java, and end the app at a wrong one (CheckJNI). --serve answers the network probe on this computer, which an
 emulator reaches as a device of its local network (NETWORK_PORT).
 
 boot waits until an emulator has booted (adb sees it and
@@ -1130,7 +1131,7 @@ def png_from_rgba(w, h, rgba):
 
 
 # What in the device's log says the app crashed or could not load its code
-CRASH = r'FATAL EXCEPTION|UnsatisfiedLinkError|dlopen failed|Fatal signal|has stopped|ANR in ' + re.escape(IDENTIFIER)
+CRASH = r'FATAL EXCEPTION|JNI DETECTED ERROR|UnsatisfiedLinkError|dlopen failed|Fatal signal|has stopped|ANR in ' + re.escape(IDENTIFIER)
 
 # Every Android standalone asks for SSL as it starts (mblmain.cpp's
 # revandroid_loadExternalLibrary("revsecurity"), LiveCode's since 2014);
@@ -3778,9 +3779,25 @@ def device(args):
     try:
         return device_again(args)
     finally:
+        if getattr(args, 'check_jni', False):
+            check_jni(args, False)
         if server:
             server.shutdown()
             server.server_close()
+
+
+# What Android's runtime says in the log as an app starts whose calls of Java it
+# checks. Without that line --check-jni would pass whatever the engine does
+JNI_CHECKED = r'(?m)^\w/[^(]*\(\s*(\d+)\): Late-enabling .*(?:-Xcheck:jni|CheckJNI)'
+
+
+def check_jni(args, on):
+    """--check-jni: whether Android checks the calls into Java (CheckJNI) of
+    each app that starts from now on. It does so for an app that may be
+    debugged, which a package of the builder's is not, and for every app while
+    this property is 1."""
+    run([adb_path(args.sdk), '-s', args.serial, 'shell', 'setprop', 'debug.checkjni', '1' if on else '0'],
+        timeout=60)
 
 
 def device_again(args):
@@ -3844,6 +3861,8 @@ def device_once(args):
                                                        out.strip()[-800:])], []
         log('Installed %s' % os.path.basename(args.apk))
     quiet_after_install(a)
+    if getattr(args, 'check_jni', False):
+        check_jni(args, True)
     a('logcat', '-c')
     status, out = a('shell', 'am', 'start', '-W', '-n', IDENTIFIER + '/.mblandroid')
     log('Started: %s' % ' | '.join(x.strip() for x in out.splitlines() if x.strip()))
@@ -3914,6 +3933,12 @@ def device_once(args):
         crash, expected, others = crash_lines(logcat, names, pids)
     log('The probe\'s processes in the log: %s' % (', '.join(sorted(pids)) or
                                                   'none known, so every line is read as its'))
+    if getattr(args, 'check_jni', False):
+        if pids.intersection(re.findall(JNI_CHECKED, logcat)):
+            log('Android checks the probe\'s calls into Java')
+        else:
+            problems.append('Android does not say that it checks the probe\'s calls into Java (debug.checkjni: no '
+                            'line of the probe\'s in the log that it enables -Xcheck:jni)')
     for line in expected:
         log('Expected (the package has no SSL library, and the engine runs on without it): %s' % line)
     if others:
@@ -4612,6 +4637,8 @@ def main(argv=None):
     d.add_argument('--sound', action='store_true',
                    help='once green, go to the Home screen: the sound probe\'s sound must go on, on Android 17 and newer '
                         'from a service in the foreground, on older Android without one')
+    d.add_argument('--check-jni', action='store_true',
+                   help='have Android check the engine\'s calls into Java (CheckJNI), and end the app at a wrong one')
     d.add_argument('--serve', action='store_true',
                    help='answer the network probe on this computer (port %d) while it runs' % NETWORK_PORT)
     d.add_argument('--sizes', action='store_true',
