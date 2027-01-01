@@ -39,7 +39,12 @@ end handler
 public handler TestSystemError()
 	reset system error
 	test "no error code" when the system error code is 0
-	test "a message for it" when the system error message is not ""
+	-- Windows has none when there is no error, the others say "Success" or the like
+	if the operating system is "windows" then
+		test "no message for it" when the system error message is ""
+	else
+		test "a message for it" when the system error message is not ""
+	end if
 end handler
 
 end module

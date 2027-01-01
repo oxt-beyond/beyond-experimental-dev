@@ -526,6 +526,21 @@ void OXTPlatformBringProgramToFront(void);
 // during duration, true is returned; otherwise false is.
 bool OXTPlatformWaitForEvent(double duration, bool blocking);
 
+// What the system lends (autoreleases) while there is one of these it gets back when that
+// goes, and not only when the main loop's turn is over.
+class OXTPlatformAutoreleasePool
+{
+public:
+	OXTPlatformAutoreleasePool(void);
+	~OXTPlatformAutoreleasePool(void);
+
+	OXTPlatformAutoreleasePool(const OXTPlatformAutoreleasePool&) = delete;
+	OXTPlatformAutoreleasePool& operator = (const OXTPlatformAutoreleasePool&) = delete;
+
+private:
+	void *m_pool;
+};
+
 // Return true if the abort key has been pressed since the last check.
 bool OXTPlatformGetAbortKeyPressed(void);
 

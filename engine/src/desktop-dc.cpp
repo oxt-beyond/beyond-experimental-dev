@@ -568,6 +568,12 @@ Boolean OXTScreenDC::wait(real8 duration, Boolean dispatch, Boolean anyevent)
 	
 	do
 	{
+		// What the system lends in this turn it gets back at its end, as in the main
+		// loop. A handler may wait for as long as the program runs, in a loop of its own,
+		// behind a dialog or while a script is debugged. A window that another handler
+		// closed meanwhile was kept until then, with the several hundred KB of its picture.
+		OXTPlatformAutoreleasePool t_lent;
+
 		// IM-2014-03-13: [[ revBrowserCEF ]] call additional runloop callbacks
 		DoRunloopActions();
 		
