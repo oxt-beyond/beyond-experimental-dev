@@ -231,6 +231,7 @@ on TestTheErrorReport
       end if
    end repeat
    TestAssert "it is made once", the number of buttons of stack kReport is 4
+   TestAssert "and is not seen", the mode of stack kReport is 0
    set the cErrorsList of stack kReport to the scriptExecutionErrors
    set the cScriptErrors of stack kReport to the scriptParsingErrors
    set the text of field "info" of stack kReport to "An error has occurred in this application."
@@ -253,6 +254,9 @@ on TestTheErrorReport
    TestAssert "the hint", tReport ends with "Hint: noSuch"
    show stack tCopy
    modeless stack tCopy
+   -- (the words were there until the window opened, and gone then)
+   TestAssert "the words above it are there", the text of field "info" of stack tCopy is "An error has occurred in this application."
+   TestAssert "and those beside the comments", the text of field "commentsLabel" of stack tCopy is "Comments:"
    put wordsWithoutRoom(tCopy) & return & controlsThatMeet(tCopy) into tWrong
    filter lines of tWrong without empty
    __AssertNone "the words have room", tWrong

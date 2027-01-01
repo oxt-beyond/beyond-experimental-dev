@@ -303,12 +303,11 @@ class ProgressOnTheMac(unittest.TestCase):
     def test_the_window_is_drawn_when_its_words_change_or_every_tenth_of_a_second(self):
         behavior = read(SETTINGS_BEHAVIOR)
         self.assertRegex(behavior, r'(?m)^constant kProgressRedrawMs = 100$')
-        self.assertIn('if pMessage is sProgressShown and the milliseconds - sProgressShownAt < kProgressRedrawMs \\\n'
-                      '         and the mode of stack "revStandaloneProgress" is not 0 then\n'
-                      '      exit oxtUpdateStandaloneProgress', self.update)
-        # what it does when it draws is what it did
-        for line in ('put pMessage into field 1 of stack "revStandaloneProgress"',
-                     'modeless "revStandaloneProgress"', 'wait 0 ticks with messages'):
+        self.assertRegex(self.update, r'if pMessage is sProgressShown and the milliseconds - sProgressShownAt < kProgressRedrawMs '
+                                      r'and \\\s+there is a stack "revStandaloneProgress" and the mode of stack "revStandaloneProgress" '
+                                      r'is not 0 then\s+exit oxtUpdateStandaloneProgress')
+        # when it draws
+        for line in ('dispatch "oxtShowProgress" to stack "revStandaloneProgress" with pMessage', 'wait 0 ticks with messages'):
             self.assertIn(line, self.update)
         self.assertLess(self.update.index('wait 0 ticks with messages'),
                         self.update.index('put the milliseconds into sProgressShownAt'))

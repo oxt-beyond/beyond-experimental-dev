@@ -22,6 +22,11 @@ command oxtBuildErrorReport
    set the defaultStack to the short name of me
    put the lockMessages into tLocked
    lock messages
+   -- (the card of a stack that was never open has no number yet, and the words
+   -- of its fields belong to that number: they were gone once it opened)
+   set the destroyStack of me to false
+   open invisible stack (the short name of me)
+   set the defaultStack to the short name of me
    set the title of me to "Error"
    set the resizable of me to false
    set the width of me to kWidth
@@ -53,6 +58,7 @@ command oxtBuildErrorReport
    set the text of it to "Comments:"
    set the rect of it to 4, 94, 90, 118
    create field "comments" in group "comments"
+   set the vScrollbar of it to true
    set the rect of it to 94, 94, kWidth - 12, 248
 
    repeat for each item tName in "Close,Email,Save"
@@ -64,6 +70,8 @@ command oxtBuildErrorReport
    set the rect of button "Close" to 146, 264, 236, 290
    set the rect of button "Email" to 244, 264, 350, 290
    set the rect of button "Save" to 358, 264, kWidth - 12, 290
+   close stack (the short name of me)
+   set the visible of me to true
    set the lockMessages to tLocked
    if tSaved is not empty and there is a stack tSaved then
       set the defaultStack to tSaved

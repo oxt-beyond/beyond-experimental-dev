@@ -49,7 +49,7 @@ Deploying an app to standalone is straightforward:
 sidebar, and the field above it searches all of them
 
 4) Turn on each system you wish to build for, on the pages **Mac**, **Windows**,
-**Linux**, **Android** and **Web**. A dot in the sidebar marks those that are on, and
+**Linux**, **Android** and **Web**. A check mark in the sidebar shows those that are on, and
 **Builds for** on the page **General** lists them
 
 5) Click **Build...** at the bottom of the window, or close it and select
