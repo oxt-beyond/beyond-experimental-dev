@@ -1551,6 +1551,7 @@
 			'test/test_mac_appkit.mm',
 			'test/test_mac_clipboard.mm',
 			'test/test_mac_colors.mm',
+			'test/test_mac_date.cpp',
 			'test/test_mac_dialog.mm',
 			'test/test_mac_keyboard.mm',
 			'test/test_mac_paper.mm',

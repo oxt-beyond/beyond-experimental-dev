@@ -36,16 +36,12 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static void datetime_to_time(bool p_local, const OXTDateTime& p_datetime, CFAbsoluteTime& r_time);
-static void time_to_datetime(bool p_local, CFAbsoluteTime p_time, OXTDateTime& r_datetime);
 static const OXTDateTimeLocale *do_cache_locale(void);
+static CFTimeZoneRef local_time_zone(void);
 
 void OXTS_getlocaldatetime(OXTDateTime& r_datetime)
 {
-	CFAbsoluteTime t_system_time;
-	t_system_time = CFAbsoluteTimeGetCurrent();
-	
-	time_to_datetime(true, t_system_time, r_datetime);
+	OXTMacDateTimeFromSeconds(local_time_zone(), CFAbsoluteTimeGetCurrent(), r_datetime);
 }
 
 // OXT-Beyond: for "the microseconds" (osspec.h). The clock the engine's own
@@ -60,33 +56,25 @@ real8 OXTS_microseconds(void)
 
 bool OXTS_datetimetouniversal(OXTDateTime& x_datetime)
 {
-	CFAbsoluteTime t_time;
-	datetime_to_time(true, x_datetime, t_time);
-	time_to_datetime(false, t_time, x_datetime);
+	OXTMacDateTimeFromSeconds(NULL, OXTMacDateTimeToSeconds(local_time_zone(), x_datetime), x_datetime);
 	return true;
 }
 
 bool OXTS_datetimetolocal(OXTDateTime& x_datetime)
 {
-	CFAbsoluteTime t_time;
-	datetime_to_time(false, x_datetime, t_time);
-	time_to_datetime(true, t_time, x_datetime);
+	OXTMacDateTimeFromSeconds(local_time_zone(), OXTMacDateTimeToSeconds(NULL, x_datetime), x_datetime);
 	return true;
 }
 
 bool OXTS_datetimetoseconds(const OXTDateTime& p_datetime, double& r_seconds)
 {
-	CFAbsoluteTime t_time;
-	datetime_to_time(false, p_datetime, t_time); 
-	r_seconds = t_time + kCFAbsoluteTimeIntervalSince1970;
+	r_seconds = OXTMacDateTimeToSeconds(NULL, p_datetime) + kCFAbsoluteTimeIntervalSince1970;
 	return true;
 }
 
 bool OXTS_secondstodatetime(double p_seconds, OXTDateTime& r_datetime)
 {
-	CFAbsoluteTime t_time;
-	t_time = p_seconds - kCFAbsoluteTimeIntervalSince1970;
-	time_to_datetime(false, t_time, r_datetime);	
+	OXTMacDateTimeFromSeconds(NULL, p_seconds - kCFAbsoluteTimeIntervalSince1970, r_datetime);
 	return true;
 }
 
@@ -272,18 +260,7 @@ static bool osx_cf_fetch_format(CFLocaleRef p_locale, CFDateFormatterStyle p_dat
 
 static CFAbsoluteTime osx_cf_datetime_to_time(int p_year, int p_month, int p_day, int p_hour, int p_minute, int p_second)
 {
-	CFGregorianDate t_date;
-	t_date . year = p_year;
-	t_date . month = p_month;
-	t_date . day = p_day;
-	t_date . hour = p_hour;
-	t_date . minute = p_minute;
-	t_date . second = p_second;
-	
-	CFAbsoluteTime t_time;
-	t_time = CFGregorianDateGetAbsoluteTime(t_date, NULL);
-	
-	return t_time;
+	return OXTMacDateTimeToSeconds(NULL, { p_year, p_month, p_day, p_hour, p_minute, p_second, 0 });
 }
 
 static bool osx_cf_fetch_locale(CFLocaleRef p_locale, OXTDateTimeLocale& r_locale)
@@ -410,39 +387,41 @@ static const OXTDateTimeLocale *do_cache_locale(void)
 	return s_locale_info;
 }
 
-static void time_to_datetime(bool p_local, CFAbsoluteTime p_time, OXTDateTime& r_datetime)
+static CFTimeZoneRef local_time_zone(void)
 {
 	do_cache_locale();
-	
-	CFGregorianDate t_sys_datetime;
-	t_sys_datetime = CFAbsoluteTimeGetGregorianDate(p_time, p_local ? s_locale_timezone : NULL);
-	
-	r_datetime . year = t_sys_datetime . year;
-	r_datetime . month = t_sys_datetime . month;
-	r_datetime . day = t_sys_datetime . day;
-	r_datetime . hour = t_sys_datetime . hour;
-	r_datetime . minute = t_sys_datetime . minute;
-	r_datetime . second = (int)t_sys_datetime . second;
-	
-	if (p_local)
-		r_datetime . bias = ((int)CFTimeZoneGetSecondsFromGMT(s_locale_timezone, p_time)) / 60;
-	else
-		r_datetime . bias = 0;
+	return s_locale_timezone;
 }
 
-static void datetime_to_time(bool p_local, const OXTDateTime& p_datetime, CFAbsoluteTime& r_time)
+CFAbsoluteTime OXTMacDateTimeToSeconds(CFTimeZoneRef p_zone, const OXTDateTime& p_datetime)
 {
-	do_cache_locale();
-	
-	CFGregorianDate t_sys_datetime;
-	t_sys_datetime . year = p_datetime . year;
-	t_sys_datetime . month = p_datetime . month;
-	t_sys_datetime . day = p_datetime . day;
-	t_sys_datetime . hour = p_datetime . hour;
-	t_sys_datetime . minute = p_datetime . minute;
-	t_sys_datetime . second = p_datetime . second;
-	
-	r_time = CFGregorianDateGetAbsoluteTime(t_sys_datetime, p_local ? s_locale_timezone : NULL);
+	CFAbsoluteTime t_time;
+	t_time = (CFAbsoluteTime)(OXTDateTimeToSeconds(p_datetime) - (int64_t)kCFAbsoluteTimeIntervalSince1970);
+
+	// How far the zone is ahead is asked twice: what it is if this were universal time says
+	// almost when the time meant is, and the zone can be another way ahead then
+	if (p_zone != NULL)
+		t_time -= CFTimeZoneGetSecondsFromGMT(p_zone, t_time - CFTimeZoneGetSecondsFromGMT(p_zone, t_time));
+
+	return t_time;
+}
+
+void OXTMacDateTimeFromSeconds(CFTimeZoneRef p_zone, CFAbsoluteTime p_seconds, OXTDateTime& r_datetime)
+{
+	CFTimeInterval t_ahead;
+	t_ahead = p_zone != NULL ? CFTimeZoneGetSecondsFromGMT(p_zone, p_seconds) : 0.0;
+
+	// (about 285 billion years either way)
+	double t_seconds;
+	t_seconds = floor(p_seconds + t_ahead);
+	t_seconds = t_seconds > -9.0e18 ? OXTMin(t_seconds, 9.0e18) : -9.0e18;
+
+	OXTDateTimeFromSeconds((int64_t)t_seconds + (int64_t)kCFAbsoluteTimeIntervalSince1970, r_datetime);
+	r_datetime . bias = (int)t_ahead / 60;
+
+	// The years from 2147483648 on, for which there is no room, are the one before them
+	if (t_seconds >= 67767975255225600.0)
+		r_datetime . year = INT32_MAX;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
