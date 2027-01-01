@@ -412,6 +412,115 @@ function samePlaceChange
    return 2
 end samePlaceChange
 
+-- Numbers that are variables need nothing kept for the second time, and the engine keeps nothing
+-- for them. The place is the one that functions give
+global gSamePlaceNumber
+local sNumber
+
+function samePlaceValue pNumber
+   return pNumber
+end samePlaceValue
+
+private function _ByVariables pStatement, pText, pPart, pLine, @xLine
+   local tError, tNumbers
+   put pPart into it
+   put pPart into sNumber
+   put pPart into gSamePlaceNumber
+   put pPart into tNumbers["i"]
+   try
+      switch pStatement
+         case 1
+            add 2 to item pPart of line pLine of pText
+            break
+         case 2
+            subtract 3 from word it of line pLine to pPart of pText
+            break
+         case 3
+            multiply char sNumber of pText by 7
+            break
+         case 4
+            divide item gSamePlaceNumber of line xLine of pText by 2
+            break
+         case 5
+            add 1 to item tNumbers["i"] of line -1 of pText
+            break
+         case 6
+            delete item pPart of line xLine of pText
+            break
+         case 7
+            delete word it of line 1 of pText and char 1 of line xLine of pText
+            break
+      end switch
+   catch tError
+   end try
+   return pText & "|" & item 1 of line 1 of tError
+end _ByVariables
+
+private function _ByFunctions pStatement, pText, pPart, pLine, @xLine
+   local tError, tAll
+   put pText into tAll["t"]
+   try
+      switch pStatement
+         case 1
+            add 2 to item samePlaceValue(pPart) of line samePlaceValue(pLine) of tAll[samePlaceValue("t")]
+            break
+         case 2
+            subtract 3 from word samePlaceValue(pPart) of line samePlaceValue(pLine) to samePlaceValue(pPart) of tAll["t"]
+            break
+         case 3
+            multiply char samePlaceValue(pPart) of tAll["t"] by 7
+            break
+         case 4
+            divide item samePlaceValue(pPart) of line samePlaceValue(xLine) of tAll["t"] by 2
+            break
+         case 5
+            add 1 to item samePlaceValue(pPart) of line -1 of tAll["t"]
+            break
+         case 6
+            delete item samePlaceValue(pPart) of line samePlaceValue(xLine) of tAll["t"]
+            break
+         case 7
+            delete word samePlaceValue(pPart) of line 1 of tAll["t"] and char 1 of line samePlaceValue(xLine) of tAll["t"]
+            break
+      end switch
+   catch tError
+   end try
+   return tAll["t"] & "|" & item 1 of line 1 of tError
+end _ByFunctions
+
+on TestAPlaceByVariables
+   local tText, tI, tJ, tK, tOne, tOther, tWrong, tCount, tErrors, tList
+   put "3 4,5" & return & "6,7 8,9" & return & "1,2 5,3" into tText
+   repeat for each item tI in "1,2,-1,0,4,-4,2.7,+1,1e0,x," & return
+      repeat for each item tJ in "1,-1,2,1.2,7,y"
+         repeat for each item tK in "2,-2,z"
+            repeat with tStatement = 1 to 7
+               put _ByVariables(tStatement, tText, tI, tJ, tK) into tOne
+               put _ByFunctions(tStatement, tText, tI, tJ, tK) into tOther
+               add 1 to tCount
+               if char -1 of tOne is not "|" then add 1 to tErrors
+               if tOne is not tOther then
+                  put tStatement && tI & ";" & tJ & ";" & tK && "gives" && tOne && "and" && tOther & return after tWrong
+               end if
+            end repeat
+         end repeat
+      end repeat
+   end repeat
+   TestAssertIs "a place by variables is the one by functions", tWrong, empty
+   TestAssertIs "of so many places", tCount && tErrors, "1386 615"
+
+   -- the number is in the text that changes
+   put "3,7" into tList
+   add 1 to item (char 1 of tList) of tList
+   put 12 into tI
+   add 4 to char tI of tI
+   put 21 into tJ
+   multiply char tJ to 2 of tJ by 3
+   put 2 into tK
+   delete char tK of tK
+   TestAssertIs "a number in the text that changes", tList & "|" & tI & "|" & tJ & "|" & tK, "3,7,1|124|210|2"
+end TestAPlaceByVariables
+
 on TestTheResultIsThatOfTheStatement
    local tArray
    put "no date" into tArray["k"]

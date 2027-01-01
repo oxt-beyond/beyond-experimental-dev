@@ -130,7 +130,7 @@ class Server:
         self.window, self.events = struct.unpack_from('<I', rest, 4)[0], []
         self.first_key, self.last_key = rest[26], rest[27]
         screen = 32 + len(padded(b'x' * vendor)) + 8 * formats
-        self.root, = struct.unpack_from('<I', rest, screen)
+        self.root, self.colors = struct.unpack_from('<II', rest, screen)
         self.size = struct.unpack_from('<HH', rest, screen + 20)
         self.visuals, self.panels, self.settings, self.views, self.said = [], [], [], 0, ''
         at, screen_depth = screen + 40, rest[screen + 38]
@@ -425,8 +425,11 @@ class Server:
         elif what == 'view':
             self.views += 1
             self.said = str(self.window + 1000 + self.views)
+            # (what this colour is on the screen)
+            color = [257 * (int(rest[0], 0) >> shift & 255) for shift in (16, 8, 0)]
+            pixel, = struct.unpack_from('<I', self.ask(struct.pack('<BxHIHHHxx', 84, 4, self.colors, *color)), 16)
             # (one as it makes itself, in this colour)
-            self.send(struct.pack('<BBHIIhhHHHHIII', 1, 0, 9, int(self.said), self.root, 0, 0, 10, 10, 0, 1, 0, 2, int(rest[0], 0)))
+            self.send(struct.pack('<BBHIIhhHHHHIII', 1, 0, 9, int(self.said), self.root, 0, 0, 10, 10, 0, 1, 0, 2, pixel))
             self.sync()
         elif what == 'no':
             self.send(struct.pack('<BxHI', 4, 2, int(rest[1])))
@@ -541,6 +544,8 @@ class Manager(Server):
                 self.away.discard(window)
                 if kind == UNMAP_NOTIFY:
                     self.put_numbers(window, b'WM_STATE', b'WM_STATE', 0, 0)
+                    # (one that was closed before it was on the screen comes there now, and is taken away again)
+                    self.send(struct.pack('<BxHI', 10, 2, window))
                 self.focus()
         elif kind == CLIENT_MESSAGE:
             window, name, data = struct.unpack_from('<III', event, 4)
@@ -573,6 +578,8 @@ class Manager(Server):
         return self.atom(b'_NET_WM_WINDOW_TYPE_UTILITY') in self.numbers(window, b'_NET_WM_WINDOW_TYPE')
 
     def front(self, window):
+        if window not in self.shown:
+            return
         for one in [window] + [w for w in self.shown if w != window and (
                 self.is_palette(w) if self.knows_palettes else w in self.belonging(window))]:
             self.shown = [w for w in self.shown if w != one] + [one]
