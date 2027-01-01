@@ -3334,6 +3334,7 @@ static void java__finalize(JNIEnv *env)
 static jobject java__get_activity(void)
 {
 	jobject t_activity;
+	t_activity = nil;
 	s_interface -> interface_query(kOXTExternalInterfaceQueryActivity, &t_activity);
 	return t_activity;
 }
@@ -3341,6 +3342,7 @@ static jobject java__get_activity(void)
 static jobject java__get_container(void)
 {
 	jobject t_activity;
+	t_activity = nil;
 	s_interface -> interface_query(kOXTExternalInterfaceQueryContainer, &t_activity);
 	return t_activity;
 }
@@ -3348,6 +3350,7 @@ static jobject java__get_container(void)
 static jobject java__get_engine(void)
 {
 	jobject t_activity;
+	t_activity = nil;
 	s_interface -> interface_query(kOXTExternalInterfaceQueryEngine, &t_activity);
 	return t_activity;
 }
@@ -3360,17 +3363,16 @@ static jobject java__get_engine(void)
 // and the index given is updated
 static void cesu8_to_utf8(const char* x_cesu8, uint32_t& x_cesu8_index, char* x_utf8, uint32_t& x_utf8_index)
 {
-    uint16_t t_surrogate_pair[2] = {0,0};
+    const unsigned char *t_bytes;
+    t_bytes = (const unsigned char *)x_cesu8 + x_cesu8_index;
+    x_cesu8_index += 6;
     
     // We assume that the CESU-8 surrogate is valid and at least 6-byte long.
     //  We decode the UTF16 surrogate pair which is
     //  UTF-8 encoded and thus stored as:   1110xxxx 10xxxxxx 10xxxxxx 1110xxxx 10xxxxxx 10xxxxxx
-    t_surrogate_pair[0] = (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x0f)) << 12)
-                        | (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x3f)) << 6)
-                        | (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x3f)));
-    t_surrogate_pair[1] = (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x0f)) << 12)
-                        | (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x3f)) << 6)
-                        | (uint16_t)(((uint16_t)(x_cesu8[x_cesu8_index++] & 0x3f)));
+    uint16_t t_surrogate_pair[2];
+    t_surrogate_pair[0] = (uint16_t)((t_bytes[0] & 0x0f) << 12 | (t_bytes[1] & 0x3f) << 6 | (t_bytes[2] & 0x3f));
+    t_surrogate_pair[1] = (uint16_t)((t_bytes[3] & 0x0f) << 12 | (t_bytes[4] & 0x3f) << 6 | (t_bytes[5] & 0x3f));
     
     // Convert the UTF16 surrogate to the initial codepoint
     uint32_t t_codepoint;
@@ -3387,16 +3389,18 @@ static void cesu8_to_utf8(const char* x_cesu8, uint32_t& x_cesu8_index, char* x_
 // We write the transcoding straight to the CESU-8 string
 static void utf8_to_cesu8(const char* x_utf8, uint32_t& x_utf8_index, char* x_cesu8, uint32_t& x_cesu8_index)
 {
-    uint32_t t_codepoint;
-    t_codepoint = 0;
+    const unsigned char *t_bytes;
+    t_bytes = (const unsigned char *)x_utf8 + x_utf8_index;
+    x_utf8_index += 4;
     
     // We assume that the UTF-8 surrogate is correctly encoded on 4-bytes
     //  and thus that the pointer given has least 4 bytes following.
     //  The surrogate pair is encoded as 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx
-    t_codepoint = (((uint16_t)(x_utf8[x_utf8_index++] & 0x07)) << 18)  //  ........|..xxx...|........|........
-                | (((uint16_t)(x_utf8[x_utf8_index++] & 0x3F)) << 12)  //  ........|......xx|xxxx....|........
-                | (((uint16_t)(x_utf8[x_utf8_index++] & 0x3F)) << 6)   //  ........|........|....xxxx|xx......
-                | (((uint16_t)(x_utf8[x_utf8_index++] & 0x3F)));       //  ........|........|........|..xxxxxx
+    uint32_t t_codepoint;
+    t_codepoint = (t_bytes[0] & 0x07) << 18  //  ........|..xxx...|........|........
+                | (t_bytes[1] & 0x3F) << 12  //  ........|......xx|xxxx....|........
+                | (t_bytes[2] & 0x3F) << 6   //  ........|........|....xxxx|xx......
+                | (t_bytes[3] & 0x3F);       //  ........|........|........|..xxxxxx
     
     // We need the UTF-16 surrogate pair
     uint16_t t_surrogate_pair[2] = {0, 0};
@@ -3416,14 +3420,20 @@ static void utf8_to_cesu8(const char* x_utf8, uint32_t& x_utf8_index, char* x_ce
     x_cesu8[x_cesu8_index++] = 0x80 | ((t_surrogate_pair[1] & 0x003f));         // ........|........ ........|..xxxxxx -> ..xxxxxx
 }
     
-static bool starts_cesu8_surrogate(char p_char)
+// Are the next characters a surrogate pair of 6 bytes? (0xED starts others as well:
+// the last letters of Korean)
+static bool starts_cesu8_surrogate(const char *p_chars, uint32_t p_count)
 {
-    return p_char == 0xED;
+    const unsigned char *t_bytes;
+    t_bytes = (const unsigned char *)p_chars;
+    return p_count >= 6 &&
+            t_bytes[0] == 0xED && (t_bytes[1] & 0xF0) == 0xA0 &&
+            t_bytes[3] == 0xED && (t_bytes[4] & 0xF0) == 0xB0;
 }
 
-static bool starts_utf8_surrogate(char p_char)
+static bool starts_utf8_surrogate(const char *p_chars, uint32_t p_count)
 {
-    return p_char > 0xeff && p_char < 0xf8;
+    return p_count >= 4 && ((unsigned char)p_chars[0] & 0xF8) == 0xF0;
 }
     
 //////////
@@ -3448,7 +3458,7 @@ static LCError java_from__cstring(JNIEnv *env, const char* p_value, jobject& r_v
     if (err == kLCErrorNone)
     {
         for(uint32_t i = 0; i < t_char_count; i++)
-            t_jchar_value[i] = p_value[i];
+            t_jchar_value[i] = (unsigned char)p_value[i];
     }
     
     jobject t_java_value;
@@ -3482,6 +3492,7 @@ static LCError java_from__utf8cstring(JNIEnv *env, const char* p_value, jobject&
     t_cesu8_char_count = 0;
     t_utf8_char_count = strlen(p_value);
     char *t_cesu8_chars;
+    t_cesu8_chars = nil;
     
     jobject t_java_value;
     if (err == kLCErrorNone)
@@ -3491,7 +3502,7 @@ static LCError java_from__utf8cstring(JNIEnv *env, const char* p_value, jobject&
         //  We first want the new size.        
         for (uint32_t i = 0; i < t_utf8_char_count; )
         {
-            if (starts_utf8_surrogate(p_value[i]))
+            if (starts_utf8_surrogate(p_value + i, t_utf8_char_count - i))
             {
                 t_cesu8_char_count += 6;
                 i += 4;
@@ -3515,19 +3526,22 @@ static LCError java_from__utf8cstring(JNIEnv *env, const char* p_value, jobject&
         // We now encode the UTF-8 string to UTF-8 Modified
         for (uint32_t cesu8_index = 0, utf8_index = 0; utf8_index < t_utf8_char_count; )
         {
-            if (starts_utf8_surrogate(p_value[utf8_index]))
+            if (starts_utf8_surrogate(p_value + utf8_index, t_utf8_char_count - utf8_index))
                 utf8_to_cesu8(p_value, utf8_index, t_cesu8_chars, cesu8_index);
             else
                 t_cesu8_chars[cesu8_index++] = p_value[utf8_index++];
         }
+        t_cesu8_chars[t_cesu8_char_count] = '\0';
         
-        t_java_value = (jobject)env -> NewStringUTF(p_value);
+        t_java_value = (jobject)env -> NewStringUTF(t_cesu8_chars);
         if (t_java_value == nil || env -> ExceptionOccurred() != nil)
         {
             env -> ExceptionClear();
             err = kLCErrorOutOfMemory;
         }
     }
+    
+    free(t_cesu8_chars);
     
     if (err == kLCErrorNone)
         r_value = t_java_value;
@@ -3725,7 +3739,7 @@ static bool fetch__java_cdata(JNIEnv *env, const char *arg, OXTVariableRef var, 
     if (t_success)
         r_value = t_return;
     
-    return t_return;
+    return t_success;
 }
 static bool fetch__java_utf8cdata(JNIEnv *env, const char *arg, OXTVariableRef var, jobject& r_value)
 {
@@ -3810,6 +3824,7 @@ static LCError java_to__utf8cstring(JNIEnv *env, jobject value, char*& r_cstring
     const char *t_cesu8_chars;
     uint32_t t_cesu8_char_count;
     
+    t_cesu8_chars = nil;
     t_cesu8_char_count = 0;
     if (err == kLCErrorNone)
     {
@@ -3823,6 +3838,7 @@ static LCError java_to__utf8cstring(JNIEnv *env, jobject value, char*& r_cstring
     
     char *t_utf8_chars;
     uint32_t t_utf8_char_count;
+    t_utf8_chars = nil;
     t_utf8_char_count = 0;
     
     if (err == kLCErrorNone)
@@ -3833,7 +3849,7 @@ static LCError java_to__utf8cstring(JNIEnv *env, jobject value, char*& r_cstring
         //  to 4-byte long UTF-8 surrogate pairs
         for (uint32_t i = 0; i < t_cesu8_char_count; )
         {
-            if (starts_cesu8_surrogate(t_cesu8_chars[i]))
+            if (starts_cesu8_surrogate(t_cesu8_chars + i, t_cesu8_char_count - i))
             {
                 t_utf8_char_count += 4;
                 i += 6;
@@ -3855,7 +3871,7 @@ static LCError java_to__utf8cstring(JNIEnv *env, jobject value, char*& r_cstring
         // Convert the UTF-8 Modified to UTF-8
         for (uint32_t utf8_index = 0, cesu8_index = 0; cesu8_index < t_cesu8_char_count; )
         {
-            if (starts_cesu8_surrogate(t_cesu8_chars[cesu8_index]))
+            if (starts_cesu8_surrogate(t_cesu8_chars + cesu8_index, t_cesu8_char_count - cesu8_index))
                 cesu8_to_utf8(t_cesu8_chars, cesu8_index, t_utf8_chars, utf8_index);
             else
                 t_utf8_chars[utf8_index++] = t_cesu8_chars[cesu8_index++];
@@ -3895,6 +3911,7 @@ static LCError java_to__utf16cstring(JNIEnv *env, jobject value, char*& r_cstrin
     
     // GetStringChars returns a non nil-terminated string...
     jchar* t_terminated_unichars;
+    t_terminated_unichars = nil;
     
     if (err == kLCErrorNone)
     {
@@ -3905,7 +3922,7 @@ static LCError java_to__utf16cstring(JNIEnv *env, jobject value, char*& r_cstrin
             err = kLCErrorOutOfMemory;
         else
         {
-            memcpy(t_terminated_unichars, t_unichars, (t_unichar_count + 1) * sizeof(jchar));
+            memcpy(t_terminated_unichars, t_unichars, t_unichar_count * sizeof(jchar));
             t_terminated_unichars[t_unichar_count] = '\0';
         }
     }
@@ -3932,7 +3949,15 @@ static bool store__java_string(JNIEnv *env, OXTVariableRef var, int p_value_as, 
             && p_value_as != kLCValueOptionAsUTF16CString)
         return false;
 	
+	// What is null in Java is empty.
+	if (value == nil)
+	{
+		err = (LCError)OXTVariableClear(var);
+		return err == kLCErrorNone || store__report_error(err);
+	}
+	
 	char *t_native_value;
+	t_native_value = nil;
 	if (err == kLCErrorNone)
     {
         if (p_value_as == kLCValueOptionAsCString)
@@ -3978,6 +4003,13 @@ static bool store__java_data(JNIEnv *env, OXTVariableRef var, int p_value_as, jo
             && p_value_as != kLCValueOptionAsUTF8CData
             && p_value_as != kLCValueOptionAsUTF16CData)
         return false;
+	
+	// What is null in Java is empty.
+	if (value == nil)
+	{
+		err = (LCError)OXTVariableClear(var);
+		return err == kLCErrorNone || store__report_error(err);
+	}
 	
 	LCBytes t_native_value;
 	t_native_value . buffer = nil;
@@ -4037,6 +4069,20 @@ static void free__java_data(JNIEnv *env, jobject value)
 
 //////////
 
+// A text for the engine: an object's name, a message's name, or what a message carries.
+// From version 6 on it reads them as UTF-8. (For null it is nil)
+static LCError java_to__engine_cstring(JNIEnv *env, jobject value, char*& r_cstring)
+{
+	if (value == nil)
+	{
+		r_cstring = nil;
+		return kLCErrorNone;
+	}
+	if (s_interface -> version < 6)
+		return java_to__cstring(env, value, r_cstring);
+	return java_to__utf8cstring(env, value, r_cstring);
+}
+
 static void java_lcapi__throw(JNIEnv *env, LCError p_error)
 {
 	// TODO
@@ -4050,7 +4096,7 @@ static jlong java_lcapi_ObjectResolve(JNIEnv *env, jobject chunk)
 	char *t_chunk_cstring;
 	t_chunk_cstring = nil;
 	if (t_error == kLCErrorNone)
-		t_error = java_to__cstring(env, chunk, t_chunk_cstring);
+		t_error = java_to__engine_cstring(env, chunk, t_chunk_cstring);
 	
 	LCObjectRef t_object;
 	t_object = nil;
@@ -4106,7 +4152,7 @@ static LCError java_lcapi_LCCreateArguments(JNIEnv *env, jobjectArray arguments,
     t_error = kLCErrorNone;
     
     uint32_t t_argc;
-    t_argc = env->GetArrayLength(arguments);
+    t_argc = arguments != nil ? env->GetArrayLength(arguments) : 0;
     
     OXTVariableRef *t_argv;
     
@@ -4153,14 +4199,14 @@ static LCError java_lcapi_LCCreateArguments(JNIEnv *env, jobjectArray arguments,
 					case kJavaNativeTypeInteger:
 					{
 						int t_integer;
-						t_integer = (bool)env -> CallIntMethod(t_param, t_mapping -> java_method);
+						t_integer = env -> CallIntMethod(t_param, t_mapping -> java_method);
 						t_error = LCValueStore(t_argv[i], kLCValueOptionAsInteger, &t_integer);
 					}
 					break;
 					case kJavaNativeTypeDouble:
 					{
 						double t_double;
-						t_double = (bool)env -> CallDoubleMethod(t_param, t_mapping -> java_method);
+						t_double = env -> CallDoubleMethod(t_param, t_mapping -> java_method);
 						t_error = LCValueStore(t_argv[i], kLCValueOptionAsReal, &t_double);
 					}
 					break;
@@ -4175,9 +4221,9 @@ static LCError java_lcapi_LCCreateArguments(JNIEnv *env, jobjectArray arguments,
 						char *t_cstring;
 						t_cstring = nil;
 						if (t_error == kLCErrorNone)
-							t_error = java_to__cstring(env, t_java_string, t_cstring);
+							t_error = java_to__engine_cstring(env, t_java_string, t_cstring);
 						if (t_error == kLCErrorNone)
-							t_error = LCValueStore(t_argv[i], kLCValueOptionAsCString, &t_cstring);
+							t_error = LCValueStore(t_argv[i], s_interface -> version < 6 ? kLCValueOptionAsCString : kLCValueOptionAsUTF8CString, &t_cstring);
 						free(t_cstring);
 					}
 					break;
@@ -4189,13 +4235,29 @@ static LCError java_lcapi_LCCreateArguments(JNIEnv *env, jobjectArray arguments,
 						else
 							t_java_data = t_param;
 						
+						// (A buffer may have no array that it gives)
+						if (t_java_data == nil || env -> ExceptionOccurred() != nil)
+						{
+							env -> ExceptionClear();
+							t_error = kLCErrorFailed;
+						}
+						
 						LCBytes t_cdata;
+						t_cdata . buffer = nil;
 						if (t_error == kLCErrorNone)
 						{
 							t_cdata . buffer = env -> GetByteArrayElements((jbyteArray)t_java_data, nil);
+							if (t_cdata . buffer == nil)
+							{
+								env -> ExceptionClear();
+								t_error = kLCErrorOutOfMemory;
+							}
+						}
+						if (t_error == kLCErrorNone)
+						{
 							t_cdata . length = env -> GetArrayLength((jbyteArray)t_java_data);
 							t_error = LCValueStore(t_argv[i], kLCValueOptionAsCData, &t_cdata);
-							env -> ReleaseByteArrayElements((jbyteArray)t_java_data, (jbyte *)t_cdata . buffer, 0);
+							env -> ReleaseByteArrayElements((jbyteArray)t_java_data, (jbyte *)t_cdata . buffer, JNI_ABORT);
 						}
 					}
 					break;
@@ -4223,7 +4285,7 @@ static void java_lcapi_ObjectSend(JNIEnv *env, jlong object, jobject message, jo
 	char *t_message_cstring;
 	t_message_cstring = nil;
 	if (t_error == kLCErrorNone)
-		t_error = java_to__cstring(env, message, t_message_cstring);
+		t_error = java_to__engine_cstring(env, message, t_message_cstring);
 
 	OXTVariableRef *t_argv;
 	uint32_t t_argc;
@@ -4304,11 +4366,12 @@ static void java_lcapi_ObjectPost_perform(void *p_context)
 		t_error = (LCError)s_interface -> engine_run_on_main_thread((void *)LCObjectPostV_dispatch, t_event, kOXTRunOnMainThreadPost | kOXTRunOnMainThreadRequired | kOXTRunOnMainThreadSafe | kOXTRunOnMainThreadDeferred);
 	}
     
+	// (What the event would have freed)
 	if (t_error != kLCErrorNone)
 	{
-		if (t_event -> object != nil)
+		if (t_event != nil && t_event -> object != nil)
 			s_interface -> object_release(t_event -> object);
-		free(t_event -> message);
+		free(context -> message);
 		LCArgumentsDestroy(context -> argv, context -> argc);
 		free(t_event);
 	}
@@ -4325,7 +4388,7 @@ static void java_lcapi_ObjectPost(JNIEnv *env, jlong object, jobject message, jo
 	char *t_message_cstring;
 	t_message_cstring = nil;
 	if (t_error == kLCErrorNone)
-		t_error = java_to__cstring(env, message, t_message_cstring);
+		t_error = java_to__engine_cstring(env, message, t_message_cstring);
 
 	// Create the arguments array here to make sure we don't get JNI thread problems.
 	// (this could be called from any thread, and we want to avoid having to make 
@@ -4348,6 +4411,12 @@ static void java_lcapi_ObjectPost(JNIEnv *env, jlong object, jobject message, jo
     
     if (t_error == kLCErrorNone)
         t_error = t_context . result;
+	else
+	{
+		// The perform method did not get to run, which would have freed them.
+		free(t_message_cstring);
+		LCArgumentsDestroy(t_argv, t_argc);
+	}
 	
 	if (t_error != kLCErrorNone)
 	{
@@ -4425,9 +4494,19 @@ static void java_lcapi_RunOnSystemThread_callback(void *context)
 static void java_lcapi_RunOnSystemThread(JNIEnv *env, jobject runnable)
 {
 	jobject t_global_runnable;
-	t_global_runnable = s_engine_env -> NewGlobalRef(runnable);
-	LCRunOnSystemThread(java_lcapi_RunOnSystemThread_callback, t_global_runnable);
-	s_engine_env -> DeleteGlobalRef(t_global_runnable);
+	t_global_runnable = env -> NewGlobalRef(runnable);
+	if (t_global_runnable == nil)
+	{
+		java_lcapi__throw(env, runnable == nil ? kLCErrorFailed : kLCErrorOutOfMemory);
+		return;
+	}
+	
+	LCError t_error;
+	t_error = LCRunOnSystemThread(java_lcapi_RunOnSystemThread_callback, t_global_runnable);
+	env -> DeleteGlobalRef(t_global_runnable);
+	
+	if (t_error != kLCErrorNone)
+		java_lcapi__throw(env, t_error);
 }		
 
 static jlong java_lcapi_WaitCreate(JNIEnv *env, jint options)
