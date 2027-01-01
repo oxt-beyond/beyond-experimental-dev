@@ -1,6 +1,6 @@
 # For this branch only, not for main: the standalone engine of the second joint
 # state for Macs with Apple's processor, compiled at once with the libraries
-# that are in the cache, for the tests with windows (1).
+# that are in the cache, for the tests with windows (2).
 name: Mac engine of the second joint state
 
 on:
@@ -56,28 +56,9 @@ jobs:
         with:
           path: prebuilt/packaged
           key: ${{ steps.prebuilt-key.outputs.key }}
-          # (the first joint state's: only our own libraries are others since then)
+          # (the first joint state's: what is another since then is in no standalone engine)
           restore-keys: |
             prebuilt-mac-arm64-xcode16.4-f102318578ea4aaa-
-      - name: Build our own libraries
-        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
-        working-directory: prebuilt
-        env:
-          PREBUILT_MAC_LIBS: OpenSSL ICU
-          PREBUILT_SKIP_VERIFY: '1'
-        run: |
-          ls -la packaged
-          rm packaged/Thirdparty-*
-          export PREBUILT_LOCAL_DIR="$PWD/packaged"
-          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal > "$RUNNER_TEMP/libraries.log" 2>&1 || { tail -60 "$RUNNER_TEMP/libraries.log"; exit 1; }
-          ./package-libs.sh mac universal
-          ls -la packaged
-      - name: Save prebuilt libraries to the cache
-        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: prebuilt/packaged
-          key: ${{ steps.prebuilt-key.outputs.key }}
       - name: Fetch prebuilt libraries
         run: |
           echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
