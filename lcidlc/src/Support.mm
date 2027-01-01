@@ -1881,19 +1881,19 @@ static OXTError LCArgumentsCreateV(const char *p_signature, va_list p_args, OXTV
 			}
 			break;
                 
-            case 't': // utf8 bytes
+            case 'v': // utf8 bytes
             {
                 const LCBytes *t_bytes;
                 t_bytes = va_arg(p_args, const LCBytes *);
-                t_error = (OXTError) LCValueStore(t_argv[i], kLCValueOptionAsUTF8CData, &t_bytes);
+                t_error = (OXTError) LCValueStore(t_argv[i], kLCValueOptionAsUTF8CData, (void *)t_bytes);
             }
 				break;
                 
-            case 'v': // utf16 bytes
+            case 't': // utf16 bytes
             {
                 const LCBytes *t_bytes;
                 t_bytes = va_arg(p_args, const LCBytes *);
-                t_error = (OXTError) LCValueStore(t_argv[i], kLCValueOptionAsUTF16CData, &t_bytes);
+                t_error = (OXTError) LCValueStore(t_argv[i], kLCValueOptionAsUTF16CData, (void *)t_bytes);
             }
 				break;
 #ifdef __OBJC__
@@ -1938,6 +1938,11 @@ static OXTError LCArgumentsCreateV(const char *p_signature, va_list p_args, OXTV
                 break;
 #endif
 		}
+		
+		// (After another error the argument is empty, and the message goes out. Only
+		// that of the last argument is told)
+		if (t_error == kOXTErrorOutOfMemory)
+			break;
 	}
 	
 	if (t_error == kOXTErrorNone)
@@ -2031,11 +2036,14 @@ static void LCObjectPostV_perform(void *p_context)
 	
 	if (t_error != kOXTErrorNone)
 	{
-		if (t_event -> object != nil)
-			s_interface -> object_release(t_event -> object);
-		free(t_event -> message);
-		LCArgumentsDestroy(t_event -> argv, t_event -> argc);
-		free(t_event);
+		if (t_event != nil)
+		{
+			if (t_event -> object != nil)
+				s_interface -> object_release(t_event -> object);
+			free(t_event -> message);
+			free(t_event);
+		}
+		LCArgumentsDestroy(t_argv, t_argc);
 	}
 	
 	context -> result = (LCError)t_error;
@@ -2050,9 +2058,14 @@ LCError LCObjectPostV(LCObjectRef p_object, const char *p_message, const char *p
     // SN-2015-01-28: [[ Bug 13781 ]] Use va_copy instead of assigning.
     va_copy(t_context . args, p_args);
     
-	s_interface -> engine_run_on_main_thread((void *)LCObjectPostV_perform, &t_context, kOXTRunOnMainThreadSend | kOXTRunOnMainThreadOptional | kOXTRunOnMainThreadUnsafe | kOXTRunOnMainThreadImmediate);
+	OXTError t_error;
+	t_error = s_interface -> engine_run_on_main_thread((void *)LCObjectPostV_perform, &t_context, kOXTRunOnMainThreadSend | kOXTRunOnMainThreadOptional | kOXTRunOnMainThreadUnsafe | kOXTRunOnMainThreadImmediate);
     
     va_end(t_context . args);
+	
+	// (If it didn't get to run, there is no result)
+	if (t_error != kOXTErrorNone)
+		return (LCError)t_error;
 	return t_context . result;
 }
 
