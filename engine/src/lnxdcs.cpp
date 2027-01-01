@@ -61,6 +61,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <fcntl.h>
 #include <sys/shm.h>
 
+#include <algorithm>
+#include <string>
+
 #include <libgnomevfs/gnome-vfs.h>
 #include <libgnomevfs/gnome-vfs-utils.h>
 
@@ -100,6 +103,9 @@ extern "C" int initialise_required_weak_link_gdk();
 extern "C" int initialise_required_weak_link_gdk_pixbuf();
 extern "C" int initialise_required_weak_link_cairo();
 
+extern "C" int initialise_weak_link_gio(void);
+// (as GIO declares it: the GTK 2 engine is built without GIO's headers)
+extern "C" gchar *g_content_type_guess(const gchar *p_name, const guchar *p_data, gsize p_data_size, gboolean *r_uncertain);
 extern "C" int initialise_weak_link_gtk(void);
 extern "C" int initialise_weak_link_gtk_color_dialog(void);
 extern "C" int initialise_weak_link_gtk_file_dialog(void);
@@ -111,6 +117,7 @@ extern "C" int initialise_weak_link_libxv ( void ) ;
 
 ////////////////////////////////////////////////////////////////////////////////
 
+#ifndef _LINUX_GTK3
 static uint4 cmap_scale[17] =
     {
         65535, 65535, 21845, 9362,
@@ -118,6 +125,7 @@ static uint4 cmap_scale[17] =
         257,   128,    64,   32,
         16,     8,     4,    2,   1
     };
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -198,9 +206,9 @@ static void on_retrieve_surrounding(GtkIMContext *p_context, gpointer p_data)
     ((OXTScreenDC*)p_data)->IME_OnRetrieveSurrounding(p_context);
 }
 
-#ifdef _LINUX_GTK3
-// OXT-Beyond: A variable of the environment that GDK is not to see for as long
-// as one of these is there. The programs that the engine starts do see it.
+// OXT-Beyond: A variable of the environment that GDK and GLib are not to see
+// for as long as one of these is there. The programs that the engine starts do
+// see it.
 class OXTLinuxHideVariable
 {
 public:
@@ -226,6 +234,50 @@ private:
 	char *m_value;
 };
 
+static bool OXTLinuxIsFolderInList(const std::string& p_list, const char *p_folder)
+{
+	for (size_t t_start = 0; t_start <= p_list.size(); )
+	{
+		size_t t_end = std::min(p_list.find(':', t_start), p_list.size());
+		std::string t_entry = p_list.substr(t_start, t_end - t_start);
+		// (with a slash at its end it is the same one)
+		if (t_entry.substr(0, t_entry.find_last_not_of('/') + 1) == p_folder)
+			return true;
+		t_start = t_end + 1;
+	}
+	return false;
+}
+
+// OXT-Beyond: GTK finds its icons, the types of files and the settings of its
+// dialogs in the folders that XDG_DATA_DIRS names. Without the variable GLib
+// takes the system's two. A user who adds a folder to a variable that was not
+// set has that one alone (":/opt/share"): with GTK 3 answer file ended the
+// engine, and with GTK 2 its list had no icons. So GLib is shown the system's
+// two as well, after the user's own, when it reads the variable: once for the
+// folders, and once more for the types of files. The programs that the engine
+// starts see it as it was.
+static void OXTLinuxReadSharedFolders(void)
+{
+	const char *t_given;
+	t_given = getenv("XDG_DATA_DIRS");
+	if (t_given == NULL || *t_given == '\0')
+		return;
+
+	std::string t_list = t_given;
+	for (const char *t_folder : { "/usr/local/share", "/usr/share" })
+		if (!OXTLinuxIsFolderInList(t_list, t_folder))
+			t_list = t_list + ":" + t_folder;
+	if (t_list == t_given)
+		return;
+
+	OXTLinuxHideVariable t_hidden("XDG_DATA_DIRS");
+	setenv("XDG_DATA_DIRS", t_list.c_str(), 1);
+	g_get_system_data_dirs();
+	if (initialise_weak_link_gio())
+		g_free(g_content_type_guess("a.png", NULL, 0, NULL));
+}
+
+#ifdef _LINUX_GTK3
 // What GDK 3 reads while it opens a display, and the engine has its own way with:
 struct OXTLinuxHideFromGdk
 {
@@ -269,6 +321,8 @@ GdkDisplay *OXTLinuxOpenDisplay(const char *p_name)
 
 void OXTLinuxInitGDK(void)
 {
+	OXTLinuxReadSharedFolders();
+
 #ifdef _LINUX_GTK3
 	OXTLinuxHideFromGdk t_hidden;
     
@@ -315,6 +369,34 @@ GdkVisual *OXTLinuxGetScreenVisual(GdkDisplay *p_display)
     }
 #endif
     return gdk_screen_get_system_visual(t_screen);
+}
+
+// OXT-Beyond: The visual with alpha that the windows have where something
+// composites them: the display's first. GTK 3 takes another one here too, one
+// that suits OpenGL, while metacity gives its frames the first one. Where a
+// window and its frame have two visuals, the server keeps a picture of its own
+// for the window. With metacity a window that was maximized then was black where
+// it had grown, until something in it was drawn again.
+static GdkVisual *OXTLinuxGetAlphaVisual(GdkDisplay *p_display)
+{
+    GdkScreen *t_screen = gdk_display_get_default_screen(p_display);
+    GdkVisual *t_alpha = gdk_screen_get_rgba_visual(t_screen);
+#ifdef _LINUX_GTK3
+    x11::Display *t_xdisplay = x11::gdk_x11_display_get_xdisplay(p_display);
+    x11::XVisualInfo t_info;
+    if (t_alpha != nullptr && x11::XMatchVisualInfo(t_xdisplay, x11::XDefaultScreen(t_xdisplay), 32, TrueColor, &t_info) != 0)
+    {
+        // (with the colours where the engine's pictures have them)
+        guint32 t_red, t_green, t_blue;
+        gdk_visual_get_red_pixel_details(t_alpha, &t_red, NULL, NULL);
+        gdk_visual_get_green_pixel_details(t_alpha, &t_green, NULL, NULL);
+        gdk_visual_get_blue_pixel_details(t_alpha, &t_blue, NULL, NULL);
+        GdkVisual *t_first = x11::gdk_x11_screen_lookup_visual(t_screen, t_info.visualid);
+        if (t_first != nullptr && t_info.red_mask == t_red && t_info.green_mask == t_green && t_info.blue_mask == t_blue)
+            return t_first;
+    }
+#endif
+    return t_alpha;
 }
 
 Boolean OXTScreenDC::open()
@@ -534,7 +616,7 @@ Boolean OXTScreenDC::open()
         if (gdk_screen_is_composited(t_screen))
         {
             // Get an RGBA visual to use
-            vis = gdk_screen_get_rgba_visual(t_screen);
+            vis = OXTLinuxGetAlphaVisual(dpy);
 #ifndef _LINUX_GTK3
             cmap = gdk_screen_get_rgba_colormap(t_screen);
 #endif

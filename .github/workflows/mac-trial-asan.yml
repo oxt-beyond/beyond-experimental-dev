@@ -1,0 +1,166 @@
+# The engine with the changes, built with the checkers of memory and of undefined behaviour, and asked the same
+name: Mac trial, sanitizers
+on:
+  push:
+    branches: [ claude/project-thread-wa3ylu ]
+    paths: [ "probe/asan.txt" ]
+permissions:
+  contents: read
+concurrency:
+  group: mac-trial-asan-${{ github.sha }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  engine:
+    name: engine ${{ matrix.arch }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15, part: checks }
+          - { arch: arm64, runner: macos-15, part: tests }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      XCODE_TARGET_SDK: macosx
+      XCODE_HOST_SDK: macosx
+      PREBUILT_MAC_ARCHS: ${{ matrix.arch }}
+      MODE: release
+      BUILDTYPE: Release
+      XCODE_VERSION: '16.4'
+      OXT_BUILD_NUMBER: '202701010800'
+      XCODEBUILD_FLAGS: -IDEBuildingContinueBuildingAfterErrors=YES ENABLE_ADDRESS_SANITIZER=YES ENABLE_UNDEFINED_BEHAVIOR_SANITIZER=YES
+      E: _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Xcode and the JDK
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          for v in JAVA_HOME_17_arm64 JAVA_HOME_17_X64 JAVA_HOME_11_arm64 JAVA_HOME_11_X64 JAVA_HOME_21_arm64 JAVA_HOME_21_X64; do
+            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"; exit 0; fi
+          done
+          exit 1
+      - name: Key of the libraries
+        id: prebuilt-key
+        run: |
+          # (The libraries of 7522e3bae: since then only config/cpptest.gypi has changed, which the test programs use)
+          scripts=7c3b2b9423717f72
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+          echo "start=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-" >> "$GITHUB_OUTPUT"
+      - name: Restore the libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          # (Those of an older thirdparty/ have the same OpenSSL and ICU)
+          restore-keys: ${{ steps.prebuilt-key.outputs.start }}
+      - name: Build OpenSSL and ICU from source
+        if: steps.prebuilt-cache.outputs.cache-matched-key == ''
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
+          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal > "$RUNNER_TEMP/libraries.log" 2>&1 || { tail -n 200 "$RUNNER_TEMP/libraries.log"; exit 1; }
+          ./package-libs.sh mac universal
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        env:
+          PREBUILT_MAC_LIBS: OpenSSL ICU
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          # (the databases' clients need OpenSSL's headers, which are packed too)
+          [ -d include/openssl ] || ./fetch-libraries.sh mac
+          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal > "$RUNNER_TEMP/thirdparty.log" 2>&1 || { grep -E " error: |error:" "$RUNNER_TEMP/thirdparty.log" | sort -u | head -n 40; tail -n 30 "$RUNNER_TEMP/thirdparty.log"; exit 1; }
+          ./package-libs.sh mac universal
+          ls -la packaged
+      - name: Save the libraries
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Configure
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          (cd prebuilt && PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac)
+          ./config.sh --platform mac
+      - name: Build
+        id: build
+        env:
+          ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=0:detect_container_overflow=0:detect_odr_violation=0:allocator_may_return_null=1:abort_on_error=0:exitcode=86
+        run: |
+          set -o pipefail
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target default -showBuildSettings $XCODEBUILD_FLAGS 2>/dev/null | grep -i sanitizer | sort -u | head -20 || true
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target default \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E '(error|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |AddressSanitizer|runtime error|^ +[^ ].* in .*\.o$)' | cut -c 1-400 || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
+      - name: What was built
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asan"
+          echo "ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0:detect_container_overflow=0:detect_odr_violation=0:allocator_may_return_null=1:abort_on_error=0:exitcode=86:log_path=$RUNNER_TEMP/asan/asan" >> "$GITHUB_ENV"
+          echo "UBSAN_OPTIONS=print_stacktrace=1:log_path=$RUNNER_TEMP/asan/ubsan" >> "$GITHUB_ENV"
+          otool -L "$E" | grep -i clang; otool -l "$E" | grep -A2 LC_RPATH | grep path
+          nm "$E" | grep -c "__asan_\|__ubsan_"; ls _build/mac/Release | head -80
+      - name: Open and save panels
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 25
+        run: python3 tools/ci/mac_panels_check.py --engine "$E"
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/mac_exchange_check.py --engine "$E"
+      - name: Print and print dialogs
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/mac_print_check.py --engine "$E"
+      - name: A desktop that stays as it is
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall Dock WindowManager || true
+          sleep 5
+      - name: Keys and mouse check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 20
+        run: python3 tools/ci/input_check.py --engine "$E"
+      - name: Windows of stacks check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 20
+        run: python3 tools/ci/window_check.py --engine "$E"
+      - name: Snapshot check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/snapshot_check.py --engine "$E"
+      - name: C++ unit tests
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
+        timeout-minutes: 60
+        run: |
+          git submodule update --init libcpptest/googletest
+          status=0
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target check \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS > "$RUNNER_TEMP/xcodebuild-check.log" 2>&1 || status=$?
+          grep -E '(error|\*\* BUILD|Undefined symbols|^ld: |^\[==========\]|^\[  (PASSED|FAILED)  \]|Failure$|^printed otherwise: )' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 || true
+          [ "$status" = 0 ] || { grep -A 8 ': Failure$' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 | head -n 200 || true; exit 1; }
+      - name: Engine tests
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
+        timeout-minutes: 180
+        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 3 --log engine-tests.log
+      - name: What the checkers found
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          ls "$RUNNER_TEMP/asan" | wc -l
+          status=0; python3 tools/ci/asan_reports.py "$RUNNER_TEMP/asan" || status=$?
+          echo "=== the reports of memory"; grep -l "ERROR: AddressSanitizer" "$RUNNER_TEMP"/asan/* 2>/dev/null | head -12 | while read f; do echo "--- $f"; grep -v "^ *$" "$f" | head -75 | cut -c 1-260; done
+          exit $status

@@ -75,7 +75,8 @@ class TheTheme(unittest.TestCase):
         self.assertIn('[NSAppearance appearanceNamed: NSAppearanceNameAqua]', resolve)
         # no conversion outside it, which took the appearance last drawn in
         self.assertNotIn('colorUsingColorSpaceName', self.colour)
-        self.assertIn('OXTMacThemeResolveColor([NSColor controlHighlightColor], t_light)', self.colour)
+        self.assertIn('static NSColor *control_highlight_color(void) { return [NSColor controlHighlightColor]; }', self.theme)
+        self.assertIn('OXTMacThemeResolveColor(control_highlight_color(), t_light)', self.colour)
         self.assertIn('OXTMacThemeResolveColor(t_color, t_light)', self.colour)
 
     def test_a_window_in_the_dark_is_the_macs_window_colour(self):

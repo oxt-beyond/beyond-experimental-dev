@@ -136,13 +136,14 @@ function WhatWasLogged
    return char 1 to -3 of tLog
 end WhatWasLogged
 
--- the same, once nothing more comes
-function WhatHappens
-   local tSoFar
-   repeat 20 times
+-- the same, once nothing more comes. pExpected is waited for longer
+function WhatHappens pExpected
+   local tSoFar, tEnd
+   put the milliseconds + 10000 into tEnd
+   repeat until the milliseconds > tEnd
       put sLogged into tSoFar
       wait 250 milliseconds with messages
-      if sLogged is tSoFar then
+      if sLogged is tSoFar and (pExpected is empty or tSoFar is pExpected & ", ") then
          exit repeat
       end if
    end repeat

@@ -63,9 +63,10 @@
 # and kept in the artifact random-programs-findings.
 #
 # It builds the standalone engine, the development engine for the IDE's
-# tests, the server engine that some of the tests start (with the prebuilt
-# libraries built here, not the Linux builds', which are built in Ubuntu
-# 20.04), the externals whose tests free what the engine or libexternal
+# tests, the server engine and the installer's that some of the tests start
+# (with the prebuilt libraries built here, not the Linux builds', which are
+# built in Ubuntu 20.04), the compiler for the extensions among the tests,
+# the externals whose tests free what the engine or libexternal
 # made, or the other way round (revdb, dbsqlite, revxml, revzip and mergJSON),
 # and the one that prints to a PDF (revpdfprinter), which reads the engine's
 # text, fonts and pictures. It takes the other externals and the extensions beside
@@ -354,13 +355,13 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1:log_path=${{ runner.temp }}/asan/ubsan
         run: |
           mkdir -p "$RUNNER_TEMP/asan"
-          make -C build-linux-"$ARCH"/livecode standalone server $ASAN_EXTERNALS test-kernel-standalone test-kernel-language development \
+          make -C build-linux-"$ARCH"/livecode standalone server installer $ASAN_EXTERNALS test-kernel-standalone test-kernel-language development \
             BUILDTYPE=Release -j"$(nproc)" \
             CFLAGS="$SANITIZE" CXXFLAGS="$SANITIZE" \
             LDFLAGS="$SANITIZE_LINK" LDFLAGS.host="$SANITIZE_LINK"
           # (grep -c, which reads all of nm's output: grep -q would close the
           # pipe early, and pipefail would fail the step on nm's SIGPIPE)
-          for engine in standalone-community server-community LiveCode-Community test-kernel-standalone test-kernel-language; do
+          for engine in standalone-community server-community installer LiveCode-Community test-kernel-standalone test-kernel-language; do
             if [ "$(nm build-linux-"$ARCH"/livecode/out/Release/"$engine" | grep -c "$SANITIZE_MARK")" = 0 ]; then
               echo "::error::$engine has no ${{ matrix.name }} in it"
               exit 1
@@ -370,7 +371,11 @@ jobs:
       - name: Put these engines in the build's bin folder
         run: |
           out=build-linux-"$ARCH"/livecode/out/Release
-          cp "$out"/standalone-community "$out"/server-community "$out"/LiveCode-Community linux-"$ARCH"-bin/
+          cp "$out"/standalone-community "$out"/server-community "$out"/installer "$out"/LiveCode-Community linux-"$ARCH"-bin/
+          # The tests' own extensions are compiled with this commit's compiler,
+          # which knows the words of the modules that are in its engines
+          cp "$out"/lc-compile linux-"$ARCH"-bin/
+          cp "$out"/modules/lci/*.lci linux-"$ARCH"-bin/modules/lci/
           for external in $ASAN_EXTERNALS; do
             file="${external#external-}.so"
             [ "$external" != external-mergjson ] || file=mergJSON.so

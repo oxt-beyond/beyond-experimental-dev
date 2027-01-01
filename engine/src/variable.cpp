@@ -1865,12 +1865,13 @@ bool OXTVarref::resolve(OXTExecContext& ctxt, OXTContainer& r_container)
             return false;
     }
 
-    if (!isparam)
-        r_container.m_variable = fetchvar(ctxt);
-    else
-        r_container.m_variable = fetchcontainer(ctxt)->getvar();
-    
+    refetch(ctxt, r_container);
     return true;
+}
+
+void OXTVarref::refetch(OXTExecContext& ctxt, OXTContainer& x_container)
+{
+    x_container.m_variable = !isparam ? fetchvar(ctxt) : fetchcontainer(ctxt)->getvar();
 }
 
 OXTSpan<OXTNameRef> OXTVarref::getpath(OXTExecContext& ctxt)

@@ -50,6 +50,12 @@ void OXTScreenDC::EnqueueGdkEvents(bool p_block)
 {
     OXTLinuxTermHold t_hold;
 
+    // OXT-Beyond: an input method of X11 can start later than the engine, or again, which GTK
+    // hears of in here
+    std::unique_ptr<OXTLinuxUserCharacters> t_characters;
+    if (m_im_is_of_x11)
+        t_characters.reset(new OXTLinuxUserCharacters);
+
     while (true)
     {
         // Run the GLib main loop. We only block for the first iteration.
@@ -130,11 +136,56 @@ static bool is_abort_key(const GdkEvent *p_event)
 
 void OXTScreenDC::EnqueueEvent(GdkEvent* p_event)
 {
-    if (is_abort_key(p_event))
+    bool t_had_by_input_method = false;
+    bool t_given_back = IME_GivesBack(p_event);
+    if (!t_given_back && is_abort_key(p_event))
         m_has_abort_key = true;
+    else if (t_given_back || IME_HasKeyWhenItComes(p_event))
+    {
+        if (IME_FilterKey(p_event->key, t_given_back))
+        {
+            gdk_event_free(p_event);
+            return;
+        }
+        t_had_by_input_method = true;
+    }
 
     OXTEventnode *t_node = new (nothrow) OXTEventnode(p_event);
     t_node->appendto(pendingevents);
+    t_node->had_by_input_method = t_had_by_input_method;
+}
+
+// OXT-Beyond: What an input method says, which waits for its turn among the events
+void OXTScreenDC::EnqueueInputText(OXTStringRef p_text, bool p_composing, int32_t p_caret)
+{
+    // IBus gives a key that it does not want to GDK, where that can still be when a text comes
+    // that was typed after it: a Return was one syllable late
+    if (!m_im_is_of_x11)
+    {
+        GdkEvent *t_event;
+        while ((t_event = gdk_event_peek()) != NULL)
+        {
+            gdk_event_free(t_event);
+            t_event = gdk_event_get();
+            if (t_event == NULL)
+                break;
+            gtk_main_do_event(t_event);
+            EnqueueEvent(t_event);
+        }
+    }
+
+    // (of what it composes, two that follow on each other, the second one is enough)
+    OXTEventnode *t_node = pendingevents != NULL ? pendingevents->prev() : NULL;
+    if (t_node == NULL || t_node->said == nullptr || !t_node->said->composing || !p_composing)
+    {
+        // (With the key that it is, if it is one: no field may have the keyboard any more when it
+        // has its turn. A text of an input method of X11 itself is a press of no key)
+        bool t_is_key = m_im_key != nullptr && m_im_key->hardware_keycode != 0 && !p_composing;
+        t_node = new OXTEventnode(t_is_key ? gdk_event_copy((GdkEvent *)m_im_key) : gdk_event_new(GDK_NOTHING));
+        t_node->had_by_input_method = true;
+        t_node->appendto(pendingevents);
+    }
+    t_node->said.reset(new OXTLinuxInputText(p_text, p_composing, p_caret));
 }
 
 // Whether the running script is to be stopped, as one of the events that have come
@@ -267,10 +318,14 @@ Boolean OXTScreenDC::getmouseclick(uint2 button, Boolean& r_abort)
 // OXT-Beyond: "all" are the ones that the user made. What a window or another program
 // needs stays: that a window has another size or has to be drawn, and what another
 // program asks for that something was copied here for. (All of that went as well.)
-static bool is_flushed(const GdkEvent *p_event, uint2 p_which)
+static bool is_flushed(const OXTEventnode *p_node, uint2 p_which)
 {
-	switch (p_event->type)
+	const GdkEvent *t_event = p_node->event;
+	switch (t_event->type)
 	{
+		case GDK_NOTHING:
+			// (what an input method made of keys, but not what it composes, which goes on)
+			return p_node->said != nullptr && !p_node->said->composing && (p_which == FE_ALL || p_which == FE_KEYDOWN);
 		case GDK_BUTTON_PRESS:
 			return p_which == FE_ALL || p_which == FE_MOUSEDOWN;
 		case GDK_BUTTON_RELEASE:
@@ -303,7 +358,7 @@ void OXTScreenDC::flushevents(uint2 e)
 	{
 		OXTEventnode *t_next = t_node->next();
 		bool t_is_last = t_next == pendingevents;
-		if (is_flushed(t_node->event, e))
+		if (is_flushed(t_node, e))
 		{
 			t_node->remove(pendingevents);
 			delete t_node;

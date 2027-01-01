@@ -29,6 +29,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "oxterror.h"
 
 #include "util.h"
+#include "nomemory.h"
 #include "object.h"
 #include "mode.h"
 
@@ -143,7 +144,7 @@ unsigned long SSLError(OXTStringRef& errbuf)
 	if (!InitSSLCrypt())
 	{
         // SN-2015-07-02: [[ Bug 15568 ]] Create a StringRef - avoid over-release
-        /* UNCHECKED */ OXTStringCreateWithCString("ssl library not found", errbuf);
+        OXTMust(OXTStringCreateWithCString("ssl library not found", errbuf));
 		return 0;
 	}
 #ifdef OXTSSL
@@ -155,7 +156,7 @@ unsigned long SSLError(OXTStringRef& errbuf)
     {
         char t_errbuf[256];
         ERR_error_string_n(ecode, t_errbuf, sizeof(t_errbuf));
-        /* UNCHECKED */ OXTStringCreateWithCString(t_errbuf, errbuf);
+        OXTMust(OXTStringCreateWithCString(t_errbuf, errbuf));
     }
     else
         errbuf = OXTValueRetain(kOXTEmptyString);
@@ -451,7 +452,7 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 {
 	if (!InitSSLCrypt())
 	{
-		/* UNCHECKED */ OXTStringCreateWithCString("ssl library not found", r_result);
+		OXTMust(OXTStringCreateWithCString("ssl library not found", r_result));
 		return false;
 	}
 
@@ -480,9 +481,9 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 	if (!t_ssl_encode)
 	{
 		if (t_outlen == 789)
-			/* UNCHECKED */ OXTStringCreateWithCString("invalid cipher name", r_result);
+			OXTMust(OXTStringCreateWithCString("invalid cipher name", r_result));
 		else if (t_outlen == 790)
-			/* UNCHECKED */ OXTStringCreateWithCString("invalid keystring for specified keysize", r_result);
+			OXTMust(OXTStringCreateWithCString("invalid keystring for specified keysize", r_result));
 		else if (t_outlen == 791)
 			r_error = EE_NO_MEMORY;
 		else if (t_outlen == 792)
@@ -492,7 +493,7 @@ bool OXTCrypt_rsa_op(bool p_encrypt, bool p_is_public, OXTStringRef p_message_in
 			r_error = EE_OPEN_BADNAME;
 		else if (t_outlen == 793)
 			// (as OpenSSL says it of a length that the cipher does not have)
-			/* UNCHECKED */ OXTStringFormat(r_result, " (SSL error: %s)", ERR_reason_error_string(ERR_PACK(ERR_LIB_EVP, 0, EVP_R_INVALID_KEY_LENGTH)));
+			OXTMust(OXTStringFormat(r_result, " (SSL error: %s)", ERR_reason_error_string(ERR_PACK(ERR_LIB_EVP, 0, EVP_R_INVALID_KEY_LENGTH))));
 		else
 		{
 			uint32_t t_err;
@@ -881,7 +882,7 @@ bool OXTSSLContextLoadCertificates(SSL_CTX *p_ssl_ctx, OXTStringRef *r_error)
 						(OXTS_exists(*t_certpath, False) && load_ssl_ctx_certs_from_folder(p_ssl_ctx, *t_certpath));
 
 			if (!t_success && r_error != nil)
-				/* UNCHECKED */ OXTStringFormat(*r_error, "Error loading CA file and/or directory %@", *t_certpath);
+				OXTOrTellScript(OXTStringFormat(*r_error, "Error loading CA file and/or directory %@", *t_certpath));
 
 			t_certificates += t_length;
 			if (*t_certificates == '\n')

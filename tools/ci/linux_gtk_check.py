@@ -40,6 +40,9 @@ in a session without a D-Bus bus, and then
     composites the windows: GDK 3 has a "system visual" of its own choice, and
     what another library puts into the window (a browser's) then was refused
     by the X server;
+  * where something does, it has the display's first visual with alpha, which
+    metacity gives the frames: with GDK 3's choice a window that was maximized
+    there was black where it had grown;
   * it quits with exit status 0.
 
 It is started once more on a desktop whose settings change while it runs:
@@ -60,13 +63,24 @@ And once more with memory in which nothing is left of what was freed (FREED):
   * the parts of the dialogs are drawings in one window, as in every program that
     uses GTK. The engine asked which of its stacks a part was the window of, and
     GDK made a window of the display's of each part it was asked about: with GTK 3
-    the names in the file dialogs' list of places were drawn over themselves.
+    the names in the file dialogs' list of places were drawn over themselves;
+  * they open with an XDG_DATA_DIRS that leaves out the system's own folders, as
+    a user has it who adds one to a variable that was not set. GTK 3 found no
+    types of files there, and ended the program.
 
 And once more for a name that is typed into the dialog to save a file, fast:
 
   * the dialog has every letter of it. The engine takes what the display has for
     its windows ten times a second while a dialog is open. It took key presses
     that were the dialog's too, one in some 400, and dropped them.
+
+And once more for a path that is typed into the dialogs for a file, for files and
+for a folder as soon as they are open, where a user has had them show their field
+for names before:
+
+  * they give that path. GTK 2 shows the files used last then, without that field,
+    takes what is typed and closes the dialog, but has no path to give, and the
+    script got an empty one.
 
 And once more with a window manager (openbox), for a window that a user makes
 smaller with the mouse, by its corner:
@@ -113,6 +127,8 @@ none. Exit status 0 when every check passed, 1 otherwise.
 """
 
 import argparse
+import ctypes
+import ctypes.util
 import glob
 import os
 import re
@@ -141,12 +157,14 @@ KNOWN = ('GtkSpinButton: setting an adjustment with non-zero page size is deprec
          'Attempting to freeze the notification queue for object GtkSettings',
          'Attempting to thaw the notification queue for object GtkSettings')
 # What a user can have in the environment for the other programs of the desktop
-GIVEN = {'GDK_BACKEND': 'wayland', 'GDK_SCALE': '1'}
+GIVEN = {'GDK_BACKEND': 'wayland', 'GDK_SCALE': '1', 'XDG_DATA_DIRS': ':/opt/oxt-check/share'}
 # With these a program that uses what it has freed ends at once: glibc writes
 # something else over it, and GLib leaves its small pieces to glibc
 FREED = {'MALLOC_PERTURB_': '165', 'G_SLICE': 'always-malloc'}
 # The dialogs that are opened then, one after another
 DIALOGS = ('file', 'folder', 'color')
+# With this GLib keeps a program's settings in a file of the home folder
+WITH_NAMES = {'GSETTINGS_BACKEND': 'keyfile'}
 # How many windows of the display's are inside one: GTK's own, which the keyboard
 # goes to
 WINDOWS_INSIDE = 1
@@ -227,6 +245,40 @@ def visual_check(screen, window):
     seen = [tuple(re.findall(r'^\s*(?:Visual|Colormap): (0x[0-9a-f]+)', said, re.M)) for said in (screen, window)]
     return (len(seen[0]) == 2 and seen[0] == seen[1], "its window has the screen's visual and colormap",
             'the screen has %s, the window %s' % tuple(' and '.join(s) or 'none' for s in seen))
+
+
+class Compositor:
+    """What a program that composites the windows is to the others: the owner of
+    a selection (_NET_WM_CM_S0). Here it does no more than that, and knows which
+    visual the display's first one with alpha is."""
+
+    class Visual(ctypes.Structure):
+        _fields_ = [('visual', ctypes.c_void_p), ('visualid', ctypes.c_ulong), ('screen', ctypes.c_int),
+                    ('depth', ctypes.c_int), ('kind', ctypes.c_int), ('masks', ctypes.c_ulong * 3),
+                    ('colormap_size', ctypes.c_int), ('bits_per_rgb', ctypes.c_int)]
+
+    TRUE_COLOR = 4
+
+    def __init__(self, display):
+        self.x = ctypes.CDLL(ctypes.util.find_library('X11') or 'libX11.so.6')
+        self.x.XOpenDisplay.restype = ctypes.c_void_p
+        for name in ('XDefaultRootWindow', 'XCreateSimpleWindow', 'XInternAtom'):
+            getattr(self.x, name).restype = ctypes.c_ulong
+        self.display = ctypes.c_void_p(self.x.XOpenDisplay(display.encode()))
+        if not self.display:
+            raise RuntimeError('the display %s did not open' % display)
+        number = ctypes.c_ulong
+        window = self.x.XCreateSimpleWindow(self.display, number(self.x.XDefaultRootWindow(self.display)),
+                                            -9, -9, 1, 1, 0, number(0), number(0))
+        self.x.XSetSelectionOwner(self.display, number(self.x.XInternAtom(self.display, b'_NET_WM_CM_S0', 0)),
+                                  number(window), number(0))
+        found = self.Visual()
+        self.alpha = (found.visualid if self.x.XMatchVisualInfo(self.display, 0, 32, self.TRUE_COLOR, ctypes.byref(found))
+                      else None)
+        self.x.XSync(self.display, 0)
+
+    def close(self):
+        self.x.XCloseDisplay(self.display)
 
 
 def xwininfo(display, *args):
@@ -632,7 +684,9 @@ def run_dialogs(engine):
     screen = None
     try:
         # (GTK keeps a list of the files that were chosen in there)
-        env, lines_file = start_engine(engine, work, procs, dict(FREED, OXT_GTK_CHECK_DIALOGS=','.join(DIALOGS)),
+        env, lines_file = start_engine(engine, work, procs,
+                                       dict(FREED, OXT_GTK_CHECK_DIALOGS=','.join(DIALOGS),
+                                            XDG_DATA_DIRS=GIVEN['XDG_DATA_DIRS']),
                                        lambda display: os.makedirs(os.path.join(work, 'home', '.local', 'share')))
         proc = procs[0]
         if wait_for(lines_file, 'READY', proc):
@@ -666,6 +720,80 @@ def run_dialogs(engine):
             screen.close()
         end(procs, work)
     return [(ok, "the desktop's dialogs: %s" % what, detail) for ok, what, detail in results]
+
+
+def write_with_names(home):
+    """Has GTK's dialogs for files show their field for names, as they do once a user
+    has asked for it, and the files used last, as they do in any case. GTK 2 keeps
+    this in a file of its own, and GTK 3 in GSettings (WITH_NAMES)."""
+    for name, text in (('gtk-2.0/gtkfilechooser.ini', '[Filechooser Settings]\nLocationMode=filename-entry\n'
+                                                      'StartupMode=recent\n'),
+                       ('glib-2.0/settings/keyfile', "[org/gtk/settings/file-chooser]\n"
+                                                     "location-mode='filename-entry'\nstartup-mode='recent'\n")):
+        path = os.path.join(home, '.config', name)
+        os.makedirs(os.path.dirname(path))
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+
+
+def paths_check(wanted, lines):
+    """The check of the dialogs that a path is typed into: wanted are those paths,
+    lines is the script's log."""
+    came = [line[len('PATH '):] for line in lines if line.startswith('PATH ')]
+    return (came == ['%s|' % path for path in wanted], 'they give the path that is typed',
+            'these were typed: %s, and these came, as it|the result: %s' % (wanted, came))
+
+
+def run_paths(engine):
+    """The check of the dialogs for a file, for files and for a folder, with a user who
+    types a path as soon as they open."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-paths-')
+    home = os.path.join(work, 'home')
+    procs = []
+    results = []
+    screen = None
+    dialogs = (('path', os.path.join(work, 'one.txt'), os.path.join(work, 'one.txt')),
+               ('paths', '~/two.txt', os.path.join(home, 'two.txt')),
+               ('place', os.path.join(work, 'three'), os.path.join(work, 'three')))
+
+    def prepare(display):
+        write_with_names(home)
+        os.makedirs(os.path.join(home, '.local', 'share'))
+        os.makedirs(os.path.join(work, 'three'))
+        for path in (os.path.join(work, 'one.txt'), os.path.join(home, 'two.txt')):
+            open(path, 'w').close()
+    try:
+        env, lines_file = start_engine(engine, work, procs,
+                                       dict(WITH_NAMES, OXT_GTK_CHECK_DIALOGS=','.join(d[0] for d in dialogs)), prepare)
+        proc = procs[0]
+        if wait_for(lines_file, 'READY', proc):
+            screen = Dialogs(env['DISPLAY'])
+            closed = set()
+            for n, (_, typed, _) in enumerate(dialogs):
+                def new():
+                    return [w for w in screen.windows() if w not in closed and screen.owner(w)]
+
+                def came():
+                    return proc.poll() is not None or sum(l.startswith('CLOSED ') for l in read_lines(lines_file)) > n
+                wait_until(lambda: new() or proc.poll() is not None)
+                time.sleep(0.5)
+                windows = new()
+                closed.update(windows)
+                # (the last key closes the one that the others did not)
+                for keys in (['type', '--delay', '40', typed], ['key', 'Return'], ['key', 'Escape']):
+                    for window in windows:
+                        x(['xdotool', 'windowfocus', str(window)] + keys, env)
+                    if wait_until(came, 0.3 if keys[0] == 'type' else 5):
+                        break
+        wait_until(lambda: proc.poll() is not None, 15)
+        results.append(paths_check([d[2] for d in dialogs], read_lines(lines_file)))
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        if screen is not None:
+            screen.close()
+        end(procs, work)
+    return [(ok, 'the dialogs for files: %s' % what, detail) for ok, what, detail in results]
 
 
 def letters_lost(wanted, got):
@@ -771,6 +899,36 @@ def run_resize(engine):
     return [(ok, 'a window that is resized: %s' % what, detail) for ok, what, detail in results]
 
 
+def composited_check(alpha, window):
+    """The check of a composited window's visual, in what xwininfo said of it."""
+    seen = re.search(r'^\s*Visual: 0x([0-9a-f]+)', window, re.M)
+    return (alpha is not None and seen is not None and int(seen.group(1), 16) == alpha,
+            "it has the display's first visual with alpha",
+            'that is %s, and the window has %s' % (hex(alpha) if alpha else 'none',
+                                                   '0x' + seen.group(1) if seen else 'none'))
+
+
+def run_composited(engine):
+    """The check of a window on a screen whose windows are composited."""
+    work = tempfile.mkdtemp(prefix='oxt-linux-gtk-composited-')
+    procs = []
+    results = []
+    compositors = []
+    try:
+        env, lines_file = start_engine(engine, work, procs, (), lambda display: compositors.append(Compositor(display)))
+        if not wait_for(lines_file, 'READY', procs[0]):
+            raise RuntimeError('its lines were %s' % read_lines(lines_file)[:3])
+        window = [line[len('WINDOW '):] for line in read_lines(lines_file) if line.startswith('WINDOW ')][0]
+        results.append(composited_check(compositors[0].alpha, xwininfo(env['DISPLAY'], '-id', window)))
+    except RuntimeError as e:
+        results.append((False, 'the run', str(e)))
+    finally:
+        for compositor in compositors:
+            compositor.close()
+        end(procs, work)
+    return [(ok, 'a window that is composited: %s' % what, detail) for ok, what, detail in results]
+
+
 def run(engine, gtk):
     work = tempfile.mkdtemp(prefix='oxt-linux-gtk-')
     procs = []
@@ -828,7 +986,7 @@ def main(argv=None):
     gtk = args.gtk or package.linux_engine_gtk(engine)
     if args.log:
         os.makedirs(os.path.dirname(os.path.abspath(args.log)), exist_ok=True)
-    results = run(engine, gtk) + run_dialogs(engine) + run_typing(engine)
+    results = run(engine, gtk) + run_dialogs(engine) + run_typing(engine) + run_paths(engine)
     for theme in THEMES + (OTHERS,) if gtk == 3 else ():
         keep = '%s-%s.png' % (os.path.splitext(args.log)[0], theme.replace(':', '-')) if args.log else None
         results += run_look(engine, theme, keep)
@@ -844,6 +1002,8 @@ def main(argv=None):
         lines.append('SKIP a window that is resized: openbox, xprop or xwininfo is not installed')
     if not shutil.which('xwininfo'):
         lines.append("SKIP the window's visual: xwininfo is not installed")
+    elif gtk == 3:
+        results += run_composited(engine)
     lines += ['%s %s%s' % ('PASS' if ok else 'FAIL', what, (': ' + detail) if detail and not ok else '')
               for ok, what, detail in results]
     failed = [r for r in results if not r[0]]

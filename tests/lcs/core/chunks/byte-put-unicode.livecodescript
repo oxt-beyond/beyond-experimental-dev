@@ -115,19 +115,19 @@ private function _Key
    return "k"
 end _Key
 
-on TestPutIntoByteEvaluatesTheIndexAsBefore
-   -- 0.2.9 evaluates the index of the variable twice here, for text
-   -- and for Unicode text alike; marking bytes as chars adds none.
+on TestPutIntoByteAsksForTheKeyOnce
+   -- The key of the element was asked for twice: once for the text, and once more
+   -- for where the new one goes (same-place.livecodescript).
    local tA
    put "abc" into tA["k"]
    put 0 into sKeyCalls
    put "Q" into byte 2 of tA[_Key()]
    TestAssert "native: put into byte 2", tA["k"] is "aQc"
-   TestAssert "native: the index twice", sKeyCalls is 2
+   TestAssert "native: the key once", sKeyCalls is 1
 
    put _Smile() & "bc" into tA["k"]
    put 0 into sKeyCalls
    put "Q" into byte 2 of tA[_Key()]
    TestAssert "unicode: put into byte 2", tA["k"] is (_Smile() & "Qc")
-   TestAssert "unicode: the index twice", sKeyCalls is 2
-end TestPutIntoByteEvaluatesTheIndexAsBefore
+   TestAssert "unicode: the key once", sKeyCalls is 1
+end TestPutIntoByteAsksForTheKeyOnce
