@@ -73,17 +73,20 @@ bool OXTX11BitmapToX11Pixmap(OXTBitmap *p_bitmap, Pixmap &r_pixmap)
 	if (t_success)
 	{
 #ifdef _LINUX_GTK3
-		cairo_t *t_cr;
-		t_cr = cairo_create(t_pixmap);
-		cairo_set_operator(t_cr, CAIRO_OPERATOR_SOURCE);
-		gdk_cairo_set_source_pixbuf(t_cr, p_bitmap, 0, 0);
-		cairo_paint(t_cr);
-		cairo_destroy(t_cr);
+		cairo_t *t_cr = cairo_create(t_pixmap);
 #else
-		((OXTScreenDC*)OXTscreen)->putimage(t_pixmap, p_bitmap, 0, 0, 0, 0, gdk_pixbuf_get_width(p_bitmap), gdk_pixbuf_get_height(p_bitmap));
+		cairo_t *t_cr = gdk_cairo_create(t_pixmap);
 #endif
-		r_pixmap = t_pixmap;
+		// (in place of what is there, and not over it)
+		cairo_set_operator(t_cr, CAIRO_OPERATOR_SOURCE);
+		t_success = OXTLinuxDrawPicture(t_cr, p_bitmap, 0, 0);
+		cairo_destroy(t_cr);
 	}
+
+	if (t_success)
+		r_pixmap = t_pixmap;
+	else
+		((OXTScreenDC*)OXTscreen)->freepixmap(t_pixmap);
 	
 	return t_success;
 }
