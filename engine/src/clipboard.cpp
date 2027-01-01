@@ -833,21 +833,19 @@ bool OXTClipboard::CopyAsFileList(OXTStringRef& r_file_list) const
             OXTAutoDataRef t_encoded_url;
             t_encoded_url.Give(t_rep->CopyData());
 			if (*t_encoded_url == NULL)
-				return NothingToCopy();
+				return false;
             t_url.Give(m_clipboard->DecodeTransferredFileList(*t_encoded_url));
 			if (*t_url == NULL)
-				return NothingToCopy();
+				return false;
             
             // Append it to the list
             if (!OXTListAppend(*t_list, *t_url))
-                return NothingToCopy();
+                return false;
         }
         
         // Convert the list to a string
-        if (!t_has_files)
+        if (!t_has_files || !OXTListCopyAsString(*t_list, t_output))
             return false;
-        if (!OXTListCopyAsString(*t_list, t_output))
-            return NothingToCopy();
     }
     else
     {
@@ -865,16 +863,15 @@ bool OXTClipboard::CopyAsFileList(OXTStringRef& r_file_list) const
         OXTAutoDataRef t_data;
         t_data.Give(t_rep->CopyData());
 		if (*t_data == NULL)
-			return NothingToCopy();
+			return false;
 		t_output = m_clipboard->DecodeTransferredFileList(*t_data);
     }
     
-    if (t_output == NULL)
-        return NothingToCopy();
-
     // All done
-    r_file_list = t_output;
-    return true;
+    if (t_output != NULL)
+        r_file_list = t_output;
+    
+    return t_output != NULL;
 }
 
 bool OXTClipboard::CopyAsText(OXTStringRef& r_text) const
@@ -914,7 +911,6 @@ bool OXTClipboard::CopyAsText(OXTStringRef& r_text) const
             r_text = t_words;
             return true;
         }
-        return NothingToCopy();
     }
     
     // None of the text representations existed
@@ -946,8 +942,6 @@ bool OXTClipboard::CopyAsLiveCodeStyledTextOrCompatible(OXTDataRef& r_pickled_te
             r_pickled_text = t_pickled_text;
             return true;
         }
-        // (What is found instead can have less of the text's looks)
-        NothingToCopy();
     }
     
     // Could not grab as either styled text or RTF. Try with HTML.
@@ -963,7 +957,6 @@ bool OXTClipboard::CopyAsLiveCodeStyledTextOrCompatible(OXTDataRef& r_pickled_te
 			r_pickled_text = t_pickled_text;
 			return true;
 		}
-		NothingToCopy();
     }
     
     return false;
@@ -1084,7 +1077,7 @@ bool OXTClipboard::CopyAsPNG(OXTDataRef& r_png) const
 	
 	extern bool OXTMacPasteboardConvertTIFFToPNG(OXTDataRef p_in_data, OXTDataRef& r_out_data);
 	if (!OXTMacPasteboardConvertTIFFToPNG(*t_tiff_data, r_png))
-		return NothingToCopy();
+		return false;
 	
 	return true;
 #else
@@ -1116,7 +1109,7 @@ bool OXTClipboard::CopyAsBMP(OXTDataRef& r_bmp) const
 
 	OXTDataRef t_decoded = m_clipboard->DecodeTransferredBMP(*t_bmp);
 	if (t_decoded == nil)
-		return NothingToCopy();
+		return false;
 
 	r_bmp = t_decoded;
 	return true;

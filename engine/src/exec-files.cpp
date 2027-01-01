@@ -32,7 +32,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "startup.h"
 #include "processtable.h"
 #include "osspec.h"
-#include "nomemory.h"
 #if defined(_MACOSX)
 #endif
 

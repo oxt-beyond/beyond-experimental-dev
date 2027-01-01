@@ -27,7 +27,6 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "globals.h"
 #include "network-settings.h"
 #include "system.h"
-#include "uidc.h"
 
 /* ----------------------------------------------------------------
  * Functions implemented in em-url.js
@@ -153,12 +152,6 @@ void
 OXTSystemForgetUrl(void *p_context)
 {
 	OXTEmscriptenUrlForget(p_context);
-}
-
-bool
-OXTSystemWaitForUrl(void)
-{
-	return !OXTscreen -> wait(60.0, True, True);
 }
 
 /* ---------------------------------------------------------------- */

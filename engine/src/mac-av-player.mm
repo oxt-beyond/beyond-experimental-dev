@@ -159,6 +159,7 @@ private:
                                     void *displayLinkContext);
     
 	static void DoSwitch(void *context);
+    void DoPendingSwitch(void);
     void Mirror(void);
     void Unmirror(void);
 	
@@ -753,46 +754,50 @@ void OXTAVFoundationPlayer::DoSwitch(void *ctxt)
 	OXTAVFoundationPlayer *t_player;
 	t_player = (OXTAVFoundationPlayer *)ctxt;
 	t_player -> m_switch_scheduled = false;
-    
-	if (t_player -> m_pending_offscreen == t_player -> m_offscreen)
+	t_player -> DoPendingSwitch();
+    t_player -> Release();
+}
+
+void OXTAVFoundationPlayer::DoPendingSwitch(void)
+{
+	if (m_pending_offscreen == m_offscreen)
 	{
 		// Do nothing if there is no state change.
 	}
-	else if (t_player -> m_pending_offscreen)
+	else if (m_pending_offscreen)
     {
         // PM-2014-07-08: [[ Bug 12722 ]] Player should stop playing when switching from run to edit mode
-        if (t_player -> IsPlaying())
-            t_player -> Stop();
+        if (IsPlaying())
+            Stop();
 
-        t_player -> CacheCurrentFrame();
+        CacheCurrentFrame();
         
-		if (t_player -> m_view != nil)
-			t_player -> Unrealize();
+		if (m_view != nil)
+			Unrealize();
         
         // PM_2014-12-17: [[ Bug 14233]] Now currentItem can be nil, if setting an empty or invalid filename
-        if (t_player -> m_player.currentItem != nil)
-            t_player -> StartDisplayLink();
+        if (m_player.currentItem != nil)
+            StartDisplayLink();
         
 
-		t_player -> m_offscreen = t_player -> m_pending_offscreen;
+		m_offscreen = m_pending_offscreen;
 	}
 	else
 	{
-		if (t_player -> m_current_frame != nil)
+		if (m_current_frame != nil)
 		{
-			CFRelease(t_player -> m_current_frame);
-			t_player -> m_current_frame = nil;
+			CFRelease(m_current_frame);
+			m_current_frame = nil;
 		}
 		
-        t_player -> StopDisplayLink();
+        StopDisplayLink();
 
         
 		// Switching to non-offscreen
-		t_player -> m_offscreen = t_player -> m_pending_offscreen;
-		t_player -> Realize();
+		m_offscreen = m_pending_offscreen;
+		Realize();
     
 	}
-    t_player -> Release();
 }
 
 void OXTAVFoundationPlayer::Realize(void)
@@ -1186,6 +1191,10 @@ bool OXTAVFoundationPlayer::IsPlaying(void)
 
 void OXTAVFoundationPlayer::Start(double rate)
 {
+    // OXT-Beyond: what was asked for before the film starts is done before that. Left for later it
+    //   stopped the film: one in a new player with the alwaysBuffer, started at once, never played.
+    DoPendingSwitch();
+    
     if (m_offscreen)
         StartDisplayLink();
 
@@ -1731,10 +1740,10 @@ AVPlayerItemTrack *OXTAVFoundationPlayer::GetItemTrack(uindex_t p_index)
     {
         // (Once for each file, and not without an end: a server can stop in the middle of one)
         m_has_waited_for_tracks = true;
-        const double k_seconds = 10.0;
+        const double kLongestWait = 10.0;
         CFAbsoluteTime t_end;
-        t_end = CFAbsoluteTimeGetCurrent() + k_seconds;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(k_seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        t_end = CFAbsoluteTimeGetCurrent() + kLongestWait;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kLongestWait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             OXTPlatformBreakWait();
         });
         

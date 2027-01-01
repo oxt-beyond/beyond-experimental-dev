@@ -837,28 +837,6 @@ IO_stat OXTParagraph::load(IO_handle stream, uint32_t version, bool is_ext)
 	return IO_NORMAL;
 }
 
-// OXT-Beyond: The most bytes that the text of a paragraph can have in a stack
-//   file before 7.0. Two bytes say how many there are, with the nul after them.
-enum { kOXTLegacyTextMaximumSize = UINT16_MAX - 1 };
-
-// Whether a stack file of a version has the text of a paragraph as unicode: it
-// always has since 7.0, and before that when it is kept as unicode.
-// OXT-Beyond: unless there is no room for it, and none of its characters needs
-//   that. A text that a script put into a field is kept as unicode too, and a
-//   native one has room for twice as many.
-static bool saves_as_unicode(OXTParagraph *p_paragraph, uint32_t p_version)
-{
-	if (p_version >= kOXTStackFileFormatVersion_7_0)
-		return true;
-
-	OXTStringRef t_text;
-	t_text = p_paragraph -> GetInternalStringRef();
-	if (OXTStringIsNative(t_text))
-		return false;
-	return OXTStringGetLength(t_text) <= kOXTLegacyTextMaximumSize / sizeof(unichar_t) ||
-		!OXTStringCanBeNative(t_text);
-}
-
 // **** require blocks
 IO_stat OXTParagraph::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 {
@@ -876,70 +854,51 @@ IO_stat OXTParagraph::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 	if ((stat = IO_write_uint1(t_is_ext ? OT_PARAGRAPH_EXT : OT_PARAGRAPH, stream)) != IO_NORMAL)
 		return stat;
 	
-	// OXT-Beyond: How much of the text is written. That is all of it, but for a
-	//   line that a version before 7.0 has no room for (see below).
-	uindex_t t_length;
-	t_length = OXTStringGetLength(*m_text);
-
 	if (p_version < kOXTStackFileFormatVersion_7_0)
 	{
-		bool t_is_unicode;
-		t_is_unicode = saves_as_unicode(this, p_version);
-
-		// OXT-Beyond: Two bytes say how long the text is, and where its blocks
-		//   are. A longer text was written with four bytes for its length (AL-
-		//   2014-07-15, [[ Bug 12672 ]]), which no version reads: the file
-		//   could not be opened, or had lost the card from here on. Now it is
-		//   cut where the room ends, as every other text of these versions is,
-		//   and not between the two halves of a character.
-		uindex_t t_char_size;
-		t_char_size = t_is_unicode ? sizeof(unichar_t) : sizeof(char_t);
-		if (t_length > kOXTLegacyTextMaximumSize / t_char_size)
-		{
-			t_length = kOXTLegacyTextMaximumSize / t_char_size;
-			if (t_is_unicode && OXTUnicodeCodepointIsHighSurrogate(OXTStringGetCharAtIndex(*m_text, t_length - 1)))
-				t_length -= 1;
-		}
-
 		// The string data that will get written out. It can't be just done as a
 		// StringRef without breaking file format compatibility.
-		OXTAutoArray<unichar_t> t_swapped_data;
-		OXTAutoArray<char_t> t_native_data;
+		OXTAutoPointer<unichar_t[]> t_swapped_data;
+		uindex_t t_data_len;
 		const char *t_data;
-		if (t_is_unicode)
+		if (OXTStringIsNative(*m_text))
+		{
+			t_data_len = OXTStringGetLength(*m_text);
+			t_data = (const char *)OXTStringGetNativeCharPtr(*m_text);
+		}
+		else
 		{
 			// The paragraph is not native. If it does not contain any blocks,
 			// one will have to be created to ensure Unicodeness is preserved.
 			if (blocks == nil)
 				inittext();
 			
+			t_data_len = OXTStringGetLength(*m_text) * sizeof(unichar_t);
+			t_data = (const char *)OXTStringGetCharPtr(*m_text);
+		}
+		
+		if (!OXTStringIsNative(*m_text))
+		{
 			// For file format compatibility, swap_uint2 must be called on each 
 			// character in the UTF-16 string (Unicodeness is now a paragraph
 			// property, not a block property, so it is done for all the text)
-			if (!t_swapped_data.New(t_length))
+			t_swapped_data = new (nothrow) unichar_t[t_data_len/sizeof(unichar_t)];
+			if (!t_swapped_data)
 			{
 				OXTNoMemoryTellScript();
 				return IO_ERROR;
 			}
-			OXTStringGetChars(*m_text, OXTRangeMake(0, t_length), t_swapped_data.Ptr());
-			for (uindex_t i = 0; i < t_length; i++)
-				swap_uint2(&t_swapped_data[i]);
-			t_data = (const char *)t_swapped_data.Ptr();
-		}
-		else if (OXTStringIsNative(*m_text))
-			t_data = (const char *)OXTStringGetNativeCharPtr(*m_text);
-		else
-		{
-			if (!t_native_data.New(t_length))
+			memcpy(*t_swapped_data, t_data, t_data_len);
+			for (uindex_t i = 0; i < OXTStringGetLength(*m_text); i++)
 			{
-				OXTNoMemoryTellScript();
-				return IO_ERROR;
+				swap_uint2((uint2*)&t_swapped_data[i]);
 			}
-			OXTStringGetNativeChars(*m_text, OXTRangeMake(0, t_length), t_native_data.Ptr());
-			t_data = (const char *)t_native_data.Ptr();
+			t_data = (char *)*t_swapped_data;
 		}
 
-		if ((stat = IO_write_string_legacy_full(OXTString(t_data, t_length * t_char_size), stream, 2, true)) != IO_NORMAL)
+        // AL-2014-07-15: [[ Bug 12672 ]] If the data is larger than MAXUINT2,
+        //  make sure appropriate size is passed to IO_write_string_legacy_full
+		if ((stat = IO_write_string_legacy_full(OXTString(t_data, t_data_len), stream, t_data_len > MAXUINT2 ? 4 : 2, true)) != IO_NORMAL)
 			return stat;
 	}
 	else
@@ -957,54 +916,13 @@ IO_stat OXTParagraph::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 			return IO_ERROR;
  
 	// Write out the blocks
-	// OXT-Beyond: Before 8.1 two bytes say where a block starts and how long it
-	//   is, and in 7.0 each character counts as two. The length of a longer one
-	//   lost what doesn't fit, and the line was cut to that when it was read: of
-	//   40,000 characters 7,232 were left, of 32,768 none. Such a block is now
-	//   written in pieces. Where they start is not needed to read them (load()
-	//   puts each block behind the one before it), but older versions go by it:
-	//   they have the first 65,534 characters right. A line that is one plain
-	//   block can do without, and is right in all of them.
-	uindex_t t_most;
-	t_most = UINDEX_MAX;
-	if (p_version >= kOXTStackFileFormatVersion_7_0 && p_version < kOXTStackFileFormatVersion_8_1)
-		t_most = UINT16_MAX / sizeof(unichar_t);
-
-	if (blocks != NULL &&
-	    (t_length <= t_most || blocks -> next() != blocks || blocks -> hasatts()))
+	if (blocks != NULL)
 	{
 		OXTBlock *tptr = blocks;
 		do
 		{
-			findex_t t_block_index, t_block_length;
-			tptr -> GetRange(t_block_index, t_block_length);
-
-			// No block has text that isn't written
-			if (t_length < OXTStringGetLength(*m_text))
-			{
-				if (uindex_t(t_block_index) >= t_length)
-					break;
-				t_block_length = OXTMin(t_block_length, findex_t(t_length) - t_block_index);
-			}
-
-			do
-			{
-				findex_t t_piece;
-				t_piece = t_block_length;
-				if (uindex_t(t_piece) > t_most)
-				{
-					t_piece = findex_t(t_most);
-					if (OXTUnicodeCodepointIsHighSurrogate(OXTStringGetCharAtIndex(*m_text, uindex_t(t_block_index + t_piece - 1))))
-						t_piece -= 1;
-				}
-
-				if ((stat = tptr->save(stream, p_part, p_version, t_block_index, t_piece)) != IO_NORMAL)
-					return stat;
-
-				t_block_index += t_piece;
-				t_block_length -= t_piece;
-			}
-			while (t_block_length > 0);
+			if ((stat = tptr->save(stream, p_part, p_version)) != IO_NORMAL)
+				return stat;
 
 			tptr = tptr->next();
 		}
@@ -1530,9 +1448,15 @@ IO_stat OXTBlock::load(IO_handle stream, uint32_t version, bool is_ext)
 	return IO_NORMAL;
 }
 
-// OXT-Beyond: The paragraph says what part of its text the record is for: all
-//   that the block has, or a piece of it.
-IO_stat OXTBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version, findex_t p_index, findex_t p_length)
+// Whether a stack file of a version has the text of a paragraph as unicode: it
+// always has since 7.0, and before that when some of its characters are not
+// native.
+static bool saves_as_unicode(OXTParagraph *p_paragraph, uint32_t p_version)
+{
+	return p_version >= kOXTStackFileFormatVersion_7_0 || !OXTStringIsNative(p_paragraph -> GetInternalStringRef());
+}
+
+IO_stat OXTBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version)
 {
 	IO_stat stat;
 
@@ -1671,19 +1595,19 @@ IO_stat OXTBlock::save(IO_handle stream, uint4 p_part, uint32_t p_version, finde
 	//   16bit to 32bit in stack file format v8.1.
 	if (p_version >= kOXTStackFileFormatVersion_8_1)
 	{
-		stat = IO_write_uint4(p_index * t_index_size, stream);
+		stat = IO_write_uint4(m_index * t_index_size, stream);
 		if (stat != IO_NORMAL)
 			return checkloadstat(stat);
 		
-		stat = IO_write_uint4(p_length * t_index_size, stream);
+		stat = IO_write_uint4(m_size * t_index_size, stream);
 		if (stat != IO_NORMAL)
 			return checkloadstat(stat);
 	}
 	else
 	{
-		if ((stat = IO_write_uint2(p_index * t_index_size, stream)) != IO_NORMAL)
+		if ((stat = IO_write_uint2(m_index * t_index_size, stream)) != IO_NORMAL)
 			return stat;
-		if ((stat = IO_write_uint2(p_length * t_index_size, stream)) != IO_NORMAL)
+		if ((stat = IO_write_uint2(m_size * t_index_size, stream)) != IO_NORMAL)
 			return stat;
 	}
 

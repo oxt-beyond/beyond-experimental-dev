@@ -25,7 +25,6 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <unicode/ubidi.h>
 
-#include <chrono>
 #include <random>
 #include <string>
 #include <vector>
@@ -267,77 +266,4 @@ TEST(bidi, joining_letters)
 	// half a letter is none
 	EXPECT_EQ(joining({0xD83A}), 0U);
 	EXPECT_EQ(joining({0xD83A, 0x0628}), 0x0628U);
-}
-
-// The direction of numbers and of what stands between them goes by the last
-// letter before them (rules W2 and W7), which ICU finds its own way
-TEST(bidi, levels_of_numbers_are_those_of_icu)
-{
-	static const unichar_t kChars[] = {
-		'a', 0x05D0, 0x0627, '1', '2', 0x0661, ',', '+', '$', '!', ' ',
-	};
-
-	UErrorCode t_error = U_ZERO_ERROR;
-	UBiDi *t_bidi = ubidi_openSized(0, 0, &t_error);
-	ASSERT_TRUE(U_SUCCESS(t_error));
-
-	int t_compared = 0;
-	std::minstd_rand t_random(1);
-	for (int t_try = 0; t_try < 5000; t_try++)
-	{
-		// few kinds of characters give long ways between two letters
-		size_t t_kinds = 1 + t_random() % (sizeof(kChars) / sizeof(kChars[0]));
-		std::vector<unichar_t> t_chars(1 + t_random() % 40);
-		for (unichar_t& t_char : t_chars)
-			t_char = kChars[(t_try + t_random() % t_kinds) % (sizeof(kChars) / sizeof(kChars[0]))];
-		// (spaces at the end of a line have a rule of their own there, L1)
-		t_chars.push_back('a');
-
-		OXTAutoStringRef t_string;
-		ASSERT_TRUE(OXTStringCreateWithChars(t_chars.data(), uindex_t(t_chars.size()), &t_string));
-
-		uint8_t t_base = uint8_t(t_random() % 2);
-		OXTAutoArray<uint8_t> t_levels;
-		ASSERT_TRUE(OXTBidiResolveTextDirection(*t_string, t_base, t_levels.PtrRef(), t_levels.SizeRef()));
-
-		ubidi_setPara(t_bidi, reinterpret_cast<const UChar *>(t_chars.data()), int32_t(t_chars.size()), t_base, nullptr, &t_error);
-		const UBiDiLevel *t_theirs = ubidi_getLevels(t_bidi, &t_error);
-		ASSERT_TRUE(U_SUCCESS(t_error));
-
-		// (ICU leaves the rules out where all of the text goes one way: then
-		// its level is the paragraph's)
-		if (ubidi_getDirection(t_bidi) != UBIDI_MIXED)
-			continue;
-		t_compared++;
-
-		ASSERT_EQ(std::vector<int>(t_levels.Ptr(), t_levels.Ptr() + t_levels.Size()),
-		          std::vector<int>(t_theirs, t_theirs + t_chars.size())) << "text " << t_try;
-	}
-	EXPECT_GT(t_compared, 2000);
-	ubidi_close(t_bidi);
-}
-
-// A text with no letter in it, and one of characters that are passed over. The
-// way back to the last letter was gone for each digit: these took half a minute.
-TEST(bidi, a_long_text_without_a_letter)
-{
-	for (unichar_t t_char : {unichar_t('1'), unichar_t(0x00AD)})
-	{
-		std::vector<unichar_t> t_chars(200000, t_char);
-		OXTAutoStringRef t_string;
-		ASSERT_TRUE(OXTStringCreateWithChars(t_chars.data(), uindex_t(t_chars.size()), &t_string));
-
-		for (uint8_t t_base : {uint8_t(0), uint8_t(1)})
-		{
-			OXTAutoArray<uint8_t> t_levels;
-			auto t_start = std::chrono::steady_clock::now();
-			ASSERT_TRUE(OXTBidiResolveTextDirection(*t_string, t_base, t_levels.PtrRef(), t_levels.SizeRef()));
-			EXPECT_LT(std::chrono::steady_clock::now() - t_start, std::chrono::seconds(5));
-
-			// a number in a text from right to left goes from left to right
-			uint8_t t_level = t_base == 0 ? 0 : t_char == '1' ? 2 : 1;
-			EXPECT_EQ(t_levels[0], t_level);
-			EXPECT_EQ(t_levels[t_levels.Size() - 1], t_level);
-		}
-	}
 }

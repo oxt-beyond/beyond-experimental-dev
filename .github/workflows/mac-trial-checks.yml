@@ -1,0 +1,238 @@
+# The engine with the changes, as "Compile mac-<arch>" and "Engine tests mac-<arch>" make and ask it
+# (build-macos.yml), without the package
+name: Mac trial, checks
+on:
+  push:
+    branches: [ claude/project-thread-wa3ylu ]
+    paths: [ "probe/checks.txt" ]
+permissions:
+  contents: read
+concurrency:
+  group: mac-trial-checks-${{ github.sha }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  engine:
+    name: engine ${{ matrix.arch }} ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15, part: checks }
+          - { arch: x86_64, runner: macos-15-intel, part: checks }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 300
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      XCODE_TARGET_SDK: macosx
+      XCODE_HOST_SDK: macosx
+      PREBUILT_MAC_ARCHS: ${{ matrix.arch }}
+      MODE: release
+      BUILDTYPE: Release
+      XCODE_VERSION: '16.4'
+      OXT_BUILD_NUMBER: '202701010800'
+      XCODEBUILD_FLAGS: -IDEBuildingContinueBuildingAfterErrors=YES
+      E: _build/mac/Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Xcode and the JDK
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          for v in JAVA_HOME_17_arm64 JAVA_HOME_17_X64 JAVA_HOME_11_arm64 JAVA_HOME_11_X64 JAVA_HOME_21_arm64 JAVA_HOME_21_X64; do
+            if [ -n "${!v}" ] && [ -d "${!v}/include" ]; then echo "JAVA_SDK=${!v}" >> "$GITHUB_ENV"; exit 0; fi
+          done
+          exit 1
+      - name: Key of the libraries
+        id: prebuilt-key
+        run: |
+          # (The libraries of 7522e3bae: since then only config/cpptest.gypi has changed, which the test programs use)
+          scripts=7c3b2b9423717f72
+          thirdparty=$(git rev-parse HEAD:thirdparty | cut -c1-12)
+          gyp=$(git rev-parse HEAD:gyp | cut -c1-8)
+          echo "key=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-${thirdparty}-gyp${gyp}" >> "$GITHUB_OUTPUT"
+          echo "start=prebuilt-mac-${ARCH}-xcode${XCODE_VERSION}-${scripts}-" >> "$GITHUB_OUTPUT"
+      - name: Restore the libraries
+        id: prebuilt-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+          # (Those of an older thirdparty/ have the same OpenSSL and ICU)
+          restore-keys: ${{ steps.prebuilt-key.outputs.start }}
+      - name: Build OpenSSL and ICU from source
+        if: steps.prebuilt-cache.outputs.cache-matched-key == ''
+        working-directory: prebuilt
+        run: |
+          export PREBUILT_MAKE_JOBS="$(sysctl -n hw.ncpu)"
+          PREBUILT_BUILD_LIBS="openssl icu" ./build-libraries.sh mac universal > "$RUNNER_TEMP/libraries.log" 2>&1 || { tail -n 200 "$RUNNER_TEMP/libraries.log"; exit 1; }
+          ./package-libs.sh mac universal
+      - name: Build the Thirdparty libraries from thirdparty/
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        working-directory: prebuilt
+        env:
+          PREBUILT_MAC_LIBS: OpenSSL ICU
+          PREBUILT_SKIP_VERIFY: '1'
+        run: |
+          export PREBUILT_LOCAL_DIR="$PWD/packaged"
+          # (the databases' clients need OpenSSL's headers, which are packed too)
+          [ -d include/openssl ] || ./fetch-libraries.sh mac
+          PREBUILT_BUILD_LIBS=thirdparty ./build-libraries.sh mac universal > "$RUNNER_TEMP/thirdparty.log" 2>&1 || { grep -E " error: |error:" "$RUNNER_TEMP/thirdparty.log" | sort -u | head -n 40; tail -n 30 "$RUNNER_TEMP/thirdparty.log"; exit 1; }
+          ./package-libs.sh mac universal
+          ls -la packaged
+      - name: Save the libraries
+        if: steps.prebuilt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: prebuilt/packaged
+          key: ${{ steps.prebuilt-key.outputs.key }}
+      - name: Configure
+        run: |
+          echo "PREBUILT_LOCAL_DIR=$PWD/prebuilt/packaged" >> "$GITHUB_ENV"
+          echo "PREBUILT_SKIP_VERIFY=1" >> "$GITHUB_ENV"
+          (cd prebuilt && PREBUILT_LOCAL_DIR="$PWD/packaged" PREBUILT_SKIP_VERIFY=1 ./fetch-libraries.sh mac)
+          ./config.sh --platform mac
+      - name: Build
+        id: build
+        run: |
+          set -o pipefail
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target default \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" \
+            | grep -E '(error|warning: unable|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |^ +[^ ].* in .*\.o$)' || true
+          grep -q '\*\* BUILD SUCCEEDED \*\*' "$RUNNER_TEMP/xcodebuild.log"
+      - name: Keep the engine for the short trial
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        uses: actions/cache/save@v6
+        with:
+          path: _build/mac/Release/Standalone-Community.app
+          key: trial-engine-${{ matrix.arch }}-${{ github.sha }}
+      - name: No new compiler warnings
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome != 'skipped' }}
+        run: python3 tools/ci/compiler_warnings.py check --system mac --log "$RUNNER_TEMP/xcodebuild.log"
+      - name: Calls that the Mac's headers name outdated, in this project's own files
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome != 'skipped' }}
+        run: |
+          grep -E 'warning: .*-Wdeprecated' "$RUNNER_TEMP/xcodebuild.log" | grep -v /thirdparty/ | sed "s,$PWD/,," | sort -u | head -n 200 || true
+      - name: What the engine's files need of each other
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        run: python3 tools/ci/engine_links.py check --build _cache/mac
+      - name: Clipboard exchange check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python3 tools/ci/mac_exchange_check.py --engine "$E"
+      - name: Print and print dialogs
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python3 tools/ci/mac_print_check.py --engine "$E"
+      - name: Open and save panels
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: mkdir -p /tmp/w; python3 tools/ci/mac_panels_check.py --engine "$E"
+      - name: Players
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/mac_player_check.py --engine "$E"
+      - name: Drawing diff with the newest release
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
+        run: |
+          base="$RUNNER_TEMP/drawing-base"
+          mkdir -p "$base"
+          tag=
+          for t in $(gh release list --repo "$DRAWING_BASE_REPO" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]'); do
+            if gh release download "$t" --repo "$DRAWING_BASE_REPO" --pattern '*-mac-universal-binaries.tar.xz' --dir "$base"; then tag=$t; break; fi
+          done
+          [ -n "$tag" ]
+          echo "The release compared with: $tag of $DRAWING_BASE_REPO"
+          tar -xJf "$base"/*-mac-universal-binaries.tar.xz -C "$base"
+          engine=Release/Standalone-Community.app/Contents/MacOS/Standalone-Community
+          python3 tools/ci/drawing_diff.py check --old "$base/$engine" --new "_build/mac/$engine" --out drawing-diff \
+            --changed tools/ci/drawing-changed-macos.txt
+      - name: A desktop that stays as it is
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          defaults write com.apple.WindowManager EnableStandardClickToShowDesktop -bool false
+          killall Dock WindowManager || true
+          sleep 5
+      - name: Keys and mouse check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python3 tools/ci/input_check.py --engine "$E"
+      - name: Windows of stacks check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/window_check.py --engine "$E"
+      - name: Windows left behind check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
+        timeout-minutes: 15
+        run: python3 tools/ci/window_leak_check.py --times 20 --rounds 4 --engine "$E"
+      - name: Screens check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
+        timeout-minutes: 10
+        run: python3 tools/ci/screen_check.py --engine "$E"
+      - name: Snapshot check
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' && matrix.arch == 'arm64' }}
+        timeout-minutes: 10
+        run: python3 tools/ci/snapshot_check.py --engine "$E"
+      - name: How deep handlers go that call themselves, and what is in itself
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 40
+        run: |
+          sysctl kern.stack_size kern.maxssiz 2>/dev/null || true; ulimit -s
+          python3 tools/ci/hidden-desktop/recursion_table.py new="$PWD/$E"
+          PARTS=3 python3 tools/ci/hidden-desktop/depth_all.py new="$PWD/$E" | tee "$RUNNER_TEMP/depth.txt"
+          ! grep "ended early" "$RUNNER_TEMP/depth.txt"
+      - name: C++ unit tests
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
+        timeout-minutes: 45
+        run: |
+          git submodule update --init libcpptest/googletest
+          status=0
+          xcodebuild -project build-mac/livecode/livecode.xcodeproj -configuration Release -target check \
+            -jobs "$(sysctl -n hw.ncpu)" $XCODEBUILD_FLAGS > "$RUNNER_TEMP/xcodebuild-check.log" 2>&1 || status=$?
+          grep -E '(error|\*\* BUILD|Undefined symbols|duplicate symbol|referenced from|^ld: |^\[==========\]|^\[  (PASSED|FAILED)  \]|Failure$|^printed otherwise: )' \
+            "$RUNNER_TEMP/xcodebuild-check.log" || true
+          [ "$status" = 0 ] || {
+            grep -A 8 ': Failure$' "$RUNNER_TEMP/xcodebuild-check.log" | cut -c 1-400 | head -n 400 || true
+            for log in _build/mac/Release/test-*.log; do if [ -s "$log" ]; then echo "== $log"; tail -n 5 "$log"; fi; done
+            ls -la _build/mac/Release | grep test-kernel; ls -la ~/Library/Logs/DiagnosticReports | tail -n 20
+            for p in test-kernel-standalone test-kernel-development; do for f in '*' 'mac_dialog*'; do
+              echo "== $p, $f, in the debugger"
+              (cd _build/mac/Release && perl -e 'alarm shift; exec @ARGV' 300 lldb -b -o run -k 'bt 60' -k 'quit 1' -- "./$p" --gtest_filter="$f" 2>&1 | tail -n 110 | cut -c 1-300) || true
+            done; done
+            exit 1
+          }
+      - name: Engine tests
+        if: ${{ !cancelled() && matrix.part == 'tests' && steps.build.outcome == 'success' }}
+        timeout-minutes: 90
+        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --log engine-tests.log
+      - name: The newest release
+        id: release
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: SethMorrowSoftware/beyond-experimental
+        run: |
+          found=$(python3 tools/ci/fetch_newest_release.py --repo "$REPO" \
+            --suffix=-mac-universal-binaries.tar.xz --dir "$RUNNER_TEMP/newest-release")
+          [ -n "$found" ]
+          echo "The release compared with: ${found%% *} of $REPO"
+          tar -xJf "${found#* }" -C "$RUNNER_TEMP/newest-release"
+      - name: Exported names, the newest release and this build
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.release.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python3 tools/ci/binary_compare.py --before "$RUNNER_TEMP/newest-release/Release"
+          --after _build/mac/Release --processor "$ARCH"
+          --title "Exported names, the newest release and this build"
+          --removed tools/ci/removed-exports.txt --fail-on-missing
+      - name: Old externals
+        if: ${{ !cancelled() && matrix.part == 'checks' && steps.build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: python3 tools/ci/old_externals_check.py --bin _build/mac/Release --out old-externals

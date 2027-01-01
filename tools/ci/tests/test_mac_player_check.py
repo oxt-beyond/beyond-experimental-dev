@@ -72,6 +72,8 @@ class Player(mpc.PlayerTest):
             return self.tracks(script)
         if 'binaryDecode' in script:
             return self.wrong.get('shown', '229,32,0 117,251,76 24,33,245 229,32,0 ')
+        if 'pointer tool' in script:
+            return self.wrong.get('tools', '300 300 540 780 ')
         if 'leftBalance' in script:
             return self.wrong.get('balance', '60 100 30')
         if 'play pause' in script:
@@ -174,6 +176,11 @@ class WhatIsWrong(unittest.TestCase):
     def test_a_pause(self):
         self.assertIn('after a pause', failed(**{'while paused': 320})['paused'])
         self.assertIn('after it went on', failed(afterwards=300)['paused'])
+
+    def test_another_tool(self):
+        # it goes on, it ends elsewhere, it is not started again, or stops once more
+        for times in ('300 540 780 1020', '0 0 240 480', '300 300 300 300', '300 300 540 540'):
+            self.assertEqual(set(failed(tools=times)), {'tools'})
 
     def test_what_it_shows(self):
         self.assertEqual(set(failed(shown='229,32,0 229,32,0 24,33,245 229,32,0 ')), {'pictures'})

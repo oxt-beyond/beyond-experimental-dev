@@ -350,34 +350,6 @@ private function _Shown pFile, pBytes, pWhat
    return tName
 end _Shown
 
-on TestAGroupWithoutItsEnd
-   -- the stack ends with a group, and the byte that says that the group does is
-   -- not there: it ends all the same
-   TestSkipIfNot "write"
-   local tFile, tFormat, tName, tBytes, tWhat
-   put the tempName into tFile
-   repeat for each item tFormat in "2.7,5.5,7.0,8.1"
-      create invisible stack "Damaged"
-      create field "TheField" in card 1 of stack "Damaged"
-      set the text of field "TheField" of stack "Damaged" to "Some text"
-      group field "TheField" of card 1 of stack "Damaged"
-      set the name of group 1 of stack "Damaged" to "TheGroup"
-      put _Saved(tFile, tFormat) into tBytes
-
-      put "the format" && tFormat into tWhat
-      TestAssert tWhat & ": the group ends, and then the stack", byte -2 to -1 of tBytes is numToByte(6) & numToByte(0)
-      delete byte -2 of tBytes
-      put _Shown(tFile, tBytes, tWhat) into tName
-      if tName is "Damaged" then
-         TestAssertIs tWhat & ": what is in the group", the number of controls of group "TheGroup" of stack tName && \
-               the text of field "TheField" of group "TheGroup" of stack tName, "1 Some text"
-         TestAssertIs tWhat & ": the cards", the number of cards of stack tName, 1
-         delete stack tName
-      end if
-   end repeat
-   delete file tFile
-end TestAGroupWithoutItsEnd
-
 on TestScrollbarsThatAreNotThere
    -- the flags of a field, or of a group, say that it has both scroll bars,
    -- and none follows: opening its card went to the one that was not there

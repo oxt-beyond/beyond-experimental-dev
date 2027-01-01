@@ -248,9 +248,7 @@ HRESULT ActiveScriptDispatch::Invoke(DISPID p_member, REFIID p_interface, LCID p
 		if (t_conv_result != S_OK)
 		{
 			t_result = t_conv_result;
-			// (one that does not ask for it gives no place for it)
-			if (r_arg_error != NULL)
-				*r_arg_error = i;
+			*r_arg_error = i;
 		}
 		else
 		{
