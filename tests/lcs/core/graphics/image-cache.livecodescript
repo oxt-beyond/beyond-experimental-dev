@@ -113,3 +113,40 @@ on TestPrepareAnImageThatIsNotThere
    end try
    TestAssertIs "a file that is not there is none", tError, empty
 end TestPrepareAnImageThatIsNotThere
+
+-- An image in this card with that data for its text, which is drawn once
+private command _ShowAnImage pName, pData
+   local tDrawn
+   create image pName
+   set the text of image pName to pData
+   export snapshot from image pName to tDrawn as PNG
+end _ShowAnImage
+
+-- There is no room for a picture that is larger than the limit. It stays in memory while an image
+-- shows it, as it would be read each time that the image is drawn, and goes when that is closed
+on TestPicturesThatAreLargerThanTheLimit
+   local tData, tBefore, tPixels, tName
+   put url ("binfile:" & __PathOfAPicture()) into tData
+   put 40 * 30 * 4 into tPixels
+
+   create invisible stack "ImageCacheTest"
+   set the defaultStack to "ImageCacheTest"
+   set the imageCacheLimit to tPixels div 2
+   put the imageCacheUsage into tBefore
+   repeat for each item tName in "one,two,three"
+      _ShowAnImage tName, tData
+   end repeat
+   TestAssert "those that are shown are in memory", the imageCacheUsage - tBefore >= 3 * tPixels
+
+   -- (the images of the first card are closed)
+   create card
+   _ShowAnImage "four", tData
+   TestAssert "the one that is shown is in memory", the imageCacheUsage - tBefore >= tPixels
+   TestAssert "the others are not", the imageCacheUsage - tBefore < 2 * tPixels
+
+   _ShowAnImage "five", tData
+   TestAssert "two are shown", the imageCacheUsage - tBefore >= 2 * tPixels
+   create card
+   _ShowAnImage "six", tData
+   TestAssert "and the same once more", the imageCacheUsage - tBefore < 2 * tPixels
+end TestPicturesThatAreLargerThanTheLimit

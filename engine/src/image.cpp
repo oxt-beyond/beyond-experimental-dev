@@ -306,6 +306,21 @@ void OXTImage::close()
 	if (opened == 1 && m_image_opened)
 		closeimage();
 	OXTControl::close();
+
+	releasepictures();
+}
+
+// Once nothing shows the image, its pictures need not stay in memory if the
+// image cache has no room for them
+void OXTImage::releasepictures()
+{
+	if (opened || m_image_opened)
+		return;
+
+	if (m_rep != nil)
+		m_rep->WasClosed();
+	if (m_resampled_rep != nil)
+		m_resampled_rep->WasClosed();
 }
 
 Boolean OXTImage::mfocus(int2 x, int2 y)
