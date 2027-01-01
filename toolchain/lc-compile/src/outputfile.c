@@ -142,6 +142,8 @@ void FindImportedModuleFile(const char *p_name, char** r_module_file)
         fclose(t_file);
     
     *r_module_file = strdup(t_path);
+    if (*r_module_file == NULL)
+        Fatal_OutOfMemory();
 }
 
 FILE *
@@ -168,6 +170,8 @@ OpenImportedModuleFile (const char *p_name,
     if (NULL != r_filename)
     {
         *r_filename = strdup(t_path);
+        if (*r_filename == NULL)
+            Fatal_OutOfMemory();
     }
     
     t_file = fopen(t_path, "w");
@@ -266,8 +270,9 @@ FILE *OpenOutputGrammarFile(const char **r_filename)
     return fopen(s_output_grammar_file, "w");
 }
 
-FILE *OpenManifestOutputFile(void)
+FILE *OpenManifestOutputFile(const char **r_filename)
 {
+    *r_filename = s_manifest_output_file;
     if (s_manifest_output_file == NULL)
         return NULL;
     return fopen(s_manifest_output_file, "w");

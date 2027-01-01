@@ -78,4 +78,19 @@ public handler TestLocalDateOffset()
 		tDifference - tLocal[7] >= -2 and tDifference - tLocal[7] <= 2
 end handler
 
+-- The seconds since 1970, by the days of the universal date
+public handler TestUniversalTime()
+	variable tDate as List
+	variable tTime as Number
+	put the universal date into tDate
+	put the universal time into tTime
+	variable tSeconds as Number
+	put tTime mod 86400 - SecondsOfDay(tDate) into tSeconds
+	if tSeconds < 0 then
+		add 86400 to tSeconds
+	end if
+	test "universal time is the universal date's" when tSeconds >= 0 and tSeconds <= 2
+	test "universal time is of this century" when tTime > 946684800 and tTime < 4102444800
+end handler
+
 end module

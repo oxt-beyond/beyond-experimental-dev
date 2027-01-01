@@ -109,11 +109,13 @@ static bool __cstring_copy(const OXTForeignTypeDescriptor*, void *from, void *to
 
 static bool __cstring_equal(const OXTForeignTypeDescriptor*, void *left, void *right, bool& r_equal)
 {
-    if (*(void **)left == nil || *(void **)right == nil)
-		r_equal = (left == right);
-	else
-		r_equal = strcmp(*(char **)left, *(char **)right) == 0;
-	return true;
+    const char *t_left = *(char **)left;
+    const char *t_right = *(char **)right;
+    if (t_left == nil || t_right == nil)
+        r_equal = t_left == t_right;
+    else
+        r_equal = strcmp(t_left, t_right) == 0;
+    return true;
 }
 
 static bool __cstring_hash(const OXTForeignTypeDescriptor*, void *value, hash_t& r_hash)
@@ -124,7 +126,8 @@ static bool __cstring_hash(const OXTForeignTypeDescriptor*, void *value, hash_t&
         return true;
     }
     
-    r_hash = OXTHashBytes(value, strlen(*(char **)value));
+    const char *t_value = *(char **)value;
+    r_hash = OXTHashBytes(t_value, strlen(t_value));
     
     return true;
 }
@@ -180,13 +183,13 @@ __wstring_copy (const OXTForeignTypeDescriptor*,
 
 	/* Allocate enough space for string + trailing nul */
 	uindex_t t_length;
-	t_length = (uindex_t)(sizeof (unichar_t) * (1 + __wstring_len (t_old_string)));
+	t_length = (uindex_t)(1 + __wstring_len (t_old_string));
 
 	unichar_t *t_new_string;
 	if (!OXTMemoryNewArray (t_length, t_new_string))
 		return false;
 
-	OXTMemoryCopy (t_new_string, t_old_string, t_length);
+	OXTMemoryCopy (t_new_string, t_old_string, t_length * sizeof (unichar_t));
 
 	*(unichar_t **)to = t_new_string;
 
@@ -199,21 +202,19 @@ __wstring_equal (const OXTForeignTypeDescriptor*,
                  void *right,
                  bool & r_equal)
 {
-	if (nil == *(void **) left || nil == *(void **) right)
-		return left == right;
-
 	const unichar_t *t_left = *(unichar_t **) left;
 	const unichar_t *t_right = *(unichar_t **) right;
 
-	size_t i = 0;
-	while (true)
+	if (nil == t_left || nil == t_right)
 	{
-		if (0 == t_left[i] && 0 == t_right[i])
-			break;
-		if (t_left[i] != t_right[i])
-			return false;
-		++i;
+		r_equal = t_left == t_right;
+		return true;
 	}
+
+	size_t i = 0;
+	while (t_left[i] != 0 && t_left[i] == t_right[i])
+		++i;
+	r_equal = t_left[i] == t_right[i];
 	return true;
 }
 
@@ -404,6 +405,7 @@ extern "C" void com_livecode_foreign_Finalize(void)
 {
     OXTValueRelease(kOXTNativeCStringTypeInfo);
 	OXTValueRelease(kOXTWStringTypeInfo);
+	OXTValueRelease(kOXTUTF8StringTypeInfo);
 
 	OXTValueRelease(kOXTForeignZStringNullErrorTypeInfo);
 }
