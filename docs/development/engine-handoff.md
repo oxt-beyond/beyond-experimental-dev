@@ -36,7 +36,7 @@ numbers are those of 1 January 2027.
 | A stack's window, written into the stack itself | None (there were 161 functions, 62 of them empty) | Done: `OXTStackWindow`, with a class for each system |
 | Shared files with code for one system in between | 144 files, about 550 places | Only where a written reason says so |
 | Calls whose failure is not looked at (`UNCHECKED`) | None in the engine, its libraries and its externals (there were 1,829 in the engine alone) | Done, `unchecked_calls.py` stops a new one |
-| Memory released by hand | About 2,100 places | Only in classes whose job it is |
+| Memory released by hand | About 1,770 places | Only in classes whose job it is |
 | Functions longer than 400 lines | None (there were 18, the longest 878) | Done, `test_function_lengths.py` holds it |
 | System calls that Apple, Android and Linux have left behind | The Mac's and Android's are done, and a check holds it; GTK 2 is Linux's default | None where a new call gives the same answer; GTK 3 is the default |
 | Lines that the tests run | 87% (there were 73% on 28 December) | Done: 85% was the goal |
@@ -90,8 +90,9 @@ for GTK 3 as Linux's default (stage 4).
   and calls that the systems and libraries call old. Where a number can fail to fit, that is
   repaired; the rest says that it converts.
 * **The lists of accepted warnings are empty** on every system, and a new warning stops a
-  build. What to do about one is at the top of `tools/ci/compiler_warnings.py`. (Java has its
-  own compiler, which still marks five calls of `new Integer()` and `new Long()` as old.)
+  build. What to do about one is at the top of `tools/ci/compiler_warnings.py`. Java has its
+  own compiler: what it marks as old, and why each of these stays, is in `OUTDATED` of
+  `tools/ci/android_java.py`.
 * **The fault finder** is Clang's static analyzer. A job of "Build (Linux)" runs it over
   every file of ours. Everything that it found was read. About 30 were faults, others were ways
   that need a computer without memory, which stage 3 has ended, and where something else in the
@@ -297,18 +298,13 @@ a text is in all of the window, however little of it is drawn.
 
 ## Older faults that are known, and not repaired yet
 
-The tests of what was not tested before found about 60. These are left:
+The tests of what was not tested before found about 60. One is left:
 
 * On Windows, Linux, Android and the web, text of an odd size loses a pixel on its way through
   a field's `rtfText`: 13 pixels are written as 9.5 points, and those are read as 12. Written
   as 10 points they would stay 13 (`pixels_to_half_points` in `fieldrtf.cpp`, rounded up, and
   `core/field/rtf-round-trips` looks at it). But then nearly every `rtfText` has another number
   in it than it always had, and other programs show that text half a point larger.
-* A text with a fraction that was put together (`put "2" & ".7" into tN`) counts as the
-  rounded number once it was used as a place: after `get char 1 to tN of tText`, `tN + 1` is
-  4, and not 3.7 (`OXTExecTypeConvertStringToNumber` in `exec.cpp` keeps the integer). When
-  it was compared or added to before, 2.7 is kept, and then that place is char 2 and no longer
-  char 3. Every repair changes one of these answers, and scripts may rely on it.
 
 ## How a step is done
 
