@@ -117,7 +117,7 @@ bool OXTHandlersAreTooDeep(void *p_here)
 	if (t_taken > s_recursion_limit)
 		return true;
 #if defined(__EMSCRIPTEN__)
-	return OXTEmscriptenIsCallStackFull(t_taken, false);
+	return OXTEmscriptenIsCallStackFull(p_here, false);
 #else
 	return false;
 #endif
@@ -129,7 +129,7 @@ bool OXTCallStackIsNearlyFull(void *p_here)
 	if (s_end != nil && size_t(static_cast<const char *>(p_here) - s_end) < kLeftForTheRest)
 		return true;
 #if defined(__EMSCRIPTEN__)
-	return OXTEmscriptenIsCallStackFull(OXTCallStackGetTaken(p_here), true);
+	return OXTEmscriptenIsCallStackFull(p_here, true);
 #else
 	return false;
 #endif
