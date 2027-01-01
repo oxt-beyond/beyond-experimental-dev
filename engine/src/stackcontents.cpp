@@ -195,6 +195,12 @@ void OXTStack::removecontrol(OXTControl *optr)
 		optr->remove(controls);
 }
 
+// (A background that is on no card is with the stack alone)
+void OXTStack::relayercontrol_remove(OXTControl *p_control)
+{
+	removecontrol(p_control);
+}
+
 // (It goes to the card that is open)
 void OXTStack::takecontrol(OXTControl *p_control)
 {

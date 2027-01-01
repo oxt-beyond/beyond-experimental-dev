@@ -844,6 +844,7 @@ public:
 	void removevclip(OXTVideoClip *vptr);
 	void appendcontrol(OXTControl *cptr);
 	void removecontrol(OXTControl *cptr);
+	virtual void relayercontrol_remove(OXTControl *p_control);
 	virtual void takecontrol(OXTControl *p_control);
 	virtual bool dropcontrol(OXTControl *p_control);
 	// The group that a control is in, if it is in one. The parent of a shared group

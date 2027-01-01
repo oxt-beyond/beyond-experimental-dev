@@ -3113,7 +3113,8 @@ static OXTCard *OXTInterfaceGetCardOf(const OXTObjectPtr& p_object)
 }
 
 // What a control is in, on a card. A group that several cards share has the card that
-// shows it for its parent, or the stack, also when it is in another group
+// shows it for its parent, or the stack, also when it is in another group. One that is
+// not on this card is on its parent, or on no card that is known: then it is the stack
 static OXTObject *OXTInterfaceGetOwnerOnCard(OXTObject *p_control, OXTCard *p_card)
 {
 	if (p_card -> getobjptrforcontrol(static_cast<OXTControl *>(p_control)) != nil)
@@ -3125,7 +3126,12 @@ static OXTObject *OXTInterfaceGetOwnerOnCard(OXTObject *p_control, OXTCard *p_ca
 		if (t_group != nil)
 			return t_group;
 	}
-	return p_control -> getparent();
+	OXTObject *t_parent;
+	t_parent = p_control -> getparent();
+	if (t_parent -> gettype() == CT_CARD &&
+	    static_cast<OXTCard *>(t_parent) -> getobjptrforcontrol(static_cast<OXTControl *>(p_control)) == nil)
+		return p_control -> getstack();
+	return t_parent;
 }
 
 void OXTInterfaceDoRelayer(OXTExecContext& ctxt, int p_relation, OXTObjectPtr p_source, OXTObjectPtr p_target)
@@ -3202,11 +3208,19 @@ void OXTInterfaceDoRelayer(OXTExecContext& ctxt, int p_relation, OXTObjectPtr p_
 	{
 		// The new owner is the owner of the target.
 		t_new_owner = OXTInterfaceGetOwnerOnCard(p_target . object, t_card);
+
+		// (There is no place beside a background that is on no card)
+		if (t_new_owner -> gettype() == CT_STACK)
+		{
+			ctxt . LegacyThrow(EE_RELAYER_CARDNOTSAME);
+			return;
+		}
         
 		if (t_new_owner -> gettype() == CT_CARD)
 		{
+			// (A background can be on another card than the one the stack is at)
 			OXTObjptr *t_target_objptr;
-			t_target_objptr = t_card -> getobjptrforcontrol(static_cast<OXTControl *>(p_target . object));
+			t_target_objptr = static_cast<OXTCard *>(t_new_owner) -> getobjptrforcontrol(static_cast<OXTControl *>(p_target . object));
             
 			OXTObjptr *t_ptrs;
 			t_ptrs = static_cast<OXTCard *>(t_new_owner) -> getobjptrs();
@@ -3293,8 +3307,10 @@ void OXTInterfaceDoRelayer(OXTExecContext& ctxt, int p_relation, OXTObjectPtr p_
 
 			// (On a card that is not open, one of the two can be a group that the
 			// open card shows as well)
+			// (What is on no card is closed)
 			uint2 t_opened;
-			for (t_opened = t_owner -> getopened(); t_opened < t_new_owner -> getopened(); t_opened++)
+			t_opened = t_owner -> gettype() == CT_STACK ? p_source . object -> getopened() : t_owner -> getopened();
+			for (; t_opened < t_new_owner -> getopened(); t_opened++)
 				p_source . object -> open();
 			for (; t_opened > t_new_owner -> getopened(); t_opened--)
 				p_source . object -> close();
