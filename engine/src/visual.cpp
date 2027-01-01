@@ -85,14 +85,19 @@ OXTEffectList *OXTEffectsTake(void)
 	return t_effects;
 }
 
+void OXTEffectsDelete(OXTEffectList *p_effect)
+{
+	while (p_effect != nil)
+	{
+		OXTEffectList *t_next = p_effect -> next;
+		delete p_effect;
+		p_effect = t_next;
+	}
+}
+
 void OXTEffectsForget(void)
 {
-	while (s_effects != nil)
-	{
-		OXTEffectList *t_effect = s_effects;
-		s_effects = t_effect -> next;
-		delete t_effect;
-	}
+	OXTEffectsDelete(OXTEffectsTake());
 }
 
 void OXTEffectsSetRect(const OXTRectangle& p_rect)
