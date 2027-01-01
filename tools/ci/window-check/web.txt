@@ -2419,6 +2419,59 @@ a popup of a stack itself, and a user clicks in another
   --
   rawKeyDown(97) of Other
 
+a user picks from the submenu of a popup that a click opens
+  preOpenStack of Main
+  preOpenCard of Main
+  openStack of Main
+  openCard of Main
+  preOpenStack of Other
+  preOpenCard of Other
+  openStack of Other
+  openCard of Other
+  suspendStack of Main
+  focusOut of Main
+  suspendStack of Other
+  focusOut of Other
+  resumeStack of Main
+  focusIn of Main
+  mouseDown(1) of Main
+  preOpenStack of Third
+  preOpenCard of Third
+  openStack of Third
+  openCard of Third
+  a script sees Main: 300x200 at 200,150, frame 1,31,1,1, mode 1
+  a script sees Other: 320x220 at 360,260, frame 1,31,1,1, mode 1
+  a script sees Third: 200x120 at 270,190, frame 0,0,0,0, mode 8
+  open are Third,Main,Other; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active, its middle is that of Third
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Third: 200x120 at 270,190, no title bar, layer 3
+  on the screen, from the front: Third, Main, Other
+  --
+  mouseDown(1) of Third
+  focusIn of Third
+  picked Two
+  suspendStack of Third
+  focusOut of Third
+  closeCard of Third
+  closeStack of Third
+  a script sees Third: 200x120 at 270,190, closed
+  open are Main,Other; the topStack is Main, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  the window of Third: is gone
+  on the screen, from the front: Main, Other
+  --
+  suspendStack of Main
+  focusOut of Main
+  resumeStack of Other
+  focusOut of Other
+  mouseDown(1) of Other
+  mouseUp(1) of Other
+  open are Other,Main; the topStack is Other, the defaultStack Exchange
+  the window of Main: 300x200 at 200,150, frame 0,30,0,0, title bar with a close box, 3 edges
+  the window of Other: 320x220 at 360,260, frame 0,30,0,0, title bar with a close box, 3 edges, active
+  on the screen, from the front: Other, Main
+
 a popup that is a palette by now, and a user closes it
   preOpenStack of Main
   preOpenCard of Main
