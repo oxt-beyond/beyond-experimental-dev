@@ -44,73 +44,57 @@ bool OXTNSObjectToBrowserValue(id p_obj, OXTBrowserValue &r_value, OXTCustomNSOb
 
 bool OXTNSDictionaryToBrowserDictionary(NSDictionary *p_dictionary, OXTBrowserDictionaryRef &r_dict, OXTCustomNSObjectConverter p_converter)
 {
+	OXTBrowserAutoDictionary t_auto_dict;
+	if (!OXTBrowserDictionaryCreate(&t_auto_dict, [p_dictionary count]))
+		return false;
+	
+	// (A block copies what it uses, and an owner can't be copied)
+	OXTBrowserDictionaryRef t_dict;
+	t_dict = *t_auto_dict;
+	
 	__block bool t_success;
 	t_success = true;
 	
-	__block OXTBrowserDictionaryRef t_dict;
-	t_dict = nil;
+	[p_dictionary enumerateKeysAndObjectsUsingBlock: ^(id p_key, id p_obj, BOOL *r_stop) {
+		OXTBrowserAutoValue t_value;
+		t_success = [p_key isKindOfClass: [NSString class]] &&
+			OXTNSObjectToBrowserValue(p_obj, t_value, p_converter) &&
+			OXTBrowserDictionarySetValue(t_dict, [(NSString*)p_key cStringUsingEncoding: NSUTF8StringEncoding], t_value);
+		
+		if (!t_success)
+			*r_stop = YES;
+	}];
 	
 	if (t_success)
-		t_success = OXTBrowserDictionaryCreate(t_dict, [p_dictionary count]);
-	
-	if (t_success)
-		[p_dictionary enumerateKeysAndObjectsUsingBlock: ^(id p_key, id p_obj, BOOL *r_stop) {
-			OXTBrowserValue t_value;
-			OXTBrowserMemoryClear(&t_value, sizeof(OXTBrowserValue));
-			
-			t_success = [p_key isKindOfClass: [NSString class]];
-			
-			if (t_success)
-				t_success = OXTNSObjectToBrowserValue(p_obj, t_value, p_converter);
-			
-			if (t_success)
-				t_success = OXTBrowserDictionarySetValue(t_dict, [(NSString*)p_key cStringUsingEncoding: NSUTF8StringEncoding], t_value);
-			
-			if (!t_success)
-				*r_stop = YES;
-			
-			OXTBrowserValueClear(t_value);
-		}];
-	
-	if (t_success)
-		r_dict = t_dict;
-	else
-		OXTBrowserDictionaryRelease(t_dict);
+		r_dict = t_auto_dict.Take();
 	
 	return t_success;
 }
 
 bool OXTNSArrayToBrowserList(NSArray *p_array, OXTBrowserListRef &r_list, OXTCustomNSObjectConverter p_converter)
 {
+	OXTBrowserAutoList t_auto_list;
+	if (!OXTBrowserListCreate(&t_auto_list, [p_array count]))
+		return false;
+	
+	// (A block copies what it uses, and an owner can't be copied)
+	OXTBrowserListRef t_list;
+	t_list = *t_auto_list;
+	
 	__block bool t_success;
 	t_success = true;
 	
-	__block OXTBrowserListRef t_list;
-	t_list = nil;
+	[p_array enumerateObjectsUsingBlock: ^(id p_obj, NSUInteger p_index, BOOL *r_stop) {
+		OXTBrowserAutoValue t_value;
+		t_success = OXTNSObjectToBrowserValue(p_obj, t_value, p_converter) &&
+			OXTBrowserListSetValue(t_list, p_index, t_value);
+		
+		if (!t_success)
+			*r_stop = YES;
+	}];
 	
 	if (t_success)
-		t_success = OXTBrowserListCreate(t_list, [p_array count]);
-	
-	if (t_success)
-		[p_array enumerateObjectsUsingBlock: ^(id p_obj, NSUInteger p_index, BOOL *r_stop) {
-			OXTBrowserValue t_value;
-			OXTBrowserMemoryClear(&t_value, sizeof(OXTBrowserValue));
-			
-			t_success = OXTNSObjectToBrowserValue(p_obj, t_value, p_converter);
-			
-			if (t_success)
-				t_success = OXTBrowserListSetValue(t_list, p_index, t_value);
-			
-			if (!t_success)
-				*r_stop = YES;
-			
-			OXTBrowserValueClear(t_value);
-		}];
-	
-	if (t_success)
-		r_list = t_list;
-	else
-		OXTBrowserListRelease(t_list);
+		r_list = t_auto_list.Take();
 	
 	return t_success;
 }
@@ -131,37 +115,15 @@ bool OXTNSNumberToBrowserValue(NSNumber *p_number, OXTBrowserValue &r_value)
 
 bool OXTNSDictionaryToBrowserValue(NSDictionary *p_dictionary, OXTBrowserValue &r_value, OXTCustomNSObjectConverter p_converter)
 {
-	bool t_success;
-	t_success = true;
-	
-	OXTBrowserDictionaryRef t_dict;
-	t_dict = nil;
-
-	t_success = OXTNSDictionaryToBrowserDictionary(p_dictionary, t_dict, p_converter);
-	
-	if (t_success)
-		t_success = OXTBrowserValueSetDictionary(r_value, t_dict);
-	
-	OXTBrowserDictionaryRelease(t_dict);
-	
-	return t_success;
+	OXTBrowserAutoDictionary t_dict;
+	return OXTNSDictionaryToBrowserDictionary(p_dictionary, &t_dict, p_converter) &&
+		OXTBrowserValueSetDictionary(r_value, *t_dict);
 }
 
 bool OXTNSArrayToBrowserValue(NSArray *p_array, OXTBrowserValue &r_value, OXTCustomNSObjectConverter p_converter)
 {
-	bool t_success;
-	t_success = true;
-	
-	OXTBrowserListRef t_list;
-	t_list = nil;
-	
-	t_success = OXTNSArrayToBrowserList(p_array, t_list, p_converter);
-	
-	if (t_success)
-		t_success = OXTBrowserValueSetList(r_value, t_list);
-	
-	OXTBrowserListRelease(t_list);
-	
-	return t_success;
+	OXTBrowserAutoList t_list;
+	return OXTNSArrayToBrowserList(p_array, &t_list, p_converter) &&
+		OXTBrowserValueSetList(r_value, *t_list);
 }
 
