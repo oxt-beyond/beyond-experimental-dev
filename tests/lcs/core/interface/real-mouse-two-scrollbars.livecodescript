@@ -103,3 +103,51 @@ on TestThumbLetGoOutside
       TestAssert "the thumb went along", the thumbPos of scrollbar "across" > 0
    end repeat
 end TestThumbLetGoOutside
+
+-- A press on each part of a scrollbar with these handlers. Once the buttons are up it has done what it does: it does
+-- not scroll on, and the thumb stays where it is when the mouse moves
+private command PressABar pName, pPress, pHandlers
+   local tPart, tPos
+   repeat for each item tPart in "the arrow before 25,the arrow behind 315,the track 200,the thumb 125"
+      set the defaultStack to "RealMouse"
+      create scrollbar "bar"
+      set the rect of scrollbar "bar" to 20,20,320,40
+      set the endValue of scrollbar "bar" to 1000
+      set the thumbSize of scrollbar "bar" to 100
+      set the lineInc of scrollbar "bar" to 1
+      set the pageInc of scrollbar "bar" to 100
+      set the thumbPos of scrollbar "bar" to 300
+      set the script of scrollbar "bar" to pHandlers
+      UseMouse Over(word -1 of tPart & ",30") & ";" && pPress & "; wait 20"
+      choose browse tool
+      show scrollbar "bar"
+      put the thumbPos of scrollbar "bar" into tPos
+      if pName is "a handler that waits" then
+         TestAssertIs pName & "," && word 1 to -2 of tPart, tPos, item itemOffset(word -2 of tPart, "before,behind,track,thumb") of "299,301,399,300"
+      end if
+      UseMouse "wait 400;" && Over("230,200") & "; wait 20;" && Over("280,30") & "; wait 20"
+      TestAssertIs pName & "," && word 1 to -2 of tPart & ", and it is over", the thumbPos of scrollbar "bar", tPos
+      delete scrollbar "bar"
+   end repeat
+end PressABar
+
+on TestThePressIsOver
+   PressABar "a handler that waits", "down 1; wait 30; up 1; wait 200", \
+         "on mouseDown" & return & "wait 150 milliseconds with messages" & return & "end mouseDown"
+   PressABar "a handler that hides it", "down 1; wait 30; up 1", \
+         "on mouseDown" & return & "hide me" & return & "end mouseDown"
+   PressABar "a handler that takes the pointer tool", "down 1; wait 30; up 1", \
+         "on mouseDown" & return & "choose pointer tool" & return & "end mouseDown"
+   PressABar "another button meanwhile", "down 1; wait 30; down 3; up 3; wait 30; up 1", empty
+end TestThePressIsOver
+
+on TestDeletedByTheSecondButton
+   set the defaultStack to "RealMouse"
+   create scrollbar "across"
+   set the rect of scrollbar "across" to 20,20,320,40
+   set the script of this card to "on mouseDown" & return & "if there is a scrollbar 1 then delete scrollbar 1" & \
+         return & "pass mouseDown" & return & "end mouseDown"
+   UseMouse Over("150,30") & "; down 2; wait 20; up 2; wait 20"
+   TestAssert "it is gone", there is no scrollbar "across"
+   set the script of this card to empty
+end TestDeletedByTheSecondButton

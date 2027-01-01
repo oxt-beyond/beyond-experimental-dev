@@ -73,6 +73,9 @@ typedef OXT_jpegdest *OXT_jpegdest_ptr;
 extern "C" void jpg_OXTerr_exit(j_common_ptr cinfo)
 {
 	OXT_jpegerr_ptr myerr = (OXT_jpegerr_ptr) cinfo->err;
+	// (so that the script is told, where that is why there is no picture)
+	if (cinfo->err->msg_code == JERR_OUT_OF_MEMORY)
+		OXTErrorThrowOutOfMemory();
 	/* Return control to the setjmp point */
 	longjmp(myerr->setjmp_buffer, 1);
 }

@@ -197,6 +197,8 @@ end TestFlipped
 -- with "good" its edge is soft
 on TestTurned
    local tQuality, tRow, tDots, tAngle, tAlpha, tByte, tSoft, tPlace, tDot
+   -- (the command is there on desktops only, as the dictionary says)
+   TestSkipIf "mobile"
    repeat 20
       put "r" after tRow
    end repeat

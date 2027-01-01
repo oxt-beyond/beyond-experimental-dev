@@ -20,6 +20,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include <foundation.h>
 
+#include "foundation-auto.h"
+
 #include "foundation-private.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -50,14 +52,19 @@ bool OXTSetCreateWithIndices(uindex_t *p_elements, uindex_t p_element_count, OXT
 		OXTAssert(nil != p_elements);
 	}
 
-	OXTSetRef t_set;
-	if (!OXTSetCreateMutable(t_set))
+	OXTAutoSetRef t_set;
+	if (!OXTSetCreateMutable(&t_set))
 		return false;
 
 	for(uindex_t i = 0; i < p_element_count; i++)
-		OXTSetIncludeIndex(t_set, p_elements[i]);
+		if (!OXTSetIncludeIndex(*t_set, p_elements[i]))
+			return false;
 
-	return OXTSetCopyAndRelease(t_set, r_set);
+	if (!t_set . MakeImmutable())
+		return false;
+
+	r_set = t_set . Take();
+	return true;
 }
 
 OXT_DLLEXPORT_DEF

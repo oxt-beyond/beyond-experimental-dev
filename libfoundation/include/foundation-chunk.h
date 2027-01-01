@@ -264,13 +264,19 @@ public:
 class OXTTextChunkIterator_ICU : public OXTTextChunkIterator
 {
     OXTAutoArray<OXTRange> m_breaks;
-    uindex_t m_break_position;
+    uindex_t m_break_position = 0;
+    bool m_has_all_breaks = false;
+
+    bool FindBreaks(OXTStringRef p_text, uindex_t p_offset);
 public:
     OXTTextChunkIterator_ICU(OXTStringRef p_text, OXTChunkType p_chunk_type);
     // AL-2015-02-10: [[ Bug 14532 ]] Add text chunk iterator constructor for restricted range chunk operations.
     OXTTextChunkIterator_ICU(OXTStringRef p_text, OXTChunkType p_chunk_type, OXTRange p_restriction);
     ~OXTTextChunkIterator_ICU();
     
+    // False if there was no memory for them (OXTChunkCreateTextChunkIterator gives none then)
+    bool HasAllBreaks(void) const { return m_has_all_breaks; }
+
     virtual bool Next();
 };
 
@@ -285,9 +291,13 @@ public:
     OXTTextChunkIterator_Tokenized(OXTStringRef p_text, OXTChunkType p_chunk_type, OXTRange p_restriction);
     ~OXTTextChunkIterator_Tokenized();
     
+    // False if there was no memory for the part of the text it goes through
+    bool HasText() const { return m_sp != nil; }
+    
     virtual bool Next();
 };
 
+// Nil if there is no memory for it
 OXTTextChunkIterator *OXTChunkCreateTextChunkIterator(OXTStringRef p_text, OXTRange *p_range, OXTChunkType p_chunk_type, OXTStringRef p_line_delimiter, OXTStringRef p_item_delimiter, OXTStringOptions p_options);
 
 OXTChunkType OXTChunkTypeSimplify(OXTStringRef p_string, OXTChunkType p_type);

@@ -86,6 +86,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "ide.h"
 #include "deploy.h"
 #include "mode.h"
+#include "nomemory.h"
 #include "license.h"
 #include "stacksecurity.h"
 
@@ -143,21 +144,19 @@ static bool OXTDeployPushMinOSVersion(OXTDeployParameters* p_params, OXTDeployAr
     t_major = t_minor = t_inc = 0;
 
     OXTAutoMallocPointer<char> t_native_string;
-    OXTStringConvertToCString(p_vers_string, &t_native_string);
+    if (!OXTStringConvertToCString(p_vers_string, &t_native_string))
+        return false;
     sscanf(*t_native_string, "%d.%d.%d", &t_major, &t_minor, &t_inc);
 
-    if (!OXTMemoryResizeArray(p_params -> min_os_version_count + 1, p_params -> min_os_versions, p_params -> min_os_version_count))
-        return false;
-
     uint32_t t_version;
-    t_version = (t_major & 0xFFFF) << 16;
+    t_version = (uint32_t)(t_major & 0xFFFF) << 16;
     t_version |= (t_minor & 0xFF) << 8;
     t_version |= (t_inc & 0xFF) << 0;
 
-    p_params -> min_os_versions[p_params -> min_os_version_count - 1] . architecture = p_arch;
-    p_params -> min_os_versions[p_params -> min_os_version_count - 1] . version = t_version;
-
-    return true;
+    OXTDeployMinOSVersion t_entry;
+    t_entry . architecture = p_arch;
+    t_entry . version = t_version;
+    return p_params -> min_os_versions . Push(t_entry);
 }
 
 static bool OXTDeployGetArchitectures(void *context, OXTArrayRef array, OXTNameRef key, OXTValueRef value)
@@ -180,110 +179,90 @@ static bool OXTDeployGetArchitectures(void *context, OXTArrayRef array, OXTNameR
     return true;
 }
 
+// What the command is given under p_key goes into x_path, x_text or x_lines. It can always be
+// missing: that is empty. Where it can't be read as such a thing the command fails.
+
+static bool OXTDeployFetchPath(OXTExecContext& ctxt, OXTArrayRef p_array, OXTNameRef p_key, OXTAutoStringRef& x_path)
+{
+	OXTAutoStringRef t_path;
+	if (!ctxt . CopyOptElementAsFilepath(p_array, p_key, false, &t_path))
+		return false;
+	x_path . Reset(*t_path);
+	return true;
+}
+
+static bool OXTDeployFetchPaths(OXTExecContext& ctxt, OXTArrayRef p_array, OXTNameRef p_key, OXTAutoArrayRef& x_paths)
+{
+	OXTAutoArrayRef t_paths;
+	if (!ctxt . CopyOptElementAsFilepathArray(p_array, p_key, false, &t_paths))
+		return false;
+	x_paths . Reset(*t_paths);
+	return true;
+}
+
+static bool OXTDeployFetchText(OXTExecContext& ctxt, OXTArrayRef p_array, OXTNameRef p_key, OXTAutoStringRef& x_text)
+{
+	OXTAutoStringRef t_text;
+	if (!ctxt . CopyOptElementAsString(p_array, p_key, false, &t_text))
+		return false;
+	x_text . Reset(*t_text);
+	return true;
+}
+
+// (What the IDE lists is LF separated)
+static bool OXTDeployFetchLines(OXTExecContext& ctxt, OXTArrayRef p_array, OXTNameRef p_key, OXTAutoArrayRef& x_lines)
+{
+	OXTAutoStringRef t_text;
+	OXTAutoArrayRef t_lines;
+	if (!ctxt . CopyOptElementAsString(p_array, p_key, false, &t_text) ||
+		!OXTStringSplit(*t_text, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, &t_lines))
+		return false;
+	x_lines . Reset(*t_lines);
+	return true;
+}
+
 bool OXTDeployParameters::InitWithArray(OXTExecContext &ctxt, OXTArrayRef p_array)
 {
-	OXTStringRef t_temp_string;
-	OXTArrayRef t_temp_array;
-	
-	if (!ctxt.CopyOptElementAsFilepath(p_array, OXTNAME("engine_ppc"), false, t_temp_string))
+	if (!OXTDeployFetchPath(ctxt, p_array, OXTNAME("engine_ppc"), engine_ppc) ||
+		!OXTDeployFetchPath(ctxt, p_array, OXTNAME("engine_x86"), engine_x86))
 		return false;
-	OXTValueAssign(engine_ppc, t_temp_string);
-	OXTValueRelease(t_temp_string);
 	
-	if (!ctxt.CopyOptElementAsFilepath(p_array, OXTNAME("engine_x86"), false, t_temp_string))
-		return false;
-	OXTValueAssign(engine_x86, t_temp_string);
-	OXTValueRelease(t_temp_string);
-	
-	if (OXTStringIsEmpty(engine_ppc) && OXTStringIsEmpty(engine_x86))
+	// (Where it is the only one, it has to be there)
+	if (OXTStringIsEmpty(*engine_ppc) && OXTStringIsEmpty(*engine_x86))
 	{
-		if (!ctxt.CopyElementAsFilepath(p_array, OXTNAME("engine"), false, t_temp_string))
+		OXTAutoStringRef t_engine;
+		if (!ctxt.CopyElementAsFilepath(p_array, OXTNAME("engine"), false, &t_engine))
 			return false;
-		OXTValueAssign(engine, t_temp_string);
-		OXTValueRelease(t_temp_string);
+		engine . Reset(*t_engine);
 	}
 	
-	if (!ctxt.CopyOptElementAsFilepath(p_array, OXTNAME("stackfile"), false, t_temp_string))
+	if (!OXTDeployFetchPath(ctxt, p_array, OXTNAME("stackfile"), stackfile) ||
+		!OXTDeployFetchPaths(ctxt, p_array, OXTNAME("auxiliary_stackfiles"), auxiliary_stackfiles) ||
+		!OXTDeployFetchLines(ctxt, p_array, OXTNAME("externals"), externals) ||
+		!OXTDeployFetchText(ctxt, p_array, OXTNAME("startup_script"), startup_script) ||
+		!OXTDeployFetchLines(ctxt, p_array, OXTNAME("redirects"), redirects) ||
+		!OXTDeployFetchPath(ctxt, p_array, OXTNAME("appicon"), app_icon) ||
+		!OXTDeployFetchPath(ctxt, p_array, OXTNAME("docicon"), doc_icon) ||
+		!OXTDeployFetchPath(ctxt, p_array, OXTNAME("manifest"), manifest) ||
+		!OXTDeployFetchPath(ctxt, p_array, OXTNAME("payload"), payload) ||
+		!OXTDeployFetchPath(ctxt, p_array, OXTNAME("spill"), spill))
 		return false;
-	OXTValueAssign(stackfile, t_temp_string);
-	OXTValueRelease(t_temp_string);
 	
-    if (!ctxt.CopyOptElementAsFilepathArray(p_array, OXTNAME("auxiliary_stackfiles"), false, t_temp_array))
+	OXTAutoStringRef t_output;
+	if (!ctxt.CopyElementAsFilepath(p_array, OXTNAME("output"), false, &t_output))
 		return false;
-    OXTValueAssign(auxiliary_stackfiles, t_temp_array);
-	OXTValueRelease(t_temp_array);
+	output . Reset(*t_output);
 	
-    // The externals listed by the IDE are LF separated
-	if (!ctxt.CopyOptElementAsString(p_array, OXTNAME("externals"), false, t_temp_string))
+	OXTAutoArrayRef t_version;
+	if (!ctxt.CopyOptElementAsArray(p_array, OXTNAME("version"), false, &t_version))
 		return false;
-    OXTStringSplit(t_temp_string, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, t_temp_array);
-    OXTValueAssign(externals, t_temp_array);
-    OXTValueRelease(t_temp_string);
-    OXTValueRelease(t_temp_array);
-	
-	if (!ctxt.CopyOptElementAsString(p_array, OXTNAME("startup_script"), false, t_temp_string))
-		return false;
-	OXTValueAssign(startup_script, t_temp_string);
-	OXTValueRelease(t_temp_string);
-	
-    // The redirects listed by the IDE are LF separated
-	if (!ctxt.CopyOptElementAsString(p_array, OXTNAME("redirects"), false, t_temp_string))
-		return false;
-    OXTStringSplit(t_temp_string, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, t_temp_array);
-    OXTValueAssign(redirects, t_temp_array);
-    OXTValueRelease(t_temp_string);
-    OXTValueRelease(t_temp_array);
-	
-	if (!ctxt.CopyOptElementAsFilepath(p_array, OXTNAME("appicon"), false, t_temp_string))
-		return false;
-	OXTValueAssign(app_icon, t_temp_string);
-	OXTValueRelease(t_temp_string);
-
-	if (!ctxt.CopyOptElementAsFilepath(p_array, OXTNAME("docicon"), false, t_temp_string))
-		return false;
-	OXTValueAssign(doc_icon, t_temp_string);
-	OXTValueRelease(t_temp_string);
-	
-	if (!ctxt.CopyOptElementAsFilepath(p_array, OXTNAME("manifest"), false, t_temp_string))
-		return false;
-	OXTValueAssign(manifest, t_temp_string);
-	OXTValueRelease(t_temp_string);
-	
-	if (!ctxt.CopyOptElementAsFilepath(p_array, OXTNAME("payload"), false, t_temp_string))
-		return false;
-	OXTValueAssign(payload, t_temp_string);
-	OXTValueRelease(t_temp_string);
-	
-	if (!ctxt.CopyOptElementAsFilepath(p_array, OXTNAME("spill"), false, t_temp_string))
-		return false;
-	OXTValueAssign(spill, t_temp_string);
-	OXTValueRelease(t_temp_string);
-	
-	if (!ctxt.CopyElementAsFilepath(p_array, OXTNAME("output"), false, t_temp_string))
-		return false;
-	OXTValueAssign(output, t_temp_string);
-	OXTValueRelease(t_temp_string);
-	
-	if (!ctxt.CopyOptElementAsArray(p_array, OXTNAME("version"), false, t_temp_array))
-		return false;
-	OXTValueAssign(version_info, t_temp_array);
-	OXTValueRelease(t_temp_array);
+	version_info . Reset(*t_version);
 
     // AL-2015-02-10: [[ Standalone Inclusions ]] Fetch the resource mappings, if any.
-    if (!ctxt.CopyOptElementAsString(p_array, OXTNAME("library"), false, t_temp_string))
-        return false;
-    OXTStringSplit(t_temp_string, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, t_temp_array);
-    OXTValueAssign(library, t_temp_array);
-    OXTValueRelease(t_temp_string);
-    OXTValueRelease(t_temp_array);
-
     // SN-2015-02-16: [[ iOS Font mapping ]] Read the fontmappings options from the deploy parameters.
-    if (!ctxt.CopyOptElementAsString(p_array, OXTNAME("fontmappings"), false, t_temp_string))
+    if (!OXTDeployFetchLines(ctxt, p_array, OXTNAME("library"), library) ||
+        !OXTDeployFetchLines(ctxt, p_array, OXTNAME("fontmappings"), fontmappings))
         return false;
-    OXTStringSplit(t_temp_string, OXTSTR("\n"), nil, kOXTStringOptionCompareExact, t_temp_array);
-    OXTValueAssign(fontmappings, t_temp_array);
-    OXTValueRelease(t_temp_string);
-    OXTValueRelease(t_temp_array);
 
     // The 'min_os_version' is either a string or an array. If it is a string then
     // it encodes the version against the 'Unknown' architecture which is interpreted
@@ -295,39 +274,33 @@ bool OXTDeployParameters::InitWithArray(OXTExecContext &ctxt, OXTArrayRef p_arra
     // known are:
     //   i386, x86-64, armv6, armv7, armv7s, arm64, ppc, ppc64
     // The empty string is taken to be 'unknown'.
-    if (!ctxt . CopyOptElementAsArray(p_array, OXTNAME("min_os_version"), false, t_temp_array))
+    OXTAutoArrayRef t_min_os_versions;
+    if (!ctxt . CopyOptElementAsArray(p_array, OXTNAME("min_os_version"), false, &t_min_os_versions))
         return false;
 
     // SN-2015-02-04: [[ Merge-6.7.2 ]] If the array is empty, try to convert to a string.
-    if (!OXTArrayIsEmpty(t_temp_array))
+    if (!OXTArrayIsEmpty(*t_min_os_versions))
     {
         OXTDeployArrayApplyCallbackContext t_context;
         t_context . ctxt = &ctxt;
         t_context . params = this;
 
-        bool t_success;
-        t_success = OXTArrayApply(t_temp_array, OXTDeployGetArchitectures, (void*)&t_context);
-        OXTValueRelease(t_temp_array);
-
-        if (!t_success)
+        if (!OXTArrayApply(*t_min_os_versions, OXTDeployGetArchitectures, (void*)&t_context))
             return false;
     }
     else
     {
-        OXTValueRelease(t_temp_array);
-        if (!ctxt . CopyOptElementAsString(p_array, OXTNAME("min_os_version"), false, t_temp_string))
+        OXTAutoStringRef t_min_os_version;
+        if (!OXTDeployFetchText(ctxt, p_array, OXTNAME("min_os_version"), t_min_os_version))
             return false;
         
-        if (!OXTStringIsEmpty(t_temp_string))
-            OXTDeployPushMinOSVersion(this, kOXTDeployArchitecture_Unknown, t_temp_string);
-        
-        OXTValueRelease(t_temp_string);
+        if (!OXTStringIsEmpty(*t_min_os_version) &&
+            !OXTDeployPushMinOSVersion(this, kOXTDeployArchitecture_Unknown, *t_min_os_version))
+            return false;
     }
 	
-	if (!ctxt.CopyOptElementAsFilepathArray(p_array, OXTNAME("modules"), false, t_temp_array))
+	if (!OXTDeployFetchPaths(ctxt, p_array, OXTNAME("modules"), modules))
 		return false;
-	OXTValueAssign(modules, t_temp_array);
-	OXTValueRelease(t_temp_array);
     
     OXTAutoStringRef t_architectures_string;
     if (!ctxt.CopyOptElementAsString(p_array, OXTNAME("architectures"), false, &t_architectures_string))
@@ -365,12 +338,7 @@ bool OXTDeployParameters::InitWithArray(OXTExecContext &ctxt, OXTArrayRef p_arra
 	// which LiveCode ignored it, so it is not read at all.
 	
     
-    if (!ctxt.CopyOptElementAsString(p_array, OXTNAME("uuid"), false, t_temp_string))
-        return false;
-    OXTValueAssign(uuid, t_temp_string);
-    OXTValueRelease(t_temp_string);
-    
-    return true;
+    return OXTDeployFetchText(ctxt, p_array, OXTNAME("uuid"), uuid);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -391,20 +359,14 @@ static bool OXTDeployWriteDefinePrologueSection(const OXTDeployParameters& p_par
 
 static bool OXTDeployWriteDefineLicenseSection(const OXTDeployParameters& p_params, OXTDeployCapsuleRef p_capsule)
 {
-	bool t_success = true;
-    
+    // (What is written is written to memory, so a step can only fail for want of it)
     IO_handle t_stream_handle;
-    t_stream_handle = nullptr;
-    if (t_success)
-    {
-        t_stream_handle = OXTS_fakeopenwrite();
-        t_success = t_stream_handle != nullptr;
-    }
+    t_stream_handle = OXTS_fakeopenwrite();
+    if (t_stream_handle == nullptr)
+        return OXTDeployThrow(kOXTDeployErrorNoMemory);
     
-    if (t_success)
-    {
-        t_success = IO_write_uint1((uint1)OXTlicenseparameters . license_class, t_stream_handle) == IO_NORMAL;
-    }
+    bool t_success;
+    t_success = IO_write_uint1((uint1)OXTlicenseparameters . license_class, t_stream_handle) == IO_NORMAL;
     
     if (t_success && OXTlicenseparameters . addons != nullptr)
     {
@@ -413,29 +375,20 @@ static bool OXTDeployWriteDefineLicenseSection(const OXTDeployParameters& p_para
     
     //////////
     
-    void *t_buffer;
+    OXTAutoMallocPointer<void> t_buffer;
     size_t t_length = 0;
-    t_buffer = nullptr;
     if (t_success)
-    {
-        t_success = OXTS_closetakingbuffer(t_stream_handle, t_buffer, t_length) == IO_NORMAL;
-    }
+        t_success = OXTS_closetakingbuffer(t_stream_handle, &t_buffer, t_length) == IO_NORMAL;
+    else
+        OXTS_close(t_stream_handle);
     
+    if (!t_success)
+        return OXTDeployThrow(kOXTDeployErrorNoMemory);
     
-    if (t_success)
-    {
-        t_success = OXTDeployCapsuleDefine(p_capsule,
+    return OXTDeployCapsuleDefine(p_capsule,
 								 kOXTCapsuleSectionTypeLicense,
-								 t_buffer,
+								 *t_buffer,
 								 uint32_t(t_length));
-    }
-    
-    if (t_buffer != nullptr)
-    {
-        free(t_buffer);
-    }
-    
-    return t_success;
 }
 
 // This method generates the standalone specific capsule elements. This is
@@ -462,13 +415,13 @@ static bool OXTDeployCapsuleDefineFromStackFile(OXTDeployCapsuleRef p_self, OXTS
 {
     OXTAutoDataRef t_contents;
     if (!OXTS_loadbinaryfile(p_filename, &t_contents))
-        return false;
+        return OXTDeployThrow(p_mainstack ? kOXTDeployErrorNoStackfile : kOXTDeployErrorNoAuxStackfile);
     
     IO_handle t_stream = nil;
     t_stream = OXTS_fakeopen(OXTDataGetBytePtr(*t_contents),OXTDataGetLength(*t_contents));
     
     if (t_stream == nil)
-        return false;
+        return OXTDeployThrow(kOXTDeployErrorNoMemory);
     
     bool t_script_only = OXTdispatcher -> streamstackisscriptonly(t_stream);
     OXTS_close(t_stream);
@@ -500,6 +453,30 @@ static bool OXTDeployCapsuleDefineFromStackFile(OXTDeployCapsuleRef p_self, OXTS
     return OXTDeployCapsuleDefineFromFile(p_self, t_type, p_file);
 }
 
+// The text at p_index, from 0, of a list that InitWithArray has made: all of them are there, so
+// only for want of memory can it not be found
+static bool OXTDeployFetchFromList(OXTArrayRef p_list, uindex_t p_index, OXTStringRef& r_text)
+{
+	OXTValueRef t_text;
+	if (!OXTArrayFetchValueAtIndex(p_list, p_index + 1, t_text))
+		return OXTDeployThrow(kOXTDeployErrorNoMemory);
+	r_text = (OXTStringRef)t_text;
+	return true;
+}
+
+// Each text of a list goes into the capsule, in a section of its own
+static bool OXTDeployCapsuleDefineFromList(OXTDeployCapsuleRef p_self, OXTCapsuleSectionType p_type, OXTArrayRef p_list)
+{
+	for (uindex_t i = 0; i < OXTArrayGetCount(p_list); i++)
+	{
+		OXTStringRef t_text = nil;
+		if (!OXTDeployFetchFromList(p_list, i, t_text) ||
+			!OXTDeployCapsuleDefineString(p_self, p_type, t_text))
+			return false;
+	}
+	return true;
+}
+
 // This method constructs and then writes out a capsule to the given output file.
 // The capsule contents is derived from the deploy parameters structure.
 // The offset in the file after writing is returned in x_offset.
@@ -511,44 +488,33 @@ bool OXTDeployWriteCapsule(const OXTDeployParameters& p_params, OXTDeployFileRef
 	// Open the stackfile.
 	OXTDeployFileRef t_stackfile;
 	t_stackfile = NULL;
-	if (t_success && !OXTDeployFileOpen(p_params . stackfile, kOXTOpenFileModeRead, t_stackfile))
+	if (t_success && !OXTDeployFileOpen(*p_params . stackfile, kOXTOpenFileModeRead, t_stackfile))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoStackfile);
 
 	// Open the spill file, if required
 	OXTDeployFileRef t_spill;
 	t_spill = NULL;
-	if (t_success && !OXTStringIsEmpty(p_params . spill) && !OXTDeployFileOpen(p_params . spill, kOXTOpenFileModeCreate, t_spill))
+	if (t_success && !OXTStringIsEmpty(*p_params . spill) && !OXTDeployFileOpen(*p_params . spill, kOXTOpenFileModeCreate, t_spill))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoSpill);
 
 	// First create our deployment capsule
-	OXTDeployCapsuleRef t_capsule;
-	t_capsule = nil;
+	OXTAutoCustomPointer<OXTDeployCapsule, OXTDeployCapsuleDestroy> t_capsule;
 	if (t_success)
-		t_success = OXTDeployCapsuleCreate(t_capsule);
+		t_success = OXTDeployCapsuleCreate(&t_capsule);
 
 	// Next, the first thing to do is to add the the header section.
 	if (t_success)
-		t_success = OXTDeployWriteCapsuleDefineStandaloneSections(p_params, t_capsule);
+		t_success = OXTDeployWriteCapsuleDefineStandaloneSections(p_params, *t_capsule);
 
 	// Add any redirects
 	if (t_success)
-		for(uindex_t i = 0; i < OXTArrayGetCount(p_params.redirects) && t_success; i++)
-		{
-			OXTValueRef t_val;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(p_params.redirects, i + 1, t_val);
-			t_success = OXTDeployCapsuleDefineString(t_capsule, kOXTCapsuleSectionTypeRedirect, (OXTStringRef)t_val);
-		}
+		t_success = OXTDeployCapsuleDefineFromList(*t_capsule, kOXTCapsuleSectionTypeRedirect, *p_params.redirects);
 
     ////////
     
     // AL-2015-02-10: [[ Standalone Inclusions ]] Add the resource mappings, if any.
     if (t_success)
-        for(uindex_t i = 0; i < OXTArrayGetCount(p_params.library) && t_success; i++)
-        {
-            OXTValueRef t_val;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(p_params.library, i + 1, t_val);
-            t_success = OXTDeployCapsuleDefineString(t_capsule, kOXTCapsuleSectionTypeLibrary, (OXTStringRef)t_val);
-        }
+        t_success = OXTDeployCapsuleDefineFromList(*t_capsule, kOXTCapsuleSectionTypeLibrary, *p_params.library);
     
     ////////
     
@@ -556,16 +522,16 @@ bool OXTDeployWriteCapsule(const OXTDeployParameters& p_params, OXTDeployFileRef
     // themselves on load.
     OXTAutoArray<OXTDeployFileRef> t_module_files;
 	if (t_success)
-		t_success = t_module_files . New(OXTArrayGetCount(p_params . modules));
+		t_success = t_module_files . New(OXTArrayGetCount(*p_params . modules));
     if (t_success)
-        for(uindex_t i = 0; i < OXTArrayGetCount(p_params.modules) && t_success; i++)
+        for(uindex_t i = 0; i < OXTArrayGetCount(*p_params.modules) && t_success; i++)
         {
-            OXTValueRef t_module_filename;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(p_params .modules, i + 1, t_module_filename);
-			if (t_success && !OXTDeployFileOpen((OXTStringRef)t_module_filename, kOXTOpenFileModeRead, t_module_files[i]))
+            OXTStringRef t_module_filename = nil;
+            t_success = OXTDeployFetchFromList(*p_params .modules, i, t_module_filename);
+			if (t_success && !OXTDeployFileOpen(t_module_filename, kOXTOpenFileModeRead, t_module_files[i]))
 				t_success = OXTDeployThrow(kOXTDeployErrorNoModule);
             if (t_success)
-                t_success = OXTDeployCapsuleDefineFromFile(t_capsule, kOXTCapsuleSectionTypeModule, t_module_files[i]);
+                t_success = OXTDeployCapsuleDefineFromFile(*t_capsule, kOXTCapsuleSectionTypeModule, t_module_files[i]);
         }
     
     ////////
@@ -573,58 +539,47 @@ bool OXTDeployWriteCapsule(const OXTDeployParameters& p_params, OXTDeployFileRef
 			
     // Add any font mappings
     if (t_success)
-        for(uint32_t i = 0; i < OXTArrayGetCount(p_params.fontmappings) && t_success; i++)
-        {
-            OXTValueRef t_val;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(p_params.fontmappings, i + 1, t_val);
-            t_success = OXTDeployCapsuleDefineString(t_capsule, kOXTCapsuleSectionTypeFontmap, (OXTStringRef)t_val);
-        }
+        t_success = OXTDeployCapsuleDefineFromList(*t_capsule, kOXTCapsuleSectionTypeFontmap, *p_params.fontmappings);
 
 	// Now we add the main stack
 	if (t_success)
-		t_success = OXTDeployCapsuleDefineFromStackFile(t_capsule, p_params . stackfile, t_stackfile, true);
+		t_success = OXTDeployCapsuleDefineFromStackFile(*t_capsule, *p_params . stackfile, t_stackfile, true);
 
 	// Now we add the auxillary stackfiles, if any
 	OXTAutoArray<OXTDeployFileRef> t_aux_stackfiles;
 	if (t_success)
-        t_success = t_aux_stackfiles . New(OXTArrayGetCount(p_params . auxiliary_stackfiles));
+        t_success = t_aux_stackfiles . New(OXTArrayGetCount(*p_params . auxiliary_stackfiles));
 	if (t_success)
-        for(uindex_t i = 0; i < OXTArrayGetCount(p_params.auxiliary_stackfiles) && t_success; i++)
+        for(uindex_t i = 0; i < OXTArrayGetCount(*p_params.auxiliary_stackfiles) && t_success; i++)
 		{
-			OXTValueRef t_val;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(p_params.auxiliary_stackfiles, i + 1, t_val);
-			if (t_success && !OXTDeployFileOpen((OXTStringRef)t_val, kOXTOpenFileModeRead, t_aux_stackfiles[i]))
+			OXTStringRef t_filename = nil;
+			t_success = OXTDeployFetchFromList(*p_params.auxiliary_stackfiles, i, t_filename);
+			if (t_success && !OXTDeployFileOpen(t_filename, kOXTOpenFileModeRead, t_aux_stackfiles[i]))
 				t_success = OXTDeployThrow(kOXTDeployErrorNoAuxStackfile);
 			if (t_success)
-                t_success = OXTDeployCapsuleDefineFromStackFile(t_capsule, (OXTStringRef)t_val, t_aux_stackfiles[i], false);
+                t_success = OXTDeployCapsuleDefineFromStackFile(*t_capsule, t_filename, t_aux_stackfiles[i], false);
 		}
 
 	// Now add the externals, if any
 	if (t_success)
-		for(uindex_t i = 0; i < OXTArrayGetCount(p_params.externals) && t_success; i++)
-		{
-			OXTValueRef t_val;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(p_params.externals, i + 1, t_val);
-			t_success = OXTDeployCapsuleDefineString(t_capsule, kOXTCapsuleSectionTypeExternal, (OXTStringRef)t_val);
-		}
+		t_success = OXTDeployCapsuleDefineFromList(*t_capsule, kOXTCapsuleSectionTypeExternal, *p_params.externals);
 			
 	// Now add the startup script, if any.
-	if (t_success && (!OXTStringIsEmpty(p_params . startup_script)))
-		t_success = OXTDeployCapsuleDefineString(t_capsule, kOXTCapsuleSectionTypeStartupScript, p_params . startup_script);
+	if (t_success && (!OXTStringIsEmpty(*p_params . startup_script)))
+		t_success = OXTDeployCapsuleDefineString(*t_capsule, kOXTCapsuleSectionTypeStartupScript, *p_params . startup_script);
     
 	// Now a digest
 	if (t_success)
-		t_success = OXTDeployCapsuleChecksum(t_capsule);
+		t_success = OXTDeployCapsuleChecksum(*t_capsule);
 
 	// Finally the epilogue
 	if (t_success)
-		t_success = OXTDeployCapsuleDefine(t_capsule, kOXTCapsuleSectionTypeEpilogue, nil, 0);
+		t_success = OXTDeployCapsuleDefine(*t_capsule, kOXTCapsuleSectionTypeEpilogue, nil, 0);
 
 	// Now we write it
 	if (t_success)
-		t_success = OXTDeployCapsuleGenerate(t_capsule, p_output, t_spill, x_offset);
+		t_success = OXTDeployCapsuleGenerate(*t_capsule, p_output, t_spill, x_offset);
 
-	OXTDeployCapsuleDestroy(t_capsule);
 	for(uindex_t i = 0; i < t_aux_stackfiles . Size(); i++)
 		OXTDeployFileClose(t_aux_stackfiles[i]);
     for(uindex_t i = 0; i < t_module_files . Size(); i++)
@@ -663,7 +618,7 @@ bool OXTDeployWriteProject(const OXTDeployParameters& p_params, bool p_to_networ
 	{
 		uint32_t t_swapped_size;
 		t_swapped_size = t_project_size;
-		if (!OXTStringIsEmpty(p_params . spill))
+		if (!OXTStringIsEmpty(*p_params . spill))
 			t_swapped_size |= 1U << 31;
 		OXTDeployByteSwap32(p_to_network, t_swapped_size); 
 		t_success = OXTDeployFileWriteAt(p_output, &t_swapped_size, sizeof(uint32_t), p_output_offset);
@@ -687,7 +642,7 @@ bool OXTDeployWritePayload(const OXTDeployParameters& p_params, bool p_to_networ
 	// First try to open the payload file
 	OXTDeployFileRef t_payload;
 	t_payload = nil;
-	if (t_success && !OXTDeployFileOpen(p_params . payload, kOXTOpenFileModeRead, t_payload))
+	if (t_success && !OXTDeployFileOpen(*p_params . payload, kOXTOpenFileModeRead, t_payload))
 		t_success = OXTDeployThrow(kOXTDeployErrorNoPayload);
 
 	// Next measure the file to find out how big it is
@@ -727,15 +682,34 @@ bool OXTDeployWritePayload(const OXTDeployParameters& p_params, bool p_to_networ
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// What went wrong, if anything did. A step that had no memory for what it does has not always
+// said more than that it failed, or what the step that it was part of could not do because of it.
+static OXTDeployError OXTDeployCatchFrom(Exec_stat p_stat)
+{
+	OXTDeployError t_error;
+	t_error = OXTDeployCatch();
+	if (p_stat != ES_NORMAL && OXTNoMemoryIsWhy())
+		return kOXTDeployErrorNoMemory;
+	return t_error;
+}
+
+static void OXTDeploySetResult(OXTExecContext& ctxt, Exec_stat p_stat)
+{
+	OXTDeployError t_error;
+	t_error = OXTDeployCatchFrom(p_stat);
+	if (t_error != kOXTDeployErrorNone)
+		ctxt . SetTheResultToCString(OXTDeployErrorToString(t_error));
+	else
+		ctxt . SetTheResultToEmpty();
+}
+
 OXTIdeDeploy::OXTIdeDeploy(void)
 {
-	m_params = NULL;
     m_platform = PLATFORM_NONE;
 }
 
 OXTIdeDeploy::~OXTIdeDeploy(void)
 {
-	delete m_params;
 }
 
 Parse_stat OXTIdeDeploy::parse(OXTScriptPoint& sp)
@@ -769,7 +743,7 @@ Parse_stat OXTIdeDeploy::parse(OXTScriptPoint& sp)
 	else
 		return PS_ERROR;
 
-	return sp . parseexp(False, True, &m_params);
+	return sp . parseexp(False, True, &(&m_params));
 }
 
 void OXTIdeDeploy::exec_ctxt(OXTExecContext& ctxt)
@@ -782,7 +756,7 @@ void OXTIdeDeploy::exec_ctxt(OXTExecContext& ctxt)
 	ctxt . SetTheResultToEmpty();
     
     OXTAutoArrayRef t_array;
-    if (!ctxt . EvalExprAsArrayRef(m_params, EE_UNDEFINED, &t_array))
+    if (!ctxt . EvalExprAsArrayRef(*m_params, EE_UNDEFINED, &t_array))
         return;
 
     OXTDeployParameters t_params;
@@ -874,27 +848,24 @@ void OXTIdeDeploy::exec_ctxt(OXTExecContext& ctxt)
 	
 	if (!t_has_error)
 	{
+		Exec_stat t_stat;
+		t_stat = ES_NORMAL;
 		if (m_platform == PLATFORM_WINDOWS)
-			OXTDeployToWindows(t_params);
+			t_stat = OXTDeployToWindows(t_params);
 		else if (m_platform == PLATFORM_LINUX)
-			OXTDeployToLinux(t_params);
+			t_stat = OXTDeployToLinux(t_params);
 		else if (m_platform == PLATFORM_MACOSX)
-			OXTDeployToMacOSX(t_params);
+			t_stat = OXTDeployToMacOSX(t_params);
 		else if (m_platform == PLATFORM_IOS)
-			OXTDeployToIOS(t_params, false);
+			t_stat = OXTDeployToIOS(t_params, false);
 		else if (m_platform == PLATFORM_ANDROID)
-			OXTDeployToAndroid(t_params);
+			t_stat = OXTDeployToAndroid(t_params);
 		else if (m_platform == PLATFORM_IOS_EMBEDDED)
-			OXTDeployToIOS(t_params, true);
+			t_stat = OXTDeployToIOS(t_params, true);
 		else if (m_platform == PLATFORM_EMSCRIPTEN)
-			OXTDeployToEmscripten(t_params);
-
-		OXTDeployError t_error;
-		t_error = OXTDeployCatch();
-		if (t_error != kOXTDeployErrorNone)
-            ctxt . SetTheResultToCString(OXTDeployErrorToString(t_error));
-        else
-            ctxt . SetTheResultToEmpty();
+			t_stat = OXTDeployToEmscripten(t_params);
+		
+		OXTDeploySetResult(ctxt, t_stat);
     }
     
     if (t_has_error && !t_soft_error)
@@ -905,13 +876,11 @@ void OXTIdeDeploy::exec_ctxt(OXTExecContext& ctxt)
 
 OXTIdeSign::OXTIdeSign(void)
 {
-	m_params = NULL;
     m_platform = PLATFORM_NONE;
 }
 
 OXTIdeSign::~OXTIdeSign(void)
 {
-	delete m_params;
 }
 
 Parse_stat OXTIdeSign::parse(OXTScriptPoint& sp)
@@ -932,7 +901,7 @@ Parse_stat OXTIdeSign::parse(OXTScriptPoint& sp)
 	else
 		return PS_ERROR;
 
-	return sp . parseexp(False, True, &m_params);
+	return sp . parseexp(False, True, &(&m_params));
 }
 
 void OXTIdeSign::exec_ctxt(OXTExecContext &ctxt)
@@ -941,7 +910,7 @@ void OXTIdeSign::exec_ctxt(OXTExecContext &ctxt)
 	ctxt . SetTheResultToEmpty();
 
     OXTAutoArrayRef t_array;
-    if (!ctxt . EvalExprAsArrayRef(m_params, EE_UNDEFINED, &t_array))
+    if (!ctxt . EvalExprAsArrayRef(*m_params, EE_UNDEFINED, &t_array))
         return;
     OXTDeploySignParameters t_params;
 
@@ -991,17 +960,16 @@ void OXTIdeSign::exec_ctxt(OXTExecContext &ctxt)
 
 	if (t_can_sign && !ctxt . HasError())
 	{
+		bool t_signed;
+		t_signed = true;
 		if (m_platform == PLATFORM_WINDOWS)
 		{
 			// (who sends for the time stamp)
 			OXTScriptCaller t_caller(ctxt);
-			OXTDeploySignWindows(t_params);
+			t_signed = OXTDeploySignWindows(t_params);
 		}
 
-		OXTDeployError t_error;
-		t_error = OXTDeployCatch();
-		if (t_error != kOXTDeployErrorNone)
-			ctxt . SetTheResultToCString(OXTDeployErrorToString(t_error));
+		OXTDeploySetResult(ctxt, t_signed ? ES_NORMAL : ES_ERROR);
 	}
 
 	return;
@@ -1011,13 +979,11 @@ void OXTIdeSign::exec_ctxt(OXTExecContext &ctxt)
 
 OXTIdeDiet::OXTIdeDiet(void)
 {
-	m_params = NULL;
     m_platform = PLATFORM_NONE;
 }
 
 OXTIdeDiet::~OXTIdeDiet(void)
 {
-	delete m_params;
 }
 
 Parse_stat OXTIdeDiet::parse(OXTScriptPoint& sp)
@@ -1038,7 +1004,7 @@ Parse_stat OXTIdeDiet::parse(OXTScriptPoint& sp)
 	else
 		return PS_ERROR;
 
-	return sp . parseexp(False, True, &m_params);
+	return sp . parseexp(False, True, &(&m_params));
 }
 
 void OXTIdeDiet::exec_ctxt(OXTExecContext& ctxt)
@@ -1047,46 +1013,45 @@ void OXTIdeDiet::exec_ctxt(OXTExecContext& ctxt)
 	ctxt . SetTheResultToEmpty();
     
     OXTAutoArrayRef t_array;
-    if (!ctxt . EvalExprAsArrayRef(m_params, EE_UNDEFINED, &t_array))
+    if (!ctxt . EvalExprAsArrayRef(*m_params, EE_UNDEFINED, &t_array))
         return;
 
 	OXTDeployDietParameters t_params;
 
 	if (!ctxt . HasError())
-		if (!ctxt.CopyElementAsFilepath(*t_array, OXTNAME("input"), false, t_params.input))
+		if (!ctxt.CopyElementAsFilepath(*t_array, OXTNAME("input"), false, &t_params.input))
 			ctxt . Throw();
 	if (!ctxt . HasError())
-		if (!ctxt.CopyElementAsFilepath(*t_array, OXTNAME("output"), false, t_params.output))
+		if (!ctxt.CopyElementAsFilepath(*t_array, OXTNAME("output"), false, &t_params.output))
             ctxt . Throw();	
 	if (!ctxt . HasError())
-		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_x86"), false, t_params.keep_x86))
+		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_x86"), false, &t_params.keep_x86))
 			ctxt . Throw();
 	if (!ctxt . HasError())
-		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_x86_64"), false, t_params.keep_x86_64))
+		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_x86_64"), false, &t_params.keep_x86_64))
 			ctxt . Throw();
 	if (!ctxt . HasError())
-		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_ppc"), false, t_params.keep_ppc))
+		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_ppc"), false, &t_params.keep_ppc))
 			ctxt . Throw();
 	if (!ctxt . HasError())
-		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_ppc64"), false, t_params.keep_ppc64))
+		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_ppc64"), false, &t_params.keep_ppc64))
 			ctxt . Throw();
 	if (!ctxt . HasError())
-		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_arm"), false, t_params.keep_arm))
+		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_arm"), false, &t_params.keep_arm))
 			ctxt . Throw();
 
 	if (!ctxt . HasError())
-		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_debug_symbols"), false, t_params.keep_debug_symbols))
+		if (!ctxt.CopyOptElementAsBoolean(*t_array, OXTNAME("keep_debug_symbols"), false, &t_params.keep_debug_symbols))
 			ctxt . Throw();
 
 	if (!ctxt . HasError())
 	{
+		Exec_stat t_stat;
+		t_stat = ES_NORMAL;
 		if (m_platform == PLATFORM_MACOSX)
-			OXTDeployDietMacOSX(t_params);
-
-		OXTDeployError t_error;
-		t_error = OXTDeployCatch();
-		if (t_error != kOXTDeployErrorNone)
-			ctxt . SetTheResultToCString(OXTDeployErrorToString(t_error));
+			t_stat = OXTDeployDietMacOSX(t_params);
+		
+		OXTDeploySetResult(ctxt, t_stat);
 	}
 }
 
@@ -1094,17 +1059,15 @@ void OXTIdeDiet::exec_ctxt(OXTExecContext& ctxt)
 
 OXTIdeDmgDump::OXTIdeDmgDump(void)
 {
-	m_filename = NULL;
 }
 
 OXTIdeDmgDump::~OXTIdeDmgDump(void)
 {
-	delete m_filename;
 }
 
 Parse_stat OXTIdeDmgDump::parse(OXTScriptPoint& sp)
 {
-	return sp . parseexp(False, True, &m_filename);
+	return sp . parseexp(False, True, &(&m_filename));
 }
 
 void OXTIdeDmgDump::exec_ctxt(OXTExecContext &ctxt)
@@ -1113,7 +1076,7 @@ void OXTIdeDmgDump::exec_ctxt(OXTExecContext &ctxt)
 	ctxt . SetTheResultToEmpty();
 
     OXTAutoStringRef t_string;
-    if (!ctxt . EvalExprAsStringRef(m_filename, EE_UNDEFINED, &t_string))
+    if (!ctxt . EvalExprAsStringRef(*m_filename, EE_UNDEFINED, &t_string))
         return;
 
     // (What a disk image holds was never written anywhere that a script can
@@ -1124,23 +1087,19 @@ void OXTIdeDmgDump::exec_ctxt(OXTExecContext &ctxt)
 
 OXTIdeDmgBuild::OXTIdeDmgBuild(void)
 {
-	m_items = NULL;
-	m_filename = NULL;
 }
 
 OXTIdeDmgBuild::~OXTIdeDmgBuild(void)
 {
-	delete m_items;
-	delete m_filename;
 }
 
 Parse_stat OXTIdeDmgBuild::parse(OXTScriptPoint& sp)
 {
-	if (sp . parseexp(False, True, &m_items) != PS_NORMAL)
+	if (sp . parseexp(False, True, &(&m_items)) != PS_NORMAL)
 		return PS_ERROR;
 	if (sp . skip_token(SP_FACTOR, TT_TO, PT_TO) != PS_NORMAL)
 		return PS_ERROR;
-	if (sp . parseexp(False, True, &m_filename) != PS_NORMAL)
+	if (sp . parseexp(False, True, &(&m_filename)) != PS_NORMAL)
 		return PS_ERROR;
 	return PS_NORMAL;
 }
@@ -1153,7 +1112,7 @@ void OXTIdeDmgBuild::exec_ctxt(OXTExecContext& ctxt)
 	/////////
 
     OXTAutoArrayRef t_array;
-    if (!ctxt . EvalExprAsArrayRef(m_items, EE_UNDEFINED, &t_array))
+    if (!ctxt . EvalExprAsArrayRef(*m_items, EE_UNDEFINED, &t_array))
         return;
     
     if (!OXTArrayIsSequence(*t_array))
@@ -1171,28 +1130,22 @@ void OXTIdeDmgBuild::exec_ctxt(OXTExecContext& ctxt)
 
 OXTIdeExtract::OXTIdeExtract(void)
 {
-	m_filename = nil;
-	m_segment_name = nil;
-	m_section_name = nil;
 }
 
 OXTIdeExtract::~OXTIdeExtract(void)
 {
-	delete m_filename;
-	delete m_segment_name;
-	delete m_section_name;
 }
 
 // _internal extract x y from z
 Parse_stat OXTIdeExtract::parse(OXTScriptPoint& sp)
 {
-	if (sp . parseexp(False, True, &m_segment_name) != PS_NORMAL)
+	if (sp . parseexp(False, True, &(&m_segment_name)) != PS_NORMAL)
 		return PS_ERROR;
-	if (sp . parseexp(False, True, &m_section_name) != PS_NORMAL)
+	if (sp . parseexp(False, True, &(&m_section_name)) != PS_NORMAL)
 		return PS_ERROR;
 	if (sp . skip_token(SP_FACTOR, TT_FROM, PT_FROM) != PS_NORMAL)
 		return PS_ERROR;
-	if (sp . parseexp(False, True, &m_filename) != PS_NORMAL)
+	if (sp . parseexp(False, True, &(&m_filename)) != PS_NORMAL)
 		return PS_ERROR;
 	
 	return PS_NORMAL;
@@ -1202,32 +1155,37 @@ void OXTIdeExtract::exec_ctxt(OXTExecContext& ctxt)
 {
 	
 	OXTAutoStringRef t_segment;
-    if (!ctxt . EvalExprAsStringRef(m_segment_name, EE_IDE_EXTRACT_BADSEGMENT, &t_segment))
+    if (!ctxt . EvalExprAsStringRef(*m_segment_name, EE_IDE_EXTRACT_BADSEGMENT, &t_segment))
         return;
 	
 	OXTAutoStringRef t_section;
-    if (!ctxt . EvalExprAsStringRef(m_section_name, EE_IDE_EXTRACT_BADSECTION, &t_section))
+    if (!ctxt . EvalExprAsStringRef(*m_section_name, EE_IDE_EXTRACT_BADSECTION, &t_section))
         return;
 	
 	OXTAutoStringRef t_filename;
-    if (!ctxt . EvalExprAsStringRef(m_filename, EE_IDE_EXTRACT_BADFILENAME, &t_filename))
+    if (!ctxt . EvalExprAsStringRef(*m_filename, EE_IDE_EXTRACT_BADFILENAME, &t_filename))
         return;
 
-	void *t_data;
+	OXTAutoMallocPointer<void> t_data;
 	uint32_t t_data_size;
     Exec_stat t_stat;
-    t_stat = OXTDeployExtractMacOSX(*t_filename, *t_segment, *t_section, t_data, t_data_size);
+    t_stat = OXTDeployExtractMacOSX(*t_filename, *t_segment, *t_section, &t_data, t_data_size);
     if (t_stat == ES_NORMAL)
     {
         OXTAutoStringRef t_string;
-        /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)t_data, t_data_size, &t_string);
-        OXTMemoryDeallocate(t_data);
+        if (!OXTStringCreateWithNativeChars((const char_t*)*t_data, t_data_size, &t_string))
+        {
+            ctxt . Throw();
+            return;
+        }
         ctxt . SetItToValue(*t_string);
     }
+    else if (OXTDeployCatchFrom(t_stat) == kOXTDeployErrorNoMemory)
+        ctxt . LegacyThrow(EE_NO_MEMORY);
     else
     {
-        // Nothing in it is the answer. The error would be the next command's
-        OXTDeployCatch();
+        // Nothing in it is the answer. (The error would be the next command's, if it
+        // had not been taken here)
         ctxt . SetItToEmpty();
     }
 }

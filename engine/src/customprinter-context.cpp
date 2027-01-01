@@ -40,6 +40,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 ////////////////////////////////////////////////////////////////////////////////
 
+typedef OXTAutoCustomPointer<__OXTGImage, OXTGImageRelease> OXTCustomPrinterAutoImage;
+
 static bool OXTCustomPrinterBlendModeFromInk(uint1 p_function, OXTCustomPrinterBlendMode& r_mode)
 {
 	switch(p_function)
@@ -474,8 +476,7 @@ void OXTCustomMetaContext::doimagemark(OXTMark *p_mark)
 			t_image_type = kOXTCustomPrinterImageNone;
 	}
 
-	void *t_pixel_cache;
-	t_pixel_cache = nil;
+	OXTAutoMallocPointer<void> t_pixel_cache;
 	
 	// Fill in the printer image info
 	OXTCustomPrinterImage t_image;
@@ -483,7 +484,7 @@ void OXTCustomMetaContext::doimagemark(OXTMark *p_mark)
 	{
 		if (t_image_type == kOXTCustomPrinterImageNone)
 		{
-			if (!OXTCustomPrinterImageFromOXTGImage(p_mark -> image . descriptor . image, t_image, t_pixel_cache))
+			if (!OXTCustomPrinterImageFromOXTGImage(p_mark -> image . descriptor . image, t_image, &t_pixel_cache))
 				m_execute_error = true;
 		}
 		else
@@ -519,9 +520,6 @@ void OXTCustomMetaContext::doimagemark(OXTMark *p_mark)
 		if (!m_device -> DrawImage(t_image, OXTCustomPrinterTransformFromOXTGAffineTransform(t_transform), t_clip))
 			m_execute_error = true;
 	}
-	
-	if (t_pixel_cache != nil)
-		OXTMemoryDeallocate(t_pixel_cache);
 }
 
 void OXTCustomMetaContext::dolinkmark(OXTMark *p_mark)
@@ -581,19 +579,17 @@ void OXTCustomMetaContext::endcomposite(void)
 {
 	bool t_success = true;
 	
-	OXTGImageRef t_image;
-	t_image = nil;
+	OXTCustomPrinterAutoImage t_image;
 	
 	t_success = nil != m_composite_context;
 	
 	if (t_success)
-		t_success = OXTGContextCopyImage(m_composite_context, t_image);
+		t_success = OXTGContextCopyImage(m_composite_context, &t_image);
 	
 	OXTGContextRelease(m_composite_context);
 	m_composite_context = nil;
 	
-	void *t_pixel_cache;
-	t_pixel_cache = nil;
+	OXTAutoMallocPointer<void> t_pixel_cache;
 	
 	if (t_success)
 	{
@@ -601,7 +597,7 @@ void OXTCustomMetaContext::endcomposite(void)
 		// each pixel is says
 		OXTCustomPrinterImage t_img_data;
 		
-		t_success = OXTCustomPrinterImageFromOXTGImage(t_image, t_img_data, t_pixel_cache);
+		t_success = OXTCustomPrinterImageFromOXTGImage(*t_image, t_img_data, &t_pixel_cache);
 		
 		OXTCustomPrinterTransform t_img_transform;
 		t_img_transform . scale_x = m_scale_x / m_composite_scale;
@@ -618,12 +614,6 @@ void OXTCustomMetaContext::endcomposite(void)
 			t_success = m_device -> DrawImage(t_img_data, t_img_transform, t_img_clip);
 	}
 
-	if (t_image != nil)
-		OXTGImageRelease(t_image);
-	
-	if (t_pixel_cache != nil)
-		OXTMemoryDeallocate(t_pixel_cache);
-	
 	m_execute_error = !t_success;
 }
 
@@ -636,13 +626,13 @@ void OXTCustomMetaContext::dopathmark(OXTMark *p_mark, OXTPath *p_path)
 
 void OXTCustomMetaContext::dorawpathmark(OXTMark *p_mark, uint1 *p_commands, uint32_t p_command_count, int4 *p_ordinates, uint32_t p_point_count, bool p_evenodd)
 {
-	OXTCustomPrinterPathCommand *t_out_commands;
+	OXTAutoPointer<OXTCustomPrinterPathCommand[]> t_out_commands;
 	t_out_commands = new (nothrow) OXTCustomPrinterPathCommand[p_command_count];
 
-	OXTCustomPrinterPoint *t_out_coords;
+	OXTAutoPointer<OXTCustomPrinterPoint[]> t_out_coords;
 	t_out_coords = new (nothrow) OXTCustomPrinterPoint[p_point_count];
 
-	if (t_out_commands != nil && t_out_coords != nil)
+	if (t_out_commands && t_out_coords)
 	{
 		for(uint32_t i = 0, j = 0; i < p_command_count; i++)
 			switch(p_commands[i])
@@ -692,22 +682,19 @@ void OXTCustomMetaContext::dorawpathmark(OXTMark *p_mark, uint1 *p_commands, uin
 
 		// First construct the printer path.
 		OXTCustomPrinterPath t_path;
-		t_path . commands = t_out_commands;
-		t_path . coords = t_out_coords;
+		t_path . commands = *t_out_commands;
+		t_path . coords = *t_out_coords;
 
 		// Now construct the printer paint.
 		OXTCustomPrinterPaint t_paint;
 		t_paint . type = kOXTCustomPrinterPaintNone;
 
 		// This is a temporary array containing the gradient stops (if any).
-		OXTCustomPrinterGradientStop *t_paint_stops;
-		t_paint_stops = nil;
+		OXTAutoPointer<OXTCustomPrinterGradientStop[]> t_paint_stops;
 
-		OXTGImageRef t_image;
-		t_image = nil;
+		OXTCustomPrinterAutoImage t_image;
 		
-		void *t_pixel_cache;
-		t_pixel_cache = nil;
+		OXTAutoMallocPointer<void> t_pixel_cache;
 		
 		// Note we have to check the fill in this order since 'gradient' is not
 		// a fill style and is indicated by the gradient field not being nil.
@@ -731,7 +718,7 @@ void OXTCustomMetaContext::dorawpathmark(OXTMark *p_mark, uint1 *p_commands, uin
 
 			// Map the paint stops appropriately
 			t_paint_stops = new (nothrow) OXTCustomPrinterGradientStop[p_mark -> fill -> gradient -> ramp_length];
-			if (t_paint_stops != nil)
+			if (t_paint_stops)
 			{
 				for(uint32_t i = 0; i < p_mark -> fill -> gradient -> ramp_length; i++)
 				{
@@ -741,7 +728,7 @@ void OXTCustomMetaContext::dorawpathmark(OXTMark *p_mark, uint1 *p_commands, uin
 					t_paint_stops[i] . alpha = (p_mark -> fill -> gradient -> ramp[i] . color >> 24) / 255.0;
 					t_paint_stops[i] . offset = p_mark -> fill -> gradient -> ramp[i] . offset / 65535.0;
 				}
-				t_paint . gradient . stops = t_paint_stops;
+				t_paint . gradient . stops = *t_paint_stops;
 				t_paint . gradient . stop_count = p_mark -> fill -> gradient -> ramp_length;
 			}
 			else
@@ -761,21 +748,18 @@ void OXTCustomMetaContext::dorawpathmark(OXTMark *p_mark, uint1 *p_commands, uin
 			OXTGAffineTransform t_transform;
 			
 			// IM-2014-05-13: [[ HiResPatterns ]] Update pattern access to use lock function
-			if (OXTPatternLockForContextTransform(p_mark->fill->pattern, OXTGAffineTransformMakeIdentity(), t_image, t_transform))
+			if (OXTPatternLockForContextTransform(p_mark->fill->pattern, OXTGAffineTransformMakeIdentity(), &t_image, t_transform))
 			{
-				OXTGRaster t_tile_raster;
-				/* UNCHECKED */ OXTGImageGetRaster(t_image, t_tile_raster);
-				
 				t_transform = OXTGAffineTransformPreTranslate(t_transform, p_mark->fill->origin.x, p_mark->fill->origin.y);
 				
 				// Construct the paint pattern.
 				t_paint . type = kOXTCustomPrinterPaintPattern;
 				t_paint . pattern . transform = OXTCustomPrinterTransformFromOXTGAffineTransform(t_transform);
-				if (!OXTCustomPrinterImageFromOXTGImage(t_image, t_paint . pattern . image, t_pixel_cache))
+				if (!OXTCustomPrinterImageFromOXTGImage(*t_image, t_paint . pattern . image, &t_pixel_cache))
 					m_execute_error = true;
 				
-				OXTGImageRetain(t_image);
-				OXTPatternUnlock(p_mark->fill->pattern, t_image);
+				OXTGImageRetain(*t_image);
+				OXTPatternUnlock(p_mark->fill->pattern, *t_image);
 			}
 			else
 				m_execute_error = true;
@@ -829,15 +813,17 @@ void OXTCustomMetaContext::dorawpathmark(OXTMark *p_mark, uint1 *p_commands, uin
 					t_stroke . miter_limit = 10;
 				}
 
+				OXTAutoPointer<double[]> t_dashes;
 				if (p_mark -> stroke -> dash . length != 0)
 				{
 					t_stroke . dash_count = p_mark -> stroke -> dash . length;
 					t_stroke . dash_offset = p_mark -> stroke -> dash . offset;
-					t_stroke . dashes = new (nothrow) double[p_mark -> stroke -> dash . length];
-					if (t_stroke . dashes != nil)
+					t_dashes = new (nothrow) double[p_mark -> stroke -> dash . length];
+					t_stroke . dashes = *t_dashes;
+					if (t_dashes)
 					{
 						for(uint32_t i = 0; i < p_mark -> stroke -> dash . length; i++)
-							t_stroke . dashes[i] = p_mark -> stroke -> dash . data[i];
+							t_dashes[i] = p_mark -> stroke -> dash . data[i];
 					}
 					else
 						m_execute_error = true;
@@ -852,25 +838,12 @@ void OXTCustomMetaContext::dorawpathmark(OXTMark *p_mark, uint1 *p_commands, uin
 				if (!m_execute_error)
 					if (!m_device -> StrokePath(t_path, t_stroke, t_paint, t_transform, t_clip))
 						m_execute_error = true;
-
-				delete[] t_stroke . dashes;
 			}
 		}
 
-		if (t_paint_stops != nil)
-			delete[] t_paint_stops;
-		
-		if (t_image != nil)
-			OXTGImageRelease(t_image);
-		
-		if (t_pixel_cache != nil)
-			OXTMemoryDeallocate(t_pixel_cache);
 	}
 	else
 		m_execute_error = true;
-
-	delete[] t_out_coords;
-	delete[] t_out_commands;
 }
 
 //////////

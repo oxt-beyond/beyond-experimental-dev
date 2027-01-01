@@ -485,6 +485,28 @@ end TestRtfInCodePages
 -- that is cut off. The text ended there on Linux, and what was in memory came
 -- after it. (Windows has characters for some of them; on a Mac the text ends
 -- there.)
+-- A long text after a short one, where the room that the short one took is not enough. On
+-- Android, UTF-8 also came with signs that were not in the text
+on TestRtfOfLongTexts
+   local tPage, tPart, tLetters, tLong, tText
+   put "1252,a\'e9b,233" & return & "1250,a\'b9b,261" & return & "850,a\'82b,233" into tPage
+   if the platform is among the items of "Linux,Win32,android" then
+      put return & "1251,a\'e0b,1072" & return & "932,a\'83\'41b,12450" & return & \
+            "65001,a\'c3\'a9b,233" & return & "-535,a\'c3\'a9b,233" after tPage
+   end if
+   repeat for each line tPart in tPage
+      put empty into tLong
+      put empty into tText
+      repeat 3000 times
+         put item 2 of tPart after tLong
+         put "a" & numToCodepoint(item 3 of tPart) & "b" after tText
+      end repeat
+      put _TextOfRtf("{\rtf1\ansi\ansicpg" & item 1 of tPart && "short {\b " & tLong & "} end}") into tLetters
+      TestAssert "a long text in code page" && item 1 of tPart && "(" & the number of chars of tLetters & ")", \
+            tLetters is "short " & tText & " end"
+   end repeat
+end TestRtfOfLongTexts
+
 on TestRtfBytesThatAreNoCharacter
    local tNone
    put numToCodepoint(0xFFFD) into tNone
@@ -500,3 +522,26 @@ on TestRtfBytesThatAreNoCharacter
       end if
    end if
 end TestRtfBytesThatAreNoCharacter
+
+-- OXT-Beyond: the label of a list's line that is skipped is in the field's own
+-- style. Where no line had a list style of another kind, what happened to be in
+-- memory was taken for its font, size and colors.
+on TestRtfOfASkippedListLine
+   local tRtf, tStyle, tExpected
+   createField
+   set the textSize of field "input" to 20
+   set the listStyle of line 1 of field "input" to "skip"
+   put the rtfText of field "input" into tRtf
+   TestAssert "no background color, where none is set", not (tRtf contains "\cb" or tRtf contains "\chcbpat")
+   TestAssert "the label has a style", matchText(tRtf, "\\listtext\\tab([^}]*)\}", tStyle)
+   -- (RTF counts in half points. A Mac has 72 pixels to the inch and everything else 96)
+   put "\f0 \fs" & 20 * 2 * 72 / _PixelsPerInch() & " \cf1 " into tExpected
+   TestAssert "the style of the label is the field's:" && tStyle, tStyle contains tExpected
+   set the rtfText of field "input" to tRtf
+   TestAssertIs "the text comes back", the text of field "input", "Some text in a field"
+end TestRtfOfASkippedListLine
+
+private function _PixelsPerInch
+   if the platform is "MacOS" then return 72
+   return 96
+end _PixelsPerInch

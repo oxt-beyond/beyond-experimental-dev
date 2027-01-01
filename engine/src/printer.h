@@ -403,6 +403,11 @@ private:
 	void SetStatusFromResult(OXTPrinterResult p_result);
 	void SetResult(void);
 
+	// A job is running, and nothing has gone wrong in it: it has a device as long as that is so.
+	// The second says that the page it is at is also one of those to print.
+	bool IsPrinting(void) const { return m_loop_nesting > 0 && m_loop_status == STATUS_READY && m_device != NULL; }
+	bool IsPageWanted(void) const;
+
 	// Layout methods
 
 	void DoPageBreak(void);
@@ -419,9 +424,9 @@ private:
 	// Property instance variables
 	
 	OXTPrinterOutputType m_device_output_type;
-	char *m_device_output_location;
-	char *m_device_command;
-	char *m_device_font_table;
+	OXTAutoMallocPointer<char> m_device_output_location;
+	OXTAutoMallocPointer<char> m_device_command;
+	OXTAutoMallocPointer<char> m_device_font_table;
 	OXTRectangle m_device_rectangle;
 	OXTPrinterFeatureSet m_device_features;
 	
@@ -436,11 +441,11 @@ private:
 	
 	uint32_t m_job_copies;
 	bool m_job_collate;
-	OXTStringRef m_job_name;
+	OXTAutoStringRef m_job_name;
 	OXTPrinterDuplexMode m_job_duplex;
 	bool m_job_color;
 	OXTPrinterPageRangeCount m_job_range_count;
-	OXTInterval *m_job_ranges;
+	OXTAutoPointer<OXTInterval[]> m_job_ranges;
 	
 	bool m_layout_show_borders;
 	int32_t m_layout_row_spacing;
@@ -454,7 +459,7 @@ private:
 	int32_t m_loop_layout_x;
 	int32_t m_loop_layout_y;
 	int32_t m_loop_layout_delta;
-	char *m_loop_error;
+	OXTAutoMallocPointer<char> m_loop_error;
 	uint32_t m_loop_status;
 	int32_t m_loop_page;
 	
@@ -470,17 +475,17 @@ inline OXTPrinterOutputType OXTPrinter::GetDeviceOutputType(void) const
 
 inline const char *OXTPrinter::GetDeviceOutputLocation(void) const
 {
-	return m_device_output_location;
+	return *m_device_output_location;
 }
 	
 inline const char *OXTPrinter::GetDeviceCommand(void) const
 {
-	return m_device_command;
+	return *m_device_command;
 }
 	
 inline const char *OXTPrinter::GetDeviceFontTable(void) const
 {
-	return m_device_font_table;
+	return *m_device_font_table;
 }
 
 inline int32_t OXTPrinter::GetPageWidth(void) const
@@ -535,7 +540,7 @@ inline bool OXTPrinter::GetJobCollate(void) const
 
 inline OXTStringRef OXTPrinter::GetJobName(void) const
 {
-	return m_job_name;
+	return *m_job_name;
 }
 	
 inline OXTPrinterDuplexMode OXTPrinter::GetJobDuplex(void) const
@@ -555,7 +560,7 @@ inline OXTPrinterPageRangeCount OXTPrinter::GetJobRangeCount(void) const
 
 inline const OXTInterval* OXTPrinter::GetJobRanges(void) const
 {
-	return m_job_ranges;
+	return *m_job_ranges;
 }
 
 inline int OXTPrinter::GetJobPageNumber(void) const
@@ -627,9 +632,9 @@ protected:
 	OXTPrinterDialogResult DoPageSetup(bool p_window_modal, Window p_owner);
 
 private:
-	OXTStringRef m_device_name;
+	OXTAutoStringRef m_device_name;
 	OXTCustomPrintingDevice *m_device;
-	OXTArrayRef m_device_options;
+	OXTAutoArrayRef m_device_options;
 };
 
 bool MCCustomPrinterCreate(OXTStringRef p_destination, OXTStringRef p_filename, OXTArrayRef p_options, OXTCustomPrinter*& r_printer);

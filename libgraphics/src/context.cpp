@@ -264,7 +264,7 @@ static bool OXTGContextLayerCreateSoftware(uint32_t p_width, uint32_t p_height, 
 	t_bitmap.setInfo(t_info);
 
 	// Allocate the pixels for the bitmap
-	if (t_bitmap.tryAllocPixels())
+	if (OXTGMadeWithMemory(t_bitmap.tryAllocPixels()))
 	{
 		t_bitmap.eraseARGB(0, 0, 0, 0);
 		sk_sp<SkCanvas> t_canvas(new (nothrow) SkCanvas(t_bitmap));
@@ -426,7 +426,7 @@ static bool OXTGContextCreateSoftware(uint32_t p_width, uint32_t p_height, bool 
 	t_bitmap.setInfo(t_info);
 
 	// Allocate the pixels for the bitmap
-	if (t_bitmap.tryAllocPixels())
+	if (OXTGMadeWithMemory(t_bitmap.tryAllocPixels()))
 	{
 		t_bitmap.eraseARGB(0, 0, 0, 0);
 		return OXTGContextCreateWithBitmap(t_bitmap, r_context);
@@ -1018,7 +1018,12 @@ static void OXTGContextRenderEffect(OXTGContextRef self, const SkMask& p_mask, O
 			t_tmp_mask . fFormat = p_mask . fFormat;
 			t_tmp_mask . fBounds = p_mask . fBounds;
 			t_tmp_mask . fRowBytes = p_mask . fRowBytes;
-			t_tmp_mask . fImage = SkMask::AllocImage(p_mask . computeImageSize());
+			t_tmp_mask . fImage = OXTGMaskAllocImage(p_mask . computeImageSize());
+			if (t_tmp_mask . fImage == nullptr)
+			{
+				SkMask::FreeImage(t_old_blurred_mask_fImage);
+				return;
+			}
 			
 			uint8_t *t_mask_ptr = nullptr;
 			uint8_t *t_shape_ptr =
@@ -1159,32 +1164,44 @@ static void OXTGContextRenderEffects(OXTGContextRef self, OXTGContextLayerRef p_
 	t_child_mask . fFormat = SkMask::kA8_Format;
 	t_child_mask . fBounds . set(p_child -> origin_x, p_child -> origin_y, p_child -> origin_x + t_child_bitmap . width(), p_child -> origin_y + t_child_bitmap . height());
 	t_child_mask . fRowBytes = t_child_mask . fBounds . width();
-	t_child_mask . fImage = SkMask::AllocImage(t_child_mask . computeImageSize());
-	for(int y = 0; y < t_child_bitmap . height(); y++)
+	t_child_mask . fImage = OXTGMaskAllocImage(t_child_mask . computeImageSize());
+	
+	// (Without memory for the mask the layer is drawn without its effects)
+	OXTGBitmapEffects t_effects = p_effects;
+	if (t_child_mask . fImage == nullptr)
+	{
+		t_effects . has_color_overlay = false;
+		t_effects . has_inner_glow = false;
+		t_effects . has_inner_shadow = false;
+		t_effects . has_outer_glow = false;
+		t_effects . has_drop_shadow = false;
+	}
+	
+	for(int y = 0; t_child_mask . fImage != nullptr && y < t_child_bitmap . height(); y++)
 		for(int x = 0; x < t_child_bitmap . width(); x++)
 			t_child_mask . fImage[y * t_child_mask . fRowBytes + x] = *(((uint32_t *)t_child_bitmap . getPixels()) + y * t_child_bitmap . rowBytes() / 4 + x) >> 24;
 	
-	if (p_effects . has_drop_shadow)
+	if (t_effects . has_drop_shadow)
 		OXTGContextRenderEffect(self,
 							   t_child_mask,
-							   OXTGSizeMake(p_effects . drop_shadow . size, p_effects . drop_shadow . size),
-							   OXTGSizeMake(p_effects . drop_shadow . x_offset, p_effects . drop_shadow . y_offset),
-							   p_effects . drop_shadow . spread,
-							   p_effects . drop_shadow . knockout ? kOXTGBlurTypeOuter : kOXTGBlurTypeNormal,
-							   p_effects . drop_shadow . color,
-							   p_effects . drop_shadow . blend_mode);
+							   OXTGSizeMake(t_effects . drop_shadow . size, t_effects . drop_shadow . size),
+							   OXTGSizeMake(t_effects . drop_shadow . x_offset, t_effects . drop_shadow . y_offset),
+							   t_effects . drop_shadow . spread,
+							   t_effects . drop_shadow . knockout ? kOXTGBlurTypeOuter : kOXTGBlurTypeNormal,
+							   t_effects . drop_shadow . color,
+							   t_effects . drop_shadow . blend_mode);
 	
-	if (p_effects . has_outer_glow)
+	if (t_effects . has_outer_glow)
 		OXTGContextRenderEffect(self,
 							   t_child_mask,
-							   OXTGSizeMake(p_effects . outer_glow . size, p_effects . outer_glow . size),
+							   OXTGSizeMake(t_effects . outer_glow . size, t_effects . outer_glow . size),
 							   OXTGSizeMake(0.0, 0.0),
-							   p_effects . outer_glow . spread,
+							   t_effects . outer_glow . spread,
 							   kOXTGBlurTypeNormal,
-							   p_effects . outer_glow . color,
-							   p_effects . outer_glow . blend_mode);
+							   t_effects . outer_glow . color,
+							   t_effects . outer_glow . blend_mode);
 							   
-	if (!p_effects . isolated)
+	if (!t_effects . isolated)
 	{
 		// Render the layer itself (using the layer's alpha and blend mode - well, if we can agree that's a good change!).
 		self->layer->canvas->save();
@@ -1193,30 +1210,30 @@ static void OXTGContextRenderEffects(OXTGContextRef self, OXTGContextLayerRef p_
 		self->layer->canvas->restore();
 	}
 	
-	if (p_effects . has_inner_shadow)
+	if (t_effects . has_inner_shadow)
 		OXTGContextRenderEffect(self,
 							   t_child_mask,
-							   OXTGSizeMake(p_effects . inner_shadow . size, p_effects . inner_shadow . size),
-							   OXTGSizeMake(p_effects . inner_shadow . x_offset, p_effects . inner_shadow . y_offset),
-							   p_effects . inner_shadow . spread,
+							   OXTGSizeMake(t_effects . inner_shadow . size, t_effects . inner_shadow . size),
+							   OXTGSizeMake(t_effects . inner_shadow . x_offset, t_effects . inner_shadow . y_offset),
+							   t_effects . inner_shadow . spread,
 							   kOXTGBlurTypeInvertedInner,
-							   p_effects . inner_shadow . color,
-							   p_effects . inner_shadow . blend_mode);
+							   t_effects . inner_shadow . color,
+							   t_effects . inner_shadow . blend_mode);
 	
-	if (p_effects . has_inner_glow)
+	if (t_effects . has_inner_glow)
 		OXTGContextRenderEffect(self,
 							   t_child_mask,
-							   OXTGSizeMake(p_effects . inner_glow . size, p_effects . inner_glow . size),
+							   OXTGSizeMake(t_effects . inner_glow . size, t_effects . inner_glow . size),
 							   OXTGSizeMake(0.0, 0.0),
-							   p_effects . inner_glow . spread,
-							   p_effects . inner_glow . inverted ? kOXTGBlurTypeInvertedInner : kOXTGBlurTypeInner,
-							   p_effects . inner_glow . color,
-							   p_effects . inner_glow . blend_mode);
+							   t_effects . inner_glow . spread,
+							   t_effects . inner_glow . inverted ? kOXTGBlurTypeInvertedInner : kOXTGBlurTypeInner,
+							   t_effects . inner_glow . color,
+							   t_effects . inner_glow . blend_mode);
 	
-	if (p_effects . has_color_overlay)
+	if (t_effects . has_color_overlay)
 	{
 		OXTGColor t_color;
-		t_color = p_effects . color_overlay . color;
+		t_color = t_effects . color_overlay . color;
 		
 		// MW-2013-10-31: [[ Bug 11325 ]] Apply the opacity to the mask.
 		uint8_t *t_blur_ptr;
@@ -1235,7 +1252,7 @@ static void OXTGContextRenderEffects(OXTGContextRef self, OXTGContextLayerRef p_
 		t_paint . setStyle(SkPaint::kFill_Style);
 		t_paint . setColor(OXTGColorToSkColor(t_color));
 		
-		t_paint.setBlendMode(OXTGBlendModeToSkBlendMode(p_effects.color_overlay.blend_mode));
+		t_paint.setBlendMode(OXTGBlendModeToSkBlendMode(t_effects.color_overlay.blend_mode));
 
 		OXTGMaskedDeviceFill(*self->layer->canvas, t_child_mask, t_paint);
 	}
@@ -1278,8 +1295,12 @@ void OXTGContextEnd(OXTGContextRef self)
 		t_in_layer = false;	
 		if (self -> state -> opacity != 1.0f || self -> state -> blend_mode != kOXTGBlendModeSourceOver)
 		{
+			SkBaseDevice *t_device = self -> layer -> canvas -> getTopDevice();
 			self -> layer -> canvas -> saveLayer(NULL, &t_paint);
 			t_in_layer = true;
+			// (Skia goes on without the layer when there is no memory for it)
+			if (self -> layer -> canvas -> getTopDevice() == t_device && !self -> layer -> canvas -> isClipEmpty())
+				self -> is_valid = OXTGMadeWithMemory(false);
 		}
 		OXTGContextRenderEffects(self, t_child_layer, t_child_layer -> effects);
 		if (t_in_layer)
@@ -1322,6 +1343,15 @@ void OXTGContextSetBlendMode(OXTGContextRef self, OXTGBlendMode p_mode)
 	self -> state -> blend_mode = p_mode;	
 }
 
+// Skia ends the program when it has no memory for the edges of a path. (A stroke has an edge on each
+// side of the line, and its joins. A line without a width is drawn as it is.)
+static bool OXTGPathHasMemoryForEdges(OXTGPathRef p_path, int p_edges_per_point)
+{
+	size_t t_points = size_t(p_path -> path -> countPoints());
+	return t_points <= kOXTGPathSmallSize ||
+			OXTGHasMemoryFor(t_points * p_edges_per_point * kOXTGPathEdgeBytesPerPoint);
+}
+
 // IM-2013-09-03: [[ RefactorGraphics ]] add new function to replace the context clip rect
 void OXTGContextSetClipToRect(OXTGContextRef self, OXTGRectangle p_rect)
 {
@@ -1348,6 +1378,12 @@ void OXTGContextClipToPath(OXTGContextRef self, OXTGPathRef p_path)
     if (!OXTGContextIsValid(self) || !OXTGPathIsValid(p_path))
         return;
     
+    if (!OXTGPathHasMemoryForEdges(p_path, 1))
+    {
+        self -> is_valid = false;
+        return;
+    }
+    
     self -> layer -> canvas -> clipPath(*p_path -> path, SkRegion::kIntersect_Op, self -> state -> should_antialias);
 }
 
@@ -1373,7 +1409,11 @@ void OXTGContextClipToRegion(OXTGContextRef self, OXTGRegionRef p_region)
 		return;
 	}
 	
-	/* UNCHECKED */ OXTGRegionCopyWithTransform(p_region, OXTGContextGetDeviceTransform(self), t_transformed);
+	if (!OXTGRegionCopyWithTransform(p_region, t_transform, t_transformed))
+	{
+		self -> is_valid = false;
+		return;
+	}
 	
 	OXTGContextClipToDeviceRegion(self, t_transformed);
 	
@@ -2128,7 +2168,7 @@ static bool OXTGContextFillPath(OXTGContextRef self, OXTGPathRef p_path)
     }
     
 	SkPaint t_paint;
-	if (!OXTGContextSetupFill(self, t_paint, true))
+	if (!OXTGContextSetupFill(self, t_paint, true) || !OXTGPathHasMemoryForEdges(p_path, 1))
     {
         return false;
     }
@@ -2148,7 +2188,8 @@ static bool OXTGContextStrokePath(OXTGContextRef self, OXTGPathRef p_path)
     }
 		
 	SkPaint t_paint;
-	if (!OXTGContextSetupStroke(self, t_paint))
+	if (!OXTGContextSetupStroke(self, t_paint) ||
+		(t_paint . getStrokeWidth() != 0 && !OXTGPathHasMemoryForEdges(p_path, 4)))
     {
         return false;
     }
@@ -2264,6 +2305,12 @@ void OXTGContextClip(OXTGContextRef self)
 	if (!OXTGContextIsValid(self))
 		return;
 	
+	if (!OXTGPathIsValid(self -> path) || !OXTGPathHasMemoryForEdges(self -> path, 1))
+	{
+		self -> is_valid = false;
+		return;
+	}
+	
 	self -> path -> path -> setFillType(OXTGFillRuleToSkFillType(self -> state -> fill_rule));
 	self -> layer -> canvas -> clipPath(*self -> path -> path, SkRegion::kIntersect_Op, self -> state -> should_antialias);
 	OXTGPathRelease(self -> path);
@@ -2277,6 +2324,10 @@ static bool OXTGContextDrawSkBitmap(OXTGContextRef self, const SkBitmap &p_bitma
 	bool t_success;
 	t_success = true;
 	
+	// (A mask that is painted with nothing isn't seen)
+	if (p_bitmap . colorType() == SkColorType::kAlpha_8_SkColorType && self -> state -> fill_paint == nullptr)
+		return true;
+
 	SkPaint t_paint;
 	if (t_success)
 	{
@@ -2358,7 +2409,15 @@ static bool OXTGContextDrawSkBitmap(OXTGContextRef self, const SkBitmap &p_bitma
 					t_paint  .setFilterQuality(SkFilterQuality::kHigh_SkFilterQuality);
 					break;
 			}
+			
+			// (Skia makes smaller copies of the bitmap, a third of its size together, and ends the
+			// program when there is no memory for them)
+			if (p_filter >= kOXTGImageFilterMedium && t_matrix . getMinScale() < 1)
+				t_success = OXTGHasMemoryFor(p_bitmap . getSize() / 3);
 		}
+		
+		if (!t_success)
+			return false;
 		
 		SkRect t_src_rect = SkRect::Make(p_bitmap.bounds());
 		if (p_src != nil)
@@ -2432,7 +2491,8 @@ void OXTGTextMeasureCacheInitialize(void)
     // MM-2014-01-09: [[ Bug 11623 ]] Make sure we initialise globals otherwise old values will be present on Android after restart.
     s_measure_cache = NULL;
 	srand(time(NULL));
-	/* UNCHECKED */ OXTGCacheTableCreate(kOXTGTextMeasureCacheTableSize, kOXTGTextMeasureCacheMaxOccupancy, kOXTGTextMeasureCacheByteSize, s_measure_cache);
+	// (Each text is measured anew without it)
+	OXTGCacheTableCreate(kOXTGTextMeasureCacheTableSize, kOXTGTextMeasureCacheMaxOccupancy, kOXTGTextMeasureCacheByteSize, s_measure_cache);
 }
 
 void OXTGTextMeasureCacheFinalize(void)
@@ -2529,9 +2589,8 @@ OXTGFloat OXTGContextMeasurePlatformText(OXTGContextRef self, const unichar_t *p
         return t_width;
 	}
 	
-	if (!t_success)
-		OXTMemoryDelete(t_key);
-	return 0.0;
+	// (Without the cache, or a key for it)
+	return __OXTGContextMeasurePlatformText(self, p_text, p_length, p_font, p_transform);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

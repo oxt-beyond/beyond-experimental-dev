@@ -19,7 +19,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 /*
 Long texts and binary data that are put together from many pieces. The memory of
 a text grows ahead of what is put after it, by an eighth, once it has become too
-small twice (__OXTMemoryGrow, libfoundation/src/foundation-core.cpp), and a copy
+small twice (__OXTMemoryGrow, libfoundation/src/foundation-memory.cpp), and a copy
 of a long one that a script makes on the way leaves it that room. These tests
 hold every way of adding to what a script gets: each piece is where it belongs,
 a copy never sees what comes later, and where there is no memory for the eighth

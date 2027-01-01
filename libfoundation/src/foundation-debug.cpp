@@ -31,10 +31,13 @@ void __OXTLog(const char *p_file, uint32_t p_line, const char *p_format, ...)
 
     va_list t_args;
     va_start(t_args, p_format);
-    /* UNCHECKED */ OXTStringFormatV(&t_message, p_format, t_args);
+    bool t_success;
+    t_success = OXTStringFormatV(&t_message, p_format, t_args);
     va_end(t_args);
 
-    __OXTLogString(p_file, p_line, *t_message);
+    // (without memory for the line, the log is without it)
+    if (t_success)
+        __OXTLogString(p_file, p_line, *t_message);
 }
 
 #endif

@@ -118,7 +118,11 @@ bool removeURLInfo(OXTUrlInfo *p_info)
 		return false;
 
 	if (s_urlinfo_list == p_info)
+	{
 		s_urlinfo_list = p_info->next;
+		deleteUrlInfo(p_info);
+		return true;
+	}
 	else
 	{
 		OXTUrlInfo *t_prev = s_urlinfo_list;
@@ -149,6 +153,9 @@ bool OXTSystemLoadUrl(OXTStringRef p_url, OXTSystemUrlCallback p_callback, void 
 	{
 		OXTAndroidEngineCall("setURLTimeout", "vi", nil, (int32_t)OXTNetworkConnectionSettings() . socket_timeout);
 		OXTAndroidEngineCall("loadURL", "bixx", &t_success, t_info->id, p_url, OXTNetworkConnectionSettings() . http_headers);
+		// (Then nothing is heard of it)
+		if (!t_success)
+			removeURLInfo(t_info);
 	}
 
 	return t_success;
@@ -165,6 +172,8 @@ bool OXTSystemPostUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, 
 	{
 		OXTAndroidEngineCall("setURLTimeout", "vi", nil, (int32_t)OXTNetworkConnectionSettings() . socket_timeout);
 		OXTAndroidEngineCall("postURL", "bixxd", &t_success, t_info->id, p_url, OXTNetworkConnectionSettings() . http_headers, p_data);
+		if (!t_success)
+			removeURLInfo(t_info);
 	}
 
 	return t_success;
@@ -183,6 +192,8 @@ bool OXTSystemPutUrl(OXTStringRef p_url, OXTDataRef p_data, uint32_t p_length, O
         
         OXTAndroidEngineCall("setURLTimeout", "vi", nil, (int32_t)OXTNetworkConnectionSettings() . socket_timeout);
         OXTAndroidEngineCall("putURL", "bixxd", &t_success, t_info->id, p_url, OXTNetworkConnectionSettings() . http_headers, p_data);
+        if (!t_success)
+            removeURLInfo(t_info);
     }
     
     return t_success;
@@ -256,15 +267,12 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doUrlDidReceiveData(JNIEnv
 
 	if (getURLInfo(id, t_info))
 	{
-		// get bytes from byte[] object
-		jbyte *t_bytes = env->GetByteArrayElements(bytes, nil);
-
         // AL_2014-07-15: [[ Bug 12478 ]] Pass a DataRef to url callbacks
+		// (Nil says that there was no memory for it)
 		OXTAutoDataRef t_data;
-		OXTJavaByteArrayToDataRef(env, bytes, &t_data);
+		if (!OXTJavaByteArrayToDataRef(env, bytes, &t_data))
+			t_data . Reset();
 		t_info->callback(t_info->context, kOXTSystemUrlStatusLoading, *t_data);
-        // PM-2015-02-11: [[ Bug 14515 ]] Unpin the bytes array in the JNI to prevent a crash
-        env->ReleaseByteArrayElements(bytes, t_bytes, 0);
 	}
 }
 
@@ -291,7 +299,8 @@ JNIEXPORT void JNICALL Java_com_runrev_android_Engine_doUrlError(JNIEnv *env, jo
 	{
         // AL_2014-07-15: [[ Bug 12478 ]] Error is passed to callback as StringRef
 		OXTAutoStringRef t_error;
-        OXTJavaStringToStringRef(env, error_string, &t_error);
+        if (!OXTJavaStringToStringRef(env, error_string, &t_error) || *t_error == nil)
+            t_error = kOXTEmptyString;
 		t_info->callback(t_info->context, kOXTSystemUrlStatusError, *t_error);
 
 		removeURLInfo(t_info);

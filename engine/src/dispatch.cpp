@@ -134,7 +134,7 @@ OXTDispatch::OXTDispatch()
     // AL-2015-02-10: [[ Standalone Inclusions ]] Add resource mapping array to OXTDispatch. This stores
     //  any universal name / relative path pairs included in a standalone executable for locating included
     //  resources.
-    /* UNCHECKED */ OXTArrayCreateMutable(m_library_mapping);
+    OXTMust(OXTArrayCreateMutable(m_library_mapping));
 }
 
 OXTDispatch::~OXTDispatch()
@@ -277,6 +277,7 @@ void OXTDispatch::destroystack(OXTStack *sptr, Boolean needremove)
              * only called when it is known that no script is running from the
              * stack. */
             t_substacks -> dodel();
+            OXTAssert(sptr -> getsubstacks() != t_substacks);
             delete t_substacks;
             
             /* Refetch the substacks list - the substack we just processed will

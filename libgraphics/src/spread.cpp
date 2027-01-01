@@ -14,6 +14,10 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #include "graphics.h"
 #include "graphics-internal.h"
 
@@ -173,7 +177,16 @@ void dilateDistanceXY(const uint8_t *src, uint8_t *dst, int xradius, int yradius
     // Allocate memory for the loop
     size_t t_mem_size = new_width * new_height;
 	uint8_t *buffer;
-	/* UNCHECKED */ buffer = (uint8_t*)malloc(t_mem_size);
+	buffer = (uint8_t*)malloc(t_mem_size);
+
+	// (Without memory for it nothing is seen of the effect)
+	if (buffer == NULL)
+	{
+		memset(dst, 0, t_mem_size);
+		r_new_width = new_width;
+		r_new_height = new_height;
+		return;
+	}
 
     // All the destination pixels are set to the infinite distance initially
     memset(buffer, 255, t_mem_size);

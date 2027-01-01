@@ -51,7 +51,7 @@ void OXTObject::setname(OXTNameRef p_new_name)
 void OXTObject::setname_cstring(const char *p_new_name)
 {
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTNameCreateWithNativeChars((const char_t*)p_new_name, OXTCStringLength(p_new_name), &t_name);
+	OXTMust(OXTNameCreateWithNativeChars((const char_t*)p_new_name, OXTCStringLength(p_new_name), &t_name));
 	setname(*t_name);
 }
 

@@ -1364,10 +1364,10 @@ struct OXTObjectPtr
 //  and byte indices if it is a dataref.
 struct OXTMarkedText
 {
-    OXTValueRef text;
-    uint32_t start, finish;
+    OXTValueRef text = nullptr;
+    uint32_t start = 0, finish = 0;
     // SN-2014-09-03: [[ Bug 13314 ]] OXTMarkedText::changed updated to store the number of chars appended
-    uindex_t changed;
+    uindex_t changed = 0;
 };
 
 struct OXTObjectChunkPtr

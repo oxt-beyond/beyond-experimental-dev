@@ -36,6 +36,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "stack.h"
 #include "stack-host.h"
 #include "util.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -78,8 +79,9 @@ OXTStack *OXTDispatch::findstackname(OXTNameRef p_name)
 	if (!OXTStackGetHost() -> LoadStack(OXTNameGetString(p_name), tstk))
 	{
 		OXTAutoStringRef t_name;
-		/* UNCHECKED */ OXTStringMutableCopy(OXTNameGetString(p_name), &t_name);
-		/* UNCHECKED */ OXTStringLowercase(*t_name, kOXTLocaleBasic);
+		if (!OXTStringMutableCopy(OXTNameGetString(p_name), &t_name))
+			return NULL;
+		OXTOrTellScript(OXTStringLowercase(*t_name, kOXTLocaleBasic));
 		
 		// Remove all special characters from the input string
 		// TODO: what about other 'special' chars added by unicode?
@@ -89,15 +91,17 @@ OXTStack *OXTDispatch::findstackname(OXTNameRef p_name)
 		for (uindex_t i = 0; i < OXTStringGetLength(*t_name); i++)
 		{
 			if (OXTStringFirstIndexOfChar(t_replace, OXTStringGetCharAtIndex(*t_name, i), 0, kOXTStringOptionCompareExact, t_offset))
-				/* UNCHECKED */ OXTStringReplace(*t_name, OXTRangeMake(i, 1), OXTSTR("_"));
+				OXTOrTellScript(OXTStringReplace(*t_name, OXTRangeMake(i, 1), OXTSTR("_")));
 		}
 		
 		OXTAutoStringRef t_name_mc;
-		/* UNCHECKED */ OXTStringFormat(&t_name_mc, "%@.mc", *t_name);
+		if (!OXTStringFormat(&t_name_mc, "%@.mc", *t_name))
+			return NULL;
 		if (!OXTStackGetHost() -> LoadStack(*t_name_mc, tstk))
 		{
 			OXTAutoStringRef t_name_rev;
-			/* UNCHECKED */ OXTStringFormat(&t_name_rev, "%@.rev", *t_name);
+			if (!OXTStringFormat(&t_name_rev, "%@.rev", *t_name))
+				return NULL;
 			if (!OXTStackGetHost() -> LoadStack(*t_name_rev, tstk))
 				return NULL;
 		}
@@ -143,7 +147,7 @@ OXTObject *OXTDispatch::getobjname(Chunk_term type, OXTNameRef p_name)
         uindex_t t_colon;
         t_colon = 0;
         if (OXTStringFirstIndexOfChar(OXTNameGetString(p_name), ':', 0, kOXTCompareExact, t_colon))
-			/* UNCHECKED */ t_image_name = OXTValueRetain(p_name);
+			t_image_name = OXTValueRetain(p_name);
 		
 		OXTImage *iptr = imagecache;
 		if (iptr != NULL)
@@ -191,21 +195,32 @@ check:
                 else
                 {
                     OXTAutoStringRef t_output_str;
-                    /* UNCHECKED */ ctxt -> ConvertToString(*t_output, &t_output_str);
+                    if (!ctxt -> ConvertToString(*t_output, &t_output_str))
+                    {
+                        OXTOrTellIfNoMemory(false);
+                        return NULL;
+                    }
                     
+                    bool t_is_copied;
                     if (OXTStringIsNative(*t_output_str))
                     {
                         const char_t *t_bytes = OXTStringGetNativeCharPtr(*t_output_str);
-                        OXTDataCreateWithBytes((byte_t*)t_bytes, OXTStringGetLength(*t_output_str), &t_data);
+                        t_is_copied = OXTDataCreateWithBytes((byte_t*)t_bytes, OXTStringGetLength(*t_output_str), &t_data);
                     }
                     else
                     {
                         const unichar_t *t_bytes = OXTStringGetCharPtr(*t_output_str);
-                        OXTDataCreateWithBytes((byte_t*)t_bytes, OXTStringGetLength(*t_output_str) * 2, &t_data);
+                        t_is_copied = OXTDataCreateWithBytes((byte_t*)t_bytes, OXTStringGetLength(*t_output_str) * 2, &t_data);
+                    }
+                    if (!t_is_copied)
+                    {
+                        OXTNoMemoryTellScript();
+                        return NULL;
                     }
                 }
                 
 				iptr = new (nothrow) OXTImage;
+				OXTMust(iptr != nullptr);
                 iptr->appendto(imagecache);
                 iptr->SetText(*ctxt, *t_data);
 				iptr->setname(*t_image_name);

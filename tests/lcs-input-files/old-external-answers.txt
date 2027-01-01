@@ -1,0 +1,87 @@
+getGlobal gShared : yes: shared
+getGlobal gNowhere : no
+setGlobal gShared changed caf<233>: yes: 
+gShared: changed caf<233>
+setGlobal gNew new: yes: 
+getGlobal gNew : yes: new
+fieldByName nothing words: yes: one<10>caf<233>
+fieldByName true words: yes: one<10>caf<233>
+fieldByName false words: no
+fieldByName nothing caf<233>: yes: two
+fieldByName nothing nowhere: no
+fieldByNum nothing 2: yes: two
+fieldByNum nothing 9: no
+fieldById nothing : yes: one<10>caf<233>
+fieldById nothing 1003: yes: one<10>caf<233>
+fieldById nothing 7: no
+setFieldByName nothing words: yes: 
+field: new caf
+setFieldByNum nothing 2: yes: 
+field: by number
+setFieldById nothing 1003: yes: 
+field: by id
+setFieldByName nothing nowhere: no
+imageByName nothing picture: yes: 
+imageByName nothing nowhere: no
+imageByNum nothing 1: yes: 
+imageByNum nothing 9: no
+imageById nothing 1005: yes: 
+imageByLongId image id 1005 of card id 1002 of stack "Asks" : yes: 
+imageByLongId field id 1003 of card id 1002 of stack "Asks" : no
+imageByLongId not an image : no
+value 1 + 2 : yes: 3
+value toUpper("caf<233>") : yes: CAF<201>
+value 1 + : no
+value 1 div 0 : no
+message put 5 into gShared : yes: 
+gShared: changed caf<233>
+message no such message 1,2 : no
+toUTF8 caf<233> : yes: caf<195><169>
+toNative caf<233> : yes: caf
+file / : yes: 
+nothing said: true
+getVariable tPlain : yes: text, caf<233>
+getVariable tArray : yes: 
+getVariable tNowhere : no
+getVariable tArray[a] : no
+setVariable tPlain changed caf<233>: yes: 
+tPlain: changed caf<233>
+setVariable tNew new: yes: 
+tNew: new
+getElement tPlain : yes: changed caf<233>
+getElement tArray a: yes: first
+getElement tArray b: yes: caf<233>
+getElement tArray caf<233>: yes: 
+getElement tArray nothing: yes: 
+getElement tArray : yes: 
+getElement tBinary zero: yes: 0x0
+getElement tNested a: yes: 
+getElement tNested[a] b: no
+getElement tNowhere a: no
+setElement tArray c: yes: 
+tArray["c"]: third<0>
+setElement tArray caf<233>: yes: 
+tArray["caf<233>"]: fourth<0>
+setElement tPlain : yes: 
+tPlain: plain<0>
+setElement tPlain k: yes: 
+tPlain["k"]: key<0>
+setElement tNested[a] c: no
+tNested["a"]["c"]: 
+getArray tArray : yes: a=first;b=caf<233>;c=third0;caf<233>=fourth0;
+getArray tPlain : yes: k=key0;
+getArray tString : yes: 
+getArray tNowhere : no
+getArray tNested : yes: a=;
+getArray tNested[a] : no
+setArray tNew caf<233>: yes: 
+tNew["caf<233>"]: caf<233>
+getArray tNew : yes: caf<233>=caf<233>;x=x;
+setNumbered tNew one: yes: 
+tNew[1]: one
+getArray tNew : yes: 1=one;
+setArray tNested[a] y: no
+tNested["a"]["y"]: 
+value tString & "!" : yes: just text!
+message put 7 into tString : yes: 
+tString: just text

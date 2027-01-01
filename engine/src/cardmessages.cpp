@@ -44,7 +44,9 @@ namespace
 
 typedef std::vector<OXTGroupHandle> Groups;
 
-// The groups that are on a card, the lowest layer first
+// The groups that are on a card, the lowest layer first. (A card of a damaged
+// stack file can have the same group twice. It is told once: the second time
+// was always the one after the first, and its turn came again and again.)
 void GetGroups(OXTCard *p_card, Groups& r_groups)
 {
 	OXTObjptr *t_control = p_card->getfirstref();
@@ -53,7 +55,8 @@ void GetGroups(OXTCard *p_card, Groups& r_groups)
 	do
 	{
 		OXTGroup *t_group = t_control->getrefasgroup();
-		if (t_group != nullptr)
+		if (t_group != nullptr &&
+			std::find(r_groups.begin(), r_groups.end(), t_group->GetHandle()) == r_groups.end())
 			r_groups.push_back(t_group->GetHandle());
 		t_control = t_control->next();
 	}

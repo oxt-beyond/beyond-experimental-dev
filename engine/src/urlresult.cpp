@@ -37,7 +37,7 @@ static OXTVariable *s_url_result = nil;
 
 void OXTUrlResultInitialize(void)
 {
-	/* UNCHECKED */ OXTVariable::createwithname(OXTNAME("MCurlresult"), s_url_result);
+	OXTMust(OXTVariable::createwithname(OXTNAME("MCurlresult"), s_url_result));
 }
 
 void OXTUrlResultFinalize(void)
@@ -56,10 +56,10 @@ bool OXTUrlResultSet(OXTValueRef p_value)
 	return s_url_result -> setvalueref(p_value);
 }
 
-void OXTUrlResultAppend(OXTStringRef p_text)
+bool OXTUrlResultAppend(OXTStringRef p_text)
 {
 	OXTExecContext ctxt;
-	s_url_result -> set(ctxt, p_text, kOXTVariableSetAfter);
+	return s_url_result -> set(ctxt, p_text, kOXTVariableSetAfter);
 }
 
 OXTValueRef OXTUrlResultGet(void)

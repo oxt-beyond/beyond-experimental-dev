@@ -56,6 +56,8 @@ public:
 
 	void Add(int p_descriptor)
 	{
+		// (Clear made room for it)
+		OXTAssert(m_sets.Ptr() != nil);
 		FD_SET(p_descriptor % FD_SETSIZE, &m_sets[p_descriptor / FD_SETSIZE]);
 	}
 
@@ -258,7 +260,7 @@ void OXTSocketWatcher::Run(void)
 			else if (t_events != 0)
 			{
 				t_socket.events = t_events;
-				/* UNCHECKED */ t_found.Push(t_socket);
+				OXTMust(t_found.Push(t_socket));
 			}
 		}
 		// (whatever else it is, it need not take a processor)

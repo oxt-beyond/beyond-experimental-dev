@@ -1666,13 +1666,16 @@ void OXTSubwindow::exec_ctxt(OXTExecContext &ctxt)
                             if (!ctxt . EvalExprAsStringRef(aligned, EE_SUBWINDOW_BADEXP, &t_alignment))
                                 return;
 
-                            OXTStringCopy(*t_position_data, &t_position);
+                            t_position = *t_position_data;
                         }
 						else if (OXTStringFirstIndexOfChar(*t_position_data, ',', 0, kOXTCompareExact, t_delimiter))
 						{
-							OXTStringCopySubstring(*t_position_data, OXTRangeMake(0, t_delimiter), &t_position);
-							t_delimiter++;
-							OXTStringCopySubstring(*t_position_data, OXTRangeMakeMinMax(t_delimiter, OXTStringGetLength(*t_position_data)), &t_alignment);
+							if (!OXTStringCopySubstring(*t_position_data, OXTRangeMake(0, t_delimiter), &t_position) ||
+								!OXTStringCopySubstring(*t_position_data, OXTRangeMakeMinMax(t_delimiter + 1, OXTStringGetLength(*t_position_data)), &t_alignment))
+							{
+								ctxt . Throw();
+								return;
+							}
 						}
                         // AL-2014-04-07: [[ Bug 12138 ]] 'drawer ... at <position>' codepath resulted in t_position uninitialised
                         else

@@ -2022,12 +2022,14 @@ bool OXTXBMImageLoader::LoadHeader(uint32_t &r_width, uint32_t &r_height, uint32
 	}
 
 	if (t_success)
+		t_success = OXTStringCreateWithCString(t_name, r_name);
+
+	if (t_success)
 	{
 		r_width = t_width;
 		r_height = t_height;
 		r_xhot = t_xhot;
 		r_yhot = t_yhot;
-		/* UNCHECKED */ OXTStringCreateWithCString(t_name, r_name);
 		r_frame_count = 1;
 	}
 	else
@@ -2257,7 +2259,8 @@ static bool xpm_parse_color(const char *p_line, uindex_t p_color_start, uindex_t
 	{
 		OXTColor t_color;
         OXTAutoStringRef t_s;
-        /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t *) p_line + p_color_start, p_color_end - p_color_start, &t_s);
+        if (!OXTStringCreateWithNativeChars((const char_t *) p_line + p_color_start, p_color_end - p_color_start, &t_s))
+			return false;
 		if (OXTscreen->lookupcolor(*t_s, &t_color))
 		{
 			r_color = OXTGPixelPackNative(t_color.red >> 8, t_color.green >> 8, t_color.blue >> 8, 255);
@@ -2657,7 +2660,8 @@ bool OXTXWDImageLoader::LoadHeader(uint32_t &r_width, uint32_t &r_height, uint32
         // OXT-Beyond: one character more, a zero, as the name in the file may
         // not end in one: what followed it in memory became part of the name.
         t_success = OXTMemoryNewArray(namesize + 1, newname)
-            && IO_read(newname, namesize, stream) == IO_NORMAL;
+            && IO_read(newname, namesize, stream) == IO_NORMAL
+            && OXTStringCreateWithCString(newname, r_name);
 
 	if (t_success)
 	{
@@ -2666,7 +2670,6 @@ bool OXTXWDImageLoader::LoadHeader(uint32_t &r_width, uint32_t &r_height, uint32
 		
 		r_xhot = r_yhot = 0;
 		
-		/* UNCHEKCED */ OXTStringCreateWithCString(newname, r_name);
 		r_frame_count = 1;
 	}
 	else
@@ -2859,7 +2862,7 @@ bool OXTImageEncodeRawTrueColor(OXTImageBitmap *p_bitmap, IO_handle p_stream, Ex
 	t_success = OXTMemoryAllocate(t_stride, t_row_buffer);
 
 	uint8_t *t_src_ptr = (uint8_t*)p_bitmap->data;
-	for (uindex_t y = 0; y < p_bitmap->height; y++)
+	for (uindex_t y = 0; t_success && y < p_bitmap->height; y++)
 	{
 		switch (p_format)
 		{

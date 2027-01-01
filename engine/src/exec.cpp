@@ -51,6 +51,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "statemnt.h"
 #include "scriptpt.h"
 #include "newobj.h"
+#include "nomemory.h"
 #include "callstack.h"
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -213,8 +214,9 @@ static bool OXTExecConvertTextToReal(OXTExecContext& ctxt, OXTStringRef p_text, 
         
         if (!OXTTypeConvertStringToReal(p_text, t_number, t_convert_octals))
         {
-            if (!t_convert_octals)
-                OXTStringSetIsNotNumeric(p_text);
+            // (Text that could not be read for want of memory may be a number)
+            if (!t_convert_octals && !OXTNoMemoryIsWhy())
+                (void)OXTStringSetIsNotNumeric(p_text);
             return false;
         }
 
@@ -224,7 +226,7 @@ static bool OXTExecConvertTextToReal(OXTExecContext& ctxt, OXTStringRef p_text, 
 
         // Converting to octals doesn't generate the 10-based number stored in the string
         if (!t_convert_octals)
-            OXTStringSetNumericValue(p_text, t_number);
+            (void)OXTStringSetNumericValue(p_text, t_number);
     }
     
     r_number = t_number;
@@ -1303,6 +1305,15 @@ void OXTExecContext::LegacyThrow(Exec_errors p_error, uint32_t p_hint)
 	m_stat = ES_ERROR;
 }
 
+Exec_stat OXTNoMemoryDoTell(OXTExecContext& ctxt, Exec_stat p_stat)
+{
+	if (!OXTNoMemoryIsToBeTold(p_stat, !OXTeerror -> isempty()))
+		return p_stat;
+
+	ctxt . LegacyThrow(EE_NO_MEMORY);
+	return ES_ERROR;
+}
+
 bool OXTExecContext::EnsureObjectsAreThere(const std::vector<OXTObjectHandle>& p_objects, Exec_errors p_error)
 {
 	for (const OXTObjectHandle& t_object : p_objects)
@@ -1385,6 +1396,7 @@ static OXT_NOT_DURING_CALLS bool OXTExecContextReadExpression(OXTScriptPoint &sp
 
 void OXTExecContext::eval(OXTExecContext &ctxt, OXTStringRef p_expression, OXTValueRef &r_value, bool p_text)
 {
+    uint32_t t_left_out = OXTNoMemoryGetCount();
     OXTScriptPoint sp(ctxt, p_expression);
     sp.setliteralarrays(!p_text);
     // SN-2015-06-03: [[ Bug 11277 ]] When we are out of handler, then it simply
@@ -1392,8 +1404,8 @@ void OXTExecContext::eval(OXTExecContext &ctxt, OXTStringRef p_expression, OXTVa
     sp.sethandler(ctxt . GetHandler());
     OXTExpression *exp = NULL;
 
-    if (OXTExecContextReadExpression(sp, exp))
-        ctxt . EvalExprAsValueRef(exp, EE_HANDLER_BADEXP, r_value);
+    if (OXTExecContextReadExpression(sp, exp) && OXTNoMemoryGetCount() == t_left_out)
+        (void)ctxt . EvalExprAsValueRef(exp, EE_HANDLER_BADEXP, r_value);
     else
         ctxt . Throw();
 
@@ -1402,6 +1414,7 @@ void OXTExecContext::eval(OXTExecContext &ctxt, OXTStringRef p_expression, OXTVa
 
 void OXTExecContext::eval_ctxt(OXTExecContext &ctxt, OXTStringRef p_expression, OXTExecValue& r_value, bool p_text)
 {
+    uint32_t t_left_out = OXTNoMemoryGetCount();
     OXTScriptPoint sp(ctxt, p_expression);
     sp.setliteralarrays(!p_text);
     // SN-2015-06-03: [[ Bug 11277 ]] When we are out of handler, then it simply
@@ -1409,8 +1422,8 @@ void OXTExecContext::eval_ctxt(OXTExecContext &ctxt, OXTStringRef p_expression, 
     sp.sethandler(ctxt . GetHandler());
     OXTExpression *exp = NULL;
 
-    if (OXTExecContextReadExpression(sp, exp))
-        ctxt . EvaluateExpression(exp, EE_HANDLER_BADEXP, r_value);
+    if (OXTExecContextReadExpression(sp, exp) && OXTNoMemoryGetCount() == t_left_out)
+        (void)ctxt . EvaluateExpression(exp, EE_HANDLER_BADEXP, r_value);
     else
         ctxt . Throw();
 
@@ -1509,6 +1522,7 @@ static OXT_NOT_DURING_CALLS Exec_stat OXTExecContextReadDo(OXTExecContext &ctxt,
 
 void OXTExecContext::doscript(OXTExecContext &ctxt, OXTStringRef p_script, uinteger_t p_line, uinteger_t p_pos, bool p_text)
 {
+    uint32_t t_left_out = OXTNoMemoryGetCount();
     OXTScriptPoint sp(ctxt, p_script);
     sp.setliteralarrays(!p_text);
     OXTStatement *statements = NULL;
@@ -1521,7 +1535,8 @@ void OXTExecContext::doscript(OXTExecContext &ctxt, OXTStringRef p_script, uinte
     stat = OXTExecContextReadDo(ctxt, sp, p_script, p_line, p_pos, statements, count);
     OXTEngineChangeExplicitVariables(oldexplicit);
 
-    if (stat == ES_ERROR)
+    // (Nothing of it runs if there was no memory for a part of it)
+    if (stat == ES_ERROR || OXTNoMemoryGetCount() != t_left_out)
     {
         deletestatements(statements);
         ctxt.Throw();
@@ -1532,7 +1547,7 @@ void OXTExecContext::doscript(OXTExecContext &ctxt, OXTStringRef p_script, uinte
     while (statements != NULL)
     {
         statements->exec_ctxt(ctxt2);
-        stat = ctxt2 . GetExecStat();
+        stat = OXTNoMemoryAfterStatement(ctxt2, ctxt2 . GetExecStat());
         if (stat == ES_ERROR)
         {
             deletestatements(statements);
@@ -1843,7 +1858,7 @@ void OXTExecTypeConvertStringToNumber(OXTExecContext &ctxt, OXTStringRef p_from,
             t_success = ctxt . ConvertToInteger((OXTValueRef)p_from, t_value);
             if (t_success)
             {
-                OXTStringSetNumericValue(p_from, (double)t_value);
+                (void)OXTStringSetNumericValue(p_from, (double)t_value);
                 *(integer_t*)r_to_value = t_value;
             }
             break;
@@ -1854,7 +1869,7 @@ void OXTExecTypeConvertStringToNumber(OXTExecContext &ctxt, OXTStringRef p_from,
             t_success =  ctxt . ConvertToUnsignedInteger((OXTValueRef)p_from, t_value);
             if (t_success)
             {
-                OXTStringSetNumericValue(p_from, (double)t_value);
+                (void)OXTStringSetNumericValue(p_from, (double)t_value);
                 *(uinteger_t*)r_to_value = t_value;
             }
             break;
@@ -1865,7 +1880,7 @@ void OXTExecTypeConvertStringToNumber(OXTExecContext &ctxt, OXTStringRef p_from,
             t_success = ctxt . ConvertToReal((OXTValueRef)p_from, t_value);
             if (t_success)
             {
-                OXTStringSetNumericValue(p_from, (double)t_value);
+                (void)OXTStringSetNumericValue(p_from, (double)t_value);
                 *(float*) r_to_value = (float)t_value;
             }
             break;
@@ -1876,7 +1891,7 @@ void OXTExecTypeConvertStringToNumber(OXTExecContext &ctxt, OXTStringRef p_from,
             t_success = ctxt . ConvertToReal((OXTValueRef)p_from, t_value);
             if (t_success)
             {
-                OXTStringSetNumericValue(p_from, t_value);
+                (void)OXTStringSetNumericValue(p_from, t_value);
                 *(double*)r_to_value = t_value;
             }
             break;
@@ -1962,16 +1977,23 @@ bool OXTExecIsTooDeep(OXTExecContext& ctxt, void *p_here)
     return true;
 }
 
-void OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest)
+bool OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest)
 {
     // Retain the value if one is stored
     if (OXTExecTypeIsValueRef(self . type)
             || (self . type == kOXTExecValueTypeNone && self . valueref_value != nil))
-        OXTValueCopy(self . valueref_value, r_dest . valueref_value);
+    {
+        if (!OXTValueCopy(self . valueref_value, r_dest . valueref_value))
+        {
+            r_dest = OXTExecValue();
+            return false;
+        }
+    }
     else
         r_dest = self;
     
     r_dest . type = self . type;
+    return true;
 }
 
 // Set a valueref in the exec value, taking in account its type
@@ -2084,14 +2106,20 @@ void OXTExecParseSet(OXTExecContext& ctxt, OXTExecSetTypeInfo *p_info, OXTExecVa
     intset_t t_value = 0;
     OXTAutoArrayRef t_split_strings;
     
-    OXTStringSplit(*t_string, OXTSTR(","), nil, kOXTStringOptionCompareExact, &t_split_strings);
+    if (ctxt . HasError())
+        return;
+    if (!OXTStringSplit(*t_string, OXTSTR(","), nil, kOXTStringOptionCompareExact, &t_split_strings))
+    {
+        ctxt . Throw();
+        return;
+    }
     
     for (uindex_t i = 0; i < OXTArrayGetCount(*t_split_strings); i++)
     {
         for (uindex_t j = 0; j < p_info -> count; j++)
         {
             OXTValueRef t_current_string;
-            /* UNCHECKED */ OXTArrayFetchValueAtIndex(*t_split_strings, i + 1, t_current_string);
+            (void)OXTArrayFetchValueAtIndex(*t_split_strings, i + 1, t_current_string);
             if (OXTStringIsEqualToCString((OXTStringRef)t_current_string, p_info -> elements[j] . tag, kOXTCompareExact))
             {
                 t_value |= 1 << p_info -> elements[j] . bit;
@@ -2124,10 +2152,10 @@ void OXTExecParseEnum(OXTExecContext& ctxt, OXTExecEnumTypeInfo *p_info, OXTExec
 void OXTExecFormatSet(OXTExecContext& ctxt, OXTExecSetTypeInfo *p_info, intset_t t_value, OXTExecValue& r_value)
 {
     OXTAutoListRef t_list;
-    OXTListCreateMutable(',', &t_list);
+    OXTMust(OXTListCreateMutable(',', &t_list));
     for(uindex_t i = 0; i < p_info -> count; i++)
         if (((1 << p_info -> elements[i] . bit) & t_value) != 0)
-            OXTListAppendCString(*t_list, p_info -> elements[i] . tag);
+            OXTMust(OXTListAppendCString(*t_list, p_info -> elements[i] . tag));
     if (OXTListCopyAsString(*t_list, r_value . stringref_value))
         r_value . type = kOXTExecValueTypeStringRef;
     else
@@ -2139,7 +2167,7 @@ void OXTExecFormatEnum(OXTExecContext& ctxt, OXTExecEnumTypeInfo *p_info, intenu
     for(uindex_t i = 0; i < p_info -> count; i++)
         if (p_info -> elements[i] . value == p_value)
         {
-            OXTStringCreateWithCString(p_info -> elements[i] . tag, r_value . stringref_value);
+            OXTMust(OXTStringCreateWithCString(p_info -> elements[i] . tag, r_value . stringref_value));
             r_value . type = kOXTExecValueTypeStringRef;
             return;
         }

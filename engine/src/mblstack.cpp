@@ -133,8 +133,7 @@ void OXTStack::setgeom(void)
 // IM-2014-01-30: [[ HiDPI ]] Platform wrapper converts logical to screen coords
 void OXTMobileStackWindow::Draw(OXTRegionRef p_dirty_region)
 {
-	OXTRegionRef t_scaled_region;
-	t_scaled_region = nil;
+	OXTAutoCustomPointer<__OXTRegion, OXTRegionDestroy> t_scaled_region;
 	
 	OXTRegionRef t_screen_region;
 	t_screen_region = nil;
@@ -144,16 +143,14 @@ void OXTMobileStackWindow::Draw(OXTRegionRef p_dirty_region)
 	
 	if (t_scale != 1.0)
 	{
-		/* UNCHECKED */ OXTRegionTransform(p_dirty_region, OXTGAffineTransformMakeScale(t_scale, t_scale), t_scaled_region);
-		t_screen_region = t_scaled_region;
+		if (!OXTRegionTransform(p_dirty_region, OXTGAffineTransformMakeScale(t_scale, t_scale), &t_scaled_region))
+			return;
+		t_screen_region = *t_scaled_region;
 	}
 	else
 		t_screen_region = p_dirty_region;
 	
 	DrawOnScreen(t_screen_region);
-	
-	if (t_scaled_region != nil)
-		OXTRegionDestroy(t_scaled_region);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

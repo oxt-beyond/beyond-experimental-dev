@@ -655,12 +655,12 @@ on TestCanvasTextScaledAndTurned
          2 * item 1 of tPlain - 50 & comma & item 2 of tPlain & comma & 2 * item 3 of tPlain - 50 & comma & item 4 of tPlain)
 end TestCanvasTextScaledAndTurned
 
--- A letter that no font has is drawn as a box. On Linux it ended the engine where the canvas
--- was turned by half, or mirrored
+-- A letter that no font has (this one is not in Unicode) is drawn as a box. On Linux it ended
+-- the engine where the canvas was turned by half, or mirrored
 on TestCanvasLettersThatNoFontHas
    TestSkipIfNot "ui"
    local tPlain, tPlace, tText
-   put numToCodepoint(888) & "L" into tText
+   put numToCodepoint(0x50378) & "L" into tText
    DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", 24), ListOf("text", tText, ListOf(0,0))
    put NumberOfDots() into tPlain
    TestAssert "the letters are drawn", tPlain > 0
@@ -683,7 +683,7 @@ on TestCanvasLettersOfEverySize
    TestSkipIfNot "ui"
    TestSkipIfNot "platform", "Linux"
    local tText, tSize, tMatrix
-   put numToCodepoint(888) & "L" & numToCodepoint(888) into tText
+   put numToCodepoint(0x50378) & "L" & numToCodepoint(0x50378) into tText
    repeat for each item tSize in "0,0.001,0.5,1,1.5,2,3,5000,60000"
       DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", tSize), ListOf("text", tText, ListOf(0,0))
       TestAssert "letters of" && tSize, the number of bytes of sPixels is 100 * 80 * 4
@@ -696,6 +696,37 @@ on TestCanvasLettersOfEverySize
       TestAssert "letters with the transform" && tMatrix, the number of bytes of sPixels is 100 * 80 * 4
    end repeat
 end TestCanvasLettersOfEverySize
+
+-- Letters of a huge size take no more memory than what shows of them. Each had a picture of all
+-- of it, which was kept, so that a few words used up the memory of the machine
+on TestCanvasLettersOfHugeSize
+   TestSkipIfNot "ui"
+   TestSkipIfNot "platform", "Linux"
+   local tSize, tSteps, tTurn, tFew, tDots, tBefore, tAfter
+   -- what Pango draws and what the engine draws are as many dots: the edges of an O that is
+   -- just small enough for the one, and just too large for it
+   repeat for each item tTurn in "1 1 0,-1 1 0,1 -1 0,1 1 30"
+      put empty into tDots
+      repeat for each item tSize in "2048,2049"
+         DrawLarge ListOf("translate", ListOf(50,40)), ListOf("scale", ListOf(word 1 of tTurn, word 2 of tTurn)), ListOf("rotate", word 3 of tTurn), \
+               ColorStep(0,0,0), ListOf("font", "Helvetica", tSize), ListOf("text", "O", ListOf(-120,750))
+         put NumberOfDots() & comma after tDots
+      end repeat
+      TestAssert "some dots with" && tTurn & ":" && tDots, item 1 of tDots > 400 and item 1 of tDots < 7600
+      TestAssert "as many dots with" && tTurn & ":" && tDots, abs(item 1 of tDots - item 2 of tDots) <= 80
+   end repeat
+
+   -- each of these has some 30 million pixels
+   put MostMemory() into tBefore
+   DrawLarge ListOf("translate", ListOf(50,40)), ColorStep(0,0,0), ListOf("font", "Helvetica", 8000), ListOf("text", "ABCDEFGHKM", ListOf(0,0))
+   put MostMemory() into tAfter
+   TestAssert "no memory for what does not show:" && tBefore && tAfter, tAfter - tBefore < 100000
+end TestCanvasLettersOfHugeSize
+
+-- The most memory that the engine has had, in KB
+private function MostMemory
+   return word 2 of shell("grep VmHWM /proc/" & the processId & "/status")
+end MostMemory
 
 -- How many pixels are not clear
 private function NumberOfDots

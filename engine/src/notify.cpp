@@ -35,7 +35,9 @@ bool OXTNotifyInitialize(void)
 	if (s_queue.IsOpen())
 		return true;
 	// (an engine that nobody can wake still looks here when it wakes by itself)
-	/* UNCHECKED */ OXTWakeUpInitialize();
+	// (If the system has none to give, what comes from another thread waits for the end of the
+	// engine's sleep)
+	(void)OXTWakeUpInitialize();
 	s_queue.Open();
 	return true;
 }

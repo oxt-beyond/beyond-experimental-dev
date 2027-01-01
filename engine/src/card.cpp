@@ -1612,6 +1612,8 @@ OXTCard *OXTCard::clone(Boolean attach, Boolean controls, OXTStack *p_parent)
 			OXTObjptr *optr = objptrs;
 			do
 			{
+				OXTAssert(newoptr != NULL);
+
 				// MW-2011-08-09: [[ Groups ]] If a group is shared then it needs
 				//   special handling.
 				if (optr->getref()->gettype() == CT_GROUP && static_cast<OXTGroup *>(optr -> getref()) -> isshared())
@@ -2031,6 +2033,8 @@ static OXTGroup *findgroup(OXTControl *p_control, uint4 p_id)
 
 void OXTCard::restorecontrol(OXTControl *p_control, uint2 p_layer, uint4 p_group)
 {
+	OXTAssert(p_control != nullptr);
+
 	// The one that was before it, and what that is in
 	OXTControl *t_previous = nullptr;
 	OXTObjptr *t_previous_ptr = nullptr;
@@ -2202,7 +2206,7 @@ OXTImage *OXTCard::createimage()
 Boolean OXTCard::removecontrol(OXTControl *cptr, Boolean needredraw, Boolean cf)
 {
 	removedcontrol = NULL;
-	if (objptrs == NULL)
+	if (objptrs == NULL || cptr == NULL)
 		return False;
 
 	OXTStack *t_stack;

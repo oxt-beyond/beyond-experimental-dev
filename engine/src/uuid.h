@@ -50,11 +50,11 @@ bool OXTUuidGenerateRandom(OXTUuid& r_uuid);
 
 // Generate a (non-random) type v3 UUID using the given name and namespace
 // id.
-void OXTUuidGenerateMD5(const OXTUuid& namespace_id, OXTStringRef name, OXTUuid& r_uuid);
+bool OXTUuidGenerateMD5(const OXTUuid& namespace_id, OXTStringRef name, OXTUuid& r_uuid);
 
 // Generate a (non-random) type v4 UUID using the given name and namespace
 // id.
-void OXTUuidGenerateSHA1(const OXTUuid& namespace_id, OXTStringRef name, OXTUuid& r_uuid);
+bool OXTUuidGenerateSHA1(const OXTUuid& namespace_id, OXTStringRef name, OXTUuid& r_uuid);
 
 // Convert a UUID to a string. The output buffer is expected to be at
 // least 37 bytes long.

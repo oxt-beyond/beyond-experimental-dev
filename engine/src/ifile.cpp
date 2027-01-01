@@ -204,7 +204,7 @@ void OXTImage::openimage()
 		t_width = rect . width;
 		t_height = rect . height;
 		
-		/* UNCHECKED */ getsourcegeometry(t_width, t_height);
+		getsourcegeometry(t_width, t_height);
 		
 		// On open, set the width & height to the formatted width & height
 		OXTRectangle t_old_rect;
@@ -454,22 +454,23 @@ IO_stat OXTImage::import(OXTStringRef newname, IO_handle stream, IO_handle mstre
 		if (isunnamed() && t_name != nil)
         {
             OXTNewAutoNameRef t_name_nameref;
-            /* UNCHECKED */ OXTNameCreate(t_name, &t_name_nameref);
-			setname(*t_name_nameref);
+            t_success = OXTNameCreate(t_name, &t_name_nameref);
+			if (t_success)
+				setname(*t_name_nameref);
         }
-		if (isunnamed() && newname != nil)
+		if (t_success && isunnamed() && newname != nil)
 		{
             OXTNewAutoNameRef t_name_nameref;
+            OXTAutoStringRef t_leaf;
             uindex_t t_offset;
             if (OXTStringLastIndexOfChar(newname, PATH_SEPARATOR, UINDEX_MAX, kOXTCompareExact, t_offset))
-            {
-                /* UNCHECKED */ OXTStringCopySubstring(newname, OXTRangeMakeMinMax(t_offset + 1, OXTStringGetLength(newname)), t_name);
-                /* UNCHECKED */ OXTNameCreate(t_name, &t_name_nameref);
-            }
+                t_success = OXTStringCopySubstring(newname, OXTRangeMakeMinMax(t_offset + 1, OXTStringGetLength(newname)), &t_leaf)
+                    && OXTNameCreate(*t_leaf, &t_name_nameref);
             else
-                /* UNCHECKED */ OXTNameCreate(newname, &t_name_nameref);
+                t_success = OXTNameCreate(newname, &t_name_nameref);
 
-			setname(*t_name_nameref);
+			if (t_success)
+				setname(*t_name_nameref);
 		}
 	}
 

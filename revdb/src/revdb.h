@@ -14,7 +14,13 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 #include "dbdriver.h"
+
+#include <revolution/owned.h>
 
 typedef DBConnection *(*new_connectionrefptr) ();
 typedef void (*release_connectionrefptr) (DBConnection *dbref);
@@ -23,7 +29,7 @@ typedef void (*set_callbacksrefptr)(const DBcallbacks *callbacks);
 
 struct DATABASEREC
 {
-    char dbname[255];
+    ExternalOwned<char> dbname;
     idcounterrefptr idcounterptr;
     new_connectionrefptr  newconnectionptr;
     release_connectionrefptr releaseconnectionptr;

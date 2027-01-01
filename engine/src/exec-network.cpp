@@ -89,7 +89,8 @@ void OXTNetworkFinalize(void)
 
 void OXTNetworkEvalCachedUrls(OXTExecContext& ctxt, OXTStringRef& r_string)
 {
-	/* UNCHECKED */ ctxt.GetObject()->message(OXTM_get_cached_urls, nil, False, True);
+	// (Whatever becomes of the message, the answer is what is in the result)
+	ctxt.GetObject()->message(OXTM_get_cached_urls, nil, False, True);
 	if (ctxt.ForceToString(OXTScriptResultGet(), r_string))
 		return;
 
@@ -100,7 +101,7 @@ void OXTNetworkEvalUrlStatus(OXTExecContext& ctxt, OXTStringRef p_url, OXTString
 {
 	OXTParameter t_param;
 	t_param.setvalueref_argument(p_url);
-	/* UNCHECKED */ ctxt.GetObject()->message(OXTM_get_url_status, &t_param, False, True);
+	ctxt.GetObject()->message(OXTM_get_url_status, &t_param, False, True);
 	if (ctxt.ForceToString(OXTScriptResultGet(), r_status))
 		return;
 
@@ -261,6 +262,15 @@ void OXTNetworkEvalOpenSockets(OXTExecContext& ctxt, OXTStringRef& r_string)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// (Without memory for it, what the proxy's script asks for is not known)
+static char *PACcopyAddress(OXTStringRef p_address)
+{
+	char *t_address = nil;
+	if (p_address == nil || !OXTStringConvertToCString(p_address, t_address))
+		return nil;
+	return t_address;
+}
+
 static char *PACdnsResolve(const char* const* p_arguments, unsigned int p_argument_count)
 {
 	if (p_argument_count != 1)
@@ -268,14 +278,11 @@ static char *PACdnsResolve(const char* const* p_arguments, unsigned int p_argume
 
 	OXTAutoStringRef t_address_string;
 	OXTAutoStringRef t_arguments_string;
-	/* UNCHECKED */ OXTStringCreateWithCString(p_arguments[0], &t_arguments_string);
-	OXTS_dnsresolve(*t_arguments_string, &t_address_string);
+	if (!OXTStringCreateWithCString(p_arguments[0], &t_arguments_string) ||
+		!OXTS_dnsresolve(*t_arguments_string, &t_address_string))
+		return NULL;
 
-	char *t_address = nil;
-	if (*t_address_string != nil)
-		/* UNCHECKED */ OXTStringConvertToCString(*t_address_string, t_address);
-
-	return t_address;
+	return PACcopyAddress(*t_address_string);
 }
 
 static char *PACmyIpAddress(const char* const* p_arguments, unsigned int p_argument_count)
@@ -284,13 +291,12 @@ static char *PACmyIpAddress(const char* const* p_arguments, unsigned int p_argum
 		return NULL;
 
 	OXTAutoStringRef t_address_string;
-	OXTS_hostaddress(&t_address_string);
-	char *t_address = nil;
-	if (*t_address_string != nil)
-		/* UNCHECKED */ OXTStringConvertToCString(*t_address_string, t_address);
+	if (!OXTS_hostaddress(&t_address_string))
+		return NULL;
 
-	return t_address;
+	return PACcopyAddress(*t_address_string);
 }
+
 void OXTNetworkEvalHTTPProxyForURL(OXTExecContext& ctxt, OXTStringRef p_url, OXTStringRef p_host, OXTStringRef& r_proxy)
 {
 	if (s_pac_engine == nil)
@@ -300,20 +306,24 @@ void OXTNetworkEvalHTTPProxyForURL(OXTExecContext& ctxt, OXTStringRef p_url, OXT
     }
 
 	const char *t_arguments[2];
-	char *t_url, *t_host;
-    /* UNCHECKED */ OXTStringConvertToCString(p_url, t_url);
-    /* UNCHECKED */ OXTStringConvertToCString(p_host, t_host);
+	OXTAutoMallocPointer<char> t_url, t_host;
+	if (!OXTStringConvertToCString(p_url, &t_url) ||
+		!OXTStringConvertToCString(p_host, &t_host))
+	{
+		ctxt . Throw();
+		return;
+	}
     
-    t_arguments[0] = t_url;
-    t_arguments[1] = t_host;
+    t_arguments[0] = *t_url;
+    t_arguments[1] = *t_host;
 
-    /* UNCHECKED */ OXTAutoPointer<char[]> t_proxies =
+    OXTAutoPointer<char[]> t_proxies =
         s_pac_engine -> Call("__FindProxyForURL", t_arguments, 2);
 
-	if (*t_proxies != nil)
-		/* UNCHECKED */ OXTStringCreateWithCString(*t_proxies, r_proxy);
-	else
-		r_proxy = (OXTStringRef)OXTValueRetain(kOXTEmptyString);
+	if (*t_proxies == nil)
+		r_proxy = OXTValueRetain(kOXTEmptyString);
+	else if (!OXTStringCreateWithCString(*t_proxies, r_proxy))
+		ctxt . Throw();
 }
 
 void OXTNetworkEvalHTTPProxyForURLWithPAC(OXTExecContext& ctxt, OXTStringRef p_url, OXTStringRef p_host, OXTStringRef p_pac, OXTStringRef& r_proxy)
@@ -413,6 +423,26 @@ void OXTNetworkExecUnloadUrl(OXTExecContext& ctxt, OXTStringRef p_url)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+static void SetTheResultToInvalidUrl(OXTExecContext& ctxt, OXTStringRef p_url)
+{
+	OXTAutoStringRef t_err;
+	if (!OXTStringFormat(&t_err, "invalid URL: %@", p_url))
+	{
+		ctxt . Throw();
+		return;
+	}
+	OXTScriptResultSetValue(*t_err);
+}
+
+// The file that a URL names: all that comes after the first p_prefix characters
+static bool CopyPathOfUrl(OXTExecContext& ctxt, OXTStringRef p_url, uindex_t p_prefix, OXTStringRef& r_path)
+{
+	if (OXTStringCopySubstring(p_url, OXTRangeMakeMinMax(p_prefix, OXTStringGetLength(p_url)), r_path))
+		return true;
+	ctxt . Throw();
+	return false;
+}
+
 void OXTNetworkExecPostToUrl(OXTExecContext& ctxt, OXTValueRef p_data, OXTStringRef p_url)
 // SJT-2014-09-11: [[ URLMessages ]] Send "postURL" messages on all platforms.
 {
@@ -434,7 +464,11 @@ void OXTNetworkExecPostToUrl(OXTExecContext& ctxt, OXTValueRef p_data, OXTString
 		case ES_PASS:
 			// Either there was no message handler, or the handler passed the message,
 			// so process the URL in the engine.
-			/* UNCHECKED */ ctxt.ConvertToData(p_data, &t_data);
+			if (!ctxt.ConvertToData(p_data, &t_data))
+			{
+				ctxt . Throw();
+				return;
+			}
 			OXTS_posttourl(ctxt . GetObject(), *t_data, p_url);
 			// don't break!
 			[[fallthrough]];
@@ -450,9 +484,7 @@ void OXTNetworkExecPostToUrl(OXTExecContext& ctxt, OXTValueRef p_data, OXTString
 	}
 	else
 	{
-		OXTAutoStringRef t_err;
-		OXTStringFormat(&t_err, "invalid URL: %@", p_url);
-		OXTScriptResultSetValue(*t_err);
+		SetTheResultToInvalidUrl(ctxt, p_url);
 	}
 }
 
@@ -471,10 +503,8 @@ void OXTNetworkExecDeleteUrl(OXTExecContext& ctxt, OXTStringRef p_target)
 		// generally.
 		if (!ctxt . EnsureDiskAccessIsAllowed())
 			return;
-		if (OXTStringBeginsWithCString(p_target, (const char_t*)"file:", kOXTCompareCaseless))
-			OXTStringCopySubstring(p_target, OXTRangeMakeMinMax(5, OXTStringGetLength(p_target)), &t_filename);
-		else
-			OXTStringCopySubstring(p_target, OXTRangeMakeMinMax(8, OXTStringGetLength(p_target)), &t_filename);
+		if (!CopyPathOfUrl(ctxt, p_target, OXTStringBeginsWithCString(p_target, (const char_t*)"file:", kOXTCompareCaseless) ? 5 : 8, &t_filename))
+			return;
 		if (!OXTS_unlink(*t_filename))
 			ctxt . SetTheResultToStaticCString("can't delete that file");
 		else
@@ -483,7 +513,8 @@ void OXTNetworkExecDeleteUrl(OXTExecContext& ctxt, OXTStringRef p_target)
 	else if (OXTStringGetLength(p_target) > 8 &&
 		OXTStringBeginsWithCString(p_target, (const char_t*)"resfile:", kOXTCompareCaseless))
 	{
-		OXTStringCopySubstring(p_target, OXTRangeMakeMinMax(8, OXTStringGetLength(p_target)), &t_filename);
+		if (!CopyPathOfUrl(ctxt, p_target, 8, &t_filename))
+			return;
 		OXTS_saveresfile(*t_filename, kOXTEmptyData);
 	}
 	else if (OXTU_couldbeurl(p_target))
@@ -516,9 +547,7 @@ void OXTNetworkExecDeleteUrl(OXTExecContext& ctxt, OXTStringRef p_target)
 	}
 	else
 	{
-		OXTAutoStringRef t_err;
-		OXTStringFormat(&t_err, "invalid URL: %@", p_target);
-		OXTScriptResultSetValue(*t_err);
+		SetTheResultToInvalidUrl(ctxt, p_target);
 	}
 }
 
@@ -628,7 +657,11 @@ void OXTNetworkExecReadFromSocket(OXTExecContext& ctxt, OXTNameRef p_socket, uin
 		if (p_sentinel != nil)
         {
             OXTAutoMallocPointer<char> t_sentinel;
-            /* UNCHECKED */ OXTStringConvertToCString(p_sentinel, &t_sentinel);
+            if (!OXTStringConvertToCString(p_sentinel, &t_sentinel))
+            {
+                ctxt . Throw();
+                return;
+            }
             t_data = OXTS_read_socket(OXTsockets[t_index], ctxt, p_count, *t_sentinel, p_message);
         }
 		else
@@ -652,22 +685,22 @@ void OXTNetworkExecReadFromSocket(OXTExecContext& ctxt, OXTNameRef p_socket, uin
 
 void OXTNetworkExecReadFromSocketFor(OXTExecContext& ctxt, OXTNameRef p_socket, uint4 p_count, int p_unit_type, OXTNameRef p_message)
 {
-	OXTAutoStringRef t_until;
+	OXTStringRef t_until = nil;
 	switch (p_unit_type)
 	{
 	case FU_ITEM:
-		OXTStringCreateWithCString(",", &t_until);
+		t_until = OXTSTR(",");
 		break;
 	case FU_LINE:
-		OXTStringCreateWithCString("\n", &t_until);
+		t_until = OXTSTR("\n");
 		break;
 	case FU_WORD:
-		OXTStringCreateWithCString(" ", &t_until);
+		t_until = OXTSTR(" ");
 		break;
 	default:
 		break;
 	}
-	OXTNetworkExecReadFromSocket(ctxt, p_socket, p_count, *t_until, p_message);
+	OXTNetworkExecReadFromSocket(ctxt, p_socket, p_count, t_until, p_message);
 }
 
 void OXTNetworkExecReadFromSocketUntil(OXTExecContext& ctxt, OXTNameRef p_socket, OXTStringRef p_sentinel, OXTNameRef p_message)
@@ -701,40 +734,55 @@ void OXTNetworkExecPutIntoUrl(OXTExecContext& ctxt, OXTValueRef p_value, int p_w
 		else
 		{
 			OXTAutoValueRef t_old_data;
-			/* UNCHECKED */ OXTU_geturl(ctxt, p_chunk.url, &t_old_data);
+			// (What can't be read is not there, and the result says why. But without memory for
+			// it, or with an error in a getURL handler, the URL keeps what it has)
+			OXTU_geturl(ctxt, p_chunk.url, &t_old_data);
+			if (ctxt . HasError())
+				return;
             
+			bool t_is_made;
             if (OXTValueGetTypeCode(p_value) == kOXTValueTypeCodeString
                 && OXTValueGetTypeCode(*t_old_data) == kOXTValueTypeCodeString)
             {
                 // Both old and new are strings
                 if (p_where == PT_AFTER)
-                    OXTStringCreateWithStrings((OXTStringRef&)&t_new_value, (OXTStringRef)*t_old_data, (OXTStringRef)p_value);
+                    t_is_made = OXTStringCreateWithStrings((OXTStringRef&)&t_new_value, (OXTStringRef)*t_old_data, (OXTStringRef)p_value);
                 else
-                    OXTStringCreateWithStrings((OXTStringRef&)&t_new_value, (OXTStringRef)p_value, (OXTStringRef)*t_old_data);
+                    t_is_made = OXTStringCreateWithStrings((OXTStringRef&)&t_new_value, (OXTStringRef)p_value, (OXTStringRef)*t_old_data);
             }
             else
             {
                 // Not strings, treat as data
                 OXTAutoDataRef t_old, t_value;
                 
-                /* UNCHECKED */ ctxt.ConvertToData(*t_old_data, &t_old);
-                /* UNCHECKED */ ctxt.ConvertToData(p_value, &t_value);
-                
-                if (p_where == PT_AFTER)
-                    OXTDataCreateWithData((OXTDataRef&)&t_new_value, *t_old, *t_value);
+                if (!ctxt.ConvertToData(*t_old_data, &t_old) ||
+                    !ctxt.ConvertToData(p_value, &t_value))
+                    t_is_made = false;
+                else if (p_where == PT_AFTER)
+                    t_is_made = OXTDataCreateWithData((OXTDataRef&)&t_new_value, *t_old, *t_value);
                 else
-                    OXTDataCreateWithData((OXTDataRef&)&t_new_value, *t_value, *t_old);
+                    t_is_made = OXTDataCreateWithData((OXTDataRef&)&t_new_value, *t_value, *t_old);
+            }
+            
+            if (!t_is_made)
+            {
+                ctxt . Throw();
+                return;
             }
 		}
 	}
 	else
 	{
         OXTAutoStringRef t_value;
-        /* UNCHECKED */ ctxt . ConvertToString(p_value, &t_value);
+        OXTAutoStringRef t_string;
+        if (!ctxt . ConvertToString(p_value, &t_value) ||
+            !OXTStringMutableCopy((OXTStringRef)p_chunk . mark . text, &t_string))
+        {
+            ctxt . Throw();
+            return;
+        }
         
-        OXTStringRef t_string;
         OXTRange t_range;
-        /* UNCHECKED */ OXTStringMutableCopy((OXTStringRef)p_chunk . mark . text, t_string);
 
         // SN-2015-05-19: [[ Bug 15368 ]] Insert the new string at the right
         //  position: might be after or before the chunk, not only into it.
@@ -745,14 +793,19 @@ void OXTNetworkExecPutIntoUrl(OXTExecContext& ctxt, OXTValueRef p_value, int p_w
         else // p_where == PT_AFTER
             t_range = OXTRangeMake(p_chunk . mark . finish, 0);
 
-        /* UNCHECKED */ OXTStringReplace(t_string, t_range, *t_value);
-		/* UNCHECKED */ OXTStringCopyAndRelease(t_string, (OXTStringRef&)&t_new_value);
+        if (!OXTStringReplace(*t_string, t_range, *t_value) ||
+            !t_string . MakeImmutable())
+        {
+            ctxt . Throw();
+            return;
+        }
+        t_new_value = *t_string;
 	}
 	
 	//ctxt.SetTheResultToValue(*t_new_value);
     ctxt.SetTheResultToEmpty();
 
-	/* UNCHECKED */ OXTU_puturl(ctxt, p_chunk.url, *t_new_value);
+	OXTU_puturl(ctxt, p_chunk.url, *t_new_value);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -763,7 +816,8 @@ void OXTNetworkGetUrlResponse(OXTExecContext& ctxt, OXTStringRef& r_value)
 {
 	// MW-2008-08-12: Add access to what the last URL gave
 	//   this is set by libURL after doing DELETE, POST, PUT or GET type queries.
-    ctxt.ConvertToString(OXTUrlResultGet(), r_value);
+    if (!ctxt.ConvertToString(OXTUrlResultGet(), r_value))
+        ctxt.Throw();
 }
 
 void OXTNetworkGetFtpProxy(OXTExecContext& ctxt, OXTStringRef& r_value)
@@ -787,11 +841,13 @@ void OXTNetworkSetFtpProxy(OXTExecContext& ctxt, OXTStringRef p_value)
 {
 	
 	OXTAutoStringRef t_host, t_port;
-	/* UNCHECKED */ OXTStringDivideAtChar(p_value, ':', kOXTCompareExact, &t_host, &t_port);
-	if (*t_port != nil)
-		/* UNCHECKED */ OXTStringToUInt16(*t_port, s_ftp_proxy . port);
-	else
-		s_ftp_proxy . port = 80;
+	if (!OXTStringDivideAtChar(p_value, ':', kOXTCompareExact, &t_host, &t_port))
+	{
+		ctxt . Throw();
+		return;
+	}
+	// (Without a number the port stays what it was, and with nothing there it is 0)
+	OXTStringToUInt16(*t_port, s_ftp_proxy . port);
 	OXTValueAssign(s_ftp_proxy . host, *t_host);
 		
 }
@@ -851,7 +907,11 @@ void OXTNetworkSetDefaultNetworkInterface(OXTExecContext& ctxt, OXTStringRef p_v
 		if (t_net_int_valid != 0)
 		{
             char* t_value;
-            /* UNCHECKED */ OXTStringConvertToCString(p_value, t_value);
+            if (!OXTStringConvertToCString(p_value, t_value))
+            {
+                ctxt . Throw();
+                return;
+            }
 			OXTNetworkTakeDefaultInterface(t_value);
 		}
 		else
@@ -886,7 +946,11 @@ void OXTNetworkMarkUrl(OXTExecContext& ctxt, OXTStringRef p_url, OXTMarkedText& 
     OXTAutoValueRef t_data;
 
     OXTU_geturl(ctxt, p_url, &t_data);
-    /* UNCHECKED */ ctxt . ConvertToString(*t_data, (OXTStringRef &)r_mark . text);
+    if (!ctxt . ConvertToString(*t_data, (OXTStringRef &)r_mark . text))
+    {
+        r_mark . text = OXTValueRetain(kOXTEmptyString);
+        ctxt . Throw();
+    }
     
     r_mark . start = 0;
     r_mark . finish = MAXUINT4;
@@ -901,18 +965,18 @@ void OXTU_geturl(OXTExecContext& ctxt, OXTStringRef p_url, OXTValueRef &r_output
 	OXTAutoStringRef t_filename;
 	if (OXTStringGetLength(p_url) > 5 && OXTStringBeginsWithCString(p_url, (const char_t*)"file:", kOXTCompareCaseless))
 	{
-		OXTStringCopySubstring(p_url, OXTRangeMakeMinMax(5, OXTStringGetLength(p_url)), &t_filename);
-		OXTS_loadtextfile(*t_filename, (OXTStringRef&)r_output);
+		if (CopyPathOfUrl(ctxt, p_url, 5, &t_filename))
+			OXTS_loadtextfile(*t_filename, (OXTStringRef&)r_output);
 	}
 	else if (OXTStringGetLength(p_url) > 8 && OXTStringBeginsWithCString(p_url, (const char_t*)"binfile:", kOXTCompareCaseless))
 	{
-		OXTStringCopySubstring(p_url, OXTRangeMakeMinMax(8, OXTStringGetLength(p_url)), &t_filename);
-		OXTS_loadbinaryfile(*t_filename, (OXTDataRef&)r_output);
+		if (CopyPathOfUrl(ctxt, p_url, 8, &t_filename))
+			OXTS_loadbinaryfile(*t_filename, (OXTDataRef&)r_output);
 	}
 	else if (OXTStringGetLength(p_url) > 8 && OXTStringBeginsWithCString(p_url, (const char_t*)"resfile:", kOXTCompareCaseless))
 	{
-		OXTStringCopySubstring(p_url, OXTRangeMakeMinMax(8, OXTStringGetLength(p_url)), &t_filename);
-		OXTS_loadresfile(*t_filename, (OXTStringRef&)r_output);
+		if (CopyPathOfUrl(ctxt, p_url, 8, &t_filename))
+			OXTS_loadresfile(*t_filename, (OXTStringRef&)r_output);
 	}
 	else if (OXTU_couldbeurl(p_url))
 	{
@@ -942,14 +1006,13 @@ void OXTU_geturl(OXTExecContext& ctxt, OXTStringRef p_url, OXTValueRef &r_output
 			break;
 		}
 
-		OXTUrlResultCopy((OXTValueRef&)r_output);
+		if (!OXTUrlResultCopy((OXTValueRef&)r_output))
+			ctxt . Throw();
 	}
 	else
 	{
 		// MM-2014-08-12: [[ Bug 2902 ]] Make sure we set the result accordingly if the URL is invalid.
-		OXTAutoStringRef t_err;
-		OXTStringFormat(&t_err, "invalid URL: %@", p_url);
-		OXTScriptResultSetValue(*t_err);
+		SetTheResultToInvalidUrl(ctxt, p_url);
 	}
 
 	if (r_output == nil)
@@ -973,24 +1036,39 @@ void OXTU_puturl(OXTExecContext &ctxt, OXTStringRef p_url, OXTValueRef p_data)
 	if (OXTStringBeginsWithCString(p_url, (const char_t*)"file:", kOXTCompareCaseless))
 	{
 		OXTAutoStringRef t_path, t_data;
-		/* UNCHECKED */ ctxt . ConvertToString(p_data, &t_data);
-		/* UNCHECKED */ OXTStringCopySubstring(p_url, OXTRangeMakeMinMax(5, OXTStringGetLength(p_url)), &t_path);
+		if (!CopyPathOfUrl(ctxt, p_url, 5, &t_path))
+			return;
+		if (!ctxt . ConvertToString(p_data, &t_data))
+		{
+			ctxt . Throw();
+			return;
+		}
 		OXTS_savetextfile(*t_path, *t_data);
 	}
 	else if (OXTStringBeginsWithCString(p_url, (const char_t*)"binfile:", kOXTCompareCaseless))
 	{
 		OXTAutoStringRef t_path;
 		OXTAutoDataRef t_data;
-		/* UNCHECKED */ OXTStringCopySubstring(p_url, OXTRangeMakeMinMax(8, OXTStringGetLength(p_url)), &t_path);
-		/* UNCHECKED */ ctxt.ConvertToData(p_data, &t_data);
+		if (!CopyPathOfUrl(ctxt, p_url, 8, &t_path))
+			return;
+		if (!ctxt . ConvertToData(p_data, &t_data))
+		{
+			ctxt . Throw();
+			return;
+		}
 		OXTS_savebinaryfile(*t_path, *t_data);
 	}
 	else if (OXTStringBeginsWithCString(p_url, (const char_t*)"resfile:", kOXTCompareCaseless))
 	{
 		OXTAutoStringRef t_path;
 		OXTAutoDataRef t_data;
-		/* UNCHECKED */ OXTStringCopySubstring(p_url, OXTRangeMakeMinMax(8, OXTStringGetLength(p_url)), &t_path);
-		/* UNCHECKED */ ctxt.ConvertToData(p_data, &t_data);
+		if (!CopyPathOfUrl(ctxt, p_url, 8, &t_path))
+			return;
+		if (!ctxt . ConvertToData(p_data, &t_data))
+		{
+			ctxt . Throw();
+			return;
+		}
 		OXTS_saveresfile(*t_path, *t_data);
 	}
 	else if (OXTU_couldbeurl(p_url))
@@ -1015,7 +1093,11 @@ void OXTU_puturl(OXTExecContext &ctxt, OXTStringRef p_url, OXTValueRef p_data)
 		case ES_PASS:
 			// Either there was no message handler, or the handler passed the message,
 			// so process the URL in the engine.
-			/* UNCHECKED */ ctxt.ConvertToData(p_data, &t_data);
+			if (!ctxt.ConvertToData(p_data, &t_data))
+			{
+				ctxt . Throw();
+				return;
+			}
 			OXTS_putintourl(ctxt.GetObject(), *t_data, p_url);
 			break;
 
@@ -1029,8 +1111,6 @@ void OXTU_puturl(OXTExecContext &ctxt, OXTStringRef p_url, OXTValueRef p_data)
 	}
 	else
 	{
-		OXTAutoStringRef t_err;
-		OXTStringFormat(&t_err, "invalid URL: %@", p_url);
-		OXTScriptResultSetValue(*t_err);
+		SetTheResultToInvalidUrl(ctxt, p_url);
 	}
 }

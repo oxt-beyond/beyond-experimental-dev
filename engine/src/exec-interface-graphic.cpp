@@ -823,8 +823,13 @@ void OXTGraphic::DoCopyPoints(OXTExecContext& ctxt, uindex_t p_count, OXTPoint* 
     
     OXTAutoArray<OXTPoint> t_points;
     
+    if (!t_points . New(p_count))
+    {
+        ctxt . Throw();
+        return;
+    }
     for (uindex_t i = 0; i < p_count; i++)
-        t_points . Push(p_points[i]);
+        t_points[i] = p_points[i];
     
     t_points . Take(r_points, r_count);
 }
@@ -886,7 +891,11 @@ void OXTGraphic::GetDashes(OXTExecContext& ctxt, uindex_t& r_count, uinteger_t*&
     OXTAutoArray<uinteger_t> t_dashes;
     
     for (uindex_t i = 0; i < ndashes; i++)
-        t_dashes . Push(dashes[i]);
+        if (!t_dashes . Push(dashes[i]))
+        {
+            ctxt . Throw();
+            return;
+        }
     
     t_dashes . Take(r_dashes, r_count);
 }
@@ -907,7 +916,11 @@ void OXTGraphic::SetDashes(OXTExecContext& ctxt, uindex_t p_count, uinteger_t* p
             ctxt . LegacyThrow(EE_GRAPHIC_NAN);
             return;
         }
-        t_dashes . Push((uint1)p_dashes[i]);
+        if (!t_dashes . Push((uint1)p_dashes[i]))
+        {
+            ctxt . Throw();
+            return;
+        }
         t_dash_length += p_dashes[i];
     }
     
@@ -1106,32 +1119,35 @@ void OXTGraphic::SetPointsCommon(OXTExecContext& ctxt, uindex_t p_count, OXTPoin
 // MDW-2014-06-18: [[ rect_points ]] allow effective points as read-only
 void OXTGraphic::GetEffectivePoints(OXTExecContext &ctxt, uindex_t &r_count, OXTPoint *&r_points)
 {
+    bool t_success = true;
     switch (getstyleint(flags))
     {
         case F_ROUNDRECT:
         {
-            /* UNCHECKED */ get_points_for_roundrect(r_points, r_count);
+            t_success = get_points_for_roundrect(r_points, r_count);
             break;
         }
         case F_G_RECTANGLE:
         {
-            /* UNCHECKED */ get_points_for_rect(r_points, r_count);
+            t_success = get_points_for_rect(r_points, r_count);
             break;
         }
         case F_REGULAR:
         {
-			/* UNCHECKED */ get_points_for_regular_polygon(r_points, r_count);
+			t_success = get_points_for_regular_polygon(r_points, r_count);
             break;
         }
         // MDW-2014-06-21: [[ oval_points ]] allow effective points for ovals
         case F_OVAL:
         {
-            /* UNCHECKED */ get_points_for_oval(r_points, r_count);
+            t_success = get_points_for_oval(r_points, r_count);
             break;
         }
         default:
             DoCopyPoints(ctxt, nrealpoints, realpoints, r_count, r_points);
     }
+    if (!t_success)
+        ctxt . Throw();
 }
 
 
@@ -1139,6 +1155,7 @@ void OXTGraphic::GetEffectivePoints(OXTExecContext &ctxt, uindex_t &r_count, OXT
 // MDW-2014-06-18: [[ rect_points ]] allow effective points as read-only
 void OXTGraphic::GetEffectiveRelativePoints(OXTExecContext &ctxt, uindex_t &r_count, OXTPoint *&r_points)
 {
+    bool t_success = true;
     OXTRectangle trect;
     trect = reduce_minrect(rect);
     
@@ -1146,35 +1163,34 @@ void OXTGraphic::GetEffectiveRelativePoints(OXTExecContext &ctxt, uindex_t &r_co
     {
         case F_ROUNDRECT:
         {
-            /* UNCHECKED */ get_points_for_roundrect(r_points, r_count);
-            OXTU_offset_points(r_points, r_count, -trect.x, -trect.y);
+            t_success = get_points_for_roundrect(r_points, r_count);
             break;
         }
         case F_G_RECTANGLE:
         {
-            /* UNCHECKED */ get_points_for_rect(r_points, r_count);
-            OXTU_offset_points(r_points, r_count, -trect.x, -trect.y);
+            t_success = get_points_for_rect(r_points, r_count);
             break;
         }
         case F_REGULAR:
         {
-			/* UNCHECKED */ get_points_for_regular_polygon(r_points, r_count);
-            OXTU_offset_points(r_points, r_count, -trect.x, -trect.y);
+			t_success = get_points_for_regular_polygon(r_points, r_count);
             break;
         }
         // MDW-2014-06-21: [[ oval_points ]] allow effective points for ovals
         case F_OVAL:
         {
-            /* UNCHECKED */ get_points_for_oval(r_points, r_count);
-            OXTU_offset_points(r_points, r_count, -trect.x, -trect.y);
+            t_success = get_points_for_oval(r_points, r_count);
             break;
         }
         default:
         {
             DoCopyPoints(ctxt, nrealpoints, realpoints, r_count, r_points);
-			OXTU_offset_points(r_points, r_count, -trect.x, -trect.y);
         }
     }
+    if (!t_success)
+        ctxt . Throw();
+    if (!ctxt . HasError())
+        OXTU_offset_points(r_points, r_count, -trect.x, -trect.y);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

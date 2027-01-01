@@ -49,6 +49,8 @@ struct OXTDateTimeCommonForms
 	OXTAutoStringRef sql_day;
 };
 
+// (No owner: where a program ends without OXTDateTimeFinalize, the texts are gone before what would let go
+// of them)
 static OXTDateTimeCommonForms *s_common_forms = nil;
 static OXTDateTimeLocale *s_english = nil;
 
@@ -138,16 +140,20 @@ void OXTD_date(OXTExecContext &ctxt, Properties p_format, OXTStringRef &r_date)
 	decompose_length(ctxt, p_format, t_length, t_locale);
 
 	// OXT-Beyond: "the sql date" (HyperXTalk's), the local date and time
+	bool t_success;
 	if (t_length == P_SQL)
-		/* UNCHECKED */ OXTDateTimeWrite(*s_english, *s_common_forms -> sql_date, t_datetime, r_date);
+		t_success = OXTDateTimeWrite(*s_english, *s_common_forms -> sql_date, t_datetime, r_date);
 	else if (t_length == P_INTERNET)
-		/* UNCHECKED */ OXTDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_date);
+		t_success = OXTDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_date);
 	else
 	{
 		if (t_length != P_ABBREVIATE && t_length != P_LONG)
 			t_length = P_SHORT;
-		/* UNCHECKED */ OXTDateTimeWrite(*t_locale, *t_locale -> date_formats[t_length - P_SHORT], t_datetime, r_date);
+		t_success = OXTDateTimeWrite(*t_locale, *t_locale -> date_formats[t_length - P_SHORT], t_datetime, r_date);
 	}
+
+	if (!t_success)
+		ctxt . Throw();
 }
 
 void OXTD_time(OXTExecContext &ctxt, Properties p_format, OXTStringRef &r_time)
@@ -159,14 +165,10 @@ void OXTD_time(OXTExecContext &ctxt, Properties p_format, OXTStringRef &r_time)
 	uint4 t_length;
 	decompose_length(ctxt, p_format, t_length, t_locale);
 
-	if (t_length == P_INTERNET)
-	{
-		/* UNCHECKED */ OXTDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_time);
-		return;
-	}
-
 	const OXTAutoStringRef *t_formats = OXTDateTimeUsesTwelveHourTime() ? t_locale -> time_formats : t_locale -> time24_formats;
-	/* UNCHECKED */ OXTDateTimeWrite(*t_locale, *t_formats[t_length == P_LONG ? 1 : 0], t_datetime, r_time);
+	if (t_length == P_INTERNET ? !OXTDateTimeWrite(*s_english, *s_common_forms -> internet_date, t_datetime, r_time)
+							   : !OXTDateTimeWrite(*t_locale, *t_formats[t_length == P_LONG ? 1 : 0], t_datetime, r_time))
+		ctxt . Throw();
 }
 
 // The numbers of the months or of the weekdays, or their names
@@ -238,7 +240,8 @@ void OXTD_dateformat(OXTExecContext &ctxt, Properties p_length, OXTStringRef& r_
 	}
 	else
 		t_format = kOXTEmptyString;
-	/* UNCHECKED */ OXTStringCopySubstring(t_format, OXTRangeMakeMinMax(t_start, OXTStringGetLength(t_format)), r_dateformat);
+	if (!OXTStringCopySubstring(t_format, OXTRangeMakeMinMax(t_start, OXTStringGetLength(t_format)), r_dateformat))
+		ctxt . Throw();
 }
 
 ///////////////////////////////////////////////////////////////////////////////

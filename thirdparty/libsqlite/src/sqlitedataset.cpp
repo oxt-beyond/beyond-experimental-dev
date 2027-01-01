@@ -28,7 +28,9 @@
 
 
 #include <iostream>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include <cstring>
 
@@ -103,13 +105,29 @@ static void lpadFunc(sqlite3_context* sqlcon, int nargs, sqlite3_value** argv)
 
     svalue= (char *)sqlite3_value_text(argv[2]);
 
-  int padlen = sqlite3_value_int(argv[1]);
-  int replen = strlen(str);
-  char * padstr = (char *)malloc(sizeof(char) * padlen+1);
-  memset(padstr,0,padlen+1);
-  memset(padstr,(char)*svalue,padlen);
-  memcpy(padstr+(padlen-replen),str,replen);
- 
+    if (svalue == NULL) {
+      sqlite3_result_null(sqlcon);
+      return;
+    }
+
+  // OXT-Beyond: as many characters as are asked for, and the last ones of the text among them
+  size_t padlen = sqlite3_value_int(argv[1]) > 0 ? sqlite3_value_int(argv[1]) : 0;
+  size_t replen = strlen(str);
+  if (replen > padlen)
+  {
+    str += replen - padlen;
+    replen = padlen;
+  }
+
+  char * padstr = (char *)malloc(padlen + 1);
+  if (padstr == NULL)
+  {
+    sqlite3_result_error_nomem(sqlcon);
+    return;
+  }
+  memset(padstr, *svalue, padlen - replen);
+  memcpy(padstr + (padlen - replen), str, replen);
+  padstr[padlen] = 0;
 
   sqlite3_result_text(sqlcon, padstr, -1, SQLITE_TRANSIENT);
   free(padstr);
@@ -546,7 +564,6 @@ SqliteDataset::SqliteDataset(SqliteDatabase *newDb):Dataset(newDb) {
 }
 
  SqliteDataset::~SqliteDataset(){
-//   if (errmsg) sqlite_free_table(&errmsg);
  }
 
 
@@ -637,26 +654,30 @@ void SqliteDataset::fill_fields() {
 
 }
 
-static int sqlite3_query_exec(sqlite3 *db, const char *zSql, int (*xCallback)(void*,int,binstr*,char**), void *pArg, char **pzErrMsg)
+// OXT-Beyond: a statement goes with its owner, also where the C++ library throws because there is
+// no memory for a row
+struct FinalizeStatement
+{
+	void operator () (sqlite3_stmt *pStmt) const { sqlite3_finalize(pStmt); }
+};
+
+static int sqlite3_query_exec(sqlite3 *db, const char *zSql, int (*xCallback)(void*,int,binstr*,char**), void *pArg, std::string &rErrMsg)
 {
 	int rc = SQLITE_OK;
 	const char *zLeftover;
-	sqlite3_stmt *pStmt = 0;
-	char **azCols = 0;
 
 	int nRetry = 0;
-	int nChange = 0;
 
 	if( zSql==0 ) return SQLITE_OK;
 	while( (rc==SQLITE_OK || (rc==SQLITE_SCHEMA && (++nRetry)<2)) && zSql[0] )
 	{
 		int nCol;
-		binstr *azVals = 0;
 
-		pStmt = 0;
+		sqlite3_stmt *pStmt = 0;
 		rc = sqlite3_prepare(db, zSql, -1, &pStmt, &zLeftover);
 		if(rc != SQLITE_OK )
 			continue;
+		std::unique_ptr<sqlite3_stmt, FinalizeStatement> tStatement(pStmt);
 
 		if( !pStmt )
 		{
@@ -668,15 +689,17 @@ static int sqlite3_query_exec(sqlite3 *db, const char *zSql, int (*xCallback)(vo
 		int nCallback;
 		nCallback = 0;
 		nCol = sqlite3_column_count(pStmt);
-		azCols = (char **)malloc(2*nCol*sizeof(const char *) + 1);
-		memset(azCols, 0, 2*nCol*sizeof(const char *) + 1);
-		azVals = (binstr *)malloc(nCol * sizeof(binstr));
+		std::vector<char *> azCols(2 * nCol);
+		std::vector<binstr> azVals(nCol);
 		
 		if( 0 == nCallback )
 		{
 			for(int i = 0; i < nCol; i++)
 			{
+				// (A column always has a name)
 				azCols[i] = (char *)sqlite3_column_name(pStmt, i);
+				if (azCols[i] == NULL)
+					throw DbNoMemory();
 			}
 			nCallback++;
 		}
@@ -719,11 +742,6 @@ static int sqlite3_query_exec(sqlite3 *db, const char *zSql, int (*xCallback)(vo
 			}
 		}
 
-		if( azCols==0 )
-		{
-			goto exec_out;
-		}
-
 		while( 1 )
 		{
 			int i;
@@ -744,8 +762,12 @@ static int sqlite3_query_exec(sqlite3 *db, const char *zSql, int (*xCallback)(vo
 					{
 						azVals[i] . ptr = (char *)sqlite3_column_text(pStmt, i);
 						azVals[i] . length = sqlite3_column_bytes(pStmt, i);
+
+						// (A value that there is no memory for looks as NULL does)
+						if (azVals[i] . ptr == NULL && sqlite3_errcode(db) == SQLITE_NOMEM)
+							throw DbNoMemory();
 					}
-				if( xCallback(pArg, nCol, azVals, azCols) )
+				if( xCallback(pArg, nCol, azVals.data(), azCols.data()) )
 				{
 					rc = SQLITE_ABORT;
 					goto exec_out;
@@ -754,8 +776,7 @@ static int sqlite3_query_exec(sqlite3 *db, const char *zSql, int (*xCallback)(vo
 
 			if( rc!=SQLITE_ROW )
 			{
-				rc = sqlite3_finalize(pStmt);
-				pStmt = 0;
+				rc = sqlite3_finalize(tStatement.release());
 				if( rc!=SQLITE_SCHEMA )
 				{
 					nRetry = 0;
@@ -765,29 +786,13 @@ static int sqlite3_query_exec(sqlite3 *db, const char *zSql, int (*xCallback)(vo
 				break;
 			}
 		}
-
-        free(azVals);
-        azVals = 0;
-		free(azCols);
-		azCols = 0;
 	}
 
 exec_out:
-	if( pStmt ) sqlite3_finalize(pStmt);
-	if( azCols ) free(azCols);
-
-	if( rc!=SQLITE_OK && rc==sqlite3_errcode(db) && pzErrMsg )
-	{
-		*pzErrMsg = (char *)sqlite3_malloc(1+strlen(sqlite3_errmsg(db)));
-		if( *pzErrMsg )
-		{
-			strcpy(*pzErrMsg, sqlite3_errmsg(db));
-		}
-	}
-	else if( pzErrMsg )
-	{
-		*pzErrMsg = 0;
-	}
+	if( rc!=SQLITE_OK && rc==sqlite3_errcode(db) )
+		rErrMsg = sqlite3_errmsg(db);
+	else
+		rErrMsg.clear();
 
 	return rc;
 }
@@ -904,7 +909,7 @@ int SqliteDataset::exec(const string &sql) {
   int res;
   exec_res.record_header.clear();
   exec_res.records.clear();
-  if(res = db->setErr(sqlite3_query_exec(handle(),sql.c_str(),&callback,&exec_res,&errmsg),sql.c_str()) == SQLITE_OK)
+  if(res = db->setErr(sqlite3_query_exec(handle(),sql.c_str(),&callback,&exec_res,errmsg),sql.c_str()) == SQLITE_OK)
     return res;
   else
     {
@@ -938,7 +943,7 @@ bool SqliteDataset::query(const char *query)
 	// lquery.append(query);
 
 	int t_query_result;
-	t_query_result = sqlite3_query_exec(handle(), query, &callback, &result, &errmsg);
+	t_query_result = sqlite3_query_exec(handle(), query, &callback, &result, errmsg);
 	db -> setErr(t_query_result, query);
 	if (t_query_result == SQLITE_OK)
 	{
@@ -951,8 +956,8 @@ bool SqliteDataset::query(const char *query)
 	{
 		// OK-2010-03-01: [[Bug 8351]] - If SQLITE_ERROR is returned, don't use generic error message,
 		// instead use the string that SQLite returned.
-		if (t_query_result == SQLITE_ERROR)
-			db -> setErrDirect(errmsg);
+		if (t_query_result == SQLITE_ERROR && !errmsg.empty())
+			db -> setErrDirect(errmsg.c_str());
 		
 		throw DbErrors("%s", db->getErrorMsg());
 	}

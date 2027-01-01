@@ -490,12 +490,14 @@ has (`-vcvars_ver`) and the Windows SDK in `WINSDK_VERSION`, if set, and
 checks that `cl.exe` is that one. OpenSSL is configured with
 `no-shared no-module`, so that its static libraries take the C runtime
 of whatever links them and the legacy provider (the older ciphers that
-`encrypt` offers) is built in; ICU is compiled with `/std:c++17`, which
-ICU 75 and later need. Thirdparty is compiled by the engine's own build
-files (`config.py` and the msbuild target `thirdparty-prebuilts`,
-through `tools\ci\build-windows.ps1`), so it also needs Python 3, and
-it uses the folder `build-win-x86_64`, which the engine build then
-reuses.
+`encrypt` offers) is built in, and with a folder of the computer that it
+runs on for its settings and certificates
+(`C:\Program Files\Common Files\OXT-Beyond\SSL`); ICU is compiled with
+`/std:c++17`, which ICU 75 and later need. Thirdparty is compiled by the
+engine's own build files (`config.py` and the msbuild target
+`thirdparty-prebuilts`, through `tools\ci\build-windows.ps1`), so it
+also needs Python 3, and it uses the folder `build-win-x86_64`, which
+the engine build then reuses.
 
 Options: `-Libraries` (any of `OpenSSL`, `Curl`, `ICU`, `CEF`,
 `Thirdparty`; curl needs the OpenSSL archive in the output folder
@@ -3304,6 +3306,9 @@ nothing built:
 - the docs' branding (`tools/ci/doc_branding.py check`);
 - the modification notices (`tools/ci/modification_notices.py check`,
   see [NOTICE-OF-MODIFICATIONS.md](NOTICE-OF-MODIFICATIONS.md));
+- that no more calls of the engine than before are noted as `UNCHECKED`
+  (`tools/ci/unchecked_calls.py check`, see
+  [Memory](docs/development/memory-and-failures.md));
 - and, as a warning only, how far the runtimes asset is behind
   (`tools/ci/runtimes_provenance.py`).
 

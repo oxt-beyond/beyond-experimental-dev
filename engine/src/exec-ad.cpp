@@ -42,8 +42,8 @@
 static void OXTAdTopLeftParse(OXTExecContext& ctxt, OXTStringRef p_input, OXTAdTopLeft& r_output)
 {
     OXTAutoStringRefAsUTF8String t_input_utf8;
-    /* UNCHECKED */ t_input_utf8 . Lock(p_input);
-    if (sscanf(*t_input_utf8, "%u,%u", &r_output.x, &r_output.y))
+    if (t_input_utf8 . Lock(p_input) &&
+        sscanf(*t_input_utf8, "%u,%u", &r_output.x, &r_output.y))
         return;
     
     ctxt . Throw();

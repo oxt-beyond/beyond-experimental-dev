@@ -37,205 +37,180 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "exec-interface.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
 // Context for styled text export.
 struct export_styled_text_t
 {
-    //OXTExecContext ctxt;
 	// Whether a request was made for effective styles.
-	bool effective;
-	// Whether a request was made for formatted form.
-	bool formatted;
+	bool effective = false;
 	// The index of the last processed paragraph.
-	uint32_t paragraph_index;
+	uint32_t paragraph_index = 0;
 	// The index of the last processed run.
-	uint32_t run_index;
+	uint32_t run_index = 0;
 	// The array of paragraphs.
-	OXTArrayRef paragraphs_array;
+	OXTAutoArrayRef paragraphs_array;
 	// The current paragraph being built.
-	OXTArrayRef paragraph_array;
+	OXTAutoArrayRef paragraph_array;
 	// The array of runs in the paragraph currently being processed.
-	OXTArrayRef runs_array;
+	OXTAutoArrayRef runs_array;
 	// The last run in the current paragraph (or nil if there hasn't been any).
-	bool last_run_unicode;
-	OXTArrayRef last_run;
-	
+	OXTAutoArrayRef last_run;
 };
 
+// What a style has goes into the array of styles with one of these. Each returns false only if
+// there is no memory.
+static bool store_style(OXTArrayRef p_styles, OXTNameRef p_name, OXTValueRef p_value)
+{
+	return OXTArrayStoreValue(p_styles, true, p_name, p_value);
+}
+
+static bool store_style_number(OXTArrayRef p_styles, OXTNameRef p_name, integer_t p_number)
+{
+	OXTAutoNumberRef t_number;
+	return OXTNumberCreateWithInteger(p_number, &t_number) &&
+			store_style(p_styles, p_name, *t_number);
+}
+
+static bool store_style_boolean(OXTArrayRef p_styles, OXTNameRef p_name, bool p_value)
+{
+	return store_style(p_styles, p_name, p_value ? kOXTTrue : kOXTFalse);
+}
+
+static bool store_style_color(OXTArrayRef p_styles, OXTNameRef p_name, uint32_t p_pixel)
+{
+	OXTColor t_color;
+	OXTColorSetPixel(t_color, p_pixel);
+	OXTAutoStringRef t_string;
+	return OXTU_format_color(t_color, &t_string) &&
+			store_style(p_styles, p_name, *t_string);
+}
+
 // Copy the styles from the struct into the array.
-static void export_styled_text_paragraph_style(OXTArrayRef p_style_array, const OXTFieldParagraphStyle& p_style, bool p_effective)
+static bool export_styled_text_paragraph_style(OXTArrayRef p_style_array, const OXTFieldParagraphStyle& p_style, bool p_effective)
 {
 	if (p_style . has_text_align || p_effective)
 	{
-        OXTAutoValueRef t_value;
+		OXTAutoValueRef t_value;
 		OXTF_unparsetextatts(P_TEXT_ALIGN, p_style . text_align << F_ALIGNMENT_SHIFT, nil, 0, 0, 0, &t_value);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("textAlign"), *t_value);
+		if (!store_style(p_style_array, OXTNAME("textAlign"), *t_value))
+			return false;
 	}
 	if (p_style . has_list_style)
 	{
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("listStyle"), OXTSTR(OXTliststylestrings[p_style . list_style]));
-    
 		// MW-2012-02-22: [[ Bug ]] The listDepth property is stored internally as depth - 1, so adjust.
-        OXTAutoNumberRef t_depth;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . list_depth + 1, &t_depth);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("listDepth"), *t_depth);
-		if (p_style . has_list_indent)
-		{
-            OXTAutoNumberRef t_indent;
-            /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . list_indent, &t_indent);
-            /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("listIndent"), *t_indent);
-		}
+		if (!store_style(p_style_array, OXTNAME("listStyle"), OXTSTR(OXTliststylestrings[p_style . list_style])) ||
+			!store_style_number(p_style_array, OXTNAME("listDepth"), p_style . list_depth + 1))
+			return false;
+		if (p_style . has_list_indent &&
+			!store_style_number(p_style_array, OXTNAME("listIndent"), p_style . list_indent))
+			return false;
 	}
-	if (!p_style . has_list_indent && (p_style . has_first_indent || p_effective))
-	{
-        OXTAutoNumberRef t_first_indent;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . first_indent, &t_first_indent);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("firstIndent"), *t_first_indent);
-	}
-	if (p_style . has_left_indent || p_effective)
-	{
-        OXTAutoNumberRef t_left_indent;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . left_indent, &t_left_indent);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("leftIndent"), *t_left_indent);
-	}
-	if (p_style . has_list_index)
-	{
-        OXTAutoNumberRef t_index;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . list_index, &t_index);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("listIndex"), *t_index);
-	}
-	if (p_style . has_right_indent || p_effective)
-	{
-        OXTAutoNumberRef t_right_indent;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . right_indent, &t_right_indent);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("rightIndent"), *t_right_indent);
-	}
-	if (p_style . has_space_above || p_effective)
-	{
-        OXTAutoNumberRef t_space_above;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . space_above, &t_space_above);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("spaceAbove"), *t_space_above);
-	}
-	if (p_style . has_space_below || p_effective)
-	{
-        OXTAutoNumberRef t_space_below;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . space_below, &t_space_below);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("spaceBelow"), *t_space_below);
-	}
+	if (!p_style . has_list_indent && (p_style . has_first_indent || p_effective) &&
+		!store_style_number(p_style_array, OXTNAME("firstIndent"), p_style . first_indent))
+		return false;
+	if ((p_style . has_left_indent || p_effective) &&
+		!store_style_number(p_style_array, OXTNAME("leftIndent"), p_style . left_indent))
+		return false;
+	if (p_style . has_list_index &&
+		!store_style_number(p_style_array, OXTNAME("listIndex"), p_style . list_index))
+		return false;
+	if ((p_style . has_right_indent || p_effective) &&
+		!store_style_number(p_style_array, OXTNAME("rightIndent"), p_style . right_indent))
+		return false;
+	if ((p_style . has_space_above || p_effective) &&
+		!store_style_number(p_style_array, OXTNAME("spaceAbove"), p_style . space_above))
+		return false;
+	if ((p_style . has_space_below || p_effective) &&
+		!store_style_number(p_style_array, OXTNAME("spaceBelow"), p_style . space_below))
+		return false;
 	if (p_style . has_tabs || p_effective)
 	{
-        OXTAutoStringRef t_string;
-		OXTField::formattabstops(P_TAB_STOPS, p_style . tabs, p_style . tab_count, &t_string);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("tabStops"), *t_string);
+		OXTAutoStringRef t_string;
+		if (!OXTField::formattabstops(P_TAB_STOPS, p_style . tabs, p_style . tab_count, &t_string) ||
+			!store_style(p_style_array, OXTNAME("tabStops"), *t_string))
+			return false;
 	}
 	if (p_style . has_tab_alignments || p_effective)
 	{
 		OXTAutoStringRef t_string;
-		/* UNCHECKED */ OXTField::formattabalignments(p_style . tab_alignments, p_style . tab_alignment_count, &t_string);
-		/* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("tabAlign"), *t_string);
+		if (!OXTField::formattabalignments(p_style . tab_alignments, p_style . tab_alignment_count, &t_string) ||
+			!store_style(p_style_array, OXTNAME("tabAlign"), *t_string))
+			return false;
 	}
-	if (p_style . has_background_color)
-	{
-        OXTAutoStringRef t_string;
-        OXTColor t_color;
-        OXTColorSetPixel(t_color, p_style . background_color);
-        /* UNCHECKED */ OXTU_format_color(t_color, &t_string);
-		/* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("backgroundColor"), *t_string);
-	}
-	if (p_style . has_border_width || p_effective)
-	{
-        OXTAutoNumberRef t_border_width;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . border_width, &t_border_width);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("borderWidth"), *t_border_width);
-    }
-	if (p_style . has_hgrid || p_effective)
-	{
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("hGrid"), p_style . hgrid == True ? kOXTTrue : kOXTFalse);
-	}
-	if (p_style . has_vgrid || p_effective)
-	{
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("vGrid"), p_style . vgrid == True ? kOXTTrue : kOXTFalse);
-	}
-	if (p_style . has_border_color || p_effective)
-	{
-        OXTAutoStringRef t_string;
-        OXTColor t_color;
-        OXTColorSetPixel(t_color, p_style . border_color);
-        /* UNCHECKED */ OXTU_format_color(t_color, &t_string);
-		/* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("borderColor"), *t_string);
-	}
-	if (p_style . has_dont_wrap || p_effective)
-	{
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("dontWrap"), p_style . dont_wrap == True ? kOXTTrue : kOXTFalse);
-	}
-	if (p_style . has_padding || p_effective)
-	{
-        OXTAutoNumberRef t_padding;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . padding, &t_padding);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("padding"), *t_padding);
-    }
-    
-    if (p_style . hidden  || p_effective)
-    {
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("hidden"), p_style . hidden == True ? kOXTTrue : kOXTFalse);
-    }
+	if (p_style . has_background_color &&
+		!store_style_color(p_style_array, OXTNAME("backgroundColor"), p_style . background_color))
+		return false;
+	if ((p_style . has_border_width || p_effective) &&
+		!store_style_number(p_style_array, OXTNAME("borderWidth"), p_style . border_width))
+		return false;
+	if ((p_style . has_hgrid || p_effective) &&
+		!store_style_boolean(p_style_array, OXTNAME("hGrid"), p_style . hgrid == True))
+		return false;
+	if ((p_style . has_vgrid || p_effective) &&
+		!store_style_boolean(p_style_array, OXTNAME("vGrid"), p_style . vgrid == True))
+		return false;
+	if ((p_style . has_border_color || p_effective) &&
+		!store_style_color(p_style_array, OXTNAME("borderColor"), p_style . border_color))
+		return false;
+	if ((p_style . has_dont_wrap || p_effective) &&
+		!store_style_boolean(p_style_array, OXTNAME("dontWrap"), p_style . dont_wrap == True))
+		return false;
+	if ((p_style . has_padding || p_effective) &&
+		!store_style_number(p_style_array, OXTNAME("padding"), p_style . padding))
+		return false;
+	return !(p_style . hidden || p_effective) ||
+			store_style_boolean(p_style_array, OXTNAME("hidden"), p_style . hidden == True);
 }
-
 
 // Copy the styles from the struct into the array.
-static void export_styled_text_character_style(OXTArrayRef p_style_array, const OXTFieldCharacterStyle& p_style, bool p_effective)
+static bool export_styled_text_character_style(OXTArrayRef p_style_array, const OXTFieldCharacterStyle& p_style, bool p_effective)
 {
-	if (p_style . has_text_color || p_effective)
-	{
-        OXTAutoStringRef t_string;
-        OXTColor t_color;
-        OXTColorSetPixel(t_color, p_style . text_color);
-        /* UNCHECKED */ OXTU_format_color(t_color, &t_string);
-		/* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("textColor"), *t_string);
-	}
-	if (p_style . has_background_color)
-	{
-        OXTAutoStringRef t_string;
-        OXTColor t_color;
-        OXTColorSetPixel(t_color, p_style . background_color);
-        /* UNCHECKED */ OXTU_format_color(t_color, &t_string);
-		/* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("backgroundColor"), *t_string);
-	}
-	if (p_style . has_link_text)
-	{
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("linkText"), p_style . link_text);
-	}
-	if (p_style . has_image_source)
-	{
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("imageSource"), p_style . image_source);
-	}
-	if (p_style . has_text_font || p_effective)
-	{
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("textFont"), p_style . text_font);
-	}
+	if ((p_style . has_text_color || p_effective) &&
+		!store_style_color(p_style_array, OXTNAME("textColor"), p_style . text_color))
+		return false;
+	if (p_style . has_background_color &&
+		!store_style_color(p_style_array, OXTNAME("backgroundColor"), p_style . background_color))
+		return false;
+	if (p_style . has_link_text &&
+		!store_style(p_style_array, OXTNAME("linkText"), p_style . link_text))
+		return false;
+	if (p_style . has_image_source &&
+		!store_style(p_style_array, OXTNAME("imageSource"), p_style . image_source))
+		return false;
+	if ((p_style . has_text_font || p_effective) &&
+		!store_style(p_style_array, OXTNAME("textFont"), p_style . text_font))
+		return false;
 	if (p_style . has_text_style || p_effective)
 	{
-        OXTAutoValueRef t_value;
+		OXTAutoValueRef t_value;
 		OXTF_unparsetextatts(P_TEXT_STYLE, 0, nil, 0, 0, p_style . text_style, &t_value);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("textStyle"), *t_value);
+		if (!store_style(p_style_array, OXTNAME("textStyle"), *t_value))
+			return false;
 	}
-	if (p_style . has_text_size || p_effective)
-	{
-        OXTAutoNumberRef t_text_size;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . text_size, &t_text_size);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("textSize"), *t_text_size);
-	}
-	if (p_style . has_text_shift)
-	{
-        OXTAutoNumberRef t_text_shift;
-        /* UNCHECKED */ OXTNumberCreateWithInteger(p_style . text_shift, &t_text_shift);
-        /* UNCHECKED */ OXTArrayStoreValue(p_style_array, true, OXTNAME("textShift"), *t_text_shift);
-	}
+	if ((p_style . has_text_size || p_effective) &&
+		!store_style_number(p_style_array, OXTNAME("textSize"), p_style . text_size))
+		return false;
+	return !p_style . has_text_shift ||
+			store_style_number(p_style_array, OXTNAME("textShift"), p_style . text_shift);
 }
 
-// The callback for exporting as styled text.
+// The run that is under way, if there is one, is complete: it goes into the paragraph's.
+static bool export_styled_text_end_run(export_styled_text_t& ctxt)
+{
+	if (!ctxt . last_run . IsSet())
+		return true;
+
+	if (!OXTArrayStoreValueAtIndex(*ctxt . runs_array, ctxt . run_index, *ctxt . last_run))
+		return false;
+	ctxt . last_run . Reset();
+	return true;
+}
+
+// The callback for exporting as styled text. It returns false, which ends the export, only if
+// there is no memory.
 static bool export_styled_text(void *p_context, OXTFieldExportEventType p_event_type, const OXTFieldExportEventData& p_event_data)
 {
 	export_styled_text_t& ctxt = *(export_styled_text_t *)p_context;
@@ -247,109 +222,94 @@ static bool export_styled_text(void *p_context, OXTFieldExportEventType p_event_
 		
 		// Lookup (and create) the next paragraph array entry in the top-level
 		// array.
-		/* UNCHECKED */ OXTArrayCreateMutable(ctxt . paragraph_array);
+		if (!OXTArrayCreateMutable(&ctxt . paragraph_array))
+			return false;
 
 		// If the paragraph has styling, then apply it.
 		if (p_event_data . has_paragraph_style || ctxt . effective)
 		{
 			OXTAutoArrayRef t_paragraph_style_array;
-			/* UNCHECKED */ OXTArrayCreateMutable(&t_paragraph_style_array);
-			export_styled_text_paragraph_style(*t_paragraph_style_array, p_event_data . paragraph_style, ctxt . effective);
-            /* UNCHECKED */ OXTArrayStoreValue(ctxt . paragraph_array, true, OXTNAME("style"), *t_paragraph_style_array);
+			if (!OXTArrayCreateMutable(&t_paragraph_style_array) ||
+				!export_styled_text_paragraph_style(*t_paragraph_style_array, p_event_data . paragraph_style, ctxt . effective) ||
+				!OXTArrayStoreValue(*ctxt . paragraph_array, true, OXTNAME("style"), *t_paragraph_style_array))
+				return false;
 		}
 
 		// MW-2012-11-13: [[ ParaMetadata ]] If the paragraph has metadata, then apply it.
-		if (p_event_data . has_paragraph_style && p_event_data . paragraph_style . has_metadata)
-		{
-            /* UNCHECKED */ OXTArrayStoreValue(ctxt . paragraph_array, true, OXTNAME("metadata"), p_event_data . paragraph_style . metadata);
-		}
+		if (p_event_data . has_paragraph_style && p_event_data . paragraph_style . has_metadata &&
+			!OXTArrayStoreValue(*ctxt . paragraph_array, true, OXTNAME("metadata"), p_event_data . paragraph_style . metadata))
+			return false;
 		
 		// Now create the 'runs' entry in the paragraph array.
-		/* UNCHECKED */ OXTArrayCreateMutable(ctxt . runs_array);
-
 		ctxt . run_index = 0;
-		ctxt . last_run = nil;
+		return OXTArrayCreateMutable(&ctxt . runs_array);
 	}
-	else if (p_event_type == kOXTFieldExportEventEndParagraph)
+
+	if (p_event_type == kOXTFieldExportEventEndParagraph)
 	{
-		if (ctxt . last_run != nil)
-		{
-            /* UNCHECKED */ OXTArrayStoreValueAtIndex(ctxt . runs_array, ctxt . run_index, ctxt . last_run);
-			OXTValueRelease(ctxt . last_run);
-			ctxt . last_run = nil;
-		}
+		if (!export_styled_text_end_run(ctxt) ||
+			!OXTArrayStoreValue(*ctxt . paragraph_array, true, OXTNAME("runs"), *ctxt . runs_array))
+			return false;
+		ctxt . runs_array . Reset();
 
-        /* UNCHECKED */ OXTArrayStoreValue(ctxt . paragraph_array, true, OXTNAME("runs"), ctxt . runs_array);
-		OXTValueRelease(ctxt . runs_array);
-		ctxt . runs_array = nil;
-
-        /* UNCHECKED */ OXTArrayStoreValueAtIndex(ctxt . paragraphs_array, ctxt . paragraph_index, ctxt . paragraph_array);
-		OXTValueRelease(ctxt . paragraph_array);
-		ctxt . paragraph_array = nil;
+		if (!OXTArrayStoreValueAtIndex(*ctxt . paragraphs_array, ctxt . paragraph_index, *ctxt . paragraph_array))
+			return false;
+		ctxt . paragraph_array . Reset();
+		return true;
 	}
-	else if (p_event_type == kOXTFieldExportEventNativeRun || p_event_type == kOXTFieldExportEventUnicodeRun)
+
+	if (p_event_type == kOXTFieldExportEventNativeRun || p_event_type == kOXTFieldExportEventUnicodeRun)
 	{
-		if (ctxt . last_run != nil)
-		{
-            /* UNCHECKED */ OXTArrayStoreValueAtIndex(ctxt . runs_array, ctxt . run_index, ctxt . last_run);
-			OXTValueRelease(ctxt . last_run);
-			ctxt . last_run = nil;
-		}
+		if (!export_styled_text_end_run(ctxt))
+			return false;
 
 		// Update the run index.
 		ctxt . run_index += 1;
 
-		// Create the block's 'run' entry in the paragraph's runs array.
-		/* UNCHECKED */ OXTArrayCreateMutable(ctxt . last_run);
-		ctxt . last_run_unicode = p_event_type == kOXTFieldExportEventUnicodeRun;
-
-		// Set the block's 'text' or 'unicodeText' entry in the block's run array.
-		// Depending on whether its unicode or not.
-        // FG-2014-10-21: [[ Bugfix 13742 ]] Only export as "text" in 7.0+
+		// Create the block's 'run' entry in the paragraph's runs array, and set the
+		// 'text' entry in it.
 		OXTAutoStringRef t_string;
-		/* UNCHECKED */ OXTStringCopySubstring(p_event_data.m_text, p_event_data.m_range, &t_string);
-        /* UNCHECKED */ OXTArrayStoreValue(ctxt . last_run, true, OXTNAME("text"), *t_string);
+		if (!OXTArrayCreateMutable(&ctxt . last_run) ||
+			!OXTStringCopySubstring(p_event_data . m_text, p_event_data . m_range, &t_string) ||
+			!OXTArrayStoreValue(*ctxt . last_run, true, OXTNAME("text"), *t_string))
+			return false;
 
 		// Set the block's 'metadata' entry in the block's run array.
-		if (p_event_data . character_style . has_metadata)
-		{
-            OXTArrayStoreValue(ctxt . last_run, true, OXTNAME("metadata"), p_event_data . character_style . metadata);
-		}
+		if (p_event_data . character_style . has_metadata &&
+			!OXTArrayStoreValue(*ctxt . last_run, true, OXTNAME("metadata"), p_event_data . character_style . metadata))
+			return false;
 
 		// Now if the block has any attributes then build the array.
 		if (p_event_data . has_character_style || ctxt . effective)
 		{
 			OXTAutoArrayRef t_run_style_array;
-			/* UNCHECKED */ OXTArrayCreateMutable(&t_run_style_array);
-			export_styled_text_character_style(*t_run_style_array, p_event_data . character_style, ctxt . effective);
-            
-            OXTArrayStoreValue(ctxt . last_run, true, OXTNAME("style"), *t_run_style_array);
+			if (!OXTArrayCreateMutable(&t_run_style_array) ||
+				!export_styled_text_character_style(*t_run_style_array, p_event_data . character_style, ctxt . effective) ||
+				!OXTArrayStoreValue(*ctxt . last_run, true, OXTNAME("style"), *t_run_style_array))
+				return false;
 		}
+		return true;
 	}
-	else if (p_event_type == kOXTFieldExportEventLineBreak)
+
+	if (p_event_type == kOXTFieldExportEventLineBreak)
 	{
-		if (ctxt . last_run == nil)
+		OXTValueRef t_text = kOXTEmptyString;
+		if (!ctxt . last_run . IsSet())
 		{
 			// Update the run index.
 			ctxt . run_index += 1;
 			
 			// Create a run entry.
-			/* UNCHECKED */ OXTArrayCreateMutable(ctxt . last_run);
-			ctxt . last_run_unicode = false;
+			if (!OXTArrayCreateMutable(&ctxt . last_run))
+				return false;
 		}
+		else if (!OXTArrayFetchValue(*ctxt . last_run, true, OXTNAME("text"), t_text))
+			t_text = kOXTEmptyString;
 
-		// Now append the line break char - either as UTF-16 or native, depending
-		// on what mode we are in.
-        
-        OXTValueRef t_value;
-        OXTNameRef t_key;
-        t_key = OXTNAME("text");
-        OXTAutoStringRef t_new_string;
-        OXTArrayFetchValue(ctxt . last_run, true, t_key, t_value);
-        
-        OXTStringFormat(&t_new_string, "%@\x0b", (OXTStringRef)t_value);
-        
-        /* UNCHECKED */ OXTArrayStoreValue(ctxt . last_run, true, t_key, *t_new_string);
+		// Now append the line break char.
+		OXTAutoStringRef t_new_text;
+		return OXTStringFormat(&t_new_text, "%@\x0b", t_text) &&
+				OXTArrayStoreValue(*ctxt . last_run, true, OXTNAME("text"), *t_new_text);
 	}
 
 	return true;
@@ -379,29 +339,23 @@ bool OXTField::exportasstyledtext(OXTParagraph* p_paragraphs, int32_t p_start_in
 {
 	export_styled_text_t t_context;
 	t_context . effective = p_effective;
-	t_context . formatted = p_formatted;
-	t_context . paragraph_index = 0;
-	t_context . run_index = 0;
-	t_context . runs_array = nil;
-	if (OXTArrayCreateMutable(t_context . paragraphs_array))
-	{
-		// Compute the flags we need - in particular flattening styles if effective
-		// is true.
-		uint32_t t_flags;
-		t_flags = kOXTFieldExportRuns | kOXTFieldExportParagraphs | kOXTFieldExportCharacterStyles | kOXTFieldExportParagraphStyles;
-		if (p_effective)
-			t_flags |= kOXTFieldExportFlattenStyles;
-		if (p_formatted)
-			t_flags |= kOXTFieldExportLines;
-		doexport(t_flags, p_paragraphs, p_start_index, p_finish_index, export_styled_text, &t_context);
 
-		if (OXTArrayCopyAndRelease(t_context . paragraphs_array, r_array))
-			return true;
-        
-        OXTValueRelease(t_context.paragraphs_array);
-	}
+	// Compute the flags we need - in particular flattening styles if effective
+	// is true.
+	uint32_t t_flags;
+	t_flags = kOXTFieldExportRuns | kOXTFieldExportParagraphs | kOXTFieldExportCharacterStyles | kOXTFieldExportParagraphStyles;
+	if (p_effective)
+		t_flags |= kOXTFieldExportFlattenStyles;
+	if (p_formatted)
+		t_flags |= kOXTFieldExportLines;
 
-	return false;
+	if (!OXTArrayCreateMutable(&t_context . paragraphs_array) ||
+		!doexport(t_flags, p_paragraphs, p_start_index, p_finish_index, export_styled_text, &t_context) ||
+		!t_context . paragraphs_array . MakeImmutable())
+		return false;
+
+	r_array = t_context . paragraphs_array . Take();
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -421,16 +375,20 @@ bool OXTField::exportasstyledtext(OXTParagraph* p_paragraphs, int32_t p_start_in
 //			else if tEntry is an array then
 //				append tEntry["text"] with style tEntry["style"]
 //
-OXTParagraph *OXTField::styledtexttoparagraphs(OXTArrayRef p_array)
+// There are no paragraphs, nil, for an array that has none. The result is false
+// only if there is no memory for them.
+//
+// A value in the array that is no text (one that only an extension has a use for,
+// say) is as good as none.
+bool OXTField::styledtexttoparagraphs(OXTArrayRef p_array, OXTParagraph*& r_paragraphs)
 {	
-	if (!OXTArrayIsSequence(p_array))
-		return nil;
+	r_paragraphs = nil;
+	if (!OXTArrayIsSequence(p_array) ||
+		parsestyledtextarray(p_array, true, r_paragraphs))
+		return true;
 
-	OXTParagraph *t_paragraphs;
-	t_paragraphs = nil;
-	parsestyledtextarray(p_array, true, t_paragraphs);
-
-	return t_paragraphs;
+	OXTFieldFreeParagraphs(r_paragraphs);
+	return false;
 }
 
 OXTParagraph *OXTField::parsestyledtextappendparagraph(OXTArrayRef p_style, OXTStringRef p_metadata, bool p_split, OXTParagraph*& x_paragraphs)
@@ -475,6 +433,14 @@ static bool convert_array_value_to_number_if_non_empty(OXTExecContext& ctxt, OXT
 	return true;
 } 
 
+static bool copy_element_as_string_if_non_empty(OXTExecContext& ctxt, OXTArrayRef p_array, OXTNameRef p_key, OXTStringRef& r_value)
+{
+	OXTValueRef t_value;
+	return OXTArrayFetchValue(p_array, false, p_key, t_value) &&
+			!OXTValueIsEmpty(t_value) &&
+			ctxt . ConvertToString(t_value, r_value);
+}
+
 static bool copy_element_as_color_if_non_empty(OXTExecContext& ctxt, OXTArrayRef array, OXTNameRef key, OXTColor& r_value)
 {
 	OXTValueRef t_value;
@@ -488,16 +454,18 @@ static bool copy_element_as_color_if_non_empty(OXTExecContext& ctxt, OXTArrayRef
 	return OXTscreen -> parsecolor(*t_string, r_value, nil);
 }
 
-void OXTField::parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef p_style, OXTStringRef p_string, OXTStringRef p_metadata)
+bool OXTField::parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef p_style, OXTStringRef p_string, OXTStringRef p_metadata)
 {
 	// Do nothing if there is no text to add
 	if (OXTStringIsEmpty(p_string))
-        return;
+        return true;
 
     OXTExecContext ctxt(nil, nil, nil);
 
 	// Create a block for the text we wish to append
 	OXTBlock *t_block = p_paragraph->AppendText(p_string);
+	if (t_block == nil)
+		return false;
 		
 	// Now set the block styles.
 	
@@ -506,7 +474,7 @@ void OXTField::parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef
         t_block -> SetMetadata(ctxt, p_metadata);
 
 	if (p_style == nil)
-		return;
+		return true;
 
 	OXTValueRef t_valueref;
     t_valueref = nil;
@@ -531,23 +499,18 @@ void OXTField::parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef
             t_block -> setshift(OXTNumberFetchAsInteger(*t_number));
 	}
 
-    OXTAutoStringRef t_font;
-	// If the block is unicode then we always have to set textFont. In either
-	// case if there is a textFont key, strip any ,unicode tag first.
-	if (OXTArrayFetchValue(p_style, false, OXTNAME("textFont"), t_valueref) && !OXTValueIsEmpty(t_valueref))
+	// If there is a textFont key, strip any ,unicode tag first.
+	OXTAutoStringRef t_font;
+	if (copy_element_as_string_if_non_empty(ctxt, p_style, OXTNAME("textFont"), &t_font))
 	{
-		OXTAutoStringRef t_string;
-		/* UNCHECKED */ ctxt . ConvertToString(t_valueref, &t_string);
 		uindex_t t_comma;
-		if (OXTStringFirstIndexOfChar(*t_string, ',', 0, kOXTCompareExact, t_comma))
-			OXTStringCopySubstring(*t_string, OXTRangeMake(0, t_comma), &t_font);
-        else
-            t_font = *t_string;
-	}
+		if (!OXTStringFirstIndexOfChar(*t_font, ',', 0, kOXTCompareExact, t_comma))
+			t_comma = OXTStringGetLength(*t_font);
 
-	// Now if we have unicode, or a textFont style set it.
-	if (*t_font != nil)
-        t_block -> SetTextFont(ctxt, *t_font);
+		OXTAutoStringRef t_name;
+		OXTMust(OXTStringCopySubstring(*t_font, OXTRangeMake(0, t_comma), &t_name));
+        t_block -> SetTextFont(ctxt, *t_name);
+	}
 	
 	// Set textsize
 	{
@@ -561,17 +524,16 @@ void OXTField::parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef
 	}
 	
 	// Set textstyle
-	if (OXTArrayFetchValue(p_style, false, OXTNAME("textStyle"), t_valueref) && !OXTValueIsEmpty(t_valueref))
+	OXTAutoStringRef t_style_names;
+	if (copy_element_as_string_if_non_empty(ctxt, p_style, OXTNAME("textStyle"), &t_style_names))
 	{
-		OXTAutoStringRef t_string;
-		/* UNCHECKED */ ctxt . ConvertToString(t_valueref, &t_string);
 		uint4 flags;
 		OXTAutoStringRef fname;
 		uint2 height;
 		uint2 size;
         uint2 style;
 
-		OXTF_parsetextatts(P_TEXT_STYLE, *t_string, flags, &fname, height, size, style);
+		OXTF_parsetextatts(P_TEXT_STYLE, *t_style_names, flags, &fname, height, size, style);
 
         OXTInterfaceTextStyle t_style;
         t_style . style = style;
@@ -594,6 +556,7 @@ void OXTField::parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef
             t_block -> SetImageSource(ctxt, *t_string);
 	}
 
+	return true;
 }
 
 // OXT-Beyond: A sequence can have sequences in it, and those have more. The
@@ -606,18 +569,15 @@ struct OXTStyledTextSequence
 	bool paragraph_break;
 };
 
-void OXTField::parsestyledtextblockarray(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs)
+bool OXTField::parsestyledtextblockarray(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs)
 {
 	// If the value is a sequence, go through its elements, and theirs.
 	if (!OXTArrayIsSequence(p_block_value))
-	{
-		parsestyledtextblock(p_block_value, x_paragraphs);
-		return;
-	}
+		return parsestyledtextblock(p_block_value, x_paragraphs);
 
 	OXTAutoArray<OXTStyledTextSequence> t_open;
 	if (!t_open . Push({p_block_value, 1, false}))
-		return;
+		return false;
 
 	while(t_open . Size() > 0)
 	{
@@ -637,35 +597,34 @@ void OXTField::parsestyledtextblockarray(OXTArrayRef p_block_value, OXTParagraph
 			continue;
 
 		if (!OXTArrayIsSequence((OXTArrayRef)t_block_entry))
-			parsestyledtextblock((OXTArrayRef)t_block_entry, x_paragraphs);
+		{
+			if (!parsestyledtextblock((OXTArrayRef)t_block_entry, x_paragraphs))
+				return false;
+		}
 		else if (!t_open . Push({(OXTArrayRef)t_block_entry, 1, false}))
-			return;
+			return false;
 	}
+
+	return true;
 }
 
-void OXTField::parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs)
+bool OXTField::parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs)
 {
     OXTExecContext ctxt(nil, nil, nil);
 	
 	OXTValueRef t_valueref;
     t_valueref = nil;
-	OXTAutoArrayRef t_style_entry;   
 
-	// Set foreground
+	// Get the style (if any)
+	OXTAutoArrayRef t_style_entry;
     if (OXTArrayFetchValue(p_block_value, false, OXTNAME("style"), t_valueref) && !OXTValueIsEmpty(t_valueref))
-	{
-		OXTArrayRef t_array;
-		if (ctxt . ConvertToArray(t_valueref, t_array))
-            /* UNCHECKED */ OXTArrayCopyAndRelease(t_array, &t_style_entry);
-	}
+		(void)ctxt . ConvertToArray(t_valueref, &t_style_entry);
+
 	// Get the metadata (if any)
 	OXTAutoStringRef t_metadata;
-	if (OXTArrayFetchValue(p_block_value, false, OXTNAME("metadata"), t_valueref) && !OXTValueIsEmpty(t_valueref))
-	{
-		OXTAutoStringRef t_string;
-		if (ctxt . ConvertToString(t_valueref, &t_string))
-            t_metadata = *t_string;
-	}	
+    if (OXTArrayFetchValue(p_block_value, false, OXTNAME("metadata"), t_valueref) && !OXTValueIsEmpty(t_valueref))
+		OXTOrTellIfNoMemory(ctxt . ConvertToString(t_valueref, &t_metadata));
+
 	// If there are no paragraphs yet, create one.
 	OXTParagraph *t_paragraph;
 	t_paragraph = x_paragraphs -> prev();
@@ -675,15 +634,17 @@ void OXTField::parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_
     uindex_t t_start_index;
 
 	if (!OXTArrayFetchValue(p_block_value, false, OXTNAME("text"), t_valueref) || OXTValueIsEmpty(t_valueref))
-		/* UNCKECKED */ OXTArrayFetchValue(p_block_value, false, OXTNAME("unicodeText"), t_valueref);
+		(void)OXTArrayFetchValue(p_block_value, false, OXTNAME("unicodeText"), t_valueref);
     
-	// OXT-Beyond: a block with neither of the two has no text. It has no value
-	//   here then, unless it has a style or metadata, and the engine ended.
+	// OXT-Beyond: a block with neither of the two has no text. There is no value
+	//   here then, and the engine ended. (With metadata, or a style that is no
+	//   array, it has that for its text, as it always had.)
 	if (t_valueref == nil || OXTValueIsEmpty(t_valueref) || OXTValueGetTypeCode(t_valueref) == kOXTValueTypeCodeArray)
-		return;
+		return true;
 	
 	OXTAutoStringRef t_temp;
-	/* UNCHECKED */ ctxt . ConvertToString(t_valueref, &t_temp);
+	if (!ctxt . ConvertToString(t_valueref, &t_temp))
+		return true;
     
     t_start_index = 0;
 	t_text_length = OXTStringGetLength(*t_temp);
@@ -708,20 +669,23 @@ void OXTField::parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_
 
 		// We now add the range initial...final as a block.
         OXTAutoStringRef t_substring;
-        OXTStringCopySubstring(*t_temp, OXTRangeMakeMinMax(t_text_initial_start_index, t_text_end_index), &t_substring);
-		parsestyledtextappendblock(t_paragraph, *t_style_entry, *t_substring, *t_metadata);
+        if (!OXTStringCopySubstring(*t_temp, OXTRangeMakeMinMax(t_text_initial_start_index, t_text_end_index), &t_substring) ||
+			!parsestyledtextappendblock(t_paragraph, *t_style_entry, *t_substring, *t_metadata))
+			return false;
 
 		// And, if we need a new paragraph, add it.
 		if (t_add_paragraph)
 			t_paragraph = parsestyledtextappendparagraph(nil, nil, true, x_paragraphs);
 	}
+
+	return true;
 }
 
-void OXTField::parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_break, OXTParagraph*& x_paragraphs)
+bool OXTField::parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_break, OXTParagraph*& x_paragraphs)
 {	
 	OXTAutoArray<OXTStyledTextSequence> t_open;
 	if (!t_open . Push({p_styled_text, 1, p_paragraph_break}))
-		return;
+		return false;
 
 	while(t_open . Size() > 0)
 	{
@@ -748,7 +712,7 @@ void OXTField::parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_
 		if (OXTArrayIsSequence((OXTArrayRef)t_entry))
 		{
 			if (!t_open . Push({(OXTArrayRef)t_entry, 1, t_sequence . paragraph_break}))
-				return;
+				return false;
 			continue;
 		}
 		
@@ -759,13 +723,11 @@ void OXTField::parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_
 
 		// MW-2012-11-13: [[ ParaMetadata ]] Fetch the metadata (if any)
         OXTAutoStringRef t_metadata;
-		OXTValueRef t_metadata_val = nil;
-		if (!OXTArrayFetchValue((OXTArrayRef)t_entry, false, OXTN_metadata, t_metadata_val))
-			t_metadata_val = nil;
-		if (t_metadata_val != nil)
+		OXTValueRef t_metadata_val;
+		if (OXTArrayFetchValue((OXTArrayRef)t_entry, false, OXTN_metadata, t_metadata_val))
         {
             OXTExecContext ctxt(nil, nil, nil);
-            /* UNCHECKED */ ctxt . ConvertToString(t_metadata_val, &t_metadata);
+            OXTOrTellIfNoMemory(ctxt . ConvertToString(t_metadata_val, &t_metadata));
 		}
 
 		// If the array looks like a paragraph array, then treat it as such.
@@ -806,7 +768,8 @@ void OXTField::parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_
 					if (!OXTValueIsArray(t_block_entry))
 						continue;
 
-					parsestyledtextblockarray((OXTArrayRef)t_block_entry, x_paragraphs);
+					if (!parsestyledtextblockarray((OXTArrayRef)t_block_entry, x_paragraphs))
+						return false;
 				}
 			
 			// End paragraph
@@ -823,8 +786,11 @@ void OXTField::parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_
 		}
 			
 		// Finally, attempt to parse a block array.
-		parsestyledtextblockarray((OXTArrayRef)t_entry, x_paragraphs);
+		if (!parsestyledtextblockarray((OXTArrayRef)t_entry, x_paragraphs))
+			return false;
 	}
+
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

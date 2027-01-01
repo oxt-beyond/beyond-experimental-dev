@@ -91,7 +91,7 @@ bool OXTLinuxOXTGRegionToRegion(OXTGRegionRef p_region, GdkRegion* &r_region)
 
 bool OXTLinuxRegionToOXTGRegion(GdkRegion *p_region, OXTGRegionRef &r_region)
 {
-    OXTGRegionCreate(r_region);
+    OXTMust(OXTGRegionCreate(r_region));
     
     GdkRectangle *t_rects;
     gint t_nrects;
@@ -103,7 +103,7 @@ bool OXTLinuxRegionToOXTGRegion(GdkRegion *p_region, OXTGRegionRef &r_region)
         t_rect.origin.y = t_rects[i].y;
         t_rect.size.width = t_rects[i].width;
         t_rect.size.height = t_rects[i].height;
-        OXTGRegionAddRect(r_region, t_rect);
+        (void)OXTGRegionAddRect(r_region, t_rect);
     }
     
     g_free(t_rects);

@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-strings.h"
 
 #include "foundation-filters.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -181,7 +182,8 @@ static bool OXTU_gettemplate(OXTStringRef format, uindex_t &x_offset, unichar_t 
             // No ending curly brace: error
             return false;
         
-        /* UNCHECKED */ OXTStringCopySubstring(format, OXTRangeMakeMinMax(x_offset, t_brace_end), &t_encoding_string);
+        if (!OXTStringCopySubstring(format, OXTRangeMakeMinMax(x_offset, t_brace_end), &t_encoding_string))
+            return false;
         
         x_offset = t_brace_end + 1;
         
@@ -218,6 +220,215 @@ static bool OXTU_gettemplate(OXTStringRef format, uindex_t &x_offset, unichar_t 
     }
     
     return true;
+}
+
+// OXT-Beyond: what a letter of binaryDecode's format reads, x_offset bytes into the data. Each
+//   function below reads for the letters it names, moves x_offset, and says in r_done whether there
+//   was enough data for that; if not, it has read nothing, and the variable stays as it is. They
+//   return false when the memory runs out.
+
+// "a" and "A": characters. "A" leaves out the spaces and nulls at the end
+static bool OXTU_decode_chars(const byte_t *p_data, uindex_t p_length, uindex_t& x_offset, uindex_t p_count, bool p_trim, OXTValueRef& r_result, bool& r_done)
+{
+	uindex_t count = p_count;
+	if (count == BINARY_ALL)
+		count = p_length - x_offset;
+	else if (count == BINARY_NOCOUNT)
+		count = 1;
+	if (count > p_length - x_offset)
+		return true;
+
+	const byte_t *src = p_data + x_offset;
+	uint4 size = count;
+	while (p_trim && size > 0 && (src[size - 1] == '\0' || src[size - 1] == ' '))
+		size--;
+
+	r_done = true;
+	x_offset += count;
+	return OXTStringCreateWithBytes(src, size, kOXTStringEncodingNative, false, (OXTStringRef&)r_result);
+}
+
+// "b" and "B": bits, as the characters 0 and 1. "B" starts with the highest of a byte
+static bool OXTU_decode_bits(const byte_t *p_data, uindex_t p_length, uindex_t& x_offset, uindex_t p_count, bool p_highest_first, OXTValueRef& r_result, bool& r_done)
+{
+	uindex_t count = p_count;
+	uint64_t t_most = uint64_t(p_length - x_offset) * 8;
+	if (count == BINARY_ALL)
+	{
+		// (a string has no room for more)
+		if (t_most > UINDEX_MAX)
+			return OXTErrorThrowOutOfMemory();
+		count = (uindex_t)t_most;
+	}
+	else if (count == BINARY_NOCOUNT)
+		count = 1;
+	if (count > t_most)
+		return true;
+
+	OXTAutoNativeCharArray t_buffer;
+	if (!t_buffer.New(count))
+		return false;
+
+	const uint1 *src = (const uint1 *)p_data + x_offset;
+	char_t *dest = t_buffer.Chars();
+	uint1 value = 0;
+	for (uindex_t i = 0 ; i < count ; i++)
+	{
+		if (i % 8 == 0)
+			value = *src++;
+		else if (p_highest_first)
+			value <<= 1;
+		else
+			value >>= 1;
+		*dest++ = (value & (p_highest_first ? 0x80 : 1)) ? '1' : '0';
+	}
+
+	r_done = true;
+	x_offset += (count + 7) / 8;
+	return t_buffer.CreateStringAndRelease((OXTStringRef&)r_result);
+}
+
+// "h" and "H": hexadecimal digits. "H" starts with the higher one of a byte
+static bool OXTU_decode_hex(const byte_t *p_data, uindex_t p_length, uindex_t& x_offset, uindex_t p_count, bool p_highest_first, OXTValueRef& r_result, bool& r_done)
+{
+	uindex_t count = p_count;
+	uint64_t t_most = uint64_t(p_length - x_offset) * 2;
+	if (count == BINARY_ALL)
+	{
+		// (a string has no room for more)
+		if (t_most > UINDEX_MAX)
+			return OXTErrorThrowOutOfMemory();
+		count = (uindex_t)t_most;
+	}
+	else if (count == BINARY_NOCOUNT)
+		count = 1;
+	if (count > t_most)
+		return true;
+
+	OXTAutoNativeCharArray t_buffer;
+	if (!t_buffer.New(count))
+		return false;
+
+	static const char hexdigit[] = "0123456789abcdef";
+	const uint1 *src = (const uint1 *)p_data + x_offset;
+	char_t *dest = t_buffer.Chars();
+	uint1 value = 0;
+	for (uindex_t i = 0 ; i < count ; i++)
+	{
+		if (i % 2 == 0)
+			value = *src++;
+		else if (p_highest_first)
+			value <<= 4;
+		else
+			value >>= 4;
+		*dest++ = hexdigit[p_highest_first ? (value >> 4) & 0xf : value & 0xf];
+	}
+
+	r_done = true;
+	x_offset += (count + 1) / 2;
+	return t_buffer.CreateStringAndRelease((OXTStringRef&)r_result);
+}
+
+// The next bytes as a number of that type. False if there are not enough
+template <typename T>
+static bool OXTU_decode_number_as(const byte_t *p_data, uindex_t p_length, uindex_t& x_offset, T& r_value)
+{
+	if (x_offset + sizeof(T) > p_length)
+		return false;
+	memcpy(&r_value, p_data + x_offset, sizeof(T));
+	x_offset += sizeof(T);
+	return true;
+}
+
+template <typename T>
+static bool OXTU_decode_number_as_it_is(const byte_t *p_data, uindex_t p_length, uindex_t& x_offset, real64_t& r_number)
+{
+	T t_value;
+	if (!OXTU_decode_number_as(p_data, p_length, x_offset, t_value))
+		return false;
+	r_number = t_value;
+	return true;
+}
+
+// The letters that are numbers: "m", "M", "n" and "N" have the highest byte first, and the others
+// the order of the processor
+static bool OXTU_decode_number(unichar_t p_cmd, const byte_t *p_data, uindex_t p_length, uindex_t& x_offset, real64_t& r_number)
+{
+	uint2 t_short;
+	uint4 t_long;
+	switch (p_cmd)
+	{
+	case 'c':
+		return OXTU_decode_number_as_it_is<int1>(p_data, p_length, x_offset, r_number);
+	case 'C':
+		return OXTU_decode_number_as_it_is<uint1>(p_data, p_length, x_offset, r_number);
+	case 's':
+		return OXTU_decode_number_as_it_is<int2>(p_data, p_length, x_offset, r_number);
+	case 'S':
+		return OXTU_decode_number_as_it_is<uint2>(p_data, p_length, x_offset, r_number);
+	case 'i':
+		return OXTU_decode_number_as_it_is<int4>(p_data, p_length, x_offset, r_number);
+	case 'I':
+		return OXTU_decode_number_as_it_is<uint4>(p_data, p_length, x_offset, r_number);
+	case 'f':
+		return OXTU_decode_number_as_it_is<float>(p_data, p_length, x_offset, r_number);
+	case 'd':
+		return OXTU_decode_number_as_it_is<double>(p_data, p_length, x_offset, r_number);
+
+	// MW-2007-09-11: [[ Bug 5315 ]] Make sure we coerce to signed integers
+	//   before we convert to doubles - failing to do this results in getting
+	//   unsigned results on little endian machines.
+	case 'm':
+	case 'n':
+		if (!OXTU_decode_number_as(p_data, p_length, x_offset, t_short))
+			return false;
+		t_short = OXTSwapInt16HostToNetwork(t_short);
+		r_number = p_cmd == 'm' ? (real64_t)t_short : (real64_t)(int2)t_short;
+		return true;
+	case 'M':
+	case 'N':
+		if (!OXTU_decode_number_as(p_data, p_length, x_offset, t_long))
+			return false;
+		t_long = OXTSwapInt32HostToNetwork(t_long);
+		r_number = p_cmd == 'M' ? (real64_t)t_long : (real64_t)(int4)t_long;
+		return true;
+	default:
+		return false;
+	}
+}
+
+// How many of these bytes are left without the spaces at the end, for "U"
+static uindex_t OXTU_decode_size_without_spaces(const byte_t *p_data, uindex_t p_size, OXTStringEncoding p_encoding)
+{
+	OXTAutoDataRef t_encoded_space;
+	// OXT-Beyond: there is no space to look for in an encoding
+	//   that this platform does not have ("CP1252" is only on
+	//   Windows), and no text below, as with "u".
+	if (!OXTStringEncode(OXTSTR(" "), p_encoding, false, &t_encoded_space))
+		return p_size;
+
+	const byte_t *t_space_ptr = OXTDataGetBytePtr(*t_encoded_space);
+	uindex_t t_space_length = OXTDataGetLength(*t_encoded_space);
+	if (t_space_length == 0)
+		return p_size;
+
+	uindex_t t_size = p_size;
+	uindex_t t_temp_size = p_size;
+	// stop looking for spaces when an encoded space char won't fit within the remaining data
+	while (t_space_length <= t_temp_size)
+	{
+		if (memcmp(p_data + t_temp_size - t_space_length, t_space_ptr, t_space_length) == 0)
+		{
+			t_size = t_temp_size - t_space_length;
+			t_temp_size = t_size;
+		}
+		// The byte might be offset, we need to try to offset at most the size of the encoded space
+		else if (t_size - t_temp_size == t_space_length)
+			break;
+		else
+			--t_temp_size;
+	}
+	return t_size;
 }
 
 void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXTDataRef p_data, OXTValueRef *r_results, uindex_t p_result_count, integer_t& r_done)
@@ -264,128 +475,21 @@ void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 			return;
 		}
 
+		bool t_done = false;
 		switch (cmd)
 		{
 		case 'a':
 		case 'A':
-			{
-				if (count == BINARY_ALL)
-					count = length - offset;
-				else
-					if (count == BINARY_NOCOUNT)
-						count = 1;
-				if (count > length - offset)
-					break;
-				const byte_t *src = t_data_ptr + offset;
-				uint4 size = count;
-				if (cmd == 'A')
-				{
-					while (size > 0)
-					{
-						if (src[size - 1] != '\0' && src[size - 1] != ' ')
-							break;
-						size--;
-					}
-				}
-
-				t_success = OXTStringCreateWithBytes(t_data_ptr + offset, size, kOXTStringEncodingNative, false, (OXTStringRef&)r_results[t_index]);
-
-				done++;
-				offset += count;
-				break;
-			}
+			t_success = OXTU_decode_chars(t_data_ptr, length, offset, count, cmd == 'A', r_results[t_index], t_done);
+			break;
 		case 'b':
 		case 'B':
-			{
-				if (count == BINARY_ALL)
-					count = (length - offset) * 8;
-				else
-					if (count == BINARY_NOCOUNT)
-						count = 1;
-				if (count > (length - offset) * 8)
-					break;
-				uint1 *src = (uint1 *)t_data_ptr + offset;
-				uint1 value = 0;
-
-				OXTAutoNativeCharArray t_buffer;
-				t_success = t_buffer.New(count);
-				if (!t_success)
-					break;
-
-				char_t *dest = t_buffer.Chars();
-				if (cmd == 'b')
-				{
-					for (uindex_t i = 0 ; i < count ; i++)
-					{
-						if (i % 8)
-							value >>= 1;
-						else
-							value = *src++;
-						*dest++ = (value & 1) ? '1' : '0';
-					}
-				}
-				else
-				{
-					for (uindex_t i = 0 ; i < count ; i++)
-					{
-						if (i % 8)
-							value <<= 1;
-						else
-							value = *src++;
-						*dest++ = (value & 0x80) ? '1' : '0';
-					}
-				}
-				t_success = t_buffer.CreateStringAndRelease((OXTStringRef&)r_results[t_index]);
-				
-				done++;
-				offset += (count + 7 ) / 8;
-				break;
-			}
+			t_success = OXTU_decode_bits(t_data_ptr, length, offset, count, cmd == 'B', r_results[t_index], t_done);
+			break;
 		case 'h':
 		case 'H':
-			{
-				if (count == BINARY_ALL)
-					count = (length - offset) * 2;
-				else
-					if (count == BINARY_NOCOUNT)
-						count = 1;
-				if (count > (length - offset) * 2)
-					break;
-				uint1 *src = (uint1 *)t_data_ptr + offset;
-				uint1 value = 0;
-				OXTAutoNativeCharArray t_buffer;
-				t_success = t_buffer.New(count);
-				if (!t_success)
-					break;
-
-				char_t *dest;
-				dest = t_buffer.Chars();
-				static char hexdigit[] = "0123456789abcdef";
-				if (cmd == 'h')
-					for (uindex_t i = 0 ; i < count ; i++)
-					{
-						if (i % 2)
-							value >>= 4;
-						else
-							value = *src++;
-						*dest++ = hexdigit[value & 0xf];
-					}
-				else
-					for (uindex_t i = 0 ; i < count ; i++)
-					{
-						if (i % 2)
-							value <<= 4;
-						else
-							value = *src++;
-						*dest++ = hexdigit[(value >> 4) & 0xf];
-					}
-				
-				t_success = t_buffer.CreateStringAndRelease((OXTStringRef&)r_results[t_index]);
-
-				done++;
-				offset += (count + 1) / 2;
-				break;
-			}
+			t_success = OXTU_decode_hex(t_data_ptr, length, offset, count, cmd == 'H', r_results[t_index], t_done);
+			break;
 		case 'c':
 		case 'C':
 		case 's':
@@ -402,125 +506,8 @@ void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 				count = 1;
 			while (t_success && count--)
 			{
-				uindex_t oldoffset = offset;
 				real64_t t_number = 0;
-				switch (cmd)
-				{
-				case 'c':
-					if (offset + (int4)sizeof(int1) <= length)
-					{
-						int1 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(int1));
-						t_number = c;
-						offset += sizeof(int1);
-					}
-					break;
-				case 'C':
-					if (offset + (int4)sizeof(uint1) <= length)
-					{
-						uint1 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(uint1));
-						t_number = c;
-						offset += sizeof(uint1);
-					}
-					break;
-				case 's':
-					if (offset + (int4)sizeof(int2) <= length)
-					{
-						int2 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(int2));
-						t_number = c;
-						offset += sizeof(int2);
-					}
-					break;
-				case 'S':
-					if (offset + (int4)sizeof(uint2) <= length)
-					{
-						uint2 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(uint2));
-						t_number = c;
-						offset += sizeof(uint2);
-					}
-					break;
-				case 'i':
-					if (offset + (int4)sizeof(int4) <= length)
-					{
-						int4 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(int4));
-						t_number = c;
-						offset += sizeof(int4);
-					}
-					break;
-				case 'I':
-					if (offset + (int4)sizeof(uint4) <= length)
-					{
-						uint4 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(uint4));
-						t_number = c;
-						offset += sizeof(uint4);
-					}
-					break;
-				case 'm':
-					if (offset + (int4)sizeof(uint2) <= length)
-					{
-						uint2 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(uint2));
-						t_number = OXTSwapInt16HostToNetwork(c);
-						offset += sizeof(int2);
-					}
-					break;
-				case 'M':
-					if (offset + (int4)sizeof(uint4) <= length)
-					{
-						uint4 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(uint4));
-						t_number = OXTSwapInt32HostToNetwork(c);
-						offset += sizeof(uint4);
-					}
-					break;
-
-				// MW-2007-09-11: [[ Bug 5315 ]] Make sure we coerce to signed integers
-				//   before we convert to doubles - failing to do this results in getting
-				//   unsigned results on little endian machines.
-				case 'n':
-					if (offset + (int4)sizeof(int2) <= length)
-					{
-						int2 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(int2));
-						t_number = (int2)OXTSwapInt16HostToNetwork(c);
-						offset += sizeof(int2);
-					}
-					break;
-				case 'N':
-					if (offset + (int4)sizeof(int4) <= length)
-					{
-						int4 c;
-						memcpy(&c, t_data_ptr + offset, sizeof(int4));
-						t_number = (int4)OXTSwapInt32HostToNetwork(c);
-						offset += sizeof(int4);
-					}
-					break;
-
-				case 'f':
-					if (offset + (int4)sizeof(float) <= length)
-					{
-						float f;
-						memcpy(&f, t_data_ptr + offset, sizeof(float));
-						t_number = f;
-						offset += sizeof(float);
-					}
-					break;
-				case 'd':
-					if (offset + (int4)sizeof(double) <= length)
-					{
-						double d;
-						memcpy(&d, t_data_ptr + offset, sizeof(double));
-						t_number = d;
-						offset += sizeof(double);
-					}
-					break;
-				}
-				if (offset == oldoffset)
+				if (!OXTU_decode_number(cmd, t_data_ptr, length, offset, t_number))
 				{
 					offset = length;
 					break;
@@ -543,72 +530,24 @@ void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 			break;
         case 'u':
         case 'U':
-            {
-                // OXT-Beyond: no more bytes than there are. With a count that
-                //   was too large, those after the data in memory came along.
-                if (count == BINARY_ALL || count > length - offset)
-                    count = length - offset;
-                
-                uindex_t t_size = count;
-                
-                if (cmd == 'U')
-                {
-                    // We need to skip all the spaces
-                    OXTAutoDataRef t_encoded_space;
-                    const byte_t* t_space_ptr = nil;
-                    uindex_t t_space_length = 0;
-                    // OXT-Beyond: there is no space to look for in an encoding
-                    //   that this platform does not have ("CP1252" is only on
-                    //   Windows), and no text below, as with "u".
-                    if (OXTStringEncode(OXTSTR(" "), t_encoding, false, &t_encoded_space))
-                    {
-                        t_space_ptr = OXTDataGetBytePtr(*t_encoded_space);
-                        t_space_length = OXTDataGetLength(*t_encoded_space);
-                    }
-                    
-                    bool t_space_skipped = t_space_length == 0;
-                    uindex_t t_temp_size = t_size;
-                    
-                    while (!t_space_skipped)
-                    {
-                        // stop looking for spaces when an encoded space char won't fit within the remaining data
-                        if (t_space_length > t_temp_size)
-                        {
-                            // No char remaining
-                            t_space_skipped = true;
-                        }
-                        else
-                        {
-                            bool t_is_space = true;
-                            
-                            // Compare the encoded spaces
-                            for (uindex_t i = 0; i < t_space_length && t_is_space; ++i)
-                                t_is_space = t_data_ptr[offset + t_temp_size - 1 - (t_space_length - 1) + i] == t_space_ptr[i];
-                            
-                            if (t_is_space)
-                            {
-                                t_size = t_temp_size - t_space_length;
-                                t_temp_size = t_size;
-                            }
-                            else
-                            {
-                                // The byte might be offset, we need to try to offset at most the size of the encoded space
-                                if (t_size - t_temp_size == t_space_length)
-                                    t_space_skipped = true;
-                                else
-                                    --t_temp_size;
-                            }
-                            
-                        }
-                    }
-                }
-                
-                OXTStringCreateWithBytes(t_data_ptr + offset, t_size, t_encoding, false, (OXTStringRef&)r_results[t_index]);
-                                
-                done++;
-                offset += count;
-                break;
-            }
+			// OXT-Beyond: no more bytes than there are. With a count that
+			//   was too large, those after the data in memory came along.
+			if (count == BINARY_ALL || count > length - offset)
+				count = length - offset;
+
+			// (An encoding that the system doesn't have leaves the variable as it is)
+			if (!OXTStringCreateWithBytes(t_data_ptr + offset,
+					cmd == 'U' ? OXTU_decode_size_without_spaces(t_data_ptr + offset, count, t_encoding) : count,
+					t_encoding, false, (OXTStringRef&)r_results[t_index]) &&
+				OXTNoMemoryIsWhy())
+			{
+				ctxt . Throw();
+				return;
+			}
+
+			t_done = true;
+			offset += count;
+			break;
 		case 'x':
 			if (count == BINARY_NOCOUNT)
 				count = 1;
@@ -621,12 +560,14 @@ void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
             //   is no result to set.
             if (t_index < p_result_count)
                 r_results[t_index] = nil;
-            done++;
+            t_done = true;
             break;
 		default:
 			ctxt.LegacyThrow(EE_BINARYD_BADFORMAT);
 			return;
 		}
+		if (t_done)
+			done++;
 		t_index++;
 	}
 
@@ -639,10 +580,20 @@ void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 	ctxt.Throw();
 }
 
+// OXT-Beyond: room for that many bytes more. A format can ask for any number of them. If the array had
+//   more than a text can have then (which has a null after its last one), it is the same as when there
+//   is no memory for them.
+static bool extend_array(OXTAutoByteArray& p_chars, size_t p_byte_count)
+{
+	if (p_byte_count >= UINDEX_MAX - p_chars.ByteCount())
+		return OXTErrorThrowOutOfMemory();
+	return p_chars.Extend((uindex_t)(p_chars.ByteCount() + p_byte_count));
+}
+
 bool append_to_array(OXTAutoByteArray& p_chars, const void* p_bytes, size_t p_byte_count)
 {
 	size_t t_size = p_chars.ByteCount();
-	if (!p_chars.Extend((uindex_t)(t_size + p_byte_count)))
+	if (!extend_array(p_chars, p_byte_count))
 		return false;
 
 	OXTMemoryCopy(p_chars.Bytes() + t_size, p_bytes, p_byte_count);
@@ -652,13 +603,272 @@ bool append_to_array(OXTAutoByteArray& p_chars, const void* p_bytes, size_t p_by
 bool pad_array(OXTAutoByteArray& p_chars, char_t p_pad, size_t p_count)
 {
 	size_t t_size = p_chars.ByteCount();
-	if (!p_chars.Extend((uindex_t)(t_size + p_count)))
+	if (!extend_array(p_chars, p_count))
 		return false;
 
 	for (uinteger_t i = 0; i < p_count; i++)
 		p_chars.Bytes()[t_size + i] = p_pad;
 
 	return true;
+}
+
+// OXT-Beyond: what a letter of binaryEncode's format writes at the end of the bytes so far. Each
+//   function below returns false when the memory runs out, and says in r_valid whether the value
+//   is one for that letter.
+
+// How many of the characters of a value a letter takes
+static uindex_t OXTU_encode_count(uindex_t p_count, uindex_t p_length)
+{
+	if (p_count == BINARY_ALL)
+		return p_length;
+	if (p_count == BINARY_NOCOUNT)
+		return 1;
+	return p_count;
+}
+
+// "a" and "A": characters, and after them nulls or spaces
+static bool OXTU_encode_chars(OXTAutoByteArray& x_buffer, const char_t *p_chars, uindex_t p_length, uindex_t p_count, char_t p_pad)
+{
+	if (p_length >= p_count)
+		return append_to_array(x_buffer, p_chars, p_count);
+	return append_to_array(x_buffer, p_chars, p_length) &&
+		pad_array(x_buffer, p_pad, p_count - p_length);
+}
+
+// "b" and "B": bits, from the characters 0 and 1. "B" starts with the highest of a byte
+static bool OXTU_encode_bits(OXTAutoByteArray& x_buffer, const char_t *p_chars, uindex_t p_length, uindex_t p_count, bool p_bigendian, bool& r_valid)
+{
+	size_t t_char_count = x_buffer.ByteCount();
+	size_t t_output_count = p_count / 8 + (p_count % 8 != 0 ? 1 : 0);
+	if (!extend_array(x_buffer, t_output_count))
+		return false;
+
+	char_t *cursor = x_buffer.Bytes() + t_char_count;
+	char_t *buffer_end = cursor + t_output_count;
+	uint1 value = 0;
+	uindex_t count = OXTU_min(p_count, p_length);
+	uindex_t offset;
+	for (offset = 0 ; offset < count ; offset++)
+	{
+		value = p_bigendian ? (value << 1) : (value >> 1);
+		if (p_chars[offset] == '1')
+			value |= p_bigendian ? 1 : 0x80;
+		else if (p_chars[offset] != '0')
+		{
+			r_valid = false;
+			return true;
+		}
+		if ((offset + 1) % 8 == 0)
+		{
+			*cursor++ = value;
+			value = 0;
+		}
+	}
+	if ((offset % 8) != 0)
+	{
+		if (p_bigendian)
+			value <<= 8 - (offset % 8);
+		else
+			value >>= 8 - (offset % 8);
+		*cursor++ = value;
+	}
+	while (cursor < buffer_end)
+		*cursor++ = '\0';
+	return true;
+}
+
+// "h" and "H": hexadecimal digits. "H" starts with the higher one of a byte
+static bool OXTU_encode_hex(OXTAutoByteArray& x_buffer, const char_t *p_chars, uindex_t p_length, uindex_t p_count, bool p_bigendian, bool& r_valid)
+{
+	size_t t_char_count = x_buffer.ByteCount();
+	size_t t_output_count = p_count / 2 + p_count % 2;
+	if (!extend_array(x_buffer, t_output_count))
+		return false;
+
+	char_t *cursor = x_buffer.Bytes() + t_char_count;
+	char_t *buffer_end = cursor + t_output_count;
+	uint1 value = 0;
+	uindex_t count = OXTU_min(p_count, p_length);
+	uindex_t offset;
+	for (offset = 0 ; offset < count ; offset++)
+	{
+		value = p_bigendian ? (value << 4) : (value >> 4);
+		if (!isxdigit(p_chars[offset]))
+		{
+			r_valid = false;
+			return true;
+		}
+		int c = p_chars[offset] - '0';
+		if (c > 9)
+			c += ('0' - 'A') + 10;
+		if (c > 16)
+			c += ('A' - 'a');
+		value |= p_bigendian ? (c & 0xf) : ((c << 4) & 0xf0);
+		if (offset % 2)
+		{
+			*cursor++ = value;
+			value = 0;
+		}
+	}
+	if (offset % 2)
+	{
+		if (p_bigendian)
+			value <<= 4;
+		else
+			value >>= 4;
+		*cursor++ = (unsigned char) value;
+	}
+	while (cursor < buffer_end)
+		*cursor++ = '\0';
+	return true;
+}
+
+// The letters that take the characters of a value
+static bool OXTU_encode_string(OXTExecContext& ctxt, OXTAutoByteArray& x_buffer, unichar_t p_cmd, uindex_t p_count, OXTValueRef p_value, bool& r_valid)
+{
+	OXTAutoStringRef t_string;
+	if (!ctxt.ForceToString(p_value, &t_string))
+		return false;
+
+	OXTAutoStringRefAsNativeChars t_auto_native;
+	const char_t* t_native;
+	uindex_t t_length;
+	if (!t_auto_native . Lock(*t_string, t_native, t_length))
+		return false;
+
+	uindex_t count = OXTU_encode_count(p_count, t_length);
+	switch (p_cmd)
+	{
+	case 'a':
+	case 'A':
+		return OXTU_encode_chars(x_buffer, t_native, t_length, count, p_cmd == 'a' ? '\0' : ' ');
+	case 'b':
+	case 'B':
+		return OXTU_encode_bits(x_buffer, t_native, t_length, count, p_cmd == 'B', r_valid);
+	case 'h':
+	case 'H':
+		return OXTU_encode_hex(x_buffer, t_native, t_length, count, p_cmd == 'H', r_valid);
+	default:
+		// "x": nulls
+		return pad_array(x_buffer, '\0', count);
+	}
+}
+
+template <typename T>
+static bool OXTU_encode_number_as(OXTAutoByteArray& x_buffer, T p_value)
+{
+	return append_to_array(x_buffer, &p_value, sizeof(T));
+}
+
+// The letters that are numbers: "m", "M", "n" and "N" have the highest byte first, and the others
+// the order of the processor
+static bool OXTU_encode_number(OXTAutoByteArray& x_buffer, unichar_t p_cmd, real64_t p_number)
+{
+	// OXT-Beyond: a number that is too large for the bytes that it is
+	//   written in is cut to its last ones, by way of an int4. What
+	//   comes of it at once is up to the processor: the 32-bit Linux
+	//   engine's made the bytes 80 00 of every n over 32,767.
+	switch (p_cmd)
+	{
+	case 'c':
+		return OXTU_encode_number_as(x_buffer, (int1)OXTRealToInteger<int4>(p_number));
+	case 'C':
+		return OXTU_encode_number_as(x_buffer, (uint1)OXTRealToInteger<int4>(p_number));
+	case 's':
+		return OXTU_encode_number_as(x_buffer, (int2)OXTRealToInteger<int4>(p_number));
+	case 'S':
+		return OXTU_encode_number_as(x_buffer, OXTRealToInteger<uint2>(p_number));
+	case 'i':
+		return OXTU_encode_number_as(x_buffer, OXTRealToInteger<int4>(p_number));
+	case 'I':
+		return OXTU_encode_number_as(x_buffer, OXTRealToInteger<uint4>(p_number));
+	case 'm':
+		return OXTU_encode_number_as(x_buffer, (int2)OXTSwapInt16HostToNetwork(OXTRealToInteger<uint2>(p_number)));
+	case 'M':
+		return OXTU_encode_number_as(x_buffer, (uint4)OXTSwapInt32HostToNetwork(OXTRealToInteger<uint4>(p_number)));
+	case 'n':
+		return OXTU_encode_number_as(x_buffer, (int2)OXTSwapInt16HostToNetwork((int2)OXTRealToInteger<int4>(p_number)));
+	case 'N':
+		return OXTU_encode_number_as(x_buffer, (int4)OXTSwapInt32HostToNetwork(OXTRealToInteger<int4>(p_number)));
+	case 'f':
+		return OXTU_encode_number_as(x_buffer, (float)p_number);
+	default:
+		// "d"
+		return OXTU_encode_number_as(x_buffer, (double)p_number);
+	}
+}
+
+// "u" and "U" with a count: as many whole characters as fit into that many bytes, and after them
+// nulls or spaces
+static bool OXTU_encode_text(OXTAutoByteArray& x_buffer, OXTStringRef p_text, OXTStringEncoding p_encoding, uindex_t p_count, bool p_with_spaces, bool& r_valid)
+{
+	uindex_t t_byte_pos = 0;
+	uindex_t t_cu_pos = 0;
+	uindex_t t_char_pos = 0;
+
+	// (It is known from the start that so many do not fit)
+	if (p_count >= UINDEX_MAX - x_buffer . ByteCount())
+		return OXTErrorThrowOutOfMemory();
+
+	// Loop until we have reached either the output byte-amount specified by the user
+	// or the length of the string given
+	while (t_byte_pos < p_count && t_cu_pos < OXTStringGetLength(p_text))
+	{
+		OXTAutoStringRef t_char_substring;
+		OXTAutoDataRef t_encoded_char;
+		OXTRange t_cu_range;
+		if (!OXTStringMapIndices(p_text, kOXTCharChunkTypeGrapheme, OXTRangeMake(t_char_pos, 1), t_cu_range) ||
+			!OXTStringCopySubstring(p_text, t_cu_range, &t_char_substring))
+			return false;
+
+		if (!OXTStringEncode(*t_char_substring, p_encoding, false, &t_encoded_char))
+		{
+			r_valid = false;
+			return true;
+		}
+
+		// Tests whether the encoded char fits in the amount given
+		if (t_byte_pos + OXTDataGetLength(*t_encoded_char) > p_count)
+			break;
+
+		if (!append_to_array(x_buffer, OXTDataGetBytePtr(*t_encoded_char), OXTDataGetLength(*t_encoded_char)))
+			return false;
+		t_byte_pos += OXTDataGetLength(*t_encoded_char);
+		t_cu_pos += t_cu_range . length;
+		++t_char_pos;
+	}
+
+	// Check whether padding is needed
+	if (t_byte_pos == p_count)
+		return true;
+
+	if (p_with_spaces)
+	{
+		// We pad with as many spaces as possible
+		OXTAutoDataRef t_encoded_space;
+		if (!OXTStringEncode(OXTSTR(" "), p_encoding, false, &t_encoded_space))
+		{
+			r_valid = false;
+			return true;
+		}
+
+		const byte_t *t_space_bytes = OXTDataGetBytePtr(*t_encoded_space);
+		uindex_t t_space_length = OXTDataGetLength(*t_encoded_space);
+
+		while (t_byte_pos + t_space_length <= p_count)
+		{
+			if (!append_to_array(x_buffer, t_space_bytes, t_space_length))
+				return false;
+			t_byte_pos += t_space_length;
+		}
+
+		// In case the last space would have overfitted the byte amount
+		if (t_byte_pos == p_count)
+			return true;
+	}
+
+	// Pad the remaining bytes needed with NULL
+	return extend_array(x_buffer, p_count);
 }
 
 void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXTValueRef *p_params, uindex_t p_param_count, OXTDataRef& r_string)
@@ -703,6 +913,7 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 
 		OXTValueRef t_value = p_params[t_index++];
 
+		bool t_valid = true;
 		switch (cmd)
 		{
 		case 'a':
@@ -712,152 +923,7 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 		case 'h':
 		case 'H':
 		case 'x':
-			{
-				OXTAutoStringRef t_string;
-				t_success = ctxt.ForceToString(t_value, &t_string);
-				if (!t_success)
-					break;
-                                
-                OXTAutoStringRefAsNativeChars t_auto_native;
-                const char_t* t_native;
-                uindex_t t_length;
-                t_success = t_auto_native . Lock(*t_string, t_native, t_length);
-								if (!t_success)
-									break;
-									
-				switch (cmd)
-				{
-				case 'a':
-				case 'A':
-					{
-						char_t pad = cmd == 'a' ? '\0' : ' ';
-						if (count == BINARY_ALL)
-                            count = t_length;
-						else
-							if (count == BINARY_NOCOUNT)
-								count = 1;
-                        if (t_length >= count)
-                            t_success = append_to_array(t_buffer, t_native, count);
-						else
-						{
-                            t_success = append_to_array(t_buffer, t_native, t_length) &&
-                                pad_array(t_buffer, pad, count - t_length);
-						}
-						break;
-					}
-				case 'b':
-				case 'B':
-					{
-						if (count == BINARY_ALL)
-                            count = t_length;
-						else
-							if (count == BINARY_NOCOUNT)
-								count = 1;
-						size_t t_char_count = t_buffer.ByteCount();
-						size_t t_output_count = (count + 7) / 8;
-						t_success = t_buffer.Extend((uindex_t)(t_char_count + t_output_count));
-						if (!t_success)
-							break;
-						char_t *cursor = t_buffer.Bytes() + t_char_count;
-						char_t *buffer_end = cursor + t_output_count;
-						uint1 value = 0;
-                        if (count > t_length)
-                            count = t_length;
-						uindex_t offset;
-						bool t_bigendian = cmd == 'B';
-						for (offset = 0 ; offset < count ; offset++)
-						{
-							value = t_bigendian ? (value << 1) : (value >> 1);
-                            if (t_native[offset] == '1')
-								value |= t_bigendian ? 1 : 0x80;
-							else
-                                if (t_native[offset] != '0')
-								{
-                                    ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
-                                    return;
-								}
-							if ((offset + 1) % 8 == 0)
-							{
-								*cursor++ = value;
-								value = 0;
-							}
-						}
-						if ((offset % 8) != 0)
-						{
-							if (cmd == 'B')
-								value <<= 8 - (offset % 8);
-							else
-								value >>= 8 - (offset % 8);
-							*cursor++ = value;
-						}
-						while (cursor < buffer_end)
-							*cursor++ = '\0';
-						break;
-					}
-				case 'h':
-				case 'H':
-					{
-						int c;
-						if (count == BINARY_ALL)
-                            count = t_length;
-						else
-							if (count == BINARY_NOCOUNT)
-								count = 1;
-						size_t t_char_count = t_buffer.ByteCount();
-						size_t t_output_count = (count + 1) / 2;
-						t_success = t_buffer.Extend((uindex_t)(t_char_count + t_output_count));
-						if (!t_success)
-							break;
-						char_t *cursor = t_buffer.Bytes() + t_char_count;
-						char_t *buffer_end = cursor + t_output_count;
-						uint1 value = 0;
-                        if (count > t_length)
-                            count = t_length;
-						uindex_t offset;
-						bool t_bigendian = cmd == 'H';
-						for (offset = 0 ; offset < count ; offset++)
-						{
-							value = t_bigendian ? (value << 4) : (value >> 4);
-                            if (!isxdigit(t_native[offset]))
-							{
-                                ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
-								return;
-							}
-                            c = t_native[offset] - '0';
-							if (c > 9)
-								c += ('0' - 'A') + 10;
-							if (c > 16)
-								c += ('A' - 'a');
-							value |= t_bigendian ? (c & 0xf) : ((c << 4) & 0xf0);
-							if (offset % 2)
-							{
-								*cursor++ = value;
-								value = 0;
-							}
-						}
-						if (offset % 2)
-						{
-							if (cmd == 'H')
-								value <<= 4;
-							else
-								value >>= 4;
-							*cursor++ = (unsigned char) value;
-						}
-						while (cursor < buffer_end)
-							*cursor++ = '\0';
-						break;
-					}
-				case 'x':
-					{
-						if (count == BINARY_ALL)
-                            count = t_length;
-						else
-							if (count == BINARY_NOCOUNT)
-								count = 1;
-						t_success = pad_array(t_buffer, '\0', count);
-					}
-                }
-			}
+			t_success = OXTU_encode_string(ctxt, t_buffer, cmd, count, t_value, t_valid);
 			break;
 		case 'c':
 		case 'C':
@@ -871,114 +937,38 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
 		case 'N':
 		case 'f':
 		case 'd':
+			if (count == BINARY_ALL || count == BINARY_NOCOUNT)
+				count = 1;
+			while (t_success && count--)
 			{
-				if (count == BINARY_ALL || count == BINARY_NOCOUNT)
-					count = 1;
-				while (count--)
+				real64_t t_number;
+				if (!ctxt.ConvertToReal(t_value, t_number))
 				{
-					real64_t t_number;
-					if (!ctxt.ConvertToReal(t_value, t_number))
+					t_valid = false;
+					break;
+				}
+				t_success = OXTU_encode_number(t_buffer, cmd, t_number);
+				if (count)
+				{
+					if (t_index >= p_param_count)
 					{
-						ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
+						ctxt.LegacyThrow(EE_BINARYE_BADPARAM);
 						return;
 					}
-					// OXT-Beyond: a number that is too large for the bytes that it is
-					//   written in is cut to its last ones, by way of an int4. What
-					//   comes of it at once is up to the processor: the 32-bit Linux
-					//   engine's made the bytes 80 00 of every n over 32,767.
-					switch (cmd)
-					{
-					case 'c':
-						{
-							int1 c = OXTRealToInteger<int1>(t_number);
-							t_success = append_to_array(t_buffer, &c, sizeof(int1));
-							break;
-						}
-					case 'C':
-						{
-							uint1 c = OXTRealToInteger<uint1>(t_number);
-							t_success = append_to_array(t_buffer, &c, sizeof(uint1));
-							break;
-						}
-					case 's':
-						{
-							int2 c = OXTRealToInteger<int2>(t_number);
-							t_success = append_to_array(t_buffer, &c, sizeof(int2));
-							break;
-						}
-					case 'S':
-						{
-							uint2 c = OXTRealToInteger<uint2>(t_number);
-							t_success = append_to_array(t_buffer, &c, sizeof(uint2));
-							break;
-						}
-					case 'i':
-						{
-							int4 c = OXTRealToInteger<int4>(t_number);
-							t_success = append_to_array(t_buffer, &c, sizeof(int4));
-							break;
-						}
-					case 'I':
-						{
-							uint4 c = OXTRealToInteger<uint4>(t_number);
-							t_success = append_to_array(t_buffer, &c, sizeof(uint4));
-							break;
-						}
-					case 'm':
-						{
-							int2 c = OXTSwapInt16HostToNetwork(OXTRealToInteger<uint2>(t_number));
-							t_success = append_to_array(t_buffer, &c, sizeof(int2));
-							break;
-						}
-					case 'M':
-						{
-							uint4 c = OXTSwapInt32HostToNetwork(OXTRealToInteger<uint4>(t_number));
-							t_success = append_to_array(t_buffer, &c, sizeof(uint4));
-							break;
-						}
-					case 'n':
-						{
-							int2 c = OXTSwapInt16HostToNetwork(OXTRealToInteger<int2>(t_number));
-							t_success = append_to_array(t_buffer, &c, sizeof(int2));
-							break;
-						}
-					case 'N':
-						{
-							int4 c = OXTSwapInt32HostToNetwork(OXTRealToInteger<int4>(t_number));
-							t_success = append_to_array(t_buffer, &c, sizeof(int4));
-							break;
-						}
-					case 'f':
-						{
-							float f = (float)t_number;
-							t_success = append_to_array(t_buffer, &f, sizeof(float));
-							break;
-						}
-					case 'd':
-						{
-							double d = t_number;
-							t_success = append_to_array(t_buffer, &d, sizeof(double));
-							break;
-						}
-					}
-					if (count)
-					{
-						if (t_index >= p_param_count)
-						{
-							ctxt.LegacyThrow(EE_BINARYE_BADPARAM);
-							return;
-						}
-						t_value = p_params[t_index++];
-					}
+					t_value = p_params[t_index++];
 				}
-				break;
 			}
+			break;
         case 'u':
         case 'U':
             {
                 OXTAutoStringRef t_param;
                 
-                ctxt . ForceToString(t_value, &t_param);
+                if (!ctxt . ForceToString(t_value, &t_param))
+                {
+                    ctxt . Throw();
+                    return;
+                }
                 
                 if (count == BINARY_ALL)
                 {
@@ -986,88 +976,23 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
                     OXTAutoDataRef t_encoded_string;
                     // OXT-Beyond: not every platform has every encoding, and
                     //   the engine ended when it was not there, here and below.
-                    if (!OXTStringEncode(*t_param, t_encoding, false, &t_encoded_string))
-                    {
-                        ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
-                        return;
-                    }
-                    
-                    append_to_array(t_buffer, OXTDataGetBytePtr(*t_encoded_string), OXTDataGetLength(*t_encoded_string));
+                    if (OXTStringEncode(*t_param, t_encoding, false, &t_encoded_string))
+                        t_success = append_to_array(t_buffer, OXTDataGetBytePtr(*t_encoded_string), OXTDataGetLength(*t_encoded_string));
+                    else
+                        t_valid = false;
                 }
                 else
-                {
-                    uindex_t t_byte_pos = 0;
-                    uindex_t t_cu_pos = 0;
-                    uindex_t t_char_pos = 0;
-                    
-                    bool t_char_offsets = false;
-                    
-                    // Loop until we have reached either the output byte-amount specified by the user
-                    // or the length of the string given
-                    while (t_byte_pos < count && t_cu_pos < OXTStringGetLength(*t_param)
-                            && !t_char_offsets)
-                    {
-                        OXTAutoStringRef t_char_substring;
-                        OXTAutoDataRef t_encoded_char;
-                        OXTRange t_cu_range;
-                        OXTStringMapIndices(*t_param, kOXTCharChunkTypeGrapheme, OXTRangeMake(t_char_pos, 1), t_cu_range);
-                        
-                        OXTStringCopySubstring(*t_param, t_cu_range, &t_char_substring);
-                        
-                        if (!OXTStringEncode(*t_char_substring, t_encoding, false, &t_encoded_char))
-                        {
-                            ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
-                            return;
-                        }
-                        
-                        // Tests whether the encoded char fits in the amount given
-                        if (t_byte_pos + OXTDataGetLength(*t_encoded_char) <= count)
-                        {
-                            append_to_array(t_buffer, OXTDataGetBytePtr(*t_encoded_char), OXTDataGetLength(*t_encoded_char));
-                            t_byte_pos += OXTDataGetLength(*t_encoded_char);
-                            t_cu_pos +=  t_cu_range . length;
-                            ++t_char_pos;
-                        }
-                        else
-                            t_char_offsets = true;
-                            
-                    }
-                    
-                    // Check whether padding is needed
-                    if (t_byte_pos != count)
-                    {
-                        if (cmd == 'U')
-                        {
-                            // We pad with as many spaces as possible
-                            OXTAutoDataRef t_encoded_space;
-                            if (!OXTStringEncode(OXTSTR(" "), t_encoding, false, &t_encoded_space))
-                            {
-                                ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
-                                return;
-                            }
-                            
-                            const byte_t *t_space_bytes = OXTDataGetBytePtr(*t_encoded_space);
-                            uindex_t t_space_length = OXTDataGetLength(*t_encoded_space);
-                            
-                            while (t_byte_pos + t_space_length <= count)
-                            {
-                                append_to_array(t_buffer, t_space_bytes, t_space_length);
-                                t_byte_pos += t_space_length;
-                            }
-                            
-                            // In case the last space would have overfitted the byte amount
-                            if (t_byte_pos != count)
-                                t_buffer . Extend((uindex_t)(t_buffer . ByteCount() + count));
-                        }
-                        else
-                            // Pad the remaining bytes needed with NULL
-                            t_buffer.Extend((uindex_t)(t_buffer . ByteCount() + count));
-                    }
-                }
+                    t_success = OXTU_encode_text(t_buffer, *t_param, t_encoding, count, cmd == 'U', t_valid);
                 break;
             }
 		default:
 			ctxt.LegacyThrow(EE_BINARYE_BADFORMAT);
+			return;
+		}
+
+		if (!t_valid)
+		{
+			ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
 			return;
 		}
 	}

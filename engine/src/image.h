@@ -144,7 +144,8 @@ void OXTImagePrepareRepForDisplayAtDensity(OXTImageRep *p_rep, OXTGFloat p_densi
 class OXTMutableImageRep : public OXTImageRep
 {
 public:
-	OXTMutableImageRep(OXTImage *p_owner, OXTImageBitmap *p_bitmap);
+	// With a copy of the pixels. False is that there is no memory for it.
+	static bool Create(OXTImage *p_owner, OXTImageBitmap *p_bitmap, OXTMutableImageRep *&r_rep);
 	~OXTMutableImageRep();
 
 	// Image Rep interface
@@ -206,7 +207,8 @@ public:
 	// Puts what was moved or pasted down where it is now
 	void putdownsel();
 
-	void startrub();
+	// False is that there is no memory for what it draws over
+	bool startrub();
 	OXTRectangle continuerub(Boolean line);
 	void endrub();
 
@@ -245,7 +247,9 @@ public:
 
 	void selimage();
 
-	void getsel(Boolean cut);
+	// Takes the selection up from the picture. False is that there is no memory for it: the
+	// picture is as it was then.
+	bool getsel(Boolean cut);
 	void cutoutsel();
 	OXTRectangle clipsel() const;
 	void stampsel();
@@ -263,6 +267,9 @@ public:
     bool IsLocked() const;
 
 private:
+	// (The bitmap becomes this one's own)
+	OXTMutableImageRep(OXTImage *p_owner, OXTImageBitmap *p_bitmap);
+
 	OXTImage *m_owner;
 	OXTGImageFrame m_gframe;
 	OXTImageBitmap *m_locked_bitmap;
@@ -420,6 +427,8 @@ public:
 	static uint16_t s_control_pixmap_count;
 	static OXTPatternInfo *s_control_pixmapids;
 	static uint16_t s_control_color_flags;
+	// Lets go of those that were read from a file and that no image has taken
+	static void forgetcontrolcolors(void);
 	
 	// IM-2014-05-21: [[ HiResPatterns ]] Convert image resize quality to OXTGImageFilter
 	static OXTGImageFilter resizequalitytoimagefilter(uint8_t p_quality);

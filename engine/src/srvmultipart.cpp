@@ -153,7 +153,7 @@ private:
 	// based on KMP algorithm (see http://en.wikipedia.org/wiki/Knuth–Morris–Pratt_algorithm)
 	void create_table()
 	{
-		OXTMemoryNewArray(OXTStringGetLength(m_boundary), m_table);
+		OXTMust(OXTMemoryNewArray(OXTStringGetLength(m_boundary), m_table));
 		m_table[0] = -1;
 		if (OXTStringGetLength(m_boundary) > 1)
 			m_table[1] = 0;
@@ -299,7 +299,10 @@ bool read_quoted_string(const char *p_header, const char *&r_string_end, char *&
 		return false;
 	
 	p_header++;
-	while (t_success && p_header[0] != '"')
+
+	// (A text whose closing quotation mark is missing ends where the header does. What came after
+	// that in memory was read on until there was one.)
+	while (t_success && p_header[0] != '"' && p_header[0] != '\0')
 	{
 		char t_char;
 		if (is_folded_lwsp(p_header))
@@ -309,6 +312,12 @@ bool read_quoted_string(const char *p_header, const char *&r_string_end, char *&
 		}
 		else if (p_header[0] == '\\')
 		{
+			if (p_header[1] == '\0')
+			{
+				p_header++;
+				break;
+			}
+
 			t_char = p_header[1];
 			p_header += 2;
 		}
@@ -332,7 +341,7 @@ bool read_quoted_string(const char *p_header, const char *&r_string_end, char *&
 		if (t_string != NULL)
 			t_string[t_strlen] = '\0';
 		r_string = t_string;
-		r_string_end = p_header + 1;
+		r_string_end = p_header[0] == '"' ? p_header + 1 : p_header;
 	}
 	else
 		OXTCStringFree(t_string);
@@ -367,7 +376,10 @@ bool OXTMultiPartParseHeaderParams(const char *p_params, char **&r_names, char *
 		{
 			consume_whitespace(p_params);
 			t_has_value = p_params[0] == '=';
-			p_params++;
+
+			// (the last one can be a name alone)
+			if (p_params[0] != '\0')
+				p_params++;
 		}
 		if (t_success && t_has_value)
 		{
@@ -465,6 +477,7 @@ bool OXTMultiPartReadHeaders(IO_handle p_stream, uint32_t &r_bytes_read, OXTMult
 	
 	OXTBoundaryReader *t_reader;
 	t_reader = new (nothrow) OXTBoundaryReader(p_stream, OXTSTR("\r\n"));
+	OXTMust(t_reader != nullptr);
 	
 	r_bytes_read = 0;
 	
@@ -526,7 +539,7 @@ bool OXTMultiPartReadMessageFromStream(IO_handle p_stream, OXTStringRef p_bounda
 									  OXTMultiPartHeaderCallback p_header_callback, OXTMultiPartBodyCallback p_body_callback, void *p_context)
 {
 	bool t_success = true;
-	OXTStringRef t_boundary;
+	OXTStringRef t_boundary = nil;
 	uint32_t t_boundary_length;
 	uint32_t t_bytes_read = 0;
 	uint32_t t_bytes_consumed = 0;
@@ -666,7 +679,7 @@ bool OXTS_create_temporary_file(OXTStringRef p_path, OXTStringRef p_prefix, IO_h
 
 typedef struct _mcmultiparttempfilelist
 {
-	char *file_name;
+	OXTStringRef file_name;
 	
 	struct _mcmultiparttempfilelist *next;
 } OXTMultiPartTempFileList;
@@ -692,7 +705,7 @@ bool OXTMultiPartCreateTempFile(OXTStringRef p_temp_folder, IO_handle &r_file_ha
 
 	if (t_success)
 	{
-		t_list_item->file_name = strdup(OXTStringGetCString(*t_temp_name_string));
+		t_list_item->file_name = OXTValueRetain(*t_temp_name_string);
 		t_list_item->next = s_temp_files;
 		s_temp_files = t_list_item;
 		
@@ -712,11 +725,8 @@ void OXTMultiPartRemoveTempFiles()
 {
 	while (s_temp_files != NULL)
 	{
-		OXTAutoStringRef file_name_string;
-		/* UNCHECKED */ OXTStringCreateWithCString(s_temp_files->file_name, &file_name_string);
-
-		OXTS_unlink(*file_name_string);
-		OXTCStringFree(s_temp_files->file_name);
+		OXTS_unlink(s_temp_files->file_name);
+		OXTValueRelease(s_temp_files->file_name);
 
 		OXTMultiPartTempFileList *t_item;
 		t_item = s_temp_files;

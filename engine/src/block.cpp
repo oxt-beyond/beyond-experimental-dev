@@ -174,8 +174,8 @@ void OXTBlock::mapfont(OXTFontRef p_parent_font)
 
 	// MW-2012-02-17: [[ SplitTextAttrs ]] Compute the attrs to write out. If we don't
 	//   have all of the attrs, fetch the inherited ones.
-	OXTNameRef t_textfont;
-	uint2 t_textstyle, t_textsize;
+	OXTNameRef t_textfont = nil;
+	uint2 t_textstyle = 0, t_textsize = 0;
 	getfontattrs(nil, t_textfont, t_textsize, t_textstyle);
 
 	// Compute the font style from the text style.
@@ -187,7 +187,7 @@ void OXTBlock::mapfont(OXTFontRef p_parent_font)
 		t_font_style |= kOXTFontStylePrinterMetrics;
 
 	// Create the fontref.
-	/* UNCHECKED */ OXTFontCreate(t_textfont, t_font_style, t_textsize, m_font);
+	OXTMust(OXTFontCreate(t_textfont, t_font_style, t_textsize, m_font));
 }
 
 // MW-2012-02-14: [[ FontRefs ]] This method delete the fontref associated with the block.
@@ -467,6 +467,9 @@ void OXTBlock::getfontattrs(OXTObjectFontAttrs *p_base_attrs, OXTNameRef& r_fnam
 		}
 	}
 
+	// (Where one of the flags is set there are atts)
+	OXTAssert((flags & F_FATTR_MASK) == 0 || atts != nil);
+
 	if (getflag(F_HAS_FNAME))
 		r_fname = atts -> fontname;
 
@@ -571,6 +574,7 @@ void OXTBlock::setcolor(const OXTColor *newcolor)
 			atts = new (nothrow) Blockatts;
 		if (!(flags & F_HAS_COLOR))
 			atts->color = new (nothrow) OXTColor;
+		OXTMust(atts->color != NULL);
 		*atts->color = *newcolor;
 		flags |= F_HAS_COLOR;
 	}
@@ -592,6 +596,7 @@ void OXTBlock::setbackcolor(const OXTColor *newcolor)
 			atts = new (nothrow) Blockatts;
 		if (!(flags & F_HAS_BACK_COLOR))
 			atts->backcolor = new (nothrow) OXTColor;
+		OXTMust(atts->backcolor != NULL);
 		*atts->backcolor = *newcolor;
 		flags |= F_HAS_BACK_COLOR;
 	}
@@ -599,21 +604,28 @@ void OXTBlock::setbackcolor(const OXTColor *newcolor)
 
 void OXTBlock::freeatts()
 {
-	freerefs();
-	// MW-2012-02-17: [[ SplitTextAttrs ]] Free the fontname name if we have that attr.
-	if (flags & F_HAS_FNAME)
-		OXTValueRelease(atts -> fontname);
-	if (flags & F_HAS_COLOR)
-		delete atts->color;
-	if (flags & F_HAS_BACK_COLOR)
-		delete atts->backcolor;
-	delete atts;
-	atts = NULL;
+	if (atts != nil)
+	{
+		freerefs();
+		// MW-2012-02-17: [[ SplitTextAttrs ]] Free the fontname name if we have that attr.
+		if (flags & F_HAS_FNAME)
+			OXTValueRelease(atts -> fontname);
+		if (flags & F_HAS_COLOR)
+			delete atts->color;
+		if (flags & F_HAS_BACK_COLOR)
+			delete atts->backcolor;
+		delete atts;
+		atts = NULL;
+	}
 	flags &= ~F_HAS_ATTS;
 }
 
 void OXTBlock::freerefs()
 {
+	// (What follows is in the atts. Without them, none of it is there)
+	if (atts == nil)
+		return;
+
 	// MW-2012-05-04: [[ Values ]] linkText / imageSource / metaData are now uniqued
 	//   strings.
 
@@ -645,6 +657,7 @@ void OXTBlock::openimage()
 {
 	if (flags & F_HAS_IMAGE)
 	{
+		OXTAssert(atts != nil);
 		OXTField *t_field;
 		t_field = parent->getparent();
 		// MW-2009-02-02: [[ Improved image search ]]
@@ -656,7 +669,7 @@ void OXTBlock::openimage()
 		else
 		{
 			OXTNewAutoNameRef t_name;
-			/* UNCHECKED */ OXTNameCreate(atts->imagesource, &t_name);
+			OXTMust(OXTNameCreate(atts->imagesource, &t_name));
 			atts->image = static_cast<OXTImage *>(OXTObjectGetHost() -> FindImage(t_field->getstack(), *t_name));
 		}
 

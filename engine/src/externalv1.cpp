@@ -151,7 +151,8 @@ static OXTExternalError string_to_integer(OXTStringRef p_string, OXTExternalValu
 	uint32_t l;
     OXTAutoMallocPointer<char> t_chars;
     
-	/* UNCHECKED */ OXTStringConvertToNative(p_string, (char_t*&)&t_chars, l);
+	if (!OXTStringConvertToNative(p_string, (char_t*&)&t_chars, l))
+		return kOXTExternalErrorOutOfMemory;
     s = (const char*)*t_chars;
     
 	// Skip any whitespace before the number.
@@ -295,7 +296,8 @@ static OXTExternalError string_to_real(OXTStringRef p_string, OXTExternalValueOp
 	uint32_t l;
     uint32_t t_length;
     
-	/* UNCHECKED */ OXTStringConvertToNative(p_string, (char_t*&)&t_chars, l);
+	if (!OXTStringConvertToNative(p_string, (char_t*&)&t_chars, l))
+		return kOXTExternalErrorOutOfMemory;
     t_length = l;
     s = (const char*)*t_chars;
 	
@@ -323,7 +325,8 @@ static OXTExternalError string_to_real(OXTStringRef p_string, OXTExternalValueOp
 	{
 		OXTExternalError t_error;
         OXTAutoStringRef t_substring;
-        /* UNCHECKED */ OXTStringCopySubstring(p_string, OXTRangeMake(t_length - l, l), &t_substring);
+        if (!OXTStringCopySubstring(p_string, OXTRangeMake(t_length - l, l), &t_substring))
+            return kOXTExternalErrorOutOfMemory;
 		uint32_t t_value;
 		t_error = string_to_integer(*t_substring, (p_options & ~0xf) | kOXTExternalValueOptionAsCardinal, &t_value);
 		if (t_error != kOXTExternalErrorNone)
@@ -418,13 +421,10 @@ static OXTExternalError number_to_real(double p_number, OXTExternalValueOptions 
 OXTExternalVariable::OXTExternalVariable(void)
 {
 	m_references = 1;
-	m_string_conversion = nil;
 }
 
 OXTExternalVariable::~OXTExternalVariable(void)
 {
-    if (m_string_conversion != nil)
-        OXTMemoryDeleteArray(m_string_conversion);
 }
 
 uint32_t OXTExternalVariable::GetReferenceCount(void)
@@ -720,13 +720,11 @@ OXTExternalError OXTExternalVariable::GetCData(OXTExternalValueOptions p_options
 	if (t_error != kOXTExternalErrorNone)
 		return t_error;
     
-    if (m_string_conversion != nil)
-        OXTMemoryDeleteArray(m_string_conversion);
-	
-    if (!OXTStringNormalizeAndConvertToNative(*t_string_value, (char_t*&)m_string_conversion, t_length))
+    m_string_conversion . Reset();
+    if (!OXTStringNormalizeAndConvertToNative(*t_string_value, (char_t*&)(&m_string_conversion), t_length))
         return kOXTExternalErrorOutOfMemory;
 	
-	t_string . set(m_string_conversion, t_length);
+	t_string . set(*m_string_conversion, t_length);
     *(OXTString*)r_value = t_string;
 	return kOXTExternalErrorNone;
 }
@@ -741,33 +739,29 @@ OXTExternalError OXTExternalVariable::GetCString(OXTExternalValueOptions p_optio
 	if (t_error != kOXTExternalErrorNone)
 		return t_error;
     
-    if (m_string_conversion != nil)
-        OXTMemoryDeleteArray(m_string_conversion);
-	
-    if (!OXTStringNormalizeAndConvertToNative(*t_string_value, (char_t*&)m_string_conversion, t_length))
+    m_string_conversion . Reset();
+    if (!OXTStringNormalizeAndConvertToNative(*t_string_value, (char_t*&)(&m_string_conversion), t_length))
         return kOXTExternalErrorOutOfMemory;
 	
-	if (memchr(m_string_conversion, '\0', t_length) != nil)
+	if (memchr(*m_string_conversion, '\0', t_length) != nil)
     {
-        OXTMemoryDeleteArray(m_string_conversion);
-        m_string_conversion = nil;
+        m_string_conversion . Reset();
 		return kOXTExternalErrorNotACString;
     }
 	
-	r_value = m_string_conversion;
+	r_value = *m_string_conversion;
 	return kOXTExternalErrorNone;
 }
 
 //////////
 
 OXTTransientExternalVariable::OXTTransientExternalVariable(OXTValueRef p_value)
+    : m_value(p_value)
 {
-	m_value = OXTValueRetain(p_value);
 }
 
 OXTTransientExternalVariable::~OXTTransientExternalVariable(void)
 {
-	OXTValueRelease(m_value);
 }
 
 bool OXTTransientExternalVariable::IsTemporary(void)
@@ -782,14 +776,12 @@ bool OXTTransientExternalVariable::IsTransient(void)
 
 OXTValueRef OXTTransientExternalVariable::GetValueRef(void)
 {
-	return m_value;
+	return *m_value;
 }
 
 void OXTTransientExternalVariable::SetValueRef(OXTValueRef p_value)
 {
-	OXTValueRetain(p_value);
-	OXTValueRelease(m_value);
-	m_value = p_value;
+	m_value . Reset(p_value);
 }
 
 //////////
@@ -943,6 +935,20 @@ bool OXTExternalV1::ListHandlers(OXTExternalListHandlersCallback p_callback, voi
 	return true;
 }
 
+static void OXTExternalVariableDelete(OXTExternalVariable *p_variable)
+{
+	delete p_variable;
+}
+
+// What a script gets for a call to an external that it has no licence for
+static Exec_stat OXTExternalThrowUnlicensed(const char *p_name)
+{
+	OXTAutoStringRef t_name;
+	if (OXTStringCreateWithCString(p_name, &t_name))
+		OXTeerror -> add(EE_EXTERNAL_UNLICENSED, 0, 0, *t_name);
+	return ES_ERROR;
+}
+
 Exec_stat OXTExternalV1::Handle(OXTObject *p_context, Handler_type p_type, uint32_t p_index, OXTParameter *p_parameters)
 {
 	// OXT-Beyond: also for a message that no script has sent, for which the
@@ -962,13 +968,7 @@ Exec_stat OXTExternalV1::Handle(OXTObject *p_context, Handler_type p_type, uint3
 	
 	// If the external is not licensed (as a whole) then we throw the unlicensed error.
 	if (!m_licensed)
-	{
-		OXTAutoStringRef t_name;
-		if (!OXTStringCreateWithCString(m_info -> name, &t_name))
-			return ES_ERROR;
-		OXTeerror -> add(EE_EXTERNAL_UNLICENSED, 0, 0, *t_name);
-		return ES_ERROR;
-	}
+		return OXTExternalThrowUnlicensed(m_info -> name);
 	
 	Exec_stat t_stat;
 	t_stat = ES_NORMAL;
@@ -980,14 +980,9 @@ Exec_stat OXTExternalV1::Handle(OXTObject *p_context, Handler_type p_type, uint3
 		t_parameter_count += 1;
 		
 	// Allocate an array of values.
-	OXTExternalVariableRef *t_parameter_vars;
-	t_parameter_vars = NULL;
-	if (t_parameter_count != 0)
-	{
-		t_parameter_vars = new (nothrow) OXTExternalVariableRef[t_parameter_count];
-		if (t_parameter_vars == nil)
-			return ES_ERROR;
-	}
+	OXTAutoCustomPointerArray<OXTExternalVariable *, OXTExternalVariableDelete> t_parameter_vars;
+	if (t_parameter_count != 0 && !t_parameter_vars . New(t_parameter_count))
+		return ES_ERROR;
 	
 	// Now iterate through the parameters, fetching the parameter values as we go.
 	for(uint32_t i = 0; p_parameters != nil && t_stat == ES_NORMAL; i++, p_parameters = p_parameters -> getnext())
@@ -1002,6 +997,8 @@ Exec_stat OXTExternalV1::Handle(OXTObject *p_context, Handler_type p_type, uint3
         {
             t_parameter_vars[i] = new (nothrow) OXTTransientExternalVariable(p_parameters->getvalueref_argument());
         }
+        if (t_parameter_vars[i] == nil)
+            return ES_ERROR;
 	}
 
 	// We have our list of parameters (hopefully), so now call - passing a temporary
@@ -1036,20 +1033,14 @@ Exec_stat OXTExternalV1::Handle(OXTObject *p_context, Handler_type p_type, uint3
 		// Invoke the external handler. If 'false' is returned, treat the result as a
 		// string value containing an error hint.
 		bool t_success;
-		t_success = (t_handler -> handler)(t_parameter_vars, t_parameter_count, &t_result);
+		t_success = (t_handler -> handler)(t_parameter_vars . Ptr(), t_parameter_count, &t_result);
 		
 		// Unset the current external var.
 		s_current_external = nil;
 		
 		// If a license check failed during the call, then we always throw an error.
 		if (!m_was_licensed)
-		{
-			OXTAutoStringRef t_name;
-			if (!OXTStringCreateWithCString(m_info -> name, &t_name))
-				return ES_ERROR;
-			OXTeerror -> add(EE_EXTERNAL_UNLICENSED, 0, 0, *t_name);
-			t_stat = ES_ERROR;
-		}
+			t_stat = OXTExternalThrowUnlicensed(m_info -> name);
 		else if (t_success)
 		{
 			OXTScriptResultSetValue(t_result . GetValueRef());
@@ -1063,13 +1054,6 @@ Exec_stat OXTExternalV1::Handle(OXTObject *p_context, Handler_type p_type, uint3
 		// Restore the old it.
 		s_external_v1_current_it = t_old_it;
 	}
-
-	// Finally, loop through and free the parameters as necessary.
-	for(uint32_t i = 0; i < t_parameter_count; i++)
-		delete t_parameter_vars[i];
-
-	// SN-2015-03-25: [[ CID 15424 ]] Delete an array: use delete []
-	delete[] t_parameter_vars;
 
 	return t_stat;
 }
@@ -1432,12 +1416,10 @@ static OXTExternalError OXTExternalVariableExchange(OXTExternalVariableRef var_a
 	if (var_a == nil || var_b == nil)
 		return kOXTExternalErrorNoVariable;
 
-	OXTValueRef t_a_value;
-	t_a_value = OXTValueRetain(var_a -> GetValueRef());
+	OXTAutoValueRef t_a_value(var_a -> GetValueRef());
     // SN-2014-11-24: [[ Bug 14057 ]] Actually process the exchange
 	var_a -> SetValueRef(var_b -> GetValueRef());
-	var_b -> SetValueRef(t_a_value);
-	OXTValueRelease(t_a_value);
+	var_b -> SetValueRef(*t_a_value);
 
 	return kOXTExternalErrorNone;
 }
@@ -1971,7 +1953,8 @@ static OXTExternalError OXTExternalVariableLookupKey(OXTExternalVariableRef var,
             {
                 // Create a new array for this external variable, since empty
                 OXTAutoArrayRef t_array;
-                OXTArrayCreateMutable(&t_array);
+                if (!OXTArrayCreateMutable(&t_array))
+                    return kOXTExternalErrorOutOfMemory;
                 var -> SetValueRef(*t_array);
                 
                 // Fetch the array (as it is done from if the value was an array)
@@ -2016,7 +1999,11 @@ static OXTExternalError OXTExternalVariableLookupKey(OXTExternalVariableRef var,
     else if (p_ensure)
     {
         // p_ensure forces the creation of an empty value for the key, in case the key didn't exist beforehand
-        OXTArrayStoreValue(t_fetched_array, OXTExternalIsCaseSensitive(p_options), *t_name, kOXTEmptyString);
+        if (!OXTArrayStoreValue(t_fetched_array, OXTExternalIsCaseSensitive(p_options), *t_name, kOXTEmptyString))
+        {
+            t_var_ref -> Release();
+            return kOXTExternalErrorOutOfMemory;
+        }
         t_var_ref -> SetValueRef(kOXTEmptyString);
     }
     else
@@ -2056,10 +2043,10 @@ static OXTExternalError OXTExternalObjectResolve(const char *p_long_id, OXTExter
 	OXTScriptPoint sp(*t_long_id_ref);
 
 	// Create a new chunk object to parse the reference into
-	OXTChunk *t_chunk;
+	OXTAutoPointer<OXTChunk> t_chunk;
 	t_chunk = new (nothrow) OXTChunk(False);
-	if (t_chunk == nil)
-		t_error = kOXTExternalErrorOutOfMemory;
+	if (!t_chunk)
+		return kOXTExternalErrorOutOfMemory;
 
 	// Attempt to parse a chunk. We also check that there is no 'junk' at
 	// the end of the string - if there is, its an error. Note the errorlock
@@ -2091,9 +2078,6 @@ static OXTExternalError OXTExternalObjectResolve(const char *p_long_id, OXTExter
 		else
 			t_error = kOXTExternalErrorOutOfMemory;
 	}
-
-	// Cleanup
-	delete t_chunk;
 
 	return t_error;
 }
@@ -2134,6 +2118,17 @@ static OXTExternalError OXTExternalObjectRelease(OXTExternalObjectRef p_handle)
 	return kOXTExternalErrorNone;
 }
 
+static void OXTExternalParametersDelete(OXTParameter *p_first)
+{
+	while (p_first != nil)
+	{
+		OXTParameter *t_param;
+		t_param = p_first;
+		p_first = p_first -> getnext();
+		delete t_param;
+	}
+}
+
 static OXTExternalError OXTExternalObjectDispatch(OXTExternalObjectRef p_object, OXTExternalDispatchType p_type, const char *p_message, OXTExternalVariableRef *p_argv, uint32_t p_argc, OXTExternalDispatchStatus *r_status)
 {
 	OXTObjectHandle t_object = p_object;
@@ -2150,75 +2145,60 @@ static OXTExternalError OXTExternalObjectDispatch(OXTExternalObjectRef p_object,
 	if (!t_object.IsValid())
 		return kOXTExternalErrorObjectDoesNotExist;
 
-	OXTExternalError t_error;
-	t_error = kOXTExternalErrorNone;
-
-	OXTParameter *t_params, *t_last_param;
-	t_params = t_last_param = nil;
+	OXTAutoCustomPointer<OXTParameter, OXTExternalParametersDelete> t_params;
+	OXTParameter *t_last_param;
+	t_last_param = nil;
 	for(uint32_t i = 0; i < p_argc; i++)
 	{
 		OXTParameter *t_param;
 		t_param = new (nothrow) OXTParameter;
+		if (t_param == nil)
+			return kOXTExternalErrorOutOfMemory;
 		t_param -> setvalueref_argument(p_argv[i] -> GetValueRef());
 
 		if (t_last_param == nil)
-			t_params = t_param;
+			&t_params = t_param;
 		else
 			t_last_param -> setnext(t_param);
 
 		t_last_param = t_param;
 	}
 
-	OXTNameRef t_message_as_name;
+	OXTNewAutoNameRef t_message_as_name;
     OXTAutoStringRef t_message_as_string;
-	t_message_as_name = nil;
-	if (t_error == kOXTExternalErrorNone)
-        // SN-2014-07-01: [[ ExternalsApiV6 ]] p_message is now UTF8-encoded
-		if (!OXTStringCreateWithBytes((byte_t*)p_message, OXTCStringLength(p_message), kOXTStringEncodingUTF8, false, &t_message_as_string)
-                || !OXTNameCreate(*t_message_as_string, t_message_as_name))
-			t_error = kOXTExternalErrorOutOfMemory;
+	// SN-2014-07-01: [[ ExternalsApiV6 ]] p_message is now UTF8-encoded
+	if (!OXTStringCreateWithBytes((byte_t*)p_message, OXTCStringLength(p_message), kOXTStringEncodingUTF8, false, &t_message_as_string)
+			|| !OXTNameCreate(*t_message_as_string, &t_message_as_name))
+		return kOXTExternalErrorOutOfMemory;
 
-	if (t_error == kOXTExternalErrorNone)
-	{
-		Exec_stat t_stat;
-		t_stat = t_object -> dispatch(p_type == kOXTExternalDispatchCommand ? HT_MESSAGE : HT_FUNCTION, t_message_as_name, t_params);
-		if (r_status != nil)
-			switch(t_stat)
-			{
-			case ES_NORMAL:
-				*r_status = OXTExitToTop::IsAsked() ? kOXTExternalDispatchStatusExit : kOXTExternalDispatchStatusHandled;
-				break;
-			case ES_NOT_HANDLED:
-				*r_status = kOXTExternalDispatchStatusNotHandled;
-				break;
-			case ES_PASS:
-				*r_status = kOXTExternalDispatchStatusPassed;
-				break;
-			case ES_ERROR:
-				*r_status = kOXTExternalDispatchStatusError;
-				break;
-			case ES_NEXT_REPEAT:
-			case ES_EXIT_REPEAT:
-			case ES_EXIT_HANDLER:
-			case ES_EXIT_SWITCH:
-			case ES_EXIT_ALL:
-			case ES_RETURN_HANDLER:
-			case ES_PASS_ALL:
-			case ES_NOT_FOUND:
-				OXTUnreachable();
-				break;
- 			}
-	}
-
-	OXTValueRelease(t_message_as_name);
-
-	while(t_params != nil)
-	{
-		OXTParameter *t_param;
-		t_param = t_params;
-		t_params = t_params -> getnext();
-		delete t_param;
-	}
+	Exec_stat t_stat;
+	t_stat = t_object -> dispatch(p_type == kOXTExternalDispatchCommand ? HT_MESSAGE : HT_FUNCTION, *t_message_as_name, *t_params);
+	if (r_status != nil)
+		switch(t_stat)
+		{
+		case ES_NORMAL:
+			*r_status = OXTExitToTop::IsAsked() ? kOXTExternalDispatchStatusExit : kOXTExternalDispatchStatusHandled;
+			break;
+		case ES_NOT_HANDLED:
+			*r_status = kOXTExternalDispatchStatusNotHandled;
+			break;
+		case ES_PASS:
+			*r_status = kOXTExternalDispatchStatusPassed;
+			break;
+		case ES_ERROR:
+			*r_status = kOXTExternalDispatchStatusError;
+			break;
+		case ES_NEXT_REPEAT:
+		case ES_EXIT_REPEAT:
+		case ES_EXIT_HANDLER:
+		case ES_EXIT_SWITCH:
+		case ES_EXIT_ALL:
+		case ES_RETURN_HANDLER:
+		case ES_PASS_ALL:
+		case ES_NOT_FOUND:
+			OXTUnreachable();
+			break;
+		}
 
 	return kOXTExternalErrorNone;
 }
@@ -2235,6 +2215,17 @@ static Properties parse_property_name(OXTStringRef p_name)
 		return (Properties)t_literal -> which;
 	
 	return P_CUSTOM;
+}
+
+// The names of a custom property: p_name is its key in the object's own set where there is no
+// p_key, and the name of the set where there is one. False is only for want of memory.
+static bool name_custom_property(OXTObject *p_object, OXTStringRef p_name, OXTStringRef p_key, OXTNewAutoNameRef& r_set, OXTNewAutoNameRef& r_key)
+{
+	if (p_key != nil)
+		return OXTNameCreate(p_name, &r_set) && OXTNameCreate(p_key, &r_key);
+
+	r_set . Reset(p_object -> getdefaultpropsetname());
+	return OXTNameCreate(p_name, &r_key);
 }
 
 // SN-2014-07-01: [[ ExternalsApiV6 ]] p_name and p_key can now be UTF8-encoded
@@ -2268,6 +2259,15 @@ static OXTExternalError OXTExternalObjectSet(OXTExternalObjectRef p_object, unsi
 	
 	OXTExecContext t_ctxt;
 	
+	OXTNewAutoNameRef t_propset_name, t_propset_key, t_index;
+	if (t_prop == P_CUSTOM)
+	{
+		if (!name_custom_property(t_object, *t_name, *t_key, t_propset_name, t_propset_key))
+			return kOXTExternalErrorOutOfMemory;
+	}
+	else if (*t_key != nil && !OXTNameCreate(*t_key, &t_index))
+		return kOXTExternalErrorOutOfMemory;
+	
 	OXTExecValue t_value;
 	t_value . type = kOXTExecValueTypeValueRef;
 	// Setting the property releases the value that it is given, and this one
@@ -2278,17 +2278,6 @@ static OXTExternalError OXTExternalObjectSet(OXTExternalObjectRef p_object, unsi
     t_stat = ES_NORMAL;
 	if (t_prop == P_CUSTOM)
 	{
-		OXTNewAutoNameRef t_propset_name, t_propset_key;
-		if (*t_key == nil)
-		{
-			t_propset_name = t_object -> getdefaultpropsetname();
-			/* UNCHECKED */ OXTNameCreate(*t_name, &t_propset_key);
-		}
-		else
-		{
-			/* UNCHECKED */ OXTNameCreate(*t_name, &t_propset_name);
-			/* UNCHECKED */ OXTNameCreate(*t_key, &t_propset_key);
-		}
 		// OXT-Beyond: the names first, here and below, as in
 		// OXTChunk::getsetcustomprop: a setProp handler may run from here
 		OXTNameRef t_set_name, t_set_key;
@@ -2299,13 +2288,6 @@ static OXTExternalError OXTExternalObjectSet(OXTExternalObjectRef p_object, unsi
 	}
 	else
 	{
-		OXTNewAutoNameRef t_index;
-		if (*t_key != nil)
-		{
-			if (!OXTNameCreate(*t_key, &t_index))
-				return kOXTExternalErrorOutOfMemory;
-		}
-		
 		OXTNameRef t_index_name;
 		t_index_name = *t_index;
 		if (!t_object -> setprop(t_ctxt, 0, t_prop, t_index_name, False, t_value))
@@ -2357,16 +2339,8 @@ static OXTExternalError OXTExternalObjectGet(OXTExternalObjectRef p_object, unsi
 	if (t_prop == P_CUSTOM)
 	{
 		OXTNewAutoNameRef t_propset_name, t_propset_key;
-		if (*t_key == nil)
-		{
-            t_propset_name = t_object -> getdefaultpropsetname();
-			/* UNCHECKED */ OXTNameCreate(*t_name, &t_propset_key);
-		}
-		else
-		{
-			/* UNCHECKED */ OXTNameCreate(*t_name, &t_propset_name);
-			/* UNCHECKED */ OXTNameCreate(*t_key, &t_propset_key);
-		}
+		if (!name_custom_property(t_object, *t_name, *t_key, t_propset_name, t_propset_key))
+			return kOXTExternalErrorOutOfMemory;
 		if (!t_object -> getcustomprop(t_ctxt, *t_propset_name, *t_propset_key, nil, t_value))
 			t_stat = t_ctxt . GetExecStat();
 	}

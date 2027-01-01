@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics.h"
 #include "graphics_util.h"
 #include "graphicscontext.h"
+#include "nomemory.h"
 
 #include <algorithm>
 
@@ -141,7 +142,10 @@ void OXTMetaContext::begin(bool p_overlap)
 	}
 	else
 	{
+		// (The first one is what everything goes into. What another one is for is drawn without it)
+		OXTMust(f_state_stack != NULL);
 		f_state_stack -> nesting += 1;
+		OXTNoMemoryTellScript();
 		
 		if (t_new_state != NULL)
 			delete t_new_state;
@@ -211,7 +215,7 @@ void OXTMetaContext::setprintmode(void)
 void OXTMetaContext::save()
 {
 	if (m_saved_stack_index + 1 > m_saved_stack_size)
-		/* UNCHECKED */ OXTMemoryResizeArray(m_saved_stack_size + 1, m_saved_stack, m_saved_stack_size);
+		OXTMust(OXTMemoryResizeArray(m_saved_stack_size + 1, m_saved_stack, m_saved_stack_size));
 	m_saved_stack[m_saved_stack_index++] = {f_clip, f_fill_foreground};
 
 	// What is set from here on is another fill, so that this one stays as it is
@@ -516,6 +520,16 @@ void OXTMetaContext::drawtext_substring(coord_t x, int2 y, OXTStringRef p_string
 	if (OXTStringIsEmpty(p_string) || p_range.length == 0)
 		return;
 	
+	// (The mark has its text, or there is none)
+	bool t_is_native;
+	t_is_native = OXTStringIsNative(p_string);
+	char *t_native_chars;
+	t_native_chars = t_is_native ? new_array<char>(p_range . length) : NULL;
+	unichar_t *t_chars;
+	t_chars = !t_is_native ? new_array<unichar_t>(p_range . length) : NULL;
+	if (t_native_chars == NULL && t_chars == NULL)
+		return;
+
 	OXTMark *t_mark;
 	t_mark = new_mark(MARK_TYPE_TEXT, false, true);
 	if (t_mark != NULL)
@@ -536,21 +550,19 @@ void OXTMetaContext::drawtext_substring(coord_t x, int2 y, OXTStringRef p_string
 			t_mark -> text . background = NULL;
         
         uindex_t t_length = p_range.length;
-        if (OXTStringIsNative(p_string))
+        if (t_is_native)
         {
-            t_mark -> text . data = new_array<char>(t_length);
+            t_mark -> text . data = t_native_chars;
             t_mark -> text . length = t_length;
-            if (t_mark -> text . data != NULL)
-                OXTStringGetNativeChars(p_string, p_range, (char_t *)t_mark -> text . data);
+            OXTStringGetNativeChars(p_string, p_range, (char_t *)t_native_chars);
             t_mark -> text . unicode_override = false;
         }
         else
         {
-            t_mark -> text . data = new_array<unichar_t>(t_length);
+            t_mark -> text . data = t_chars;
             t_mark -> text . length = t_length;
             // SN-2014-06-17 [[ Bug 12595 ]] Printing to PDF does not yield all information
-            if (t_mark -> text . data != NULL)
-                OXTStringGetChars(p_string, p_range, (unichar_t *)t_mark -> text . data);
+            OXTStringGetChars(p_string, p_range, t_chars);
             t_mark -> text . unicode_override = true;
         }
 	}
@@ -670,7 +682,9 @@ void OXTMetaContext::drawlink(OXTStringRef p_link, const OXTRectangle& p_region)
 		// OXT-Beyond: the text is copied, as UTF-8, into the context's own
 		//   memory. (It was a C string of native text that nothing freed.)
 		OXTAutoStringRefAsUTF8String t_link;
-		if (t_link . Lock(p_link))
+		if (!t_link . Lock(p_link))
+			OXTNoMemoryTellScript();
+		else
 			t_mark -> link . text = new_array<char>(t_link . Size() + 1);
 		if (t_mark -> link . text != NULL)
 		{
@@ -899,10 +913,13 @@ static bool mark_indirect(OXTContext *p_context, OXTMark *p_mark, OXTMark *p_upt
 					p_context -> setbackground(p_mark -> text . background -> colour);
                 
                 OXTAutoStringRef t_string;
-                if (p_mark -> text . unicode_override)
-                    /* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)p_mark -> text . data, p_mark -> text . length, &t_string);
-                else
-                    /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_string);
+                if (p_mark -> text . unicode_override ?
+                    !OXTStringCreateWithChars((const unichar_t*)p_mark -> text . data, p_mark -> text . length, &t_string) :
+                    !OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_string))
+                {
+                    OXTNoMemoryTellScript();
+                    break;
+                }
                 
                 p_context -> drawtext(p_mark -> text . position . x, p_mark -> text . position . y, *t_string, p_mark -> text . font, p_mark -> text . background != NULL,
                                       p_mark -> text . can_break ? kOXTDrawTextBreak : kOXTDrawTextNoBreak, p_mark -> text . right_to_left ? kOXTDrawTextDirectionRTL : kOXTDrawTextDirectionLTR);
@@ -948,6 +965,11 @@ static bool mark_indirect(OXTContext *p_context, OXTMark *p_mark, OXTMark *p_upt
 			{
 				OXTPath *t_path;
 				t_path = OXTPath::create_path(p_mark -> path . commands, p_mark -> path . command_count, p_mark -> path . ordinates, p_mark -> path . point_count);
+				if (t_path == NULL)
+				{
+					OXTNoMemoryTellScript();
+					break;
+				}
 				if (p_mark -> stroke != NULL)
 					p_context -> drawpath(t_path);
 				else
@@ -1149,6 +1171,7 @@ void OXTMetaContext::new_fill_foreground(void)
 			t_new_fill -> previous = f_fill_foreground;
 			f_fill_foreground = t_new_fill;
 		}
+		OXTMust(f_fill_foreground != NULL);
 		
 		f_fill_foreground_used = false;
 	}
@@ -1171,6 +1194,7 @@ void OXTMetaContext::new_fill_background(void)
 			t_new_fill -> previous = f_fill_background;
 			f_fill_background = t_new_fill;
 		}
+		OXTMust(f_fill_background != NULL);
 		
 		f_fill_background_used = false;
 	}
@@ -1198,9 +1222,10 @@ void OXTMetaContext::new_stroke(void)
 				t_new_stroke -> dash . offset = 0;
 				t_new_stroke -> miter_limit = MITER_LIMIT;
 			}
+			f_stroke = t_new_stroke;
 		}
+		OXTMust(f_stroke != NULL);
 		
-		f_stroke = t_new_stroke;
 		f_stroke_used = false;
 	}
 }
@@ -1312,14 +1337,19 @@ void OXTMetaContext::round_rectangle_mark(bool p_stroke, bool p_fill, const OXTR
 
 void OXTMetaContext::polygon_mark(bool p_stroke, bool p_fill, OXTPoint *p_vertices, uint2 p_arity, bool p_closed)
 {
+	OXTPoint *t_vertices;
+	t_vertices = new_array<OXTPoint>(p_arity);
+	if (t_vertices == NULL)
+		return;
+
 	OXTMark *t_mark;
 	
 	t_mark = new_mark(MARK_TYPE_POLYGON, p_stroke, p_fill);
 	if (t_mark != NULL)
 	{
 		t_mark -> polygon . count = p_arity;
-		t_mark -> polygon . vertices = new_array<OXTPoint>(p_arity);
-		if (t_mark -> polygon . vertices != NULL)
+		t_mark -> polygon . vertices = t_vertices;
+		if (p_arity != 0)
 			memcpy(t_mark -> polygon . vertices, p_vertices, sizeof(OXTPoint) * p_arity);
 		t_mark -> polygon . closed = p_closed;
 	}
@@ -1371,18 +1401,28 @@ void OXTMetaContext::arc_mark(bool p_stroke, bool p_fill, const OXTRectangle& p_
 
 void OXTMetaContext::path_mark(bool p_stroke, bool p_fill, OXTPath *p_path, bool p_evenodd)
 {
+	// OXT-Beyond: (both ordinates of each point; the second half of them was left out)
+	uint4 t_command_count, t_point_count;
+	p_path -> get_lengths(t_command_count, t_point_count);
+
+	uint1 *t_commands;
+	t_commands = new_array<uint1>(t_command_count);
+	int4 *t_ordinates;
+	t_ordinates = new_array<int4>(t_point_count * 2);
+	if (t_commands == NULL || t_ordinates == NULL)
+		return;
+
 	OXTMark *t_mark;
 	t_mark = new_mark(MARK_TYPE_PATH, p_stroke, p_fill);
 	if (t_mark != NULL)
 	{
-		// OXT-Beyond: (both ordinates of each point; the second half of them was left out)
-		p_path -> get_lengths(t_mark -> path . command_count, t_mark -> path . point_count);
+		t_mark -> path . command_count = t_command_count;
+		t_mark -> path . point_count = t_point_count;
 		t_mark -> path . evenodd = p_evenodd;
-		t_mark -> path . commands = new_array<uint1>(t_mark -> path . command_count);
-		t_mark -> path . ordinates = new_array<int4>(t_mark -> path . point_count * 2);
-		if (t_mark -> path . commands != NULL)
-			memcpy(t_mark -> path . commands, p_path -> get_commands(), t_mark -> path . command_count);
-		if (t_mark -> path . ordinates != NULL)
+		t_mark -> path . commands = t_commands;
+		t_mark -> path . ordinates = t_ordinates;
+		memcpy(t_mark -> path . commands, p_path -> get_commands(), t_mark -> path . command_count);
+		if (t_mark -> path . point_count != 0)
 			memcpy(t_mark -> path . ordinates, p_path -> get_ordinates(), t_mark -> path . point_count * 2 * sizeof(int4));
 	}
 }

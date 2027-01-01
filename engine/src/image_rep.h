@@ -283,7 +283,8 @@ private:
 class OXTResidentImageRep : public OXTEncodedImageRep
 {
 public:
-	OXTResidentImageRep(const void *p_data, uindex_t p_size);
+	// (The data becomes its own)
+	OXTResidentImageRep(void *p_data, uindex_t p_size);
 	~OXTResidentImageRep();
 
 	OXTImageRepType GetType() { return kOXTImageRepResident; }
@@ -309,7 +310,8 @@ protected:
 class OXTVectorImageRep : public OXTLoadableImageRep
 {
 public:
-	OXTVectorImageRep(const void *p_data, uindex_t p_size);
+	// (The data becomes its own)
+	OXTVectorImageRep(void *p_data, uindex_t p_size);
 	~OXTVectorImageRep();
 
 	OXTImageRepType GetType() { return kOXTImageRepVector; }
@@ -339,6 +341,7 @@ protected:
 class OXTCompressedImageRep : public OXTLoadableImageRep
 {
 public:
+	// (The bitmap becomes its own)
 	OXTCompressedImageRep(OXTImageCompressedBitmap *p_bitmap);
 	~OXTCompressedImageRep();
 

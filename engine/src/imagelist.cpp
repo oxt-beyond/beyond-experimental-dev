@@ -44,8 +44,13 @@ bool OXTImageListNode::allocimage(OXTImage* p_source, OXTPatternRef &r_image)
 {
 	if (p_source == source)
 	{
-		if (refcount == 0)
-			/* UNCHECKED */ OXTObjectGetHost()->CreatePattern(source, image);
+		// (What has no pattern now can have one later: it isn't counted, as it is never let go of)
+		if (refcount == 0 && !OXTObjectGetHost()->CreatePattern(source, image))
+		{
+			image = nil;
+			r_image = nil;
+			return true;
+		}
 		refcount++;
 		r_image = image;
 		return true;
@@ -105,9 +110,10 @@ OXTPatternRef OXTImageList::allocpat(uint4 id, OXTObject *optr)
 		}
 	while (tptr != images);
 	
-	/* UNCHECKED */ tptr = new (nothrow) OXTImageListNode(newim);
+	tptr = new (nothrow) OXTImageListNode(newim);
+	OXTMust(tptr != nil);
 	tptr->appendto(images);
-	/* UNCHECKED */ tptr->allocimage(newim, pat);
+	tptr->allocimage(newim, pat);
 	return pat;
 }
 

@@ -46,7 +46,7 @@ void OXTGPlatformInitialize(void)
     s_colour_space = CGColorSpaceCreateWithName(kCGColorSpaceGenericGray);
     s_text_colour = CGColorCreate(s_colour_space, t_colour_components);
     
-    /* UNCHECKED */ OXTMemoryAllocate(1, s_measure_data);
+    OXTMust(OXTMemoryAllocate(1, s_measure_data));
     s_measure_context =  CGBitmapContextCreate(s_measure_data, 1, 1, 8, 1, NULL, kCGImageAlphaOnly);
 }
 
@@ -244,6 +244,10 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 {
 	if (!OXTGContextIsValid(self))
 		return;	
+
+	// (What is painted with nothing isn't seen)
+	if (self -> state -> fill_paint == nullptr)
+		return;
 	
     // The paint containing the fill settings
     SkPaint t_paint;

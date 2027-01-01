@@ -451,6 +451,11 @@ void OXTTileCacheDestroy(OXTTileCacheRef self)
 
 void OXTTileCacheActivate(OXTTileCacheRef self)
 {	
+	// The new compositor knows none of the tiles that the old one made. There are some when
+	// the stack was given the tilecache while it was below another one: on a phone it fills
+	// its tiles there as well, and freeing one of them stopped the app.
+	OXTTileCacheFlush(self);
+	
 	OXTTileCacheConfigureCompositor(self, self -> compositor_type);
 	
 	self -> valid = true;
@@ -527,6 +532,13 @@ void OXTTileCacheSetCompositor(OXTTileCacheRef self, OXTTileCacheCompositorType 
 	
 	// Configure it.
 	OXTTileCacheConfigureCompositor(self, self -> compositor_type);
+}
+
+void OXTTileCacheSetCompositorForLater(OXTTileCacheRef self, OXTTileCacheCompositorType p_type)
+{
+	OXTTileCacheDeactivate(self);
+	
+	self -> compositor_type = p_type;
 }
 
 OXTTileCacheCompositorType OXTTileCacheGetCompositor(OXTTileCacheRef self)
@@ -1806,7 +1818,7 @@ static void OXTTileCacheRenderSceneryTiles(OXTTileCacheRef self)
 	// sort the original render list by increasing to layer.
 	if (self -> valid)
 	{
-		memcpy(t_sorted_render_list, t_render_list, sizeof(uint16_t) * t_render_list_length);
+		OXTMemoryCopy(t_sorted_render_list, t_render_list, sizeof(uint16_t) * t_render_list_length);
 		stdc_qsort(t_sorted_render_list, t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByDecreasingFrom, self);
 		stdc_qsort(t_render_list, t_render_list_length, sizeof(uint16_t), OXTTileCacheSortRenderListByIncreasingTo, self);
 	}

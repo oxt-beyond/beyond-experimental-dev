@@ -91,10 +91,10 @@ OXTRunStartupError (OXTStringRef p_stage)
 	if (OXTErrorCatch (t_error))
 		t_reason = OXTErrorGetMessage (t_error);
 	else
-		/* UNCHECKED */ OXTStringCopy (OXTSTR("Unknown error"), &t_reason);
+		t_reason = OXTSTR("Unknown error");
 
-	/* UNCHECKED */ OXTStringFormat (&t_message, "ERROR[%@]: %@\n",
-	                                p_stage, *t_reason);
+	OXTMust(OXTStringFormat (&t_message, "ERROR[%@]: %@\n",
+	                        p_stage, *t_reason));
 
 	OXTRunPrintMessage (stderr, *t_message);
 	exit (kOXTRunExitStatusStartup);
@@ -117,23 +117,23 @@ OXTRunHandlerError (void)
 		for (uindex_t t_depth = 0; t_depth < t_num_frames; ++t_depth)
 		{
 			OXTAutoStringRef t_frame;
-			/* UNCHECKED */ OXTStringFormat (&t_frame,
-			                                "#%u\tat %@:%u:%u\n",
-			                                t_depth,
-			                                OXTErrorGetTargetAtLevel (t_error, t_depth),
-			                                OXTErrorGetRowAtLevel (t_error, t_depth),
-			                                OXTErrorGetColumnAtLevel (t_error, t_depth));
+			OXTMust(OXTStringFormat (&t_frame,
+			                        "#%u\tat %@:%u:%u\n",
+			                        t_depth,
+			                        OXTErrorGetTargetAtLevel (t_error, t_depth),
+			                        OXTErrorGetRowAtLevel (t_error, t_depth),
+			                        OXTErrorGetColumnAtLevel (t_error, t_depth)));
 			OXTRunPrintMessage (stderr, *t_frame);
 		}
 	}
 	else
 	{
-		/* UNCHECKED */ OXTStringCopy (OXTSTR("Unknown error"), &t_reason);
+		t_reason = OXTSTR("Unknown error");
 	}
 
-	/* UNCHECKED */ OXTStringFormat (&t_message,
-	                                "ERROR: Uncaught error: %@\n",
-	                                *t_reason);
+	OXTMust(OXTStringFormat (&t_message,
+	                        "ERROR: Uncaught error: %@\n",
+	                        *t_reason));
 
 	OXTRunPrintMessage (stderr, *t_message);
 	exit (kOXTRunExitStatusUncaughtError);
@@ -145,9 +145,9 @@ static void
 OXTRunBadOptionError (OXTStringRef p_arg)
 {
 	OXTAutoStringRef t_message;
-	/* UNCHECKED */ OXTStringFormat (&t_message,
-	                                "ERROR: Unknown option '%@'\n\n",
-	                                p_arg);
+	OXTMust(OXTStringFormat (&t_message,
+	                        "ERROR: Unknown option '%@'\n\n",
+	                        p_arg));
 
 	OXTRunPrintMessage (stderr, *t_message);
 	OXTRunUsage (kOXTRunExitStatusBadArgs);
@@ -159,9 +159,9 @@ OXTRunBadOptionArgError (OXTStringRef p_option,
 {
 	OXTAutoStringRef t_message;
 	if (NULL == p_optarg)
-		/* UNCHECKED */ OXTStringFormat (&t_message, "ERROR: Missing argument for option '%@'\n\n", p_option);
+		OXTMust(OXTStringFormat (&t_message, "ERROR: Missing argument for option '%@'\n\n", p_option));
 	else
-		/* UNCHECKED */ OXTStringFormat (&t_message, "ERROR: Bad argument '%@' for option '%@'\n\n", p_optarg, p_option);
+		OXTMust(OXTStringFormat (&t_message, "ERROR: Bad argument '%@' for option '%@'\n\n", p_optarg, p_option));
 
 	OXTRunPrintMessage (stderr, *t_message);
 	OXTRunUsage (kOXTRunExitStatusBadArgs);
@@ -179,8 +179,16 @@ OXTRunPrintMessage (FILE *p_stream,
 #else
 	OXTAutoStringRefAsSysString t_sys;
 #endif
-	/* UNCHECKED */ t_sys.Lock (p_message);
-	fprintf (p_stream, "%s", *t_sys);
+	if (t_sys.Lock (p_message))
+	{
+		fprintf (p_stream, "%s", *t_sys);
+		return;
+	}
+
+	/* (The system's encoding may lack a character of it. UTF-8 has them all.) */
+	OXTAutoStringRefAsUTF8String t_utf8;
+	if (t_utf8.Lock (p_message))
+		fprintf (p_stream, "%s", *t_utf8);
 }
 
 /* ----------------------------------------------------------------

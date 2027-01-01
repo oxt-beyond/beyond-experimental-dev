@@ -21,6 +21,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "prefix.h"
 
 #include "globdefs.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -57,6 +58,7 @@ char *strclone(const char *one)
 	if (one != NULL)
 	{
 		two = new (nothrow) char[strlen(one) + 1];
+		OXTMust(two != NULL);
 		strcpy(two, one);
 	}
 	return two;
@@ -65,6 +67,7 @@ char *strclone(const char *one)
 char *strclone(const char *one, uint4 length)
 {
 	char *two = new (nothrow) char[length + 1];
+	OXTMust(two != NULL);
 	memcpy(two, one, length);
 	two[length] = '\0';
 	return two;
@@ -154,6 +157,7 @@ OXTString::OXTString(const char *s)
 char *OXTString::clone() const
 {
 	char *dptr = new (nothrow) char[length + 1];
+	OXTMust(dptr != nullptr);
 	memcpy(dptr, sptr, length);
 	dptr[length] = '\0';
 	return dptr;
@@ -187,82 +191,33 @@ Boolean OXTString::operator !=(const OXTString &two) const
 	return (Boolean)(OXTU_strncasecmp(sptr, two.sptr, length) != 0);
 }
 
-void OXTU_break_string(const OXTString &s, OXTString *&ptrs, uint2 &nptrs,
-                      Boolean isunicode)
-{
-	delete[] ptrs;
-	ptrs = NULL;
-	nptrs = 0;
-	uint4 len = s.getlength();
-	if (isunicode && (long)len & 1)
-		len--;
-	const char *string = s.getstring();
-	if (string == NULL)
-		return;
-	const char *sptr = string;
-	nptrs = 1;
-	uint4 tlen = len;
-	while (tlen)
-	{
-		tlen -= OXTU_charsize(isunicode);
-		if (OXTU_comparechar(sptr, '\n', isunicode) && tlen)
-			nptrs++;
-		sptr += OXTU_charsize(isunicode);
-	}
-	ptrs = new OXTString[nptrs];
-	uint2 curptr = 0;
-	sptr = string;
-	const char *eptr =  sptr;
-	Boolean wasfound = False;
-	uint4 l = len;
-	ptrs[0].set(sptr, len);
-	while (l)
-	{
-		if (((wasfound = OXTU_strchr(eptr, l, '\n', isunicode)) == True && l)
-		        || sptr != NULL)
-		{
-			uint2 length = wasfound ? eptr - sptr : (string + len) - sptr ;
-			ptrs[curptr++].set(sptr, length);
-			if (!wasfound)
-				break;
-			eptr += OXTU_charsize(isunicode);
-			l -= OXTU_charsize(isunicode);
-			sptr = eptr;
-		}
-	}
-}
-
 ////////////////////////////////////////////////////////////////////////////////
+
+bool OXTU_tryrealloc(char **data, uint4 osize, uint4 nsize, uint4 csize)
+{
+	char *ndata = new (nothrow) char[(size_t)nsize * csize];
+	if (ndata == NULL)
+		return false;
+
+	// (Nothing was there before the first time)
+	if (*data != NULL)
+	{
+		memcpy(ndata, *data, (size_t)OXTU_min(osize, nsize) * csize);
+		delete[] *data;
+	}
+	*data = ndata;
+	return true;
+}
 
 #if !defined(_DEBUG_MEMORY)
 void OXTU_realloc(char **data, uint4 osize, uint4 nsize, uint4 csize)
 {
-	char *ndata = new (nothrow) char[nsize * csize];
-	// (Nothing was there before the first time)
-	if (*data != NULL)
-	{
-		if (nsize > osize)
-			memcpy(ndata, *data, osize * csize);
-		else
-			memcpy(ndata, *data, nsize * csize);
-		delete[] *data;
-	}
-	*data = ndata;
+	OXTMust(OXTU_tryrealloc(data, osize, nsize, csize));
 }
 #else
 void _dbg_OXTU_realloc(char **data, uint4 osize, uint4 nsize, uint4 csize, const char *f, int l)
 {
-	char *ndata = (char *)_malloc_dbg(nsize * csize, _NORMAL_BLOCK, f, l); //_old_new(f, l) char[nsize * csize];
-	// (Nothing was there before the first time)
-	if (*data != NULL)
-	{
-		if (nsize > osize)
-			memcpy(ndata, *data, osize * csize);
-		else
-			memcpy(ndata, *data, nsize * csize);
-		delete *data;
-	}
-	*data = ndata;
+	OXTMust(OXTU_tryrealloc(data, osize, nsize, csize));
 }
 #endif
 

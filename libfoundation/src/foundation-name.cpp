@@ -254,7 +254,7 @@ OXTNameRef OXTNAME(const char *p_string)
 	t_string = OXTSTR(p_string);
 	
 	OXTNameRef t_name;
-	/* UNCHECKED */ OXTNameCreate(t_string, t_name);
+	OXTMust(OXTNameCreate(t_string, t_name));
 
 	return t_name;
 }

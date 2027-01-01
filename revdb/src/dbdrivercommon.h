@@ -14,9 +14,17 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
+/* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
+   (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
+   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+
 // Common exports for drivers, containing default implementations of abstract classes exported by revDB
 #include "dbdriver.h"
 #include <stdlib.h>
+
+#include <revolution/owned.h>
+
+#include "large_buffer.h"
 
 enum
 {
@@ -33,6 +41,13 @@ class DBField
 public:
 	DBField();
 	virtual ~DBField();
+
+	// (as much of it as there is room for)
+	void setName(const char *p_name);
+
+	// Gives back the value of the last row, if it is the field's own
+	void clearData();
+
 	char fieldName[F_NAMESIZE];
 	unsigned int fieldNum;
 	unsigned long int maxlength;
@@ -45,6 +60,8 @@ public:
 	Bool isUnique;
 	Bool isNotNull;
 	Bool isNull;
+	// There was no memory for the value
+	Bool isMissing;
 };
 
 struct PlaceholderMap
@@ -90,8 +107,12 @@ public:
 	DBBuffer(int p_capacity);
 	~DBBuffer(void);
 
-	// Ensure that there is at least p_amount bytes beyond the frontier.
+	// Ensure that there is at least p_amount bytes beyond the frontier. Once this has failed for
+	// want of memory it always does, so only the last call has to be looked at.
 	bool ensure(int p_amount);
+
+	// What was to be added could not be made, for want of memory. As if 'ensure' had failed.
+	void setFailed(void);
 
 	// Take ownership of the buffer's backing-store.
 	char *grab(void);
@@ -112,46 +133,61 @@ public:
 
 private:
 	char *m_base, *m_frontier, *m_limit;
+	bool m_failed;
 };
 
 inline DBBuffer::DBBuffer(void)
-	: m_base(NULL), m_frontier(NULL), m_limit(NULL)
+	: m_base(NULL), m_frontier(NULL), m_limit(NULL), m_failed(false)
 {
 }
 
 inline DBBuffer::DBBuffer(int p_capacity)
-	: m_base(NULL), m_frontier(NULL), m_limit(NULL)
+	: m_base(NULL), m_frontier(NULL), m_limit(NULL), m_failed(false)
 {
 	ensure(p_capacity);
 }
 
 inline DBBuffer::~DBBuffer(void)
 {
-	if (m_base != NULL)
-		free(m_base);
+	free(m_base);
 }
 
 inline bool DBBuffer::ensure(int p_amount)
 {
+	if (m_failed)
+		return false;
+
 	if (m_limit - m_frontier < p_amount)
 	{
-		char *t_new_base;
-		t_new_base = (char *)realloc(m_base, ((m_frontier - m_base) + p_amount + 255) & ~255);
-		if (t_new_base == NULL)
-			return false;
+		size_t t_used, t_capacity;
+		t_used = m_frontier - m_base;
+		t_capacity = (t_used + p_amount + 255) & ~(size_t)255;
 
-		m_limit += t_new_base - m_base;
-		m_frontier += t_new_base - m_base;
+		char *t_new_base;
+		t_new_base = (char *)realloc(m_base, t_capacity);
+		if (t_new_base == NULL)
+		{
+			m_failed = true;
+			return false;
+		}
+
 		m_base = t_new_base;
+		m_frontier = t_new_base + t_used;
+		m_limit = t_new_base + t_capacity;
 	}
 
 	return true;
 }
 
+inline void DBBuffer::setFailed(void)
+{
+	m_failed = true;
+}
+
 inline char *DBBuffer::grab(void)
 {
 	char *t_store;
-	t_store = (char *)realloc(m_base, m_frontier - m_base);
+	t_store = m_base;
 	m_base = NULL;
 	m_frontier = NULL;
 	m_limit = NULL;
@@ -203,7 +239,11 @@ public:
 	int countCursors();
 	DBCursor *findCursorIndex(int fid);
 
+	// The callback adds what stands for the placeholder. If it can't for another reason than
+	// memory (DBBuffer::setFailed) the placeholder is left out, which the database has an error for.
 	typedef bool (*ProcessQueryCallback)(void *p_context, int p_placeholder, DBBuffer& p_output);
+
+	// Gives false only without memory.
 	static bool processQuery(const char *p_input, DBBuffer& p_output, ProcessQueryCallback p_callback, void *p_callback_context);
 	bool isLegacy(void);
 
@@ -211,6 +251,11 @@ protected:
 	void addCursor(DBCursor *newcursor);
 	void closeCursors();
 
+	// getTables for a database that gives the names of its tables as the first column of a query.
+	// The names are kept between the call for their size and the one for them.
+	void getTablesOfQuery(char *p_query, char *p_buffer, int *x_size);
+
+	// (DBNoMemory is kept as it is, not copied)
 	void errorMessageSet(const char *p_message);
 
 	Bool isConnected;
@@ -218,6 +263,9 @@ protected:
 	DBList cursorlist;
 
 	char *m_error;
+
+private:
+	large_buffer_t m_tables;
 };
 
 
@@ -226,6 +274,9 @@ class CDBCursor: public DBCursor3
 {
 public:
  	CDBCursor();
+
+	// Why it could not be opened
+	bool isOutOfMemory() { return m_out_of_memory; }
 
 	virtual Bool getIsOpen();
 
@@ -250,6 +301,11 @@ public:
 
 protected:
 	virtual void FreeFields();
+
+	// Makes the fields, one for each column. Gives false without memory, and then there are none.
+	bool makeFields();
+	virtual DBField *newField() { return new (nothrow) DBField(); }
+
 	Bool isBOF; 
 	Bool isEOF;
 	Bool isTransaction;
@@ -260,4 +316,5 @@ protected:
 	DBConnection *connection;
 	int maxrows;
 	Bool cacherows;
+	bool m_out_of_memory;
 };

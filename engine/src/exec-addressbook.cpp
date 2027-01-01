@@ -67,7 +67,7 @@ void OXTAddressBookExecCreateContact(OXTExecContext& ctxt)
 void OXTAddressBookExecUpdateContact(OXTExecContext& ctxt, OXTArrayRef p_contact, OXTStringRef p_title, OXTStringRef p_message, OXTStringRef p_alternate_name)
 {
     int32_t r_result = 0;
-    /* UNCHECKED */ OXTSystemUpdateContact(p_contact, p_title, p_message, p_alternate_name, r_result);
+    (void)OXTSystemUpdateContact(p_contact, p_title, p_message, p_alternate_name, r_result);
     if (r_result > 0)
         ctxt.SetTheResultToNumber(r_result);
     else
@@ -90,7 +90,7 @@ void OXTAddressBookExecRemoveContact(OXTExecContext& ctxt, int32_t p_contact_id)
 void OXTAddressBookExecAddContact(OXTExecContext &ctxt, OXTArrayRef p_contact)
 {
 	int32_t t_result = 0;
-	/* UNCHECKED */ OXTSystemAddContact(p_contact, t_result);
+	(void)OXTSystemAddContact(p_contact, t_result);
 	if (t_result > 0)
 		ctxt.SetTheResultToNumber(t_result);
 	else

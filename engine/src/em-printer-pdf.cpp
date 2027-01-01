@@ -41,6 +41,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 OXTEmscriptenPDFWriter::OXTEmscriptenPDFWriter(void)
 	: m_bookmark_depth(1), m_failed(false), m_has_creation_date(false)
 {
+	m_failed = !OXTDataCreateMutable(0, &m_data);
+
 	/* The comment of bytes above 127 says that the file is binary */
 	Append("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
 	m_catalog = NewObject();
@@ -53,16 +55,39 @@ OXTEmscriptenPDFWriter::GetPageCount(void) const
 	return uint32_t(m_pages.size());
 }
 
+size_t
+OXTEmscriptenPDFWriter::GetSize(void) const
+{
+	return *m_data != nil ? OXTDataGetLength(*m_data) : 0;
+}
+
+void
+OXTEmscriptenPDFWriter::AppendBytes(const void *p_bytes, size_t p_length)
+{
+	if (m_failed || p_length == 0)
+	{
+		return;
+	}
+	m_failed = p_length > UINDEX_MAX ||
+		!OXTDataAppendBytes(*m_data, static_cast<const byte_t *>(p_bytes), uindex_t(p_length));
+}
+
+void
+OXTEmscriptenPDFWriter::AppendByte(char p_byte)
+{
+	AppendBytes(&p_byte, 1);
+}
+
 void
 OXTEmscriptenPDFWriter::Append(const char *p_text)
 {
-	m_data.append(p_text);
+	AppendBytes(p_text, strlen(p_text));
 }
 
 void
 OXTEmscriptenPDFWriter::Append(const std::string &p_text)
 {
-	m_data.append(p_text);
+	AppendBytes(p_text.data(), p_text.size());
 }
 
 void
@@ -78,7 +103,7 @@ OXTEmscriptenPDFWriter::Appendf(const char *p_format, ...)
 		m_failed = true;
 		return;
 	}
-	m_data.append(t_buffer, t_length);
+	AppendBytes(t_buffer, t_length);
 }
 
 /* A PDF number has no exponent: points to a hundredth, with no trailing
@@ -107,7 +132,7 @@ OXTEmscriptenPDFNumber(double p_number)
 void
 OXTEmscriptenPDFWriter::AppendNumber(double p_number)
 {
-	m_data.append(OXTEmscriptenPDFNumber(p_number));
+	Append(OXTEmscriptenPDFNumber(p_number));
 }
 
 /* A string of any bytes, in hexadecimal */
@@ -116,13 +141,13 @@ OXTEmscriptenPDFWriter::AppendHex(const void *p_bytes, size_t p_length)
 {
 	static const char s_digits[] = "0123456789ABCDEF";
 	const uint8_t *t_bytes = static_cast<const uint8_t *>(p_bytes);
-	m_data.push_back('<');
+	AppendByte('<');
 	for (size_t i = 0; i < p_length; i++)
 	{
-		m_data.push_back(s_digits[t_bytes[i] >> 4]);
-		m_data.push_back(s_digits[t_bytes[i] & 15]);
+		AppendByte(s_digits[t_bytes[i] >> 4]);
+		AppendByte(s_digits[t_bytes[i] & 15]);
 	}
-	m_data.push_back('>');
+	AppendByte('>');
 }
 
 /* The bytes of a text string, for people to read: UTF-16BE after its byte
@@ -175,12 +200,12 @@ OXTEmscriptenPDFWriter::AppendTextString(OXTStringRef p_string)
 void
 OXTEmscriptenPDFWriter::AppendName(const char *p_name)
 {
-	m_data.push_back('/');
+	AppendByte('/');
 	for (const uint8_t *t_char = reinterpret_cast<const uint8_t *>(p_name); *t_char != 0; t_char++)
 	{
 		if (*t_char > ' ' && *t_char < 127 && strchr("#()<>[]{}/%", *t_char) == nullptr)
 		{
-			m_data.push_back(char(*t_char));
+			AppendByte(char(*t_char));
 		}
 		else
 		{
@@ -210,7 +235,7 @@ OXTEmscriptenPDFWriter::NewObject(void)
 void
 OXTEmscriptenPDFWriter::BeginObject(uint32_t p_object)
 {
-	m_offsets[p_object - 1] = m_data.size();
+	m_offsets[p_object - 1] = GetSize();
 	Appendf("%u 0 obj\n", p_object);
 }
 
@@ -256,7 +281,7 @@ OXTEmscriptenPDFWriter::AddPage(const uint8_t *p_rgba, uint32_t p_width, uint32_
 	Appendf("<< /Type /XObject /Subtype /Image /Width %u /Height %u /ColorSpace /DeviceRGB "
 	        "/BitsPerComponent 8 /Filter /FlateDecode /Length %u 0 R >>\nstream\n",
 	        p_width, p_height, t_image_length);
-	size_t t_start = m_data.size();
+	size_t t_start = GetSize();
 
 	z_stream t_zip;
 	memset(&t_zip, 0, sizeof(t_zip));
@@ -288,7 +313,7 @@ OXTEmscriptenPDFWriter::AddPage(const uint8_t *p_rgba, uint32_t p_width, uint32_
 			t_zip.next_out = t_out;
 			t_zip.avail_out = sizeof(t_out);
 			t_status = deflate(&t_zip, t_flush);
-			m_data.append(reinterpret_cast<const char *>(t_out), sizeof(t_out) - t_zip.avail_out);
+			AppendBytes(t_out, sizeof(t_out) - t_zip.avail_out);
 		}
 		while (t_status == Z_OK && (t_zip.avail_in > 0 || t_zip.avail_out == 0));
 		if (t_flush == Z_NO_FLUSH && t_status == Z_BUF_ERROR)
@@ -302,7 +327,7 @@ OXTEmscriptenPDFWriter::AddPage(const uint8_t *p_rgba, uint32_t p_width, uint32_
 	{
 		return false;
 	}
-	size_t t_length = m_data.size() - t_start;
+	size_t t_length = GetSize() - t_start;
 	Append("\nendstream\n");
 	EndObject();
 
@@ -676,7 +701,7 @@ OXTEmscriptenPDFWriter::Close(OXTStringRef p_path, OXTArrayRef p_info)
 	EndObject();
 
 	/* The cross-reference table: each entry is 20 bytes */
-	size_t t_xref = m_data.size();
+	size_t t_xref = GetSize();
 	Appendf("xref\n0 %lu\n", (unsigned long)m_offsets.size() + 1);
 	Append("0000000000 65535 f \n");
 	for (size_t t_offset : m_offsets)
@@ -696,7 +721,7 @@ OXTEmscriptenPDFWriter::Close(OXTStringRef p_path, OXTArrayRef p_info)
 	{
 		return false;
 	}
-	bool t_written = IO_write(m_data.data(), 1, uint32_t(m_data.size()), t_stream) == IO_NORMAL;
+	bool t_written = IO_write(OXTDataGetBytePtr(*m_data), 1, OXTDataGetLength(*m_data), t_stream) == IO_NORMAL;
 	OXTS_close(t_stream);
 	return t_written;
 }

@@ -354,7 +354,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_value_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -821,11 +821,11 @@ public:
     }
 
     /* Test whether the OXTAutoPointer has been set. */
-    operator bool() { return m_ptr != nullptr; }
+    operator bool() const { return m_ptr != nullptr; }
 
     /* Return the pointer managed by the OXTAutoPointer, or nullptr if
      * there is no managed pointer. */
-    pointer Get() { return m_ptr; }
+    pointer Get() const { return m_ptr; }
 
     OXTAutoPointer& operator=(OXTAutoPointer&& other)
     {
@@ -993,11 +993,11 @@ public:
     }
 
     /* Test whether the OXTAutoPointer has been set. */
-    operator bool() { return m_ptr != nullptr; }
+    operator bool() const { return m_ptr != nullptr; }
 
     /* Return the pointer managed by the OXTAutoPointer, or nullptr if
      * there is no managed pointer. */
-    pointer Get() { return m_ptr; }
+    pointer Get() const { return m_ptr; }
 
     OXTAutoPointer& operator=(OXTAutoPointer&& other)
     {
@@ -1007,7 +1007,7 @@ public:
 
 	T*& operator & (void)
 	{
-		OXTAssert(m_ptr != nil);
+		OXTAssert(m_ptr == nil);
 		return m_ptr;
 	}
 
@@ -1017,7 +1017,7 @@ public:
 		return m_ptr;
 	}
 
-	T* operator * (void)
+	T* operator * (void) const
 	{
 		return m_ptr;
 	}
@@ -1028,6 +1028,11 @@ public:
 	}
     
     T& operator [] (size_t x)
+    {
+        return m_ptr[x];
+    }
+
+    const T& operator [] (size_t x) const
     {
         return m_ptr[x];
     }
@@ -1199,7 +1204,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_size);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -1279,8 +1284,7 @@ public:
     
     ~OXTAutoArrayZeroedNonPod(void)
     {
-        for(uindex_t i = 0; i < m_size; i++)
-            m_ptr[i].~T();
+        DestroyFrom(0);
         OXTMemoryDeleteArray(m_ptr);
     }
     
@@ -1306,6 +1310,7 @@ public:
     
     void Delete(void)
     {
+        DestroyFrom(0);
         OXTMemoryDeleteArray(m_ptr);
         m_ptr = nil;
         m_size = 0;
@@ -1315,6 +1320,7 @@ public:
     
     bool Resize(uindex_t p_new_size)
     {
+        DestroyFrom(p_new_size);
         return OXTMemoryResizeArray(p_new_size, m_ptr, m_size);
     }
     
@@ -1378,6 +1384,12 @@ public:
     }
     
 private:
+    void DestroyFrom(uindex_t p_index)
+    {
+        for (uindex_t i = p_index; i < m_size; i++)
+            m_ptr[i].~T();
+    }
+    
     T *m_ptr = nullptr;
     uindex_t m_size = 0;
 };
@@ -1443,7 +1455,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_size);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 	
 	//////////
@@ -1581,7 +1593,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_char_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -1675,7 +1687,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_byte_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 	
 	//////////

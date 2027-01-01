@@ -227,7 +227,8 @@ Boolean OXTAndroidSystem::CreateFolder(OXTStringRef p_path)
 		return false;
 
     OXTAutoStringRefAsUTF8String t_utf8_path;
-    /* UNCHECKED */ t_utf8_path . Lock(p_path);
+    if (!t_utf8_path . Lock(p_path))
+        return false;
 	return mkdir(*t_utf8_path, 0777) == 0;
 }
 
@@ -237,7 +238,8 @@ Boolean OXTAndroidSystem::DeleteFolder(OXTStringRef p_path)
 		return false;
 
     OXTAutoStringRefAsUTF8String t_utf8_path;
-    /* UNCHECKED */ t_utf8_path . Lock(p_path);
+    if (!t_utf8_path . Lock(p_path))
+        return false;
 	return rmdir(*t_utf8_path) == 0;
 }
 
@@ -247,7 +249,8 @@ Boolean OXTAndroidSystem::DeleteFile(OXTStringRef p_path)
 		return false;
 
     OXTAutoStringRefAsUTF8String t_utf8_path;
-    /* UNCHECKED */ t_utf8_path . Lock(p_path);
+    if (!t_utf8_path . Lock(p_path))
+        return false;
 	return unlink(*t_utf8_path) == 0;
 }
 
@@ -257,9 +260,11 @@ Boolean OXTAndroidSystem::RenameFileOrFolder(OXTStringRef p_old_name, OXTStringR
 		return false;
 
     OXTAutoStringRefAsUTF8String t_old_name;
-    /* UNCHECKED */ t_old_name . Lock(p_old_name);
+    if (!t_old_name . Lock(p_old_name))
+        return false;
     OXTAutoStringRefAsUTF8String t_new_name;
-    /* UNCHECKED */ t_new_name . Lock(p_new_name);
+    if (!t_new_name . Lock(p_new_name))
+        return false;
 	return rename(*t_old_name, *t_new_name) == 0;
 }
 
@@ -283,9 +288,11 @@ Boolean OXTAndroidSystem::CreateAlias(OXTStringRef p_target, OXTStringRef p_alia
 		return false;
 
     OXTAutoStringRefAsUTF8String t_target;
-    /* UNCHECKED */ t_target . Lock(p_target);
+    if (!t_target . Lock(p_target))
+        return false;
     OXTAutoStringRefAsUTF8String t_alias;
-    /* UNCHECKED */ t_alias . Lock(p_alias);
+    if (!t_alias . Lock(p_alias))
+        return false;
 	return symlink(*t_target, *t_alias) == 0;
 }
 
@@ -407,7 +414,8 @@ Boolean OXTAndroidSystem::ChangePermissions(OXTStringRef p_path, uint2 p_mask)
 		return false;
 
     OXTAutoStringRefAsUTF8String t_path;
-    t_path . Lock(p_path);
+    if (!t_path . Lock(p_path))
+        return false;
 	return chmod(*t_path, p_mask) == 0;
 }
 
@@ -426,7 +434,7 @@ bool OXTAndroidSystem::GetTemporaryFileName(OXTStringRef &r_tmp_name)
 	const char *t_tmpdir;
 	t_tmpdir = getenv("TMPDIR");
 	if (t_tmpdir != nil && *t_tmpdir != '\0')
-		/* UNCHECKED */ OXTStringCreateWithSysString(t_tmpdir, &t_folder);
+		OXTMust(OXTStringCreateWithSysString(t_tmpdir, &t_folder));
 	else
 		OXTAndroidEngineCall("getSpecialFolderPath", "xx", &(&t_folder), OXTSTR("temporary"));
 
@@ -520,10 +528,10 @@ bool OXTAndroidSystem::ResolvePath(OXTStringRef p_path, OXTStringRef& r_resolved
 			!OXTStringAppend(*t_absolute_path, p_path))
 			return false;
         
-        /* UNCHECKED */ OXTStringMutableCopy(*t_absolute_path, &t_path_no_extra_slashes);
+		t_path_no_extra_slashes = *t_absolute_path;
 	}
-	else
-        /* UNCHECKED */ OXTStringMutableCopy(p_path, &t_path_no_extra_slashes);
+	else if (!OXTStringMutableCopy(p_path, &t_path_no_extra_slashes))
+		return false;
 
     // IM-2012-10-09 - [[ BZ 10432 ]] strip out extra slashes from paths
     uindex_t t_length;
@@ -534,7 +542,8 @@ bool OXTAndroidSystem::ResolvePath(OXTStringRef p_path, OXTStringRef& r_resolved
 	{
         if (OXTStringGetNativeCharAtIndex(*t_path_no_extra_slashes, ++t_offset) == '/')
         {
-			OXTStringRemove(*t_path_no_extra_slashes, OXTRangeMake(t_offset, 1));
+			if (!OXTStringRemove(*t_path_no_extra_slashes, OXTRangeMake(t_offset, 1)))
+				return false;
             t_length--;
         }
 	}
@@ -553,10 +562,8 @@ bool OXTAndroidSystem::ListFolderEntries(OXTStringRef p_folder, OXTSystemListFol
 		return apk_list_folder_entries (*t_apk_folder, p_callback, p_context);
 
 	OXTAutoStringRefAsUTF8String t_path;
-	if (p_folder == nil)
-		/* UNCHECKED */ t_path . Lock(OXTSTR("."));
-	else
-		/* UNCHECKED */ t_path . Lock(p_folder);
+	if (!t_path . Lock(p_folder == nil ? OXTSTR(".") : p_folder))
+		return false;
 
 	DIR *t_dir;
 	t_dir = opendir(*t_path);
@@ -587,7 +594,7 @@ bool OXTAndroidSystem::ListFolderEntries(OXTStringRef p_folder, OXTSystemListFol
 			memset(&t_stat, 0, sizeof(t_stat));
         
         OXTStringRef t_unicode_str;
-        OXTStringCreateWithBytes((byte_t*)t_dir_entry -> d_name, strlen(t_dir_entry -> d_name), kOXTStringEncodingUTF8, false, t_unicode_str);        
+        OXTMust(OXTStringCreateWithBytes((byte_t*)t_dir_entry -> d_name, strlen(t_dir_entry -> d_name), kOXTStringEncodingUTF8, false, t_unicode_str));
 		
 		t_entry . name = t_unicode_str;
 		t_entry . data_size = t_stat . st_size;

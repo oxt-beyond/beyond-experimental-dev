@@ -248,99 +248,78 @@ static void OXTPrintingPrinterPageRangeParse(OXTExecContext& ctxt, OXTStringRef 
 	bool t_error;
 	t_error = false;
 	
-	OXTInterval *t_ranges;
+	bool t_no_memory;
+	t_no_memory = false;
+	
+	OXTAutoMallocPointer<OXTInterval> t_ranges;
 	int t_range_count;
-	t_ranges = NULL;
 	///////////////////////////////////////////
 	uindex_t t_pos = 0;
-	uindex_t t_comma, t_dash;
 	t_range_count = 0;
 	while (t_pos != OXTStringGetLength(p_input) && !t_error)
 	{
-		// OXT-Beyond: "x-3" is taken as "-3" is, from 0. The number that "x"
-		// does not give was whatever was in memory.
+		// What is up to the next comma, or to the end, is a page or a range of them
+		uindex_t t_end;
+		if (!OXTStringFirstIndexOfChar(p_input, ',', t_pos, kOXTCompareExact, t_end))
+			t_end = OXTStringGetLength(p_input);
+
 		int t_from = 0, t_to = 0;
-		bool t_found_comma;
-		t_found_comma = OXTStringFirstIndexOfChar(p_input, ',', t_pos, kOXTCompareExact, t_comma);
-		if (t_found_comma)
+		uindex_t t_dash;
+		if (OXTStringFirstIndexOfChar(p_input, '-', t_pos, kOXTCompareExact, t_dash) && t_dash < t_end)
 		{
-			if (OXTStringSubstringContains(p_input, OXTRangeMakeMinMax(t_pos, t_comma), OXTSTR("-"), kOXTCompareExact))
+			OXTAutoStringRef t_substring_from, t_substring_to;
+			if (!OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_pos, t_dash), &t_substring_from) ||
+				!OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_dash + 1, t_end), &t_substring_to))
 			{
-				/* UNCHECKED */ OXTStringFirstIndexOfChar(p_input, '-', t_pos, kOXTCompareExact, t_dash);
-
-				OXTAutoStringRef t_substring_from;
-				/* UNCHECKED */ OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_pos, t_dash), &t_substring_from);
-				t_error = !ctxt . ConvertToInteger(*t_substring_from, t_from);
-				t_pos = t_dash + 1;
-
-				OXTAutoStringRef t_substring_to;
-				/* UNCHECKED */ OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_pos, t_comma), &t_substring_to);
-				t_error = !ctxt . ConvertToInteger(*t_substring_to, t_to);
-				t_pos = t_comma;
+				t_no_memory = true;
+				break;
 			}
-			//case of no dash found before comma
-			else
-			{
-				OXTAutoStringRef t_substring;
-				/* UNCHECKED */ OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_pos, t_comma), &t_substring);
-				t_error = !ctxt . ConvertToInteger(*t_substring, t_from);
-				t_to = t_from;
-				t_pos = t_comma;
-			}
+
+			// OXT-Beyond: "x-3" is taken as "-3" is, from 0. The number that "x"
+			// does not give was whatever was in memory.
+			if (!ctxt . ConvertToInteger(*t_substring_from, t_from))
+				t_from = 0;
+			t_error = !ctxt . ConvertToInteger(*t_substring_to, t_to);
 		}
-		//case no comma exists after t_pos
 		else
 		{
-			//case dash found after t_pos
-			if (OXTStringSubstringContains(p_input, OXTRangeMakeMinMax(t_pos, OXTStringGetLength(p_input)), OXTSTR("-"), kOXTCompareExact))
+			OXTAutoStringRef t_substring;
+			if (!OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_pos, t_end), &t_substring))
 			{
-				/* UNCHECKED */ OXTStringFirstIndexOfChar(p_input, '-', t_pos, kOXTCompareExact, t_dash);
-
-				OXTAutoStringRef t_substring_from;
-				/* UNCHECKED */ OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_pos, t_dash), &t_substring_from);
-				t_error =  !ctxt . ConvertToInteger(*t_substring_from, t_from);
-				t_pos = t_dash + 1;
-
-				OXTAutoStringRef t_substring_to;
-				/* UNCHECKED */ OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_pos, OXTStringGetLength(p_input)), &t_substring_to);
-				t_error = !ctxt . ConvertToInteger(*t_substring_to, t_to);
-				t_pos = OXTStringGetLength(p_input);
+				t_no_memory = true;
+				break;
 			}
-			//case no dash after t_pos
-			else
-			{
-				OXTAutoStringRef t_substring;
-				/* UNCHECKED */ OXTStringCopySubstring(p_input, OXTRangeMakeMinMax(t_pos, OXTStringGetLength(p_input)), &t_substring);
-				t_error = !ctxt . ConvertToInteger(*t_substring, t_from);
-				t_to = t_from;
-				// OXT-Beyond: the end of the list, not the comma before this
-				// number, from which it was read again, for ever ("1,2")
-				t_pos = OXTStringGetLength(p_input);
-			}
+			t_error = !ctxt . ConvertToInteger(*t_substring, t_from);
+			t_to = t_from;
 		}
 
 		if (!t_error)
 		{
-			OXTU_disjointrangeinclude(t_ranges, t_range_count, t_from, t_to);
-			
-			//t_pos index should contain a comma, or t_pos equals the length of the p_input string 
-			if (OXTStringGetNativeCharAtIndex(p_input, t_pos) == ',')
-				t_pos = t_comma + 1;
-			else if (t_pos != OXTStringGetLength(p_input))
-				t_error = true;
+			OXTInterval *t_new_ranges;
+			t_new_ranges = t_ranges . Release();
+			t_no_memory = !OXTU_disjointrangeinclude(t_new_ranges, t_range_count, t_from, t_to);
+			t_ranges . Reset(t_new_ranges);
+			if (t_no_memory)
+				break;
 		}
+
+		// (A comma is at the end if there is more)
+		t_pos = t_end == OXTStringGetLength(p_input) ? t_end : t_end + 1;
+	}
+
+	if (t_no_memory)
+	{
+		ctxt . Throw();
+		return;
 	}
 
 	if (!t_error)
 	{
 		r_output . count = t_range_count;
-		r_output . ranges = t_ranges;
+		r_output . ranges = t_ranges . Release();
 		return;
 	}
 	
-    if (t_ranges != nil)
-        OXTMemoryDeallocate(t_ranges);
-    
 	ctxt . LegacyThrow(EE_PROPERTY_BADPRINTPROP);
 }
 
@@ -366,23 +345,17 @@ static void OXTPrintingPrinterPageRangeFormat(OXTExecContext& ctxt, const OXTPri
 			t_ranges = OXTPrintingGetPrinter() -> GetJobRanges();
 
             OXTAutoListRef t_list;
-            if (!OXTListCreateMutable(',', &t_list))
-                break;
-            for (index_t i = 0; i < p_input . count; ++i)
+            bool t_success;
+            t_success = OXTListCreateMutable(',', &t_list);
+            for (index_t i = 0; t_success && i < p_input . count; ++i)
             {
                 if (t_ranges[i].from == t_ranges[i].to)
-                {
-                    if (!OXTListAppendFormat(*t_list, "%d", t_ranges[i].from))
-                        break;
-                }
+                    t_success = OXTListAppendFormat(*t_list, "%d", t_ranges[i].from);
                 else
-                {
-                    if (!OXTListAppendFormat(*t_list, "%d-%d",
-                                            t_ranges[i].from, t_ranges[i].to))
-                        break;
-                }
+                    t_success = OXTListAppendFormat(*t_list, "%d-%d",
+                                                    t_ranges[i].from, t_ranges[i].to);
             }
-            if (OXTListCopyAsString(*t_list, r_output))
+            if (t_success && OXTListCopyAsString(*t_list, r_output))
                 return;
 		}
 		break;
@@ -785,8 +758,10 @@ void OXTPrintingExecOpenPrintingToDestination(OXTExecContext& ctxt, OXTStringRef
 #if defined(__EMSCRIPTEN__)
 	// OXT-Beyond: a web standalone has no revpdfprinter library to load: its
 	// own printer writes the PDF (em-printer.cpp)
-	if (OXTStringIsEqualToCString(p_destination, "pdf", kOXTCompareCaseless))
-		/* UNCHECKED */ OXTEmscriptenPDFPrinterCreate(p_filename, *t_options, t_printer);
+	// (Without the name of a file there is none, and the destination is unknown)
+	if (OXTStringIsEqualToCString(p_destination, "pdf", kOXTCompareCaseless) &&
+		!OXTEmscriptenPDFPrinterCreate(p_filename, *t_options, t_printer))
+		t_printer = nil;
 #endif
 
 	OXTCustomPrinter *t_custom_printer = nil;

@@ -45,10 +45,10 @@ __OXTSFileThrowIOErrorWithErrno (OXTStringRef p_native_path,
 
 	if (p_errno != 0)
 	{
-		/* UNCHECKED */ OXTStringCreateWithCString (strerror (p_errno),
-		                                           &t_description);
-		/* UNCHECKED */ OXTNumberCreateWithInteger (p_errno,
-		                                           &t_error_code);
+		OXTMust(OXTStringCreateWithCString (strerror (p_errno),
+		                                   &t_description));
+		OXTMust(OXTNumberCreateWithInteger (p_errno,
+		                                   &t_error_code));
 	}
 	else
 	{
@@ -57,7 +57,8 @@ __OXTSFileThrowIOErrorWithErrno (OXTStringRef p_native_path,
 	}
 
 	OXTAutoStringRef t_path;
-	/* UNCHECKED */ __OXTSFilePathFromNative (p_native_path, &t_path);
+	if (!__OXTSFilePathFromNative (p_native_path, &t_path))
+		return false;
 
 	if (p_message)
 	{

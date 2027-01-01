@@ -162,6 +162,7 @@ class OXTScriptPoint
 	Parse_stat readtext(const unichar_t *p_startptr);
 	void inittext(void);
 	void copytext(const OXTScriptPoint &sp);
+	void takescript(OXTStringRef p_script);
 
 public:
 	OXTScriptPoint(OXTScriptPoint &sp);
@@ -376,6 +377,29 @@ public:
     
 private:
     bool lookupconstantintable(int& r_position);
+
+private:
+	// OXT-Beyond: the parts of parseexp
+	struct Expression;
+	Parse_stat parseexp_next(Expression& x_exp);
+	void parseexp_add(Expression& x_exp, OXTExpression *p_value);
+	Parse_stat parseexp_matches(Expression& x_exp);
+	Parse_stat parseexp_as(Expression& x_exp);
+	Parse_stat parseexp_number(Expression& x_exp);
+	Parse_stat parseexp_text(Expression& x_exp);
+	Parse_stat parseexp_comma(Expression& x_exp);
+	Parse_stat parseexp_array(Expression& x_exp, bool p_with_keys);
+	Parse_stat parseexp_keyword(Expression& x_exp, const LT *te);
+	Parse_stat parseexp_closing_bracket(Expression& x_exp);
+	Parse_stat parseexp_unary(Expression& x_exp, uint2 p_which);
+	Parse_stat parseexp_sign(Expression& x_exp, uint2 p_which);
+	Parse_stat parseexp_binary(Expression& x_exp, uint2 p_which);
+	Parse_stat parseexp_chunk(Expression& x_exp);
+	Parse_stat parseexp_function(Expression& x_exp, uint2 p_which);
+	Parse_stat parseexp_property(Expression& x_exp);
+	OXTExpression *parseexp_try_property(Expression& x_exp, const OXTScriptPoint& p_start);
+	Parse_stat parseexp_name_after_the(Expression& x_exp);
+	Parse_stat parseexp_name(Expression& x_exp);
 };
 
 // The words that name a property after "the", though the parser's tables have them as something

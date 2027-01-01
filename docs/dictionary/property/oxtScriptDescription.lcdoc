@@ -39,6 +39,10 @@ with their names as its keys
 declared outside the handlers
 - "handlers": an array with the names of the handlers as its keys. Each
 element is an array too
+- "aliases": an array with the other names of the handlers as its keys,
+each with the name that its handler is written with. The array has this
+key only if the script gives its handlers other names, with the line
+<alias>
 
 The array of a handler has these keys:
 
@@ -64,16 +68,17 @@ that a message sent to the object could reach. Each element is an array
 with two keys: "object" is the long ID of an object, and "description"
 is the description of its script.
 
->*Note:* The word <oxtScriptDescription> was added in OXT-Beyond
-> 0.2.10-experimental.5. It is the newer name of revScriptDescription,
-> and both do the same. An earlier version, or another xTalk engine,
-> does not know the new word and gives empty for it, without an error:
-> in a script that has to run there too, use revScriptDescription.
+>*Note:* The word <oxtScriptDescription> and the key "aliases" were
+> added in OXT-Beyond 0.2.10-experimental.5. The word is the newer
+> name of revScriptDescription, and both do the same. An earlier
+> version, or another xTalk engine, does not know the new word and
+> gives empty for it, without an error: in a script that has to run
+> there too, use revScriptDescription.
 
 References: array (glossary), constant (glossary), handler (glossary),
 object (glossary), property (glossary), script (glossary),
 variable (glossary), oxtAvailableHandlers (property),
-oxtAvailableVariables (property)
+oxtAvailableVariables (property), alias (keyword)
 
 Tags: properties
 

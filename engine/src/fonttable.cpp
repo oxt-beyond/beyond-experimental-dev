@@ -93,7 +93,7 @@ static uint32_t OXTLogicalFontTableLookupEntry(OXTNameRef p_textfont, uint2 p_te
 	if (p_add)
 	{
 		if (s_logical_font_table_size == s_logical_font_table_capacity)
-			/* UNCHECKED */ OXTMemoryResizeArray(s_logical_font_table_capacity > 0 ? s_logical_font_table_capacity * 2 : 32, s_logical_font_table, s_logical_font_table_capacity);
+			OXTMust(OXTMemoryResizeArray(s_logical_font_table_capacity > 0 ? s_logical_font_table_capacity * 2 : 32, s_logical_font_table, s_logical_font_table_capacity));
 		
 		s_logical_font_table[s_logical_font_table_size++] = t_entry;
         OXTValueRetain(t_entry.textfont);

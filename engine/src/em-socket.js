@@ -29,7 +29,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 mergeInto(LibraryManager.library, {
 
-	$LiveCodeSocket__deps: ['$LiveCodeAsync'],
+	$LiveCodeSocket__deps: ['$LiveCodeAsync', '$LiveCodeUtil'],
 	$LiveCodeSocket: {
 
 		// The WebSockets, by the engine's id for them (never 0)
@@ -135,18 +135,15 @@ mergeInto(LibraryManager.library, {
 		},
 
 		// Tells the engine of an event of socket <id>, with <bytes> (a
-		// Uint8Array, or null) and <flag>, and wakes it
+		// Uint8Array, or null) and <flag>, and wakes it. 0 with the
+		// length of the bytes says that there is no memory for them
 		_notify: function(id, event, bytes, flag) {
 			LiveCodeAsync.resume(function() {
 				var ptr = 0;
 				var length = 0;
 				if (bytes && bytes.length > 0) {
 					length = bytes.length;
-					ptr = Module._malloc(length);
-					if (!ptr) {
-						return;
-					}
-					Module.HEAPU8.set(bytes, ptr);
+					ptr = LiveCodeUtil.bytesToHeap(bytes);
 				}
 				// The engine frees the bytes
 				Module.ccall('OXTEmscriptenSocketHandleEvent', null,

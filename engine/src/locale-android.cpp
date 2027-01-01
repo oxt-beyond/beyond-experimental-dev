@@ -29,6 +29,6 @@ OXTLocaleRef OXTS_getsystemlocale()
 {
     // TODO: doing this properly requires a JNI call
     OXTLocaleRef t_locale;
-    /* UNCHECKED */ OXTLocaleCreateWithName(OXTSTR("en_US"), t_locale);
+    OXTMust(OXTLocaleCreateWithName(OXTSTR("en_US"), t_locale));
     return t_locale;
 }

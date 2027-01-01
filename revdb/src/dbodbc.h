@@ -46,14 +46,10 @@ class DBField_ODBC:public DBField
 public:
 	DBField_ODBC() 
 	{
-			extraData = NULL; 
 			bufferSize = 0;
 	}
-	virtual ~DBField_ODBC() 
-	{
-		if (extraData) free(extraData);
-	}
-	char *extraData;
+	// The whole of a value that came in pieces, which data has no room for
+	ExternalOwned<char> extraData;
 	// OXT-Beyond: what the driver may write to data. maxlength, which scripts
 	// see (revDatabaseColumnLengths), is less for numbers and times, and for
 	// wide text where a wide character has four bytes.
@@ -78,6 +74,7 @@ public:
 protected:
 	Bool getRowData();
 	Bool getFieldsInformation();
+	virtual DBField *newField() { return new (nothrow) DBField_ODBC(); }
 	SQLHSTMT ODBC_res;
 	static char errmsg[512];
 	int FetchedNum;
@@ -107,6 +104,7 @@ public:
 	int getConnectionType(void) { return -1; }
 protected:
 	void SetError(SQLHSTMT tcursor);
+	void SetNoMemory();
 	Bool BindVariables(SQLHSTMT tcursor, DBString *args, int numargs, SQLLEN *paramsizes, PlaceholderMap *p_placeholder_map);
 	bool ExecuteQuery(char *p_query, DBString *p_arguments, int p_argument_count, SQLHSTMT &p_statement, SQLRETURN &p_result);
 	bool handleDataAtExecutionParameters(SQLHSTMT p_statement);

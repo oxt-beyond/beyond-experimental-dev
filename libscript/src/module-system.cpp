@@ -45,13 +45,13 @@ OXTSystemExecGetOperatingSystem (OXTStringRef & r_string)
 #endif
 		;
 
-	/* UNCHECKED */ OXTStringCreateWithCString (t_os, r_string);
+	(void)OXTStringCreateWithCString (t_os, r_string);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void
 OXTSystemExecGetArchitecture(OXTStringRef & r_string)
 {
-    /* UNCHECKED */ OXTSInfoGetArchitecture(r_string);
+    (void)OXTSInfoGetArchitecture(r_string);
 }
 
 /* ================================================================
@@ -61,13 +61,13 @@ OXTSystemExecGetArchitecture(OXTStringRef & r_string)
 extern "C" OXT_DLLEXPORT_DEF void
 OXTSystemExecGetCommandName (OXTStringRef & r_string)
 {
-	/* UNCHECKED */ OXTSCommandLineGetName (r_string);
+	(void)OXTSCommandLineGetName (r_string);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void
 OXTSystemExecGetCommandArguments (OXTProperListRef & r_list)
 {
-	/* UNCHECKED */ OXTSCommandLineGetArguments (r_list);
+	(void)OXTSCommandLineGetArguments (r_list);
 }
 
 /* ================================================================
@@ -83,7 +83,7 @@ OXTSystemEvalErrorCode (uint32_t & r_code)
 extern "C" OXT_DLLEXPORT_DEF void
 OXTSystemEvalErrorDescription (OXTStringRef & r_string)
 {
-	/* UNCHECKED */ OXTSErrorGetDescription (OXTSErrorGetCode (), r_string);
+	(void)OXTSErrorGetDescription (OXTSErrorGetCode (), r_string);
 }
 
 ////////////////////////////////////////////////////////////////

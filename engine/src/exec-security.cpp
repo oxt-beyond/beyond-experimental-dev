@@ -191,7 +191,11 @@ void OXTSecurityGetSslCertificates(OXTExecContext& ctxt, OXTStringRef& r_value)
 void OXTSecuritySetSslCertificates(OXTExecContext& ctxt, OXTStringRef p_value)
 {
     char* t_value;
-    /* UNCHECKED */ OXTStringConvertToCString(p_value, t_value);
+    if (!OXTStringConvertToCString(p_value, t_value))
+    {
+        ctxt . Throw();
+        return;
+    }
 	OXTSecurityTakeSslCertificates(t_value);
 }
 

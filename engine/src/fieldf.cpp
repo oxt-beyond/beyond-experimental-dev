@@ -1363,6 +1363,7 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 
 	uint2 fheight;
 	fheight = gettextheight();
+	bool t_is_there = false;
 
 	if (flags & F_LIST_BEHAVIOR)
 	{
@@ -1442,12 +1443,18 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
     {
         findex_t si, ei;
 		selectedmark(False, si, ei, False);
+		// OXT-Beyond: when the keys go through the text as it is seen, this one goes to the end of the selection
+		//   that is seen on its side. In Hebrew that is the other one (inherited from LiveCode)
+		bool t_to_end = function == FT_RIGHTCHAR;
+		if (IsCursorMovementVisual() && firstparagraph != NULL)
+			t_to_end = firstparagraph->GoesToEndOfSelection(t_to_end, firstparagraph == lastparagraph);
 		unselect(False, True);
-		if (function == FT_LEFTCHAR)
+		if (!t_to_end)
 			seltext(si, si, False);
 		else
 			seltext(ei, ei, False);
 		function = FT_UNDEFINED;
+		t_is_there = true;
 	}
 	else
 		unselect(False, True);
@@ -1456,7 +1463,7 @@ void OXTField::fmove(Field_translations function, OXTStringRef p_string, KeySym 
 	//   and below.
 	OXTRectangle drect = focusedparagraph->getcursorrect(-1, fixedheight, true);
 	// (The paragraph that a key goes to a place in, rather than to a point)
-	OXTParagraph *t_moved_to = NULL;
+	OXTParagraph *t_moved_to = t_is_there ? focusedparagraph : NULL;
 	switch (function)
 	{
 		case FT_UP:
@@ -1630,7 +1637,7 @@ void OXTField::typetext(OXTStringRef newtext)
 		unselect(False, True);
 	
 	OXTAutoStringRef t_remaining;
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_remaining);
+	OXTMust(OXTStringCreateMutable(0, &t_remaining));
 	if (OXTStringGetLength(newtext) < MAX_PASTE_MESSAGES)
 	{
 		uindex_t t_index = 0;
@@ -1639,11 +1646,11 @@ void OXTField::typetext(OXTStringRef newtext)
 		{
 			// Send the next character in the buffer as a key down event
 			OXTAutoStringRef t_string;
-			/* UNCHECKED */ OXTStringCopySubstring(newtext, OXTRangeMake(t_index, 1), &t_string);
+			OXTMust(OXTStringCopySubstring(newtext, OXTRangeMake(t_index, 1), &t_string));
 			if (message_with_valueref_args(OXTM_key_down, *t_string) != ES_NORMAL)
 			{
 				// Nothing responded to the key; keep it as text
-				/* UNCHECKED */ OXTStringAppendChar(*t_remaining, OXTStringGetCharAtIndex(newtext, t_index));
+				OXTMust(OXTStringAppendChar(*t_remaining, OXTStringGetCharAtIndex(newtext, t_index)));
 			}
 			
 			// Key up event then move on

@@ -251,7 +251,7 @@ on TestServerPageOfUpload
 end TestServerPageOfUpload
 
 on TestServerPageOfCookies
-   local tPage, tRequest, tAnswer
+   local tPage, tRequest, tAnswer, tUntil
    put "<?lc|" & \
          "put header ~Content-Type: text/plain~|" & \
          "put cookie ~plain~ with ~yes~|" & \
@@ -270,8 +270,10 @@ on TestServerPageOfCookies
    CheckSaid "the next cookie", tAnswer, "two", "2"
    TestAssert "a cookie of the page has its last value", "Set-Cookie: plain=again" & return is in tAnswer["headers"]
    TestAssert "a cookie with a path and a domain", "Set-Cookie: placed=1; Path=/shop; Domain=example.org" & return is in tAnswer["headers"]
-   TestAssert "a cookie for a secure connection, until a day", \
-         "Set-Cookie: safe=1; Expires=Sun, 9 Sep 2001 01:46:40" is in tAnswer["headers"] and "; Secure" & return is in tAnswer["headers"]
+   get matchText(tAnswer["headers"], "(?m)^Set-Cookie: safe=1; Expires=([^;]*); Secure$", tUntil)
+   replace "GMT" with "+0000" in tUntil
+   convert tUntil from internet date to seconds
+   TestAssertIs "a cookie for a secure connection, until a day", tUntil, 1000000000
    TestAssert "a cookie that no script of the page sees", "Set-Cookie: hidden=1; HttpOnly" & return is in tAnswer["headers"]
    delete variable tRequest["HTTP_COOKIE"]
    put AnswerOf("cookies.lc", tRequest) into tAnswer

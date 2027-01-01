@@ -604,6 +604,8 @@ public:
 	void linestoparagraphs(findex_t si, findex_t ei, OXTParagraph*& sp, OXTParagraph*& ep);
 
 	OXTParagraph *cloneselection();
+	// (False if there is no memory for a copy, where the other gives NULL for that too)
+	bool cloneselection(OXTParagraph *&r_paragraphs);
 	bool pickleselection(OXTDataRef& r_string);
 
 	void cuttext();
@@ -626,8 +628,10 @@ public:
 	Exec_stat setrtf(uint4 parid, OXTStringRef data);
 	// OXT-Beyond: the markdownText (from HyperXTalk, fieldmarkdown.cpp)
 	Exec_stat setmarkdown(uint4 parid, OXTStringRef data);
-	void setstyledtext(uint32_t part_id, OXTArrayRef p_text);
+	Exec_stat setstyledtext(uint32_t part_id, OXTArrayRef p_text);
 	Exec_stat setpartialtext(uint4 parid, OXTStringRef p_text);
+	Exec_stat setimportedparagraphs(OXTParagraph *p_paragraphs, uint4 parid, bool p_preserve_zero_length_styles);
+	void setimportedparagraphsofchunk(OXTExecContext& ctxt, OXTParagraph *p_paragraphs, uint32_t p_part_id, int32_t p_start, int32_t p_finish);
 #ifdef _MACOSX
 	Exec_stat getparagraphmacunicodestyles(OXTParagraph *p_start, OXTParagraph *p_finish, OXTDataRef& r_data);
 	OXTParagraph *macstyletexttoparagraphs(const OXTString &textdata, const OXTString &styledata, Boolean isunicode);
@@ -636,14 +640,15 @@ public:
 #endif
 
     OXTParagraph *rtftoparagraphs(OXTStringRef p_data);
-	OXTParagraph *styledtexttoparagraphs(OXTArrayRef p_array);
+	bool styledtexttoparagraphs(OXTArrayRef p_array, OXTParagraph*& r_paragraphs);
 	OXTParagraph *texttoparagraphs(OXTStringRef p_text);
 	
     OXTParagraph *parsestyledtextappendparagraph(OXTArrayRef p_style, OXTStringRef metadata, bool p_split, OXTParagraph*& x_paragraphs);
-	void parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef p_style, OXTStringRef p_string, OXTStringRef p_metadata);
-	void parsestyledtextblockarray(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
-	void parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
-	void parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_break, OXTParagraph*& x_paragraphs);
+	// These return false only if there is no memory for the text
+	bool parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef p_style, OXTStringRef p_string, OXTStringRef p_metadata);
+	bool parsestyledtextblockarray(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
+	bool parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_paragraphs);
+	bool parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_break, OXTParagraph*& x_paragraphs);
 	
 	OXTCdata *getcdata(void) {return fdata;}
 	
@@ -709,7 +714,7 @@ public:
 	// MW-2012-02-11: [[ TabWidths ]] The 'which' parameter allows the parsing/formatting
 	//   routine to do both stops and widths.
 	static bool parsetabstops(Properties which, OXTStringRef data, uint16_t*& r_tabs, uint16_t& r_tab_count);
-	static void formattabstops(Properties which, uint16_t *tabs, uint16_t tab_count, OXTStringRef& r_result);
+	static bool formattabstops(Properties which, uint16_t *tabs, uint16_t tab_count, OXTStringRef& r_result);
 
 	// IM-2016-09-22: [[ Bug 14645 ]] Convert tab alignments array to / from string
 	static bool parsetabalignments(OXTStringRef p_data, intenum_t *&r_alignments, uindex_t &r_alignment_count);

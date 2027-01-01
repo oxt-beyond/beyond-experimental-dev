@@ -56,8 +56,7 @@ void OXTMailDoComposeMail(OXTExecContext& ctxt, OXTStringRef p_to, OXTStringRef 
 			for(uindex_t i = 0; i < OXTArrayGetCount(p_attachments); i++)
 			{
 				OXTValueRef t_value;
-				OXTArrayFetchValueAtIndex(p_attachments, i + 1, t_value);
-				if (!OXTValueIsArray(t_value))
+				if (!OXTArrayFetchValueAtIndex(p_attachments, i + 1, t_value) || !OXTValueIsArray(t_value))
 					continue;
 
                 if (!OXTArrayFetchValue((OXTArrayRef)t_value, false, OXTNAME("data"), t_data) ||
@@ -76,7 +75,7 @@ void OXTMailDoComposeMail(OXTExecContext& ctxt, OXTStringRef p_to, OXTStringRef 
                     !ctxt . ConvertToString(t_name, t_attachment . name))
                     t_attachment . name = nil;
 
-				t_attachments . Push(t_attachment);
+				OXTMust(t_attachments . Push(t_attachment));
 			}	
 		}
 		else
@@ -97,7 +96,7 @@ void OXTMailDoComposeMail(OXTExecContext& ctxt, OXTStringRef p_to, OXTStringRef 
                 !ctxt . ConvertToString(t_name, t_attachment . name))
                 t_attachment . name = nil;
 		
-			t_attachments . Push(t_attachment);
+			OXTMust(t_attachments . Push(t_attachment));
 		}
 	}
 

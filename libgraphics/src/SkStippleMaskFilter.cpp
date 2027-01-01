@@ -9,6 +9,8 @@
    (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
    Seth Morrow (2026); its Git history and CHANGELOG.md say what changed. */
 
+#include "graphics.h"
+#include "graphics-internal.h"
 #include "SkStippleMaskFilter.h"
 #include <SkString.h>
 
@@ -40,7 +42,10 @@ bool SkStippleMaskFilter::filterMask(SkMask* dst,
             return false;   // too big to allocate, abort
         }
 
-        dst->fImage = SkMask::AllocImage(dstSize);
+        dst->fImage = OXTGMaskAllocImage(dstSize);
+        if (nullptr == dst->fImage) {
+            return false;
+        }
 
         uint8_t* srcScanLine = src.fImage;
         uint8_t* scanline = dst->fImage;

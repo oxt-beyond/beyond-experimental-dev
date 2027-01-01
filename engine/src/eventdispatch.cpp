@@ -64,245 +64,283 @@ static bool OXTEventQueueIsForMouseStack(OXTEvent *p_event)
 	return t_stack != nil && t_stack == OXTInputGetMouseStack();
 }
 
+// OXT-Beyond: the mouse goes into a stack's window, or out of it
+static void OXTEventQueueDispatchMouseFocus(OXTEvent *p_event)
+{
+	if (p_event -> mouse . focus . inside)
+	{
+		// (a stack that is gone has no mouse: on a Mac its events stay in the queue)
+		OXTStack *t_stack = OXTEventQueueGetMouseEventStack(p_event);
+		if (t_stack == nil)
+			return;
+
+		if (OXTInputGetMouseStack() != t_stack)
+		{
+			OXTInputSetMouseStack(t_stack);
+			t_stack -> enter();
+		}
+
+		// (a handler of mouseEnter can close the stack, and open or
+		// close a menu)
+		OXTObject *t_menu = OXTdispatcher -> getmenu();
+		OXTObjectKeeper t_keeper(t_menu);
+		if (t_menu != nil)
+			t_menu -> mfocus(OXTInputGetMouseX(), OXTInputGetMouseY());
+		else if (OXTInputGetMouseStack() != nil)
+			OXTInputGetMouseStack() -> mfocus(OXTInputGetMouseX(), OXTInputGetMouseY());
+	}
+	else if (OXTEventQueueIsForMouseStack(p_event))
+	{
+		OXTInputGetMouseStack() -> munfocus();
+		OXTInputSetMouseStack(nil);
+	}
+}
+
+// OXT-Beyond: whether a press is the first of its place and time, or the second (a double click)...
+static void OXTEventQueueCountClick(OXTEvent *p_event)
+{
+	if (p_event -> mouse . press . state != kOXTMousePressStateDown)
+	{
+		s_click_time = p_event -> mouse . time;
+		return;
+	}
+
+	if (p_event -> mouse . time - s_click_time < OXTInterfacePointerSettings() . double_time &&
+		OXTU_abs(OXTInputGetClickX() - OXTInputGetMouseX()) < OXTInterfacePointerSettings() . double_delta &&
+		OXTU_abs(OXTInputGetClickY() - OXTInputGetMouseY()) < OXTInterfacePointerSettings() . double_delta)
+		s_click_count += 1;
+	else
+		s_click_count = 0;
+    
+    OXTInputSetClickLoc(OXTInputGetMouseX(), OXTInputGetMouseY());
+
+	OXTscreen -> queuedmousedown();
+}
+
+static void OXTEventQueueDispatchMousePress(OXTEvent *p_event, OXTObject *p_menu)
+{
+	if (p_event -> mouse . press . state == kOXTMousePressStateDown)
+		OXTInputAddButtons(1 << p_event -> mouse . press . button);
+	else
+		OXTInputRemoveButtons(1 << p_event -> mouse . press . button);
+
+	OXTEventQueueCountClick(p_event);
+
+	OXTInputSetEventTime(p_event -> mouse . time);
+	OXTInputSetModifiers(p_event -> mouse . press . modifiers);
+	OXTInputSetClickStack(OXTInputGetMouseStack());
+
+	OXTObject *t_target;
+	t_target = p_menu != nil ? p_menu : OXTInputGetClickStack();
+	
+	// (a handler can delete what gets the event)
+	OXTObjectKeeper t_keeper(t_target);
+
+	if (p_event -> mouse . press . state == kOXTMousePressStateDown)
+	{
+		OXTInputSetTripleClick(s_click_count == 2);
+
+		if (s_click_count != 1)
+			t_target -> mdown(p_event -> mouse . press . button + 1);
+		else
+			t_target -> doubledown(p_event -> mouse . press . button + 1);
+	}
+	else if (p_event -> mouse . press . state == kOXTMousePressStateUp)
+	{
+		if (s_click_count != 1)
+			t_target -> mup(p_event -> mouse . press . button + 1, false);
+		else
+			t_target -> doubleup(p_event -> mouse . press . button + 1);
+	}
+	else
+	{
+		s_click_count = 0;
+		OXTInputSetTripleClick(false);
+	
+		// If the press was 'released' i.e. cancelled then we stop messages, mup then
+		// dispatch a mouseRelease message ourselves.
+        
+        // FG-2013-10-09 [[ Bugfix 11208 ]]
+        // CS_NO_MESSAGES only applies to the target and not the controls it contains
+        // so the mouse up message (on mouseUp) sets sent when it isn't desired
+        // Hopefully nobody depends on the old behaviour...
+    
+        //t_target -> setstate(True, CS_NO_MESSAGES);
+		//t_target -> mup(p_event -> mouse . press . button + 1);
+		//t_target -> setstate(False, CS_NO_MESSAGES);
+        
+        {
+            OXTMessagesLocked t_locked;
+            t_target -> mup(p_event -> mouse . press . button + 1, false);
+        }
+		
+		t_target -> message_with_args(OXTM_mouse_release, p_event -> mouse . press . button + 1);
+	}
+}
+
+// OXT-Beyond: what the wheel turns: the control that the mouse is on, or the card
+static OXTObject *OXTEventQueueGetWheelTarget(void)
+{
+	OXTObject *mfocused;
+	
+	mfocused = OXTInputGetMouseStack()->getcard()->getmfocused();
+	if (mfocused == NULL)
+		mfocused = OXTInputGetMouseStack() -> getcard();
+	if (mfocused == NULL)
+		mfocused = OXTInputGetMouseStack();
+	return mfocused;
+}
+
+static void OXTEventQueueDispatchMouseWheel(OXTEvent *p_event)
+{
+	OXTInputSetEventTime(p_event -> mouse . time);
+	OXTInputSetModifiers(p_event -> mouse . wheel . modifiers);
+	if (p_event -> mouse . wheel . dv != 0)
+		OXTEventQueueGetWheelTarget() -> kdown(kOXTEmptyString, p_event -> mouse . wheel . dv < 0 ? XK_WheelUp : XK_WheelDown);
+	
+	// Notice that we recompute mfocused twice - this is because calling the key handler
+	// could invalidate mfocused in between.
+	// (and the stack may be closed since, too)
+	if (OXTInputGetMouseStack() != nil && p_event -> mouse . wheel . dh != 0)
+		OXTEventQueueGetWheelTarget() -> kdown(kOXTEmptyString, p_event -> mouse . wheel . dh < 0 ? XK_WheelLeft : XK_WheelRight);
+}
+
+static void OXTEventQueueDispatchMousePosition(OXTEvent *p_event, OXTObject *p_menu)
+{
+	OXTInputSetEventTime(p_event -> mouse . time);
+	OXTInputSetModifiers(p_event -> mouse . position . modifiers);
+
+	OXTObject *t_target;
+	t_target = p_menu != nil ? p_menu : OXTInputGetMouseStack();
+	
+	// IM-2013-09-30: [[ FullscreenMode ]] Translate mouse location to stack coords
+	OXTPoint t_mouseloc;
+	t_mouseloc = OXTPointMake(p_event->mouse.position.x, p_event->mouse.position.y);
+	
+	// IM-2013-10-03: [[ FullscreenMode ]] Transform mouseloc based on the mousestack
+	// (while a menu is open, the mouse can be in no stack)
+	if (OXTInputGetMouseStack() != nil)
+		t_mouseloc = OXTInputGetMouseStack()->windowtostackloc(t_mouseloc);
+	
+	OXTInputSetMouseLoc(t_mouseloc.x, t_mouseloc.y);
+
+	OXTObjectKeeper t_keeper(t_target);
+	t_target -> mfocus(t_mouseloc . x, t_mouseloc . y);
+
+	OXTscreen -> queuedmousemove(p_menu != nil);
+}
+
+static void OXTEventQueueDispatchKeyPress(OXTEvent *p_event, OXTObject *p_menu)
+{
+	OXTStackHandle t_stack = p_event->key.stack;
+
+	OXTObject *t_target = p_menu != nil ? p_menu : t_stack;
+	OXTObjectKeeper t_keeper(t_target);
+
+	OXTInputSetModifiers(p_event -> key . press . modifiers);
+
+	OXTAutoStringRef t_char;
+
+	if (p_event -> key . press . char_code == 0)
+	{
+		// If 'char_code' is 0, then this key press has not generated a
+		// character.
+		t_char = kOXTEmptyString;
+	}
+	else
+	{
+		// Otherwise 'char_code' is the unicode codepoint, so first map to
+		// UTF-16 codeunits
+		unichar_t t_unichars[2];
+		uindex_t t_length = 1;
+		if (OXTUnicodeCodepointToSurrogates(p_event->key.press.char_code, t_unichars[0], t_unichars[1]))
+			t_length = 2;
+
+		// Now the string is created with the appropriate unicode-capable function
+		OXTMust(OXTStringCreateWithChars(t_unichars, t_length, &t_char));
+	}
+
+	if (p_event->key.press.state == kOXTEventKeyStateDown || p_event->key.press.state == kOXTEventKeyStatePressed)
+		t_target -> kdown(*t_char, p_event -> key . press . key_code);
+
+	if (p_event->key.press.state == kOXTEventKeyStateUp || p_event->key.press.state == kOXTEventKeyStatePressed)
+		t_target -> kup(*t_char, p_event -> key . press . key_code);
+}
+
+static void OXTEventQueueDispatchImeCompose(OXTEvent *p_event)
+{
+	OXTField *t_field = OXTField::getactive();
+	if (t_field == nil)
+		return;
+
+	if (p_event -> ime . compose . enabled)
+		t_field -> startcomposition();
+	else
+		t_field -> stopcomposition(True, False);
+
+	t_field -> setcompositioncursoroffset(p_event -> ime . compose . offset * 2);
+
+	OXTAutoStringRef t_unichars;
+	OXTMust(OXTStringCreateWithChars((const unichar_t *)p_event->ime.compose.chars, p_event->ime.compose.char_count, &t_unichars));
+	
+	// MW-2012-02-13: [[ Block Unicode ]] Use the new 'finsert' method in
+	//   unicode mode.
+	t_field -> finsertnew(FT_IMEINSERT, *t_unichars, LCH_UNICODE);
+
+	// (A handler of the messages about the text may have deleted the field)
+	t_field = OXTField::getactive();
+	if (t_field != nil && p_event -> ime . compose . enabled)
+	{
+		OXTRectangle r;
+		t_field -> getcompositionrect(r, -1);
+		OXTModeConfigureIme(t_field -> getstack(), true, r . x, r . y + r . height);
+	}
+}
+
 static void OXTEventQueueDispatchEvent(OXTEvent *p_event)
 {
-	OXTEvent *t_event;
-	t_event = p_event;
-
 	OXTObject *t_menu;
 	t_menu = OXTdispatcher -> getmenu();
 
-	switch(t_event -> type)
+	switch(p_event -> type)
 	{
-	case kOXTEventTypeNotify:
-		t_event -> notify . callback(t_event -> notify . state, true);
-		break;
-			
-	case kOXTEventTypeQuitApp:
-	{
-		switch(OXTDefaultStackGet()->getcard()->message(OXTM_shut_down_request))
-		{
-			case ES_PASS:
-			case ES_NOT_HANDLED:
-				OXTDefaultStackGet()->getcard()->message(OXTM_shut_down);
-				OXTEngineQuitAndExitHandlers();
-				break;
-			default:
-				break;
-		}
-	}
-	break;
-
-	case kOXTEventTypeSuspendApp:
-		OXTDefaultStackGet()->getcard()->message(OXTM_suspend);
-		break;
-		
-	case kOXTEventTypeResumeApp:
-		OXTDefaultStackGet()->getcard()->message(OXTM_resume);
-		break;
-			
-	case kOXTEventTypeUpdateMenu:
-	{
-		OXTObjectHandle t_target = t_event->menu.target;
-		if (t_target.IsValid())
-			t_target->message_with_valueref_args(OXTM_mouse_down, kOXTEmptyString);
-	}
-	break;
-
-	case kOXTEventTypeMenuPick:
-	{
-		OXTObjectHandle t_target = t_event->menu.target;
-		if (t_target.IsValid())
-            // SN-2014-06-23: pick updated to StringRef
-			t_target->message_with_valueref_args(OXTM_menu_pick, t_event -> menu . pick . string);
-	}
-	break;
-			
 	case kOXTEventTypeWindowReshape:
     {
-		OXTStackHandle t_stack = t_event->window.stack;
+		OXTStackHandle t_stack = p_event->window.stack;
         if (t_stack.IsValid())
         {
-            t_stack->view_setbackingscale(t_event->window.scale);
+            t_stack->view_setbackingscale(p_event->window.scale);
             t_stack->view_configure(true);
         }
 		break;
     }
-			
+
 	case kOXTEventTypeMouseFocus:
-		if (t_event -> mouse . focus . inside)
-		{
-			// (a stack that is gone has no mouse: on a Mac its events stay in the queue)
-			OXTStack *t_stack = OXTEventQueueGetMouseEventStack(t_event);
-			if (t_stack == nil)
-				break;
-
-			if (OXTInputGetMouseStack() != t_stack)
-			{
-				OXTInputSetMouseStack(t_stack);
-				t_stack -> enter();
-			}
-
-			// (a handler of mouseEnter can close the stack, and open or
-			// close a menu)
-			t_menu = OXTdispatcher -> getmenu();
-			OXTObjectKeeper t_keeper(t_menu);
-			if (t_menu != nil)
-				t_menu -> mfocus(OXTInputGetMouseX(), OXTInputGetMouseY());
-			else if (OXTInputGetMouseStack() != nil)
-				OXTInputGetMouseStack() -> mfocus(OXTInputGetMouseX(), OXTInputGetMouseY());
-		}
-		else if (OXTEventQueueIsForMouseStack(t_event))
-		{
-			OXTInputGetMouseStack() -> munfocus();
-			OXTInputSetMouseStack(nil);
-		}
+		OXTEventQueueDispatchMouseFocus(p_event);
 		break;
 
 	case kOXTEventTypeMousePress:
-		if (OXTEventQueueIsForMouseStack(t_event) || t_menu != nil)
-		{
-			if (t_event -> mouse . press . state == kOXTMousePressStateDown)
-				OXTInputAddButtons(1 << t_event -> mouse . press . button);
-			else
-				OXTInputRemoveButtons(1 << t_event -> mouse . press . button);
-
-			if (t_event -> mouse . press . state == kOXTMousePressStateDown)
-			{
-				if (t_event -> mouse . time - s_click_time < OXTInterfacePointerSettings() . double_time &&
-					OXTU_abs(OXTInputGetClickX() - OXTInputGetMouseX()) < OXTInterfacePointerSettings() . double_delta &&
-					OXTU_abs(OXTInputGetClickY() - OXTInputGetMouseY()) < OXTInterfacePointerSettings() . double_delta)
-					s_click_count += 1;
-				else
-					s_click_count = 0;
-                
-                OXTInputSetClickLoc(OXTInputGetMouseX(), OXTInputGetMouseY());
-
-				OXTscreen -> queuedmousedown();
-			}
-			else
-				s_click_time = t_event -> mouse . time;
-
-			OXTInputSetEventTime(t_event -> mouse . time);
-			OXTInputSetModifiers(t_event -> mouse . press . modifiers);
-			OXTInputSetClickStack(OXTInputGetMouseStack());
-
-			OXTObject *t_target;
-			t_target = t_menu != nil ? t_menu : OXTInputGetClickStack();
-			
-			// (a handler can delete what gets the event)
-			OXTObjectKeeper t_keeper(t_target);
-
-			if (t_event -> mouse . press . state == kOXTMousePressStateDown)
-			{
-				OXTInputSetTripleClick(s_click_count == 2);
-
-				if (s_click_count != 1)
-					t_target -> mdown(t_event -> mouse . press . button + 1);
-				else
-					t_target -> doubledown(t_event -> mouse . press . button + 1);
-			}
-			else if (t_event -> mouse . press . state == kOXTMousePressStateUp)
-			{
-				if (s_click_count != 1)
-					t_target -> mup(t_event -> mouse . press . button + 1, false);
-				else
-					t_target -> doubleup(t_event -> mouse . press . button + 1);
-			}
-			else
-			{
-				s_click_count = 0;
-				OXTInputSetTripleClick(false);
-			
-				// If the press was 'released' i.e. cancelled then we stop messages, mup then
-				// dispatch a mouseRelease message ourselves.
-                
-                // FG-2013-10-09 [[ Bugfix 11208 ]]
-                // CS_NO_MESSAGES only applies to the target and not the controls it contains
-                // so the mouse up message (on mouseUp) sets sent when it isn't desired
-                // Hopefully nobody depends on the old behaviour...
-            
-                //t_target -> setstate(True, CS_NO_MESSAGES);
-				//t_target -> mup(t_event -> mouse . press . button + 1);
-				//t_target -> setstate(False, CS_NO_MESSAGES);
-                
-                {
-                    OXTMessagesLocked t_locked;
-                    t_target -> mup(t_event -> mouse . press . button + 1, false);
-                }
-				
-				t_target -> message_with_args(OXTM_mouse_release, t_event -> mouse . press . button + 1);
-			}
-		}
+		if (OXTEventQueueIsForMouseStack(p_event) || t_menu != nil)
+			OXTEventQueueDispatchMousePress(p_event, t_menu);
 		break;
 
 	case kOXTEventTypeMouseWheel:
-		// Notice that we recompute mfocused twice - this is because calling the key handler
-		// could invalidate mfocused in between.
-		if (OXTEventQueueIsForMouseStack(t_event))
-		{
-			OXTObject *mfocused;
-			
-			mfocused = OXTInputGetMouseStack()->getcard()->getmfocused();
-			if (mfocused == NULL)
-				mfocused = OXTInputGetMouseStack() -> getcard();
-			if (mfocused == NULL)
-				mfocused = OXTInputGetMouseStack();
-			
-			OXTInputSetEventTime(t_event -> mouse . time);
-			OXTInputSetModifiers(t_event -> mouse . wheel . modifiers);
-			if (t_event -> mouse . wheel . dv != 0)
-				mfocused -> kdown(kOXTEmptyString, t_event -> mouse . wheel . dv < 0 ? XK_WheelUp : XK_WheelDown);
-			
-			// (and the stack may be closed since, too)
-			if (OXTInputGetMouseStack() == nil)
-				break;
-			
-			mfocused = OXTInputGetMouseStack()->getcard()->getmfocused();
-			if (mfocused == NULL)
-				mfocused = OXTInputGetMouseStack() -> getcard();
-			if (mfocused == NULL)
-				mfocused = OXTInputGetMouseStack();
-			
-			if (t_event -> mouse . wheel . dh != 0)
-				mfocused -> kdown(kOXTEmptyString, t_event -> mouse . wheel . dh < 0 ? XK_WheelLeft : XK_WheelRight);
-		}
+		if (OXTEventQueueIsForMouseStack(p_event))
+			OXTEventQueueDispatchMouseWheel(p_event);
 		break;
 
 	case kOXTEventTypeMousePosition:
-		if (OXTEventQueueIsForMouseStack(t_event) || t_menu != nil)
-		{
-			OXTInputSetEventTime(t_event -> mouse . time);
-			OXTInputSetModifiers(t_event -> mouse . position . modifiers);
-
-			OXTObject *t_target;
-			t_target = t_menu != nil ? t_menu : OXTInputGetMouseStack();
-			
-			// IM-2013-09-30: [[ FullscreenMode ]] Translate mouse location to stack coords
-			OXTPoint t_mouseloc;
-			t_mouseloc = OXTPointMake(t_event->mouse.position.x, t_event->mouse.position.y);
-			
-			// IM-2013-10-03: [[ FullscreenMode ]] Transform mouseloc based on the mousestack
-			// (while a menu is open, the mouse can be in no stack)
-			if (OXTInputGetMouseStack() != nil)
-				t_mouseloc = OXTInputGetMouseStack()->windowtostackloc(t_mouseloc);
-			
-			OXTInputSetMouseLoc(t_mouseloc.x, t_mouseloc.y);
-
-			OXTObjectKeeper t_keeper(t_target);
-			t_target -> mfocus(t_mouseloc . x, t_mouseloc . y);
-
-			OXTscreen -> queuedmousemove(t_menu != nil);
-		}
+		if (OXTEventQueueIsForMouseStack(p_event) || t_menu != nil)
+			OXTEventQueueDispatchMousePosition(p_event, t_menu);
 		break;
 
 	case kOXTEventTypeKeyFocus:
     {
-		OXTStackHandle t_stack = t_event->key.stack;
+		OXTStackHandle t_stack = p_event->key.stack;
 		
 		if (t_stack.IsValid())
 		{
-			if (t_event -> key . focus . owner)
+			if (p_event -> key . focus . owner)
 				t_stack->kfocus();
 			else
 				t_stack->kunfocus();
@@ -311,83 +349,22 @@ static void OXTEventQueueDispatchEvent(OXTEvent *p_event)
     }
 
 	case kOXTEventTypeKeyPress:
-		{
-			OXTStackHandle t_stack = t_event->key.stack;
-
-			OXTObject *t_target = t_menu != nil ? t_menu : t_stack;
-			OXTObjectKeeper t_keeper(t_target);
-
-			OXTInputSetModifiers(t_event -> key . press . modifiers);
-
-			OXTAutoStringRef t_char;
-
-			if (t_event -> key . press . char_code == 0)
-			{
-				// If 'char_code' is 0, then this key press has not generated a
-				// character.
-				t_char = kOXTEmptyString;
-			}
-			else
-			{
-				// Otherwise 'char_code' is the unicode codepoint, so first map to
-				// UTF-16 codeunits
-				unichar_t t_unichars[2];
-				uindex_t t_length = 1;
-				if (OXTUnicodeCodepointToSurrogates(t_event->key.press.char_code, t_unichars[0], t_unichars[1]))
-					t_length = 2;
-
-				// Now the string is created with the appropriate unicode-capable function
-				OXTStringCreateWithChars(t_unichars, t_length, &t_char);
-			}
-
-			if (t_event->key.press.state == kOXTEventKeyStateDown || t_event->key.press.state == kOXTEventKeyStatePressed)
-				t_target -> kdown(*t_char, t_event -> key . press . key_code);
-
-			if (t_event->key.press.state == kOXTEventKeyStateUp || t_event->key.press.state == kOXTEventKeyStatePressed)
-				t_target -> kup(*t_char, t_event -> key . press . key_code);
-		}
+		OXTEventQueueDispatchKeyPress(p_event, t_menu);
 		break;
 
 	case kOXTEventTypeImeCompose:
-		{
-			OXTField *t_field = OXTField::getactive();
-			if (t_field == nil)
-				break;
+		OXTEventQueueDispatchImeCompose(p_event);
+		break;
 
-			if (t_event -> ime . compose . enabled)
-				t_field -> startcomposition();
-			else
-				t_field -> stopcomposition(True, False);
+	case kOXTEventTypeCustom:
+		p_event -> custom . event -> Dispatch();
+		break;
 
-			t_field -> setcompositioncursoroffset(t_event -> ime . compose . offset * 2);
-
-			OXTAutoStringRef t_unichars;
-			OXTStringCreateWithChars((const unichar_t *)t_event->ime.compose.chars, t_event->ime.compose.char_count, &t_unichars);
-			
-			// MW-2012-02-13: [[ Block Unicode ]] Use the new 'finsert' method in
-			//   unicode mode.
-			t_field -> finsertnew(FT_IMEINSERT, *t_unichars, LCH_UNICODE);
-
-			// (A handler of the messages about the text may have deleted the field)
-			t_field = OXTField::getactive();
-			if (t_field != nil && t_event -> ime . compose . enabled)
-			{
-				OXTRectangle r;
-				t_field -> getcompositionrect(r, -1);
-				OXTModeConfigureIme(t_field -> getstack(), true, r . x, r . y + r . height);
-			}
-		}
-        break;
-            
-    case kOXTEventTypeCustom:
-        t_event -> custom . event -> Dispatch();
-        break;
-		
 	// (What only a phone's engine puts in the queue)
 	case kOXTEventTypeTouch:
 	case kOXTEventTypeMotion:
 #ifdef _MOBILE
-		OXTTouchDispatchEvent(t_event);
+		OXTTouchDispatchEvent(p_event);
 #else
 		OXTUnreachable();
 #endif

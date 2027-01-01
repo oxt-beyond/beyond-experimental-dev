@@ -128,7 +128,6 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #define os_path_to_native_utf8 EXTERNAL_STATIC_NAME(os_path_to_native_utf8)
 #define os_path_from_native EXTERNAL_STATIC_NAME(os_path_from_native)
 #define os_path_resolve EXTERNAL_STATIC_NAME(os_path_resolve)
-#define strclone EXTERNAL_STATIC_NAME(strclone)
 #define get_current_directory EXTERNAL_STATIC_NAME(get_current_directory)
 
 #endif

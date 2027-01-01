@@ -117,6 +117,16 @@ static void OXTDeployCapsuleSectionDestroy(OXTDeployCapsuleSection *self)
 	OXTMemoryDelete(self);
 }
 
+typedef OXTAutoCustomPointer<OXTDeployCapsuleSection, OXTDeployCapsuleSectionDestroy> OXTDeployCapsuleSectionOwner;
+
+// The capsule's list has the section from here
+static void OXTDeployCapsuleAppend(OXTDeployCapsuleRef self, OXTDeployCapsuleSectionOwner& x_section)
+{
+	OXTDeployCapsuleSection *t_section;
+	t_section = x_section . Release();
+	OXTListPushBack(self -> sections, t_section);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 bool OXTDeployCapsuleCreate(OXTDeployCapsuleRef& r_self)
@@ -157,39 +167,23 @@ bool OXTDeployCapsuleDefine(OXTDeployCapsuleRef self, OXTCapsuleSectionType p_ty
 	OXTAssert(self != nil);
 	OXTAssert(p_data != nil || p_data_size == 0);
 
-	bool t_success;
-	t_success = true;
+	// Allocate a new section structure, and its data segment, if needed
+	OXTDeployCapsuleSectionOwner t_section;
+	if (!OXTDeployCapsuleSectionCreate(p_type, &t_section) ||
+		(p_data != nil && !OXTMemoryAllocateCopy(p_data, p_data_size, t_section -> buffer)))
+		return false;
+	t_section -> length = p_data_size;
 
-	// Allocate a new section structure
-	OXTDeployCapsuleSection *t_section;
-	t_section = nil;
-	if (t_success)
-		t_success = OXTDeployCapsuleSectionCreate(p_type, t_section);
-
-	// Allocate the data segment, if needed
-	if (t_success && p_data != nil)
-		t_success = OXTMemoryAllocate(p_data_size, t_section -> buffer);
-
-	// Process success, or destroy if failure
-	if (t_success)
-	{
-		// Copy across data
-		t_section -> length = p_data_size;
-		OXTMemoryCopy(t_section -> buffer, p_data, p_data_size);
-
-		// Link into chain at end
-		OXTListPushBack(self -> sections, t_section);
-	}
-	else
-		OXTDeployCapsuleSectionDestroy(t_section);
-
-	return t_success;
+	// Link into chain at end
+	OXTDeployCapsuleAppend(self, t_section);
+	return true;
 }
 
 bool OXTDeployCapsuleDefineString(OXTDeployCapsuleRef self, OXTCapsuleSectionType p_type, OXTStringRef p_string)
 {
     OXTAutoStringRefAsCString t_auto_cstring;
-    /* UNCHECKED */ t_auto_cstring . Lock(p_string);
+    if (!t_auto_cstring . Lock(p_string))
+        return OXTDeployThrow(kOXTDeployErrorNoMemory);
     return OXTDeployCapsuleDefine(self, p_type, *t_auto_cstring, OXTCStringLength(*t_auto_cstring) + 1);
 }
 
@@ -198,55 +192,30 @@ bool OXTDeployCapsuleDefineFromFile(OXTDeployCapsuleRef self, OXTCapsuleSectionT
 	OXTAssert(self != nil);
 	OXTAssert(p_file != nil);
 
-	bool t_success;
-	t_success = true;
+	// Allocate a new section, and measure the length of the file
+	OXTDeployCapsuleSectionOwner t_section;
+	if (!OXTDeployCapsuleSectionCreate(p_type, &t_section) ||
+		!OXTDeployFileMeasure(p_file, t_section -> length))
+		return false;
 
-	// Allocate a new section
-	OXTDeployCapsuleSection *t_section;
-	t_section = nil;
-	if (t_success)
-		t_success = OXTDeployCapsuleSectionCreate(p_type, t_section);
+	// Link to the file
+	t_section -> file = p_file;
 
-	// Now measure the length of the file
-	if (t_success)
-		t_success = OXTDeployFileMeasure(p_file, t_section -> length);
-
-	// Process success, or destroy if failure
-	if (t_success)
-	{
-		// Link to the file
-		t_section -> file = p_file;
-
-		// Append to section list
-		OXTListPushBack(self -> sections, t_section);
-	}
-	else
-		OXTDeployCapsuleSectionDestroy(t_section);
-
-
-	return t_success;
+	// Append to section list
+	OXTDeployCapsuleAppend(self, t_section);
+	return true;
 }
 
 bool OXTDeployCapsuleChecksum(OXTDeployCapsuleRef self)
 {
 	OXTAssert(self != nil);
 
-	bool t_success;
-	t_success = true;
+	OXTDeployCapsuleSectionOwner t_section;
+	if (!OXTDeployCapsuleSectionCreate(kOXTCapsuleSectionTypeDigest, &t_section))
+		return false;
 
-	// Allocate a new section
-	OXTDeployCapsuleSection *t_section;
-	t_section = nil;
-	if (t_success)
-		t_success = OXTDeployCapsuleSectionCreate(kOXTCapsuleSectionTypeDigest, t_section);
-
-	// Link into the chain if successful, otherwise destroy
-	if (t_success)
-		OXTListPushBack(self -> sections, t_section);
-	else
-		OXTDeployCapsuleSectionDestroy(t_section);
-
-	return t_success;
+	OXTDeployCapsuleAppend(self, t_section);
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -259,64 +228,48 @@ bool OXTDeployCapsuleChecksum(OXTDeployCapsuleRef self)
 struct OXTDeployCapsuleFilterState
 {
 	// The target output file
-	OXTDeployFileRef file;
+	OXTDeployFileRef file = nil;
 
 	// The target split file
-	OXTDeployFileRef spill_file;
+	OXTDeployFileRef spill_file = nil;
 
 	// The initial offset into the output file
-	uint32_t start_offset;
+	uint32_t start_offset = 0;
 
 	// The offset into the output file to write
-	uint32_t offset;
+	uint32_t offset = 0;
 
 	// The offset into the spill file we are
-	uint32_t spill_offset;
+	uint32_t spill_offset = 0;
 
 	// The number of bytes we've written
-	uint32_t amount;
+	uint32_t amount = 0;
 
 	// The md5 state for computing the digest as we go along
-	md5_state_t md5_stream;
+	md5_state_t md5_stream = {};
 
 	// The input/output buffers in use by zlib
-	uint8_t *input;
-	uint32_t input_capacity;
-
-	uint8_t *output;
-	uint32_t output_capacity;
+	OXTAutoArray<uint8_t> input;
+	OXTAutoArray<uint8_t> output;
 
 	// The zlib state
-	z_stream stream;
+	z_stream stream = {};
+
+	~OXTDeployCapsuleFilterState(void)
+	{
+		deflateEnd(&stream);
+	}
 };
-
-static void OXTDeployCapsuleFilterInitialize(OXTDeployCapsuleFilterState& self)
-{
-	memset(&self, 0, sizeof(OXTDeployCapsuleFilterState));
-}
-
-static void OXTDeployCapsuleFilterFinalize(OXTDeployCapsuleFilterState& self)
-{
-	OXTMemoryDeallocate(self . input);
-	OXTMemoryDeallocate(self . output);
-	deflateEnd(&self . stream);
-}
 
 static bool OXTDeployCapsuleFilterStart(OXTDeployCapsuleFilterState& self, OXTDeployFileRef p_output, OXTDeployFileRef p_spill_output, uint32_t p_offset)
 {
-	memset(&self, 0, sizeof(OXTDeployCapsuleFilterState));
-
 	self . file = p_output;
 	self . spill_file = p_spill_output;
 	self . offset = p_offset;
 	self . start_offset = p_offset;
 
-	self . input_capacity = 65536;
-	if (!OXTMemoryAllocate(65536, self . input))
-		return false;
-
-	self . output_capacity = 65536;
-	if (!OXTMemoryAllocate(65536, self . output))
+	if (!self . input . New(65536) ||
+		!self . output . New(65536))
 		return false;
 
 	// Initialize the md5 stream
@@ -324,11 +277,13 @@ static bool OXTDeployCapsuleFilterStart(OXTDeployCapsuleFilterState& self, OXTDe
 
 	// Initialize the deflate stream
 	int t_result;
-	self . stream . next_in = self . input;
+	self . stream . next_in = self . input . Ptr();
 	self . stream . avail_in = 0;
-	self . stream . next_out = self . output;
-	self . stream . avail_out = self . output_capacity;
+	self . stream . next_out = self . output . Ptr();
+	self . stream . avail_out = self . output . Size();
 	t_result = deflateInit2(&self . stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -15, 8,Z_DEFAULT_STRATEGY);
+	if (t_result == Z_MEM_ERROR)
+		return OXTDeployThrow(kOXTDeployErrorNoMemory);
 	if (t_result != Z_OK)
 		return OXTDeployThrow(kOXTDeployErrorBadCompress);
 
@@ -347,12 +302,12 @@ static bool OXTDeployCapsuleFilterOutput(OXTDeployCapsuleFilterState& self, bool
 {
 	// Compute the amount of data we have
 	uint32_t t_amount;
-	t_amount = self . stream . next_out - self . output;
+	t_amount = self . stream . next_out - self . output . Ptr();
 
 	// If we aren't splitting, this is easy
 	if (self . spill_file == nil)
 	{
-		if (!OXTDeployFileWriteAt(self . file, self . output, t_amount, self . offset))
+		if (!OXTDeployFileWriteAt(self . file, self . output . Ptr(), t_amount, self . offset))
 			return false;
 	
 		// Update the offset
@@ -363,7 +318,7 @@ static bool OXTDeployCapsuleFilterOutput(OXTDeployCapsuleFilterState& self, bool
 	}
 	else
 	{
-		if (!OXTDeployFileWriteAt(self . spill_file, self . output, t_amount, self . spill_offset))
+		if (!OXTDeployFileWriteAt(self . spill_file, self . output . Ptr(), t_amount, self . spill_offset))
 			return false;
 		self . spill_offset += t_amount;
 		self . amount += t_amount;
@@ -371,8 +326,8 @@ static bool OXTDeployCapsuleFilterOutput(OXTDeployCapsuleFilterState& self, bool
 
 
 	// Reset the stream
-	self . stream . next_out = self . output;
-	self . stream . avail_out = self . output_capacity;
+	self . stream . next_out = self . output . Ptr();
+	self . stream . avail_out = self . output . Size();
 
 	return true;
 }
@@ -386,37 +341,31 @@ static bool OXTDeployCapsuleFilterFlush(OXTDeployCapsuleFilterState& self)
 		return OXTDeployThrow(kOXTDeployErrorBadCompress);
 
 	// First ensure we maximum space in the input buffer
-	if (self . stream . next_in != self . input)
+	if (self . stream . next_in != self . input . Ptr())
 	{
-		memmove(self . input, self . stream . next_in, self . stream . avail_in);
-		self . stream . next_in = self . input;
+		memmove(self . input . Ptr(), self . stream . next_in, self . stream . avail_in);
+		self . stream . next_in = self . input . Ptr();
 	}
 
 	// If a buf error occurred, we either need more space, or more input
 	if (t_result == Z_BUF_ERROR)
 	{
 		// If the input buffer is not maxed out, return as we need more input
-		if (self . stream . avail_in != self . input_capacity)
+		if (self . stream . avail_in != self . input . Size())
 			return true;
 
 		// Otherwise, we must need a bigger input buffer, so extend it.
-		uint8_t *t_new_input;
-		t_new_input = (uint8_t *)realloc(self . input, self . input_capacity * 2);
-		if (t_new_input == NULL)
+		if (!self . input . Extend(self . input . Size() * 2))
 			return OXTDeployThrow(kOXTDeployErrorNoMemory);
 
 		// Update the stream input pointer
-		self . stream . next_in = t_new_input + (self . stream . next_in - self . input);
-
-		// Set the new input buffer and size
-		self . input = t_new_input;
-		self . input_capacity *= 2;
+		self . stream . next_in = self . input . Ptr();
 
 		return true;
 	}
 
 	// Otherwise, first write out any produced output
-	if (self . stream . avail_out != self . output_capacity)
+	if (self . stream . avail_out != self . output . Size())
 	{
 		// Write out the data.
 		if (!OXTDeployCapsuleFilterOutput(self, false))
@@ -426,6 +375,14 @@ static bool OXTDeployCapsuleFilterFlush(OXTDeployCapsuleFilterState& self)
 	return true;
 }
 
+// How much of p_size bytes there is room for behind what the input buffer has
+static uint32_t OXTDeployCapsuleFilterRoomFor(OXTDeployCapsuleFilterState& self, uint32_t p_size)
+{
+	size_t t_used;
+	t_used = (self . stream . next_in - self . input . Ptr()) + self . stream . avail_in;
+	return OXTMin(uint32_t(self . input . Size() - t_used), p_size);
+}
+
 static bool OXTDeployCapsuleFilterWrite(OXTDeployCapsuleFilterState& self, void *p_buffer, uint32_t p_size)
 {
 	// Loop until we have no more input to write
@@ -433,7 +390,7 @@ static bool OXTDeployCapsuleFilterWrite(OXTDeployCapsuleFilterState& self, void 
 	{
 		// Fill the input buffer as much as we can
 		uint32_t t_amount;
-		t_amount = OXTU_min((unsigned)((self . input + self . input_capacity) - (self . stream . next_in + self . stream . avail_in)), p_size);
+		t_amount = OXTDeployCapsuleFilterRoomFor(self, p_size);
 		memcpy(self . stream . next_in + self . stream . avail_in, p_buffer, t_amount);
 
 		// Mix in the new data into the MD5 stream.
@@ -459,7 +416,7 @@ static bool OXTDeployCapsuleFilterWriteFile(OXTDeployCapsuleFilterState& self, O
 	while(p_size > 0)
 	{
 		uint32_t t_amount;
-		t_amount = OXTU_min((unsigned)((self . input + self . input_capacity) - (self . stream . next_in + self . stream . avail_in)), p_size);
+		t_amount = OXTDeployCapsuleFilterRoomFor(self, p_size);
 		if (!OXTDeployFileReadAt(p_file, self . stream . next_in + self . stream . avail_in, t_amount, p_from))
 			return false;
 
@@ -503,9 +460,7 @@ bool OXTDeployCapsuleGenerate(OXTDeployCapsuleRef self, OXTDeployFileRef p_file,
 	bool t_success;
 	t_success = true;
 
-	// Initialize the filter state structure.
 	OXTDeployCapsuleFilterState t_filter;
-	OXTDeployCapsuleFilterInitialize(t_filter);
 
 	// Here we hold the number of bytes written before compression, and the starting file offset
 	uint32_t t_generated;
@@ -606,9 +561,6 @@ bool OXTDeployCapsuleGenerate(OXTDeployCapsuleRef self, OXTDeployFileRef p_file,
 	// Return the new offset if successful
 	if (t_success)
 		x_offset = t_offset;
-
-	// Clean up
-	OXTDeployCapsuleFilterFinalize(t_filter);
 
 	return t_success;
 }

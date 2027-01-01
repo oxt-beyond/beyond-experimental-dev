@@ -43,11 +43,14 @@ end TestTeardown
 
 -- The properties that can be set of a kind of object
 private function _SettableOf pKind
-   local tFile, tLine, tName, tKinds, tNames
+   local tFile, tTable, tLine, tName, tKinds, tNames
    put the filename of me into tFile
    set the itemDelimiter to "/"
    put "_property-tables.txt" into item -1 of tFile
-   repeat for each line tLine in url ("binfile:" & tFile)
+   put url ("binfile:" & tFile) into tTable
+   -- (Git for Windows ends the lines of the file with two characters)
+   replace numToChar(13) with empty in tTable
+   repeat for each line tLine in tTable
       set the itemDelimiter to tab
       put item 1 of tLine into tName
       put item 3 of tLine into tKinds

@@ -49,6 +49,18 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 extern "C" void fakeflush(png_structp png_ptr)
 {}
 
+// libpng's memory is the engine's, so that the script is told when it is that that is missing
+extern "C" png_voidp png_mallocFunc(png_structp p_png, png_alloc_size_t p_size)
+{
+	void *t_block;
+	return OXTMemoryAllocate(p_size, t_block) ? t_block : nullptr;
+}
+
+extern "C" void png_freeFunc(png_structp p_png, png_voidp p_block)
+{
+	OXTMemoryDeallocate(p_block);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 extern "C" void stream_read(png_structp png_ptr, png_bytep data, png_size_t length)
@@ -115,7 +127,7 @@ bool OXTPNGImageLoader::LoadHeader(uint32_t &r_width, uint32_t &r_height, uint32
 	// volatile is sure to be as it was then.
 	volatile bool t_success = true;
 	
-	t_success = nil != (m_png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL));
+	t_success = nil != (m_png = png_create_read_struct_2(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL, nullptr, png_mallocFunc, png_freeFunc));
 
 	if (t_success)
 		t_success = nil != (m_info = png_create_info_struct(m_png));
@@ -228,7 +240,6 @@ bool OXTPNGImageLoader::LoadFrames(OXTBitmapFrame *&r_frames, uint32_t &r_count)
 
 		if (m_color_type & PNG_COLOR_MASK_ALPHA)
 		{
-			t_need_alpha = true;
 			/* OVERHAUL - REVISIT - assume image has alpha if color type allows it */
 			r_frames->image->has_alpha = r_frames->image->has_transparency = true;
 		}
@@ -390,9 +401,9 @@ bool OXTImageEncodePNG(OXTImageIndexedBitmap *p_indexed, OXTImageMetadata *p_met
 	/*init png stuff*/
 	if (t_success)
 	{
-		t_success = nil != (t_png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
+		t_success = nil != (t_png_ptr = png_create_write_struct_2(PNG_LIBPNG_VER_STRING,
 			(png_voidp)NULL, (png_error_ptr)NULL,
-			(png_error_ptr)NULL));
+			(png_error_ptr)NULL, nullptr, png_mallocFunc, png_freeFunc));
 	}
 
 	if (t_success)
@@ -508,9 +519,9 @@ bool OXTImageEncodePNG(OXTImageBitmap *p_bitmap, OXTImageMetadata *p_metadata, I
 	/*init png stuff*/
 	if (t_success)
 	{
-		t_success = nil != (t_png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
+		t_success = nil != (t_png_ptr = png_create_write_struct_2(PNG_LIBPNG_VER_STRING,
 			(png_voidp)NULL, (png_error_ptr)NULL,
-			(png_error_ptr)NULL));
+			(png_error_ptr)NULL, nullptr, png_mallocFunc, png_freeFunc));
 	}
 
 	if (t_success)

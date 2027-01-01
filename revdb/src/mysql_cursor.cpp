@@ -209,19 +209,15 @@ Output: False on error*/
 Bool DBCursor_MYSQL::getFieldsInformation()
 {
 	MYSQL_FIELD *field_prop;
-	fields = new (nothrow) DBField *[fieldCount];
+	if (!makeFields())
+		return False;
 	for (int i=0; i< fieldCount; i++)
 	{
-		DBField *tfield = new (nothrow) DBField();
-		fields[i] = tfield;
+		DBField *tfield = fields[i];
 		field_prop = mysql_fetch_field(mysql_res);
 		if (field_prop != NULL) 
 		{
-			if (strlen(field_prop->name) > F_NAMESIZE -6)
-				strncpy(tfield->fieldName, field_prop->name, F_NAMESIZE-6);
-			else
-				strcpy(tfield->fieldName, field_prop->name);
-			
+			tfield->setName(field_prop->name);
 			tfield->fieldNum = i+1;
 			tfield->maxlength = field_prop->length;
 			

@@ -116,8 +116,9 @@ on TestRtfEncodings
    -- Thai: its first letter and its last, and the signs that Windows has with them
    ShowDocument "\f1\'a1\'fb\'80\'85\'93\'97", "\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 First;}{\f1\fnil\fcharset222 Second;}}"
    TestAssertIs "letters of Thai", TextWithNumbers(), "<3585><3675><8364><8230><8220><8212>"
-   -- Two bytes that are one letter
-   repeat for each item tCase in "128=82A0=12354,129=B0A1=44032,134=B0A1=21834,136=A440=19968"
+   -- Two bytes that are one letter. (The second is a number in a circle, one of
+   -- the letters that Windows added to those of Japan's standard)
+   repeat for each item tCase in "128=82A0=12354,128=8740=9312,129=B0A1=44032,134=B0A1=21834,136=A440=19968"
       set the itemDelimiter to "="
       ShowDocument "\f1\'" & char 1 to 2 of item 2 of tCase & "\'" & char 3 to 4 of item 2 of tCase, \
             "\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 First;}{\f1\fnil\fcharset" & item 1 of tCase && "Second;}}"

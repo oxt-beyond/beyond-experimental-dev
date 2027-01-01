@@ -26,11 +26,9 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include <pwd.h>
 #endif
 #include <sys/stat.h>
-#include <new>
 
+#include <revolution/owned.h>
 #include <revolution/support.h>
-
-using std::nothrow;
 
 #define PATH_MAX 4096
 #define stricmp strcasecmp
@@ -41,6 +39,8 @@ char *string_from_utf16(const unsigned short *p_string, int p_length)
 {
 	char *t_result;
 	t_result = (char *)malloc(p_length);
+	if (t_result == NULL)
+		return NULL;
 	for(int i = 0; i < p_length; ++i)
 		t_result[i] = p_string[i];
 	return t_result;
@@ -51,6 +51,8 @@ char *string_to_utf8(const char *p_string)
 {
 	char *t_utf8_string;
 	t_utf8_string = (char *)malloc(strlen(p_string) * 2 + 1);
+	if (t_utf8_string == NULL)
+		return NULL;
 	
 	int i, j;
 	for(i = 0, j = 0; p_string[i] != '\0'; ++i)
@@ -90,17 +92,6 @@ char *os_path_from_native(const char *p_native_path)
 }
 
 
-char *strclone(const char *one)
-{
-	char *two = NULL;
-	if (one != NULL)
-	{
-		two = new (nothrow) char[strlen(one) + 1];
-		strcpy(two, one);
-	}
-	return two;
-}
-
 // OXT-Beyond: the path os_path_resolve returns is the caller's to free with
 //   free (support.h), as on Mac and Windows, and every external here frees it
 //   so. It was made with new[] here (strclone), which free then freed with
@@ -116,88 +107,79 @@ char *get_current_directory()
 	return dptr;
 }
 
-char *os_path_resolve(const char *p_native_path)
+// How many links os_path_resolve follows one after the other: as many as the
+//   system does. Links that lead back to themselves have no end.
+enum { kMaxLinks = 40 };
+
+static char *resolve_path(const char *p_native_path, int p_links)
 {
 	if (p_native_path == NULL)
 		return get_current_directory();
-	char *tildepath;
-	
+
+	ExternalOwned<char> t_path;
 #if !defined(TARGET_SUBPLATFORM_ANDROID)
 	if (p_native_path[0] == '~')
 	{
-		char *tpath = strdup(p_native_path);
-		if (tpath == NULL)
+		ExternalOwned<char> t_user(strdup(p_native_path));
+		if (!t_user)
 			return NULL;
-		char *tptr = strchr(tpath, '/');
+		char *tptr = strchr(t_user.get(), '/');
 		if (tptr == NULL)
 		{
-			tpath[0] = '\0';
-			tptr = tpath;
+			t_user.get()[0] = '\0';
+			tptr = t_user.get();
 		}
 		else
 			*tptr++ = '\0';
 
 		struct passwd *pw;
-		if (*(tpath + 1) == '\0')
+		if (*(t_user.get() + 1) == '\0')
 			pw = getpwuid(getuid());
 		else
-			pw = getpwnam(tpath + 1);
+			pw = getpwnam(t_user.get() + 1);
 		if (pw == NULL)
-		{
-			free(tpath);
 			return NULL;
-		}
-		tildepath = (char *)malloc(strlen(pw->pw_dir) + strlen(tptr) + 2);
-		if (tildepath == NULL)
-		{
-			free(tpath);
+		t_path.reset((char *)malloc(strlen(pw->pw_dir) + strlen(tptr) + 2));
+		if (!t_path)
 			return NULL;
-		}
-		strcpy(tildepath, pw->pw_dir);
+		strcpy(t_path.get(), pw->pw_dir);
 		if (*tptr)
 		{
-			strcat(tildepath, "/");
-			strcat(tildepath, tptr);
+			strcat(t_path.get(), "/");
+			strcat(t_path.get(), tptr);
 		}
-		free(tpath);
 	}
 	else
 #endif
-		tildepath = strdup(p_native_path);
-	if (tildepath == NULL)
+		t_path.reset(strdup(p_native_path));
+	if (!t_path)
 		return NULL;
 
 	struct stat buf;
-	if (lstat(tildepath, &buf) != 0 || !S_ISLNK(buf.st_mode))
-		return tildepath;
+	if (p_links >= kMaxLinks || lstat(t_path.get(), &buf) != 0 || !S_ISLNK(buf.st_mode))
+		return t_path.release();
 	int4 size;
-	char *newname = (char *)malloc(PATH_MAX + 2);
-	if (newname == NULL || (size = readlink(tildepath, newname, PATH_MAX)) < 0)
-	{
-		free(tildepath);
-		free(newname);
+	ExternalOwned<char> t_target((char *)malloc(PATH_MAX + 2));
+	if (!t_target || (size = readlink(t_path.get(), t_target.get(), PATH_MAX)) < 0)
 		return NULL;
-	}
-	free(tildepath);
-	newname[size] = '\0';
-	if (newname[0] != '/')
-	{
-		char *fullpath = (char *)malloc(strlen(p_native_path) + strlen(newname) + 2);
-		if (fullpath == NULL)
-		{
-			free(newname);
-			return NULL;
-		}
-		strcpy(fullpath, p_native_path);
-		char *sptr = strrchr(fullpath, '/');
-		if (sptr == NULL)
-			sptr = fullpath;
-		else
-			sptr++;
-		strcpy(sptr, newname);
-		free(newname);
-		newname = os_path_resolve(fullpath);
-		free(fullpath);
-	}
-	return newname;
+	t_target.get()[size] = '\0';
+	if (t_target.get()[0] == '/')
+		return t_target.release();
+
+	ExternalOwned<char> t_full_path((char *)malloc(strlen(p_native_path) + strlen(t_target.get()) + 2));
+	if (!t_full_path)
+		return NULL;
+	strcpy(t_full_path.get(), p_native_path);
+	char *sptr = strrchr(t_full_path.get(), '/');
+	if (sptr == NULL)
+		sptr = t_full_path.get();
+	else
+		sptr++;
+	strcpy(sptr, t_target.get());
+	return resolve_path(t_full_path.get(), p_links + 1);
+}
+
+char *os_path_resolve(const char *p_native_path)
+{
+	return resolve_path(p_native_path, 0);
 }

@@ -613,16 +613,14 @@ template<ExternalHandler u_handler> void ExternalWrapper(char *p_arguments[], in
 	}
 	catch(std::exception& t_exception)
 	{
-		if (*r_result != NULL)
-			free(*r_result);
+		free(*r_result);
 
 		*r_result = strdup(t_exception . what());
 		*r_err = True;
 	}
 	catch(...)
 	{
-		if (*r_result != NULL)
-			free(*r_result);
+		free(*r_result);
 
 		*r_result = strdup("unknown C++ exception");
 		*r_err = True;
@@ -672,16 +670,14 @@ template<ExternalHandler u_handler> void ExternalWrapperObjC(char *p_arguments[]
 	}
 	catch(std::exception& t_exception)
 	{
-		if (*r_result != NULL)
-			free(*r_result);
+		free(*r_result);
 
 		*r_result = strdup(t_exception . what());
 		*r_err = True;
 	}
 	catch(...)
 	{
-		if (*r_result != NULL)
-			free(*r_result);
+		free(*r_result);
 
 		*r_result = strdup("unknown C++ exception");
 		*r_err = True;

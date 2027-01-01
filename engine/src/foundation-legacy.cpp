@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "numbertext.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -212,6 +213,7 @@ bool OXTCStringSplit(const char *p_string, char p_split_char, char**& r_elements
 	}
 	else
 	{
+		OXTAssert(t_elements != nil || t_element_count == 0);
 		for(uint32_t i = 0; i < t_element_count; i++)
 			OXTCStringFree(t_elements[i]);
 		OXTMemoryDeleteArray(t_elements);
@@ -559,7 +561,9 @@ bool OXTValueConvertToStringForSave(OXTValueRef self, OXTStringRef& r_string)
 		r_string = OXTValueRetain(kOXTEmptyString);
 		break;
 	default:
-		OXTAssert(false);
+		// OXT-Beyond: The formats this is for have nothing for the other kinds
+		//   of value (a list). It said that there was a string, and gave none.
+		r_string = OXTValueRetain(kOXTEmptyString);
 		break;
 	}
 
@@ -626,7 +630,8 @@ bool OXTStringToDouble(OXTStringRef p_string, double& r_real)
 	t_end = nil;
 	
     OXTAutoStringRefAsCString t_string;
-    t_string . Lock(p_string);
+    if (!OXTOrTellScript(t_string . Lock(p_string)))
+        return false;
     
 	double t_value;
 	t_value = strtod(*t_string, &t_end);
@@ -699,6 +704,7 @@ bool OXTCStringTokenize(const char *p_string, char**& r_elements, uint32_t& r_el
 	}
 	else
 	{
+		OXTAssert(t_elements != nil || t_element_count == 0);
 		for(uint32_t i = 0; i < t_element_count; i++)
 			OXTCStringFree(t_elements[i]);
 		OXTMemoryDeleteArray(t_elements);

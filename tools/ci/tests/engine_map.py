@@ -116,7 +116,7 @@ LANGUAGE = re.compile(
     r'|syntaxfactory|express|operator|operatorchain|literal'
     r'|variable|param|oxterror|callstack|engine-settings|clipboard-keys'
     r'|scriptresult|scriptcontexts|scriptflow|scriptdebugger|scriptobject'
-    r'|executionerrors|parseerrors'
+    r'|executionerrors|parseerrors|nomemory'
     r'|randomnumbers|regex|patternmatcher|date|dateformat|calendardays'
     r'|colornames|rgb|valuefuncs|funcsm|urlresult'
     r'|numbertext|nativechars|filepath|hooks|foundation-legacy'

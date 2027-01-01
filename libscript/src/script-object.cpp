@@ -137,7 +137,8 @@ bool OXTScriptInitialize(void)
 
     for(OXTBuiltinModule *t_module = s_builtin_modules; t_module != nullptr; t_module = t_module->next)
     {
-        /* UNCHECKED */ OXTScriptEnsureModuleIsUsable(t_module->handle);
+        // (One that can't be used says why to what needs it)
+        (void)OXTScriptEnsureModuleIsUsable(t_module->handle);
     }
     
     s_load_library_callback = nullptr;

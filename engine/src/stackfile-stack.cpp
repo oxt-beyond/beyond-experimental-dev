@@ -58,6 +58,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "scriptresult.h"
 #include "lockmessages.h"
 #include "stackfileformat.h"
+#include "stackfile-objects.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -77,14 +78,12 @@ IO_stat OXTStack::load_substacks(IO_handle stream, uint32_t version)
 		case OT_STACK:
 		case OT_ENCRYPT_STACK:
 			{
-				OXTStack *newstk = nil;
-				/* UNCHECKED */ OXTStackSecurityCreateStack(newstk);
-				newstk->setparent(this);
-				if ((stat = newstk->load(stream, version, type)) != IO_NORMAL)
-				{
-					delete newstk;
+				OXTAutoPointer<OXTStack> t_new_stack;
+				OXTMust(OXTStackSecurityCreateStack(&t_new_stack));
+				t_new_stack->setparent(this);
+				if ((stat = t_new_stack->load(stream, version, type)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
+				OXTStack *newstk = t_new_stack . Release();
 				newstk->appendto(substacks);
 				
 				// MW-2011-08-09: [[ Groups ]] Make sure F_GROUP_SHARED is set
@@ -162,6 +161,22 @@ IO_stat OXTStack::load(IO_handle stream, uint32_t version, uint1 type)
 	return checkloadstat(stat);
 }
 
+// A color of the stack's links, and its name. In a file the name of a color without one is empty,
+// which in memory says that the color isn't set: it has none (nil) then.
+static IO_stat loadlinkcolor(IO_handle stream, uint32_t version, OXTColor& r_color, OXTStringRef& r_name)
+{
+	IO_stat t_stat = IO_read_mccolor(r_color, stream);
+	if (t_stat != IO_NORMAL)
+		return t_stat;
+
+	// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
+	OXTAutoStringRef t_name;
+	t_stat = IO_read_stringref_new(&t_name, stream, version >= kOXTStackFileFormatVersion_7_0);
+	if (t_stat == IO_NORMAL && !OXTStringIsEmpty(*t_name))
+		r_name = t_name . Take();
+	return t_stat;
+}
+
 IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
 {
 	IO_stat stat;
@@ -182,25 +197,25 @@ IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
 	{
 		if (flags & F_TITLE)
 		{
+			OXTAutoStringRef t_title;
+			
 			// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 			if (version >= kOXTStackFileFormatVersion_7_0)
-			{
-				if ((stat = IO_read_stringref_new(title, stream, true)) != IO_NORMAL)
-					return checkloadstat(stat);
-			}
+				stat = IO_read_stringref_new(&t_title, stream, true);
 			else if (version >= kOXTStackFileFormatVersion_5_5)
 			{
 				// MW-2012-03-04: [[ StackFile5500 ]] If the version is 5.5 or above, then the
 				//   stack title will be UTF-8 already.
-				if ((stat = IO_read_stringref_legacy_utf8(title, stream)) != IO_NORMAL)
-					return checkloadstat(stat);
+				stat = IO_read_stringref_legacy_utf8(&t_title, stream);
 			}
 			else
 			{
 				// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv < 5500, then legacy string
-				if ((stat = IO_read_stringref_legacy(title, stream, false)) != IO_NORMAL)
-					return checkloadstat(stat);
+				stat = IO_read_stringref_legacy(&t_title, stream, false);
 			}
+			if (stat != IO_NORMAL)
+				return checkloadstat(stat);
+			title . Reset(*t_title);
 		}
 		if (flags & F_DECORATIONS)
 		{
@@ -230,8 +245,10 @@ IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
 	}
 	
 	// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-	if ((stat = IO_read_stringref_new(externalfiles, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
+	OXTAutoStringRef t_external_files;
+	if ((stat = IO_read_stringref_new(&t_external_files, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 		return checkloadstat(stat);
+	externalfiles . Reset(*t_external_files);
 	
 	if (version > kOXTStackFileFormatVersion_1_3)
 	{
@@ -255,64 +272,32 @@ IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
 		OXTAutoStringRef sf;
 		if ((stat = IO_read_stringref_new(&sf, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return checkloadstat(stat);
-		setstackfiles(*sf);
-		
+		if (!setstackfiles(*sf))
+			return checkloadstat(IO_ERROR);
 	}
 	
 	// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 	if (flags & F_MENU_BAR)
 	{
-		OXTNameRef t_menubar;
-		if ((stat = IO_read_nameref_new(t_menubar, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
+		OXTNewAutoNameRef t_menubar;
+		if ((stat = IO_read_nameref_new(&t_menubar, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return checkloadstat(stat);
-		OXTValueRelease(_menubar);
-		_menubar = t_menubar;
+		_menubar . Reset(*t_menubar);
 	}
 	
 	if (flags & F_LINK_ATTS)
 	{
-		linkatts = new (nothrow) Linkatts;
-		memset(linkatts, 0, sizeof(Linkatts));
+		linkatts . Reset(new (nothrow) OXTStackLinks);
 		
-		// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-		if ((stat = IO_read_mccolor(linkatts->color, stream)) != IO_NORMAL
-		        || (stat = IO_read_stringref_new(linkatts->colorname, stream, version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
-			return checkloadstat(stat);
-		
-		// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-		if ((stat = IO_read_mccolor(linkatts->hilitecolor, stream)) != IO_NORMAL
-		        || (stat=IO_read_stringref_new(linkatts->hilitecolorname, stream, version >= kOXTStackFileFormatVersion_7_0))!=IO_NORMAL)
-			return checkloadstat(stat);
-		
-		// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-		if ((stat = IO_read_mccolor(linkatts->visitedcolor, stream)) != IO_NORMAL
-		        || (stat=IO_read_stringref_new(linkatts->visitedcolorname, stream, version >= kOXTStackFileFormatVersion_7_0))!=IO_NORMAL)
+		if ((stat = loadlinkcolor(stream, version, linkatts->color, linkatts->colorname)) != IO_NORMAL ||
+			(stat = loadlinkcolor(stream, version, linkatts->hilitecolor, linkatts->hilitecolorname)) != IO_NORMAL ||
+			(stat = loadlinkcolor(stream, version, linkatts->visitedcolor, linkatts->visitedcolorname)) != IO_NORMAL)
 			return checkloadstat(stat);
 
         uint1 t_underline = 0;
 		if ((stat = IO_read_uint1(&t_underline, stream)) != IO_NORMAL)
 			return checkloadstat(stat);
         linkatts->underline = (t_underline != 0);
-        
-        // for interface colors, empty name means unset whereas nil name means
-        // defer to rgb values. Therefore set values to nil if they are empty.
-        if (OXTStringIsEmpty(linkatts -> colorname))
-        {
-            OXTValueRelease(linkatts -> colorname);
-            linkatts -> colorname = nil;
-        }
-        
-        if (OXTStringIsEmpty(linkatts -> hilitecolorname))
-        {
-            OXTValueRelease(linkatts -> hilitecolorname);
-            linkatts -> hilitecolorname = nil;
-        }
-        
-        if (OXTStringIsEmpty(linkatts -> visitedcolorname))
-        {
-            OXTValueRelease(linkatts -> visitedcolorname);
-            linkatts -> visitedcolorname = nil;
-        }
 	}
 
 	if ((stat = loadpropsets(stream, version)) != IO_NORMAL)
@@ -332,13 +317,9 @@ IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
 		{
 		case OT_CARD:
 			{
-				OXTCard *newcard = new (nothrow) OXTCard;
-				newcard->setparent(this);
-				if ((stat = newcard->load(stream, version)) != IO_NORMAL)
-				{
-					delete newcard;
+				OXTCard *newcard;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTCard, this, stream, version, newcard)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newcard->appendto(cards);
 				if (curcard == NULL)
 					curcard = cards;
@@ -346,163 +327,110 @@ IO_stat OXTStack::load_stack(IO_handle stream, uint32_t version)
 			break;
 		case OT_GROUP:
 			{
-				OXTGroup *newgroup = new (nothrow) OXTGroup;
-				newgroup->setparent(this);
-				if ((stat = newgroup->load(stream, version)) != IO_NORMAL)
-				{
-					delete newgroup;
+				OXTGroup *newgroup;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTGroup, this, stream, version, newgroup)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				OXTControl *newcontrol = newgroup;
 				newcontrol->appendto(controls);
 			}
 			break;
 		case OT_BUTTON:
 			{
-				OXTButton *newbutton = new (nothrow) OXTButton;
-				newbutton->setparent(this);
-				if ((stat = newbutton->load(stream, version)) != IO_NORMAL)
-				{
-					delete newbutton;
+				OXTButton *newbutton;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTButton, this, stream, version, newbutton)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				OXTControl *cptr = (OXTControl *)newbutton;
 				cptr->appendto(controls);
 			}
 			break;
 		case OT_FIELD:
 			{
-				OXTField *newfield = new (nothrow) OXTField;
-				newfield->setparent(this);
-				if ((stat = newfield->load(stream, version)) != IO_NORMAL)
-				{
-					delete newfield;
+				OXTField *newfield;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTField, this, stream, version, newfield)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				OXTControl *cptr = (OXTControl *)newfield;
 				cptr->appendto(controls);
 			}
 			break;
 		case OT_IMAGE:
 			{
-				OXTImage *newimage = new (nothrow) OXTImage;
-				newimage->setparent(this);
-				if ((stat = newimage->load(stream, version)) != IO_NORMAL)
-				{
-					delete newimage;
+				OXTImage *newimage;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTImage, this, stream, version, newimage)) != IO_NORMAL)
 					return checkloadstat(stat);
-
-				}
 				OXTControl *cptr = (OXTControl *)newimage;
 				cptr->appendto(controls);
 			}
 			break;
 		case OT_SCROLLBAR:
 			{
-				OXTScrollbar *newscrollbar = new (nothrow) OXTScrollbar;
-				newscrollbar->setparent(this);
-				if ((stat = newscrollbar->load(stream, version)) != IO_NORMAL)
-				{
-					delete newscrollbar;
+				OXTScrollbar *newscrollbar;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTScrollbar, this, stream, version, newscrollbar)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newscrollbar->appendto(controls);
 			}
 			break;
 		case OT_GRAPHIC:
 			{
-				OXTGraphic *newgraphic = new (nothrow) OXTGraphic;
-				newgraphic->setparent(this);
-				if ((stat = newgraphic->load(stream, version)) != IO_NORMAL)
-				{
-					delete newgraphic;
+				OXTGraphic *newgraphic;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTGraphic, this, stream, version, newgraphic)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newgraphic->appendto(controls);
 			}
 			break;
 		case OT_PLAYER:
 			{
-				OXTPlayer *newplayer = new (nothrow) OXTPlayer;
-				newplayer->setparent(this);
-				if ((stat = newplayer->load(stream, version)) != IO_NORMAL)
-				{
-					delete newplayer;
+				OXTPlayer *newplayer;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTPlayer, this, stream, version, newplayer)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				OXTControl *cptr = (OXTControl *)newplayer;
 				cptr->appendto(controls);
 			}
 			break;
 		case OT_OXTEPS:
 			{
-				OXTEPS *neweps = new (nothrow) OXTEPS;
-				neweps->setparent(this);
-				if ((stat = neweps->load(stream, version)) != IO_NORMAL)
-				{
-					delete neweps;
+				OXTEPS *neweps;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTEPS, this, stream, version, neweps)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				neweps->appendto(controls);
 			}
 			break;
         case OT_WIDGET:
             {
-                OXTControl *newwidget = static_cast<OXTControl *>(OXTObjectGetHost() -> CreateObject(OT_WIDGET));
-                newwidget->setparent(this);
-                if ((stat = newwidget->load(stream, version)) != IO_NORMAL)
-                {
-                    delete newwidget;
+                OXTControl *newwidget;
+                if ((stat = OXTStackFileLoadObject(static_cast<OXTControl *>(OXTObjectGetHost() -> CreateObject(OT_WIDGET)), this, stream, version, newwidget)) != IO_NORMAL)
                     return checkloadstat(stat);
-                }
                 newwidget->appendto(controls);
             }
             break;
 		case OT_MAGNIFY:
 			{
-				OXTMagnify *newmag = new (nothrow) OXTMagnify;
-				newmag->setparent(this);
-				if ((stat = newmag->load(stream, version)) != IO_NORMAL)
-				{
-					delete newmag;
+				OXTMagnify *newmag;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTMagnify, this, stream, version, newmag)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newmag->appendto(controls);
 			}
 			break;
 		case OT_COLORS:
 			{
-				OXTColors *newcolors = new (nothrow) OXTColors;
-				newcolors->setparent(this);
-				if ((stat = newcolors->load(stream, version)) != IO_NORMAL)
-				{
-					delete newcolors;
+				OXTColors *newcolors;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTColors, this, stream, version, newcolors)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newcolors->appendto(controls);
 			}
 			break;
 		case OT_AUDIO_CLIP:
 			{
-				OXTAudioClip *newaclip = new (nothrow) OXTAudioClip;
-				newaclip->setparent(this);
-				if ((stat = newaclip->load(stream, version)) != IO_NORMAL)
-				{
-					delete newaclip;
+				OXTAudioClip *newaclip;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTAudioClip, this, stream, version, newaclip)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newaclip->appendto(aclips);
 			}
 			break;
 		case OT_VIDEO_CLIP:
 			{
-				OXTVideoClip *newvclip = new (nothrow) OXTVideoClip;
-				newvclip->setparent(this);
-				if ((stat = newvclip->load(stream, version)) != IO_NORMAL)
-				{
-					delete newvclip;
+				OXTVideoClip *newvclip;
+				if ((stat = OXTStackFileLoadObject(new (nothrow) OXTVideoClip, this, stream, version, newvclip)) != IO_NORMAL)
 					return checkloadstat(stat);
-				}
 				newvclip->appendto(vclips);
 			}
 			break;
@@ -564,12 +492,12 @@ IO_stat OXTStack::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 
 	leaveedit();
 	
-	if (linkatts != NULL)
+	if (*linkatts != nil)
 		flags |= F_LINK_ATTS;
 	else
 		flags &= ~F_LINK_ATTS;
 	
-	if (!OXTStringIsEmpty(title))
+	if (!OXTStringIsEmpty(*title))
 		flags |= F_TITLE;
 	else
 		flags &= ~F_TITLE;
@@ -637,19 +565,19 @@ IO_stat OXTStack::save_stack(IO_handle stream, uint4 p_part, bool p_force_ext, u
 		// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 		if (p_version >= kOXTStackFileFormatVersion_7_0)
 		{
-			if ((stat = IO_write_stringref_new(title, stream, true)) != IO_NORMAL)
+			if ((stat = IO_write_stringref_new(*title, stream, true)) != IO_NORMAL)
 				return stat;
 		}
 		else if (p_version >= kOXTStackFileFormatVersion_5_5)
 		{
 			// MW-2012-03-04: [[ StackFile5500 ]] If the stackfile version is 5.5, then
 			//   write out UTF-8 directly.
-			if ((stat = IO_write_stringref_legacy_utf8(title, stream)) != IO_NORMAL)
+			if ((stat = IO_write_stringref_legacy_utf8(*title, stream)) != IO_NORMAL)
 				return stat;
 		}
 		else
         {
-            if ((stat = IO_write_stringref_legacy(title, stream, false)) != IO_NORMAL)
+            if ((stat = IO_write_stringref_legacy(*title, stream, false)) != IO_NORMAL)
 				return stat;
 		}
 	}
@@ -674,7 +602,7 @@ IO_stat OXTStack::save_stack(IO_handle stream, uint4 p_part, bool p_force_ext, u
     }
 	
 	// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
-    if ((stat = IO_write_stringref_new(externalfiles, stream, p_version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
+    if ((stat = IO_write_stringref_new(*externalfiles, stream, p_version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 		return stat;
 
 	// MW-2012-02-17: [[ LogFonts ]] Save the stack's logical font table.
@@ -693,7 +621,7 @@ IO_stat OXTStack::save_stack(IO_handle stream, uint4 p_part, bool p_force_ext, u
 	
 	// MW-2013-11-20: [[ UnicodeFileFormat ]] If sfv >= 7000, use unicode.
 	if (flags & F_MENU_BAR)
-		if ((stat = IO_write_nameref_new(_menubar, stream, p_version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
+		if ((stat = IO_write_nameref_new(*_menubar, stream, p_version >= kOXTStackFileFormatVersion_7_0)) != IO_NORMAL)
 			return stat;
 	
 	if (flags & F_LINK_ATTS)
@@ -853,10 +781,7 @@ void OXTStack::checksharedgroups(void)
 	if (cards == nil || controls == nil)
 		return;
 
-	OXTGroupPlacementCount *t_groups;
-	uint32_t t_group_count;
-	t_groups = nil;
-	t_group_count = 0;
+	OXTAutoArray<OXTGroupPlacementCount> t_groups;
 	
 	// First make a list of all the non-shared groups on the stack (we don't need
 	// to consider shared groups as we might be turning groups into sg's as a result
@@ -867,16 +792,14 @@ void OXTStack::checksharedgroups(void)
 	{
 		if (t_control -> gettype() == CT_GROUP && !static_cast<OXTGroup *>(t_control) -> isshared())
         {
-			if (OXTMemoryResizeArray(t_group_count + 1, t_groups, t_group_count))
-			{
-				t_groups[t_group_count - 1] . id = t_control -> getid();
-				t_groups[t_group_count - 1] . group = t_control;
-			}
-			else
+			OXTGroupPlacementCount t_entry;
+			t_entry . id = t_control -> getid();
+			t_entry . count = 0;
+			t_entry . group = t_control;
+			if (!t_groups . Push(t_entry))
 			{
 				// If resizing the array failed, then we must use a quadratic
 				// algorithm for checking.
-				OXTMemoryDeleteArray(t_groups);
 				checksharedgroups_slow();
 				return;
 			}
@@ -886,11 +809,11 @@ void OXTStack::checksharedgroups(void)
 	while(t_control != controls);
 	
 	// No groups that could be shared means nothing to do.
-	if (t_group_count == 0)
+	if (t_groups . Size() == 0)
 		return;
 
 	// Sort the list of groups by id
-	qsort(t_groups, t_group_count, sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
+	qsort(t_groups . Ptr(), t_groups . Size(), sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
 	
 	// Next loop through all cards, and their objptrs
 	OXTCard *t_card;
@@ -914,7 +837,7 @@ void OXTStack::checksharedgroups(void)
 				t_key . group = nil;
 				
 				OXTGroupPlacementCount *t_group;
-				t_group = (OXTGroupPlacementCount *)bsearch(&t_key, t_groups, t_group_count, sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
+				t_group = (OXTGroupPlacementCount *)bsearch(&t_key, t_groups . Ptr(), t_groups . Size(), sizeof(OXTGroupPlacementCount), OXTGroupPlacementCountCompare);
 				if (t_group != nil)
 					t_group -> count += 1;
 				
@@ -929,11 +852,9 @@ void OXTStack::checksharedgroups(void)
 
 	// Loop through all the unshared groups we listed before, applying the shared
 	// flag for any that do not have a count of 1.
-	for(uint32_t i = 0; i < t_group_count; i++)
+	for(uindex_t i = 0; i < t_groups . Size(); i++)
 		if (t_groups[i] . count != 1)
 			t_groups[i] . group -> setflag(True, F_GROUP_SHARED);
-	
-	OXTMemoryDeleteArray(t_groups);
 }
 
 // This method performs the same task as 'checksharedgroups' except that it uses
