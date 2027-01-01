@@ -794,6 +794,7 @@ jobs:
           PACKAGE: ${{ steps.package.outputs.package }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          . tools/ci/gh-tries.sh
           mkdir -p "$RUNNER_TEMP/logs"
           # The pinned runtime and its signature, through GitHub's API with
           # gh first (the releases' web address answered 504 to the runners
@@ -1234,6 +1235,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRAWING_BASE_REPO: SethMorrowSoftware/OpenXTalk-Beyond
         run: |
+          . tools/ci/gh-tries.sh
           base="$RUNNER_TEMP/drawing-base"
           mkdir -p "$base"
           tag=

@@ -78,6 +78,7 @@ jobs:
           REPO: SethMorrowSoftware/beyond-experimental
           TAG: ${{ inputs.tag }}
         run: |
+          . tools/ci/gh-tries.sh
           mkdir -p "$RUNNER_TEMP/dist" "$RUNNER_TEMP/oxt-test" "$RUNNER_TEMP/oxt-symbols"
           gh release download "$TAG" --repo "$REPO" --pattern "*-mac-universal.zip" --dir "$RUNNER_TEMP/dist"
           gh release download "$TAG" --repo "$REPO" --pattern "*-mac-universal-symbols.zip" \

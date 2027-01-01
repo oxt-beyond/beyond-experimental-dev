@@ -100,6 +100,7 @@ jobs:
           TAG: ${{ inputs.tag }}
           ASSET: ${{ matrix.asset }}
         run: |
+          . tools/ci/gh-tries.sh
           if [ -z "$TAG" ]; then
             # the newest release whose tag is a version (not runtimes-* or prebuilts-*)
             TAG=$(gh release list --repo "$REPO" --limit 30 --json tagName --jq '.[].tagName' | grep -E '^v[0-9]' | head -n 1)
