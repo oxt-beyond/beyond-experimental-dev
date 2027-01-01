@@ -181,7 +181,7 @@ public:
 	bool followfocus(OXTControl *p_control);
 	// (Virtual, so that a stack without a card can get one where nothing else of a card is needed)
 	virtual OXTCard *clone(Boolean attach, Boolean controls, OXTStack *p_parent = nullptr);
-	virtual size_t getsizeofcopy(size_t& x_largest);
+	virtual size_t getsizeofcopy(size_t& x_largest) override;
 	// What the card has of its own in the controls that are on it, and how many of them there are
 	size_t getsizeofdata(size_t& r_places, size_t& x_largest);
 	void clonedata(OXTCard *source);
