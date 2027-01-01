@@ -316,6 +316,68 @@ TEST_F(dateformat, days_that_follow_on)
 	EXPECT_EQ(Write("%A", { -44, 3, 15, 0, 0, 0, 0 }), "Thursday");
 }
 
+TEST_F(dateformat, seconds)
+{
+	auto t_text = [](const OXTDateTime& p_datetime) {
+		return std::to_string(p_datetime.year) + "-" + std::to_string(p_datetime.month) + "-" + std::to_string(p_datetime.day) + " " +
+				std::to_string(p_datetime.hour) + ":" + std::to_string(p_datetime.minute) + ":" + std::to_string(p_datetime.second) + "," + std::to_string(p_datetime.bias);
+	};
+	auto t_date = [&](int64_t p_seconds) {
+		OXTDateTime t_datetime = { 1, 1, 1, 1, 1, 1, 1 };
+		OXTDateTimeFromSeconds(p_seconds, t_datetime);
+		return t_text(t_datetime);
+	};
+	EXPECT_EQ(OXTDateTimeToSeconds({ 1970, 1, 1, 0, 0, 0, 0 }), 0);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 1969, 12, 31, 23, 59, 59, 0 }), -1);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 2001, 1, 1, 0, 0, 0, 0 }), 978307200);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 2038, 1, 19, 3, 14, 7, 0 }), INT32_MAX);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 1601, 1, 1, 0, 0, 0, 0 }), -11644473600);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 0, 3, 1, 0, 0, 0, 0 }), -62162035200);
+	EXPECT_EQ(t_date(0), "1970-1-1 0:0:0,0");
+	EXPECT_EQ(t_date(-1), "1969-12-31 23:59:59,0");
+	EXPECT_EQ(t_date(978307200), "2001-1-1 0:0:0,0");
+	EXPECT_EQ(t_date(INT32_MAX), "2038-1-19 3:14:7,0");
+	EXPECT_EQ(t_date(-11644473600), "1601-1-1 0:0:0,0");
+	EXPECT_EQ(t_date(-62162035200), "0-3-1 0:0:0,0");
+
+	// The bias says where the date is from, and is none of its seconds
+	EXPECT_EQ(OXTDateTimeToSeconds({ 2001, 1, 1, 0, 0, 0, 120 }), 978307200);
+
+	// Parts past the end of their month, day, hour or minute, and before its start
+	EXPECT_EQ(OXTDateTimeToSeconds({ 2000, 13, 1, 0, 0, 0, 0 }), 978307200);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 2003, -23, 1, 0, 0, 0, 0 }), 978307200);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 2000, 1, 367, 0, 0, 0, 0 }), 978307200);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 2001, 1, 0, 24, 0, 0, 0 }), 978307200);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 2001, 1, 1, -1, 59, 60, 0 }), 978307200);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 1970, 1, 1, 0, INT32_MIN, 0, 0 }), (int64_t)INT32_MIN * 60);
+	EXPECT_EQ(OXTDateTimeToSeconds({ 1970, 1, 1, INT32_MAX, INT32_MAX, INT32_MAX, 0 }), (int64_t)INT32_MAX * 3661);
+
+	// There and back again, in short steps and in long ones
+	for (int64_t t_step : { (int64_t)86399, (int64_t)86400 * 29, (int64_t)86400 * 366 * 7 + 3601, (int64_t)INT32_MAX * 15551 })
+		for (int64_t i = -2000; i < 2000; i++)
+		{
+			int64_t t_seconds = i * t_step;
+			OXTDateTime t_datetime, t_normal;
+			OXTDateTimeFromSeconds(t_seconds, t_datetime);
+			ASSERT_TRUE(OXTDateTimeIsValid(t_datetime)) << t_seconds << ": " << t_text(t_datetime);
+			ASSERT_EQ(OXTDateTimeToSeconds(t_datetime), t_seconds) << t_text(t_datetime);
+
+			// (the same as the one that goes on from day to day)
+			if (t_seconds >= INT32_MIN && t_seconds <= INT32_MAX)
+			{
+				t_normal = { 1970, 1, 1, 0, 0, (int4)t_seconds, 0 };
+				OXTDateTimeNormalize(t_normal);
+				ASSERT_EQ(t_text(t_normal), t_text(t_datetime));
+			}
+		}
+
+	// The first year and the last that there are
+	EXPECT_EQ(OXTDateTimeToSeconds({ INT32_MIN, 1, 1, 0, 0, 0, 0 }), -67768100567971200);
+	EXPECT_EQ(OXTDateTimeToSeconds({ INT32_MAX, 12, 31, 23, 59, 59, 0 }), 67767976233532799);
+	EXPECT_EQ(t_date(-67768100567971200), "-2147483648-1-1 0:0:0,0");
+	EXPECT_EQ(t_date(67767976233532799), "2147483647-12-31 23:59:59,0");
+}
+
 TEST_F(dateformat, parts_that_no_date_has)
 {
 	for (OXTDateTime t_datetime : { OXTDateTime{ 2026, 0, 1, 0, 0, 0, 0 }, { 2026, 13, 1, 0, 0, 0, 0 }, { 2026, 1, 0, 0, 0, 0, 0 },
