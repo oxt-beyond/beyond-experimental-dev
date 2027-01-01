@@ -85,7 +85,9 @@ Exec_stat OXTObject::sendgetprop(OXTExecContext& ctxt, OXTNameRef p_set_name, OX
 		t_getprop_name = p_set_name, t_param_name = p_prop_name;
     
 	Exec_stat t_stat = ES_NOT_HANDLED;
-	if (!OXTMessagesAreLocked() && (ctxt . GetObject() != this || !ctxt . GetHandler() -> hasname(t_getprop_name)))
+	// OXT-Beyond: (a server page's own text has no handler: a custom property of any object
+	// ended the engine there, when it was read and when it was set)
+	if (!OXTMessagesAreLocked() && (ctxt . GetObject() != this || ctxt . GetHandler() == nil || !ctxt . GetHandler() -> hasname(t_getprop_name)))
 	{
 		OXTParameter p1;
 		p1.setvalueref_argument(t_param_name);
@@ -187,7 +189,7 @@ Exec_stat OXTObject::sendsetprop(OXTExecContext& ctxt, OXTNameRef p_set_name, OX
 	// The parameter list is auto-adjusted if it is of array type in OXTHandler::exec.
     
 	Exec_stat t_stat = ES_NOT_HANDLED;
-	if (!OXTMessagesAreLocked() && (ctxt . GetObject() != this || !ctxt . GetHandler()->hasname(t_setprop_name)))
+	if (!OXTMessagesAreLocked() && (ctxt . GetObject() != this || ctxt . GetHandler() == nil || !ctxt . GetHandler()->hasname(t_setprop_name)))
 	{
 		OXTParameter p1, p2;
 		p1.setnext(&p2);

@@ -83,6 +83,12 @@ private function AnswerOf pScript, pRequest
    return tAnswer
 end AnswerOf
 
+-- pScript with ' for each quote
+private function WithQuotes pScript
+   replace "'" with quote in pScript
+   return pScript
+end WithQuotes
+
 private function TextOf pScript, pRequest
    local tAnswer
    put AnswerOf(pScript, pRequest) into tAnswer
@@ -292,3 +298,58 @@ on TestServerCookiesThatEnd
       TestAssert "one without an end, in" && tZone, line lineOffset("c=3", tAnswer["headers"]) of tAnswer["headers"] is "Set-Cookie: c=3"
    end repeat
 end TestServerCookiesThatEnd
+
+-- The text of a page is in no handler. What needs one is an error there, or has nothing to give; each of
+-- these ended the engine, and the page with it
+on TestServerPagesOutsideOfAHandler
+   local tText
+   TestAssertIs "param", TextOf("put quote & param(1) & param(0) & the paramCount & quote"), quote & "0" & quote
+   TestAssertIs "a custom property", TextOf("set the cX of this stack to 5" & return & \
+         "put the cX of this stack & the cNone of me"), "5"
+   TestAssertIs "in do", TextOf("do" && quote & "put the cNone of me & param(1) & 6" & quote), "6"
+   put TextOf("put 1" & return & "pass mouseUp") into tText
+   TestAssert "pass", tText contains "row 3, col 1: pass: mismatched or missing message to pass (mouseUp)"
+   put TextOf("put 1" & return & "return 5 for value") into tText
+   TestAssert "return for value", tText contains "return: form not allowed in handler type"
+   -- (and in one they are as ever)
+   TestAssertIs "in a handler", TextOf("on Foo a" & return & "put param(0) & param(1) & param(2) into tX" & return & \
+         "return tX for value" & return & "end Foo" & return & "Foo 7" & return & "put it"), "Foo7"
+end TestServerPagesOutsideOfAHandler
+
+-- An error of the engine that has no number of its own (0) is no text that a script threw
+on TestServerErrorsWithoutANumber
+   local tAnswer
+   put AnswerOf("throw" && quote & "0,3,5" & quote) into tAnswer
+   TestAssert "the engine's", tAnswer["text"] contains "row 3, col 5: " and tAnswer["log"] is empty
+   put AnswerOf("throw 0") into tAnswer
+   TestAssertIs "a script's", tAnswer["text"], "<pre>" & return & "0" & return & "</pre>" & return
+end TestServerErrorsWithoutANumber
+
+-- A cookie is one by its name, path and domain. A browser keeps those of two domains apart
+on TestServerCookiesOfTheSameName
+   local tAnswer
+   put AnswerOf(WithQuotes("put cookie 'a' for '/' on 'x.org' with 1" & return & \
+         "put cookie 'a' for '/' on 'y.org' with 2" & return & \
+         "put cookie 'a' for '/' on 'x.org' with 3" & return & \
+         "put cookie 'a' for '/b' on 'x.org' with 4" & return & \
+         "put cookie 'c' with 5" & return & "put cookie 'c' with 6" & return & \
+         "put cookie 'c' for '/' with 7" & return & "put cookie 'C' with 8" & return & "put 1")) into tAnswer
+   filter tAnswer["headers"] with "Set-Cookie*"
+   TestAssertIs "what is sent", tAnswer["headers"], \
+         "Set-Cookie: a=3; Path=/; Domain=x.org" & return & \
+         "Set-Cookie: a=2; Path=/; Domain=y.org" & return & \
+         "Set-Cookie: a=4; Path=/b; Domain=x.org" & return & \
+         "Set-Cookie: c=6" & return & "Set-Cookie: c=7; Path=/" & return & "Set-Cookie: C=8"
+end TestServerCookiesOfTheSameName
+
+-- put header takes the place of one with the same name, not of one whose name only begins with it
+on TestServerHeadersWithAlikeNames
+   local tAnswer
+   put AnswerOf(WithQuotes("put header 'X-Frame-Options: DENY'" & return & "put header 'X-Frame: 1'" & return & \
+         "put header 'X-Long : 2'" & return & "put header 'x-frame-options: SAMEORIGIN'" & return & \
+         "put header 'X-Long: 3'" & return & "put new header 'X-Frame: 4'" & return & "put 1")) into tAnswer
+   filter tAnswer["headers"] with "X-*"
+   TestAssertIs "what is sent", tAnswer["headers"], \
+         "x-frame-options: SAMEORIGIN" & return & "X-Frame: 1" & return & "X-Long: 3" & return & "X-Frame: 4"
+end TestServerHeadersWithAlikeNames
+
