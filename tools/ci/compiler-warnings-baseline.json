@@ -2,7 +2,6 @@
  "accepted": [],
  "systems": {
   "analyzer": {
-   "engine/src/bitmapeffectblur.cpp": {"core.UndefinedBinaryOperatorResult": 1},
    "engine/src/block.cpp": {"core.CallAndMessage": 4, "core.NullDereference": 6},
    "engine/src/card.cpp": {"core.CallAndMessage": 2},
    "engine/src/cardcontrols.cpp": {"cplusplus.NewDelete": 1},
@@ -39,7 +38,7 @@
    "engine/src/lnxelevate.cpp": {"core.NonNullParamChecker": 1, "deadcode.DeadStores": 1},
    "engine/src/lnxgtktheme.cpp": {"core.UndefinedBinaryOperatorResult": 1},
    "engine/src/lnxgtkthemedrawing.cpp": {"core.NullDereference": 1, "deadcode.DeadStores": 3},
-   "engine/src/mode_development.cpp": {"deadcode.DeadStores": 1},
+   "engine/src/mode_development_startup.cpp": {"deadcode.DeadStores": 1},
    "engine/src/module-canvas.cpp": {"core.NullDereference": 1, "core.uninitialized.Assign": 1},
    "engine/src/object.cpp": {"core.CallAndMessage": 1},
    "engine/src/object.h": {"cplusplus.NewDelete": 1},

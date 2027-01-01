@@ -53,11 +53,13 @@ void OXTJavaMachineAttachThread(JNIEnv*& r_env)
 // package, or any custom classes that have been included.
 // For all other classes we just use the JNIEnv FindClass method &
 // system class loader.
-bool OXTJavaMachineFindOwnClass(JNIEnv *p_env, OXTNameRef p_class_name, jclass& r_class)
+bool OXTJavaMachineFindOwnClass(JNIEnv*& x_env, OXTNameRef p_class_name, jclass& r_class)
 {
+    OXTJavaMachineAttachThread(x_env);
+    
     OXTStringRef t_name = OXTNameGetString(p_class_name);
     jstring t_class_string =
-        p_env->NewString(reinterpret_cast<const jchar *>(OXTStringGetCharPtr(t_name)),
+        x_env->NewString(reinterpret_cast<const jchar *>(OXTStringGetCharPtr(t_name)),
                          OXTStringGetLength(t_name));
     if (t_class_string == nullptr)
         return false;
@@ -66,21 +68,21 @@ bool OXTJavaMachineFindOwnClass(JNIEnv *p_env, OXTNameRef p_class_name, jclass& 
     jobject t_class_loader =
         static_cast<jobject>(OXTAndroidGetClassLoader());
     
-    jclass t_class_loader_class = p_env->FindClass("java/lang/ClassLoader");
-    jmethodID t_find_class = p_env->GetMethodID(t_class_loader_class,
+    jclass t_class_loader_class = x_env->FindClass("java/lang/ClassLoader");
+    jmethodID t_find_class = x_env->GetMethodID(t_class_loader_class,
                                                 "findClass",
                                                 "(Ljava/lang/String;)Ljava/lang/Class;");
     
     /* The class is the return value so don't manage its local-ref here */
-    r_class = static_cast<jclass>(p_env->CallObjectMethod(t_class_loader,
+    r_class = static_cast<jclass>(x_env->CallObjectMethod(t_class_loader,
                                                           t_find_class,
                                                           t_class_string));
     
     // Clear the ClassNotFoundException
     if (r_class == nullptr)
-        p_env->ExceptionClear();
+        x_env->ExceptionClear();
     
-    p_env->DeleteLocalRef(t_class_loader_class);
-    p_env->DeleteLocalRef(t_class_string);
+    x_env->DeleteLocalRef(t_class_loader_class);
+    x_env->DeleteLocalRef(t_class_string);
     return true;
 }

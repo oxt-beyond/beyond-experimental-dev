@@ -1834,9 +1834,6 @@ void GenerateSyntaxRules(void)
         for(t_other_rule = t_group -> rules -> next; t_other_rule != NULL; t_other_rule = t_other_rule -> next)
             MergeSyntaxRule(t_rule, t_other_rule);
         
-        if (t_rule -> kind == kSyntaxRuleKindPhrase)
-            t_rule = t_rule;
-        
         t_group -> index = t_index;
         GenerateSyntaxRule(&t_index, t_rule -> expr, t_rule -> kind, t_rule);
         if (t_rule -> deprecation_message != NULL)
