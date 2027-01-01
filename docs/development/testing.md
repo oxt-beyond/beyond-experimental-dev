@@ -395,16 +395,18 @@ Neither of the two sees memory that is written as one type and read as another, 
 
 ## Random programs
 
-`tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. A program that ends the engine, or that does not end, is a finding.
+`tools/ci/random_programs.py` makes programs of the script language at random, and runs them in an engine. Programs of the kind `language` change the values of variables with all that the language has for it. Those of the kind `behaviors` change objects and their behaviors in the middle of their handlers. Those of the kind `files` open, read, write, rename and delete a few files and folders in every order, each in a folder of its own. Those of the kind `pictures` bring a few pictures in the formats that the engine reads, most of them damaged, put them into images, turn, crop and resize these, export them, and show them in fields, buttons and graphics. A program that ends the engine, or that does not end, is a finding.
 
 With `--against` it gives the same programs to a second engine and also names each one that gives something else there. Do this for every change to the script language, with the engine from before your change, and with that of the newest release. It takes seconds:
 
     python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 5000
     python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 2000 --kind behaviors
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 5000 --kind files
+    python3 tools/ci/random_programs.py linux-x86_64-bin/standalone-community --against OLD/standalone-community --programs 2000 --kind pictures
 
 What is found is made as short as it can be, and written to the folder `random-programs-findings`, with what each engine gave. That can take a while for a program that does not end, so each finding is also printed at once with its seed and number, and it is made shorter for ten minutes at most (`--shorten-minutes`). Each run prints its seed. The same seed makes the same programs, and `--only SEED:NUMBER` runs one of them again.
 
-A new function or command of the language goes into `tools/ci/random_language.py`, in the list for the kind of value that it gives.
+A new function or command of the language goes into `tools/ci/random_language.py`, in the list for the kind of value that it gives. One that is about files goes into `tools/ci/random_files.py`. Every name there has to stay inside the program's own folder, as a program deletes and overwrites what it has a name for. What can be done with an image goes into `tools/ci/random_pictures.py`. So does a picture of a new format, as small as it can be: a program brings its pictures with it, and a hundred programs take a second.
 
 ## Other tests
 
