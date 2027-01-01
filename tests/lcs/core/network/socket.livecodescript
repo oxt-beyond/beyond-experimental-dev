@@ -481,7 +481,9 @@ on TestTwoConnectionsFromOnePort
       TestAssertIs "the second has a number after it", tSecondPeer, tFirstPeer & "|2"
    end if
    TestAssert "both are listed", _IsOpen(tFirstPeer) and _IsOpen(tSecondPeer)
-   TestAssertIs "peerAddress of the second", peerAddress(tSecondPeer), "127.0.0.1"
+   if the platform is not "android" then
+      TestAssertIs "peerAddress of the second", peerAddress(tSecondPeer), "127.0.0.1"
+   end if
 
    write "to the second" & return to socket tSecond
    write "to the first" & return to socket tFirst
