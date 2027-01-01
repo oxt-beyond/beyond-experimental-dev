@@ -20,6 +20,10 @@ or of the interface file there and ended as if all was well, and it said
 nothing of a manifest in a folder that isn't there. lc-compile-ffi-java writes
 its two files with the same code.
 
+A public handler of C that takes any number of parameters ("...") is in the
+manifest and in the interface as it is in the source: the compiler had no rule
+for it, and said so instead of making a file.
+
 /dev/full is a Linux device on which every write fails as it does on a full
 disk. The tests run when OXT_BUILD_BIN names a build's folder (with lc-compile,
 lc-compile-ffi-java and modules/lci).
@@ -41,6 +45,32 @@ end handler
 end library
 '''
 
+# A public handler of C that takes any number of parameters after the second
+VARIADIC = '''library org.openxtalk.test.variadic
+
+use com.livecode.foreign
+
+public foreign handler CFormat(in pTarget as Pointer, in pFormat as ZStringNative, ...) returns CInt binds to "sprintf"
+
+end library
+'''
+
+VARIADIC_USER = '''library org.openxtalk.test.variadicuser
+
+use com.livecode.foreign
+use org.openxtalk.test.variadic
+
+public handler FormatTwo(in pTarget as Pointer)
+   variable tNumber as CInt
+   put 5 into tNumber
+   unsafe
+      CFormat(pTarget, "%d and %d", tNumber, tNumber)
+   end unsafe
+end handler
+
+end library
+'''
+
 JAVA_PACKAGE = '''foreign package java.test
 class A
 end class
@@ -55,12 +85,16 @@ class TheFilesOfTheCompiler(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = tmp.name
         self.source = os.path.join(self.tmp, 'outputfiles.lcb')
+        self.write_source(MODULE)
+
+    def write_source(self, module):
         with open(self.source, 'w') as f:
-            f.write(MODULE)
+            f.write(module)
 
     def compile(self, **files):
         b = os.environ['OXT_BUILD_BIN']
-        args = [os.path.join(b, 'lc-compile'), '--modulepath', os.path.join(b, 'modules', 'lci')]
+        args = [os.path.join(b, 'lc-compile'), '--modulepath', os.path.join(b, 'modules', 'lci'),
+                '--modulepath', self.tmp]
         # An interface file goes into the first module path when none is named
         files.setdefault('interface', os.path.join(self.tmp, 'default.lci'))
         for option, path in files.items():
@@ -91,6 +125,24 @@ class TheFilesOfTheCompiler(unittest.TestCase):
             self.assertGreater(os.path.getsize(path), 0)
         with open(paths['manifest']) as f:
             self.assertTrue(f.read().rstrip().endswith('</package>'))
+
+    def test_a_public_handler_with_any_number_of_parameters(self):
+        manifest = os.path.join(self.tmp, 'manifest')
+        interface = os.path.join(self.tmp, 'org.openxtalk.test.variadic.lci')
+        out = os.path.join(self.tmp, 'out.lcm')
+        self.write_source(VARIADIC)
+        run = self.compile(output=out, manifest=manifest, interface=interface)
+        self.assertEqual((run.returncode, run.stderr), (0, ''))
+        with open(interface) as f:
+            self.assertIn('foreign handler CFormat(in pTarget as Pointer, in pFormat as ZStringNative, ...)'
+                          ' returns CSInt\n', f.read())
+        with open(manifest) as f:
+            self.assertIn('<handler name="CFormat" parameters="in Pointer,in ZStringNative,..." return="CSInt"/>',
+                          f.read())
+        # Another module can use it
+        self.write_source(VARIADIC_USER)
+        run = self.compile(output=out)
+        self.assertEqual((run.returncode, run.stderr), (0, ''))
 
     def test_a_folder_that_is_not_there(self):
         path = os.path.join(self.tmp, 'none', 'file')

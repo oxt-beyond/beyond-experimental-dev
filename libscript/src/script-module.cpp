@@ -1640,6 +1640,12 @@ static void type_to_string(OXTScriptModuleRef self, uindex_t p_type, OXTStringRe
             {
                 if (i != 0)
                     OXTMust(OXTStringAppendNativeChars(*t_sig, (const char_t *)", ", 2));
+                if (t_htype -> parameters[i] . mode == kOXTScriptHandlerTypeParameterModeVariadic)
+                {
+                    // (It has no name and no type of its own)
+                    OXTMust(OXTStringAppendNativeChars(*t_sig, (const char_t *)"...", 3));
+                    continue;
+                }
                 static const char *s_mode_strings[] = {"in", "out", "inout"};
                 OXTAutoStringRef t_ptype;
                 type_to_string(self, t_htype -> parameters[i] . type, &t_ptype);
