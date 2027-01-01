@@ -987,14 +987,19 @@ Boolean OXTGroup::doubledown(uint2 which)
 	// (A handler of what this sends may delete the group)
 	OXTObjectKeeper t_keeper(this);
 	mgrabbed = True;
+	// (As in mdown: a handler that hides or deletes what was clicked resets 'mgrabbed', and the
+	// card must not get the message once more then)
+	bool t_handled = false;
 	state |= CS_MFOCUSED;
 	if (!mfocused.IsValid() || !OXTKeptControl(mfocused)->doubledown(which))
 	{
 		mgrabbed = False;
 		state &= ~CS_MFOCUSED;
 	}
+	else
+		t_handled = true;
 
-	return mgrabbed;
+	return t_handled;
 }
 
 // MW-2010-10-15: [[ Bug 9055 ]] Restructured to mimic mup behavior in pointer tool mode.
