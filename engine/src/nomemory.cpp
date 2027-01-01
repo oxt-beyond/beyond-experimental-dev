@@ -28,6 +28,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
 // Something is missing from what the running statement makes
 static bool s_is_something_left_out = false;
+static uint32_t s_count = 0;
 
 // The script knows that there is hardly any memory left
 static bool s_has_been_told = false;
@@ -35,10 +36,16 @@ static bool s_has_been_told = false;
 void OXTNoMemoryTellScript(void)
 {
 	s_is_something_left_out = true;
+	s_count += 1;
 
 	// (OXTNoMemoryAfterStatement is to have a look. If it was no want of memory that made the
 	// step fail, nothing has said so yet.)
 	OXTErrorThrowOutOfMemory();
+}
+
+uint32_t OXTNoMemoryGetCount(void)
+{
+	return s_count;
 }
 
 void OXTNoMemoryForget(void)

@@ -33,6 +33,10 @@ class OXTExecContext;
 // memory for it. The script gets the error once the statement is over.
 void OXTNoMemoryTellScript(void);
 
+// How often something was left out since the program began. What is of no use unless it is whole,
+// as a script that is compiled, looks at this before and after
+uint32_t OXTNoMemoryGetCount(void);
+
 // For a step that only makes what a script gets less if it fails, in a function that
 // has no way to say so: a piece that goes after the others of a text. Everything that
 // comes after it has to work without that step. It gives back whether the step is done.

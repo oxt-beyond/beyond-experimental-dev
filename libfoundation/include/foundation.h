@@ -3411,6 +3411,15 @@ OXT_DLLEXPORT bool OXTErrorThrowGeneric(OXTStringRef message);
 // Throw a generic runtime error with formatted message.
 OXT_DLLEXPORT bool OXTErrorThrowGenericWithMessage(OXTStringRef message, ...);
 
+// For the last step of a function that LiveCode Builder code calls, and that has no result to say
+// how it went. Who calls it looks for a pending error before anything else, so there has to be one
+// if the step failed. Want of memory has left its own.
+inline void OXTOrThrow(bool p_is_done)
+{
+	if (!p_is_done && !OXTErrorIsPending())
+		OXTErrorThrowGeneric(nil);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 //
 //  FOREIGN DEFINITIONS

@@ -127,7 +127,14 @@ no note.)
    OXTOrTellScript(OXTListAppend(*t_list, *t_name));
    ```
 
-5. **When something can fail for another reason, that is a case of its own.** A value from an
+   Where the step can also fail for another reason, which the script isn't told of here,
+   `OXTOrTellIfNoMemory(...)` tells it of want of memory and of nothing else.
+
+5. **For the last step of a function that xTalk Builder code calls, `OXTOrThrow(...)`**
+   (`foundation.h`). Such a function has no result that says how it went. The caller looks for
+   an error right after the call, and this leaves one.
+
+6. **When something can fail for another reason, that is a case of its own.** A value from an
    extension may have no text, a file may be gone, a name may be wrong. A stack can bring that
    about, and somebody will. It gets its own answer, and a test.
 
@@ -138,7 +145,7 @@ CI fails if a pull request has more of them than the main branch.
 |---|---|---|
 | Want of memory, for something a script decides the size of | About 1,000 | 1 or 2, sometimes 4 |
 | Want of memory, for something small | About 500 | 3 |
-| Another reason too | About 320 | 5 |
+| Another reason too | About 320 | 6 |
 | Nothing: it can't fail | 27 | The note goes |
 
 ### How the script gets to know
@@ -154,6 +161,28 @@ libfoundation sets when a block could not be had. If it is set, the script gets 
 
 What the engine left out while no script was running (it drew a window, say) is forgotten when
 the next one begins.
+
+Statements that say in `the result` how it went (`read`, `write`, `open`, `put ... into url`, the
+ones for sockets) say want of memory there too, in the place of the system's own words for it.
+
+### What draws
+
+libgraphics knows nothing of scripts. What can't be made there leaves the error of libfoundation
+behind, and the context is no longer valid: everything after that draws nothing. Who asked for the
+picture looks at the error and gives no picture, rather than half of one. A window is drawn again
+the next time.
+
+Skia, which does the drawing, ends the program when it has no memory for a path, or for the smaller
+copies of a picture that it scales down. So libgraphics asks for that memory first and gives it back
+(`OXTGHasMemoryFor`). `OXTGMadeWithMemory` is for the steps of Skia's that fail without a word, and
+`OXTGMaskAllocImage` for the pixels of a mask.
+
+### What still ends the program
+
+- Another program, or another thread, takes the memory between that question and Skia's own
+  request for it.
+- Pango and GLib on Linux end the program when a very long line of text can't be laid out.
+- The reserve is used up, and something small can't be had.
 
 ### How to test it
 
