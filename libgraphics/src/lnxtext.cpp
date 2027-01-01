@@ -197,6 +197,65 @@ static void lnx_pango_give_places(PangoLayoutLine *p_line, const SkTArray<PangoG
 	}
 }
 
+// OXT-Beyond: a letter that no font has is a box, as wide and as high as the
+// letters are. These are the boxes of a line, in pixels from where each one's
+// letter begins; the other letters have an empty one.
+static void lnx_pango_get_boxes(PangoLayoutLine *p_line, SkTArray<SkIRect>& r_boxes)
+{
+	for (GSList *t_run = p_line -> runs; t_run != NULL; t_run = t_run -> next)
+	{
+		PangoFont *t_font;
+		t_font = ((PangoLayoutRun *) t_run -> data) -> item -> analysis . font;
+		PangoGlyphString *t_string;
+		t_string = ((PangoLayoutRun *) t_run -> data) -> glyphs;
+		for (int i = 0; i < t_string -> num_glyphs; i++)
+		{
+			SkIRect t_box;
+			t_box = SkIRect::MakeEmpty();
+			if (t_font != NULL && (t_string -> glyphs[i] . glyph & PANGO_GLYPH_UNKNOWN_FLAG) != 0)
+			{
+				PangoRectangle t_extents;
+				pango_font_get_glyph_extents(t_font, t_string -> glyphs[i] . glyph, NULL, &t_extents);
+				t_box = SkIRect::MakeXYWH(PANGO_PIXELS(t_extents . x), PANGO_PIXELS(t_extents . y), PANGO_PIXELS(t_extents . width), PANGO_PIXELS(t_extents . height));
+			}
+			r_boxes . push_back(t_box);
+		}
+	}
+}
+
+// Pango draws them upright and to the right, whatever the matrix does, and takes
+// their size from letters that the matrix has changed. The height of one is below 0
+// where the text is mirrored or turned by half: there is no memory for so many lines
+// (the number has no sign), and GLib ends the program then. And it writes outside of
+// one that is a single pixel wide or high.
+static bool lnx_pango_can_draw_box(const SkIRect& p_box, bool p_is_upright)
+{
+	return p_is_upright && p_box . width() >= 2 && p_box . width() <= 4096 && p_box . height() >= 2 && p_box . height() <= 4096;
+}
+
+// The same box as Pango's (a pixel of room, and then a line), as p_transform has it.
+static void lnx_add_box(const SkIRect& p_box, const OXTGAffineTransform& p_transform, SkPath& x_path)
+{
+	SkRect t_outside;
+	t_outside = SkRect::Make(p_box);
+	if (t_outside . width() > 2 && t_outside . height() > 2)
+		t_outside . inset(1, 1);
+
+	SkPath t_path;
+	t_path . addRect(t_outside);
+
+	// (What is inside goes the other way round, which takes it out)
+	SkScalar t_line;
+	t_line = SkTMax((p_box . height() + 43) / 44, 1);
+	if (t_outside . width() > 2 * t_line && t_outside . height() > 2 * t_line)
+		t_path . addRect(t_outside . makeInset(t_line, t_line), SkPath::kCCW_Direction);
+
+	SkMatrix t_matrix;
+	OXTGAffineTransformToSkMatrix(p_transform, t_matrix);
+	t_path . transform(t_matrix);
+	x_path . addPath(t_path);
+}
+
 static PangoLayoutLine *lnx_pango_lay_out(const char *p_text, PangoFontDescription *p_font, const OXTGAffineTransform& p_transform)
 {
 	// The transform needs to be applied before setting the text + font,
@@ -465,8 +524,9 @@ static bool lnx_get_glyph_picture(PangoFcFont *p_font, FT_Face p_face, FT_UInt p
 	return t_has_picture;
 }
 
-// The glyphs of a line that have colors of their own, and where they are on the
-// device. While one of these is there, the line has them no longer.
+// The glyphs of a line that have colors of their own, and the boxes that Pango can't
+// draw, and where they are on the device. While one of these is there, the line has
+// them no longer, and none that is so far away that Pango could not say where.
 class lnx_colored_glyphs
 {
 public:
@@ -474,6 +534,8 @@ public:
 	{
 		for (int i = 0; i < m_glyphs . count(); i++)
 			m_glyphs[i] . info -> glyph = m_glyphs[i] . glyph;
+		for (int i = 0; i < m_others . count(); i++)
+			m_others[i] . info -> glyph = m_others[i] . glyph;
 	}
 
 	bool empty(void) const
@@ -481,11 +543,22 @@ public:
 		return m_glyphs . empty();
 	}
 
-	// p_transform is from the line, whose letters are p_size large, to the device
-	void take(PangoLayoutLine *p_line, OXTGFloat p_size, const OXTGAffineTransform& p_transform)
+	// The outlines of the boxes
+	const SkPath& boxes(void) const
+	{
+		return m_box_path;
+	}
+
+	// p_transform is from the line, whose letters are p_size large, to the device, and
+	// p_origin is where the bitmap is there that the letters are drawn in. p_boxes are
+	// the boxes of the line's letters, and p_is_upright is whether the letters are as
+	// they are in their font.
+	void take(PangoLayoutLine *p_line, OXTGFloat p_size, const OXTGAffineTransform& p_transform, const OXTGIntegerPoint& p_origin, const SkTArray<SkIRect>& p_boxes, bool p_is_upright)
 	{
 		int t_x;
 		t_x = 0;
+		int t_index;
+		t_index = -1;
 		for (GSList *t_run = p_line -> runs; t_run != NULL; t_run = t_run -> next)
 		{
 			PangoFcFont *t_font;
@@ -500,19 +573,41 @@ public:
 			{
 				PangoGlyphInfo *t_info;
 				t_info = &t_string -> glyphs[i];
+				t_index++;
 
 				OXTGPoint t_place;
 				t_place = OXTGPointMake((t_x + t_info -> geometry . x_offset) / OXTGFloat(PANGO_SCALE), t_info -> geometry . y_offset / OXTGFloat(PANGO_SCALE));
 				t_x += t_info -> geometry . width;
+				t_place = OXTGPointApplyAffineTransform(t_place, p_transform);
+
+				// (Pango counts the pixels to a letter in an int, and a transform can
+				// put one farther away than that goes, or nowhere)
+				if (!(fabsf(t_place . x - p_origin . x) < 16777216 && fabsf(t_place . y - p_origin . y) < 16777216))
+				{
+					leave_out(t_info);
+					continue;
+				}
+
+				if ((t_info -> glyph & PANGO_GLYPH_UNKNOWN_FLAG) != 0)
+				{
+					SkIRect t_box;
+					t_box = t_index < p_boxes . count() ? p_boxes[t_index] : SkIRect::MakeEmpty();
+					if (!lnx_pango_can_draw_box(t_box, p_is_upright))
+					{
+						if (!t_box . isEmpty())
+							lnx_add_box(t_box, OXTGAffineTransformMake(p_transform . a, p_transform . b, p_transform . c, p_transform . d,
+									floorf(t_place . x + 0.5f), floorf(t_place . y + 0.5f)), m_box_path);
+						leave_out(t_info);
+					}
+					continue;
+				}
 
 				colored_glyph t_glyph;
-				if (t_face == NULL || !FT_HAS_COLOR(t_face) ||
-					t_info -> glyph == PANGO_GLYPH_EMPTY || (t_info -> glyph & PANGO_GLYPH_UNKNOWN_FLAG) != 0 ||
+				if (t_face == NULL || !FT_HAS_COLOR(t_face) || t_info -> glyph == PANGO_GLYPH_EMPTY ||
 					!lnx_get_glyph_picture(t_font, t_face, t_info -> glyph, p_size, p_transform, t_glyph . picture))
 					continue;
 
 				// (Pango's renderer has each glyph on a whole pixel too)
-				t_place = OXTGPointApplyAffineTransform(t_place, p_transform);
 				t_glyph . picture . left += int(floorf(t_place . x + 0.5f));
 				t_glyph . picture . top += int(floorf(t_place . y + 0.5f));
 
@@ -573,7 +668,24 @@ private:
 		lnx_glyph_picture picture;
 	};
 
+	struct other_glyph
+	{
+		PangoGlyphInfo *info;
+		PangoGlyph glyph;
+	};
+
+	void leave_out(PangoGlyphInfo *p_info)
+	{
+		other_glyph t_other;
+		t_other . info = p_info;
+		t_other . glyph = p_info -> glyph;
+		m_others . push_back(t_other);
+		p_info -> glyph = PANGO_GLYPH_EMPTY;
+	}
+
 	SkTArray<colored_glyph> m_glyphs;
+	SkTArray<other_glyph> m_others;
+	SkPath m_box_path;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -700,6 +812,9 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 
 	PangoLayoutLine *t_line;
 	t_line = nil;
+	SkTArray<SkIRect> t_boxes;
+	bool t_is_upright;
+	t_is_upright = t_transform . a == 1 && t_transform . b == 0 && t_transform . c == 0 && t_transform . d == 1;
 	if (t_success)
 	{
 		PangoFontDescription *t_font;
@@ -711,16 +826,21 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 		t_is_stretched = fabsf(hypotf(t_transform . a, t_transform . b) - 1) >= 0.0001f;
 
 		SkTArray<PangoGlyphGeometry> t_places;
-		if (t_is_stretched)
+		if (!t_is_upright)
 		{
 			t_line = lnx_pango_lay_out(t_text, t_font, OXTGAffineTransformMakeIdentity());
 			if (t_line != nil)
+			{
 				lnx_pango_keep_places(t_line, t_places);
+				lnx_pango_get_boxes(t_line, t_boxes);
+			}
 		}
 
 		t_line = lnx_pango_lay_out(t_text, t_font, t_transform);
 		if (t_line != nil && t_is_stretched)
 			lnx_pango_give_places(t_line, t_places);
+		if (t_line != nil && t_is_upright)
+			lnx_pango_get_boxes(t_line, t_boxes);
 
 		OXTCStringFree(t_text);
 		t_success = t_line != nil;
@@ -763,7 +883,7 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 	{
 		PangoFontDescription *t_font;
 		t_font = t_scaled_font != nil ? t_scaled_font : (PangoFontDescription *) p_font . fid;
-		t_colored_glyphs . take(t_line, pango_font_description_get_size(t_font) / OXTGFloat(PANGO_SCALE), t_transform);
+		t_colored_glyphs . take(t_line, pango_font_description_get_size(t_font) / OXTGFloat(PANGO_SCALE), t_transform, t_bitmap_bounds . origin, t_boxes, t_is_upright);
 	}
 
 	void *t_data;
@@ -791,7 +911,22 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 		pango_context_set_matrix(s_pango, &t_ptransform);
 		
 		pango_ft2_render_layout_line(&t_ftbitmap, t_line, 0, 0);
-		
+
+		// OXT-Beyond: the boxes that Pango can't draw go among the letters
+		if (!t_colored_glyphs . boxes() . isEmpty())
+		{
+			SkBitmap t_letters;
+			t_letters . setInfo(SkImageInfo::MakeA8(t_bitmap_bounds . size . width, t_bitmap_bounds . size . height));
+			t_letters . setPixels(t_data);
+
+			SkPaint t_box_paint;
+			t_box_paint . setAntiAlias(true);
+
+			SkCanvas t_canvas(t_letters);
+			t_canvas . translate(-t_bitmap_bounds . origin . x, -t_bitmap_bounds . origin . y);
+			t_canvas . drawPath(t_colored_glyphs . boxes(), t_box_paint);
+		}
+
         // The paint containing the fill settings
         SkPaint t_paint;
         if (OXTGContextSetupFill(self, t_paint))

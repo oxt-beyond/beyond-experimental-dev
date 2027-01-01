@@ -1924,6 +1924,8 @@ class Phone(object):
     - no keyboard, stays: the keyboard never comes, or never goes
     - goes unsaid, goes said late: the keyboard goes, and the log has no line
       of it, or has it a moment after
+    - closes for the fold: the log has that line for the window's new size,
+      and none for the tap that sends the keyboard away
     - settles: the bars have their new size a moment after the window, and it
       says its size twice, first a little too low
     - turns late: as upright, a moment after the window
@@ -1940,7 +1942,7 @@ class Phone(object):
         self.does, self.serial, self.keys_setting, self.api = does, serial, keys_setting, api
         self.window, self.density, self.turned, self.keyboard = self.OWN, self.DENSITY, False, False
         self.log, self.calls, self.pid = [], [], '3475'
-        self.closings, self.unsaid = '', 0
+        self.closings, self.late = '', 0
         self.stack = None
         self.shown = None
         self.settled = None
@@ -1969,6 +1971,8 @@ class Phone(object):
             self.turns = 6
         self.window = window
         self.dialog = 'dialog' in self.does
+        if self.does == 'closes for the fold' and self.keyboard:
+            self.closes()
         if self.does == 'restarts':
             self.pid = '4000'
         if self.does == 'crashes':
@@ -1983,15 +1987,17 @@ class Phone(object):
             height -= 2
         self.take((width, height))
 
+    def closes(self):
+        self.closings += '1798774882.101  %s  %s D InsetsController: hide(ime(), fromIme=true)\n' % (self.pid, self.pid)
+
     def keys(self, shown):
         if self.does == 'no keyboard' or (self.does == 'stays' and not shown):
             return
         self.keyboard = shown
-        if not shown and self.does != 'goes unsaid':
-            self.closings += '1798774882.101  %s  %s D InsetsController: hide(ime(), fromIme=true)\n' % (
-                self.pid, self.pid)
-            # (the line comes a moment after the keyboard has gone)
-            self.unsaid = 2 if self.does == 'goes said late' else 0
+        if not shown and self.does == 'goes said late':
+            self.late = 3
+        elif not shown and self.does not in ('goes unsaid', 'closes for the fold'):
+            self.closes()
         width, height = self.room()
         self.take((width, height - self.KEYS) if shown and self.does == 'keyboard' else self.stack
                   if self.does == 'keeps' else (width, height))
@@ -2028,8 +2034,11 @@ class Phone(object):
         elif said == 'logcat -c':
             self.log = []
         elif said == 'logcat -d -v epoch -s InsetsController':
-            self.unsaid, unsaid = max(0, self.unsaid - 1), self.unsaid
-            return 0, self.closings if not unsaid else self.closings[:self.closings[:-1].rfind('\n') + 1]
+            if self.late:
+                self.late -= 1
+                if not self.late:
+                    self.closes()
+            return 0, self.closings
         elif said.startswith('logcat -d'):
             lines = '\n'.join(self.log) + '\n'
             if self.settled:
@@ -2076,11 +2085,11 @@ class DeviceSizes(unittest.TestCase):
     window, a foldable's, a part of the screen's and a turn's, and none that
     only the keyboard makes, in the process it started in"""
 
-    def run_sizes(self, phone, wait=0, keyboard_wait=0):
+    def run_sizes(self, phone, wait=0, keys=0):
         args = argparse.Namespace(serial=phone.serial, out=None)
         out = io.StringIO()
-        with mock.patch.multiple(ac, SIZE_WAIT=wait, KEYBOARD_WAIT=keyboard_wait, KEYBOARD_STILL=0,
-                                 SIZE_STEP=1, screen_now=phone.screen), \
+        with mock.patch.multiple(ac, SIZE_WAIT=wait, KEYBOARD_WAIT=keys, KEYBOARD_STILL=0, SIZE_STEP=1,
+                                 screen_now=phone.screen), \
                 mock.patch.object(ac.time, 'sleep'), contextlib.redirect_stdout(out):
             problems = ac.takes_every_size(args, 'adb', phone.adb, '3475', ['lib/x86_64/librevandroid.so'])
         return problems, out.getvalue()
@@ -2210,15 +2219,21 @@ class DeviceSizes(unittest.TestCase):
     def test_a_keyboard_that_goes_unsaid_fails(self):
         # the check of a back key knows one that the keyboard had by that
         # line: on an Android that has no such line it would be blind
-        problems, _ = self.run_sizes(Phone('goes unsaid'))
+        problems, out = self.run_sizes(Phone('goes unsaid'))
         self.assertEqual(problems, ['the keyboard went, and the log has no "InsetsController: hide(ime()" of the '
                                     "probe's, by which a back key that the keyboard had is known"])
+        self.assertIn("What the log has of the keyboard (the probe's process is 3475):\n", out)
 
-    def test_a_keyboard_whose_going_is_said_late_passes(self):
-        phone = Phone('goes said late')
-        problems, out = self.run_sizes(phone, keyboard_wait=20)
+    def test_a_keyboard_that_says_it_late_passes(self):
+        # Android told of a keyboard that is not shown before the app had
+        # heard of it (run 53103556473)
+        problems, out = self.run_sizes(Phone('goes said late'), keys=30)
         self.assertEqual(problems, [], out)
-        self.assertEqual(phone.unsaid, 0)
+
+    def test_a_keyboard_that_a_turning_screen_closed_passes(self):
+        # the app's line of it is there before the tap that sends it away
+        problems, out = self.run_sizes(Phone('closes for the fold'))
+        self.assertEqual(problems, [], out)
 
     def test_a_device_that_is_no_emulator_is_not_turned(self):
         phone = Phone(serial='R3CT20')
