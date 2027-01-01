@@ -1,6 +1,5 @@
-# For this branch only, not for main: which colors a picture of a card has that a
-# page of the server's engine makes, on a Mac and on Windows: with the released
-# server, and with the one of a run whose "Compile mac-arm64" has uploaded it.
+# For this branch only, not for main: what the engine leaves behind of its
+# windows on a Mac, at once, with an engine that a run has uploaded already.
 name: Mac engine, early
 
 on:
@@ -14,52 +13,36 @@ permissions:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  # A run whose "Compile mac-arm64" has uploaded an engine, or nothing
   RUN: '53107779138'
+  RELEASE: v0.2.10-experimental.4
 
 jobs:
-  server:
+  left:
+    name: What is left on ${{ matrix.runs-on }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runs-on: macos-15, platform: mac-universal }
-          - { runs-on: macos-26, platform: mac-universal }
+        runs-on: [macos-15, macos-26]
     runs-on: ${{ matrix.runs-on }}
-    timeout-minutes: 15
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: The case by itself
+      - name: The engines
         run: |
-          cat > picture.py <<'END'
-          import os, sys, tempfile
-          sys.path.insert(0, os.path.join(os.getcwd(), 'tools', 'ci'))
-          import server_check as sc
-          www, sessions = tempfile.mkdtemp(), tempfile.mkdtemp()
-          sc.write_site(www, sessions)
-          r = sc.CgiTransport(os.path.abspath(sys.argv[1]), www).send(sc.request('picture.lc'))
-          print(r.body_text().replace('\r', '\n'))
-          failed = 0
-          for name, req, checks in sc.CASES:
-              if name == 'a picture of a card':
-                  for what, get, wanted in checks:
-                      good = sc.matches(get(r), wanted)
-                      failed += not good
-                      print('%-4s %-28s %s' % ('ok' if good else 'NOT', what, get(r)))
-          sys.exit(1 if failed else 0)
-          END
-      - name: The released server
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-mac-arm64-bin --dir dl
+          mkdir new old
+          tar -C new -xJf dl/OXT-Beyond-mac-arm64-bin.tar.xz
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --pattern '*-mac-universal-binaries.tar.xz' --dir dl-old
+          tar -C old -xJf dl-old/*.tar.xz
+          find new old -name Standalone-Community -type f
+      - name: What is left
         run: |
-          gh release download v0.2.10-experimental.4 --repo "$GITHUB_REPOSITORY" --pattern "*-${{ matrix.platform }}-server.zip" --dir released
-          python3 tools/ci/server_check.py --zip released/*.zip --platform ${{ matrix.platform }} --apache no > released.log 2>&1 || true
-          tail -3 released.log
-          grep -n "picture of a card" released.log
-      - name: The new one
-        if: env.RUN != '' && startsWith(matrix.runs-on, 'macos')
-        run: |
-          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name OXT-Beyond-mac-arm64-bin --dir new
-          tar -C new -xJf new/OXT-Beyond-mac-arm64-bin.tar.xz
-          python3 picture.py new/Release/server-community
+          python3 tools/ci/window_leak_check.py --log left.log \
+            --engine "$(find new -name Standalone-Community -type f | head -1)" \
+            --before "$(find old -name Standalone-Community -type f | head -1)"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: left-${{ matrix.runs-on }}
+          path: left.log
+          if-no-files-found: ignore

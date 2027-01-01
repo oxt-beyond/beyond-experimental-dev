@@ -1,5 +1,5 @@
-# For this branch only, not for main: some script tests on Windows, at once,
-# with an engine that a run has uploaded already.
+# For this branch only, not for main: what the engine leaves behind of its
+# windows on Windows, at once, with an engine that a run has uploaded already.
 name: Windows engine, early
 
 on:
@@ -12,12 +12,13 @@ permissions:
   actions: read
 
 env:
-  RUN: '53102909718'
+  RUN: '53107776901'
+  RELEASE: v0.2.10-experimental.4
   GH_TOKEN: ${{ github.token }}
 
 jobs:
   tests:
-    name: Script tests on ${{ matrix.runner }}
+    name: What is left on ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -29,17 +30,26 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
-      - name: The engine
+      - name: Turn on visual styles
+        continue-on-error: true
+        run: |
+          Set-Service -Name Themes -StartupType Automatic
+          Start-Service -Name Themes
+      - name: The engines
         run: |
           $seven = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
           gh run download $env:RUN --repo $env:GITHUB_REPOSITORY --name OXT-Beyond-win-x86-bin --dir dl
           & $seven x -y (Get-ChildItem dl -Recurse -Filter '*.zip').FullName | Select-Object -Last 3
-          Get-ChildItem win-x86-bin | Select-Object -First 12 Name
-      - name: The tests
-        run: python tools/ci/run_engine_tests.py --bin win-x86-bin --arch x86 --jobs 4 --filter 'numbers-that-do-not-fit|property-tables' --log tests.log
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --pattern '*-runtime-windows-x86-32.zip' --dir dl-old
+          & $seven x -y -oold (Get-ChildItem dl-old\*.zip).FullName | Select-Object -Last 3
+          # (it has no .exe there)
+          $old = (Get-ChildItem old -Recurse -File -Filter 'Standalone*' | Sort-Object Length -Descending | Select-Object -First 1).FullName
+          Copy-Item $old old.exe
+      - name: What is left
+        run: python tools/ci/window_leak_check.py --engine win-x86-bin/standalone-community.exe --before old.exe --log left.log
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: early-tests-${{ matrix.runner }}
-          path: tests.log
+          name: left-${{ matrix.runner }}
+          path: left.log
           if-no-files-found: ignore
