@@ -2271,6 +2271,7 @@ void OXTCard::removeshared(OXTControl *p_control)
 OXTObjptr *OXTCard::newcontrol(OXTControl *cptr, Boolean needredraw)
 {
 	removeshared(cptr);
+	OXTObject *t_old_parent = cptr->getparent();
 	cptr->setparent(this);
 
 	OXTObjptr *newptr = new (nothrow) OXTObjptr;
@@ -2287,6 +2288,11 @@ OXTObjptr *OXTCard::newcontrol(OXTControl *cptr, Boolean needredraw)
 
 	if (opened)
 		cptr->open();
+	else if (cptr->getopened() && t_old_parent != nil && t_old_parent->gettype() == CT_CARD &&
+	         t_old_parent->getopened() && static_cast<OXTCard *>(t_old_parent)->checkid(cptr->getid()))
+		// OXT-Beyond: a group that the open card shows, too, stays that card's. What its controls
+		//   don't handle went to this one until the stack changed cards
+		cptr->setparent(t_old_parent);
 	
 	return newptr;
 }

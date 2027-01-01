@@ -1837,6 +1837,14 @@ void OXTInterfaceExecGroupControls(OXTExecContext& ctxt, OXTObjectPtr *p_control
             ctxt . LegacyThrow(EE_GROUP_DIFFERENTPARENT);
             return;
         }
+
+        // (The new group comes to what is in the group that is edited, which can't be in that one, nor
+        // can a group around it)
+        if (cptr -> gettype() == CT_GROUP && cptr -> getstack() -> isingroup(cptr -> getcard(p_controls[i] . part_id), cptr))
+        {
+            ctxt . LegacyThrow(EE_GROUP_NOTGROUPABLE);
+            return;
+        }
     }
     
     // If we made it this far, the controls are ok to group.

@@ -622,3 +622,40 @@ on TestCardThatNamesAGroupThatIsNotInTheFile
 	delete stack "Shared"
 	delete file tFile
 end TestCardThatNamesAGroupThatIsNotInTheFile
+
+// Which card handles a message that a button of the background and the background do not
+private function _WhoHandles
+	set the uWho of stack "Shared" to "nobody"
+	send "mouseUp" to button "bg1"
+	return the uWho of stack "Shared"
+end _WhoHandles
+
+// What the card that is open doesn't handle went to the other card until the stack changed cards
+on TestTheOpenCardKeepsABackgroundThatIsPlacedOnAnother
+	local tCard
+	_Start
+	_SharedGroup "bg", "1"
+	repeat with tCard = 1 to 3
+		set the script of card tCard to "on mouseUp" & return & "set the uWho of this stack to" && tCard & return & "end mouseUp"
+		set the backgroundColor of card tCard to item tCard of "red,green,blue"
+	end repeat
+	TestAssertIs "a message of a button of the background", _WhoHandles(), 1
+	place background "bg" onto card 2
+	TestAssertIs "the background is on the other card", _Names(2), _Names(1)
+	TestAssertIs "its owner is the card that is open", the number of the owner of background "bg", 1
+	TestAssertIs "what it does not handle goes there", _WhoHandles(), 1
+	TestAssertIs "and it has its colors", the effective backgroundColor of group "bg", "red"
+	place background "bg" onto card 3
+	TestAssertIs "with a third card, too", _WhoHandles(), 1
+	go card 3
+	TestAssertIs "the third card gets it when it is open", _WhoHandles(), 3
+	go card 2
+	TestAssertIs "and the second one, too", _WhoHandles(), 2
+	TestAssertIs "with its colors", the effective backgroundColor of group "bg", "green"
+	remove background "bg" from card 3
+	TestAssertIs "also when the third one no longer has it", _WhoHandles(), 2
+	place background "bg" onto card 3
+	delete card 2
+	go card 2
+	TestAssertIs "and when the second one is gone", _WhoHandles(), 3
+end TestTheOpenCardKeepsABackgroundThatIsPlacedOnAnother

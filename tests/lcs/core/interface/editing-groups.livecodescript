@@ -136,6 +136,21 @@ on _RelayerTheGroupThatItIsIn
    relayer background "Around" to front of this card
 end _RelayerTheGroupThatItIsIn
 
+on _GroupTheEditedGroup
+   set the defaultStack to "EditGroups"
+   group group "Group" of card "One" and button "Outside" of card "One"
+end _GroupTheEditedGroup
+
+on TestTheGroupIsNotGroupedInItself
+   set the defaultStack to "EditGroups"
+   start editing group "Group" of card "One"
+   TestAssertThrow "the group that is edited can't be grouped among what is in it", "_GroupTheEditedGroup", the long id of me, "EE_GROUP_NOTGROUPABLE"
+   set the defaultStack to "EditGroups"
+   TestAssertIs "nothing is grouped", the number of controls of this card, 1
+   stop editing
+   TestAssertIs "and all is where it was", _Controls("One"), "Group,Inside,Outside"
+end TestTheGroupIsNotGroupedInItself
+
 on TestTheGroupIsNotMovedIntoItself
    set the defaultStack to "EditGroups"
    -- (the stack is at another card: on its own the two would not be on the same card)
