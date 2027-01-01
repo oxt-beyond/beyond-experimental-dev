@@ -60,6 +60,12 @@ on startUp
             case "less than it says"
                PutIn tParameters["output"], byte 1 to -5 of SectionOf(12, "one:two" & numToByte(0))
                break
+            case "a second that is none"
+               PutIn tParameters["output"], SectionOf(4, "script" && quote & "One" & quote) & SectionOf(7, "this is no stack")
+               break
+            case "a second script that is none"
+               PutIn tParameters["output"], SectionOf(4, "script" && quote & "One" & quote) & SectionOf(8, "this is no stack")
+               break
          end switch
       end if
    catch tError
