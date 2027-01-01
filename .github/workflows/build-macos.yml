@@ -1058,7 +1058,7 @@ jobs:
       # seconds, as the machine is.
       - name: Engine tests
         timeout-minutes: 90
-        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --log engine-tests.log
+        run: python3 tools/ci/run_engine_tests.py --bin _build/mac/Release --jobs 4 --on-screen --log engine-tests.log
 
       # The newest release (or release candidate), for the comparison below,
       # as the Linux and Windows builds have it. It is one of both
