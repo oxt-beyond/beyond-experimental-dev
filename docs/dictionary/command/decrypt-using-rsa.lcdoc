@@ -32,6 +32,14 @@ An optional passphrase
 message:
 The message to be decrypted
 
+It:
+On success the variable it contains the decrypted message.
+
+The result:
+On failure the result has the error, and the variable it stays as it
+was. A message that was encrypted for another private key is not an
+error, as the description says.
+
 Description:
 Use the <decrypt using rsa> command to decrypt a message using RSA
 public key encryption.
@@ -39,19 +47,42 @@ public key encryption.
 To decode a message that a sender has encrypted with its corresponding
 public key, use the form:
 
-    decrypt tMessage with private key tPrivateKey
+    decrypt tMessage using rsa with private key tPrivateKey
+
+If the message was encrypted for another private key, or was changed on
+its way, it contains random bytes, and the result is empty. This is on
+purpose: an error would help somebody who sends many made-up messages to
+find out what a message of somebody else says. (LiveCode 9.6.3 had the
+error "SSL operation failed".) To tell whether it was the right key,
+encrypt something that you know together with the message, and look for
+it:
+
+    -- whoever sends it
+    encrypt "my app:" & tMessage using rsa with public key tPublicKey
+    put it into tSent
+
+    -- whoever gets it
+    decrypt tSent using rsa with private key tPrivateKey
+    if the result is empty and it begins with "my app:" then
+       put char 8 to -1 of it into tMessage
+    else
+       answer "This message is not for this key."
+    end if
 
 As a verify operation to ensure that a message has been encoded with the 
 corresponding private key and it has come from one of its holders, 
 use the form:
 
-    decrypt tMessage with public key tPublicKey
+    decrypt tMessage using rsa with public key tPublicKey
+
+With a public key, a message that does not belong to it is an error in
+the result.
 
 > **Generating key pairs - **
 > Public-private key pairs can be generated using the OpenSSL suite of
-> command-line tools. For example: openssl genrsa -out private_key.pem 512
+> command-line tools. For example: openssl genrsa -out private_key.pem 2048
 > openssl rsa -pubout -in private_key.pem -out public_key.pem
-> Will generate a key pair of size 512-bits, placing the private key in
+> Will generate a key pair of size 2048 bits, placing the private key in
 > private_key.pem and the public key in public_key.pem.
 
 For more information on these utilities see
