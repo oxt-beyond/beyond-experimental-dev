@@ -1,6 +1,6 @@
 # For this branch only, not for main: the state of the second joint pull
 # request compiled for Windows with 64 and 32 bits, and its checks beside each
-# other, before it opens: 32 bits once more, with the repair of externalv0.cpp (3).
+# other, before it opens: 32 bits once more, with the repair of externalv0.cpp (4).
 name: Windows, the second joint state, early
 
 on:
