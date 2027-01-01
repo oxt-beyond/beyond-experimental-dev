@@ -85,7 +85,8 @@ on TestALengthThatTheCipherDoesNotHave
    local tLine, tCipher, tBits, tWhat
    put "as it was" into it
    repeat for each line tLine in "aes-128-cbc,256" & return & "aes-256-cbc,128" & return & \
-         "des-ede3-cbc,128" & return & "aes-256-cbc,4" & return & "bf,4" & return & "rc4,7"
+         "des-ede3-cbc,128" & return & "aes-256-cbc,4" & return & "bf,4" & return & "rc4,7" & return & \
+         "aes-128-xts,128" & return & "aes-256-xts,256"
       put item 1 of tLine into tCipher
       put item 2 of tLine into tBits
       put tCipher && "at" && tBits && "bit" into tWhat
