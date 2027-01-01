@@ -57,7 +57,7 @@ The following <url scheme|URL schemes> are supported:
 >*Android:* files in specialFolderPath("engine") and specialFolderPath("resources")
 > cannot be accessed via <launch url>.  
 
-References: revGoURL (command), launch (command),
+References: oxtGoURL (command), launch (command),
 launch document (command), URLEncode (function), URL (glossary),
 URL scheme (glossary), URL (keyword)
 

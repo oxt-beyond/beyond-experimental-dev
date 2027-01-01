@@ -38,7 +38,7 @@ private function navbarAppearance
    if the platform is not "Linux" then return the systemAppearance
    put false into tDark
    try
-      put revIDEAppearanceIsDark() into tDark
+      put oxtIDEAppearanceIsDark() into tDark
    catch tError
       -- (the editor without the IDE, as in the engine's tests)
    end try
@@ -104,16 +104,16 @@ on dataChanged
 end dataChanged
 
 on editField pRect, pNumber
-   put revIDERelativeRectToAbsolute(pRect, the long id of widget 1 of me) into pRect
+   put oxtIDERelativeRectToAbsolute(pRect, the long id of widget 1 of me) into pRect
    # Work around some text alignment issues
    put item 1 of pRect - 7 into item 1 of pRect
    put item 2 of pRect + 3 into item 2 of pRect
    put item 2 of pRect + 21 into item 4 of pRect
    
-   revIDECreateTransientTextField pRect, "textEdited", pNumber, item pNumber of the itemLabels of widget 1 of me
+   oxtIDECreateTransientTextField pRect, "textEdited", pNumber, item pNumber of the itemLabels of widget 1 of me
 end editField
 
 on dismissTransient
-  revIDETransientTextChanged
+  oxtIDETransientTextChanged
 end dismissTransient
 

@@ -23,7 +23,7 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- the IDE's Externals folder, or a folder of the libraries an external
 -- needs, is never loaded as externals, as it never was.
 --
--- The handlers are the home stack's own (revInternal__FolderExternals and
+-- The handlers are the home stack's own (oxtInternal__FolderExternals and
 -- the two it calls, in ide/Toolset/home.livecodescript), taken from it as
 -- text into a stack of this test's, beside stand-ins for the folders the
 -- IDE asks for, so this runs without the IDE and on files of its own.
@@ -36,8 +36,8 @@ on TestSetup
    local tHome, tStart, tEnd, tHandlers, tStubs
    TestSkipIfNot "desktop"
    put url ("file:" & TestGetIDERepositoryPath() & "/Toolset/home.livecodescript") into tHome
-   put lineOffset("private function revInternal__FolderExternals ", tHome) into tStart
-   put lineOffset("end revInternal__FolderEntryNamed", tHome) into tEnd
+   put lineOffset("private function oxtInternal__FolderExternals ", tHome) into tStart
+   put lineOffset("end oxtInternal__FolderEntryNamed", tHome) into tEnd
    if tStart is 0 or tEnd is 0 or tEnd < tStart then
       throw "the home stack's folder externals handlers are not there"
    end if
@@ -51,16 +51,16 @@ on TestSetup
    create folder sUserExternals
 
    -- The IDE's folders, as an installed IDE has them
-   put "function revEnvironmentIsInstalled" & return & "return true" & return & \
-         "end revEnvironmentIsInstalled" & return & \
-         "function revEnvironmentExternalsPath" & return & \
-         "return the cIDEExternals of me" & return & "end revEnvironmentExternalsPath" & return & \
-         "function revEnvironmentBinariesPath" & return & "return empty" & return & \
-         "end revEnvironmentBinariesPath" & return & \
-         "function revEnvironmentUserExternalsPath" & return & \
-         "return the cUserExternals of me" & return & "end revEnvironmentUserExternalsPath" & return & \
+   put "function oxtEnvironmentIsInstalled" & return & "return true" & return & \
+         "end oxtEnvironmentIsInstalled" & return & \
+         "function oxtEnvironmentExternalsPath" & return & \
+         "return the cIDEExternals of me" & return & "end oxtEnvironmentExternalsPath" & return & \
+         "function oxtEnvironmentBinariesPath" & return & "return empty" & return & \
+         "end oxtEnvironmentBinariesPath" & return & \
+         "function oxtEnvironmentUserExternalsPath" & return & \
+         "return the cUserExternals of me" & return & "end oxtEnvironmentUserExternalsPath" & return & \
          "function testFolderExternals pExtension, pLoaded" & return & \
-         "return revInternal__FolderExternals(pExtension, pLoaded)" & return & \
+         "return oxtInternal__FolderExternals(pExtension, pLoaded)" & return & \
          "end testFolderExternals" & return into tStubs
    create stack kStack
    set the cIDEExternals of stack kStack to sIDEExternals

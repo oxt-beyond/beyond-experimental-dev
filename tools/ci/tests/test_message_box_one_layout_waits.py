@@ -18,7 +18,7 @@
 Each layout of the card (layoutCard) sent itself one more, "in 0
 milliseconds", and the IDE lays the card out each time it hears that its
 stacks changed, which the front script says each time a control anywhere is
-named (nameChanged, revSetActiveStacks). Making the Tools palette once left
+named (nameChanged, oxtSetActiveStacks). Making the Tools palette once left
 some 17 waiting; the everyday tasks' three checks of a tile, which switch the
 palette's look over and over, left 252. On Windows a waiting message due
 before a press of the mouse is delivered before it, and on the CI runner the

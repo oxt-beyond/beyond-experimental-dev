@@ -11,7 +11,7 @@ replace:
 |# must be the left and right objects.|
 ||
 |on mouseUp|
-|  revSaveLayout|
+|  oxtSaveLayout|
 |  put the selectedObjects into tObjectNames|
 |  put the number of lines in tObjectNames into tNumberOfObjects|
 with:
@@ -19,7 +19,7 @@ with:
 ||
 |on mouseUp|
 |  local tObjectNames, tNumberOfObjects, tWidth, tStartX, tEndX, tCardName, tCardWidth, tLeftObj, tRightObj|
-|  revSaveLayout|
+|  oxtSaveLayout|
 |  put the selectedObjects into tObjectNames|
 |  put the number of lines in tObjectNames into tNumberOfObjects|
 object: button id 1003 of card id 1002
@@ -27,7 +27,7 @@ replace:
 |# must be the top and bottom objects.|
 ||
 |on mouseUp|
-|  revSaveLayout|
+|  oxtSaveLayout|
 |  put the selectedObjects into tObjectNames|
 |  put the number of lines in tObjectNames into tNumberOfObjects|
 with:
@@ -35,6 +35,6 @@ with:
 ||
 |on mouseUp|
 |  local tObjectNames, tNumberOfObjects, tObjectHeight, tStartY, tEndY, tCardName, tCardHeight, tBottomObj, tTopObj|
-|  revSaveLayout|
+|  oxtSaveLayout|
 |  put the selectedObjects into tObjectNames|
 |  put the number of lines in tObjectNames into tNumberOfObjects|

@@ -18,9 +18,9 @@ on mouseDown pButton
       unlock cursor
       if the platform is "MacOS" then
          put true into lDontDoSort 
-         revCardsPopup
+         oxtCardsPopup
       end if
-   else if revIsResizeWidget() then
+   else if oxtIsResizeWidget() then
       put true into lMoving
       put word 1 to -2 of the short name of the target into lTab
       put the cCardTabs of me into tList
@@ -39,7 +39,7 @@ on mouseDown pButton
       delete the last line of lRightTabs
       
       put the right of btn lTab of me - the mouseH into lHOffset
-      put revColWidth(the htmltext of fld "Cards" of grp "Cards", \
+      put oxtColWidth(the htmltext of fld "Cards" of grp "Cards", \
             itemOffset(lTab,kTabs)) into lColWidth
    end if
 end mouseDown
@@ -66,14 +66,14 @@ on mouseMove x
     end repeat
     
     set the rect of btn lLastTab of me to tLeft, the top of btn lLastTab of me, \
-        revLastTabRight(the long id of fld "Cards" of grp "Cards"), the bottom of btn lLastTab of me
+        oxtLastTabRight(the long id of fld "Cards" of grp "Cards"), the bottom of btn lLastTab of me
     set the right of btn (lLastTab && "Resize") of me to the right of btn lLastTab of me
     set the hScrollBar of fld "Cards" of grp "Cards" to \
         (the formattedWidth of fld "Cards" of grp "Cards" > \
         the width of fld "Cards" of grp "Cards")
     unlock messages
     set the tabStops of fld "Cards" of grp "Cards" to \
-        revTabStops(lOffsetTabs, the long id of grp "Card Tabs")
+        oxtTabStops(lOffsetTabs, the long id of grp "Card Tabs")
     unlock screen
   end if
 end mouseMove
@@ -86,16 +86,16 @@ on mouseUp pButton
    
   global gREVObjectTree
   
-  revWidgetReleased
+  oxtWidgetReleased
   
   if the platform is not "MacOS" and pButton is 3 then 
-    revCardsPopup
+    oxtCardsPopup
   else
     if lDontDoSort then
       put false into lDontDoSort
-    else if not revIsResizeWidget() then
+    else if not oxtIsResizeWidget() then
       set the cursor to watch
-      put revSelLineID() into tLineID
+      put oxtSelLineID() into tLineID
       
       put itemOffset(the short name of the target, kTabs) + 5 into tTabNum
       set the cHilitedButton["cards"] of stack "revPreferences" to tTabNum
@@ -127,7 +127,7 @@ on mouseUp pButton
         put tCards into line (tSkip + 1) to tEndLine of gREVObjectTree
       end repeat
       lock screen
-      revUpdateTree revTreeHtml(gREVObjectTree), tLineID
+      oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID
       unlock screen
     end if
   end if
@@ -138,7 +138,7 @@ on mouseRelease
       exit mouseRelease
    end if
    
-  revWidgetReleased
+  oxtWidgetReleased
 end mouseRelease
 
 on mouseDoubleUp
@@ -146,14 +146,17 @@ on mouseDoubleUp
       exit mouseDoubleUp
    end if
    
-  revWidgetReleased
+  oxtWidgetReleased
 end mouseDoubleUp
 
-on revWidgetReleased
-  put false into lMoving
-end revWidgetReleased
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
-function revIsResizeWidget
+on oxtWidgetReleased
+  put false into lMoving
+end oxtWidgetReleased
+
+function oxtIsResizeWidget
   local tTarget, tItem, tLastTab
   put the short name of the target into tTarget
   if word -1 of tTarget is not "Resize" then return false
@@ -161,14 +164,14 @@ function revIsResizeWidget
   put item tItem of kTabs into tLastTab
   if tLastTab is word 1 to -2 of tTarget then return false
   return true
-end revIsResizeWidget
+end oxtIsResizeWidget
 
 on mouseEnter
    if the owner of the target is not me then
       exit mouseEnter
    end if
    
-  if revIsResizeWidget() then
+  if oxtIsResizeWidget() then
     set the cursor to 81
     lock cursor
   end if
@@ -200,7 +203,7 @@ setProp cCardTabs pTabs
   if there is a btn tLastOldTab of me then
     set the rect of btn tLastOldTab of me to the topLeft btn tLastOldTab of me, \
         the left of btn tLastOldTab of me + \
-        max((the cMinWidth of btn tLastOldTab of me + 6), revColWidth(the htmltext of fld "Cards" of grp "Cards", \
+        max((the cMinWidth of btn tLastOldTab of me + 6), oxtColWidth(the htmltext of fld "Cards" of grp "Cards", \
         itemOffset(tLastOldTab,kTabs))), \
         the bottom of btn tLastOldTab of me
   end if
@@ -243,7 +246,7 @@ setProp cCardTabs pTabs
   unlock messages
 end cCardTabs
 
-on revCardsPopup
+on oxtCardsPopup
   local tText
   put btn "Card tabs popup" into tText
   repeat with i = 1 to 3
@@ -253,4 +256,4 @@ on revCardsPopup
   end repeat
   set the text of btn "Card tabs popup" to tText
   popup btn "Card tabs popup" at the clickLoc
-end revCardsPopup
+end oxtCardsPopup

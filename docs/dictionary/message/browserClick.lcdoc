@@ -41,7 +41,7 @@ containing a browser object when the mouse is clicked in the browser.
 > messages are turned on. To turn on advanced browser messages use the
 > following command:
 
-    revBrowserSet tInstanceId, "messages", "true"
+    oxtBrowserSet tInstanceId, "messages", "true"
 
 The <browserClick> message is currently only available on Windows.
 
@@ -55,7 +55,7 @@ parameter will be empty.
 > system support in the underlying browser object.
 
 >*Note:* For general information on using the browser library, see the
-> notes in the <revBrowserOpen> <function> reference.
+> notes in the <oxtBrowserOpen> <function> reference.
 
-References: revBrowserSet (command), revBrowserOpen (function), function (glossary),
+References: oxtBrowserSet (command), oxtBrowserOpen (function), function (glossary),
 browserOver (message)

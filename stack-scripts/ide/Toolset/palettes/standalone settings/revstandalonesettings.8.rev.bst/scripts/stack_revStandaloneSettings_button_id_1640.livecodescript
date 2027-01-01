@@ -12,7 +12,7 @@ on mouseUp pMouseButton, pOverRide
    
    local tPrev
    put field "files" into tPrev
-   put revRelativePath(it) & slash & "*" into line (the number of lines in tPrev + 1) of tPrev
+   put oxtRelativePath(it) & slash & "*" into line (the number of lines in tPrev + 1) of tPrev
    put tPrev into field "files"
    setProps
 end mouseUp

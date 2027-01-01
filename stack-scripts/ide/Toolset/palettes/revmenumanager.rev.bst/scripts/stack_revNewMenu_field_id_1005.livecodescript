@@ -5,15 +5,18 @@ script "stack_revNewMenu_field_id_1005"
 -- the script that runs, so change it there, not here.
 
 on rawKeyDown
-  send "revUpdateDisabling" to me in 10 milliseconds
+  send "oxtUpdateDisabling" to me in 10 milliseconds
   pass rawKeyDown
 end rawKeyDown
   
-on revUpdateDisabling
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtUpdateDisabling
   if me is not empty and fld "Name" is not empty and the label of btn "Open Stacks" is not space 
   then enable btn "OK"
   else disable btn "OK"
-end revUpdateDisabling
+end oxtUpdateDisabling
 
 on enterInField
   if me is not empty then click at the loc of btn "OK"

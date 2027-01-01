@@ -5,5 +5,5 @@ script "stack_revRestore_button_id_1003"
 -- the script that runs, so change it there, not here.
 
 on mouseUp
-  revIDERestoreDevelopmentTools
+  oxtIDERestoreDevelopmentTools
 end mouseUp

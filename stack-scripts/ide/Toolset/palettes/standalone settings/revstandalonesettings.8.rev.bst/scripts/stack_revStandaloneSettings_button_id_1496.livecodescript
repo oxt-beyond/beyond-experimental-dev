@@ -6,5 +6,5 @@ script "stack_revStandaloneSettings_button_id_1496"
 
 on mouseUp
    set the cRevStandaloneSettings["automaticallyBuildInDefaultFolder"] of stack (the cRevTargetStack of this stack) to the hilite of me
-   revIDESetEdited the cRevTargetStack of this stack
+   oxtIDESetEdited the cRevTargetStack of this stack
 end mouseUp

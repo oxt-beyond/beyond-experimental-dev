@@ -25,18 +25,18 @@ on preOpenStack
     end if
   end repeat
   -- OXT-Beyond: the arrow of the picture beside "Rotate" is seen in the dark
-  dispatch "revIDEIconsForAppearance" with the long id of me
+  dispatch "oxtIDEIconsForAppearance" with the long id of me
   set the loc of stack "revReplicate" to the loc of the topStack
-  revReplicateLockIconColours
+  oxtReplicateLockIconColours
   unlock messages
 end preOpenStack
 
 -- OXT-Beyond: the padlocks' icons are tinted light in the dark appearance
-on revReplicateLockIconColours
+on oxtReplicateLockIconColours
   local tDark, tError, tLock
   put false into tDark
   try
-    put revIDEAppearanceIsDark() into tDark
+    put oxtIDEAppearanceIsDark() into tDark
   catch tError
   end try
   repeat for each item tLock in "offsetLockButton,scaleLockButton"
@@ -47,7 +47,10 @@ on revReplicateLockIconColours
       set the colorOverlay of btn tLock of me to empty
     end if
   end repeat
-end revReplicateLockIconColours
+end oxtReplicateLockIconColours
+
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
 on closeCard
   lock messages
@@ -60,14 +63,14 @@ on closeCard
 end closeCard
 
 on tabKey
-  send "revSelectField" to me in 10 milliseconds
+  send "oxtSelectField" to me in 10 milliseconds
   pass tabKey
 end tabKey
 
-on revSelectField
+on oxtSelectField
   if word 1 of the focusedObject is "field" then select text of the focusedObject
   else select empty
-end revSelectField
+end oxtSelectField
 
 on openField
   select text of the target

@@ -6,5 +6,5 @@ script "stack_revPreferencesGUI_button_id_1548"
 
 -- OXT-Beyond: the colour of Home, Learn and the windows in their look
 on menuPick pItemName
-   revIDESetLookAccent pItemName
+   oxtIDESetLookAccent pItemName
 end menuPick

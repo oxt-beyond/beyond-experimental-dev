@@ -156,7 +156,7 @@ ESCAPE, F2, RIGHT, DOWN = 53, 120, 124, 125
 CONTROL = 0x40000
 
 # The IDE's menus in its menu bar, after the application menu
-# (revMenubarMenus in ide/Toolset/palettes/menubar/revmenubar.livecodescript)
+# (oxtMenubarMenus in ide/Toolset/palettes/menubar/revmenubar.livecodescript)
 IDE_MENUS = ['File', 'Edit', 'Tools', 'Object', 'Text', 'Development', 'View', 'Window', 'Help']
 
 

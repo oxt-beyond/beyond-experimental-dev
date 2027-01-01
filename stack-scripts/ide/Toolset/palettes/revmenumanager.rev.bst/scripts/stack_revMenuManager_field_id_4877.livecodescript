@@ -5,13 +5,16 @@ script "stack_revMenuManager_field_id_4877"
 -- the script that runs, so change it there, not here.
 
 on closeField
-  revChangeMenuName
+  oxtChangeMenuName
 end closeField
 
-on revChangeMenuName
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtChangeMenuName
   local tHilitedLine, tScroll, tDefaultStack, tUnicode, tNumChars, tNewMenu, tText, tMnemonic, tOffset
   global gREVActiveMenuButton
-  if the cAnswerDialog of me then exit revChangeMenuName
+  if the cAnswerDialog of me then exit oxtChangeMenuName
   
   put the hilitedLine of fld "Menu Buttons" into tHilitedLine
   put the scroll of fld "Menu Buttons" into tScroll
@@ -67,14 +70,14 @@ on revChangeMenuName
       of fld "Menu Buttons" to "underline"
   set the hilitedLine of fld "Menu Buttons" to tHilitedLine
   set the scroll of fld "Menu Buttons" to tScroll
-  revLayoutMenuButtons
+  oxtLayoutMenuButtons
   send "mouseUp" to fld "Menu Buttons"
   unlock screen
-end revChangeMenuName
+end oxtChangeMenuName
 
 on returnInField
   lock screen
-  revChangeMenuName
+  oxtChangeMenuName
   select the text of me
   unlock screen
 end returnInField

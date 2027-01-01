@@ -1,0 +1,87 @@
+Name: oxtDatabaseType
+
+Synonyms: revDatabaseType, revdb_dbtype
+
+Type: function
+
+Syntax: oxtDatabaseType(<databaseID>)
+
+Summary:
+<return|Returns> the type of database associated with a connection.
+
+Associations: database library
+
+Introduced: 1.1.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+if oxtDatabaseType(1) is not "odbc" then
+  checkLicense
+end if
+
+Example:
+if oxtDatabaseType(the currentDB \
+      of group "Display" ) is "Valentina" then
+  sendValQuery 
+else
+  sendGenericQuery
+end if
+
+Parameters:
+databaseID:
+The number returned by the oxtOpenDatabase function when the database
+was opened.
+
+Returns:
+The <oxtDatabaseType> <function> returns a string containing up to two
+items (separated by a comma) Item 1 of the string is one of the
+following values: "MySQL", "ODBC", "Oracle", "PostgresSQL", "SQLite",
+"Valentina". 
+
+Item 2 of the string is empty for all database types except ODBC. If the
+database type is ODBC then item 2 of the string contains the name of the
+database system being accessed by the ODBC driver.
+
+Description:
+Use the <oxtDatabaseType> <function> to send different queries or
+perform different operations depending on what kind of database is being
+used. 
+
+You can use the <oxtDatabaseType> <function> to distinguish between
+different <database> types. For example, you may need to frame a 
+<SQL query> differently depending on what type of <database> you are
+communicating with.
+
+>*Important:*  The <oxtDatabaseType> <function> is part of the 
+> <Database library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure both the 
+> "Database" library checkbox and those of the database drivers you are 
+> using are checked.
+
+>*Note:* The word <oxtDatabaseType> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Changes:
+The oxtDatabaseType synonym was added in version 2.0.
+
+References: function (control structure),
+oxtDatabaseColumnTypes (function), oxtOpenDatabases (function),
+OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary), database (glossary),
+standalone application (glossary), return (glossary),
+SQL query (glossary), Database library (library)
+
+Tags: database
+

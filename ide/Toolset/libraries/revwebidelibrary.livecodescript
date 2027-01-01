@@ -3,8 +3,8 @@ script "revWebIDELibrary"
 --
 -- The web IDE (tools/web-ide) is this IDE, run in a web page by the
 -- development engine built for the web (engine.gyp's development-web).
--- Home loads this library only there (revEnvironmentIsWeb), and the
--- IDE's own scripts call it only after asking revEnvironmentIsWeb(), so
+-- Home loads this library only there (oxtEnvironmentIsWeb), and the
+-- IDE's own scripts call it only after asking oxtEnvironmentIsWeb(), so
 -- nothing here runs in the desktop IDE.
 --
 -- What is different in a browser:
@@ -19,27 +19,27 @@ script "revWebIDELibrary"
 -- gives the user a copy of the stack that way.
 --
 -- Menus. What a browser cannot do is left out of the IDE's menus
--- (revWebIDEMenu, from revMenubar's modifyMenu): building desktop and
+-- (oxtWebIDEMenu, from revMenubar's modifyMenu): building desktop and
 -- mobile standalones and their simulators, the Extension Builder (it
 -- compiles with lc-compile, a program), quitting (closing the page does),
 -- update checks (the page is the latest web IDE), and the guides that the
 -- page does not carry.
 --
 -- The menu bar spans the top of the page, and follows the page's width
--- (revWebIDEFitMenubar). It is the page's header, as a web application's
+-- (oxtWebIDEFitMenubar). It is the page's header, as a web application's
 -- is: one light surface for the menus and the toolbar, whose flat icons
 -- (revMenubar's images-web) show a toggle that is on in the accent colour
 -- of the page. The edition's upgrade button, which the desktop's menu bar
 -- (cut off after Sample Stacks) never shows either, is hidden. On a page
 -- too narrow for the toolbar's labels, the toolbar shows its icons only,
--- each with its label as its tooltip (revWebIDEFitToolbar), rather than
+-- each with its label as its tooltip (oxtWebIDEFitToolbar), rather than
 -- cutting its last buttons off at the page's edge.
 --
 -- Windows. No window manager keeps the IDE's palettes on the screen, so
--- revIDEEnsureOnscreen keeps them on the page, and a stack the user opens
+-- oxtIDEEnsureOnscreen keeps them on the page, and a stack the user opens
 -- is kept below the menu bar, as the desktop engine keeps it
--- (revWebIDEKeepOnPage). When the page changes size (full screen and
--- back), every window is brought back onto it (revWebIDEKeepWindowsOnPage):
+-- (oxtWebIDEKeepOnPage). When the page changes size (full screen and
+-- back), every window is brought back onto it (oxtWebIDEKeepWindowsOnPage):
 -- the user's stacks are only moved, never resized.
 --
 -- Home. The web IDE opens with Home (palettes/web home), a welcome stack
@@ -50,41 +50,44 @@ script "revWebIDELibrary"
 -- OXT-Beyond opens it again.
 --
 -- Public handlers:
---    revWebIDEMenu(pMenuName, pMenu)
+--    oxtWebIDEMenu(pMenuName, pMenu)
 --       The text of one of the IDE's menus as the web IDE shows it.
---    revWebIDEStacksFolder()
+--    oxtWebIDEStacksFolder()
 --       The folder the user's stacks are kept in (Documents in the home
 --       folder), made if it is not there.
---    revWebIDEKeepFile(pPath)
+--    oxtWebIDEKeepFile(pPath)
 --       Moves a file the user picked into the stacks folder and returns
 --       its new path; any other path is returned as it is.
---    revWebIDEIsUnkept(pPath)
+--    oxtWebIDEIsUnkept(pPath)
 --       Whether a file is in the uploads folder, which the page does not
 --       keep.
---    revWebIDEKeepStack pStackID
+--    oxtWebIDEKeepStack pStackID
 --       Moves a stack whose file is in the uploads folder into the stacks
 --       folder, so that saving it keeps it (File > Save does this first);
 --       the result is the stack's long id as it is then.
---    revWebIDESavePath(pPath)
+--    oxtWebIDESavePath(pPath)
 --       Where Save As saves to, for the path ask file answered.
---    revWebIDEDownloadStack pStackID
+--    oxtWebIDEDownloadStack pStackID
 --       Gives the user a copy of a stack's file as a download.
---    revWebIDEDownloadFile pPath
+--    oxtWebIDEDownloadFile pPath
 --       Gives the user a copy of any file as a download.
---    revWebIDEFitMenubar
+--    oxtWebIDEFitMenubar
 --       Spans the menu bar across the top of the page.
---    revWebIDEFitToolbar
+--    oxtWebIDEFitToolbar
 --       Shows the toolbar's labels only when the page has room for them.
---    revWebIDEKeepOnPage pStack [, pArea [, pMoveOnly]]
+--    oxtWebIDEKeepOnPage pStack [, pArea [, pMoveOnly]]
 --       Keeps a window on the page, below the menu bar.
---    revWebIDEKeepWindowsOnPage
+--    oxtWebIDEKeepWindowsOnPage
 --       Keeps every open window on the page.
---    revWebIDEGiveKeyboard pStack
+--    oxtWebIDEGiveKeyboard pStack
 --       Gives an open window the keyboard, when another window has it.
---    revWebIDEShowHome
+--    oxtWebIDEShowHome
 --       Opens Home, or brings it to the front.
---    revWebIDEStartupHome
+--    oxtWebIDEStartupHome
 --       Opens Home when the IDE has started, unless the user said not to.
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
 
 on extensionInitialize
    if the target is not me then
@@ -95,18 +98,18 @@ on extensionInitialize
    if the long id of me is not among the lines of the backScripts then
       insert the script of me into back
    end if
-   revIDESubscribe "ideDesktopChanged"
-   revIDESubscribe "ideOpenStack"
-   revIDESubscribe "ideSystemAppearanceChanged"
+   oxtIDESubscribe "ideDesktopChanged"
+   oxtIDESubscribe "ideOpenStack"
+   oxtIDESubscribe "ideSystemAppearanceChanged"
 end extensionInitialize
 
 on extensionFinalize
    if the target is not me then
       pass extensionFinalize
    end if
-   revIDEUnsubscribe "ideDesktopChanged"
-   revIDEUnsubscribe "ideOpenStack"
-   revIDEUnsubscribe "ideSystemAppearanceChanged"
+   oxtIDEUnsubscribe "ideDesktopChanged"
+   oxtIDEUnsubscribe "ideOpenStack"
+   oxtIDEUnsubscribe "ideSystemAppearanceChanged"
    remove the script of me from back
 end extensionFinalize
 
@@ -126,7 +129,7 @@ pMenu (String): The menu's text as revMenubar builds it.
 
 Returns (String): The menu's text for the web.
 */
-function revWebIDEMenu pMenuName, pMenu
+function oxtWebIDEMenu pMenuName, pMenu
    local tLeaveOut
    switch pMenuName
       case "File"
@@ -160,11 +163,11 @@ function revWebIDEMenu pMenuName, pMenu
       put __webMenuAddDownload(pMenu) into pMenu
    end if
    if pMenuName is "Help" then
-      -- (revMenubarHelpMenuPick picks it)
+      -- (oxtMenubarHelpMenuPick picks it)
       put "Welcome to OXT-Beyond" & return & "-" & return before pMenu
    end if
    return pMenu
-end revWebIDEMenu
+end oxtWebIDEMenu
 
 -- The name of a menu item as its menu's pick handler sees it: without its
 -- submenu tabs, its disabled and check marks, its "&" and its shortcut
@@ -240,10 +243,10 @@ private function __webMenuLeaveOut pMenu, pNames
    return tTidy
 end __webMenuLeaveOut
 
--- File > Download Stack, after Save As (revMenubarFileMenuPick picks it)
+-- File > Download Stack, after Save As (oxtMenubarFileMenuPick picks it)
 private function __webMenuAddDownload pMenu
    local tCanDownload, tItem, tLineNumber
-   put the mode of the topStack is 1 and not revIDEStackIsIDEStack(the topStack) into tCanDownload
+   put the mode of the topStack is 1 and not oxtIDEStackIsIDEStack(the topStack) into tCanDownload
    if tCanDownload then
       put "Download Stack" into tItem
    else
@@ -254,7 +257,7 @@ private function __webMenuAddDownload pMenu
    -- where Google Drive is among the places), Download Stack To..., which
    -- asks (jacque, openxtalk.org p=27442: every download went to the
    -- Downloads folder). Download Stack is as it was.
-   if revWebIDECanAskWhereToSave() then
+   if oxtWebIDECanAskWhereToSave() then
       if tCanDownload then
          put return & "Download Stack To..." after tItem
       else
@@ -338,7 +341,7 @@ engine's home folder, which the browser keeps between visits.
 
 Returns (String): The folder's path.
 */
-function revWebIDEStacksFolder
+function oxtWebIDEStacksFolder
    local tFolder
    put specialFolderPath("documents") into tFolder
    if tFolder is empty then
@@ -347,7 +350,7 @@ function revWebIDEStacksFolder
       create folder tFolder
    end if
    return tFolder
-end revWebIDEStacksFolder
+end oxtWebIDEStacksFolder
 
 /*
 Moves a file the user picked (answer file copies it into the uploads
@@ -360,7 +363,7 @@ pPath (String): The path answer file returned.
 Returns (String): The file's new path; a path outside the uploads folder,
 or a file that could not be moved, as it was.
 */
-function revWebIDEKeepFile pPath
+function oxtWebIDEKeepFile pPath
    local tUploads
    put specialFolderPath("uploads") into tUploads
    if tUploads is empty or not (pPath begins with tUploads & slash) then
@@ -387,13 +390,13 @@ function revWebIDEKeepFile pPath
       delete file pPath
    end if
    return tPath
-end revWebIDEKeepFile
+end oxtWebIDEKeepFile
 
 -- A path in the stacks folder for a file named pName that no file there
 -- has: "<name> 2", "<name> 3" and so on after the first
 private function __webFreePath pName
    local tFolder, tPath, tBase, tExtension, tNumber
-   put revWebIDEStacksFolder() into tFolder
+   put oxtWebIDEStacksFolder() into tFolder
    put tFolder & slash & pName into tPath
    if there is a file tPath then
       set the itemDelimiter to "."
@@ -438,18 +441,18 @@ pPath (String): The stack's file name.
 
 Returns (Boolean): True for a file in the uploads folder.
 */
-function revWebIDEIsUnkept pPath
+function oxtWebIDEIsUnkept pPath
    local tUploads
    put specialFolderPath("uploads") into tUploads
    if tUploads is empty then
       put "/uploads" into tUploads
    end if
    return pPath begins with tUploads & slash
-end revWebIDEIsUnkept
+end oxtWebIDEIsUnkept
 
 /*
 Keeps a stack whose file is in the uploads folder (one opened before
-revWebIDEKeepFile could copy it into the stacks folder, by 0.2.8 or
+oxtWebIDEKeepFile could copy it into the stacks folder, by 0.2.8 or
 earlier, or opened by a script): its file is moved into the stacks folder
 and its main stack takes the new name, so that File > Save writes it where
 the browser keeps it. Any other stack is left as it is.
@@ -459,16 +462,16 @@ pStackID (String): The long id of a stack (or a substack).
 Returns (String): The stack's long id, as it is now: a main stack's long
 id names its file.
 */
-command revWebIDEKeepStack pStackID
+command oxtWebIDEKeepStack pStackID
    local tMain, tName, tPath, tKept
    put the short name of stack (the mainStack of pStackID) into tMain
    put the short name of pStackID into tName
    put the filename of stack tMain into tPath
-   if not revWebIDEIsUnkept(tPath) then
+   if not oxtWebIDEIsUnkept(tPath) then
       return pStackID
    end if
    if there is a file tPath then
-      put revWebIDEKeepFile(tPath) into tKept
+      put oxtWebIDEKeepFile(tPath) into tKept
    else
       -- (the file is gone, the stack is not: Save writes it anew)
       set the itemDelimiter to slash
@@ -481,7 +484,7 @@ command revWebIDEKeepStack pStackID
       return the long id of stack tMain
    end if
    return the long id of stack tName of stack tMain
-end revWebIDEKeepStack
+end oxtWebIDEKeepStack
 
 /*
 Where Save As saves a stack in the web IDE: ask file answers a path in
@@ -493,15 +496,15 @@ pPath (String): The path ask file answered.
 
 Returns (String): The path to save to.
 */
-function revWebIDESavePath pPath
+function oxtWebIDESavePath pPath
    local tDownloads
    put specialFolderPath("downloads") into tDownloads
    if pPath is empty or tDownloads is empty or not (pPath begins with tDownloads & slash) then
       return pPath
    end if
    set the itemDelimiter to slash
-   return revWebIDEStacksFolder() & slash & item -1 of pPath
-end revWebIDESavePath
+   return oxtWebIDEStacksFolder() & slash & item -1 of pPath
+end oxtWebIDESavePath
 
 /*
 Gives the user a copy of a stack's file as a download (File > Download
@@ -512,37 +515,37 @@ gives it to the user.
 
 pStackID (String): The long id of the stack (or a substack of it).
 */
-command revWebIDEDownloadStack pStackID
+command oxtWebIDEDownloadStack pStackID
    local tPath
    put __webSavedStackFile(pStackID) into tPath
    if tPath is empty then
-      exit revWebIDEDownloadStack
+      exit oxtWebIDEDownloadStack
    end if
 
    __webGiveDownload tPath
    if the result is not empty then
       answer error "The stack could not be downloaded:" && the result
    end if
-end revWebIDEDownloadStack
+end oxtWebIDEDownloadStack
 
 /*
 Gives the user a copy of any file as a download (File > Download File,
-revWebIDEMenu). A script's files on specialFolderPath("desktop") or
+oxtWebIDEMenu). A script's files on specialFolderPath("desktop") or
 "documents" are in the browser's storage, where nothing else can reach
 them.
 
 pPath (String): The file's path.
 */
-command revWebIDEDownloadFile pPath
+command oxtWebIDEDownloadFile pPath
    if there is not a file pPath then
       answer error "There is no file" && pPath
-      exit revWebIDEDownloadFile
+      exit oxtWebIDEDownloadFile
    end if
    __webGiveDownload pPath
    if the result is not empty then
       answer error "The file could not be downloaded:" && the result
    end if
-end revWebIDEDownloadFile
+end oxtWebIDEDownloadFile
 
 -- Copies the file into the downloads folder, which gives it to the user;
 -- the result is empty, or what went wrong
@@ -566,7 +569,7 @@ private function __webSavedStackFile pStackID
    local tMainStack, tName, tPath
    put the long id of stack (the mainStack of pStackID) into tMainStack
    put the short name of tMainStack into tName
-   revIDEActionSaveStack tMainStack
+   oxtIDEActionSaveStack tMainStack
    if the result is "Cancelled" then
       return empty
    end if
@@ -587,7 +590,7 @@ end __webSavedStackFile
 -- picker of the File System Access API: window.showSaveFilePicker, in
 -- Chrome, Edge and ChromeOS; not Firefox or Safari). Asked once.
 local sCanAskWhereToSave
-function revWebIDECanAskWhereToSave
+function oxtWebIDECanAskWhereToSave
    if sCanAskWhereToSave is empty then
       put false into sCanAskWhereToSave
       if the platform is "HTML5" then
@@ -600,7 +603,7 @@ function revWebIDECanAskWhereToSave
       end if
    end if
    return sCanAskWhereToSave
-end revWebIDECanAskWhereToSave
+end oxtWebIDECanAskWhereToSave
 
 /*
 The JavaScript that asks the user where a file goes and writes it there
@@ -615,7 +618,7 @@ pData (Binary): The file's bytes.
 
 Returns (String): The JavaScript.
 */
-function revWebIDESaveToScript pName, pData
+function oxtWebIDESaveToScript pName, pData
    local tName, tData
    put base64Encode(textEncode(pName, "UTF-8")) into tName
    put base64Encode(pData) into tData
@@ -636,31 +639,31 @@ function revWebIDESaveToScript pName, pData
          " return out.write(blob).then(function () { return out.close(); }); });" & \
          " }).catch(function (e) { if (e && e.name === 'AbortError') { return; } download(); });" & \
          " return 'asked'; })()"
-end revWebIDESaveToScript
+end oxtWebIDESaveToScript
 
 /*
 Gives the user a copy of a stack's file where they choose (File >
-Download Stack To..., where revWebIDECanAskWhereToSave): saved first, as
+Download Stack To..., where oxtWebIDECanAskWhereToSave): saved first, as
 Download Stack saves it, then written where the browser's save picker
 says (jacque, openxtalk.org p=27442: on a Chromebook, Google Drive as
 well as the disk).
 
 pStackID (String): The long id of the stack (or a substack of it).
 */
-command revWebIDEDownloadStackTo pStackID
+command oxtWebIDEDownloadStackTo pStackID
    local tPath, tData
    put __webSavedStackFile(pStackID) into tPath
    if tPath is empty then
-      exit revWebIDEDownloadStackTo
+      exit oxtWebIDEDownloadStackTo
    end if
    put URL ("binfile:" & tPath) into tData
    set the itemDelimiter to slash
    try
-      do revWebIDESaveToScript(item -1 of tPath, tData) as "JavaScript"
+      do oxtWebIDESaveToScript(item -1 of tPath, tData) as "JavaScript"
    catch tError
       answer error "The stack could not be saved there:" && tError
    end try
-end revWebIDEDownloadStackTo
+end oxtWebIDEDownloadStackTo
 
 ################################################################################
 #
@@ -686,7 +689,7 @@ constant kFullscreenRoom = 56
 
 -- The right of the toolbar's last button, as laid out with its labels
 local sToolbarRight
--- True while revWebIDEFitToolbar lays the toolbar out again
+-- True while oxtWebIDEFitToolbar lays the toolbar out again
 local sFittingToolbar
 
 /*
@@ -694,9 +697,9 @@ Spans the menu bar across the top of the page, as a web application's
 is: from the left edge to the right one, with its toolbar where it is,
 and gives it the look of the page's header.
 */
-command revWebIDEFitMenubar
+command oxtWebIDEFitMenubar
    if there is not a stack "revMenubar" then
-      exit revWebIDEFitMenubar
+      exit oxtWebIDEFitMenubar
    end if
    local tScreen, tMenus
    put the screenRect into tScreen
@@ -718,11 +721,11 @@ command revWebIDEFitMenubar
    -- Once whatever laid the toolbar out has finished (revMenubar's
    -- preOpenStack moves buttons after its layoutMenu)
    if sFittingToolbar is not true and \
-         "revWebIDEFitToolbar" is not in the pendingMessages then
-      send "revWebIDEFitToolbar" to me in 0 milliseconds
+         "oxtWebIDEFitToolbar" is not in the pendingMessages then
+      send "oxtWebIDEFitToolbar" to me in 0 milliseconds
    end if
    unlock screen
-end revWebIDEFitMenubar
+end oxtWebIDEFitMenubar
 
 /*
 Shows the toolbar's labels only when the page has room for them: on a
@@ -733,23 +736,23 @@ again, it shows the labels, laid out as before. Only a toolbar that the
 preferences show with icons and labels changes, and the preferences stay
 as they are.
 */
-command revWebIDEFitToolbar
+command oxtWebIDEFitToolbar
    local tStack, tToolbar, tShowNames, tFits, tIndex, tButton
    if sFittingToolbar is true or there is not a stack "revMenubar" then
-      exit revWebIDEFitToolbar
+      exit oxtWebIDEFitToolbar
    end if
-   if revIDEGetPreference("cToolbarIcons") is false or \
-         revIDEGetPreference("cToolbarText") is false then
-      exit revWebIDEFitToolbar
+   if oxtIDEGetPreference("cToolbarIcons") is false or \
+         oxtIDEGetPreference("cToolbarText") is false then
+      exit oxtWebIDEFitToolbar
    end if
    put the long id of stack "revMenubar" into tStack
    if there is not a group "toolbar" of card 1 of tStack then
-      exit revWebIDEFitToolbar
+      exit oxtWebIDEFitToolbar
    end if
    put the long id of group "toolbar" of card 1 of tStack into tToolbar
    if there is not a button "Errors" of tToolbar or \
          there is not a button "Dictionary" of tToolbar then
-      exit revWebIDEFitToolbar
+      exit oxtWebIDEFitToolbar
    end if
    -- The width it needs is measured while it shows its labels
    put the showName of button "Errors" of tToolbar into tShowNames
@@ -759,7 +762,7 @@ command revWebIDEFitToolbar
    put sToolbarRight + kFullscreenRoom <= \
          item 3 of the screenRect - item 1 of the screenRect into tFits
    if tFits and tShowNames then
-      exit revWebIDEFitToolbar
+      exit oxtWebIDEFitToolbar
    end if
    lock screen
    lock messages
@@ -782,7 +785,7 @@ command revWebIDEFitToolbar
       __webPackToolbar tToolbar
       unlock messages
       unlock screen
-      exit revWebIDEFitToolbar
+      exit oxtWebIDEFitToolbar
    end if
    unlock messages
    -- Laid out for the labels as revMenubar's preOpenStack lays it out:
@@ -796,7 +799,7 @@ command revWebIDEFitToolbar
    dispatch "mbAdjustWindowSize" to tStack
    put false into sFittingToolbar
    unlock screen
-end revWebIDEFitToolbar
+end oxtWebIDEFitToolbar
 
 -- The toolbar's buttons and dividers that are shown, packed from its
 -- left in the order they are in, each button as wide as its icon needs
@@ -858,7 +861,7 @@ end __webToolbarRight
 private command styleMenubar
    local tStack, tToolbar, tRight, tControl, tHeader, tMenuText, tToolbarText
    put the long id of stack "revMenubar" into tStack
-   if revIDEAppearanceIsDark() then
+   if oxtIDEAppearanceIsDark() then
       put kHeaderColorDark into tHeader
       put kMenuTextColorDark into tMenuText
       put kToolbarTextColorDark into tToolbarText
@@ -912,17 +915,17 @@ below the menu bar.
 
 pMoveOnly (Boolean): True to move the window and never resize it.
 */
-command revWebIDEKeepOnPage pStack, pArea, pMoveOnly
+command oxtWebIDEKeepOnPage pStack, pArea, pMoveOnly
    local tStack
    if there is a stack pStack then
       put the long id of stack pStack into tStack
    else if pStack begins with "stack " and exists(pStack) then
       put the long id of pStack into tStack
    else
-      exit revWebIDEKeepOnPage
+      exit oxtWebIDEKeepOnPage
    end if
    if the short name of tStack is "revMenubar" then
-      exit revWebIDEKeepOnPage
+      exit oxtWebIDEKeepOnPage
    end if
 
    local tPage, tTitleBar, tWidth, tHeight, tResizable
@@ -980,7 +983,7 @@ command revWebIDEKeepOnPage pStack, pArea, pMoveOnly
       set the top of tStack to item 2 of tPage + tTitleBar
    end if
    unlock screen
-end revWebIDEKeepOnPage
+end oxtWebIDEKeepOnPage
 
 -- A stack the user opens (not an IDE stack: revFrontScript publishes
 -- ideOpenStack only for theirs) is kept in the windowBoundingRect, below
@@ -991,18 +994,18 @@ on ideOpenStack pCard
    put the long id of the owner of pCard into tStack
    -- (windows, not dialogs or menus: the desktop centres a dialog)
    if the mode of tStack is among the items of "1,2,3,4" then
-      revWebIDEKeepOnPage tStack, the windowBoundingRect
+      oxtWebIDEKeepOnPage tStack, the windowBoundingRect
    end if
 end ideOpenStack
 
 /*
 Keeps every open window on the page, as a desktop's window manager keeps
 them on the screen when it changes: the IDE's windows as
-revIDEEnsureOnscreen keeps a palette, and the user's stacks in the
+oxtIDEEnsureOnscreen keeps a palette, and the user's stacks in the
 windowBoundingRect, as they open (ideOpenStack), but only moved, so that
 leaving full screen does not change a stack's size.
 */
-command revWebIDEKeepWindowsOnPage
+command oxtWebIDEKeepWindowsOnPage
    local tName, tStack
    repeat for each line tName in the openStacks
       if tName is "revMenubar" or there is not a stack tName then
@@ -1014,13 +1017,13 @@ command revWebIDEKeepWindowsOnPage
             the mode of tStack is not among the items of "1,2,3,4,5" then
          next repeat
       end if
-      if revIDEStackIsIDEStack(tStack) then
-         revWebIDEKeepOnPage tStack
+      if oxtIDEStackIsIDEStack(tStack) then
+         oxtWebIDEKeepOnPage tStack
       else
-         revWebIDEKeepOnPage tStack, the windowBoundingRect, true
+         oxtWebIDEKeepOnPage tStack, the windowBoundingRect, true
       end if
    end repeat
-end revWebIDEKeepWindowsOnPage
+end oxtWebIDEKeepWindowsOnPage
 
 /*
 Gives an open window the keyboard when another window of the page has it.
@@ -1031,14 +1034,14 @@ the Script Editor when it stops at a line, so that its keys step.
 
 pStack (String): The long id of the stack.
 */
-command revWebIDEGiveKeyboard pStack
+command oxtWebIDEGiveKeyboard pStack
    local tFocused
    if there is not a stack pStack or not the visible of stack pStack then
-      exit revWebIDEGiveKeyboard
+      exit oxtWebIDEGiveKeyboard
    end if
    put the long id of the focusedObject into tFocused
    if tFocused is not empty and tFocused ends with the long id of stack pStack then
-      exit revWebIDEGiveKeyboard
+      exit oxtWebIDEGiveKeyboard
    end if
    lock screen
    lock messages
@@ -1046,7 +1049,7 @@ command revWebIDEGiveKeyboard pStack
    set the visible of stack pStack to true
    unlock messages
    unlock screen
-end revWebIDEGiveKeyboard
+end oxtWebIDEGiveKeyboard
 
 -- The page changed size (the engine tells once it has settled). The
 -- palettes keep themselves on it (revPaletteBehavior); the windows that do
@@ -1055,13 +1058,13 @@ end revWebIDEGiveKeyboard
 -- The page went between light and dark (only a page that follows the
 -- browser: the menu bar in the colours of the new appearance)
 on ideSystemAppearanceChanged
-   revWebIDEFitMenubar
+   oxtWebIDEFitMenubar
    pass ideSystemAppearanceChanged
 end ideSystemAppearanceChanged
 
 on ideDesktopChanged
-   revWebIDEFitMenubar
-   send "revWebIDEKeepWindowsOnPage" to me in 0 milliseconds
+   oxtWebIDEFitMenubar
+   send "oxtWebIDEKeepWindowsOnPage" to me in 0 milliseconds
    pass ideDesktopChanged
 end ideDesktopChanged
 
@@ -1074,41 +1077,41 @@ end ideDesktopChanged
 Opens Home, the web IDE's welcome stack, or brings it to the front: what
 Help > Welcome to OXT-Beyond does.
 */
-command revWebIDEShowHome
+command oxtWebIDEShowHome
    local tPath, tError
    -- (OXT-Beyond Home: Home, the Academy and Learn in one window)
-   put revIDESpecialFolderPath("Toolset") & "/palettes/home/revhub.livecodescript" into tPath
+   put oxtIDESpecialFolderPath("Toolset") & "/palettes/home/revhub.livecodescript" into tPath
    if there is a file tPath then
       try
-         dispatch "revHubShow" to stack tPath with "home"
+         dispatch "oxtHubShow" to stack tPath with "home"
          if it is "handled" then
-            exit revWebIDEShowHome
+            exit oxtWebIDEShowHome
          end if
       catch tError
       end try
    end if
    if "revWebHome" is among the lines of the openStacks then
       go stack "revWebHome"
-      exit revWebIDEShowHome
+      exit oxtWebIDEShowHome
    end if
    if there is a stack "revWebHome" then
       modeless stack "revWebHome"
-      exit revWebIDEShowHome
+      exit oxtWebIDEShowHome
    end if
-   put revIDESpecialFolderPath("Toolset") & "/palettes/web home/revwebhome.livecodescript" into tPath
+   put oxtIDESpecialFolderPath("Toolset") & "/palettes/web home/revwebhome.livecodescript" into tPath
    if there is a file tPath then
       modeless stack tPath
    end if
-end revWebIDEShowHome
+end oxtWebIDEShowHome
 
 /*
-Opens Home once the IDE has started (revCloseSplashFully, in the IDE's own
+Opens Home once the IDE has started (oxtCloseSplashFully, in the IDE's own
 home.livecodescript, sends it), unless the user turned Home's "Show Home
 at startup" switch off.
 */
-command revWebIDEStartupHome
-   if revIDEGetPreference("cWebHomeAtStartup") is false then
-      exit revWebIDEStartupHome
+command oxtWebIDEStartupHome
+   if oxtIDEGetPreference("cWebHomeAtStartup") is false then
+      exit oxtWebIDEStartupHome
    end if
-   revWebIDEShowHome
-end revWebIDEStartupHome
+   oxtWebIDEShowHome
+end oxtWebIDEStartupHome

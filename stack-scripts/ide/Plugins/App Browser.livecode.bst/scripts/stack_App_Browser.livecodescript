@@ -13,7 +13,7 @@ local lCurrentStacks, lInitialised, lControlCache, lCardCache
 on preOpenStack
    
    global gREVStackName
-   revIDESubscribe "ideSelectedObjectChanged"
+   oxtIDESubscribe "ideSelectedObjectChanged"
    lock screen
    
    --set the title of this stack to "Application Browser"--workaround engine bug
@@ -53,13 +53,13 @@ on preOpenStack
    tTPLinkColours -- (tperry) -- corrects the link colours based on whatever the background colour of the window is
    
    set the cAppOverview of stack "revPreferences" to true
-   revInitAppBrowser
+   oxtInitAppBrowser
    put empty into gREVStackName
    set the cCardID of this stack to empty
    put empty into field "Card Info"
    
    # OK-2007-09-17: Bug 5400, refresh button is not visible on application browser init.
-   revUpdateGeometry
+   oxtUpdateGeometry
    -- OXT-Beyond: the card changed above, before the window was there, and
    -- the engine leaves the title out of such a window until it is set
    set the title of this stack to the title of this stack
@@ -68,7 +68,7 @@ on preOpenStack
 end preOpenStack
 
 on ideSelectedObjectChanged
-   revUpdatePalette
+   oxtUpdatePalette
    
    -- tperry 28-11-23 (added this behaviour for my Properties Inspector)
    if there is a window "Properties Inspector" then
@@ -81,47 +81,50 @@ end ideSelectedObjectChanged
 
 -- This is here to fix bug 6735 - basically it wraps the revCommon call, but ensures 
 private function filterStacksList pStacks
-   return revFilterStacksList(pStacks)
+   return oxtFilterStacksList(pStacks)
 end filterStacksList
 
 on closeStackRequest
-  --  revRetainStacks
+  --  oxtRetainStacks
   --  set the cAppOverview of stack "revPreferences" to false
-  revAppBrowserFinalise
+  oxtAppBrowserFinalise
   pass closeStackRequest
 end closeStackRequest
 
-# OK-2007-06-29: Bug 4958
-command revAppBrowserFinalise
-  revRetainStacks
-  set the cAppOverview of stack "revPreferences" to false
-end revAppBrowserFinalise
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
-on revRefreshTree
+# OK-2007-06-29: Bug 4958
+command oxtAppBrowserFinalise
+  oxtRetainStacks
+  set the cAppOverview of stack "revPreferences" to false
+end oxtAppBrowserFinalise
+
+on oxtRefreshTree
   global gREVObjectTree
   
-  revRetainStacks
+  oxtRetainStacks
   
   local tLineID
-  put revSelLineID() into tLineID
-  revGenerateTree lCurrentStacks
-  revUpdateTree revTreeHtml(gREVObjectTree), tLineID
+  put oxtSelLineID() into tLineID
+  oxtGenerateTree lCurrentStacks
+  oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID
   if tLineID is not empty then
     
     local tLineOffset
     put lineOffset(tLineID,gREVObjectTree) into tLineOffset
     if tLineOffset is not 0 
-    then send "revSelectTree tLineOffset" to field "Cards" of group "Cards"
+    then send "oxtSelectTree tLineOffset" to field "Cards" of group "Cards"
     else set the currentCard of this stack to "Blank"
   else set the currentCard of this stack to "Blank"
-end revRefreshTree
+end oxtRefreshTree
 
-on revInitAppBrowser
+on oxtInitAppBrowser
   global gREVObjectTree
   set the cursor to watch
   lock messages
   set the rect of this stack to the cAppBrowserRect of stack "revPreferences"
-  revInternal__ConstrainStack "App Browser"
+  oxtInternal__ConstrainStack "App Browser"
   unlock messages
   
   set the cCardTabs of group "Card Tabs" of card "Cards and Controls" to  the cCardTabs of stack "revPreferences"
@@ -130,34 +133,34 @@ on revInitAppBrowser
   set the cVideoclipTabs of group "Videoclip Tabs" of card "Videoclips" to the cVideoclipTabs of stack "revPreferences"
   
   set the currentCard of this stack to "Blank"
-  send "revResizeWidget" && the cAppBrowserWidgetLeft of stack "revPreferences" to button "Resize" of card "Blank"
+  send "oxtResizeWidget" && the cAppBrowserWidgetLeft of stack "revPreferences" to button "Resize" of card "Blank"
    
   local tTopStack
-  put revBrowserTopStack() into tTopStack
+  put oxtBrowserTopStack() into tTopStack
   
   local tExpandedStacks
   if lCurrentStacks is empty then put tTopStack into tExpandedStacks
   else put lCurrentStacks & return & tTopStack into tExpandedStacks
-  revGenerateTree tExpandedStacks
+  oxtGenerateTree tExpandedStacks
   
   local tVScroll, tHScroll
   put the vScroll of field "Cards" of group "Cards" into tVScroll
   put the hScroll of field "Cards" of group "Cards" into tHScroll
-  revSetTreeHtml revTreeHtml(gREVObjectTree)
+  oxtSetTreeHtml oxtTreeHtml(gREVObjectTree)
   set the vScroll of field "Cards" of group "Cards" to tVScroll
   set the hScroll of field "Cards" of group "Cards" to tHScroll
   set the hScroll of group "Card Tabs" to tHScroll
-end revInitAppBrowser
+end oxtInitAppBrowser
 
-on revGenerateTree pExpandedStacks
+on oxtGenerateTree pExpandedStacks
   global gREVObjectTree, gREVShowStacks
   
   local tMainStacks
   put the mainStacks into tMainStacks
   
-  # TH-2008-07-15 :: Bug 6735 this replaces a call in preopenstack to revfilterstackslist
+  # TH-2008-07-15 :: Bug 6735 this replaces a call in preopenstack to oxtFilterStacksList
   if not gREVShowStacks then put filterStacksList(tMainStacks) into tMainStacks
-  --if not gREVShowStacks then put revFilterStacksList(tMainStacks) into tMainStacks
+  --if not gREVShowStacks then put oxtFilterStacksList(tMainStacks) into tMainStacks
   
   sort tMainStacks  
   local tStacks
@@ -175,22 +178,22 @@ on revGenerateTree pExpandedStacks
   repeat for each line l in tStacks
     
     local tLine
-    put revStackLine(l) into tLine
+    put oxtStackLine(l) into tLine
     if l is among the lines of pExpandedStacks then
       put "expanded true" && lOutIcon into item 3 of tLine
       if the editBg of stack l then set the editBg of stack l to false--so all cards listed
-      put return & revCardList(the cardIDS of stack l,l) after tLine
+      put return & oxtCardList(the cardIDS of stack l,l) after tLine
       if the cShowAudioClips of stack "revPreferences"
-      then put return & revAudioClipLine(l) after tLine
+      then put return & oxtAudioClipLine(l) after tLine
       if the cShowVideoClips of stack "revPreferences"
-      then put return & revVideoClipLine(l) after tLine
+      then put return & oxtVideoClipLine(l) after tLine
     end if
     put tLine & return after gREVObjectTree
   end repeat
   delete last char of gREVObjectTree
-end revGenerateTree
+end oxtGenerateTree
 
-function revStackLine pStack
+function oxtStackLine pStack
   if the mainStack of stack pStack is pStack then
     
     local tIcon
@@ -216,47 +219,47 @@ function revStackLine pStack
   local tLine
   put tName,"stack","expanded false" && lInIcon,tSpace,tIcon,tName & comma & comma & comma & tScriptLines & comma & comma & comma & comma & comma & tName into tLine
   return tLine  
-end revStackLine
+end oxtStackLine
 
-function revAudioClipLine pStack
+function oxtAudioClipLine pStack
   replace comma with kComma in pStack
   return pStack,"audioclip","expanded false",space&space&space&space&space&space&space&space,\
       lAudioClipIcon,"AudioClips" &comma&comma&comma&comma&comma&comma&comma&comma&pStack
-end revAudioClipLine
+end oxtAudioClipLine
 
-function revVideoClipLine pStack
+function oxtVideoClipLine pStack
   replace comma with kComma in pStack
   return pStack,"videoclip","expanded false",space&space&space&space&space&space&space&space,\
       lVideoClipIcon,"VideoClips" &comma&comma&comma&comma&comma&comma&comma&comma&pStack
-end revVideoClipLine
+end oxtVideoClipLine
 
-on revUpdateTree pHtml, pSelLineID
+on oxtUpdateTree pHtml, pSelLineID
   local tVScroll, tHScroll
   put the vScroll of field "Cards" of group "Cards" into tVScroll
   put the hScroll of field "Cards" of group "Cards" into tHScroll
   
   local tTabs
   put 0,0,0,0,0,kTabs into tTabs
-  revSetHtml the long id of field "Cards" of group "Cards", pHtml, tTabs, \
+  oxtSetHtml the long id of field "Cards" of group "Cards", pHtml, tTabs, \
       the long id of group "Card Tabs", the cCardTabs of stack "revPreferences", \
       the left of button "Name" of group "Card Tabs"
   set the cSelLine of field "Cards" of group "Cards" to empty
   
-  revReselectLine pSelLineID
+  oxtReselectLine pSelLineID
   set the vScroll of field "Cards" of group "Cards" to tVScroll
   set the hScroll of field "Cards" of group "Cards" to tHScroll
-end revUpdateTree
+end oxtUpdateTree
 
-on revSetTreeHtml pHtml
+on oxtSetTreeHtml pHtml
   local tTabs
   put 0,0,0,0,0,kTabs into tTabs
-  revSetHtml the long id of field "Cards" of group "Cards", pHtml, tTabs, \
+  oxtSetHtml the long id of field "Cards" of group "Cards", pHtml, tTabs, \
       the long id of group "Card Tabs", the cCardTabs of stack "revPreferences", \
       the left of button "Name" of group "Card Tabs"
   set the cSelLine of field "Cards" of group "Cards" to empty
-end revSetTreeHtml
+end oxtSetTreeHtml
 
-on revSetHtml pField, pHtml, pTabs, pTabGroup, pGroupTabs, pStartLeft
+on oxtSetHtml pField, pHtml, pTabs, pTabGroup, pGroupTabs, pStartLeft
   if pHtml is empty then
     --enter appropriate num of tabs so that field scrollable
     
@@ -315,7 +318,7 @@ on revSetHtml pField, pHtml, pTabs, pTabGroup, pGroupTabs, pStartLeft
     put tSpaces before char -4 of pHtml
   end if
   set the htmlText of pField to pHtml
-  revSetVScrollbar pField, pTabGroup
+  oxtSetVScrollbar pField, pTabGroup
    
   local tHtml
   put pHtml into tHtml
@@ -359,17 +362,17 @@ on revSetHtml pField, pHtml, pTabs, pTabGroup, pGroupTabs, pStartLeft
   delete last char of tTabs
   
   set the rect of button tTab of pTabGroup to the topLeft of button tTab of pTabGroup, \
-      revLastTabRight(pField), the bottom of button tTab of pTabGroup
+      oxtLastTabRight(pField), the bottom of button tTab of pTabGroup
   delete last line of tTabs
-  set the tabStops of pField to revTabStops(tTabs, pTabGroup)
+  set the tabStops of pField to oxtTabStops(tTabs, pTabGroup)
   set the hScrollBar of pField to \
       (the formattedWidth of pField > the width of pField)
   if not the hScrollBar of pField then set the hScroll of pTabGroup to 0
-end revSetHtml
+end oxtSetHtml
 
 # OK-2007-11-23 : Modified to allow tab groups to cover area above field scrollbars.
 # Note that this function despite the name does not just change the vscrollbar value...
-on revSetVScrollbar pField, pTabGroup
+on oxtSetVScrollbar pField, pTabGroup
   if the formattedHeight of pField > the height of pField then
     set the vScrollBar of pField to true
     set the rect of pTabGroup to the topLeft of pTabGroup, the right of pField - 1, the bottom of pTabGroup
@@ -377,16 +380,16 @@ on revSetVScrollbar pField, pTabGroup
     set the vScrollBar of pField to false
     set the rect of pTabGroup to the topLeft of pTabGroup, the right of pField, the bottom of pTabGroup
   end if
-end revSetVScrollbar
+end oxtSetVScrollbar
 
-on revResizeBrowser
-  revSetVScrollbar the long id of field "Cards" of group "Cards",  the long id of group "Card Tabs"
+on oxtResizeBrowser
+  oxtSetVScrollbar the long id of field "Cards" of group "Cards",  the long id of group "Card Tabs"
   set the cAppBrowserRect of stack "revPreferences" to the rect of this stack
-end revResizeBrowser
+end oxtResizeBrowser
 
 on resizeStack
-   revUpdateGeometry
-   revResizeBrowser
+   oxtUpdateGeometry
+   oxtResizeBrowser
    
    if there is a button "Refresh" of this card of me then
       set the bottom of button "Refresh" of this card of me to the bottom of this card of me
@@ -406,7 +409,7 @@ on moveStack
   set the cAppBrowserRect of stack "revPreferences" to the rect of this stack
 end moveStack
 
-function revTreeHtml pSource
+function oxtTreeHtml pSource
   local tCardTabs
   put the cCardTabs of stack "revPreferences" into tCardTabs
   
@@ -469,9 +472,9 @@ function revTreeHtml pSource
   replace tab with space&space in tHtml
   replace kComma with comma in tHtml
   return tHtml
-end revTreeHtml
+end oxtTreeHtml
 
-function revCardList pCardIDs, pStack, pUseCache
+function oxtCardList pCardIDs, pStack, pUseCache
   local tCardIcon
   put the cCardIcon of this stack into tCardIcon
   set the defaultStack to pStack
@@ -506,12 +509,12 @@ function revCardList pCardIDs, pStack, pUseCache
   else sort lines of tCards text by item tTabNum of each
   put tCards into lCardCache
   return tCards
-end revCardList
+end oxtCardList
 
-on revRefreshControls pSaveScroll, pUseCache
+on oxtRefreshControls pSaveScroll, pUseCache
   global gREVStackName, gREVControls
   lock screen
-  if the short name of this card is not "Cards and Controls" then exit revRefreshControls
+  if the short name of this card is not "Cards and Controls" then exit oxtRefreshControls
   if gREVStackName is empty then
     put empty into gREVControls
     put empty into field "Controls"
@@ -519,30 +522,30 @@ on revRefreshControls pSaveScroll, pUseCache
   else
     if the num of controls in card id (the cCardID of this stack) of stack gREVStackName > 49
     then set the cursor to watch
-    put revControlList(the long id of card id (the cCardID of this stack)\
+    put oxtControlList(the long id of card id (the cCardID of this stack)\
         of stack gREVStackName, pUseCache) into gREVControls
-    revUpdateControlsField pSaveScroll
+    oxtUpdateControlsField pSaveScroll
   end if
   unlock screen
-end revRefreshControls
+end oxtRefreshControls
 
-on revUpdateControlsField pSaveScroll
+on oxtUpdateControlsField pSaveScroll
   global gREVControls
   local tHScroll, tVScroll
   put the hScroll of field "Controls" into tHScroll
   put the vScroll of field "Controls" into tVScroll
   
   local tHtml
-  put revControlsHtml(gREVControls) into tHtml
-  revSetHtml the long id of field "Controls" of card "Cards and Controls", tHtml, \
+  put oxtControlsHtml(gREVControls) into tHtml
+  oxtSetHtml the long id of field "Controls" of card "Cards and Controls", tHtml, \
       kControlTabs, the long id of group "Control Tabs", the cControlTabs of stack "revPreferences", \
       the left of button "Type" of group "Control Tabs"
-  revUpdatePalette
+  oxtUpdatePalette
   set the hScroll of field "Controls" to tHScroll
   if pSaveScroll then set the vScroll of field "Controls" to tVScroll
-end revUpdateControlsField
+end oxtUpdateControlsField
   
-function revCardOffset pLongID
+function oxtCardOffset pLongID
   global gREVObjectTree
   if word 1 of pLongID is not "card" then return 0
   local tStack
@@ -552,41 +555,41 @@ function revCardOffset pLongID
   local tCardLine
   put "#####REVID=",word 3 of pLongID,"=#####REVID",tStack into tCardLine
   return lineOffset(tCardLine,gREVObjectTree)
-end revCardOffset
+end oxtCardOffset
 
-function revStackOffset pStack
+function oxtStackOffset pStack
   global gREVObjectTree
   replace comma with kComma in pStack
   
   local tStackLine
   put pStack,"stack,expanded" into tStackLine
   return lineOffset(tStackLine,gREVObjectTree)
-end revStackOffset
+end oxtStackOffset
 
 # OK-2010-04-19: Bug 8734
 # This function returns a reference to either the card or stack,
 # depending on whether or not we're in edit group mode. This reference should be used
 # as the owner of controls on the current card to let edit group mode work properly.
-function revGetOwnerReference pCard
+function oxtGetOwnerReference pCard
    local tStack
-   put revTargetStack(pCard) into tStack
+   put oxtTargetStack(pCard) into tStack
    if the editbackground of stack tStack then
       return the long id of stack tStack
    else
       return pCard
    end if
-end revGetOwnerReference
+end oxtGetOwnerReference
 
-function revControlList pCard, pUseCache
+function oxtControlList pCard, pUseCache
    local tStack
-   put revTargetStack(pCard) into tStack
+   put oxtTargetStack(pCard) into tStack
    
    # OK-2010-04-19: Bug 8734 - If we're in edit group mode, there is a temporary card created on the stack
    # which appears to be given the same id and name as the current card. This means we can't easily list its
    # controls. Luckily however, we can list the controls of the stack instead and get the same result. There seem
    # to be numerous other problems with edit group mode and the application browser...
    local tObject
-   put revGetOwnerReference(pCard) into tObject
+   put oxtGetOwnerReference(pCard) into tObject
    
    local tNumControls
    put the num of controls in tObject into tNumControls
@@ -661,9 +664,9 @@ function revControlList pCard, pUseCache
    put tControls into lControlCache[pCard]
    
    return tControls
-end revControlList
+end oxtControlList
 
-on revClearControlCache pTarget
+on oxtClearControlCache pTarget
   set the wholeMatches to true
   
   local tOffset
@@ -673,16 +676,16 @@ on revClearControlCache pTarget
   put word (tOffset + 2) of pTarget into tID
   if there is a card id tID then -- km patched this
     local tCard
-    put the long id of card id tID of stack revTargetStack(pTarget) into tCard
+    put the long id of card id tID of stack oxtTargetStack(pTarget) into tCard
     put empty into lControlCache[tCard]  
   end if
-end revClearControlCache
+end oxtClearControlCache
 
-on revSetControlCache pControls, pCard
+on oxtSetControlCache pControls, pCard
   put pControls into lControlCache[pCard]
-end revSetControlCache
+end oxtSetControlCache
   
-function revControlsHtml pControls
+function oxtControlsHtml pControls
   --generate html with embedded icons for speed
   local tControlsHtml
   put empty into tControlsHtml
@@ -752,23 +755,23 @@ function revControlsHtml pControls
   replace "<" with kLessThan in tControlsHtml--user friendly message, "<" breaks html
   replace kTag with "<" in tControlsHtml
   return tControlsHtml
-end revControlsHtml
+end oxtControlsHtml
 
-function revControlLine pID, pControls
+function oxtControlLine pID, pControls
   local tLine
   put "#####REVID=", pID, "=#####REVID" into tLine
   return lineOffset(tLine, pControls)
-end revControlLine
+end oxtControlLine
 
-function revInIcon
+function oxtInIcon
   return lInIcon
-end revInIcon
+end oxtInIcon
 
-function revOutIcon
+function oxtOutIcon
   return lOutIcon
-end revOutIcon
+end oxtOutIcon
 
-function revTabStops pTabs, pGroup
+function oxtTabStops pTabs, pGroup
   local tLeft
   put the left of pGroup into tLeft
   
@@ -779,9 +782,9 @@ function revTabStops pTabs, pGroup
   end repeat
   delete last char of tTabStops
   return tTabStops
-end revTabStops
+end oxtTabStops
 
-function revColWidth pHtml, pColumnNo
+function oxtColWidth pHtml, pColumnNo
   replace kTab with tab in pHtml
   set the itemDel to tab
   repeat for each line l in pHtml
@@ -790,9 +793,9 @@ function revColWidth pHtml, pColumnNo
   end repeat
   set the htmlText of field "measure width" to tColumn
   return the formattedWidth of field "measure width" + 2
-end revColWidth
+end oxtColWidth
  
-on revMainStackChanged pStack
+on oxtMainStackChanged pStack
   global gREVObjectTree
   local tName
   put the short name of pStack into tName
@@ -802,7 +805,7 @@ on revMainStackChanged pStack
   
   local tStartLine
   put lineOffset(tStackMatch,gREVObjectTree) into tStartLine
-  if tStartLine is 0 then exit revMainStackChanged
+  if tStartLine is 0 then exit oxtMainStackChanged
   
   local tEndLine
   put lineOffset((comma&"stack,expanded"),gREVObjectTree,tStartLine) + tStartLine - 1 into tEndLine
@@ -825,7 +828,7 @@ on revMainStackChanged pStack
     
     local tMainLine
     put lineOffset(tStackMatch,gREVObjectTree) into tMainLine
-    if tMainLine is 0 then exit revMainStackChanged
+    if tMainLine is 0 then exit oxtMainStackChanged
     
     local tListBelow
     put line (tMainLine + 1) to -1 of gREVObjectTree into tListBelow
@@ -852,10 +855,10 @@ on revMainStackChanged pStack
   lock screen
   
   local tLineID
-  put revSelLineID() into tLineID
-  revUpdateTree revTreeHtml(gREVObjectTree), tLineID
+  put oxtSelLineID() into tLineID
+  oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID
   unlock screen
-end revMainStackChanged
+end oxtMainStackChanged
 
 on revNameChanged pObject, pOldName, pNewName
   global gREVStackName, gREVObjectTree, gREVControls
@@ -868,7 +871,7 @@ on revNameChanged pObject, pOldName, pNewName
   replace comma with kComma in pNewName
   
   local tLineID
-  put revSelLineID() into tLineID
+  put oxtSelLineID() into tLineID
   switch tType
   case "stack"
     replace comma with kComma in pOldName
@@ -889,7 +892,7 @@ on revNameChanged pObject, pOldName, pNewName
       put pNewName into item 14 of line i of gREVObjectTree
     end repeat
     lock screen
-    revUpdateTree revTreeHtml(gREVObjectTree), tLineID
+    oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID
     unlock screen
     break
   case "card"
@@ -906,13 +909,13 @@ on revNameChanged pObject, pOldName, pNewName
     put pNewName into item 6 of line tOffset of gREVObjectTree
     
     local tNewHtml
-    put revTreeHtml(line tOffset of gREVObjectTree) into tNewHtml
+    put oxtTreeHtml(line tOffset of gREVObjectTree) into tNewHtml
     
     local tHtml
     put the htmlText of field "Cards" into tHtml
     put tNewHtml into line tOffset of tHtml
     lock screen
-    revUpdateTree tHtml, tLineID
+    oxtUpdateTree tHtml, tLineID
     unlock screen
     break
   default
@@ -920,24 +923,24 @@ on revNameChanged pObject, pOldName, pNewName
     put wordOffset("card", pObject) into tOffset
     local tCard
     put word tOffset to -1 of pObject into tCard
-    if revTargetStack(pObject) is gREVStackName and the short name of this card is "Cards and Controls" then
+    if oxtTargetStack(pObject) is gREVStackName and the short name of this card is "Cards and Controls" then
       local tLine
-      put revControlLine(tID, gREVControls) into tLine
+      put oxtControlLine(tID, gREVControls) into tLine
       if tLine is not 0 then
         put pNewName into item 5 of line tLine of gREVControls
         put pNewName into word 1 to -1 of item 11 of line tLine of gREVControls
         put gREVControls into lControlCache[tCard]    
         lock screen
-        revUpdateControlsField true
+        oxtUpdateControlsField true
         unlock screen
       else put empty into lControlCache[tCard]
     else
       -- MW-2007-07-02: [[ Bug 4775 ]] Make sure we refresh audio and video clips if a name has changed
-      if revTargetStack(pObject) is gREVStackName then
+      if oxtTargetStack(pObject) is gREVStackName then
         if the short name of this card is "Audioclips" then
-          send "revRefreshAudio true" to this card of me
+          send "oxtRefreshAudio true" to this card of me
         else if the short name of this card is "Videoclips" then
-          send "revRefreshVideo true" to this card of me
+          send "oxtRefreshvideo true" to this card of me
         end if
       end if
       put empty into lControlCache[tCard]
@@ -946,47 +949,47 @@ on revNameChanged pObject, pOldName, pNewName
   end switch
 end revNameChanged
 
-on revNewStack pStack
+on oxtNewStack pStack
   global gREVObjectTree, gREVShowStacks
-  if not lInitialised then exit revNewStack
-  if not gREVShowStacks then put revFilterStacksList(pStack) into pStack
-  if pStack is empty then exit revNewStack
+  if not lInitialised then exit oxtNewStack
+  if not gREVShowStacks then put oxtFilterStacksList(pStack) into pStack
+  if pStack is empty then exit oxtNewStack
   local tStack2
   put pStack into tStack2
   replace comma with kComma in tStack2
   
   local tStackMatch
   put tStack2,"stack,expanded" into tStackMatch
-  if tStackMatch is in gREVObjectTree then exit revNewStack
+  if tStackMatch is in gREVObjectTree then exit oxtNewStack
   
   local tHtml
   put the htmlText of field "Cards" into tHtml
   
   local tStacksHtml
-  put revStackLine(pStack) into tStacksHtml
+  put oxtStackLine(pStack) into tStacksHtml
   
   local tStackSubstacks
   put the substacks of stack pStack into tStackSubstacks
   sort lines of tStackSubstacks
   repeat for each line l in tStackSubstacks
-    put return & revStackLine(l) after tStacksHtml
+    put return & oxtStackLine(l) after tStacksHtml
   end repeat
   if gREVObjectTree is empty then 
     put tStacksHtml into gREVObjectTree
-    put revTreeHtml(gREVObjectTree) into tHtml
+    put oxtTreeHtml(gREVObjectTree) into tHtml
   else
     put return & tStacksHtml after gREVObjectTree
-    put return & revTreeHtml(tStacksHtml) after tHtml
+    put return & oxtTreeHtml(tStacksHtml) after tHtml
   end if
    
   lock screen
   local tLineID
-  put revSelLineID() into tLineID
-  revUpdateTree tHtml, tLineID
+  put oxtSelLineID() into tLineID
+  oxtUpdateTree tHtml, tLineID
   unlock screen
-end revNewStack
+end oxtNewStack
 
-on revAODeleteStack pStack, pStacks
+on oxtAODeleteStack pStack, pStacks
   global gREVObjectTree, gREVStackName
   local tStack
   put pStack into tStack
@@ -997,7 +1000,7 @@ on revAODeleteStack pStack, pStacks
   
   local tStartLine
   put lineOffset(tStackMatch,gREVObjectTree) into tStartLine
-  if tStartLine is 0 then exit revAODeleteStack
+  if tStartLine is 0 then exit oxtAODeleteStack
   
   local tNotEnd
   put false into tNotEnd
@@ -1020,23 +1023,23 @@ on revAODeleteStack pStack, pStacks
   
   lock screen
   local tLineID
-  put revSelLineID() into tLineID
-  revUpdateTree revTreeHtml(gREVObjectTree), tLineID
+  put oxtSelLineID() into tLineID
+  oxtUpdateTree oxtTreeHtml(gREVObjectTree), tLineID
   if pStack is gREVStackName then set the currentCard of this stack to "blank"
   unlock screen
-end revAODeleteStack
+end oxtAODeleteStack
 
-on revUpdateCards pStack
+on oxtUpdateCards pStack
   global gREVObjectTree, gREVShowStacks
-  if not gREVShowStacks then put revFilterStacksList(pStack) into pStack
-  if pStack is empty then exit revUpdateCards
+  if not gREVShowStacks then put oxtFilterStacksList(pStack) into pStack
+  if pStack is empty then exit oxtUpdateCards
   
   local tStackMatch
   put pStack,"stack,expanded true" into tStackMatch
   
   local tLine
   put lineOffset(tStackMatch,gREVObjectTree) into tLine
-  if tLine is 0 then exit revUpdateCards
+  if tLine is 0 then exit oxtUpdateCards
   
   switch
   case the cShowAudioClips of stack "revPreferences"
@@ -1052,7 +1055,7 @@ on revUpdateCards pStack
   end switch
    
   local tLineID
-  put revSelLineID() into tLineID
+  put oxtSelLineID() into tLineID
   
   local tMatchLine
   put lineOffset(tMatch,gREVObjectTree,tLine) into tMatchLine
@@ -1065,26 +1068,26 @@ on revUpdateCards pStack
   end if
   
   local tCardList
-  put revCardList(the cardIDs of stack pStack,pStack) into tCardList
+  put oxtCardList(the cardIDs of stack pStack,pStack) into tCardList
   
   local tHtml
   put the htmlText of field "Cards" into tHtml
   put tCardList into line (tLine + 1) to tEndCardLine of gREVObjectTree
-  put revTreeHtml(tCardList) into line (tLine + 1) to tEndCardLine of tHtml
+  put oxtTreeHtml(tCardList) into line (tLine + 1) to tEndCardLine of tHtml
   lock screen
-  revUpdateTree tHtml, tLineID
+  oxtUpdateTree tHtml, tLineID
   if lineOffset(tLineID,gREVObjectTree) = 0
   then set the currentCard of this stack to "Blank"
   unlock screen
-end revUpdateCards
+end oxtUpdateCards
 
-on revUpdatePalette
+on oxtUpdatePalette
   global gREVStackName, gREVControls
-  if the short name of this card is not "Cards and Controls" then exit revUpdatePalette
+  if the short name of this card is not "Cards and Controls" then exit oxtUpdatePalette
   lock screen
   
   local tTargetStack
-  put revTargetStack(line 1 of (the selobj)) into tTargetStack
+  put oxtTargetStack(line 1 of (the selobj)) into tTargetStack
   
   local tHCAddressing
   put the hcAddressing of stack tTargetStack into tHCAddressing
@@ -1097,25 +1100,25 @@ on revUpdatePalette
   case word 1 of tSelobj is among the items of "stack,audioClip,videoClip,the"
   case gREVStackName is not tTargetStack
   case word 1 of tSelobj is "card"
-    revHiliteControlLine
+    oxtHiliteControlLine
     put (the num of lines in gREVControls) && "Controls" into field "Control Info"
     break
   default
     local tHilitedLines
     put empty into tHilitedLines
     repeat for each line l in tSelobj
-      put revControlLine(word 3 of l, gREVControls) & comma after tHilitedLines
+      put oxtControlLine(word 3 of l, gREVControls) & comma after tHilitedLines
     end repeat
     delete last char of tHilitedLines
-    revHiliteControlLine tHilitedLines
+    oxtHiliteControlLine tHilitedLines
     put (the num of lines in gREVControls) && "Controls (" & (the num of items in the hilitedLines of field "Controls") && "selected)" into field "Control Info"
     break
   end switch
   set the hcAddressing of stack tTargetStack to tHCAddressing
   unlock screen
-end revUpdatePalette
+end oxtUpdatePalette
 
-on revHiliteControlLine pLines
+on oxtHiliteControlLine pLines
   local tPrevHilitedLines
   put the cPrevHilitedLines of field "Controls" into tPrevHilitedLines
   if tPrevHilitedLines is not 0 then
@@ -1130,16 +1133,16 @@ on revHiliteControlLine pLines
       set the textColor of line i of field "Controls" to "black"
     end repeat
   end if
-end revHiliteControlLine
+end oxtHiliteControlLine
 
-function revCardOpen
+function oxtCardOpen
   global gREVStackName
   if the mode of stack gREVStackName is not 0 and the cCardID of this stack is the id of this card of stack gREVStackName
   then return true
   else return false
-end revCardOpen
+end oxtCardOpen
 
-on revRetainStacks
+on oxtRetainStacks
   global gREVObjectTree
   local tStackMatch
   put comma & "stack,expanded true" into tStackMatch
@@ -1156,9 +1159,9 @@ on revRetainStacks
   end repeat
   delete last char of lCurrentStacks
   replace kComma with comma in lCurrentStacks
-end revRetainStacks
+end oxtRetainStacks
 
-function revSelLineID
+function oxtSelLineID
   global gREVObjectTree
   #returns unique string for selected line in tree view, if there is one
   local tSelLine
@@ -1166,20 +1169,20 @@ function revSelLineID
   if tSelLine is not empty
   then return item 4 to 14 of line tSelLine of gREVObjectTree
   else return empty
-end revSelLineID
+end oxtSelLineID
 
-on revReselectLine pLineID
+on oxtReselectLine pLineID
   global gREVObjectTree
-  #reselects line in tree view using ID from revSelLineID()
+  #reselects line in tree view using ID from oxtSelLineID()
   
   if pLineID is not empty then
     local tLineOffset
     put lineOffset(pLineID,gREVObjectTree) into tLineOffset
-    if tLineOffset is not 0 then revSelectLine tLineOffset
+    if tLineOffset is not 0 then oxtSelectLine tLineOffset
   end if
-end revReselectLine
+end oxtReselectLine
 
-on revSelectLine pLine
+on oxtSelectLine pLine
   local tLine
   put the cSelLine of field "Cards" of group "Cards" into tLine
   set the itemDel to tab
@@ -1191,9 +1194,9 @@ on revSelectLine pLine
   if the platform is not "MacOS" 
   then set the textColor of word 1 to -1 of item 1 of line pLine of field "Cards" of group "Cards" to "white"
   set the cSelLine of field "Cards" of group "Cards" to pLine
-end revSelectLine
+end oxtSelectLine
 
-function revLastTabRight pField
+function oxtLastTabRight pField
   local tRight
   if the vScrollbar of pField then 
     put the right of pField - the scrollbarWidth of pField into tRight
@@ -1202,9 +1205,9 @@ function revLastTabRight pField
   end if
   
   return max(tRight, the left of pField + the formattedWidth of pField - the hScroll of pField)
-end revLastTabRight
+end oxtLastTabRight
 
-function revShortCutAction pObjectType
+function oxtShortCutAction pObjectType
   switch
   case the commandKey is down
     return the cABCommandDoubleClick[pObjectType] of stack "revPreferences"
@@ -1216,11 +1219,11 @@ function revShortCutAction pObjectType
     return the cABDoubleClick[pObjectType] of stack "revPreferences"
     break
   end switch
-end revShortCutAction
+end oxtShortCutAction
 
-on revSetBlankLeft
+on oxtSetBlankLeft
   set the left of field "select a card" of card "blank" to the right of button "Resize" of card "blank"
-end revSetBlankLeft
+end oxtSetBlankLeft
 
 on suspendStack
   if the platform is not "Win32" then exit suspendStack
@@ -1290,14 +1293,14 @@ on resumeStack
   unlock screen
 end resumeStack
 
-on revSelectInListField pField, pButton
+on oxtSelectInListField pField, pButton
   if the num of words in the text of pField is 0 then
     set the hilitedLines of pField to empty
-    exit revSelectInListField
+    exit oxtSelectInListField
   end if
   
   local tMouseLine
-  put revFieldMouseLine(pField) into tMouseLine
+  put oxtFieldMouseLine(pField) into tMouseLine
   if the commandKey is down then
     local tHilitedLines
     put the hilitedLines of pField into tHilitedLines
@@ -1312,9 +1315,9 @@ on revSelectInListField pField, pButton
     end if
     set the hilitedLines of pField to tHilitedLines
   else set the hilitedLine of pField to tMouseLine
-end revSelectInListField
+end oxtSelectInListField
 
-function revFieldMouseLine pField
+function oxtFieldMouseLine pField
   #Required instead of the built-in mouseLine function as the built-in one 
   #returns empty when clicking a line in the field when the popup menu is open.
   local tMouseLine
@@ -1322,7 +1325,7 @@ function revFieldMouseLine pField
   if tMouseLine > the num of lines in the text of pField
   then return empty
   else return tMouseLine
-end revFieldMouseLine
+end oxtFieldMouseLine
 
 on log pMsg
   put pMsg & return after msg

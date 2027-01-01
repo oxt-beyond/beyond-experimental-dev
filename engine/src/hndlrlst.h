@@ -37,14 +37,22 @@ public:
 	OXTHandlerArray(void);
 	~OXTHandlerArray(void);
 
-	// Destroy the list of handlers.
+	// Destroy the list of handlers, and the other names they have.
 	void clear(void);
 
 	// Sort the list of handlers ready for finding.
 	void sort(void);
 
-	// Find the handler with the given name.
+	// Find the handler with the given name. OXT-Beyond: a handler that is
+	// written with the name comes before one that has it as another name.
 	OXTHandler *find(OXTNameRef name);
+
+	// OXT-Beyond: gives each handler that is not private, and whose name
+	// begins with p_beginning, another name, which begins with p_other
+	// instead (or, if not p_begins, the one handler of that name the name
+	// p_other). It must be called after sort. A name that a handler has
+	// already is left to it.
+	void addothernames(OXTStringRef p_other, OXTStringRef p_beginning, bool p_begins);
 
 	// Return the list of handler pointers.
 	OXTHandler **get(void)
@@ -70,7 +78,20 @@ private:
 	uint32_t m_count;
 	OXTHandler **m_handlers;
 
+	// OXT-Beyond: the other names of the handlers (addothernames), in the
+	// order of the names' keys, as the handlers are
+	struct OtherName
+	{
+		OXTNameRef name;
+		OXTHandler *handler;
+	};
+	uint32_t m_other_count;
+	OtherName *m_others;
+
 	static int compare_handler(const void *a, const void *b);
+
+	// The place of the name among the other names, or where it would be
+	bool findother(OXTNameRef name, uint32_t& r_index);
 };
 
 typedef bool (*OXTHandlerlistListConstantsCallback)(void *p_context, OXTHandlerConstantInfo *info);
@@ -143,6 +164,9 @@ public:
 	Exec_stat findhandler(Handler_type, OXTNameRef name, OXTHandler *&);
 	bool hashandler(Handler_type type, OXTNameRef name);
 	void addhandler(Handler_type type, OXTHandler *handler);
+	// OXT-Beyond: gives the handlers named p_name the name p_other too. With
+	// a * at the end of both, those whose name begins so
+	void addothernames(OXTStringRef p_other, OXTStringRef p_name);
 
 	uindex_t getnglobals(void);
 	OXTVariable *getglobal(uindex_t p_index);

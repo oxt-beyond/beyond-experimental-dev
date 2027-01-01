@@ -9,7 +9,7 @@ on mouseup
   answer warning "Really delete image ID" && word -1 of fld "image id" & "from this image library?" with "Cancel" or "Delete" as sheet
   if it is "Cancel" then exit mouseUp
   put the label of btn "library chooser" into pWhich
-  put revLibraryStackName(pWhich) into tStackName
+  put oxtLibraryStackName(pWhich) into tStackName
   put word -1 of fld "image id" into tImageID
   set the defaultStack to tStackName
   repeat with c = 1 to the number of cds

@@ -1,0 +1,47 @@
+Name: oxtBrowserBack
+
+Synonyms: revBrowserBack, xbrowser_back
+
+Type: command
+
+Syntax: oxtBrowserBack <instanceId>
+
+Syntax: XBrowser_Back [<instanceId>]
+
+Summary:
+Go back in the specified browser.
+
+Introduced: 2.8.1
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+oxtBrowserBack tBrowserId
+
+Parameters:
+instanceId:
+The integer identifier of a browser object.
+
+The result:
+The <oxtBrowserBack> command places empty into the <result>.
+
+Description:
+The <oxtBrowserBack> command navigates one page backwards in the browser
+specified by <instanceId>.
+
+>*Note:* For general information on using the browser library, see the
+> notes in the <oxtBrowserOpen> <function> reference.
+
+>*Note:* The word <oxtBrowserBack> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtBrowserNavigate (command), result (function),
+oxtBrowserOpen (function), function (glossary)
+

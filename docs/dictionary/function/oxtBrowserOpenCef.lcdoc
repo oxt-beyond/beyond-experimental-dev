@@ -1,0 +1,81 @@
+Name: oxtBrowserOpenCef
+
+Synonyms: revBrowserOpenCef
+
+Type: function
+
+Syntax: oxtBrowserOpenCef( <windowId> [, <url> ] )
+
+Summary:
+Opens and initialises a new Chrome-based browser.
+
+Introduced: 6.7
+
+OS: windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+local tBrowserId
+put oxtBrowserOpenCef(the windowId \
+      of this stack, "http://www.OpenXTalk.org" ) into tBrowserId
+if tBrowserId is not an integer then
+  answer "Failed to open browser"
+end if
+
+Example:
+local tBrowserId, tFile   
+answer file "Please choose a file to display"
+if the result is not "cancel" then
+  put it into tFile
+  put oxtBrowserOpenCef(the windowId \
+        of this stack, "file://" & tFile) into tBrowserId
+end if
+
+Parameters:
+windowID:
+the operating system ID for a stack window as given by the stack
+windowID property.
+
+url:
+the initial url to navigate to when opening the browser. The URL can be
+a page from a web server, beginning "http://", or a local file,
+beginning "file://"
+
+Returns:
+The <oxtBrowserOpenCef> function returns a value. If successful this
+will be an integer browser instance id, if unsuccessful, the result will
+be empty.
+
+The result:
+If successful this will be an integer browser instance id, if
+unsuccessful, the result will be empty.
+
+Description:
+The <oxtBrowserOpenCef> function creates a new Chrome-baseed browser in
+the window with the given windowId. If a url is given, the browser
+immediately navigates to this url.
+
+The <oxtBrowserOpenCef> function creates a new Chrome-baseed browser in
+the window with the given windowId. If a url is given, the browser
+immediately navigates to this url.
+
+>*Note:* The word <oxtBrowserOpenCef> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+Changes:
+In OpenXTalk 8.0+, this function is no longer supported on Mac.
+
+References: oxtBrowserStop (command), oxtBrowserPrint (command),
+oxtBrowserSet (command), oxtBrowserMakeTextBigger (command),
+oxtBrowserNavigate (command), oxtBrowserAddJavaScriptHandler (command),
+oxtBrowserRemoveJavaScriptHandler (command), oxtBrowserClose (command),
+browserOver (message), browserNewInstance (message),
+browserNewUrlWindow (message), browserDownloadRequest (message),
+browserNavigateCompleteFrame (message)
+

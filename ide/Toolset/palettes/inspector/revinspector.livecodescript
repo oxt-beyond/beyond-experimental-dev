@@ -11,25 +11,25 @@ on preOpenStack
 end preOpenStack
 
 on inspectorMessagesRegister
-   revIDESubscribe "ideSelectedObjectChanged"
-   revIDESubscribe "ideResumeStack"
-   revIDESubscribe "ideNewStack"
-   revIDESubscribe "ideInspectObjects"
-   revIDESubscribe "ideCloseStack"
-   revIDESubscribe "ideNameChanged"
-   revIDESubscribe "ideMainstackChanged"
-   revIDESubscribe "ideDestroyStack"
+   oxtIDESubscribe "ideSelectedObjectChanged"
+   oxtIDESubscribe "ideResumeStack"
+   oxtIDESubscribe "ideNewStack"
+   oxtIDESubscribe "ideInspectObjects"
+   oxtIDESubscribe "ideCloseStack"
+   oxtIDESubscribe "ideNameChanged"
+   oxtIDESubscribe "ideMainstackChanged"
+   oxtIDESubscribe "ideDestroyStack"
 end inspectorMessagesRegister
 
 on inspectorMessagesDeRegister
-   revIDEUnsubscribe "ideSelectedObjectChanged"
-   revIDEUnsubscribe "ideResumeStack"
-   revIDEUnsubscribe "ideInspectObjects"
-   revIDEUnsubscribe "ideNewStack"
-   revIDEUnsubscribe "ideCloseStack"
-   revIDEUnsubscribe "ideNameChanged"
-   revIDEUnsubscribe "ideMainstackChanged"
-   revIDEUnsubscribe "ideDestroyStack"
+   oxtIDEUnsubscribe "ideSelectedObjectChanged"
+   oxtIDEUnsubscribe "ideResumeStack"
+   oxtIDEUnsubscribe "ideInspectObjects"
+   oxtIDEUnsubscribe "ideNewStack"
+   oxtIDEUnsubscribe "ideCloseStack"
+   oxtIDEUnsubscribe "ideNameChanged"
+   oxtIDEUnsubscribe "ideMainstackChanged"
+   oxtIDEUnsubscribe "ideDestroyStack"
 end inspectorMessagesDeRegister 
 
 on inspectorCloseAll
@@ -72,7 +72,7 @@ on ideInspectObjects pObjects, pFollowing
    if pObjects is not empty then
       put pObjects into tSelectedObjects
    else
-      put revIDESelectedObjects() into tSelectedObjects
+      put oxtIDESelectedObjects() into tSelectedObjects
    end if
    
    local tStackName, tIndex, tTargetInspector, tKeys
@@ -131,7 +131,7 @@ on ideInspectObjects pObjects, pFollowing
    if pFollowing is not true or the mode of stack tTargetInspector is 0 \
          or not the visible of stack tTargetInspector \
          or the iconic of stack tTargetInspector \
-         or not revIDERaisedWindowTakesKeyboard() then
+         or not oxtIDERaisedWindowTakesKeyboard() then
       palette stack tTargetInspector
    end if
    unlock messages
@@ -157,7 +157,7 @@ on inspectorPositionPalette pIndex, pSelObj
    local tStackName
    put inspectorStackName(pIndex) into tStackName
    local tRect
-   put revIDEGetPreference("palette_rect_" & tStackName) into tRect
+   put oxtIDEGetPreference("palette_rect_" & tStackName) into tRect
    
    if __isRect(tRect) then
       set the topleft of stack tStackName to item 1 to 2 of tRect
@@ -172,7 +172,7 @@ on inspectorPositionPalette pIndex, pSelObj
             the left of stack tPrevInspector + kNewInspectorOffset, the top of stack tPrevInspector + kNewInspectorOffset
    else
       local tScreenWidth, tScreenRect
-      put revIDEStackScreenRect(tStackName, true) into tScreenRect
+      put oxtIDEStackScreenRect(tStackName, true) into tScreenRect
       put item 3 of tScreenRect - item 1 of tScreenRect into tScreenWidth
       set the top of stack tStackName to the top of the topstack            
       # AL-2015-09-09: [[ Bug 15745 ]] Try and place PI to left of stack if it doesn't fit on the right
@@ -184,8 +184,8 @@ on inspectorPositionPalette pIndex, pSelObj
          set the left of stack tStackName to the right of the topstack + kNewInspectorOffset
       end if
       
-      if intersect(the long id of stack tStackName, revIDEStackOfObject(line 1 of pSelObj)) then
-         revIDEPositionPaletteDefault tStackName
+      if intersect(the long id of stack tStackName, oxtIDEStackOfObject(line 1 of pSelObj)) then
+         oxtIDEPositionPaletteDefault tStackName
       end if
    end if
 end inspectorPositionPalette
@@ -258,10 +258,10 @@ on ideSelectedObjectChanged
    
    
    local tObjects
-   put revIDESelectedObjects() into tObjects
+   put oxtIDESelectedObjects() into tObjects
    
    local tStack
-   put revIDEStackOfObject(line 1 of tObjects) into tStack
+   put oxtIDEStackOfObject(line 1 of tObjects) into tStack
    
    if exists(tStack) then
       # If the object is on an inspector stack, lock it
@@ -324,7 +324,7 @@ function absoluteRectOfObject pObjectData
    # Make sure left of group is left of stack
    put 0 into item 1 of tRect
    
-   return revIDERelativeRectToAbsolute(tRect, the long id of stack tInspector)
+   return oxtIDERelativeRectToAbsolute(tRect, the long id of stack tInspector)
 end absoluteRectOfObject
 
 on highlightObject pObjectData

@@ -30,14 +30,14 @@ downloads, checks and installs into the user's own folders:
 
   a runtime pack     the runtime of one build target, laid out as the
                      program's Runtime folder holds it, installed into
-                     revEnvironmentUserRuntimePackPath() ("<user Runtime
+                     oxtEnvironmentUserRuntimePackPath() ("<user Runtime
                      folder>/<version>"), where the standalone builders
                      look after the program's Runtime folder
                      (ide-support/revsblibrary.livecodescript
-                     revSBRuntimeRootFor);
+                     oxtSBRuntimeRootFor);
   an extension pack  one xTalk Suite member's extensions, each an .lce
                      package, which the IDE installs as the Extension
-                     Manager installs any .lce (revIDEExtensionInstall).
+                     Manager installs any .lce (oxtIDEExtensionInstall).
 
 Subcommands:
 

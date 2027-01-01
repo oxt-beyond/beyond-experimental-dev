@@ -3,7 +3,7 @@ script "TestDebuggerStaleBreakpoints"
 -- (ide/Toolset/libraries/revdebuggerlibrary.livecodescript) with a
 -- breakpoint and a watch saved in a stack for a control that has since
 -- been deleted. Activating them (as the library's preOpenStack frontscript
--- does before it passes the message, and revDebuggerEnable does for every
+-- does before it passes the message, and oxtDebuggerEnable does for every
 -- open stack) stopped with an error at that entry, so on opening such a
 -- stack its own preOpenStack never ran (OXT DPE, Mark Wieder's fix). The
 -- entry is now skipped, and the others are still activated. Clearing the
@@ -17,10 +17,15 @@ local sFound
 on TestSetup
    put there is a stack "revdebuggerlibrary" into sFound
    start using stack (TestGetIDERepositoryPath() & "/Toolset/libraries/revmetadatalibrary.livecodescript")
-   start using stack (TestGetIDERepositoryPath() & "/Toolset/libraries/revcommonlibrary.livecodescript")
    get the long id of stack (TestGetIDERepositoryPath() & "/Toolset/libraries/revdebuggerlibrary.livecodescript")
    create stack kStack
    set the defaultStack to kStack
+   -- (by its script: an app has a library of this name already, the one
+   -- it was built with, and the engine would take that for the file's)
+   create button "Common library"
+   set the script of button "Common library" of stack kStack to line 2 to -1 of \
+         url ("file:" & TestGetIDERepositoryPath() & "/Toolset/libraries/revcommonlibrary.livecodescript")
+   insert the script of button "Common library" of stack kStack into back
    create button "Kept"
    set the script of button "Kept" of stack kStack to "on mouseUp" & return & "beep" & return & "end mouseUp"
 end TestSetup
@@ -28,7 +33,10 @@ end TestSetup
 on TestTeardown
    set the breakpoints to empty
    set the watchedVariables to empty
-   if there is a stack kStack then delete stack kStack
+   if there is a stack kStack then
+      remove the script of button "Common library" of stack kStack from back
+      delete stack kStack
+   end if
    if there is a stack "revdebuggerlibrary" and not sFound then
       delete stack "revdebuggerlibrary"
    end if
@@ -43,15 +51,15 @@ private command __Save pBreakpoints, pWatches
       put "active" & return after tStates
    end repeat
    delete the last char of tStates
-   revMetadataSet the long id of stack kStack, "general", "breakpoints", pBreakpoints
-   revMetadataSet the long id of stack kStack, "general", "breakpointstates", tStates
+   oxtMetadataSet the long id of stack kStack, "general", "breakpoints", pBreakpoints
+   oxtMetadataSet the long id of stack kStack, "general", "breakpointstates", tStates
    put empty into tStates
    repeat for each line tLine in pWatches
       put "active" & return after tStates
    end repeat
    delete the last char of tStates
-   revMetadataSet the long id of stack kStack, "general", "watches", pWatches
-   revMetadataSet the long id of stack kStack, "general", "watchstates", tStates
+   oxtMetadataSet the long id of stack kStack, "general", "watches", pWatches
+   oxtMetadataSet the long id of stack kStack, "general", "watchstates", tStates
 end __Save
 
 on TestStaleEntriesAreSkipped
@@ -59,7 +67,7 @@ on TestStaleEntriesAreSkipped
    put the id of button "Kept" of stack kStack into tKeptId
    -- What the entries that resolve activate on their own
    __Save tKeptId & ",2", "0,,tStackVar" & return & tKeptId & ",mouseUp,tKept"
-   dispatch "revDebuggerEnable" to stack "revdebuggerlibrary"
+   dispatch "oxtDebuggerEnable" to stack "revdebuggerlibrary"
    local tBreakpoints, tWatches
    put the breakpoints into tBreakpoints
    put the watchedVariables into tWatches
@@ -67,11 +75,11 @@ on TestStaleEntriesAreSkipped
    -- error came before the entries that resolve
    __Save kMissingId & ",2" & return & tKeptId & ",2", \
          kMissingId & ",mouseUp,tGone" & return & "0,,tStackVar" & return & tKeptId & ",mouseUp,tKept"
-   -- revDebuggerEnable adds to the watches already active, so start again
+   -- oxtDebuggerEnable adds to the watches already active, so start again
    set the watchedVariables to empty
    local tError
    try
-      dispatch "revDebuggerEnable" to stack "revdebuggerlibrary"
+      dispatch "oxtDebuggerEnable" to stack "revdebuggerlibrary"
    catch tError
    end try
    TestDiagnostic tError
@@ -89,7 +97,7 @@ on TestEntriesThatResolve
    local tKeptId
    put the id of button "Kept" of stack kStack into tKeptId
    __Save tKeptId & ",2", empty
-   dispatch "revDebuggerEnable" to stack "revdebuggerlibrary"
+   dispatch "oxtDebuggerEnable" to stack "revdebuggerlibrary"
    TestAssert "the breakpoint is active", \
          (the long id of button "Kept" of stack kStack & ",2") is among the lines of the breakpoints
 end TestEntriesThatResolve
@@ -107,25 +115,25 @@ on TestDroppedBreakpointLeavesStatesAndConditions
    set the defaultStack to kStack
    create button "Other"
    put the id of it into tOtherId
-   revMetadataSet tStack, "general", "breakpoints", \
+   oxtMetadataSet tStack, "general", "breakpoints", \
          kMissingId & ",2" & return & tKeptId & ",2" & return & tOtherId & ",3"
-   revMetadataSet tStack, "general", "breakpointstates", \
+   oxtMetadataSet tStack, "general", "breakpointstates", \
          "active" & return & "inactive" & return & "active"
-   revMetadataSet tStack, "general", "breakpointconditions", \
+   oxtMetadataSet tStack, "general", "breakpointconditions", \
          "tGone is 1" & return & empty & return & "tOther is 2"
    local tListed
-   dispatch function "revDebuggerListBreakpoints" to stack "revdebuggerlibrary" with the long id of button "Kept" of stack kStack
+   dispatch function "oxtDebuggerListBreakpoints" to stack "revdebuggerlibrary" with the long id of button "Kept" of stack kStack
    put the result into tListed
    TestAssert "the kept control's breakpoint is listed", \
          tListed is (the long id of button "Kept" of stack kStack & ",2")
    TestAssert "the deleted control's breakpoint is dropped", \
-         revMetadataGet(tStack, "general", "breakpoints") is \
+         oxtMetadataGet(tStack, "general", "breakpoints") is \
          (tKeptId & ",2" & return & tOtherId & ",3")
    TestAssert "the breakpoints after it keep their states", \
-         revMetadataGet(tStack, "general", "breakpointstates") is ("inactive" & return & "active")
+         oxtMetadataGet(tStack, "general", "breakpointstates") is ("inactive" & return & "active")
    TestAssert "the breakpoints after it keep their conditions", \
-         revMetadataGet(tStack, "general", "breakpointconditions") is (empty & return & "tOther is 2")
-   dispatch function "revDebuggerListBreakpointStates" to stack "revdebuggerlibrary" with the long id of button "Kept" of stack kStack
+         oxtMetadataGet(tStack, "general", "breakpointconditions") is (empty & return & "tOther is 2")
+   dispatch function "oxtDebuggerListBreakpointStates" to stack "revdebuggerlibrary" with the long id of button "Kept" of stack kStack
    TestAssert "the library gives the kept breakpoint's own state", the result is "inactive"
 end TestDroppedBreakpointLeavesStatesAndConditions
 
@@ -138,19 +146,19 @@ on TestDuplicateBreakpointLeavesStatesAndConditions
    set the defaultStack to kStack
    create button "Other"
    put the id of it into tOtherId
-   revMetadataSet tStack, "general", "breakpoints", \
+   oxtMetadataSet tStack, "general", "breakpoints", \
          tKeptId & ",2" & return & tKeptId & ",2" & return & tOtherId & ",3"
-   revMetadataSet tStack, "general", "breakpointstates", \
+   oxtMetadataSet tStack, "general", "breakpointstates", \
          "inactive" & return & "active" & return & "active"
-   revMetadataSet tStack, "general", "breakpointconditions", \
+   oxtMetadataSet tStack, "general", "breakpointconditions", \
          empty & return & "tTwice is 1" & return & "tOther is 2"
-   dispatch function "revDebuggerListBreakpoints" to stack "revdebuggerlibrary" with the long id of button "Kept" of stack kStack
+   dispatch function "oxtDebuggerListBreakpoints" to stack "revdebuggerlibrary" with the long id of button "Kept" of stack kStack
    TestAssert "one copy of the breakpoint is kept", \
-         revMetadataGet(tStack, "general", "breakpoints") is (tKeptId & ",2" & return & tOtherId & ",3")
+         oxtMetadataGet(tStack, "general", "breakpoints") is (tKeptId & ",2" & return & tOtherId & ",3")
    TestAssert "the first copy's state is kept, and the next entry's own", \
-         revMetadataGet(tStack, "general", "breakpointstates") is ("inactive" & return & "active")
+         oxtMetadataGet(tStack, "general", "breakpointstates") is ("inactive" & return & "active")
    TestAssert "the next entry keeps its condition", \
-         revMetadataGet(tStack, "general", "breakpointconditions") is (empty & return & "tOther is 2")
+         oxtMetadataGet(tStack, "general", "breakpointconditions") is (empty & return & "tOther is 2")
 end TestDuplicateBreakpointLeavesStatesAndConditions
 
 -- A watch saved for a deleted control is dropped when a watch is added;
@@ -159,14 +167,14 @@ on TestDroppedWatchLeavesStates
    local tKeptId, tStack
    put the long id of stack kStack into tStack
    put the id of button "Kept" of stack kStack into tKeptId
-   revMetadataSet tStack, "general", "watches", \
+   oxtMetadataSet tStack, "general", "watches", \
          kMissingId & ",mouseUp,tGone" & return & tKeptId & ",mouseUp,tKept" & return & tKeptId & ",mouseUp,tSecond"
-   revMetadataSet tStack, "general", "watchstates", \
+   oxtMetadataSet tStack, "general", "watchstates", \
          "active" & return & "inactive" & return & "active"
-   dispatch "revDebuggerAddWatch" to stack "revdebuggerlibrary" with the long id of button "Kept" of stack kStack, "mouseUp", "tNew"
+   dispatch "oxtDebuggerAddWatch" to stack "revdebuggerlibrary" with the long id of button "Kept" of stack kStack, "mouseUp", "tNew"
    local tWatches, tStates
-   put revMetadataGet(tStack, "general", "watches") into tWatches
-   put revMetadataGet(tStack, "general", "watchstates") into tStates
+   put oxtMetadataGet(tStack, "general", "watches") into tWatches
+   put oxtMetadataGet(tStack, "general", "watchstates") into tStates
    TestDiagnostic tWatches
    TestDiagnostic tStates
    TestAssert "the deleted control's watch is dropped", kMissingId is not in tWatches

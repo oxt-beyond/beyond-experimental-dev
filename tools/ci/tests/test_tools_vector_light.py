@@ -65,7 +65,7 @@ class ThePalette(unittest.TestCase):
         case = down[down.index('case "graphic tool"'):]
         case = case[:case.index('break')]
         was = case.index('put the tool into tWasTool')
-        choose = case.index('revIDESetTool the cToolName of the target')
+        choose = case.index('oxtIDESetTool the cToolName of the target')
         light = case.index('if tWasTool is the cToolName of the target then ideToolChanged')
         self.assertLess(was, choose)
         self.assertLess(choose, light)

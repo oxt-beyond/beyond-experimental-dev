@@ -19,12 +19,12 @@ on initialize
    local tStandaloneSettingsA
    put getSettings() into tStandaloneSettingsA
    
-   set the visible of tEnableButton to revEngineCheck("Emscripten")
+   set the visible of tEnableButton to oxtEngineCheck("Emscripten")
    set the hilite of tEnableButton to (tStandaloneSettingsA["Emscripten"] is true)
    
    -- Decide whether user is permitted to do HTML5 deployment
    local tHaveLicense
-   if revLicenseType() is "community" then
+   if oxtLicenseType() is "community" then
       put true into tHaveLicense
    else if ("HTML5" is among the items of line 5 of the revLicenseInfo) then
       put true into tHaveLicense
@@ -69,7 +69,7 @@ end emscriptenBuyNow
 
 --------------------------------------------------------------------------------
 -- OXT-Beyond: the settings of the page that the builder writes
--- (revsaveasemscriptenstandalone.livecodescript): its title, its icon, its
+-- (oxtSaveAsEmscriptenStandalone.livecodescript): its title, its icon, its
 -- splash image, its colour, where the main stack is in it and its
 -- appearance, each under the key
 -- "emscripten,<setting>" of the standalone settings. OpenXTalk Lite moved
@@ -126,7 +126,7 @@ private command __EnsureWebSettings
    -- The heading, with its line
    put __CopyControl(the long id of field "Icon Label" of tWindows, "emscriptenPageHeading") into tControl
    set the htmlText of tControl to "<p><b>Web Page</b></p>"
-   revFontApplySystemStyle tControl, empty, "bold"
+   oxtFontApplySystemStyle tControl, empty, "bold"
    put __CopyControl(the long id of graphic id 1620 of tWindows, "emscriptenPageLine") into tControl
    
    -- A label for each setting, as the Windows card's "Application Icon:"

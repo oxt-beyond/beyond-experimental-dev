@@ -9,7 +9,7 @@ on mouseUp
   put the hilitedStacks of field "stacks" into tStacks
   repeat for each line tStack in tStacks
     set the cRevStandaloneSettings["destroyStack"] of stack tStack to the hilite of me
-    revSetEdit the mainstack of stack tStack
+    oxtSetEdit the mainstack of stack tStack
   end repeat
-  revSetEdit
+  oxtSetEdit
 end mouseUp

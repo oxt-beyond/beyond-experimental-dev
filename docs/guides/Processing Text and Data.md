@@ -888,7 +888,7 @@ functions. The **URLEncode** function will make text safe to use with a
 URL – for example it will replace *space* with *+*. These functions are
 particularly useful if you are posting data to a web form using the
 **POST** command, using the **launch URL** command or sending email
-using the **revMail** function. For more information see the *Dictionary*.
+using the **oxtMail** function. For more information see the *Dictionary*.
 
 | **Text:**                    | **URL Encoded result:**              |
 |------------------------------|--------------------------------------|                              
@@ -1063,16 +1063,16 @@ This section discusses using the XML library in detail.
 
 In order to work with an XML document, you start by creating an XML tree
 of that document in memory. There are two functions
-**revXMLCreateTreeFromFile** and **revXMLCreateTree**. Use the former to
+**oxtXMLCreateTreeFromFile** and **oxtXMLCreateTree**. Use the former to
 load XML document from a file and create a tree in memory, use the
 latter to create an XML tree from another data source such as a
 variable, field or download.
 
-	revXMLCreateTree(XMLText, dontParseBadData, createTree, sendMessages)
-	revXMLCreateTreeFromFile(filePath, dontParseBadData, createTree, sendMessages)
+	oxtXMLCreateTree(XMLText, dontParseBadData, createTree, sendMessages)
+	oxtXMLCreateTreeFromFile(filePath, dontParseBadData, createTree, sendMessages)
 
-In **revXMLCreateTree** the *XMLText*is the string containing the XML.
-In **revXMLCreateTreeFromFile** this parameter is replaced with the
+In **oxtXMLCreateTree** the *XMLText*is the string containing the XML.
+In **oxtXMLCreateTreeFromFile** this parameter is replaced with the
 *filePath* – the file path to the XML document. Both functions return a
 single value – the ID of the tree that has been created.
 
@@ -1112,28 +1112,28 @@ information from within the tree.
 > **Note:** All the examples in this section assume that we have loaded
 > the XML tree depicted in the figure below – XML Tree Representation of a
 > Stack, above. We assume that you have loaded this tree using the
-> `revXMLCreateTree`function described above, and that this function has
+> `oxtXMLCreateTree`function described above, and that this function has
 > returned a value of 1 as the ID of the tree.
 
 **Retrieving the Root Node**
 
 To retrieve the *root node* from your XML tree, use the
-**revXMLRootNode** function.
+**oxtXMLRootNode** function.
 
-	revXMLRootNode(treeID)
+	oxtXMLRootNode(treeID)
 
 The *treeID* contains the ID of the XML tree you want to access. For
 example, using the following function with sample tree depicted above:
 
-	put revXMLRootNode(1) into tRootNode
+	put oxtXMLRootNode(1) into tRootNode
 
 Results in *tRootNode* containing: *stackFile*
 
 **Retrieving the First Child Element in a Node**
 
-To retrieve the first child element use **revXMLFirstChild**.
+To retrieve the first child element use **oxtXMLFirstChild**.
 
-	revXMLFirstChild(treeID,parentNode)
+	oxtXMLFirstChild(treeID,parentNode)
 
 The *parentNode* contains the path to the node we want to retrieve the
 first child from. Nodes are referenced using a file-path like format
@@ -1142,18 +1142,18 @@ with / used to denote the root and delimit nodes.
 We can use this function on our sample XML as follows:
 
 	-- pass the *stackFile* result in retrieved in tRootNode
-	-- to the revXMLFirstChild function:
-	put revXMLFirstChild(1,tRootNode) into tFirstChild
+	-- to the oxtXMLFirstChild function:
+	put oxtXMLFirstChild(1,tRootNode) into tFirstChild
 	-- EQUIVALENT to the following:
-	put revXMLFirstChild(1,"stackFile") into tFirstChild
+	put oxtXMLFirstChild(1,"stackFile") into tFirstChild
 
 This results in *tFirstChild* containing: */stackFile/stack*
 
 **Retrieving a list of Children in a Node**
 
-To retrieve a list of children of a node use **revXMLChildNames**.
+To retrieve a list of children of a node use **oxtXMLChildNames**.
 
-	revXMLChildNames(treeID, startNode, nameDelim, childName,includeChildCount)
+	oxtXMLChildNames(treeID, startNode, nameDelim, childName,includeChildCount)
 
 The *nameDelim* is the delimiter that separates each name that is
 returned. To get a list of names, specify return.
@@ -1165,7 +1165,7 @@ square brackets next to the name.
 
 We can use this function on our sample XML as follows:
 
-	put revXMLChildNames(1,"/stackFile/stack", return, "card", true) into tNamesList
+	put oxtXMLChildNames(1,"/stackFile/stack", return, "card", true) into tNamesList
 
 This results in *tNamesList* containing:
 
@@ -1176,9 +1176,9 @@ This results in *tNamesList* containing:
 **Retrieving the Contents of the Children in a Node**
 
 To retrieve a list of children of a node including their contents, use
-**revXMLChildContents**.
+**oxtXMLChildContents**.
 
-	revXMLChildContents(treeID,startNode,tagDelim,nodeDelim, includeChildCount,depth)
+	oxtXMLChildContents(treeID,startNode,tagDelim,nodeDelim, includeChildCount,depth)
 
 See above for an explanation of *treeID*, *startNode* and *tagDelim*.
 
@@ -1190,7 +1190,7 @@ If you use –1 as the depth then all children are return.
 
 Using this function on our example XML file as follows:
 
-	put revXMLChildContents(1, "/stackFile/stack", space, return, true, -1) into tContents
+	put oxtXMLChildContents(1, "/stackFile/stack", space, return, true, -1) into tContents
 
 This results in *tContents* containing:
 
@@ -1206,38 +1206,38 @@ This results in *tContents* containing:
 
 **Retrieving the Number of Children in a Node**
 
-To retrieve the number of children of a node **revXMLNumberOfChildren**.
+To retrieve the number of children of a node **oxtXMLNumberOfChildren**.
 
-	revXMLNumberOfChildren(treeID,startNode,childName,depth)
+	oxtXMLNumberOfChildren(treeID,startNode,childName,depth)
 
 See above for an explanation of *treeID*, *startNode, childName* and
 *depth*.
 
 Using this function on our example XML file as follows:
 
-	put revXMLNumberOfChildren(1, "/stackFile/stack", "card", -1)into tContents
+	put oxtXMLNumberOfChildren(1, "/stackFile/stack", "card", -1)into tContents
 
 This results in *tContents* containing: *2*
 
 **Retrieving the Parent of a Node**
 
-To retrieve a node’s parent use the **revXMLParent** function.
+To retrieve a node’s parent use the **oxtXMLParent** function.
 
-	revXMLParent(treeID,childNode)
+	oxtXMLParent(treeID,childNode)
 
 See above for an explanation of *treeID* and *startNode*.
 
 Using this function on our example XML file as follows:
 
-	put revXMLParent(1,"stackFile/stack") into tParent
+	put oxtXMLParent(1,"stackFile/stack") into tParent
 
 Results in *tParent* containing: */stackFile*
 
 **Retrieving an Attributes from a Node**
 
-To retrieve an attribute from a node use **revXMLAttribute**.
+To retrieve an attribute from a node use **oxtXMLAttribute**.
 
-	revXMLAttribute(treeID,node,attributeName)
+	oxtXMLAttribute(treeID,node,attributeName)
 
 See above for an explanation of *treeID* and *node*.
 
@@ -1246,15 +1246,15 @@ the value for.
 
 Using this function on our example XML file as follows:
 
-	put revXMLAttribute(1,"/stackFile/stack","rect") into tRect
+	put oxtXMLAttribute(1,"/stackFile/stack","rect") into tRect
 
 This results in *tRect* containing: *117,109,517,509*
 
 **Retrieving all Attributes from a Node**
 
-To retrieve all attributes from a node use **revXMLAttributes**.
+To retrieve all attributes from a node use **oxtXMLAttributes**.
 
-	revXMLAttributes(treeID,node,valueDelim,attributeDelim)
+	oxtXMLAttributes(treeID,node,valueDelim,attributeDelim)
 
 See above for an explanation of *treeID* and *node*.
 
@@ -1266,7 +1266,7 @@ value pair from each other.
 
 Using this function on our example XML file as follows:
 
-	put revXMLAttributes(1, "/stackFile/stack/card/field", tab, return) into tFieldAttributes
+	put oxtXMLAttributes(1, "/stackFile/stack/card/field", tab, return) into tFieldAttributes
 
 This results in *tFieldAttributes* containing:
 
@@ -1277,9 +1277,9 @@ rect 100,100,200,125
 **Retrieving the Contents of Attributes**
 
 To retrieve the contents of a specified attribute from a node and its
-children, use **revXMLAttributeValues**.
+children, use **oxtXMLAttributeValues**.
 
-	revXMLAttributeValues(treeID, startNode, childName, attributeName, delimiter, depth)
+	oxtXMLAttributeValues(treeID, startNode, childName, attributeName, delimiter, depth)
 
 See above for an explanation of *treeID*, *startNode* and *depth*.
 
@@ -1294,7 +1294,7 @@ returned.
 
 Using this function on our example XML file as follows:
 
-	put revXMLAttributeValues(1, "/stackFile/", , "rect", return, -1) into tRectsList
+	put oxtXMLAttributeValues(1, "/stackFile/", , "rect", return, -1) into tRectsList
 
 This results in *tRectsList* containing:
 
@@ -1305,15 +1305,15 @@ This results in *tRectsList* containing:
 **Retrieving the Contents of a Node**
 
 To retrieve the contents of a specified node, use
-**revXMLNodeContents**.
+**oxtXMLNodeContents**.
 
-	revXMLNodeContents(treeID, node)
+	oxtXMLNodeContents(treeID, node)
 
 See above for an explanation of *treeID* and *node*.
 
 Using this function on our example XML file as follows:
 
-	put revXMLNodeContents(1, "/stackFile/stack/card/field/htmlText") into tFieldContents
+	put oxtXMLNodeContents(1, "/stackFile/stack/card/field/htmlText") into tFieldContents
 
 This results in *tFieldContents* containing:
 
@@ -1325,17 +1325,17 @@ into text in this result.
 **Retrieving Siblings**
 
 To retrieve the contents of the siblings of a node, use
-**revXMLNextSibling** and **revXMLPreviousSibling**.
+**oxtXMLNextSibling** and **oxtXMLPreviousSibling**.
 
-	revXMLNextSibling(treeID,siblingNode)
-	revXMLPreviousSibling(treeID,siblingNode)
+	oxtXMLNextSibling(treeID,siblingNode)
+	oxtXMLPreviousSibling(treeID,siblingNode)
 
 The *siblingNode* is the path to the node to retrieve the siblings from.
 
 Using this function on our example XML file as follows:
 
-	put revXMLPreviousSibling(1, "/stackFile/stack/card[2]") into tPrev
-	put revXMLNextSibling(1, "/stackFile/stack/card") into tNext
+	put oxtXMLPreviousSibling(1, "/stackFile/stack/card[2]") into tPrev
+	put oxtXMLNextSibling(1, "/stackFile/stack/card") into tNext
 
 This results in *tPrev* containing:
 
@@ -1347,9 +1347,9 @@ And *tNext* containing:
 
 **Searching for a Node**
 
-To search for a node based on an attribute, use **revXMLMatchingNode**.
+To search for a node based on an attribute, use **oxtXMLMatchingNode**.
 
-	revXMLMatchingNode(treeID, startNode, childName, \\ attributeName, attributeValue, depth, [caseSensitive])
+	oxtXMLMatchingNode(treeID, startNode, childName, \\ attributeName, attributeValue, depth, [caseSensitive])
 
 See above for an explanation of *treeID*, *startNode* and *depth*.
 
@@ -1365,7 +1365,7 @@ sensitive. The default is false.
 
 Using this function on our example XML file as follows:
 
-	put revXMLMatchingNode(106,"/", ,"name", "Hello", -1) into tMatch
+	put oxtXMLMatchingNode(106,"/", ,"name", "Hello", -1) into tMatch
 
 This results in *tMatch* containing:
 
@@ -1373,9 +1373,9 @@ This results in *tMatch* containing:
 
 **Retrieving an Outline of the Tree (or Portion Thereof)**
 
-To retrieve the contents of a specified node, use **revXMLTree**.
+To retrieve the contents of a specified node, use **oxtXMLTree**.
 
-	revXMLTree(treeID, startNode, nodeDelim, padding, includeChildCount, depth)
+	oxtXMLTree(treeID, startNode, nodeDelim, padding, includeChildCount, depth)
 
 See above for an explanation of *treeID*, *startNode, includeChildCount*
 and *depth*.
@@ -1387,7 +1387,7 @@ Use return to retrieve a list of nodes.
 
 Using this function on our example XML file as follows:
 
-	put revXMLTree(106,"/",return,space,true,-1) into tTree
+	put oxtXMLTree(106,"/",return,space,true,-1) into tTree
 
 This results in *tTree* containing:
 
@@ -1407,10 +1407,10 @@ card[2]
 
 **Retrieving the Tree as XML (or Portion Thereof)**
 
-To retrieve the tree as XML use **revXMLText**. Use this function to
+To retrieve the tree as XML use **oxtXMLText**. Use this function to
 save the XML to a file after modifying it.
 
-	revXMLText(treeID, startNode, [formatTree])
+	oxtXMLText(treeID, startNode, [formatTree])
 
 See above for an explanation of *treeID* and *startNode*.
 
@@ -1420,7 +1420,7 @@ with return and space characters to make it easier to read by a human.
 Using this function on our example XML file as follows:
 
 	ask file "Save XML as:"
-	put revXMLText(106,"/",true) into URL ("file:" & it)
+	put oxtXMLText(106,"/",true) into URL ("file:" & it)
 
 This results in the file the *user specifies* containing:
 
@@ -1447,24 +1447,24 @@ This results in the file the *user specifies* containing:
 **Validating against a DTD**
 
 To check the syntax of an XML file conforms to a DTD use
-**revXMLValidateDTD**. For more information on this function, see the
+**oxtXMLValidateDTD**. For more information on this function, see the
 *Dictionary*.
 
 **Listing all XML Trees in Memory**
 
-To generate a list of all XML trees in memory, use **revXMLTrees**. For
+To generate a list of all XML trees in memory, use **oxtXMLTrees**. For
 more information on this function, see the *Dictionary*.
 
 **Removing an XML Tree from Memory**
 
-To remove an XML tree from memory, use **revXMLDeleteTree**. To remove
-all XML trees from memory, use **revXMLDeleteAllTrees**. Both functions
+To remove an XML tree from memory, use **oxtXMLDeleteTree**. To remove
+all XML trees from memory, use **oxtXMLDeleteAllTrees**. Both functions
 take a single parameter – the ID of the tree to be deleted. You should
 delete a tree when you have stopped using it. For more information on
 these functions, see the *Dictionary*.
 
 Once an XML tree has been removed from memory, there is no way to get it
-back. Use the revXMLText function to retrieve the contents of the entire
+back. Use the oxtXMLText function to retrieve the contents of the entire
 tree and save it first.
 
 ### The XML Library: Editing XML
@@ -1475,9 +1475,9 @@ unloading XML.
 
 **Adding a new Child Node**
 
-To add a new node use the **revXMLAddNode** command.
+To add a new node use the **oxtXMLAddNode** command.
 
-	revXMLAddNode treeID, parentNode, nodeName, nodeContents, [location]
+	oxtXMLAddNode treeID, parentNode, nodeName, nodeContents, [location]
 
 
 See above for an explanation of *treeID*.
@@ -1493,7 +1493,7 @@ start of the child nodes.
 
 Use this function to add a button to our example XML file as follows:
 
-	revXMLAddNode 1, "/stackFile/stack/card/", "button", ""
+	oxtXMLAddNode 1, "/stackFile/stack/card/", "button", ""
 
 This results in our tree containing a new button:
 
@@ -1524,13 +1524,13 @@ This results in our tree containing a new button:
 	</stackFile>
 
 To create another node at the same level as another node, use the
-**revXMLInsertNode** command instead.
+**oxtXMLInsertNode** command instead.
 
 **Appending XML to a tree**
 
-To add a new node use the **revXMLAppend** command.
+To add a new node use the **oxtXMLAppend** command.
 
-	revXMLAppend treeID, parentNode, newXML
+	oxtXMLAppend treeID, parentNode, newXML
 
 See above for an explanation of *treeID* and *parentNode*.
 
@@ -1538,9 +1538,9 @@ The *newXML* is XML you want to append to the tree.
 
 **Moving, Copying or Deleting a Node**
 
-To move a node use the **revXMLMoveNode** command.
+To move a node use the **oxtXMLMoveNode** command.
 
-	revXMLMoveNode treeID, sourceNode, destinationNode [, location] [, relationship]
+	oxtXMLMoveNode treeID, sourceNode, destinationNode [, location] [, relationship]
 
 See above for an explanation of *treeID*.
 
@@ -1555,15 +1555,15 @@ The *relationship* allows you to specify whether to place the node
 alongside the destination as a sibling or below the destination as a
 child.
 
-To copy a node use **revXMLCopyNode**.
+To copy a node use **oxtXMLCopyNode**.
 
-To delete a node use **revXMLDeleteNode**.
+To delete a node use **oxtXMLDeleteNode**.
 
 **Putting data into a Node**
 
-To put data into a node use the **revXMLPutIntoNode** command.
+To put data into a node use the **oxtXMLPutIntoNode** command.
 
-	revXMLPutIntoNode treeID,node,newContents
+	oxtXMLPutIntoNode treeID,node,newContents
 
 See above for an explanation of *treeID* and *node*.
 
@@ -1571,9 +1571,9 @@ The *newContents* is the text that the new node will contain.
 
 **Setting an Attribute**
 
-To set an attribute use the **revXMLSetAttribute** command.
+To set an attribute use the **oxtXMLSetAttribute** command.
 
-	revXMLSetAttribute treeID,node,attributeName,newValue
+	oxtXMLSetAttribute treeID,node,attributeName,newValue
 
 See above for an explanation of *treeID* and *node*.
 
@@ -1584,7 +1584,7 @@ The *newValue* is the value to set for the attribute.
 
 Using this function to add a "showBorder" property to our field:
 
-	revXMLSetAttribute 1, "/stackFile/stack/card/button", "showBorder","true"
+	oxtXMLSetAttribute 1, "/stackFile/stack/card/button", "showBorder","true"
 
 The field tag in our tree now looks like this:
 
@@ -1592,9 +1592,9 @@ The field tag in our tree now looks like this:
 
 **Adding a DTD**
 
-To add a DTD to the tree, use the **revXMLAddDTD** command.
+To add a DTD to the tree, use the **oxtXMLAddDTD** command.
 
-	revXMLAddDTD treeID,DTDText
+	oxtXMLAddDTD treeID,DTDText
 
 See above for an explanation of *treeID*.
 

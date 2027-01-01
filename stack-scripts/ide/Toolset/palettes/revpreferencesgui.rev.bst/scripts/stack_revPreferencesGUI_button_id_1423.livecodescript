@@ -9,5 +9,5 @@ on mouseUp
    if the hilite of me is true then
       send "mbTidyUpStacks" to stack "revMenubar" in 3 ticks
    end if
-   revUpdateAB
+   oxtUpdateAB
 end mouseUp

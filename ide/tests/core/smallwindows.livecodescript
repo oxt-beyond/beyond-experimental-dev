@@ -130,7 +130,7 @@ on TestTheirArrowsAreSeenInTheDark
       put the long id of card 1 of stack tStack into tCard
       put the script of tCard into tScript
       put char offset("on preOpenStack", tScript) to offset("end preOpenStack", tScript) of tScript into tOpening
-      TestAssert tStack && "asks for its pictures when it opens", tOpening contains "revIDEIconsForAppearance"
+      TestAssert tStack && "asks for its pictures when it opens", tOpening contains "oxtIDEIconsForAppearance"
       repeat for each item tDark in "true,false"
          revIDEIconsForAppearance tCard, tDark
          put empty into tShown

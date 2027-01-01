@@ -170,11 +170,11 @@ class TheLibraryAndThePalette(unittest.TestCase):
 
     def test_each_kind_of_tool_goes_to_the_palette_with_its_number(self):
         # the whole entry is handed on, its "order" with it
-        for name, kind in (('revIDEGraphics', SHAPE_TYPE), ('revIDEGraphicTools', VECTOR_TYPE)):
+        for name, kind in (('oxtIDEGraphics', SHAPE_TYPE), ('oxtIDEGraphicTools', VECTOR_TYPE)):
             body = code(handler(self.library, name))
             self.assertIn('sClassicObjectProperties[tIndex]["type"] is "%s"' % kind, body)
             self.assertIn('put sClassicObjectProperties[tIndex] into tReturnData[tIndex]', body)
-        body = code(handler(self.library, 'revIDEClassicControls'))
+        body = code(handler(self.library, 'oxtIDEClassicControls'))
         self.assertIn('is among the items of "%s"' % ','.join(CONTROL_TYPES), body)
         self.assertIn('put sClassicObjectProperties[tIndex] into tReturnData[tIndex]', body)
 

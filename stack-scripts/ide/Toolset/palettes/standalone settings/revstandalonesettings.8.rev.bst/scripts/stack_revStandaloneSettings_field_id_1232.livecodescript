@@ -25,7 +25,7 @@ on dragDrop pWhat
   local tFiles
   put the dragData["files"] into tFiles
   if tFiles is not empty then
-    revIncludeStackFiles tFiles
+    oxtIncludeStackFiles tFiles
   end if
 end dragDrop
 

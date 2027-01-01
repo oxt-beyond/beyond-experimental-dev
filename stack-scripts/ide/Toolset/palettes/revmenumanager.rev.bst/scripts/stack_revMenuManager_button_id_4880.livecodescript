@@ -7,7 +7,7 @@ script "stack_revMenuManager_button_id_4880"
 on mouseDown
   local tName, tMnemonic, tMnemonics
   global gREVActiveMenuButton
-  revCheckNameChanged
+  oxtCheckNameChanged
   --option menu with all letters in the name of the menu button as options to set mnemonic
   put the label of gREVActiveMenuButton into tName
   put the mnemonic of gREVActiveMenuButton into tMnemonic

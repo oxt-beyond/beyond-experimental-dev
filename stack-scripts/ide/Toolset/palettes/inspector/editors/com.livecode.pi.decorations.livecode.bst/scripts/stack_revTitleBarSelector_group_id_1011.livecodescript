@@ -29,22 +29,25 @@ on openCard
    end if
    
    hilite button tDecorations of me
-   revUpdateDescription tDecorations
+   oxtUpdateDescription tDecorations
 end openCard
 
 on mouseUp
   local tDecorations
   if the owner of the target is the name of me then
     put the short name of the target into tDecorations
-    revUpdateDescription tDecorations   
+    oxtUpdateDescription tDecorations   
   end if
 end mouseUp
 
-on revUpdateDescription pDecorations
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtUpdateDescription pDecorations
   put toUpper(char 1 of pDecorations) into char 1 of pDecorations
   replace comma with comma & space in pDecorations    
   put pDecorations into fld "Description"
-end revUpdateDescription
+end oxtUpdateDescription
 
 on mouseDoubleUp
   local tTarget

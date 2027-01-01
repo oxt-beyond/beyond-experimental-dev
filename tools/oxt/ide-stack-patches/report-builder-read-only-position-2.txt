@@ -12,8 +12,8 @@ with:
 |   set the scaleFactor of stack "Report" to 1|
 |   -- OXT-Beyond: or where the user's preferences keep it, when this stack|
 |   -- could not be saved (an install for all users)|
-|   if revIDEGetPreference("cOXTReportBuilderPosition") is not empty then|
-|      set the topLeft of stack "Report" to revIDEGetPreference("cOXTReportBuilderPosition")|
+|   if oxtIDEGetPreference("cOXTReportBuilderPosition") is not empty then|
+|      set the topLeft of stack "Report" to oxtIDEGetPreference("cOXTReportBuilderPosition")|
 |   else|
 |      set the topLeft of stack "Report" to the cPosition of stack "Report"  --position, custom prop|
 |   end if|

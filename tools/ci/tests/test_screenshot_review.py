@@ -21,7 +21,7 @@ and the IDE tour's checks that hold it (tools/ci/ui-tour.livecodescript):
   #101010, colours for the light appearance, so in the dark one its lines
   were all but invisible. A patch of the binary stack
   (tools/oxt/ide-stack-patches/revscripteditor-search-results-dark-*.txt,
-  mirrored in stack-scripts/) picks them by revIDEAppearanceIsDark(); the
+  mirrored in stack-scripts/) picks them by oxtIDEAppearanceIsDark(); the
   step script-editor-search measures the first result's contrast on the
   pane.
 - On Linux and Windows the engine draws a field's selected text in the
@@ -39,7 +39,7 @@ and the IDE tour's checks that hold it (tools/ci/ui-tour.livecodescript):
 - The icons of the Standalone Settings' Inclusions card took the engine's
   colour, which on Linux is the GTK theme's: white with a dark theme, on
   the rows the IDE draws light and white. They take the colour of the
-  row's name (revIDEColor "text_1"); the step standalone-settings measures
+  row's name (oxtIDEColor "text_1"); the step standalone-settings measures
   each icon on its row.
 - Preferences' Automatic Updates pane showed OpenXTalk Lite's notes of its
   own last update as the "Summary of last update" (from
@@ -116,7 +116,7 @@ and the IDE tour's checks that hold it (tools/ci/ui-tour.livecodescript):
 - On Linux the toolbar cut "Select Grouped" off at its "S" when it was
   on (the review of the rc.6.12 pull request's tour, the dark appearance):
   a lit button's label is bold (setButtonHilite, and any button's while it
-  is pressed), and revMenubarButtonFormattedWidth measured the labels
+  is pressed), and oxtMenubarButtonFormattedWidth measured the labels
   plain. Eight of the eleven buttons were narrower than their bold words
   in DejaVu Sans ("Select Grouped" 107 of 120, "Messages" 72 of 81). Each
   label is measured plain and bold; the step menubar-modern measures every
@@ -223,7 +223,7 @@ class TheSearchResults(unittest.TestCase):
 
     CHOICE = '\n'.join((
         '   local tObjectInk, tLineInk',
-        '   if revIDEAppearanceIsDark() then',
+        '   if oxtIDEAppearanceIsDark() then',
         '      put "#AAAAAA" into tObjectInk',
         '      put "#E6E6E6" into tLineInk',
         '   else',
@@ -347,8 +347,8 @@ class TheInclusionIcons(unittest.TestCase):
 
     def test_the_row(self):
         layout = handler(read(INCLUSIONS_ROW), 'on', 'LayoutControl')
-        name = 'set the textColor of line 1 of field "description" of me to revIDEColor("text_1")'
-        icon = 'set the foregroundColor of widget "icon" of me to revIDEColor("text_1")'
+        name = 'set the textColor of line 1 of field "description" of me to oxtIDEColor("text_1")'
+        icon = 'set the foregroundColor of widget "icon" of me to oxtIDEColor("text_1")'
         self.assertIn(name, layout)
         self.assertIn(icon, layout)
         self.assertLess(layout.index(name), layout.index(icon))
@@ -965,9 +965,9 @@ class TheToolbarLabels(unittest.TestCase):
         self.assertLess(measure, body.index('set the label of button pName of group "toolbar" of me to tOldLabel'))
         # the layout sizes every button by it
         layout = handler(read(MENUBAR), 'on', 'layoutMenu')
-        self.assertIn('put revMenubarButtonFormattedWidth(tItem) into tWidth', layout)
+        self.assertIn('put oxtMenubarButtonFormattedWidth(tItem) into tWidth', layout)
         self.assertIn('return max(__buttonMaxFormattedWidth(pName), kMinimumMenuButtonWidth)',
-                      handler(read(MENUBAR), 'function', 'revMenubarButtonFormattedWidth'))
+                      handler(read(MENUBAR), 'function', 'oxtMenubarButtonFormattedWidth'))
 
     def test_the_tour_measures_it(self):
         tour = read(TOUR)

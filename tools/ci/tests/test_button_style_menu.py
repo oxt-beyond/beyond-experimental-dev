@@ -26,7 +26,7 @@ Nothing a stack holds changes: these files decide what the Inspector shows
 and what a control made from the Tools palette starts as, and every
 default (the style, the menuMode) is what it was. The IDE tour's
 inspector-button-menu step makes each kind as the palette does, turns a
-push button into a menu and back through revIDEPropertySet, and reads the
+push button into a menu and back through oxtIDEPropertySet, and reads the
 rows as the Inspector does; these tests hold the files and the step.
 
   python3 -m unittest discover -s tools/ci/tests

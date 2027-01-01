@@ -4,17 +4,20 @@
 -- Seth Morrow (2026) and Tom Perry (2025); its Git history and CHANGELOG.md
 -- say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is me then
       insert the script of me into back
-      revIDESubscribe "ideMouseMove"
+      oxtIDESubscribe "ideMouseMove"
    end if
 end extensionInitialize
 
 on extensionFinalize
    if the target is me then
       remove the script of me from back
-      revIDEUnsubscribeAll
+      oxtIDEUnsubscribeAll
    end if
 end extensionFinalize
 
@@ -29,17 +32,17 @@ local lUpdateDimensionsTimerID, lUpdateAOControlsTimerID, lLastTopStack
 -- handler of this name of its own is still asked first, as this is the
 -- last script in the message path. The scriptTextSize property is as it was.
 on scriptTextSize pSize
-   revIDESetScriptEditorTextSize pSize
+   oxtIDESetScriptEditorTextSize pSize
    if the result is not empty then
       throw "scriptTextSize:" && the result
    end if
 end scriptTextSize
 
-on revEditImage pWhichImage
-   revIDEEditImage pWhichImage
-end revEditImage
+on oxtEditImage pWhichImage
+   oxtIDEEditImage pWhichImage
+end oxtEditImage
 
-function revImageType pImageNo
+function oxtImageType pImageNo
    --take the numbered image and return a three character file extension for it
    local tHeader
    put char 1 to 100 of image pImageNo into tHeader
@@ -54,9 +57,9 @@ function revImageType pImageNo
    --default
    --edited in mc or recompressed by MC (imported BMP, XWD etc.)
    return ".ppm"
-end revImageType
+end oxtImageType
 
-function revIsPICT pWhatPath
+function oxtIsPICT pWhatPath
    --takes a valid file path and returns if PICT or not
    if not (there is a file pWhatPath) then return "error"
    
@@ -89,9 +92,9 @@ function revIsPICT pWhatPath
       put false into tFinal
    end if
    return tFinal
-end revIsPICT
+end oxtIsPICT
 
-on revCheckQuit
+on oxtCheckQuit
    global gREVShutDownList, gREVShutDown
    
    local tMainStacks
@@ -124,7 +127,7 @@ on revCheckQuit
    local tCheck
    repeat for each line l in tListOfStacks
       set the defaultStack to l
-      put revSaveCheck(l,false) into tCheck
+      put oxtSaveCheck(l,false) into tCheck
       if tCheck is false then return false -- exit appleEvent handler too
    end repeat
    set the cSelectGrouped of stack "revPreferences" to the selectGroupedControls
@@ -161,10 +164,10 @@ on revCheckQuit
    -- closes any active database connections
    local tActiveDatabase, tWorkaround
    try
-      put revdb_connections() into tActiveDatabase
+      put oxtdb_connections() into tActiveDatabase
       if tActiveDatabase is not empty then
          repeat for each item i in tActiveDatabase
-            get revdb_disconnect(i)
+            get oxtdb_disconnect(i)
          end repeat
       end if
    catch tJunk
@@ -178,71 +181,71 @@ on revCheckQuit
    set the cREVScriptSize of stack "revPreferences" to the scriptTextSize
    
    if not the secureMode then
-      revInternal__savePreferences
+      oxtInternal__SavePreferences
    end if
    put true into gREVShutDown
    
    return "quit"
-end revCheckQuit
+end oxtCheckQuit
 
 
 on shutDownRequest
-   revCheckQuit
+   oxtCheckQuit
    if the result is "quit" then pass shutDownRequest
 end shutDownRequest
 
-on revSendDimensionsUpdate
+on oxtSendDimensionsUpdate
    if lUpdateDimensionsTimerID is not empty then cancel lUpdateDimensionsTimerID
-   send "revUpdateSizeandPosition line 1 of the selobj" to me in 500 milliseconds
+   send "oxtUpdateSizeandPosition line 1 of the selobj" to me in 500 milliseconds
    put the result into lUpdateDimensionsTimerID
-end revSendDimensionsUpdate
+end oxtSendDimensionsUpdate
 
-on revUpdateSizeandPosition pTarget
+on oxtUpdateSizeandPosition pTarget
    if "development" is not in the environment
-   then exit revUpdateSizeandPosition
+   then exit oxtUpdateSizeandPosition
    
    local tPalettes
-   put revPropertyPalettes(pTarget) into tPalettes
+   put oxtPropertyPalettes(pTarget) into tPalettes
    repeat for each line l in tPalettes
       if the short name of this cd of stack l is "revSize&Position" 
       then send "revUpdatePalette" to this cd of stack l
    end repeat
-end revUpdateSizeandPosition
+end oxtUpdateSizeandPosition
 
-function revCheckEdit pTarget
+function oxtCheckEdit pTarget
    # MW-2010-10-13: [[ Bug 8940 ]] Check the 'cantSelect' of the target object before deciding whether it is editable
    if the tool is "browse tool" then
       return false
    end if
    
-   if the cantmodify of stack revTargetstack(pTarget) is true then return false -- cant edit if stack is locked (tperry 30-11-24)
+   if the cantmodify of stack oxtTargetStack(pTarget) is true then return false -- cant edit if stack is locked (tperry 30-11-24)
    
    if (pTarget is not empty and the effective cantSelect of pTarget) or \
          (pTarget is empty and the effective cantSelect of the target) then
       return false
    end if
    
-   if the mode of stack revTargetstack(pTarget) is not 1 then
+   if the mode of stack oxtTargetStack(pTarget) is not 1 then
       return false
    end if
    
    return true
-end revCheckEdit
+end oxtCheckEdit
 
-on revUpdatePalette
-end revUpdatePalette
+on oxtUpdatePalette
+end oxtUpdatePalette
 
-function revPaletteObjects
-   return revIDESelectedObjects()
-end revPaletteObjects
+function oxtPaletteObjects
+   return oxtIDESelectedObjects()
+end oxtPaletteObjects
 
-on revStandardUpdate
+on oxtStandardUpdate
    global gREVLanguageNames
    
    if the mode of stack "revIconChooser" is not 0 then close stack "revIconChooser"
    
    local tObjects
-   put revPaletteObjects() into tObjects
+   put oxtPaletteObjects() into tObjects
    
    --check the real/vs. language property names
    if the cLanguageNames of this cd is not gREVLanguageNames then
@@ -408,10 +411,10 @@ on revStandardUpdate
          else if word 1 of the name of control l is "button" then set the hilite of control l to false
       end repeat
    end if
-end revStandardUpdate
+end oxtStandardUpdate
 
 
-setProp revDisabled pBoolean
+setProp oxtDisabled pBoolean
    if word 1 of the target is "group" then
       repeat with i = 1 to the number of controls in the target
          set the disabled of control i of the target to pBoolean
@@ -419,9 +422,9 @@ setProp revDisabled pBoolean
    else
       set the disabled of the target to pBoolean
    end if
-end revDisabled
+end oxtDisabled
 
-on revBuildPalette
+on oxtBuildPalette
    --this handler builds list of which objects to enable and disable and set properties on in each palette
    --based on name and class of each object
    local tControlsList
@@ -436,9 +439,9 @@ on revBuildPalette
       answer "Palette" && the short name of the target && "rebuilt.  Save?" with "No" or "Yes"
       if it is "Yes" then save this stack
    end if
-end revBuildPalette
+end oxtBuildPalette
 
-on revMovePalettesForSheet
+on oxtMovePalettesForSheet
    -- removes palette windows that may get in the way of a sheet dialog
    local tStacksList
    put the openStacks into tStacksList
@@ -455,16 +458,16 @@ on revMovePalettesForSheet
          end if
       end if
    end repeat
-end revMovePalettesForSheet
+end oxtMovePalettesForSheet
 
--- The size of the save question's second line (see revSaveCheck): 11, or
+-- The size of the save question's second line (see oxtSaveCheck): 11, or
 -- two points less than Preferences > Appearance > Text size of dialogs,
 -- and never less than 6
-function revSaveCheckSmallSize
+function oxtSaveCheckSmallSize
    local tSize, tError
    put empty into tSize
    try
-      put revIDEDialogTextSize() into tSize
+      put oxtIDEDialogTextSize() into tSize
    catch tError
       put empty into tSize
    end try
@@ -472,13 +475,13 @@ function revSaveCheckSmallSize
       return max(6, tSize - 2)
    end if
    return 11
-end revSaveCheckSmallSize
+end oxtSaveCheckSmallSize
 
-function revSaveCheck pStack, pNoWarning
+function oxtSaveCheck pStack, pNoWarning
    if the secureMode then return true
    put the short name of stack pStack into pStack
-   if revIDEStackIsEdited(pStack) and the short name of stack \ 
-         (the mainstack of stack pStack) is not the short name of revScriptEditorMain() then
+   if oxtIDEStackIsEdited(pStack) and the short name of stack \ 
+         (the mainstack of stack pStack) is not the short name of oxtScriptEditorMain() then
       toplevel stack pStack
       
       local tStackPath
@@ -493,7 +496,7 @@ function revSaveCheck pStack, pNoWarning
       -- grows with the rest of the dialog (LittleNemo, openxtalk.org
       -- p=27683: it stayed at 11 when the dialog's text was made larger)
       local tSmall
-      put revSaveCheckSmallSize() into tSmall
+      put oxtSaveCheckSmallSize() into tSmall
       local tWarning
       if tStackPath is empty then
          put "<p><b>Do you want to save changes to stack" && quote & pStack & quote & "</b>" & "<b> before closing?</b><font size=" & quote & tSmall & quote & "></p></font>" & cr & "<p><font size=" & quote & tSmall & quote & "> </font></p>" & cr & "<p><font size=" & quote & tSmall & quote & ">If you don't save, your changes will be lost.</p>" into tWarning
@@ -515,7 +518,7 @@ function revSaveCheck pStack, pNoWarning
             answer warning tWarning with "Don't Save" or "Cancel" or "Save"
          end if
       else
-         send "revMovePalettesForSheet" to me in 50 milliseconds
+         send "oxtMovePalettesForSheet" to me in 50 milliseconds
          if pNoWarning then 
             answer warning tWarning with "Don't Save" or "Save" as sheet
          else 
@@ -526,21 +529,21 @@ function revSaveCheck pStack, pNoWarning
       switch it
          case "Save"
             if the effective filename of stack pStack is not empty then 
-               revSave pStack
+               oxtSave pStack
                if the result is not empty then 
                   return false
                end if
             else 
                # OK-2007-09-26 : Bug 5434. It is possible that the user may change their mind after the save dialog appears. In this case
-               # revSaveAs has been modified to return a value in the result, which we check for here.
-               revSaveAs pStack
+               # oxtSaveAs has been modified to return a value in the result, which we check for here.
+               oxtSaveAs pStack
                if the result is not empty then
                   return false
                end if
             end if
             break
          case "Don't Save"
-            revIDESetUnedited pStack
+            oxtIDESetUnedited pStack
             break
          case "Cancel"
             return false
@@ -553,7 +556,7 @@ function revSaveCheck pStack, pNoWarning
       unlock messages
    end if
    return true
-end revSaveCheck
+end oxtSaveCheck
 
 on appleEvent p1, p2, p3
    if p1&p2 is "aevtodoc" then
@@ -584,20 +587,20 @@ on appleEvent p1, p2, p3
 end appleEvent
 
 # OK-2007-11-27 : Tidied up
-on revSave pWhichStack
-   revIDESaveStack the long ID of stack pWhichStack
-end revSave
+on oxtSave pWhichStack
+   oxtIDESaveStack the long ID of stack pWhichStack
+end oxtSave
 
 # OK-2007-09-26 : Modified to return a value in the result if the stack is not saved
-on revSaveAs pShortName, pSubstackOnly
-   revIDEActionSaveStackAs the long id of stack pShortName, pSubstackOnly
-end revSaveAs
+on oxtSaveAs pShortName, pSubstackOnly
+   oxtIDEActionSaveStackAs the long id of stack pShortName, pSubstackOnly
+end oxtSaveAs
 
-function revStackFileVersion pStackFile
+function oxtStackFileVersion pStackFile
    return revIDEStackFileVersion(pStackFile)
-end revStackFileVersion
+end oxtStackFileVersion
 
-on revRemoveRevOnlineKey pKey, pStack
+on oxtRemoveRevOnlineKey pKey, pStack
    local tCustomKeys
    put the customKeys["cREVOnline"] of stack pStack into tCustomKeys
    
@@ -607,9 +610,9 @@ on revRemoveRevOnlineKey pKey, pStack
       delete line tOffset of tCustomKeys
       set the customKeys["cREVOnline"] of stack pStack to tCustomKeys
    end if
-end revRemoveRevOnlineKey
+end oxtRemoveRevOnlineKey
 
-function revFixPath pPath
+function oxtFixPath pPath
    local tReturnPath
    put pPath into tReturnPath
    
@@ -624,7 +627,7 @@ function revFixPath pPath
       -- of the name
       -- put tolower(pPath) into tReturnPath
    end if
-   if revExtensionShow() then
+   if oxtExtensionShow() then
       if not (tReturnPath ends with ".rev" or tReturnPath ends with ".livecode") then
          put ".livecode" after tReturnPath
       end if
@@ -633,7 +636,7 @@ function revFixPath pPath
       replace c with "_" in tReturnPath
    end repeat
    return tReturnPath
-end revFixPath
+end oxtFixPath
 
 on newGroup
    selectedObjectChanged
@@ -644,19 +647,19 @@ on newGroup
       set the cREVGeneral["revUniqueID"] of control x of the target to the milliseconds
    end repeat
    
-   revUpdateAOControls
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newGroup
+   oxtUpdateAOControls
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newGroup
 end newGroup
 
 
 on newButton
-   revNewButton the long id of the target
-   revUpdateAOControls
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newButton
+   oxtNewButton the long id of the target
+   oxtUpdateAOControls
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newButton
 end newButton
 
-on revNewButton pTarget
-   if exists(pTarget) is false then exit revNewButton
+on oxtNewButton pTarget
+   if exists(pTarget) is false then exit oxtNewButton
    if the width of pTarget < 9 and the height of pTarget < 9 then
       if the style of pTarget is "menu" then
          if the menuMode of pTarget is "tabbed" then
@@ -671,7 +674,7 @@ on revNewButton pTarget
          set the height of pTarget to the cButtonHeight of  stack "revPreferences"
       end if
    end if
-   set the defaultStack to revTargetStack(pTarget)
+   set the defaultStack to oxtTargetStack(pTarget)
    
    local tName
    if the cREVGeneral["viewerobject"] of pTarget is true then
@@ -690,7 +693,7 @@ on revNewButton pTarget
    set the cREVGeneral["revUniqueID"] of pTarget to the milliseconds
    
    // PM-2015-09-17: [[ Bug 15918 ]] Allow the new btn to appear offscreen
-end revNewButton
+end oxtNewButton
 
 on newField
    if the width of the target < 9 and the height of the target < 9 then
@@ -704,8 +707,8 @@ on newField
    end if
    set the cREVGeneral["revUniqueID"] of the target to the milliseconds
    // PM-2015-09-17: [[ Bug 13826 ]] Allow a new field to appear offscreen
-   revUpdateAOControls
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newField
+   oxtUpdateAOControls
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newField
 end newField
 
 on newScrollbar
@@ -725,29 +728,29 @@ on newScrollbar
    end if
    set the cREVGeneral["revUniqueID"] of the target to the milliseconds
    // PM-2015-09-17: [[ Bug 13826 ]] Allow a new scrollbar to appear offscreen
-   revUpdateAOControls
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newScrollbar
+   oxtUpdateAOControls
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newScrollbar
 end newScrollbar
 
 on newImage
    set the cREVGeneral["revUniqueID"] of the target to the milliseconds
    // PM-2015-09-17: [[ Bug 13826 ]] Allow a new image to appear offscreen
-   revUpdateAOControls
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newImage
+   oxtUpdateAOControls
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newImage
 end newImage
 
 on newEPS
    
    local tStack
-   put revTargetStack(the long id of the target) into tStack
+   put oxtTargetStack(the long id of the target) into tStack
    lock screen
    set the width of the target to (the width of stack tStack / 2)
    set the height of the target to (the height of stack tStack / 2)
    unlock screen
    set the cREVGeneral["revUniqueID"] of the target to the milliseconds
    // PM-2015-09-17: [[ Bug 13826 ]] Allow a new EPS to appear offscreen
-   revUpdateAOControls
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newEPS
+   oxtUpdateAOControls
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newEPS
 end newEPS
 
 
@@ -755,8 +758,8 @@ end newEPS
 on newGraphic
    set the cREVGeneral["revUniqueID"] of the target to the milliseconds
    // PM-2015-09-17: [[ Bug 13826 ]] Allow a new graphic to appear offscreen
-   revUpdateAOControls
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newGraphic
+   oxtUpdateAOControls
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newGraphic
 end newGraphic
 
 on newPlayer
@@ -766,15 +769,15 @@ on newPlayer
    end if
    set the cREVGeneral["revUniqueID"] of the target to the milliseconds
    // PM-2015-09-17: [[ Bug 13826 ]] Allow a new player to appear offscreen
-   revUpdateAOControls
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newPlayer
+   oxtUpdateAOControls
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newPlayer
 end newPlayer
 
 on newCard
-   if revIDEAppBrowserStack() is not empty then
-      if the mode of stack (revIDEAppBrowserStack()) is not 0
-      then send "revUpdateCards revTargetStack(the long id of the target)" to stack (revIDEAppBrowserStack())
-      if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newCard
+   if oxtIDEAppBrowserStack() is not empty then
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0
+      then send "revUpdateCards revTargetStack(the long id of the target)" to stack (oxtIDEAppBrowserStack())
+      if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newCard
    end if
 end newCard
 
@@ -798,10 +801,10 @@ on newStack
    else
       set the name of the target to tName
    end if
-   send "revUpdatePaletteStack" to me in 100 milliseconds
-   if revIDEAppBrowserStack() is not empty then
-      if the mode of stack (revIDEAppBrowserStack()) is not 0
-      then send "revNewStack the short name of the target" to stack (revIDEAppBrowserStack())
+   send "oxtUpdatePaletteStack" to me in 100 milliseconds
+   if oxtIDEAppBrowserStack() is not empty then
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0
+      then send "revNewStack the short name of the target" to stack (oxtIDEAppBrowserStack())
    end if
    unlock screen
    unlock messages
@@ -813,101 +816,101 @@ end newStack
 # Description
 #   Updates the property inspector, application browser and script editor
 #   in response to pObject being deleted.
-command revIDEHandleObjectDeleted pObject
+command oxtIDEHandleObjectDeleted pObject
    -- Need to pass the object as the target may have changed.
-   revDeleteLinkedObject pObject
-   revUpdateAOControls
-   revIDEUpdateScriptEditorOnObjectDeletion pObject
-end revIDEHandleObjectDeleted
+   oxtDeleteLinkedObject pObject
+   oxtUpdateAOControls
+   oxtIDEUpdateScriptEditorOnObjectDeletion pObject
+end oxtIDEHandleObjectDeleted
 
 # Parameters
 #   pObject : reference to the object about to be deleted
 # Description
 #   Updates the script editor in response to pObject being deleted.
-private command revIDEUpdateScriptEditorOnObjectDeletion pObject
-   send "revSEObjectDeleted pObject" to revScriptEditorMain()
-end revIDEUpdateScriptEditorOnObjectDeletion
+private command oxtIDEUpdateScriptEditorOnObjectDeletion pObject
+   send "oxtSEObjectDeleted pObject" to oxtScriptEditorMain()
+end oxtIDEUpdateScriptEditorOnObjectDeletion
 
 on deleteButton
-   revIDEHandleObjectDeleted the long id of the target
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   oxtIDEHandleObjectDeleted the long id of the target
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deleteButton
    end if
 end deleteButton
 
 on deleteField
-   revIDEHandleObjectDeleted the long id of the target
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   oxtIDEHandleObjectDeleted the long id of the target
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deleteField
    end if
 end deleteField
 
 on deleteGroup
-   revIDEHandleObjectDeleted the long id of the target
+   oxtIDEHandleObjectDeleted the long id of the target
    
    if the mode of stack "revMenuManager" is not 0 and there is a stack (the cREVDefaultStack of stack "revMenuManager") and (there is a background id (the cREVMenuID of stack "revMenuManager") of stack (the cREVDefaultStack of stack "revMenuManager")) and the long id of the target is the long id of background id (the cREVMenuID of stack "revMenuManager") of stack (the cREVDefaultStack of stack "revMenuManager") then 
-      send "revDeleteMenuManagerGroup" to card 1 of stack "revMenuManager"
+      send "oxtDeleteMenuManagerGroup" to card 1 of stack "revMenuManager"
    end if
    
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deleteGroup
    end if
 end deleteGroup
 
 on deleteGraphic
-   revIDEHandleObjectDeleted the long id of the target
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   oxtIDEHandleObjectDeleted the long id of the target
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deleteGraphic
    end if
 end deleteGraphic
 
 on deletePlayer
-   revIDEHandleObjectDeleted the long id of the target
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   oxtIDEHandleObjectDeleted the long id of the target
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deletePlayer
    end if
 end deletePlayer
 
 on deleteScrollbar
-   revIDEHandleObjectDeleted the long id of the target
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   oxtIDEHandleObjectDeleted the long id of the target
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deleteScrollbar
    end if
 end deleteScrollbar
 
 on deleteImage
-   revIDEHandleObjectDeleted the long id of the target
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   oxtIDEHandleObjectDeleted the long id of the target
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deleteImage
    end if
 end deleteImage
 
 on deleteCard
-   revDeleteLinkedObject
-   if revIDEAppBrowserStack() is not empty then
-      if the mode of stack (revIDEAppBrowserStack()) is not 0 then
-         send "revUpdateCards revTargetStack(the long id of the target)" to stack (revIDEAppBrowserStack()) in 500 milliseconds
+   oxtDeleteLinkedObject
+   if oxtIDEAppBrowserStack() is not empty then
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0 then
+         send "revUpdateCards revTargetStack(the long id of the target)" to stack (oxtIDEAppBrowserStack()) in 500 milliseconds
       end if
    end if
-   revIDEUpdateScriptEditorOnObjectDeletion the long id of the target
+   oxtIDEUpdateScriptEditorOnObjectDeletion the long id of the target
    
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deleteCard
    end if
 end deleteCard
 
 on deleteStack
    # OK-2008-07-29 : Bug 6796 - The deletestack message is sent to the card not the stack
-   revIDEHandleObjectDeleted the long id of the long owner of the target
+   oxtIDEHandleObjectDeleted the long id of the long owner of the target
    
    # BB-2014-07-25 : Bug 9598 - Catch an error being thrown when LiveCode IDE is shutting down
    # Fix courtesy of Mark Wieder
    try
-      revSetActiveStacks
+      oxtSetActiveStacks
    catch e
    end try
    
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then
       pass deleteStack
    end if
 end deleteStack
@@ -925,10 +928,10 @@ on newTool
    if the tool is "browse tool" then
       set the defaultStack to the topStack
       if the editBg then set the editBg to false
-      if revIDEAppBrowserStack() is not empty then
-         if the mode of stack (revIDEAppBrowserStack()) is not 0 \
-               and the short name of this cd of stack (revIDEAppBrowserStack()) is "Cards and Controls" then
-            send "revRefreshControls true, true" to stack (revIDEAppBrowserStack())
+      if oxtIDEAppBrowserStack() is not empty then
+         if the mode of stack (oxtIDEAppBrowserStack()) is not 0 \
+               and the short name of this cd of stack (oxtIDEAppBrowserStack()) is "Cards and Controls" then
+            send "revRefreshControls true, true" to stack (oxtIDEAppBrowserStack())
          end if
       end if
    end if
@@ -937,10 +940,10 @@ on newTool
       send "revNewTool" to stack "revReshapeLibrary"
    end if	
    
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass newTool
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass newTool
 end newTool
 
-function revCheckGroupDelete
+function oxtCheckGroupDelete
    if the selectedField is not empty then return true
    repeat for each line l in the selectedObjects
       if word 1 of l is "group" and the number of lines in the cardNames of l > 1 then
@@ -972,9 +975,9 @@ function revCheckGroupDelete
       end if
    end repeat
    return true
-end revCheckGroupDelete
+end oxtCheckGroupDelete
 
-function revLookUpPackage pPath
+function oxtLookUpPackage pPath
    local tPath
    put pPath into tPath
    if char -4 to -1 of tPath is ".app" then
@@ -991,7 +994,7 @@ function revLookUpPackage pPath
       return tPath & "/" & line 1 of tFiles
    end if
    return tPath
-end revLookUpPackage
+end oxtLookUpPackage
 
 on reloadStack pStackName, pFileName
    if the filename of stack pStackName is pFileName then
@@ -1006,60 +1009,60 @@ on reloadStack pStackName, pFileName
       if it is "Cancel" then exit reloadStack
       if gREVSuppressMessages then
          lock messages
-         send "revInsertMessageBlock" to me in 100 milliseconds
+         send "oxtInsertMessageBlock" to me in 100 milliseconds
          revInternal__UnloadLibrary "revNoMessagesLibrary"
       end if
       
       local tLockMessages
       put the lockMessages into tLockMessages
       if it is "Purge" then
-         revAOUpdateForDeleteStack pStackName
+         oxtAOUpdateForDeleteStack pStackName
          lock messages
          delete stack pStackName
          set the lockMessages to tLockMessages
          go stack pFileName
       else
          if the filename of stack pStackName is empty then
-            revSaveAs pStackName
+            oxtSaveAs pStackName
          else
-            revSave pStackName
+            oxtSave pStackName
          end if
-         revAOUpdateForDeleteStack pStackName
+         oxtAOUpdateForDeleteStack pStackName
          lock messages
          delete stack pStackName
          set the lockMessages to tLockMessages
          go to stack pFileName
       end if
       
-      revAOUpdateForDeleteStack pStackName
+      oxtAOUpdateForDeleteStack pStackName
       lock messages
       delete stack pStackName
       set the lockMessages to tLockMessages
       go to stack pFileName
    end if
    
-   if revIDEAppBrowserStack() is not empty then
-      send "revNewStack the short name of stack pFileName" to stack (revIDEAppBrowserStack())
+   if oxtIDEAppBrowserStack() is not empty then
+      send "revNewStack the short name of stack pFileName" to stack (oxtIDEAppBrowserStack())
    end if
 end reloadStack
 
-on revAOUpdateForDeleteStack pStackName
-   if revIDEAppBrowserStack() is not empty then
-      if the mode of stack (revIDEAppBrowserStack()) is not 0 then
+on oxtAOUpdateForDeleteStack pStackName
+   if oxtIDEAppBrowserStack() is not empty then
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0 then
          local tStacks
          put pStackName into tStacks
          if the substacks of stack pStackName is not empty
          then put cr & the substacks of stack pStackName after tStacks
-         send "revAODeleteStack pStackName, tStacks" to stack (revIDEAppBrowserStack())
+         send "revAODeleteStack pStackName, tStacks" to stack (oxtIDEAppBrowserStack())
       end if
    end if
-end revAOUpdateForDeleteStack
+end oxtAOUpdateForDeleteStack
 
-on revInsertMessageBlock
+on oxtInsertMessageBlock
    revInternal__LoadLibrary "revNoMessagesLibrary"
-end revInsertMessageBlock
+end oxtInsertMessageBlock
 
-function revExtensionShow
+function oxtExtensionShow
    --returns true if windows is hiding file extensions for files registered, otherwise returns false
    if the platform is "MacOS" then
       return the cREVExtension of stack "revPreferences"
@@ -1067,11 +1070,11 @@ function revExtensionShow
       return queryRegistry("HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\HideFileExt") is not the cREVGeneral["cREVHideFileTypes"] of stack "Home"
    end if
    return true
-end revExtensionShow
+end oxtExtensionShow
 
 ---------------------------------------- Rulers ----------------------------------------
 
-on revCalculateRulers
+on oxtCalculateRulers
    lock messages
    hide stack "revRulersH"
    hide stack "revRulersV"
@@ -1090,7 +1093,7 @@ on revCalculateRulers
          break
    end switch
    -- OXT-Beyond: dark ones in the dark appearance
-   revIDEColorRulers
+   oxtIDEColorRulers
    if the platform is "MacOS" then
       set the width of stack "revRulersH" to the width of the topStack+26
       set the left of btn 1 of stack "revRulersV" to -1
@@ -1119,9 +1122,9 @@ on revCalculateRulers
    show stack "revRulersH"
    show stack "revRulersV"
    unlock messages
-end revCalculateRulers
+end oxtCalculateRulers
 
-on revPartCalculateRulers
+on oxtPartCalculateRulers
    -- lock/unlock screen to prevent flickering when moving the stack and rulers are enabled
    lock screen
    lock messages
@@ -1158,7 +1161,7 @@ on revPartCalculateRulers
    set the cREVCurrentStack of stack "revRulersH" to the short name of the topStack
    unlock messages
    unlock screen
-end revPartCalculateRulers
+end oxtPartCalculateRulers
 
 ---------------------------------------- end of Rulers ----------------------------------------
 local lTimerID
@@ -1181,7 +1184,7 @@ on updateForSelectedObjectChanged
    --check palettes are on screen, workaround for stacks in float about all move that are toplevel
    
    if sHiddenPalettes is an array then
-      revSEShowPalettes
+      oxtSEShowPalettes
    end if   
    
    --make sure plugins are still sent legacy messages
@@ -1195,18 +1198,18 @@ end updateForSelectedObjectChanged
 on preOpenStack
    lock screen
    local tTargetStack
-   put revIDEStackOfObject(the long id of the target) into tTargetStack
+   put oxtIDEStackOfObject(the long id of the target) into tTargetStack
    
-   if revIDEStackIsIDEStack(tTargetStack) then   
+   if oxtIDEStackIsIDEStack(tTargetStack) then   
       # AL-2015-09-15: [[ Bug 15745 ]] Ensure palettes don't get placed off screen
-      revIDEEnsureOnScreen the short name of tTargetStack
+      oxtIDEEnsureOnscreen the short name of tTargetStack
    end if
    unlock screen
    
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass preOpenStack
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass preOpenStack
 end preOpenStack
 
-function revStyle pWhichString
+function oxtStyle pWhichString
    constant kObjectTypes="button,field,graphic,group,scrollbar,image,player,eps"
    switch
       case word 1 of pWhichString is "card" and word 2 of pWhichString is among the items of kObjectTypes
@@ -1221,7 +1224,7 @@ function revStyle pWhichString
          return word 1 of pWhichString
          break
    end switch
-end revStyle
+end oxtStyle
 
 on undoChanged
    global gREVUndoList
@@ -1239,63 +1242,63 @@ end selectionChanged
 
 on openField
    put (the target) into lSelectionObject
-   if "revUpdateSelectionChanged" is not in the pendingMessages then
-      send "revUpdateSelectionChanged" to me in 400 milliseconds
+   if "oxtUpdateSelectionChanged" is not in the pendingMessages then
+      send "oxtUpdateSelectionChanged" to me in 400 milliseconds
       put the result into lSelectionTimerID
    else
       cancel lSelectionTimerID
-      send "revUpdateSelectionChanged" to me in 400 milliseconds
+      send "oxtUpdateSelectionChanged" to me in 400 milliseconds
       put the result into lSelectionTimerID
    end if
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass openField
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass openField
 end openField
 
 
-on revUpdateSelectionChanged
+on oxtUpdateSelectionChanged
    
-end revUpdateSelectionChanged
+end oxtUpdateSelectionChanged
 
 on exitField
    selectionChanged
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass exitField
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass exitField
 end exitField
 
 on closeField
    selectionChanged
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass closeField
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass closeField
 end closeField
 
 on libraryStack
    if the mode of stack "Message Box" is not 0 \
          and the short name of this cd of stack "Message Box" is "stacksInUse"
    then send "revUpdateLibraryStacks" to this cd of stack "Message Box"
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass libraryStack
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass libraryStack
 end libraryStack
 
 on releaseStack
    if the mode of stack "Message Box" is not 0 \
          and the short name of this cd of stack "Message Box" is "stacksInUse"
    then send "revUpdateLibraryStacks" to this cd of stack "Message Box"
-   if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass releaseStack
+   if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass releaseStack
 end releaseStack
 
 on keyDown pWhich
    if word 1 of the target is "card" and \
          the mode of stack "Message Box" is not 0 \
          and the short name of this cd of stack "Message Box" is among the items of "Single Line,Multiple Lines" then
-      dispatch "revIDEFocusOnMessageBox" to stack "Message Box" with pWhich
+      dispatch "oxtIDEFocusOnMessageBox" to stack "Message Box" with pWhich
    end if
    pass keyDown
 end keyDown
 
 on mainStackChanged
-   if revIDEAppBrowserStack() is not empty then
-      if the mode of stack (revIDEAppBrowserStack()) is not 0
-      then send "revMainStackChanged the long id of the target" to stack (revIDEAppBrowserStack()) 
+   if oxtIDEAppBrowserStack() is not empty then
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0
+      then send "revMainStackChanged the long id of the target" to stack (oxtIDEAppBrowserStack()) 
    end if
 end mainStackChanged
 
-function revReturnSpaces pString
+function oxtReturnSpaces pString
    local tSpaces
    put empty into tSpaces
    repeat for each char c in pString
@@ -1303,23 +1306,23 @@ function revReturnSpaces pString
       put space after tSpaces
    end repeat
    return tSpaces
-end revReturnSpaces
+end oxtReturnSpaces
 
-on revDeleteLinkedObject pTarget
+on oxtDeleteLinkedObject pTarget
    lock screen
    if pTarget is empty then put the long id of the target into pTarget
    local tLinkedPalettesList
-   put revLinkedSubControlPalettes(pTarget) into tLinkedPalettesList
+   put oxtLinkedSubControlPalettes(pTarget) into tLinkedPalettesList
    repeat for each line l in tLinkedPalettesList
       close stack l
    end repeat
    unlock screen
-end revDeleteLinkedObject
+end oxtDeleteLinkedObject
 
-on revKillRedundantPalettes
+on oxtKillRedundantPalettes
    lock screen
    local tPalettes
-   put revPalettesList() into tPalettes
+   put oxtPalettesList() into tPalettes
    repeat for each line l in tPalettes
       repeat for each line m in the cREVLinked of stack l
          if (there is not a m) then 
@@ -1329,27 +1332,27 @@ on revKillRedundantPalettes
       end repeat
    end repeat
    unlock screen
-end revKillRedundantPalettes
+end oxtKillRedundantPalettes
 
-on revKillAllLinkedPalettes
+on oxtKillAllLinkedPalettes
    lock screen
    
    local tPalettes
-   put revPalettesList() into tPalettes
+   put oxtPalettesList() into tPalettes
    repeat for each line l in tPalettes
       if the cREVLinked of stack l is not empty
       then close stack l
    end repeat
    unlock screen
-end revKillAllLinkedPalettes
+end oxtKillAllLinkedPalettes
 
-on revKill
+on oxtKill
    lock messages;quit;
-end revKill
+end oxtKill
 
-function revScriptEditors pStackPath
+function oxtScriptEditors pStackPath
    return _revScriptEditorsNew(pStackPath)
-end revScriptEditors
+end oxtScriptEditors
 
 # Change this for now to prevent the ide interfering with the new script editor
 constant kScriptEditorPrefix = "revNewScriptEditor "
@@ -1366,11 +1369,11 @@ private function _revScriptEditorsNew pStack
    local tFoundEditors
    repeat for each line tEditor in tScriptEditors
       local tTargetObjects
-      send "revSEGetTargetObjects" to tEditor
+      send "oxtSEGetTargetObjects" to tEditor
       put the result into tTargetObjects
       
       repeat for each line tTargetObject in tTargetObjects
-         if revTargetStack(tTargetObject) is among the lines of tStacks then
+         if oxtTargetStack(tTargetObject) is among the lines of tStacks then
             put tEditor & return after tFoundEditors
          end if
       end repeat
@@ -1383,7 +1386,7 @@ end _revScriptEditorsNew
 #   pObject : reference to the object to edit the script of
 # Description
 #   Creates a new script editor for the specified object and opens it.
-command revEditScriptInNewWindow pObject, pSpecial
+command oxtEditScriptInNewWindow pObject, pSpecial
    # OK-2009-03-16 : Bug 6620 - The script editor can be broken if a user has gREVDevelopment true
    # and aborts a repeat loop that is opening script editors...
    local tOldAllowInterrupts
@@ -1394,7 +1397,7 @@ command revEditScriptInNewWindow pObject, pSpecial
    set the cursor to watch
    
    local tEditorCount
-   put the number of lines of revListScriptEditors() into tEditorCount
+   put the number of lines of oxtListScriptEditors() into tEditorCount
    
    local tNewEditorName
    put kScriptEditorPrefix & tEditorCount + 1 into tNewEditorName
@@ -1407,9 +1410,9 @@ command revEditScriptInNewWindow pObject, pSpecial
    end if
    
    local tTemplateVisibility, tTemplateRect
-   put the visible of revScriptEditorTemplate() into tTemplateVisibility
-   set the visible of revScriptEditorTemplate() to false
-   set the _ideoverride of revScriptEditorTemplate() to true
+   put the visible of oxtScriptEditorTemplate() into tTemplateVisibility
+   set the visible of oxtScriptEditorTemplate() to false
+   set the _ideoverride of oxtScriptEditorTemplate() to true
    
    local tEditor
    lock messages
@@ -1422,14 +1425,14 @@ command revEditScriptInNewWindow pObject, pSpecial
    ## Reset the template group before cloning the stack so any properties set elsewhere are not inherited by the editor group
    reset the templateGroup
    if pSpecial then
-      clone invisible revScriptEditorTemplate() as "revTempScriptEditor"
+      clone invisible oxtScriptEditorTemplate() as "revTempScriptEditor"
       set the behavior of stack "revTempScriptEditor" to empty
-      set the script of stack "revTempScriptEditor" to the script of stack revIDEScriptEditorBehavior("stack")
+      set the script of stack "revTempScriptEditor" to the script of stack oxtIDEScriptEditorBehavior("stack")
       clone invisible stack "revTempScriptEditor" as tNewEditorName
       delete stack "revTempScriptEditor"
    else
-      clone invisible revScriptEditorTemplate() as tNewEditorName
-      set the behavior of stack tNewEditorName to the long id of stack revIDEScriptEditorBehavior("stack")
+      clone invisible oxtScriptEditorTemplate() as tNewEditorName
+      set the behavior of stack tNewEditorName to the long id of stack oxtIDEScriptEditorBehavior("stack")
    end if
    
    set the cIDETransient of it to true
@@ -1438,12 +1441,12 @@ command revEditScriptInNewWindow pObject, pSpecial
    send "setBehaviors" to tEditor
    
    if tTemplateVisibility then
-      set the visible of revScriptEditorTemplate() to true
+      set the visible of oxtScriptEditorTemplate() to true
    end if
    
    unlock messages
    
-   set the mainstack of tEditor to the short name of revScriptEditorMain()
+   set the mainstack of tEditor to the short name of oxtScriptEditorMain()
    set the destroyStack of tEditor to true
    set the destroyWindow of tEditor to true
    set the label of tEditor to the short name of tEditor
@@ -1454,24 +1457,24 @@ command revEditScriptInNewWindow pObject, pSpecial
    # OK-2008-07-24 : Note the use of call instead of send here. This is important because
    # it prevents the defaultStack changing when debugging, which can potentially break
    # user code in the debugger which would have run fine otherwise.
-   call "revSEInitialize true" to tEditor
-   call "revSEAddTargetObject pObject" to tEditor
-   send "revGoScriptEditor tEditor, true" to me in 0 milliseconds
+   call "oxtSEInitialize true" to tEditor
+   call "oxtSEAddTargetObject pObject" to tEditor
+   send "oxtGoScriptEditor tEditor, true" to me in 0 milliseconds
    
    # OK-2008-06-29 : Bug 6661 - This is sent last because setting the script editor's current object
    # also focuses and selects the correct point in the script field, this needs to be done after the script
    # editor window has been opened otherwise doing the select command will throw an error and result
    # in char 1 to 0 being selected instead of what the user wants.
-   send "revSESetCurrentObject pObject" to tEditor in 0 milliseconds
+   send "oxtSESetCurrentObject pObject" to tEditor in 0 milliseconds
    unlock cursor
    
    set the allowInterrupts to tOldAllowInterrupts
-end revEditScriptInNewWindow
+end oxtEditScriptInNewWindow
 
 
 # Returns
 #   A list of the currently open script editors, ordered with topmost first.
-function revListScriptEditors
+function oxtListScriptEditors
    local tStacks
    put the openStacks into tStacks
    filter tStacks with kScriptEditorPrefix & "*"
@@ -1483,43 +1486,43 @@ function revListScriptEditors
    delete the last char of tFullStacks
    
    return tFullStacks
-end revListScriptEditors
+end oxtListScriptEditors
 
 # Returns
 #   The long id of the topmost script editor, or empty if there is no script editor open.
-function revTopMostScriptEditor pMode
+function oxtTopMostScriptEditor pMode
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    
    if pMode is empty then
       return line 1 of tEditors
    end if
    
    repeat for each line tEditor in tEditors
-      dispatch "revSEGetMode" to tEditor
+      dispatch "oxtSEGetMode" to tEditor
       if the result is pMode then
          return tEditor
       end if
    end repeat
    
    return empty
-end revTopMostScriptEditor
+end oxtTopMostScriptEditor
 
-function revScriptEditorTemplate
+function oxtScriptEditorTemplate
    # For now instead of adding the stack properly, we just ensure it is in memory when asked for
-   get revScriptEditorMain()
+   get oxtScriptEditorMain()
    
    # The script editor template is a substack of the main script editor stack.
    return the long id of stack "revSETemplate"
-end revScriptEditorTemplate
+end oxtScriptEditorTemplate
 
-function revScriptEditorMain
-   --return the long id of stack (revEnvironmentToolsetPath() & slash & "revscripteditor.rev")
+function oxtScriptEditorMain
+   --return the long id of stack (oxtEnvironmentToolsetPath() & slash & "oxtScriptEditor.rev")
    # OK-2008-11-04 : Cannot refer to the script editor by path because it has no path in Media.
    return the long id of stack "revNewScriptEditor"
-end revScriptEditorMain
+end oxtScriptEditorMain
    
-command revGoScriptEditor pEditor, pPosition
+command oxtGoScriptEditor pEditor, pPosition
    lock screen
    lock messages
    toplevel pEditor
@@ -1528,7 +1531,7 @@ command revGoScriptEditor pEditor, pPosition
    #  as otherwise the engine closes and reopens the stack, resulting in it being bound 
    #  to the windowBoundingRect (due to some very specific properties of the script editor)
    if pPosition then
-      revIDEPositionPalette the short name of pEditor
+      oxtIDEPositionPalette the short name of pEditor
    end if
    set the visible of pEditor to true
    unlock screen 
@@ -1539,19 +1542,19 @@ command revGoScriptEditor pEditor, pPosition
    end if
    
    # OK-2008-06-24 : Bug 6603 - Palettes not hidden when script editor first opens
-   revSEHidePalettes
-end revGoScriptEditor
+   oxtSEHidePalettes
+end oxtGoScriptEditor
 
-function revIsMenuBarGroup pGroupID
+function oxtIsMenuBarGroup pGroupID
    local tOwnerStack
    put word wordOffset("stack",pGroupID)+1 of pGroupID into tOwnerStack
    put char 2 to -2 of tOwnerStack into tOwnerStack
    if the short name of pGroupID is the menubar of the stack tOwnerStack or the long name of pGroupID is the defaultMenuBar
    then return true
    else return false
-end revIsMenuBarGroup
+end oxtIsMenuBarGroup
 
-function revMenuManagerGroup pGroups
+function oxtMenuManagerGroup pGroups
    if the mode of stack "revMenuManager" is 0 then return false
    
    local tMenuManagerBG
@@ -1563,10 +1566,10 @@ function revMenuManagerGroup pGroups
       if l is tMenuManagerBG then return true
    end repeat
    return false
-end revMenuManagerGroup
+end oxtMenuManagerGroup
 
 on errorDialog pWhatError, pWhatError2
-   if revTestEnvironment() then
+   if oxtTestEnvironment() then
       pass errorDialog
    end if
    
@@ -1574,7 +1577,7 @@ on errorDialog pWhatError, pWhatError2
    close printing
    -- OXT-Beyond: an error while the IDE starts goes in its tools log
    -- (home.livecodescript), which says where the start-up was
-   if there is a stack "Home" then dispatch "revInternal__LogStartupError" to stack "Home" with pWhatError
+   if there is a stack "Home" then dispatch "oxtInternal__LogStartupError" to stack "Home" with pWhatError
    global gREVSuppressErrors, gREVDevelopment
    if gREVDevelopment then write the params & cr & the long time & cr & "--------" & cr & cr to stdOut
    if gREVSuppressErrors then exit errorDialog
@@ -1584,15 +1587,15 @@ on errorDialog pWhatError, pWhatError2
       exit errorDialog
    end if
    if the number of lines in pWhatError is 0 then exit errorDialog -- bogus error
-   revIDEErrorDialog pWhatError, pWhatError2
+   oxtIDEErrorDialog pWhatError, pWhatError2
 end errorDialog
 
 
 ----------------------------------function to list all the groups (including nested ones) in a stack
 
-function revBackgroundNames pStack
+function oxtBackgroundNames pStack
    local tBackgroundIDS
-   put revBackgroundIDS(pStack) into tBackgroundIDS
+   put oxtBackgroundIDs(pStack) into tBackgroundIDS
    
    local tBackgroundNames
    put empty into tBackgroundNames
@@ -1602,9 +1605,9 @@ function revBackgroundNames pStack
       else put the name of bg id l of stack pStack & cr after tBackgroundNames
    end repeat
    return tBackgroundNames
-end revBackgroundNames
+end oxtBackgroundNames
 
-function revBackgroundIDs pStack
+function oxtBackgroundIDs pStack
    local tBackgrounds
    put empty into tBackgrounds
    
@@ -1620,7 +1623,7 @@ function revBackgroundIDs pStack
    end repeat
    delete last char of tBackgrounds
    return tBackgrounds
-end revBackgroundIDs
+end oxtBackgroundIDs
 
 ----------------------------------
 
@@ -1628,7 +1631,7 @@ end revBackgroundIDs
 Property Palette Functions
 --------------------------------------------------------------------------
 
-function revLinkedPalettesList pLinkedObjects
+function oxtLinkedPalettesList pLinkedObjects
    local tOpenStacks
    put the openStacks into tOpenStacks
    filter tOpenStacks with "revPropertyPalette*"
@@ -1643,9 +1646,9 @@ function revLinkedPalettesList pLinkedObjects
    end repeat
    delete last char of tLinkedPalettes
    return tLinkedPalettes
-end revLinkedPalettesList
+end oxtLinkedPalettesList
 
-function revLinkedSubControlPalettes pObjects
+function oxtLinkedSubControlPalettes pObjects
    local tOpenStacks
    put the openStacks into tOpenStacks
    filter tOpenStacks with "revPropertyPalette*"
@@ -1660,9 +1663,9 @@ function revLinkedSubControlPalettes pObjects
    end repeat
    delete last char of tLinkedPalettes
    return tLinkedPalettes
-end revLinkedSubControlPalettes
+end oxtLinkedSubControlPalettes
 
-function revLinkedAppearancePalettesList pLinkedObjects
+function oxtLinkedAppearancePalettesList pLinkedObjects
    local tOpenStacks
    put the openStacks into tOpenStacks
    filter tOpenStacks with "revAppearance*"
@@ -1677,16 +1680,16 @@ function revLinkedAppearancePalettesList pLinkedObjects
    end repeat
    delete last char of tLinkedPalettes
    return tLinkedPalettes
-end revLinkedAppearancePalettesList
+end oxtLinkedAppearancePalettesList
 
-function revPalettesList
+function oxtPalettesList
    local tPalettes
    put the openStacks into tPalettes
    filter tPalettes with "revPropertyPalette*"
    return tPalettes
-end revPalettesList
+end oxtPalettesList
 
-function revPropertyPalettes pObjects
+function oxtPropertyPalettes pObjects
    --returns a list of all palettes affected by given objects
    local tOpenStacks
    put the openStacks into tOpenStacks
@@ -1709,23 +1712,23 @@ function revPropertyPalettes pObjects
    end repeat
    delete last char of tPalettes
    return tPalettes
-end revPropertyPalettes
+end oxtPropertyPalettes
 
-function revPaletteTitle pObjects
+function oxtPaletteTitle pObjects
    if pObjects is empty then return "Inspector"
    if the num of lines in pObjects is 1 then
       if word 1 of pObjects is "the" then return pObjects
       return the name of pObjects, " ID" && the id of pObjects
    else
       local tAllSameInfo
-      put revAllSameType2(pObjects) into tAllSameInfo
+      put oxtAllSameType2(pObjects) into tAllSameInfo
       if (line 1 of tAllSameInfo)
       then return "Multiple" && (line 2 of tAllSameInfo) & "s"
       else return "Multiple objects"
    end if
-end revPaletteTitle
+end oxtPaletteTitle
 
-function revAllSameType2 pObjects
+function oxtAllSameType2 pObjects
    --first line true or false
    --second line the object type
    
@@ -1736,19 +1739,19 @@ function revAllSameType2 pObjects
    put line 1 of pObjects into tFirstObject
    
    local tFirstObjectType
-   put revDiscernObjectType(tFirstObject) into tFirstObjectType
+   put oxtDiscernObjectType(tFirstObject) into tFirstObjectType
    
    repeat for each line l in pObjects
-      if revDiscernObjectType(l) is not tFirstObjectType then
+      if oxtDiscernObjectType(l) is not tFirstObjectType then
          put false into tAllSame
          exit repeat
       end if
    end repeat
    
    return tAllSame & cr & tFirstObjectType
-end revAllSameType2
+end oxtAllSameType2
 
-function revDiscernObjectType pObject
+function oxtDiscernObjectType pObject
    if (the cREVGeneral["viewerobject"] of pObject) \
          or (the cREVGeneral["viewercreator"] of pObject) then return "report"
    if word 1 of pObject is not "group" and the cRevGeneral["databasequeryobject"] of pObject 
@@ -1825,13 +1828,13 @@ function revDiscernObjectType pObject
          break
    end switch
    return tTheObject
-end revDiscernObjectType
+end oxtDiscernObjectType
 
 
 ----------------------------------------------
 
-on revReloadBreakpoints
-   exit revReloadBreakpoints
+on oxtReloadBreakpoints
+   exit oxtReloadBreakpoints
    
    local tStacksList
    put the mainStacks into tStacksList
@@ -1851,15 +1854,15 @@ on revReloadBreakpoints
          set the cREVGeneral["breakPoints"] of x to the cREVGeneral["breakPoints"] of x
       end repeat
    end repeat
-end revReloadBreakpoints
+end oxtReloadBreakpoints
 
-on revClearAllBreakPoints
+on oxtClearAllBreakPoints
    # OK-2008-02-21 : Removed to prevent interference with new debugger
-   exit revClearAllBreakpoints
+   exit oxtClearAllBreakPoints
    
    local tStacksList
    put the mainStacks into tStacksList
-   put revFilterStacksList(tStacksList) into tStacksList
+   put oxtFilterStacksList(tStacksList) into tStacksList
    
    local tList
    repeat for each line l in tStacksList
@@ -1868,31 +1871,31 @@ on revClearAllBreakPoints
          set the cREVGeneral["breakPoints"] of x to empty
       end repeat
    end repeat
-end revClearAllBreakPoints
+end oxtClearAllBreakPoints
 
-function revAllSameType pObjects
+function oxtAllSameType pObjects
    --first line true or false
    --second line the object type
    local tAllSame
    put true into tAllSame
    
    local tFirstObjectType
-   put revDiscernObjectType(line 1 of pObjects) into tFirstObjectType
+   put oxtDiscernObjectType(line 1 of pObjects) into tFirstObjectType
    repeat for each line l in pObjects
-      if revDiscernObjectType(l) is not tFirstObjectType then
+      if oxtDiscernObjectType(l) is not tFirstObjectType then
          put false into tAllSame
          exit repeat
       end if
    end repeat
    return tAllSame & cr & tFirstObjectType
-end revAllSameType
+end oxtAllSameType
 
-function revObjectTabs pObjects
+function oxtObjectTabs pObjects
    --returns object tabs for given object
    --some objects have multiple object specific tabs
    --will correspond to text of btn "Tabs"
    local tAllSameInfo
-   put revAllSameType(pObjects) into tAllSameInfo
+   put oxtAllSameType(pObjects) into tAllSameInfo
    
    if (line 1 of tAllSameInfo) then
       local tTabs
@@ -1919,13 +1922,13 @@ function revObjectTabs pObjects
       --multiple different types of object
       return "Basic"&cr&"Custom"
    end if
-end revObjectTabs
+end oxtObjectTabs
 
-function revReturnSelectionDescription pObjects
+function oxtReturnSelectionDescription pObjects
    --first line of result is the label of the selection description btn
    --second line of result is the cREVLabelID of btn "Selection Description"
    
-   if line 1 of revAllSameType(pObjects) then
+   if line 1 of oxtAllSameType(pObjects) then
       switch
          case word 1 of pObjects is "the" --template object selected
             local tSelectionDescription
@@ -1936,7 +1939,7 @@ function revReturnSelectionDescription pObjects
          case the num of lines in pObjects > 1 
             # OK-2008-03-20 : This appears to have been ommited
             local tFirstObjectType
-            put revDiscernObjectType(line 1 of pObjects) into tFirstObjectType
+            put oxtDiscernObjectType(line 1 of pObjects) into tFirstObjectType
             
             put "multiple" && tFirstObjectType & "s" into line 1 of tSelectionDescription
             put line 1 of tSelectionDescription into line 2 of tSelectionDescription
@@ -1952,18 +1955,18 @@ function revReturnSelectionDescription pObjects
       put line 1 of tSelectionDescription into line 2 of tSelectionDescription
    end if
    return tSelectionDescription
-end revReturnSelectionDescription
+end oxtReturnSelectionDescription
 
 ------------------------------------------
 # Script Editor functions
 ------------------------------------------
 
-function revScriptEditor pObject
+function oxtScriptEditor pObject
    if exists(pObject) then
       return _revScriptEditorNew(the long id of pObject)
    end if
    return empty
-end revScriptEditor
+end oxtScriptEditor
 
 # Parameters
 #   pObject : reference to the object to edit the script of
@@ -1972,15 +1975,15 @@ end revScriptEditor
 #   or empty if none is.
 private function _revScriptEditorNew pObject
    local tEditors
-   put revListScriptEditors() into tEditors
+   put oxtListScriptEditors() into tEditors
    
    local tFoundEditor
    repeat for each line tEditor in tEditors
       local tTargetObjects
-      send "revSEGetTargetObjects" to tEditor
+      send "oxtSEGetTargetObjects" to tEditor
       put the result into tTargetObjects
       
-      if revRuggedId(pObject) is among the lines of tTargetObjects then
+      if oxtRuggedId(pObject) is among the lines of tTargetObjects then
          put the short name of tEditor into tFoundEditor
          exit repeat
       end if
@@ -1989,7 +1992,7 @@ private function _revScriptEditorNew pObject
    return tFoundEditor
 end _revScriptEditorNew
 
-on revUpdatePaletteStack
+on oxtUpdatePaletteStack
    global gREVStacksList
    
    local tSelObj
@@ -2010,9 +2013,9 @@ on revUpdatePaletteStack
       unlock screen
    end if
    put the short name of the topStack into lLastTopStack
-end revUpdatePaletteStack
+end oxtUpdatePaletteStack
 
-function revBrowserTopStack
+function oxtBrowserTopStack
    local tOpenStacks
    put the openStacks into tOpenStacks
    
@@ -2020,7 +2023,7 @@ function revBrowserTopStack
    put the num of lines in tOpenStacks + 1 into tNotOpenOffset
    
    local tLoadedStacks
-   put revLoadedStacks("preference") into tLoadedStacks
+   put oxtLoadedStacks("preference") into tLoadedStacks
    set the wholeMatches to true
    
    local tStacksList
@@ -2039,7 +2042,7 @@ function revBrowserTopStack
    sort lines of tStacksList numeric ascending by item 1 of each
    sort lines of tStacksList numeric ascending by item 2 of each
    return item 3 of line 1 of tStacksList
-end revBrowserTopStack
+end oxtBrowserTopStack
 
 ------------------------------------
 -- Script Editor hide/show palettes
@@ -2054,35 +2057,35 @@ constant kDontHide = "revMenuBar,revErrorDisplay,revVariableWatcher,revMessageWa
 #   pStackname : the short name of a stack
 # Returns
 #   Whether or not the stack pStackname is part of the script editor.
-private function revSEStackIsScriptEditor pStackname
+private function oxtSEStackIsScriptEditor pStackname
    # The script editor mainstack is just a container for the script editor's components,
    # if this stack is open it means we're editing the script editor, so effectively the stack
    # is not part of the script editor.
-   if pStackname is the short name of revScriptEditorMain() then
+   if pStackname is the short name of oxtScriptEditorMain() then
       return false
    end if
    
    # All substacks of the script editor are included at the moment. This includes dialogs and script editor instances
-   if the owner of stack pStackname is not empty and the short name of the owner of stack pStackname is the short name of revScriptEditorMain() then
+   if the owner of stack pStackname is not empty and the short name of the owner of stack pStackname is the short name of oxtScriptEditorMain() then
       return true
    end if
    
    return false
-end revSEStackIsScriptEditor
+end oxtSEStackIsScriptEditor
 
-on revSEHidePalettes
+on oxtSEHidePalettes
    cancel sPalettesMsgID
-   send "revSEDelayTogglePalettes false" to me in 200 milliseconds
+   send "oxtSEDelayTogglePalettes false" to me in 200 milliseconds
    put the result into sPalettesMsgID
-end revSEHidePalettes
+end oxtSEHidePalettes
 
-on revSEShowPalettes
+on oxtSEShowPalettes
    cancel sPalettesMsgID
-   send "revSEDelayTogglePalettes true" to me in 200 milliseconds
+   send "oxtSEDelayTogglePalettes true" to me in 200 milliseconds
    put the result into sPalettesMsgID
-end revSEShowPalettes
+end oxtSEShowPalettes
 
-on revSEDelayTogglePalettes pShow
+on oxtSEDelayTogglePalettes pShow
    lock screen
    
    local tOldLock
@@ -2090,16 +2093,16 @@ on revSEDelayTogglePalettes pShow
    lock messages
    
    if pShow then
-      if the iconic of stack revIDEPaletteToStackName("menubar") then exit revSEDelayTogglePalettes
+      if the iconic of stack oxtIDEPaletteToStackName("menubar") then exit oxtSEDelayTogglePalettes
       
       local tObject
       put the focusedObject into tObject
       if tObject is not empty then
          local tStack
-         put revTargetStack(tObject) into tStack
+         put oxtTargetStack(tObject) into tStack
          if tStack is "Answer dialog" or "revVariableWatcher" is in tStack or \
-               "revMessageWatcher" is in tStack or revSEStackIsScriptEditor(tStack) then
-            exit revSEDelayTogglePalettes
+               "revMessageWatcher" is in tStack or oxtSEStackIsScriptEditor(tStack) then
+            exit oxtSEDelayTogglePalettes
          end if
       end if
       
@@ -2121,7 +2124,7 @@ on revSEDelayTogglePalettes pShow
       
       delete variable sHiddenPalettes
    else
-      if the mode of stack "revErrorDisplay" is not 0 and revIDEGetPreference("cSEHideErrors") then
+      if the mode of stack "revErrorDisplay" is not 0 and oxtIDEGetPreference("cSEHideErrors") then
          hide stack "revErrorDisplay"
          put empty into sHiddenPalettes["revErrorDisplay"]
       end if
@@ -2130,7 +2133,7 @@ on revSEDelayTogglePalettes pShow
          local tOpenStacks
          put the openStacks into tOpenStacks
          repeat for each line tStackName in tOpenStacks
-            if not revIDEStackNameIsIDEStack(tStackName) then
+            if not oxtIDEStackNameIsIDEStack(tStackName) then
                next repeat
             end if
             
@@ -2140,7 +2143,7 @@ on revSEDelayTogglePalettes pShow
             
             if (tStackName is not among the items of kDontHide) and the mode of stack tStackName is 4 then
                # OK-2008-06-24 : Bug 6621 : Prevent palettes being hidden if they are owned by the script editor
-               if the mainstack of stack tStackName is the short name of revScriptEditorMain() then
+               if the mainstack of stack tStackName is the short name of oxtScriptEditorMain() then
                   next repeat
                end if
                
@@ -2155,7 +2158,7 @@ on revSEDelayTogglePalettes pShow
          end repeat
       end if
       -- must be after the others
-      if the mode of stack "Message Box" is not 0 and revIDEGetPreference("cSEHideMessageBox") then
+      if the mode of stack "Message Box" is not 0 and oxtIDEGetPreference("cSEHideMessageBox") then
          hide stack "Message Box"
          put empty into sHiddenPalettes["Message Box"]
       end if
@@ -2163,7 +2166,7 @@ on revSEDelayTogglePalettes pShow
    
    set the lockMessages to tOldLock
    unlock screen
-end revSEDelayTogglePalettes
+end oxtSEDelayTogglePalettes
 
 # OK-2007-11-29 : Bug 5562
 # Parameters
@@ -2171,7 +2174,7 @@ end revSEDelayTogglePalettes
 # Description
 #   Prompts the user to select images, if some images are selected then
 #   imports these into pStack. If pStack is not given then imports into the defaultStack
-on revImportImageFile pStack
+on oxtImportImageFile pStack
    local tDefaultStack
    put the defaultStack into tDefaultStack
    
@@ -2184,9 +2187,9 @@ on revImportImageFile pStack
    
    try
       local tFilePaths
-      put revAnswerFiles("image", "Select an image file to import:") into tFilePaths
+      put oxtAnswerFiles("image", "Select an image file to import:") into tFilePaths
       if tFilePaths is empty then
-         exit revImportImageFile
+         exit oxtImportImageFile
       end if
       
       repeat for each line tFilePath in tFilePaths
@@ -2194,7 +2197,7 @@ on revImportImageFile pStack
          put false into tConvertPICT 
          
          if the platform is "MacOS" then
-            if revIsPICT(tFilePath) then
+            if oxtIsPICT(tFilePath) then
                put true into tConvertPICT
                if not (the cNOPICTWarning of stack "revPreferences") then
                   answer warning "This file is in Macintosh PICT format, which can only be displayed on Mac OS systems.  " & \
@@ -2203,7 +2206,7 @@ on revImportImageFile pStack
                         with "Don't Show Again" or "Cancel" or "Don't Convert" or "Convert to PNG Format"
                   
                   if it is "Cancel" then
-                     exit revImportImageFile
+                     exit oxtImportImageFile
                   end if
                   if it is "Don't Show Again" then
                      set the cNOPICTWarning of stack "revPreferences" to true
@@ -2233,12 +2236,12 @@ on revImportImageFile pStack
             end if
          else
             # Windows and Unix
-            if revIsPICT(tFilePath) then
+            if oxtIsPICT(tFilePath) then
                put true into tConvertPICT
                if not (the cNOPICTWarning of stack "revPreferences") then
                   answer warning "This file is in Macintosh PICT format.  This format can only be displayed on Mac OS systems." with "Don't Show Again" or "Cancel" or "Continue"
                   if it is "Cancel" then
-                     exit revImportImageFile
+                     exit oxtImportImageFile
                   end if
                   if it is "Don't Show Again" then
                      set the cNOPICTWarning of stack "revPreferences" to true
@@ -2262,34 +2265,34 @@ on revImportImageFile pStack
    catch someError
       answer "An error occurred when trying to import the image file:" & cr & tFilePath & cr & someError
    end try
-end revImportImageFile
+end oxtImportImageFile
 
-on revUpdateAOControls pTarget
+on oxtUpdateAOControls pTarget
    global gREVStackName
    
    local tTargetStack
-   put revTargetStack(pTarget) into tTargetStack
+   put oxtTargetStack(pTarget) into tTargetStack
    
    local tHCAddressing
    put the hcAddressing of stack tTargetStack into tHCAddressing
    set the hcAddressing of stack tTargetStack to false
    if pTarget is empty then put the long id of the target into pTarget
    else put the long id of pTarget into pTarget -- id with HCAddressing false
-   if revIDEAppBrowserStack() is not empty then
-      send "revClearControlCache pTarget" to stack (revIDEAppBrowserStack())
-      if the mode of stack (revIDEAppBrowserStack()) is not 0 \
-            and revTargetStack(pTarget) is gREVStackName \
-            and the short name of this cd of stack (revIDEAppBrowserStack()) is "Cards and Controls" then
+   if oxtIDEAppBrowserStack() is not empty then
+      send "revClearControlCache pTarget" to stack (oxtIDEAppBrowserStack())
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0 \
+            and oxtTargetStack(pTarget) is gREVStackName \
+            and the short name of this cd of stack (oxtIDEAppBrowserStack()) is "Cards and Controls" then
          
          if lUpdateAOControlsTimerID is not empty then cancel lUpdateAOControlsTimerID
-         send "revRefreshControls true, false" to cd "Cards and Controls" of stack (revIDEAppBrowserStack()) in 1 second
+         send "revRefreshControls true, false" to cd "Cards and Controls" of stack (oxtIDEAppBrowserStack()) in 1 second
          put the result into lUpdateAOControlsTimerID
       end if
    end if
    set the hcAddressing of stack tTargetStack to tHCAddressing
-end revUpdateAOControls
+end oxtUpdateAOControls
 
-function revExternalVersion pExternal
+function oxtExternalVersion pExternal
    local tExternalVersion
    put empty into tExternalVersion
    
@@ -2350,31 +2353,31 @@ function revExternalVersion pExternal
    else
       return tExternalVersion
    end if
-end revExternalVersion
+end oxtExternalVersion
 
-on revUpdateAB
-   if revIDEAppBrowserStack() is not empty then
-      if the mode of stack (revIDEAppBrowserStack()) is not 0 then
+on oxtUpdateAB
+   if oxtIDEAppBrowserStack() is not empty then
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0 then
          lock screen
-         send "revRetainStacks" to stack (revIDEAppBrowserStack())
-         send "revInitAppBrowser" to stack (revIDEAppBrowserStack())
+         send "revRetainStacks" to stack (oxtIDEAppBrowserStack())
+         send "revInitAppBrowser" to stack (oxtIDEAppBrowserStack())
          unlock screen
       end if
    end if
-end revUpdateAB
+end oxtUpdateAB
 
 constant kDriverListFile = "Database Drivers.txt"
 
 -- MW-2013-06-13: [[ CloneAndRun ]] Construct the list of dbdrivers manually
-function revDatabaseDriverBuildList
-   if revEnvironmentIsInstalled() then
-      pass revDatabaseDriverBuildList
+function oxtDatabaseDriverBuildList
+   if oxtEnvironmentIsInstalled() then
+      pass oxtDatabaseDriverBuildList
    end if
    
    local tList
    put empty into tList
    // AL-2015-02-17: [[ SB Inclusions ]] Ensure mysql module name is standard (was dbmysql)
-   repeat for each item tExternal in revIDEDatabaseDriversMapping()
+   repeat for each item tExternal in oxtIDEDatabaseDriversMapping()
       get lineOffset(word 1 of tExternal, the externals of stack "Home")
       if it is not 0 then
          set the itemDelimiter to slash
@@ -2384,25 +2387,25 @@ function revDatabaseDriverBuildList
    end repeat
    delete the last char of tList
    return tList
-end revDatabaseDriverBuildList
+end oxtDatabaseDriverBuildList
 
-function revDatabaseDriverList
+function oxtDatabaseDriverList
    local tEnvironmentList
    local tDrivers
    
    -- MW-2013-06-13: [[ CloneAndRun ]] Special-case when not an installation.
-   if revEnvironmentIsInstalled() then
+   if oxtEnvironmentIsInstalled() then
       # OK-2007-09-24 : Legacy driver support. Unfortunately the legacy driver support also includes a legacy revDB external,
-      # which does not support the revGetDatabaseDriverPath function. So if legacy drivers are to be used, we need to revert to the old
+      # which does not support the oxtGetDatabaseDriverPath function. So if legacy drivers are to be used, we need to revert to the old
       # way of listing the drivers. Because the setting does not take place until LiveCode is restarted, we can't just check it 
-      # directly, so instead we simply attempt to call the function revGetDatabaseDriverPath and assume if its not there that legacy drivers
+      # directly, so instead we simply attempt to call the function oxtGetDatabaseDriverPath and assume if its not there that legacy drivers
       # are in use.
       local tDriverPaths
       try
-         put revGetDatabaseDriverPath() into tDriverPaths
+         put oxtGetDatabaseDriverPath() into tDriverPaths
       catch tError
-         put revEnvironmentExternalsPath() & "/Legacy/Database Drivers" into tDriverPaths
-         put return & revEnvironmentUserExternalsPath() & "/Legacy/Database Drivers" after tDriverPaths
+         put oxtEnvironmentExternalsPath() & "/Legacy/Database Drivers" into tDriverPaths
+         put return & oxtEnvironmentUserExternalsPath() & "/Legacy/Database Drivers" after tDriverPaths
       end try
       
       local tEnvironmentFile
@@ -2439,7 +2442,7 @@ function revDatabaseDriverList
          put item 1 of tDriver & return after tDrivers
       end repeat
    else
-      put revDatabaseDriverBuildList() into tEnvironmentList
+      put oxtDatabaseDriverBuildList() into tEnvironmentList
    end if
    
    repeat for each line tDriver in tEnvironmentList
@@ -2450,14 +2453,14 @@ function revDatabaseDriverList
    delete the last char of tDrivers
    
    return tDrivers
-end revDatabaseDriverList
+end oxtDatabaseDriverList
 
 -- MW-2013-06-13: [[ CloneAndRun ]] If we aren't installed, then generate the externals
 --   list by hand.
-private function revExternalsBuildList 
+private function oxtExternalsBuildList 
    local tList
    put empty into tList
-   repeat for each item tExternal in revIDEExternalsMapping()
+   repeat for each item tExternal in oxtIDEExternalsMapping()
       get lineOffset(word 1 of tExternal, the externals of stack "Home")
       if it is not 0 then
          set the itemDelimiter to slash
@@ -2467,19 +2470,19 @@ private function revExternalsBuildList
    end repeat
    delete the last char of tList
    return tList
-end revExternalsBuildList
+end oxtExternalsBuildList
 
-function revExternalsList
+function oxtExternalsList
    local tPath,tSave,tDrivers
    
    -- MW-2013-06-13: [[ CloneAndRun ]] Special-case when not an installation.
    local tEnvironmentFile
-   if revEnvironmentIsInstalled() then
+   if oxtEnvironmentIsInstalled() then
       
-      put revEnvironmentExternalsPath() & "/Externals.txt" into tEnvironmentFile
+      put oxtEnvironmentExternalsPath() & "/Externals.txt" into tEnvironmentFile
       
       local tUserFile
-      put revEnvironmentUserExternalsPath() & "/Externals.txt" into tUserFile
+      put oxtEnvironmentUserExternalsPath() & "/Externals.txt" into tUserFile
       
       local tUserDrivers
       put url ("file:"&tUserFile) into tUserDrivers
@@ -2491,7 +2494,7 @@ function revExternalsList
          put item 1 of l & cr after tDrivers
       end repeat
    else
-      put revExternalsBuildList() into tEnvironmentDrivers
+      put oxtExternalsBuildList() into tEnvironmentDrivers
    end if
    
    repeat for each line l in tEnvironmentDrivers
@@ -2499,23 +2502,23 @@ function revExternalsList
    end repeat
    delete last char of tDrivers
    return tDrivers
-end revExternalsList
+end oxtExternalsList
 
 constant kDriverIndexName = "Database Drivers.txt"
 constant kDriverIndexSubFolder = "Database Drivers"
 
-function revDBDriverPath pDriver, pPlatform, pArchitecture
+function oxtDBDriverPath pDriver, pPlatform, pArchitecture
    -- MW-2013-06-13: [[ CloneAndRun ]] If we are not installed, special-case the request.
-   if not revEnvironmentIsInstalled() then
+   if not oxtEnvironmentIsInstalled() then
       if pPlatform contains "MacOSX" and the platform is not "macos" or \
             pPlatform is "Linux" and the platform is not "linux" or \
             pPlatform is "Windows" and the platform is not "win32" then
          return empty
       end if
       
-      repeat for each line tLine in revDatabaseDriverBuildList()
+      repeat for each line tLine in oxtDatabaseDriverBuildList()
          if item 1 of tLine is pDriver then
-            return revEnvironmentBinariesPath() & slash & item 2 of tLine
+            return oxtEnvironmentBinariesPath() & slash & item 2 of tLine
          end if
       end repeat
       
@@ -2534,8 +2537,8 @@ function revDBDriverPath pDriver, pPlatform, pArchitecture
       end if
    end if
    
-   put revEnvironmentRuntimePath() & "/" & tPlatform & "/" & pArchitecture & "/Externals" into tEnvironmentFolder
-   put revEnvironmentUserRuntimePath() & "/" & tPlatform & "/" & pArchitecture & "/Externals" into tUserFolder
+   put oxtEnvironmentRuntimePath() & "/" & tPlatform & "/" & pArchitecture & "/Externals" into tEnvironmentFolder
+   put oxtEnvironmentUserRuntimePath() & "/" & tPlatform & "/" & pArchitecture & "/Externals" into tUserFolder
    
    local tEnvironmentFile, tUserFile, tLegacyFile
    put tEnvironmentFolder & slash & kDriverIndexSubFolder & slash & kDriverIndexName into tEnvironmentFile
@@ -2590,24 +2593,24 @@ function revDBDriverPath pDriver, pPlatform, pArchitecture
    end repeat
    delete last char of tReturn
    return tReturn
-end revDBDriverPath
+end oxtDBDriverPath
 
-function revExternalPath pDriver, pPlatform, pArchitecture
+function oxtExternalPath pDriver, pPlatform, pArchitecture
    -- returns path to external from runtime or user runtime folder
    -- will be a folder on Mac OS X, a list of files on Windows
    
    -- MW-2013-06-13: [[ CloneAndRun ]] If we aren't an installed environment then compute
    --    relative to the build folder.
-   if not revEnvironmentIsInstalled() then
+   if not oxtEnvironmentIsInstalled() then
       if pPlatform contains "MacOSX" and the platform is not "macos" or \
             pPlatform is "Linux" and the platform is not "linux" or \
             pPlatform is "Windows" and the platform is not "win32" then
          return empty
       end if
       
-      repeat for each line tLine in revExternalsBuildList()
+      repeat for each line tLine in oxtExternalsBuildList()
          if item 1 of tLine is pDriver then
-            return revEnvironmentBinariesPath() & slash & item 2 of tLine
+            return oxtEnvironmentBinariesPath() & slash & item 2 of tLine
          end if
       end repeat
       
@@ -2621,20 +2624,20 @@ function revExternalPath pDriver, pPlatform, pArchitecture
          if pArchitecture is empty then
             put "Universal" into pArchitecture
          end if
-         put revEnvironmentRuntimePath() & "/Mac OS X/" & pArchitecture & "/Externals/Externals.txt" into tEnvironmentFile
-         put revEnvironmentUserRuntimePath() & "/Mac OS X/" & pArchitecture & "/Externals/Externals.txt" into tUserFile
-         put revEnvironmentUserRuntimePath() & "/Mac OS X/" & pArchitecture & "/Externals/Legacy/Externals.txt" into tLegacyFile
+         put oxtEnvironmentRuntimePath() & "/Mac OS X/" & pArchitecture & "/Externals/Externals.txt" into tEnvironmentFile
+         put oxtEnvironmentUserRuntimePath() & "/Mac OS X/" & pArchitecture & "/Externals/Externals.txt" into tUserFile
+         put oxtEnvironmentUserRuntimePath() & "/Mac OS X/" & pArchitecture & "/Externals/Legacy/Externals.txt" into tLegacyFile
          break
       case "Windows"
-         put revEnvironmentRuntimePath() & "/Windows/" & pArchitecture & "/Externals/Externals.txt" into tEnvironmentFile
-         put revEnvironmentUserRuntimePath() & "/Windows/" & pArchitecture & "/Externals/Externals.txt" into tUserFile
-         put revEnvironmentUserRuntimePath() & "/Windows/" & pArchitecture & "/Externals/Legacy/Externals.txt" into tLegacyFile
+         put oxtEnvironmentRuntimePath() & "/Windows/" & pArchitecture & "/Externals/Externals.txt" into tEnvironmentFile
+         put oxtEnvironmentUserRuntimePath() & "/Windows/" & pArchitecture & "/Externals/Externals.txt" into tUserFile
+         put oxtEnvironmentUserRuntimePath() & "/Windows/" & pArchitecture & "/Externals/Legacy/Externals.txt" into tLegacyFile
          break
          # OK-2007-08-14 : Linux support reinstated
       case "Linux"
-         put revEnvironmentRuntimePath() & "/Linux/" & pArchitecture & "/Externals/Externals.txt" into tEnvironmentFile
-         put revEnvironmentUserRuntimePath() & "/Linux/" & pArchitecture & "/Externals/Externals.txt" into tUserFile
-         put revEnvironmentUserRuntimePath() & "/Linux/" & pArchitecture & "/Externals/Legacy/Externals.txt" into tLegacyFile
+         put oxtEnvironmentRuntimePath() & "/Linux/" & pArchitecture & "/Externals/Externals.txt" into tEnvironmentFile
+         put oxtEnvironmentUserRuntimePath() & "/Linux/" & pArchitecture & "/Externals/Externals.txt" into tUserFile
+         put oxtEnvironmentUserRuntimePath() & "/Linux/" & pArchitecture & "/Externals/Legacy/Externals.txt" into tLegacyFile
          break
    end switch
    
@@ -2687,14 +2690,14 @@ function revExternalPath pDriver, pPlatform, pArchitecture
    end repeat
    delete last char of tReturn
    return tReturn
-end revExternalPath
+end oxtExternalPath
 
 
 
 
 --
 
-private function revDirectoryWalking pFolder
+private function oxtDirectoryWalking pFolder
    if there is not a folder pFolder then
       if there is a file pFolder then
          return pFolder
@@ -2713,27 +2716,27 @@ private function revDirectoryWalking pFolder
       local tDirList
       put the folders into tDirList
       repeat with i = 2 to the number of lines of tDirList
-         put revDirectoryWalking (pFolder & "/" & (line i of tDirList)) after tFilesList
+         put oxtDirectoryWalking (pFolder & "/" & (line i of tDirList)) after tFilesList
       end repeat
       return tFilesList
    end if
-end revDirectoryWalking
+end oxtDirectoryWalking
 
-function revDirWalker pFolder
-   revIDEPushDefaultFolder
+function oxtDirWalker pFolder
+   oxtIDEPushDefaultFolder
    
    local tList
-   put revDirectoryWalking(pFolder) into tList
-   revIDEPopDefaultFolder
+   put oxtDirectoryWalking(pFolder) into tList
+   oxtIDEPopDefaultFolder
    return tList
-end revDirWalker
+end oxtDirWalker
 
-on revCompress pFolder, pSavePath, pName
+on oxtCompress pFolder, pSavePath, pName
    local tFileType
    put the fileType into tFileType
    if the paramcount is 0 then
       return "No parameters entered"
-      exit revCompress
+      exit oxtCompress
    end if
    set the itemDelimiter to "/"
    
@@ -2741,8 +2744,8 @@ on revCompress pFolder, pSavePath, pName
    put item -1 of pFolder into tFolderName
    
    local tDetailedFileList
-   put revdirWalker(pFolder) into tDetailedFileList
-   if tDetailedFileList is empty then exit revCompress
+   put oxtDirWalker(pFolder) into tDetailedFileList
+   if tDetailedFileList is empty then exit oxtCompress
    set the itemDelimiter to comma
    repeat for each line i in tDetailedFileList
       local tFileList
@@ -2798,9 +2801,9 @@ on revCompress pFolder, pSavePath, pName
    delete stack tStackName
    set the fileType to tFileType
    return empty
-end revCompress
+end oxtCompress
 
-on revDecompress pFile, pFolder
+on oxtDecompress pFile, pFolder
    local tFileType
    put the fileType into tFileType
    
@@ -2809,14 +2812,14 @@ on revDecompress pFile, pFolder
    if char -7 to -1 of tFile is ".dir.gz" then
       delete char -3 to -1 of tFile
    else
-      exit revDecompress
+      exit oxtDecompress
    end if
    try
       put decompress(URL ("binfile:" & pFile)) into URL ("binfile:" & tFile)
       if the result is not empty then throw the result
    catch tError
       return "Invalid file type"
-      exit revDecompress
+      exit oxtDecompress
    end try
    if the last char of pFolder is "/" then delete the last char of pFolder
    
@@ -2856,9 +2859,9 @@ on revDecompress pFile, pFolder
    delete stack tName
    set the fileType to tFileType
    return empty
-end revDecompress
+end oxtDecompress
 
-on revSaveLayout -- save current object layer and rect for undo
+on oxtSaveLayout -- save current object layer and rect for undo
    global gREVUndoList
    put empty into gREVUndoList
    
@@ -2868,19 +2871,19 @@ on revSaveLayout -- save current object layer and rect for undo
       put l,the rect of l & cr after gREVUndoList
    end repeat
    put "rect" after gREVUndoList
-end revSaveLayout
+end oxtSaveLayout
 
 ##### mf 03/08/2005 Functions to check whether a stack can be removed from memory 
 ##### without causing problems (Bug 2475).
-function revBeforeRemovingStackFromMemory pStack
+function oxtBeforeRemovingStackFromMemory pStack
    local tStack, tStacksList, tInstructions, tCheckScriptEditors
    
    put the mainStack of stack pStack into tStack
    if the substacks of stack tStack is empty
    then put tStack into tStacksList
    else put tStack & cr & the substacks of stack tStack into tStacksList
-   put revCheckLockedInspectors(tStacksList) into tInstructions
-   put revCheckScriptEditors(tStacksList) into tCheckScriptEditors
+   put oxtCheckLockedInspectors(tStacksList) into tInstructions
+   put oxtCheckScriptEditors(tStacksList) into tCheckScriptEditors
    if tCheckScriptEditors is not empty then put cr & tCheckScriptEditors after tInstructions
    
    if the mode of stack "revMenuManager" is not 0 and \
@@ -2906,34 +2909,34 @@ function revBeforeRemovingStackFromMemory pStack
    
    if char 1 of tInstructions is cr then delete char 1 of tInstructions
    return tInstructions
-end revBeforeRemovingStackFromMemory
+end oxtBeforeRemovingStackFromMemory
 
-function revCheckLockedInspectors pStacksList
+function oxtCheckLockedInspectors pStacksList
   local tOpenStacks, l, m
   put the openStacks into tOpenStacks
   repeat for each line l in tOpenStacks
     if word 1 of l is "revPropertyPalette" then
       repeat for each line m in the cREVLinked of stack l
-        if revTargetStack(m) is among the lines of pStacksList
+        if oxtTargetStack(m) is among the lines of pStacksList
         then return "Close any Object Inspectors locked to objects in this stack or its substacks."
       end repeat
     end if
   end repeat
   return empty
-end revCheckLockedInspectors
+end oxtCheckLockedInspectors
 
-function revCheckScriptEditors pStacksList
+function oxtCheckScriptEditors pStacksList
   local tOpenStacks, l, tStack
   put the openStacks into tOpenStacks
   repeat for each line l in tOpenStacks
     if word 1 of l is "revScriptEditor" then
-      put revTargetStack(the cTargetObject of this cd of stack l) into tStack
+      put oxtTargetStack(the cTargetObject of this cd of stack l) into tStack
       if tStack is among the lines of pStacksList
       then return "Close any open Script Editors for any objects in this stack or its substacks."
     end if
   end repeat
   return empty      
-end revCheckScriptEditors
+end oxtCheckScriptEditors
 #####mf 03/08/2005 End of functions to check whether a stack can be removed from memory 
 ##### without causing problems (Bug 2475)
 
@@ -3000,7 +3003,7 @@ on revShutDown
   
 end revShutDown
 
-function revCalculateRelativePath pRoot, pFile
+function oxtCalculateRelativePath pRoot, pFile
   local tResult, tCount
   set the itemDel to "/"
   put 1 into tCount
@@ -3024,15 +3027,15 @@ function revCalculateRelativePath pRoot, pFile
   end if
   
   return tResult
-end revCalculateRelativePath
+end oxtCalculateRelativePath
 
 # OK-2008-03-31 : Bug 6280
 local sBlockMouseUp
 local sPopupMenuUp
 
-command revClearMouseUpBlock
+command oxtClearMouseUpBlock
   put false into sBlockMouseUp
-end revClearMouseUpBlock
+end oxtClearMouseUpBlock
 
 # OK-2008-03-27 : Bug where right-click context menus won't work with messages suppressed
 # Added ability to explicity specify a target.
@@ -3043,7 +3046,7 @@ end revClearMouseUpBlock
 # Returns
 #   Either empty if the caller should decide whether to pass the message, or one of the following:
 #   "exit", "exit to top", "pass".
-command revIDEHandleMouseUp pWhich, pTarget
+command oxtIDEHandleMouseUp pWhich, pTarget
   global gREVPassMouseUp, gREVPopups
   
   local tTarget
@@ -3064,16 +3067,16 @@ command revIDEHandleMouseUp pWhich, pTarget
     return "exit"
   end if
   
-  if the cREVGetsUpdate of stack revTargetStack(tTarget) is not empty and the backPattern of tTarget is 200921 then
+  if the cREVGetsUpdate of stack oxtTargetStack(tTarget) is not empty and the backPattern of tTarget is 200921 then
     set the backPattern of tTarget to empty
   end if
    
 
- // SN-2014-09-18: [[ Bug 13475 ]] Follow the same rule as revIDEHandleMouseDown, to avoid duplicates
-  if pWhich is an integer and revCheckEdit(tTarget) then
+ // SN-2014-09-18: [[ Bug 13475 ]] Follow the same rule as oxtIDEHandleMouseDown, to avoid duplicates
+  if pWhich is an integer and oxtCheckEdit(tTarget) then
     return "exit"
   end if
-end revIDEHandleMouseUp
+end oxtIDEHandleMouseUp
 
 # TH-2008-06-18 : Bug 6217, this code has been copied from revFrontscript which now simply calls this 
 # handler.  This prevents the accidental closing of unsaved new stacks when messages are suppressed
@@ -3082,18 +3085,18 @@ end revIDEHandleMouseUp
 # Returns
 #   Either empty if the caller should decide whether to pass the message, or one of the following:
 #   "exit", "exit to top", "pass".
-command revIDEHandleCloseStackRequest   pTarget
+command oxtIDEHandleCloseStackRequest   pTarget
    local tFocusedObject
    put the focusedObject into tFocusedObject
-   if word 1 of tFocusedObject is "field" and word 1 of revTargetStack(tFocusedObject) is "revPropertyPalette" then
+   if word 1 of tFocusedObject is "field" and word 1 of oxtTargetStack(tFocusedObject) is "revPropertyPalette" then
       send "closeField" to tFocusedObject
    end if
    
    # OK-2008-02-27 : Bug 5915
-   if revSaveCheck(revTargetStack(pTarget)) then
-      if gREVSuppressMessages and not (gREVSuppressMessages and revOKTarget()) then
+   if oxtSaveCheck(oxtTargetStack(pTarget)) then
+      if gREVSuppressMessages and not (gREVSuppressMessages and oxtOKTarget()) then
          lock messages
-         close stack revTargetStack(pTarget)
+         close stack oxtTargetStack(pTarget)
          unlock messages
       else
          return "pass"
@@ -3101,7 +3104,7 @@ command revIDEHandleCloseStackRequest   pTarget
    end if
    
    return empty
-end revIDEHandleCloseStackRequest
+end oxtIDEHandleCloseStackRequest
 
 
 # OK-2008-03-27 : Bug where right-click context menus wouldn't work with messages suppressed.
@@ -3113,23 +3116,23 @@ end revIDEHandleCloseStackRequest
 # Returns
 #   Empty if the caller should decide whether to pass the mouseDown message. "exit" if the caller
 #   should exit the mouseDown. "Exit to top" if the caller should exit to top.
-command revIDEHandleMouseDown pWhich, pTarget
+command oxtIDEHandleMouseDown pWhich, pTarget
    local tTarget
    put the long id of pTarget into tTarget
    
    global gREVPopups, gREVScriptShortcut, gREVUIScriptShortcut, gREVPaintImage
-   if the commandKey is down and the shiftKey is down and pWhich is 3 and (not revOKTarget(tTarget) or (revOKTarget(tTarget) and gREVPopups)) then
+   if the commandKey is down and the shiftKey is down and pWhich is 3 and (not oxtOKTarget(tTarget) or (oxtOKTarget(tTarget) and gREVPopups)) then
       put true into sPopupMenuUp
-      revIDEPopupContextualMenu tTarget
+      oxtIDEPopupContextualMenu tTarget
       return "exit"
    end if
    
    # OK-2008-03-20: Bug 6153. If the mouseDown was sent because of menu accelerators instead
    # of an actual mouseDown, the button number will be empty, so check this before editing script.
    if the commandKey is down and the optionKey is down and gREVScriptShortcut is true and pWhich is not empty then
-      if not revOKTarget(tTarget) or gREVUIScriptShortcut then
+      if not oxtOKTarget(tTarget) or gREVUIScriptShortcut then
          put true into sBlockMouseUp
-         send "revClearMouseUpBlock" to me in 1 second
+         send "oxtClearMouseUpBlock" to me in 1 second
          edit script of tTarget
       end if
       # OK-2008-07-30 - Don't exit to top here because doing so prevents the script editor initializing itself.
@@ -3140,26 +3143,26 @@ command revIDEHandleMouseDown pWhich, pTarget
    # MW-2008-03-20: [[ Bug 6160 ]] If the mouseDown is synthetic (from a non-engine source) then
    # we should pass the message, since there's no nice way to tell where a message was sent from
    # at the moment, we assume that non-engine sources don't pass an integer parameter
-   if pWhich is a integer and revCheckEdit(tTarget) then
+   if pWhich is a integer and oxtCheckEdit(tTarget) then
       if pWhich is 3 then
          if the shiftKey is down then
             set the selected of tTarget to true
          else
             select tTarget
          end if
-         if not revOKTarget(tTarget) or (revOKTarget(tTarget) and gREVPopups) then 
-            revIDEPopupContextualMenu the selectedObjects
+         if not oxtOKTarget(tTarget) or (oxtOKTarget(tTarget) and gREVPopups) then 
+            oxtIDEPopupContextualMenu the selectedObjects
          end if
          send "selectedObjectChanged" to me
       end if
       -- OXT-Beyond: a handle dragged with the Command key down (Control on
       -- Windows and Linux) sizes every selected control with it
-      if pWhich is 1 then revIDEResizeTogetherBegin tTarget
-      revIDESetEdited the short name of revIDEStackOfObject(tTarget)
+      if pWhich is 1 then oxtIDEResizeTogetherBegin tTarget
+      oxtIDESetEdited the short name of oxtIDEStackOfObject(tTarget)
       
       return "exit to top"
    end if
-end revIDEHandleMouseDown
+end oxtIDEHandleMouseDown
 
 -- OXT-Beyond: several selected controls sized together (micmac,
 -- openxtalk.org p=27361). With more than one control selected, a handle
@@ -3174,25 +3177,25 @@ end revIDEHandleMouseDown
 -- puts back the control dragged (the engine's undo), not the others.
 local sResizeTogether
 
-command revIDEResizeTogetherBegin pTarget
+command oxtIDEResizeTogetherBegin pTarget
    local tObjects, tObject, tTarget
    put empty into sResizeTogether
-   if the commandKey is not down or the shiftKey is down or the optionKey is down then exit revIDEResizeTogetherBegin
-   revIDEResizeTogetherTrack pTarget
-   if sResizeTogether is empty then exit revIDEResizeTogetherBegin
-   send "revIDEResizeTogetherStep" to me in 30 milliseconds
-end revIDEResizeTogetherBegin
+   if the commandKey is not down or the shiftKey is down or the optionKey is down then exit oxtIDEResizeTogetherBegin
+   oxtIDEResizeTogetherTrack pTarget
+   if sResizeTogether is empty then exit oxtIDEResizeTogetherBegin
+   send "oxtIDEResizeTogetherStep" to me in 30 milliseconds
+end oxtIDEResizeTogetherBegin
 
 -- Notes the rectangles of the selected controls, when pTarget is one of
--- several; a test calls this and revIDEResizeTogetherApply without a mouse
-command revIDEResizeTogetherTrack pTarget
+-- several; a test calls this and oxtIDEResizeTogetherApply without a mouse
+command oxtIDEResizeTogetherTrack pTarget
    local tObjects, tObject, tTarget, tCount
    put empty into sResizeTogether
-   if not exists(pTarget) then exit revIDEResizeTogetherTrack
+   if not exists(pTarget) then exit oxtIDEResizeTogetherTrack
    put the long id of pTarget into tTarget
    put the selectedObjects into tObjects
-   if the number of lines of tObjects < 2 then exit revIDEResizeTogetherTrack
-   if tTarget is not among the lines of tObjects then exit revIDEResizeTogetherTrack
+   if the number of lines of tObjects < 2 then exit oxtIDEResizeTogetherTrack
+   if tTarget is not among the lines of tObjects then exit oxtIDEResizeTogetherTrack
    repeat for each line tObject in tObjects
       if tObject is tTarget then next repeat
       if word 1 of tObject is among the items of "stack,card" then next repeat
@@ -3203,40 +3206,40 @@ command revIDEResizeTogetherTrack pTarget
       put tObject into sResizeTogether["others"][tCount]
       put the rect of tObject into sResizeTogether["rects"][tCount]
    end repeat
-   if tCount is empty then exit revIDEResizeTogetherTrack
+   if tCount is empty then exit oxtIDEResizeTogetherTrack
    put tCount into sResizeTogether["count"]
    put tTarget into sResizeTogether["target"]
    put the rect of tTarget into sResizeTogether["from"]
    put the rect of tTarget into sResizeTogether["last"]
-end revIDEResizeTogetherTrack
+end oxtIDEResizeTogetherTrack
 
-on revIDEResizeTogetherStep
-   if sResizeTogether is empty then exit revIDEResizeTogetherStep
-   revIDEResizeTogetherApply
+on oxtIDEResizeTogetherStep
+   if sResizeTogether is empty then exit oxtIDEResizeTogetherStep
+   oxtIDEResizeTogetherApply
    if the mouse is down and sResizeTogether is not empty then
-      send "revIDEResizeTogetherStep" to me in 30 milliseconds
+      send "oxtIDEResizeTogetherStep" to me in 30 milliseconds
    else
       put empty into sResizeTogether
    end if
-end revIDEResizeTogetherStep
+end oxtIDEResizeTogetherStep
 
-command revIDEResizeTogetherApply
+command oxtIDEResizeTogetherApply
    local tTarget, tNow, tFrom, tDelta, tIndex, tObject, tRect, i
-   if sResizeTogether is empty then exit revIDEResizeTogetherApply
+   if sResizeTogether is empty then exit oxtIDEResizeTogetherApply
    put sResizeTogether["target"] into tTarget
    if not exists(tTarget) then
       put empty into sResizeTogether
-      exit revIDEResizeTogetherApply
+      exit oxtIDEResizeTogetherApply
    end if
    put the rect of tTarget into tNow
-   if tNow is sResizeTogether["last"] then exit revIDEResizeTogetherApply
+   if tNow is sResizeTogether["last"] then exit oxtIDEResizeTogetherApply
    put tNow into sResizeTogether["last"]
    put sResizeTogether["from"] into tFrom
    -- a control dragged, not sized, has its size still: leave the others
    if item 3 of tNow - item 1 of tNow is item 3 of tFrom - item 1 of tFrom \
          and item 4 of tNow - item 2 of tNow is item 4 of tFrom - item 2 of tFrom \
          and tNow is not tFrom then
-      exit revIDEResizeTogetherApply
+      exit oxtIDEResizeTogetherApply
    end if
    repeat with i = 1 to 4
       put item i of tNow - item i of tFrom into item i of tDelta
@@ -3271,7 +3274,7 @@ command revIDEResizeTogetherApply
       end if
    end repeat
    unlock screen
-end revIDEResizeTogetherApply
+end oxtIDEResizeTogetherApply
 
 # OK-2008-03-27 : Bug 6229. When a stack is opened with messages suppressed, this message
 # is sent by revNoMessages to this script to update the IDE. The reason for this is that we 
@@ -3282,7 +3285,7 @@ end revIDEResizeTogetherApply
 #   pTarget : the target of the message, i.e. current card of the stack that was opened
 # Description
 #   Updates the IDE in response to a stack being opened.
-command revIDEHandleNewStack pTarget
+command oxtIDEHandleNewStack pTarget
    global gREVStacksList, gREVTargetStack, gREVTempDont, gREVMessageDispatch, gREVScriptEdit, gREVShowStacks
    
    local tParse
@@ -3292,7 +3295,7 @@ command revIDEHandleNewStack pTarget
    get wordOffset("stack", tParse)
    put word (it) to (it + 1) of tParse into tStackName
    
-   revCheckStackCollision tStackName
+   oxtCheckStackCollision tStackName
    
    put true into gREVScriptEdit
    
@@ -3302,7 +3305,7 @@ command revIDEHandleNewStack pTarget
    local tOpenList
    put the openStacks into tOpenList
    repeat for each line l in tOpenList
-      if revIDEStackNameIsIDEStack(l) then
+      if oxtIDEStackNameIsIDEStack(l) then
          if the cREVGetsUpdate of stack l is true then 
             put l & cr after gREVStacksList
          end if
@@ -3319,25 +3322,25 @@ command revIDEHandleNewStack pTarget
    
    delete last char of gREVStacksList
    
-   revUpdateRecentFiles the short name of gREVTargetStack
+   oxtUpdateRecentFiles the short name of gREVTargetStack
    
-   revSetActiveStacks
+   oxtSetActiveStacks
    
    local tStack
-   if revIDEAppBrowserStack() is not empty then
-      if the mode of stack (revIDEAppBrowserStack()) is not 0 then
-         put revTargetStack(the long id of stack tStackName) into tStack
-         send "revNewStack tStack" to stack (revIDEAppBrowserStack())
+   if oxtIDEAppBrowserStack() is not empty then
+      if the mode of stack (oxtIDEAppBrowserStack()) is not 0 then
+         put oxtTargetStack(the long id of stack tStackName) into tStack
+         send "revNewStack tStack" to stack (oxtIDEAppBrowserStack())
       end if
    end if
    
    repeat for each line l in gREVMessageDispatch["revPreOpenStack"]
       send "revPreOpenStack" to this cd of stack l
    end repeat
-end revIDEHandleNewStack
+end oxtIDEHandleNewStack
 
 
-command revOpenStacks
+command oxtOpenStacks
    local filterstring
    if the systemFileSelector then
       switch the platform
@@ -3351,20 +3354,20 @@ command revOpenStacks
             put "*.rev" into filterstring
       end switch
    else put "*.rev" into filterstring
-   get revAnswerFiles("stack","Open stack:")
+   get oxtAnswerFiles("stack","Open stack:")
    if it is not empty then
       local tStacksToOpen
       put it into tStacksToOpen
       repeat for each line tStackToOpen in tStacksToOpen
-         revOpenStack tStackToOpen
+         oxtOpenStack tStackToOpen
       end repeat
    end if
    return tStacksToOpen
-end revOpenStacks
+end oxtOpenStacks
 
-on revOpenStack pStackName
-   revIDEOpenStack pStackName
-end revOpenStack
+on oxtOpenStack pStackName
+   oxtIDEOpenStack pStackName
+end oxtOpenStack
 
 # Returns the *actual* path of the file specified by pPath. Returns empty if the file doesnt exist
 private function utilityCanonicalizePath pPath
@@ -3374,7 +3377,7 @@ private function utilityCanonicalizePath pPath
    put item 1 to -2 of pPath into tFolder
    put item -1 of pPath into tFilename
    
-   revIDEPushDefaultFolder tFolder
+   oxtIDEPushDefaultFolder tFolder
    
    set the caseSensitive to utilityPathIsCaseSensitive(pPath)
    
@@ -3394,7 +3397,7 @@ private function utilityCanonicalizePath pPath
    
    local tCanonicalFolder
    put the defaultFolder into tCanonicalFolder
-   revIDEPopDefaultFolder
+   oxtIDEPopDefaultFolder
    
    if tExists then
       return tCanonicalFolder & slash & line tLineNumber of tFiles

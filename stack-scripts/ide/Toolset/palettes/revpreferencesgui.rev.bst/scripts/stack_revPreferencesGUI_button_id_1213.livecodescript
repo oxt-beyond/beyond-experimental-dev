@@ -6,5 +6,5 @@ script "stack_revPreferencesGUI_button_id_1213"
 
 on mouseUp
   set the cShowVideoclips of stack "revPreferences" to the hilite of me
-  revUpdateAB
+  oxtUpdateAB
 end mouseUp

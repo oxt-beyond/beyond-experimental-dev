@@ -25,10 +25,10 @@ The xsltLoadStylesheet function loads an xslt stylesheet into memory
 from xml data so that it can be applied to xml data using the
 xsltApplyStylesheet function. It returns an xslt stylesheet id.
 
-References: revXMLEvaluateXpath (function),
+References: oxtXMLEvaluateXPath (function),
 xsltApplyStylesheetFromFile (function),
 xsltLoadStylesheetFromFile (function),
-revXMLCreateTreeFromFile (function), revXMLCreateTree (function),
+oxtXMLCreateTreeFromFile (function), oxtXMLCreateTree (function),
 xsltApplyStylesheet (function)
 
 Tags: xml

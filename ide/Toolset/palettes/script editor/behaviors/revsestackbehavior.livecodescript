@@ -5,34 +5,37 @@
 -- Emily-Elizabeth Howard (2026); its Git history and CHANGELOG.md say what
 -- changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on setBehaviors
-   set the behavior of group "Editor" of me to the long id of stack revIDEScriptEditorBehavior("editor")
-   set the behavior of group "Menubar" of me to the long id of stack revIDEScriptEditorBehavior("menubar")
-   set the behavior of group "Script Tabs" me to the long id of stack revIDEScriptEditorBehavior("scripttabs")
-   set the behavior of group "Toolbar" of me to the long id of stack revIDEScriptEditorBehavior("toolbar")
-   set the behavior of group "Handler List" of me to the long id of stack revIDEScriptEditorBehavior("handlerlist")
-   set the behavior of group "Left Bar" of me to the long id of stack revIDEScriptEditorBehavior("leftbar")
-   set the behavior of field "Filter" of group "Left Bar" of me to the long id of stack revIDEScriptEditorBehavior("filterfield")
-   set the behavior of group "Variables" of group "Panes" of me to the long id of stack revIDEScriptEditorBehavior("variablespane")
-   -- set the behavior of group "Documentation" of group "Panes" of me to the long id of stack revIDEScriptEditorBehavior("documentationpane")
-   set the behavior of group "Breakpoints" of group "Panes" of me to the long id of stack revIDEScriptEditorBehavior("breakpointpane")
-   set the behavior of group "Errors" of group "Panes" of me to the long id of stack revIDEScriptEditorBehavior("errorspane")
-   set the behavior of field "Filter" of group "Variables" of group "Panes" of me to the long id of stack revIDEScriptEditorBehavior("filterfield")
-   set the behavior of button "Show Globals" of group "Variables" of group "Panes" of me to the long id of stack revIDEScriptEditorBehavior("variablescheckbox")
-   set the behavior of button "Show Environment Vars" of group "Variables" of group "Panes" of me to the long id of stack revIDEScriptEditorBehavior("variablescheckbox")
-   set the behavior of group "Gutter" of group "Editor" of me to the long id of stack revIDEScriptEditorBehavior("gutter")
-   set the behavior of group "Interactive Find" of group "Editor" of me to the long id of stack revIDEScriptEditorBehavior("interactive find")
-   set the behavior of stack "revSEEditBreakpoint" of me to the long id of stack revIDEScriptEditorBehavior("edit breakpoint")
-   set the behavior of group "Error Template" of card "Templates" of me to the long id of stack revIDEScriptEditorBehavior("error template")
-   set the behavior of stack revIDEScriptEditorBehavior("editor") to the long id of stack revIDEScriptEditorBehavior("common editor")
-   set the behavior of card "main" of stack "revSEFind" to the long id of stack revIDEScriptEditorBehavior("find main card")
+   set the behavior of group "Editor" of me to the long id of stack oxtIDEScriptEditorBehavior("editor")
+   set the behavior of group "Menubar" of me to the long id of stack oxtIDEScriptEditorBehavior("menubar")
+   set the behavior of group "Script Tabs" me to the long id of stack oxtIDEScriptEditorBehavior("scripttabs")
+   set the behavior of group "Toolbar" of me to the long id of stack oxtIDEScriptEditorBehavior("toolbar")
+   set the behavior of group "Handler List" of me to the long id of stack oxtIDEScriptEditorBehavior("handlerlist")
+   set the behavior of group "Left Bar" of me to the long id of stack oxtIDEScriptEditorBehavior("leftbar")
+   set the behavior of field "Filter" of group "Left Bar" of me to the long id of stack oxtIDEScriptEditorBehavior("filterfield")
+   set the behavior of group "Variables" of group "Panes" of me to the long id of stack oxtIDEScriptEditorBehavior("variablespane")
+   -- set the behavior of group "Documentation" of group "Panes" of me to the long id of stack oxtIDEScriptEditorBehavior("documentationpane")
+   set the behavior of group "Breakpoints" of group "Panes" of me to the long id of stack oxtIDEScriptEditorBehavior("breakpointpane")
+   set the behavior of group "Errors" of group "Panes" of me to the long id of stack oxtIDEScriptEditorBehavior("errorspane")
+   set the behavior of field "Filter" of group "Variables" of group "Panes" of me to the long id of stack oxtIDEScriptEditorBehavior("filterfield")
+   set the behavior of button "Show Globals" of group "Variables" of group "Panes" of me to the long id of stack oxtIDEScriptEditorBehavior("variablescheckbox")
+   set the behavior of button "Show Environment Vars" of group "Variables" of group "Panes" of me to the long id of stack oxtIDEScriptEditorBehavior("variablescheckbox")
+   set the behavior of group "Gutter" of group "Editor" of me to the long id of stack oxtIDEScriptEditorBehavior("gutter")
+   set the behavior of group "Interactive Find" of group "Editor" of me to the long id of stack oxtIDEScriptEditorBehavior("interactive find")
+   set the behavior of stack "revSEEditBreakpoint" of me to the long id of stack oxtIDEScriptEditorBehavior("edit breakpoint")
+   set the behavior of group "Error Template" of card "Templates" of me to the long id of stack oxtIDEScriptEditorBehavior("error template")
+   set the behavior of stack oxtIDEScriptEditorBehavior("editor") to the long id of stack oxtIDEScriptEditorBehavior("common editor")
+   set the behavior of card "main" of stack "revSEFind" to the long id of stack oxtIDEScriptEditorBehavior("find main card")
 end setBehaviors
 
 # Which metadata type to store the script editor data as.
 constant kMetadataType = "general"
 
 
-# Stores the last execution point shown by the revSEGoExecutionPoint command. This is
+# Stores the last execution point shown by the oxtSEGoExecutionPoint command. This is
 # used when coming out of debug mode to deselect the highilighted line if the user has
 # not changed it.
 local sLastShownExecutionPoint
@@ -51,30 +54,30 @@ local sLastShownExecutionPoint
 # Description
 #   Sets the current object to edit to pObject. If pStartingLine is given, then seeks to that line
 #   otherwise seeks to the last selected line.
-command revSESetCurrentObject pObject, pStartingLine, pDontSendCallbacks
-   # OXT-Beyond: revEditScriptInNewWindow sends this in a message of its own, once the window is open. A window that
+command oxtSESetCurrentObject pObject, pStartingLine, pDontSendCallbacks
+   # OXT-Beyond: oxtEditScriptInNewWindow sends this in a message of its own, once the window is open. A window that
    # was closed again by then is still in memory for a moment, but its field is not open: the engine crashed as it
    # colored the script there (MCIdeScriptReplace), and there is nobody to show it to.
    if the mode of me is 0 then
-      exit revSESetCurrentObject
+      exit oxtSESetCurrentObject
    end if
    
    lock screen
    
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    if the result is not empty and the long id of pObject is the long id of the result then
-       exit revSESetCurrentObject
+       exit oxtSESetCurrentObject
    end if
    # Check that pObject is one of the target objects, if not then just do nothing
    local tTargetObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tTargetObjects
    
    local tObject
    put seGetRuggedId(pObject) into tObject
    
    if tObject is not among the lines of tTargetObjects then
-      exit revSESetCurrentObject
+      exit oxtSESetCurrentObject
    end if
    
    # OK-2009-03-16 : Bug 6620
@@ -95,43 +98,43 @@ command revSESetCurrentObject pObject, pStartingLine, pDontSendCallbacks
    seUpdateWindowTitle tObject
    set the allowInterrupts to tOldAllowInterrupts
    unlock screen
-end revSESetCurrentObject
+end oxtSESetCurrentObject
 
 # Description
 #   Returns the object currently being edited
-command revSEGetCurrentObject
+command oxtSEGetCurrentObject
    local tObject
    call "getCurrentTab" to group "Script Tabs" of me
    put the result into tObject
    return tObject
-end revSEGetCurrentObject
+end oxtSEGetCurrentObject
 
 # Description
 #   Returns a list of scripts being edited
-command revSEGetTargetObjects
+command oxtSEGetTargetObjects
    local tObjects
    send "listTabs" to group "Script Tabs" of me
    put the result into tObjects
    return tObjects
-end revSEGetTargetObjects
+end oxtSEGetTargetObjects
 
 # Parameters
 #   pObject : reference to any object
 # Description
 #   Adds the specified object to this script editor as a new tab. Does not automatically set the newly
-#   added object as the current object, this must be done with a call to revSESetCurrentObject.
-command revSEAddTargetObject pObject
-   # If the object is already present in revSEGetTargetObjects then just don't do anything,
+#   added object as the current object, this must be done with a call to oxtSESetCurrentObject.
+command oxtSEAddTargetObject pObject
+   # If the object is already present in oxtSEGetTargetObjects then just don't do anything,
    # its up to the caller to decide if the object should be set as current or not.
    local tTargetObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tTargetObjects
    
    local tObject
    put seGetRuggedId(pObject) into tObject
    
    if tObject is among the lines of tTargetObjects then
-      exit revSEAddTargetObject
+      exit oxtSEAddTargetObject
    end if
    
    enable group "Editor" of me
@@ -151,7 +154,7 @@ command revSEAddTargetObject pObject
       put the script of tObject into tScript
       seUpdateChecksum tObject, tScript
    end try
-end revSEAddTargetObject
+end oxtSEAddTargetObject
 
 # Parameters
 #   pObject : reference to the object to remove
@@ -161,13 +164,13 @@ end revSEAddTargetObject
 # Description
 #   Removes the specified object from this script editor. If the removed object is the current
 #   editing object, then changes the current object to the last selected object.
-command revSERemoveTargetObject pObject, pDontWarn, pDontCloseIfLast, pDontChangeTab
+command oxtSERemoveTargetObject pObject, pDontWarn, pDontCloseIfLast, pDontChangeTab
    local tState
    put seGetObjectState(pObject) into tState
-   if pDontWarn is not true and (tState is "edited" or (tState is "error" and revIDEObjectIsOnIDEStack(pObject))) then
-      revSEWarnBeforeClosing pObject
+   if pDontWarn is not true and (tState is "edited" or (tState is "error" and oxtIDEObjectIsOnIDEStack(pObject))) then
+      oxtSEWarnBeforeClosing pObject
       if the result is "cancel" then
-         exit revSERemoveTargetObject
+         exit oxtSERemoveTargetObject
       end if
    end if
    
@@ -180,7 +183,7 @@ command revSERemoveTargetObject pObject, pDontWarn, pDontCloseIfLast, pDontChang
    send "removeTab pObject, tTrueString" to group "Script Tabs" of me
    
    # Notify the IDE
-   revIDEStopEditingScriptOfObjects pObject
+   oxtIDEStopEditingScriptOfObjects pObject
    
    local tCurrentTab
    send "getCurrentTab" to group "Script Tabs" of me
@@ -203,7 +206,7 @@ command revSERemoveTargetObject pObject, pDontWarn, pDontCloseIfLast, pDontChang
          # This means the last tab has been closed. In this case, we just close the script editor.
          seFinalize
          
-         send "revSEDeleteSubStack the long id of me" to stack (the mainstack of me) in 0 milliseconds
+         send "oxtSEDeleteSubstack the long id of me" to stack (the mainstack of me) in 0 milliseconds
          close me
       end if
    end if
@@ -221,7 +224,7 @@ command revSERemoveTargetObject pObject, pDontWarn, pDontCloseIfLast, pDontChang
       # Any pending messages must be cancelled as they may refer to the deleted object
       send "cancelPendingMessages" to group "Editor" of me
    end if
-end revSERemoveTargetObject
+end oxtSERemoveTargetObject
 
 # Parameters
 #   pObject : reference to any object
@@ -233,12 +236,12 @@ end revSERemoveTargetObject
 #   Empty when the editor shows the script as it is, or does not edit it. Otherwise why it was left as it was, and
 #   then the editor asks as before: "edited" (there are changes to it that were not applied), "debugging" (the
 #   debugger shows the script it runs) or "protected" (the script cannot be read).
-command revSEReloadTargetObject pObject
+command oxtSEReloadTargetObject pObject
    local tObject
    put seGetRuggedId(pObject) into tObject
    
    local tTargetObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tTargetObjects
    if tObject is empty or tObject is not among the lines of tTargetObjects then
       return empty
@@ -262,7 +265,7 @@ command revSEReloadTargetObject pObject
    end if
    
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    if tMode is "debug" then
       return "debugging"
@@ -273,7 +276,7 @@ command revSEReloadTargetObject pObject
    
    # (a script that did not compile as it was is no longer marked so)
    local tCurrentObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tCurrentObject
    if tCurrentObject is tObject then
       # the list of handlers beside the script
@@ -282,27 +285,27 @@ command revSEReloadTargetObject pObject
       seSetObjectState tObject, "applied"
    end if
    return empty
-end revSEReloadTargetObject
+end oxtSEReloadTargetObject
 
 local sMode
 
 # Description
 #   Returns the current mode of this script editor. The possible options are
 #   "edit" and "debug".
-command revSEGetMode
+command oxtSEGetMode
    # The mode will be stored in a script local variable, just return this.
    if sMode is empty then
       put "edit" into sMode
    end if
    
    return sMode
-end revSEGetMode
+end oxtSEGetMode
 
 # Parameters
 #   pMode : the mode to set to, either "edit" or "debug"
 # Description
 #   Sets the mode of this script editor.
-command revSESetMode pMode
+command oxtSESetMode pMode
    # Note, sMode should be set first because the various update messages
    # sent to components may check the mode, and we want them to update
    # according to the new mode, not the old one.
@@ -333,7 +336,7 @@ command revSESetMode pMode
    
    # Update the window title
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    if tObject is not empty then
       seUpdateWindowTitle tObject
@@ -343,14 +346,14 @@ command revSESetMode pMode
    send "update" to group "Toolbar" of me
    
    actionResizeStack
-end revSESetMode
+end oxtSESetMode
 
 # Parameters
 #   pPrefsChanged : whether or not the script editor preferences have changed or not, if empty, assumes they *have* changed.
 # Description
 #   Updates the script editor menu, toolbar and panes etc in response to something
 #   changing, eg execution context.
-command revSEUpdate pPrefsChanged
+command oxtSEUpdate pPrefsChanged
    # Reinitialize the preferences in case they have been changed
    if pPrefsChanged is not "false" then
       sePrefInit
@@ -384,7 +387,7 @@ command revSEUpdate pPrefsChanged
       send "reapplyPreferences" to group "Variables" of me
    end if
    
-   end revSEUpdate
+   end oxtSEUpdate
 
 # Parameters
 #   pObject : reference to the object executing. Must be an open object in the script editor.
@@ -394,9 +397,9 @@ command revSEUpdate pPrefsChanged
 # Description
 #   Goes to the execution point specified by pObject and pLine. The line is highlighted
 #   if pHighlight is true. If pObject is not one of the current target objects does nothing.
-command revSEGoExecutionPoint pObject, pLine, pHighlight, pOpenIfNeeded
+command oxtSEGoExecutionPoint pObject, pLine, pHighlight, pOpenIfNeeded
    local tTargetObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tTargetObjects
    
    local tObject
@@ -404,40 +407,40 @@ command revSEGoExecutionPoint pObject, pLine, pHighlight, pOpenIfNeeded
    if tObject is not among the lines of tTargetObjects then
       # Either open tObject or do nothing
       if pOpenIfNeeded then
-         revSEAddTargetObject tObject
+         oxtSEAddTargetObject tObject
       else
-         exit revSEGoExecutionPoint
+         exit oxtSEGoExecutionPoint
       end if
    end if
    
-   revSESetCurrentObject tObject
+   oxtSESetCurrentObject tObject
    send "goLine pLine, pHighlight" to group "Editor" of me
    put pLine into sLastShownExecutionPoint
-end revSEGoExecutionPoint
+end oxtSEGoExecutionPoint
 
 # Description
 #   Returns the last selected string in the editor group
-command revSEGetLastSelection
+command oxtSEGetLastSelection
    send "getLastSelection" to group "Editor" of me
    return the result
-end revSEGetlastSelection
+end oxtSEGetLastSelection
 
-command revSEGetLastSelectedWord
+command oxtSEGetLastSelectedWord
    send "getLastSelectedWord" to group "Editor" of me
    return the result
-end revSEGetLastSelectedWord
+end oxtSEGetLastSelectedWord
 
 # Description
 #   Initializes the script editor's find system. Should be called before beginning a search.
-command revSEFindInitialize
+command oxtSEFindInitialize
    send "findInitialize" to group "Editor" of me
-end revSEFindInitialize
+end oxtSEFindInitialize
 
 # Description
 #   Finalizes the script editor's find system. Should be called when a search is finished
-command revSEFindFinalize
+command oxtSEFindFinalize
    send "findFinalize" to group "Editor" of me
-end revSEFindFinalize
+end oxtSEFindFinalize
 
 # Parameters
 #   pQuery : the string to search for
@@ -447,9 +450,9 @@ end revSEFindFinalize
 #   pTarget : whether to search in all tabs or just the current tab
 # Description
 #   Searches for the next match according to the specified search criteria. Highlights the match if found.
-command revSEFindNext pQuery, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, pTarget
+command oxtSEFindNext pQuery, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, pTarget
    send "showNextFindResult pQuery, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, false, pTarget" to group "Editor" of me
-end revSEFindNext
+end oxtSEFindNext
 
 # Parameters
 #   pQuery : the string to search for
@@ -460,9 +463,9 @@ end revSEFindNext
 #   pCallback : optional. The name of a command to send with a message saying what state the search is in
 # Description
 #   Searches for all matches for the specified search and displays them in the "Search Results" pane.
-command revSEFindAll pQuery, pIsRegExp, pUseWildCards, pWholeMatches, pIgnoreCase, pTarget, pCallback, pCallbackTarget
+command oxtSEFindAll pQuery, pIsRegExp, pUseWildCards, pWholeMatches, pIgnoreCase, pTarget, pCallback, pCallbackTarget
    send "showAllFindResults pQuery, pIsRegExp, pUseWildCards, pWholeMatches, pIgnoreCase, pTarget, pCallback, pCallbackTarget" to group "Editor" of me
-end revSEFindAll
+end oxtSEFindAll
 
 # Parameters
 #   pQuery : the string to search for
@@ -473,9 +476,9 @@ end revSEFindAll
 #   pTarget : whether to search in all tabs or just the current tab
 # Description
 #   Replaces the currently highlighted search term with pReplaceString, then searches for the next match.
-command revSEReplaceCurrent pQuery, pReplaceString, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, pTarget
+command oxtSEReplaceCurrent pQuery, pReplaceString, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, pTarget
    send "replaceOnceAndFind pQuery, pReplaceString, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, pTarget" to group "Editor" of me
-end revSEReplaceCurrent
+end oxtSEReplaceCurrent
 
 # Parameters
 #   pQuery : the string to search for
@@ -487,31 +490,31 @@ end revSEReplaceCurrent
 # The current undo system does not support doing this on multiple tabs...
 # Returns
 #   The number of replacements made
-command revSEReplaceAll pQuery, pString, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, pTarget, pCallback, pCallbackTarget
+command oxtSEReplaceAll pQuery, pString, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, pTarget, pCallback, pCallbackTarget
    local tReplacementCount
    send "replaceAll pQuery, pString, pIsRegExp, pUseWildCards, pWholeMatch, pIgnoreCase, pTarget, pCallback, pCallbackTarget" to group "Editor" of me
    put the result into tReplacementCount
    
    # OK-2009-03-03 : Bug 7538 - Return the number of replacements made so that the caller can display it
    return tReplacementCount
-end revSEReplaceAll
+end oxtSEReplaceAll
 
 # Parameters
 #   pStart : the number of the first char to mark
 #   pEnd : the number of the last char to mark
 # Description
 #   Marks the chunk of text specified by pStart and pEnd. Unmarks any previously marked text
-command revSEMarkText pStart, pEnd
+command oxtSEMarkText pStart, pEnd
    send "findClearResults" to group "Editor" of me
    send "findMarkResult pStart, pEnd, false" to group "Editor" of me
-end revSEMarkText
+end oxtSEMarkText
 
 # Description
 #   Called when the name of one or more of the target objects has changed
 #   Updates the script editor to display the object's new names.
-command revSERefreshObjectNames
+command oxtSERefreshObjectNames
    send "refreshTabStates" to group "Script Tabs" of me
-end revSERefreshObjectNames
+end oxtSERefreshObjectNames
 
 # Parameters
 #   pObject : reference to the object that had its id changed
@@ -521,13 +524,13 @@ end revSERefreshObjectNames
 #   Sent when an object being edited by this script editor has had its id changed.
 #   Updates stored references to the object and any UI elements that are displaying
 #   the object's id. Note that only images can have their ids changed.
-command revSEObjectIdChanged pObject, pOldId, pNewId
+command oxtSEObjectIdChanged pObject, pOldId, pNewId
    send "updateObjectId pObject, pOldId, pNewId" to group "Script Tabs" of me
    
    local tObject
    put seGetRuggedId(pObject) into tObject
    send "setObjectRaw tObject" to group "Editor" of me
-end revSEObjectIdChanged
+end oxtSEObjectIdChanged
 
 # OK-2008-08-19 : Bug 6947 - Store script checksums to detect whether the user has modified the script externally.
 local sScriptChecksums
@@ -542,12 +545,12 @@ local sScriptChecksums
 #      2. The user changes the mainstack of the stack that owns (or is) one of the objects being edited.
 #   Updates the script editor by changing stored references to the object and any UI elements that
 #   are displaying parts of the object's rugged id.
-command revSEObjectRuggedIdChanged pObject, pOldRuggedId
+command oxtSEObjectRuggedIdChanged pObject, pOldRuggedId
    local tObject
    put seGetRuggedId(pObject) into tObject
    
    local tObjectList
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tObjectList
    repeat for each line tTargetObject in tObjectList
       if (tTargetObject is pOldRuggedId) or (seRuggedObjectContainsObject(pOldRuggedId, tTargetObject)) then
@@ -578,37 +581,37 @@ command revSEObjectRuggedIdChanged pObject, pOldRuggedId
    delete variable sScriptChecksums[pOldRuggedId]
    
    send "refreshTabStates" to group "Script Tabs" of me
-end revSEObjectRuggedIdChanged
+end oxtSEObjectRuggedIdChanged
 
 # Description
 #   Returns the handler list for the current object, in the same format as the revAvailableHandlers.
-command revSEGetHandlerList
+command oxtSEGetHandlerList
    local tHandlers
    send "getHandlerList" to group "Editor" of me
    put the result into tHandlers
    return tHandlers
-end revSEGetHandlerList
+end oxtSEGetHandlerList
 
 # Parameters
 #   pDontUpdate : if true, the selected handler is not updated and is assumed to be up to date.
 # Description
 #   Returns the currently selected handler for the current object, or the last selected handler if none
 #   is selected or the information is unavailable.
-command revSEGetSelectedHandler pDontUpdate
+command oxtSEGetSelectedHandler pDontUpdate
    local tHandler
    call "getSelectedHandler pDontUpdate" to group "Editor" of me
    put the result into tHandler
    return tHandler
-end revSEGetSelectedHandler
+end oxtSEGetSelectedHandler
 
 # Description
 #   Returns the number of lines of the current script being edited
-command revSEGetLineCount
+command oxtSEGetLineCount
    local tLineCount
    send "scriptGetLineCount" to group "Editor" of me
    put the result into tLineCount
    return tLineCount
-end revSEGetLineCount
+end oxtSEGetLineCount
 
 # Parameters
 #   pObjectList : a list of the objects that are being closed
@@ -617,7 +620,7 @@ end revSEGetLineCount
 #   objects. If the user answers yes, applies the scripts of the objects without showing any
 #   errors. If the user answers no, does nothing and returns empty. If the user answers cancel
 #   then does nothing and returns "cancel"
-command revSEWarnBeforeClosing pObjectList
+command oxtSEWarnBeforeClosing pObjectList
    if pObjectList is empty then
       return empty
    end if
@@ -642,7 +645,7 @@ command revSEWarnBeforeClosing pObjectList
    if tChoice is "yes" then
       # Apply the current changes, ignoring compilation errors
       local tResult
-      revSEApplyAll pObjectList, true
+      oxtSEApplyAll pObjectList, true
       put the result into tResult
       if tResult is not empty then
          # This means one or more scripts couldn't be compiled because of an execution error,
@@ -652,7 +655,7 @@ command revSEWarnBeforeClosing pObjectList
    end if
    
    return empty
-end revSEWarnBeforeClosing
+end oxtSEWarnBeforeClosing
 
 # Parameters
 #   pError : a string representing the execution error, in the standard Revolution format.
@@ -661,27 +664,27 @@ end revSEWarnBeforeClosing
 #   pObject should normally be one of the objects being edited. The script editor will not change the 
 #   current object to pObject, this should be done by the caller.
 #   Shows the errors pane with a description of the error.
-command revSEDisplayExecutionError pError, pObject
+command oxtSEDisplayExecutionError pError, pObject
    if pObject is empty then
       local tObject
-      revSEGetCurrentObject
+      oxtSEGetCurrentObject
       put the result into tObject
    else
-      put revRuggedId(pObject) into tObject
+      put oxtRuggedId(pObject) into tObject
    end if
    
    # Because this can be called by the debugger, we must not allow an execution
    # error here or the IDE will be broken. If there is no appropriate object then 
    # we just do nothing.
    if tObject is empty then
-      exit revSEDisplayExecutionError
+      exit oxtSEDisplayExecutionError
    end if
    
    send "clearErrors" to group "Errors" of me
    send "addError execution, pError, tObject" to group "Errors" of me
    send "setCurrentTab errors" to group "Pane Tabs" of me
    send "expandCurrentPane" to group "Panes" of me
-end revSEDisplayExecutionError
+end oxtSEDisplayExecutionError
 
 # Parameters
 #   pObjectList : a list of object references that are being edited by this script editor
@@ -691,7 +694,7 @@ end revSEDisplayExecutionError
 #   does not show any compile errors.
 # Returns
 #   Empty if application was successful, a list of scripts that failed otherwise
-command revSEApplyAll pObjectList, pIgnoreErrors
+command oxtSEApplyAll pObjectList, pIgnoreErrors
    local tCompilationErrors, tResult, tFailedScripts
    repeat for each line tObject in pObjectList
       applyScript tObject, pIgnoreErrors, tCompilationErrors
@@ -704,7 +707,7 @@ command revSEApplyAll pObjectList, pIgnoreErrors
    end repeat
    delete the last char of tFailedScripts
    return tFailedScripts
-end revSEApplyAll
+end oxtSEApplyAll
 
 # Stores whether or not the script editor has been suspended by the "Suspend Development Tools" IDE function.
 # This has to be stored because if the script editor is a modeless or palette window, the engine will send preOpenStack
@@ -715,22 +718,22 @@ local sSuspended
 # Description
 #   Called just before the script editor is about to be suspended (by suspend development tools menu item)
 #   Prepares the script editor for this.
-command revSESuspend
+command oxtSESuspend
    set the destroyStack of me to false
    put true into sSuspended
-end revSESuspend
+end oxtSESuspend
 
 # Description
 #   Called just *after* the script editor resumes from suspension
-command revSERestore
+command oxtSERestore
    set the destroyStack of me to true
    put false into sSuspended
-end revSERestore
+end oxtSERestore
 
-command revSEFormatSnippet pScript
+command oxtSEFormatSnippet pScript
    send "scriptFormatSnippet pScript" to group "Editor" of me
    return the result
-end revSEFormatSnippet
+end oxtSEFormatSnippet
 
 ################################################################################
 #
@@ -749,12 +752,12 @@ end revSEFormatSnippet
 #   not allowing a script editor to edit its own scripts, but forcing a new instance.
 function seDebugContexts
    local tContexts
-   put revDebuggerContexts() into tContexts
+   put oxtDebuggerContexts() into tContexts
    
    local tFilteredContexts, tArray
    repeat for each line tContext in tContexts
       # OK-2009-06-23 : Bug 7954
-      put revDebuggerParseExecutionContext(tContext) into tArray
+      put oxtDebuggerParseExecutionContext(tContext) into tArray
       
       local tObject
       if tArray["behavior"] is not empty then
@@ -770,13 +773,13 @@ function seDebugContexts
       --      end if
       
       local tStack
-      put revTargetStack(tObject) into tStack
+      put oxtTargetStack(tObject) into tStack
       
       if the short name of stack tStack is the short name of me then
          next repeat
       end if
       
-      if the short name of stack revTargetStack(tArray["object"]) is the short name of me then
+      if the short name of stack oxtTargetStack(tArray["object"]) is the short name of me then
       	next repeat
       end if
       
@@ -802,7 +805,7 @@ end seGetSelectedDebugContext
 
 function seGetDebugContext
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
 
    if tMode is not "debug" then
@@ -829,7 +832,7 @@ end seSetDebugContext
 
 # Returns
 #   A list of the target objects with unapplied changes to their scripts that were made by the user.
-command revSEGetModifiedObjects
+command oxtSEGetModifiedObjects
    local tObjects
    send "listTabs" to group "Script Tabs" of me
    put the result into tObjects
@@ -838,7 +841,7 @@ command revSEGetModifiedObjects
    repeat for each line tObject in tObjects
       local tState
       put seGetObjectState(tObject) into tState
-      if tState is "edited" or (tState is "error" and revIDEObjectIsOnIDEStack(tObject)) then
+      if tState is "edited" or (tState is "error" and oxtIDEObjectIsOnIDEStack(tObject)) then
          # OK-2009-01-17 : Bug 7169
          local tDirty
          send "getDirty tObject" to group "Editor" of me
@@ -850,7 +853,7 @@ command revSEGetModifiedObjects
    end repeat
    delete the last char of tEditedObjects
    return tEditedObjects
-end revSEGetModifiedObjects
+end oxtSEGetModifiedObjects
 
 local sObjectStates
 
@@ -879,7 +882,7 @@ command seSetObjectState pObject, pState
    if pState is "edited" then
       local tObj
       put the long id of pObject into tObj
-      if not revIDEObjectIsOnIDEStack(tObj) then
+      if not oxtIDEObjectIsOnIDEStack(tObj) then
          local tParams
          put the text of field "Script" into tParams[1]
          put tObj into tParams[2]
@@ -994,7 +997,7 @@ end sePaneMaximumHeight
 # Returns
 #   The description of the specified error.
 function seErrorDescription pType, pError
-   return revIDELookupError(pType, pError)
+   return oxtIDELookupError(pType, pError)
 end seErrorDescription
 
 # Parameters
@@ -1002,7 +1005,7 @@ end seErrorDescription
 # Description
 #   Returns a friendly form of the object name suitable for displaying on tabs, etc.
 function seFriendlyObject pObject
-   return revDebuggerObjectName(pObject)
+   return oxtDebuggerObjectName(pObject)
 end seFriendlyObject
 
 # Parameters
@@ -1014,18 +1017,18 @@ end seFriendlyObject
 #   Line 2 is whether the breakpoint is on a valid line or not
 #   Line 3 is a string explaining the breakpoint's status, suitable for displaying to the user. This will be empty if the breakpoint is active.
 function seBreakpointDisplayInformation pObject, pLine
-   if not revDebuggerEnabled() then
+   if not oxtDebuggerEnabled() then
       return ("inactive" & return & "false" & return & "this breakpoint will not trigger because script debug mode is currently turned off")
    end if
    
    local tObject
-   put revRuggedId(pObject) into tObject
+   put oxtRuggedId(pObject) into tObject
    
    local tBreakpoints
-   put revDebuggerListBreakpoints(tObject) into tBreakpoints
+   put oxtDebuggerListBreakpoints(tObject) into tBreakpoints
    
    local tStates
-   put revDebuggerListBreakpointStates(tObject) into tStates
+   put oxtDebuggerListBreakpointStates(tObject) into tStates
    
    local tLineNumber
    set the wholeMatches to true
@@ -1034,7 +1037,7 @@ function seBreakpointDisplayInformation pObject, pLine
    
    # If the object is being edited in this script editor
    local tObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tObjects
    
    local tObjectIsBeingEdited
@@ -1072,7 +1075,7 @@ function seBreakpointDisplayInformation pObject, pLine
    
    local tBreakpointInvalid
    put false into tBreakpointInvalid
-   if revDebuggerNextAvailableBreakpoint(tScript, pLine - 1) <> pLine then
+   if oxtDebuggerNextAvailableBreakpoint(tScript, pLine - 1) <> pLine then
       put "inactive" into tBreakpointState
       put true into tBreakpointInvalid
    end if
@@ -1228,7 +1231,7 @@ command seNewBreakpointDialog pType
    set the cWatchCondition of tDialog to empty
    
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    set the cObject of tDialog to tObject
    
@@ -1264,7 +1267,7 @@ command seEditBreakpointDialog pType, pLine, pVariable, pHandler, pCondition, pO
    end if
    set the loc of tDialog to the screenLoc
    modal tDialog
-   revSEUpdate false
+   oxtSEUpdate false
 end seEditBreakpointDialog
 
 # Parameters
@@ -1435,7 +1438,7 @@ command actionResizeStack pInitializing
    put the left of this card of me + sePrefGet("leftSplit") into tLeftSplit
    
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    
    # OK-2009-02-05 : Bug 7681 - It seems that under certain circumstances the card rect is not updated
@@ -1550,7 +1553,7 @@ private command applyScript pObject, pIgnoreErrors, @rCompilationErrors
    # MW-2011-03-11: After moving S/E scripts into behaviors, we have a problem - it makes it too easy
    #   to break everything. Thus in the case the script is in an object which has 'revNewScriptEditor' in its
    #   long id we don't set the script on compilation errors.
-   if tCompilationResult is empty or not revIDEObjectIsOnIDEStack(pObject) or pIgnoreErrors then
+   if tCompilationResult is empty or not oxtIDEObjectIsOnIDEStack(pObject) or pIgnoreErrors then
       local tScript
       send "scriptGet pObject" to group "Editor" of me
       put the result into tScript
@@ -1584,8 +1587,8 @@ private command applyScript pObject, pIgnoreErrors, @rCompilationErrors
       set the explicitVariables to tOldExplicitVariables
       
       local tStack
-      put revTargetStack(pObject) into tStack
-      revIDESetEdited tStack
+      put oxtTargetStack(pObject) into tStack
+      oxtIDESetEdited tStack
       
       # OK-2008-08-19 : Bug 6947 - The script checksum is updated regardless of whether or not the compilation succeeded,
       # as the script is still set if it failed. If there was an execution error of course, it won't have been set. This is typically
@@ -1651,7 +1654,7 @@ private command compileScript pObject, pIgnoreErrors
       # If successful, restore the object's breakpoints.
       # (They get suspended when the script is modified).
       # Also send a pane request update as the breakpoints pane will need to update itself here.
-      revDebuggerRestoreBreakpoints pObject
+      oxtDebuggerRestoreBreakpoints pObject
       sePanesUpdate
       
       # Make sure we update the left hand handler list
@@ -1688,7 +1691,7 @@ end actionRevert
 #  tab was the last remaining tab.
 command actionApplyAndClose
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    #  If the current object is already applied, close the tab. This roughly preserves the previous
@@ -1705,15 +1708,15 @@ end actionApplyAndClose
 # Description
 #   Closes the tab of pObject, and the script editor if it was the last tab.
 private command closeObjectTab pObject
-   revSERemoveTargetObject pObject
+   oxtSERemoveTargetObject pObject
    
    # If there are now no tabs left, close the script editor
    local tObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tObjects
    if tObjects is empty then
       seFinalize
-      send "revSEDeleteSubStack the long id of me" to stack (the mainstack of me) in 0 milliseconds
+      send "oxtSEDeleteSubstack the long id of me" to stack (the mainstack of me) in 0 milliseconds
       close me
    end if
 end closeObjectTab
@@ -1730,7 +1733,7 @@ end closeObjectTab
 #   leaves the tab open.
 command actionApplySaveAndClose
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    if tObject is empty then
       exit actionApplySaveAndClose
@@ -1743,14 +1746,14 @@ command actionApplySaveAndClose
    
    -- the stack actionSave saves, by the name the IDE keeps its edits by
    local tStack
-   put revTargetStack(tObject) into tStack
+   put oxtTargetStack(tObject) into tStack
    
    actionApplyAndSave
    
    if seGetObjectState(tObject) is not "applied" then
       exit actionApplySaveAndClose
    end if
-   if tStack is empty or revIDEStackIsEdited(tStack) then
+   if tStack is empty or oxtIDEStackIsEdited(tStack) then
       exit actionApplySaveAndClose
    end if
    if there is a stack tStack and the effective filename of stack tStack is empty then
@@ -1764,9 +1767,9 @@ end actionApplySaveAndClose
 #   Removes the current tab
 command actionCloseTab
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
-   revSERemoveTargetObject tObject
+   oxtSERemoveTargetObject tObject
 end actionCloseTab
 
 # Description
@@ -1820,17 +1823,17 @@ end actionSelectAll
 #   Performs the "save" action, saving the stack that owns the current object
 command actionSave
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    local tStack
-   put revTargetStack(tObject) into tStack
+   put oxtTargetStack(tObject) into tStack
    
    if tStack is not empty then
       if the effective filename of stack tStack is not empty then
-         revSave tStack
+         oxtSave tStack
       else
-         revSaveAs tStack
+         oxtSaveAs tStack
       end if
    end if
 end actionSave
@@ -1840,14 +1843,14 @@ end actionSave
 command actionApplyAndSave
    # OK-2008-12-20: Bug 7511 - Previously this action only applied the current script, now it applies all scripts in the stack being saved.
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    local tStack
    put ideMainStackOfObject(tObject) into tStack
    
    local tTargetObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tTargetObjects
    
    local tIgnoreErrors = false
@@ -1859,11 +1862,11 @@ command actionApplyAndSave
          local tCompilationErrors
          put the result into tCompilationErrors
          
-         if not tIgnoreErrors and tCompilationErrors is not empty and revIDEObjectIsOnIDEStack(tTargetObject) then
+         if not tIgnoreErrors and tCompilationErrors is not empty and oxtIDEObjectIsOnIDEStack(tTargetObject) then
             answer error "The following script has compilation errors. Would you like to ignore errors and apply the script before saving?" & return & the long name of tTargetObject with "Ignore Errors" or "Cancel"
             
             if it is "Cancel" then
-               revSESetCurrentObject tTargetObject
+               oxtSESetCurrentObject tTargetObject
                exit actionApplyAndSave
             end if
             
@@ -1886,11 +1889,11 @@ end actionPaste
 #   Prints the current script
 command actionPrint
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    local tHeader
-   put the name of tObject & " (id " & the id of tObject & ")" & return & " of stack " & quote & revTargetStack(tObject) & quote into tHeader
+   put the name of tObject & " (id " & the id of tObject & ")" & return & " of stack " & quote & oxtTargetStack(tObject) & quote into tHeader
    
    local tFooter
    put "<%the time%> <%the date%> <%pagenumber%>" into tFooter
@@ -1903,18 +1906,18 @@ command actionPrint
    --send "scriptGetField" to group "Editor" of me
    --put the result into tEditingObject
    
-   revSESetupPrintTemplate
+   oxtSESetupPrintTemplate
    
    # This doesn't actually show the dialog, it sets two script locals in the printing library.
    # This particular call ensures that the print dialog is shown, but the page setup one is not.
-   revShowPrintDialog false, true
+   oxtShowPrintDialog false, true
    
    # Choose a title for the print job.
    local tTitle
    put "Script of " & seFriendlyObject(tObject) into tTitle
    set the printTitle to tTitle
    
-   revPrintText tHtml, tHeader, tFooter, revSEGetPrintTemplate()
+   oxtPrintText tHtml, tHeader, tFooter, oxtSEGetPrintTemplate()
    reset the templateField
 end actionPrint
 
@@ -2019,7 +2022,7 @@ end actionPreviousScriptTab
 # Description
 #   Sends the current window to the back.
 command actionSendWindowToBack
-   revIDESendCurrentWindowToBack
+   oxtIDESendCurrentWindowToBack
 end actionSendWindowToBack
 
 # Description
@@ -2034,7 +2037,7 @@ end actionEditDebugEntry
 
 command actionToggleBreakpoint
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    
    local tLine
@@ -2047,7 +2050,7 @@ command actionToggleBreakpoint
    # Get a list of existing breakpoints for the current object. If there is already one on the current line
    # remove it, else add one.
    local tBreakpoints
-   put revDebuggerListBreakpoints(tObject) into tBreakpoints
+   put oxtDebuggerListBreakpoints(tObject) into tBreakpoints
    
    local tBreakpointExistsOnLine
    put false into tBreakpointExistsOnLine
@@ -2059,12 +2062,12 @@ command actionToggleBreakpoint
    end repeat
    
    if tBreakpointExistsOnLine then
-      revDebuggerRemoveBreakpoint tObject, tLine
+      oxtDebuggerRemoveBreakpoint tObject, tLine
    else
-      revDebuggerAddBreakpoint tObject, tLine
-      revDebuggerActivateBreakpoint tObject, tLine
+      oxtDebuggerAddBreakpoint tObject, tLine
+      oxtDebuggerActivateBreakpoint tObject, tLine
    end if
-   revSEUpdate false
+   oxtSEUpdate false
 end actionToggleBreakpoint
 
 
@@ -2074,7 +2077,7 @@ end actionToggleBreakpoint
 #   Shows the next statement to be executed in the debugger.
 command actionDebugShowNext
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    
    if tMode is not "debug" then
@@ -2086,7 +2089,7 @@ command actionDebugShowNext
    
    # OK-2009-06-23 : Bug 7954
    local tArray
-   put revDebuggerParseExecutionContext(line 1 of tContexts) into tArray
+   put oxtDebuggerParseExecutionContext(line 1 of tContexts) into tArray
    
    local tLine
    --put item -1 of line 1 of tContexts into tLine
@@ -2103,12 +2106,12 @@ command actionDebugShowNext
    
    # Bring up the script for the object, adding it to the tabs if necessary.
    local tTargetObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tTargetObjects
    if tObject is not among the lines of tTargetObjects then
-      revSEAddTargetObject tObject
+      oxtSEAddTargetObject tObject
    end if
-   revSESetCurrentObject tObject
+   oxtSESetCurrentObject tObject
    
    # Go to the appropriate line
    send "goLine tLine, true" to group "Editor" of me
@@ -2125,12 +2128,12 @@ end actionDebugShowNext
 #   configured, then a dialog is shown in order to do so.
 command actionDebugRun
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    
    if tMode is "debug" then
-      revDebuggerRun
-      revSESetMode "edit"
+      oxtDebuggerRun
+      oxtSESetMode "edit"
       exit actionDebugRun
    end if
    
@@ -2144,14 +2147,14 @@ command actionDebugRun
       # Next we figure out which handler / parameters we are going to call, if we don't know
       # then show a dialog to allow the user to choose.
       local tObject
-      revSEGetCurrentObject
+      oxtSEGetCurrentObject
       put the result into tObject
       
       local tHandler
-      put revMetadataGet(tObject, "general", "debugEntryHandler") into tHandler
+      put oxtMetadataGet(tObject, "general", "debugEntryHandler") into tHandler
       
       local tHandlerList
-      revSEGetHandlerList
+      oxtSEGetHandlerList
       put the result into tHandlerList
       
       if tHandler is empty or (lineOffset((item 1 of tHandler & space & item 2 of tHandler), tHandlerList) = 0) then
@@ -2166,8 +2169,8 @@ command actionDebugRun
       choose browse tool
       
       local tParameters
-      put revMetadataGet(tObject, "general", "debugEntryHandler") into tHandler
-      put revMetadataGet(tObject, "general", "debugParameters") into tParameters
+      put oxtMetadataGet(tObject, "general", "debugEntryHandler") into tHandler
+      put oxtMetadataGet(tObject, "general", "debugParameters") into tParameters
       
       # From the handler and parameters, form a piece of Revolution code to execute
       # in order to trigger the script to run. This may not always be a "send blah to tObject"
@@ -2181,8 +2184,8 @@ end actionDebugRun
 # Description
 #   Performs the debugger "Stop" function. Terminates the script being debugged.
 command actionDebugStop
-   revDebuggerStop
-   revSESetMode "edit"
+   oxtDebuggerStop
+   oxtSESetMode "edit"
    seSetDebugContext empty
 end actionDebugStop
 
@@ -2192,9 +2195,9 @@ end actionDebugStop
 #   then the effect is the same as "Step Over"
 command actionDebugStepInto
    local tCurrentObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tCurrentObject
-   revDebuggerStepInto tCurrentObject
+   oxtDebuggerStepInto tCurrentObject
    seSetDebugContext empty
 end actionDebugStepInto
 
@@ -2203,9 +2206,9 @@ end actionDebugStepInto
 #   unless a breakpoint is hit or execution terminates.
 command actionDebugStepOver
    local tCurrentObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tCurrentObject
-   revDebuggerStepOver tCurrentObject
+   oxtDebuggerStepOver tCurrentObject
    seSetDebugContext empty
 end actionDebugStepOver
 
@@ -2214,9 +2217,9 @@ end actionDebugStepOver
 #   statement immediately following where the current block was called.
 command actionDebugStepOut
   local tCurrentObject
-  revSEGetCurrentObject
+  oxtSEGetCurrentObject
   put the result into tCurrentObject
-  revDebuggerStepOut tCurrentObject
+  oxtDebuggerStepOut tCurrentObject
   seSetDebugContext empty
 end actionDebugStepOut
 
@@ -2234,18 +2237,18 @@ command actionShowPreferences
    local tSection
    put "Script Editor" into tSection
    
-   send "revPrefsGoSection tSection" to stack "revPreferencesGUI"
+   send "oxtPrefsGoSection tSection" to stack "revPreferencesGUI"
 end actionShowPreferences
 
 # Description
 #   Closes the script editor, may prompt the user if unsaved changes exist
 command actionClose
    local tModifiedObjects
-   revSEGetModifiedObjects
+   oxtSEGetModifiedObjects
    put the result into tModifiedObjects
    
    if tModifiedObjects is not empty then
-      revSEWarnBeforeClosing tModifiedObjects
+      oxtSEWarnBeforeClosing tModifiedObjects
       if the result is "Cancel" then
          exit actionClose
       end if
@@ -2255,7 +2258,7 @@ command actionClose
    
    local tStackName
    put the long id of me into tStackName
-   send "revSEDeleteSubstack tStackName" to stack (the mainstack of me) in 0 milliseconds
+   send "oxtSEDeleteSubstack tStackName" to stack (the mainstack of me) in 0 milliseconds
    close me
 end actionClose
 
@@ -2270,7 +2273,7 @@ command actionAutocompleteSnippetManager
 end actionAutocompleteSnippetManager
 
 command actionLaunchMessageBox
-   revIDEOpenPalette "Message Box"
+   oxtIDEOpenPalette "Message Box"
 end actionLaunchMessageBox
 
 ################################################################################
@@ -2323,7 +2326,7 @@ private function shortcutFindAction pKey, pCommandKey, pOptionKey, pShiftKey, pC
    local tPaused
    put true into tPaused
    if seGetPlatform() is "HTML5" and pCommandKey then
-      revSEGetMode
+      oxtSEGetMode
       put the result is "debug" into tPaused
    end if
    
@@ -2399,10 +2402,10 @@ end shortcutFindAction
 # Returns
 #   Whether it was one of the debugger's, which is then done
 # Description
-#   OXT-Beyond: revDebuggerKeyDone (revDebuggerLibrary) sends this to the
+#   OXT-Beyond: oxtDebuggerKeyDone (revDebuggerLibrary) sends this to the
 #   script editor of a paused script in the web IDE, so that the debugger's
 #   keys work with the keyboard on any window.
-command revSEDebuggerKey pKey
+command oxtSEDebuggerKey pKey
    local tAction
    put shortcutFindAction(pKey, true, (the optionKey is "down"), (the shiftKey is "down"), the long id of me) into tAction
    if not (tAction begins with "actionDebug") then
@@ -2417,7 +2420,7 @@ command revSEDebuggerKey pKey
       set the defaultStack to tDefaultStack
    end if
    return true
-end revSEDebuggerKey
+end oxtSEDebuggerKey
 
 # Description
 #   Called when the script editor is about to be closed. Saves various things to make sure the script
@@ -2425,14 +2428,14 @@ end revSEDebuggerKey
 command seFinalize
    
    # Notify the IDE
-   revSEGetTargetObjects
-   revIDEStopEditingScriptOfObjects the result
+   oxtSEGetTargetObjects
+   oxtIDEStopEditingScriptOfObjects the result
    
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    if tMode is "debug" then
-      revDebuggerStop
+      oxtDebuggerStop
    end if
    
    send "finalize" to group "Editor" of me
@@ -2513,12 +2516,12 @@ command seUpdateLeftBar
  #   anymore are just removed from the script editor for now.
 command seCheckTargetsExist
    local tObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tObjects
    
    repeat for each line tObject in tObjects
       if there is no tObject then
-         revSERemoveTargetObject tObject, true, false, true
+         oxtSERemoveTargetObject tObject, true, false, true
       end if
    end repeat
    
@@ -2537,7 +2540,7 @@ end seCheckTargetsExist
 # user to either reload the script, or just carry on editing it.
 command seCheckTargetChecksums
    local tObjects
-   revSEGetTargetObjects
+   oxtSEGetTargetObjects
    put the result into tObjects
    
    local tModifiedScripts
@@ -2576,7 +2579,7 @@ command seWarnExternallyModifiedObjects pModifiedObjects
    
    if tChoice is "Reload" then
       local tOldCurrentObject
-      revSEGetCurrentObject
+      oxtSEGetCurrentObject
       put the result into tOldCurrentObject
       
       # Preserve the order of the tabs when reloading objects
@@ -2586,8 +2589,8 @@ command seWarnExternallyModifiedObjects pModifiedObjects
       
       lock screen
       repeat for each line tObject in pModifiedObjects
-         revSERemoveTargetObject tObject, true, true
-         revSEAddTargetObject tObject
+         oxtSERemoveTargetObject tObject, true, true
+         oxtSEAddTargetObject tObject
          
          local tScript
          put the script of tObject into tScript
@@ -2595,7 +2598,7 @@ command seWarnExternallyModifiedObjects pModifiedObjects
       end repeat
       
       send "setTabOrdering tTabOrdering" to group "Script Tabs" of me
-      revSESetCurrentObject tOldCurrentObject
+      oxtSESetCurrentObject tOldCurrentObject
       unlock screen
    end if
    
@@ -2624,7 +2627,7 @@ end binaryEquals
 #   then sends a "resize" message to each object to allow the object to resize its controls
 #   appropriately to its new size.
 on resizeStack
-   revIDESetPaletteRectPreference the short name of me
+   oxtIDESetPaletteRectPreference the short name of me
    actionResizeStack
    send "pFixupMacElements" to stack "revseutilities" in 1 milliseconds
 end resizeStack
@@ -2632,7 +2635,7 @@ end resizeStack
 # Description
 #    Sent when the script editor is moved. Saves the new size in the preferences.
 on moveStack
-   revIDESetPaletteRectPreference the short name of me
+   oxtIDESetPaletteRectPreference the short name of me
    send "pFixupMacElements" to stack "revseutilities" in 10 milliseconds
    
 end moveStack
@@ -2640,23 +2643,23 @@ end moveStack
 # Description
 #   Sent when the stack loses focus, restores the message box etc if appropriate
 on suspendStack
-   revSEShowPalettes
+   oxtSEShowPalettes
    
    # OK-2008-07-01 : Bug 6678 - Ensure that the script editor settings in the preferences stack are uptodate before
    # the script editor is suspended, so that any other IDE components that may refer directly to the script editor preferences
-   # will be able to operate on the correct settings. This also means that if another IDE component calls revSEUpdate with the 
+   # will be able to operate on the correct settings. This also means that if another IDE component calls oxtSEUpdate with the 
    # pPrefsChanged parameter set to true, the script editor will preserve any settings that had not been saved.
    sePrefSave
 end suspendStack
 
 on desktopChanged
-   revIDEEnsureOnscreen the short name of this stack
+   oxtIDEEnsureOnscreen the short name of this stack
 end desktopChanged
 
 # Description
 #   Sent when the stack gains focus, hides the message box etc if appropriate
 on resumeStack
-   revSEHidePalettes
+   oxtSEHidePalettes
    
    # OK-2008-07-07: Bug 6582 - Some users may delete the object being edited with messages locked, giving the
    # script editor no chance to know that the objects have been deleted. Because of this we need to check every time
@@ -2684,20 +2687,20 @@ end resumeStack
 # Description
 #   Sent when the script editor stack is opened. Initialises the stack...
 on preOpenStack pDontCheckTarget
-   revSEInitialize pDontCheckTarget
+   oxtSEInitialize pDontCheckTarget
    send "pFixupMacElements" to stack "revseutilities" in 10 milliseconds
    
 end preOpenStack
 
 # OK-2008-08-20 : Bug 6971 - This must use a non-engine message as suppress messages will block it otherwise due to the use of "call" instead of "send"
-command revSEInitialize pDontCheckTarget
+command oxtSEInitialize pDontCheckTarget
    if (pDontCheckTarget is not "true") and (the short name of the target is not the short name of me) and (the short name of the target is not the short name of this card of me) then
-      exit revSEInitialize
+      exit oxtSEInitialize
    end if
    
    # If the script editor is suspended, don't do anything because this probably means its being resumed
    if sSuspended then
-      exit revSEInitialize
+      exit oxtSEInitialize
    end if
    
    dispatch "ideSubscribe" to me with "idePreferenceChanged:cREVScriptDebugMode"
@@ -2725,7 +2728,7 @@ command revSEInitialize pDontCheckTarget
    # Update the toolbar
    call "update" to group "Toolbar" of me
    -- OXT-Beyond: with the pictures of the appearance
-   revIDEIconsForAppearance the long id of group "Toolbar" of me
+   oxtIDEIconsForAppearance the long id of group "Toolbar" of me
    
    # Make sure the handler list is not showing
    seHideHandlerList
@@ -2742,7 +2745,7 @@ command revSEInitialize pDontCheckTarget
    unlock screen
    
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    
    local tLastSelectedPane
@@ -2758,16 +2761,16 @@ command revSEInitialize pDontCheckTarget
    actionResizeStack true
    
    set the showInvisibles of me to false
-end revSEInitialize
+end oxtSEInitialize
 
 on ideSystemAppearanceChanged
-   revSEUpdate true
+   oxtSEUpdate true
 end ideSystemAppearanceChanged
 
 on idePreferenceChanged pPreference, pValue
    switch pPreference
       case "cREVScriptDebugMode"
-         revSEUpdate true
+         oxtSEUpdate true
          break
    end switch
 end idePreferenceChanged
@@ -2778,7 +2781,7 @@ on closeStackRequest
    end if
    
    local tModifiedObjects
-   revSEGetModifiedObjects
+   oxtSEGetModifiedObjects
    put the result into tModifiedObjects
    
    if tModifiedObjects is empty then
@@ -2786,7 +2789,7 @@ on closeStackRequest
       pass closeStackRequest
    end if
    
-   revSEWarnBeforeClosing tModifiedObjects
+   oxtSEWarnBeforeClosing tModifiedObjects
    if the result is not "cancel" then
       seFinalize
       pass closeStackRequest
@@ -2933,7 +2936,7 @@ end escapeKey
 #    watcher pane when debugging, to allow variables to be scrolled through without using the mouse
 on arrowKey pKey
    local tMode
-   revSEGetMode
+   oxtSEGetMode
    put the result into tMode
    if tMode is "edit" then
       pass arrowKey
@@ -2980,7 +2983,7 @@ end seUpdateWindowTitle
 #   The title that the script editor window should have if pObject is the current object
 #   being edited.
 function seCreateWindowTitle pObject
-   return revDebuggerObjectLongName(pObject) & " - Script Editor"
+   return oxtDebuggerObjectLongName(pObject) & " - Script Editor"
 end seCreateWindowTitle
 
 command seUpdateCheckSum pObject, @pScript
@@ -3084,7 +3087,7 @@ function absoluteRectOfObject pObject
       # Adjust rect by the current text height - seems to result in the correct rect
       put item 4 of tRect - the effective textHeight of field "Script" of me into item 4 of tRect
    end if
-   put revIDERelativeRectToAbsolute(tRect, me) into tRect
+   put oxtIDERelativeRectToAbsolute(tRect, me) into tRect
    return tRect
 end absoluteRectOfObject
 
@@ -3100,9 +3103,9 @@ on highlightObject pObject
    end if
 end highlightObject
 
-on revSESetScript pScript
+on oxtSESetScript pScript
    dispatch "textSetScript" to field "Script" of me with pScript
-end revSESetScript
+end oxtSESetScript
 
 -- OXT-Beyond: puts pText where the caret last was in the script being
 -- edited, in place of the text that was selected there, as one step of the
@@ -3110,16 +3113,16 @@ end revSESetScript
 -- Assistant plugin (ide/Extensions/org.openxtalk.plugin.xtalkassistant)
 -- inserts the code it was given with this, while its own window has the
 -- focus.
-on revSEInsertText pText
+on oxtSEInsertText pText
    dispatch "textInsertAtLastSelection" to field "Script" of me with pText
-end revSEInsertText
+end oxtSEInsertText
 
 -- OXT-Beyond: the line of the script being edited that the caret was last
 -- on (the start of the last selection), or empty before the script was
 -- clicked in. The xTalk MCP Bridge plugin
 -- (ide/Extensions/org.openxtalk.plugin.mcpbridge) reads it while another
 -- program has the focus, which is why the last selection is used.
-function revSEGetLastSelectedLine
+function oxtSEGetLastSelectedLine
    local tChunk, tFrom
    dispatch "getLastSelectedChunk" to field "Script" of me
    put the result into tChunk
@@ -3131,24 +3134,24 @@ function revSEGetLastSelectedLine
       return empty
    end if
    return the number of lines of (char 1 to tFrom - 1 of field "Script" of me & "x")
-end revSEGetLastSelectedLine
+end oxtSEGetLastSelectedLine
 
-function revSEGetScript pScript
+function oxtSEGetScript pScript
    dispatch function "textGetScript" to field "Script" of me
    return the result
-end revSEGetScript
+end oxtSEGetScript
 
-on revSEIndentScript
+on oxtSEIndentScript
    dispatch "scriptFormat" to field "Script" of me with "script"
-end revSEIndentScript
+end oxtSEIndentScript
 
-on revSEApply pIgnoreErrors
+on oxtSEApply pIgnoreErrors
    actionCompile pIgnoreErrors
-end revSEApply
+end oxtSEApply
 
-function revSEGetSelectedText
+function oxtSEGetSelectedText
    return the selectedText of field "Script" of me
-end revSEGetSelectedText
+end oxtSEGetSelectedText
 
 private command appendToList @xList, pValue
    if xList is not empty then
@@ -3165,7 +3168,7 @@ private function getHandlerList pObjType
    return it
 end getHandlerList
 
-private function revSEDefaultHandlerInfoForObjectType pObjType
+private function oxtSEDefaultHandlerInfoForObjectType pObjType
    if sHandlersA[pObjType] is not empty then
       return getHandlerList (pObjType)
    end if
@@ -3184,9 +3187,9 @@ private function revSEDefaultHandlerInfoForObjectType pObjType
    end repeat
    put tMessageList into sHandlersA[pObjType]
    return getHandlerList(pObjType)
-end revSEDefaultHandlerInfoForObjectType
+end oxtSEDefaultHandlerInfoForObjectType
 
-private function revSEDefaultHandlerInfoForWidget pWidgetKind
+private function oxtSEDefaultHandlerInfoForWidget pWidgetKind
    if sHandlersA[pWidgetKind] is not empty then
       return getHandlerList(pWidgetKind)
    end if
@@ -3199,31 +3202,31 @@ private function revSEDefaultHandlerInfoForWidget pWidgetKind
    end repeat
    put tMessageList into sHandlersA[pWidgetKind]
    return getHandlerList(pWidgetKind)
-end revSEDefaultHandlerInfoForWidget
+end oxtSEDefaultHandlerInfoForWidget
 
-function revSEDefaultHandlers
+function oxtSEDefaultHandlers
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
    if tObject is empty then
       return empty
    end if
-   return revSEDefaultHandlersForObject(tObject)
-end revSEDefaultHandlers
+   return oxtSEDefaultHandlersForObject(tObject)
+end oxtSEDefaultHandlers
 
-function revSEDefaultHandlersForObject pObj
+function oxtSEDefaultHandlersForObject pObj
    local tType
    put word 1 of the name of pObj into tType
    if tType is "widget" then
       local tKind
       put the kind of pObj into tKind
-      return revSEDefaultHandlerInfoForWidget(tKind)
+      return oxtSEDefaultHandlerInfoForWidget(tKind)
    end if
    
-   return revSEDefaultHandlerInfoForObjectType(tType)
-end revSEDefaultHandlersForObject
+   return oxtSEDefaultHandlerInfoForObjectType(tType)
+end oxtSEDefaultHandlersForObject
 
-function revSEConstructDefaultScript pObj, pHandler
+function oxtSEConstructDefaultScript pObj, pHandler
    local tType
    put word 1 of the name of pObj into tType
    if tType is "widget" then
@@ -3249,20 +3252,20 @@ function revSEConstructDefaultScript pObj, pHandler
    end repeat
    put return & tIndent & return & "end" && pHandler after tScript
    return tScript
-end revSEConstructDefaultScript
+end oxtSEConstructDefaultScript
 
-command revSEAddDefaultHandler pHandler
+command oxtSEAddDefaultHandler pHandler
    local tDefaultScript, tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
-   put revIDEDefaultScript(tObject, pHandler) into tDefaultScript
+   put oxtIDEDefaultScript(tObject, pHandler) into tDefaultScript
    
    if tDefaultScript is empty then
-      put revSEConstructDefaultScript(tObject, pHandler) into tDefaultScript
+      put oxtSEConstructDefaultScript(tObject, pHandler) into tDefaultScript
    end if
    
    local tNewScript
-   put revSEGetScript() into tNewScript
+   put oxtSEGetScript() into tNewScript
    if tNewScript is not empty then
       if the last line of tNewScript is not empty then
          put return after tNewScript
@@ -3270,5 +3273,5 @@ command revSEAddDefaultHandler pHandler
       put return after tNewScript
    end if
    put tDefaultScript after tNewScript
-   revSESetScript(tNewScript)
-end revSEAddDefaultHandler
+   oxtSESetScript(tNewScript)
+end oxtSEAddDefaultHandler

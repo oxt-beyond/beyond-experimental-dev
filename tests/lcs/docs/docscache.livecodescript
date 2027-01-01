@@ -32,12 +32,12 @@ on TestSetup
    create folder sCacheFolder
 
    -- The IDE's handlers the library calls, the folders from this test
-   put "function revIDESpecialFolderPath pKey" & return & \
+   put "function oxtIDESpecialFolderPath pKey" & return & \
          "if pKey is `API` then" & return & "return the cDistFolder of me" & return & \
          "else if pKey is `documentation cache` then" & return & "return the cCacheFolder of me" & return & \
-         "end if" & return & "return empty" & return & "end revIDESpecialFolderPath" & return & \
-         "function revEnvironmentIsInstalled" & return & "return true" & return & \
-         "end revEnvironmentIsInstalled" & return & \
+         "end if" & return & "return empty" & return & "end oxtIDESpecialFolderPath" & return & \
+         "function oxtEnvironmentIsInstalled" & return & "return true" & return & \
+         "end oxtEnvironmentIsInstalled" & return & \
          "on ideThrow pMessage, pDetail" & return & "throw pMessage & return & pDetail" & return & \
          "end ideThrow" & return into tStub
    replace "`" with quote in tStub
@@ -60,11 +60,12 @@ end TestTeardown
 --------------------------------------------------------------------------------
 -- Helpers
 
--- Adds a library's entries (pEntries: "name,type" lines) under API pAPI to
+-- Adds a library's entries (pEntries: "name,type,synonym" lines, the synonym
+-- for those that have one) under API pAPI to
 -- the api.sqlite in pFolder, as the IDE writes them
 private command __AddDocs pFolder, pAPI, pLibrary, pEntries
    local tConnection, tLibraryA, tCount, tResult
-   revDocsOpenAPIDatabase pFolder
+   oxtDocsOpenAPIDatabase pFolder
    put the result into tConnection
    if tConnection is not a number then
       throw "unable to open" && pFolder & return & tConnection
@@ -76,9 +77,13 @@ private command __AddDocs pFolder, pAPI, pLibrary, pEntries
       put item 1 of tLine into tLibraryA["doc"][tCount]["name"]
       put item 2 of tLine into tLibraryA["doc"][tCount]["type"]
       put pLibrary into tLibraryA["doc"][tCount]["library"]
+      if item 3 of tLine is not empty then
+         put item 3 of tLine into tLibraryA["doc"][tCount]["synonyms"][1]
+         put item 1 of tLine && "<file>" into tLibraryA["doc"][tCount]["syntax"][1]
+      end if
    end repeat
    revExecuteSQL tConnection, "BEGIN TRANSACTION"
-   revDocsUpdateDatabase tConnection, pAPI, tLibraryA
+   oxtDocsUpdateDatabase tConnection, pAPI, tLibraryA
    put the result into tResult
    revExecuteSQL tConnection, "COMMIT"
    revCloseDatabase tConnection
@@ -164,6 +169,51 @@ end __DeleteFolder
 
 --------------------------------------------------------------------------------
 -- Tests
+
+-- The handlers of the IDE's libraries that began with "rev" begin with "oxt":
+-- their entries have the name from before as a synonym, and a script that has
+-- it finds them
+on TestAnOlderNameFindsItsEntry
+   local tEntry
+   __MakeDistributed "put,command" & return & "oxtCopyFile,command,revCopyFile" & return & "oxtNew,command,xNew"
+   TestAssertIs "the older name", __Found("revCopyFile"), 1
+   TestAssertIs "in any case of letters", __FoundInAny("REVCOPYFILE"), 1
+   put ideDocsFetchLCSDataOfType("revCopyFile", "command") into tEntry
+   TestAssertIs "finds the entry of the newer one", tEntry["name"], "oxtCopyFile"
+   TestAssertIs "a name that is no synonym", __Found("revNew"), 0
+   TestAssertIs "one that is in no entry", __Found("revNone"), 0
+   __CloseCache
+end TestAnOlderNameFindsItsEntry
+
+-- The list of words that the Script Editor offers, and the hint of a
+-- command's syntax (ideautocompletelibrary)
+on TestAnOlderNameIsCompleted
+   local tScript, tHandler, tHandlers, tStart, tEnd, tConnection
+   put url ("file:" & TestGetIDERepositoryPath() & "/Toolset/libraries/ideautocompletelibrary.livecodescript") into tScript
+   repeat for each item tHandler in "DocNames,OlderNames,DocSyntaxFrom"
+      put lineOffset(return & "private function ideAutocomplete_" & tHandler & " pConnection", tScript) + 1 into tStart
+      put lineOffset(return & "end ideAutocomplete_" & tHandler, tScript) + 1 into tEnd
+      TestAssert tHandler && "is in the library", tStart > 1 and tEnd > tStart
+      put char 9 to -1 of line tStart to tEnd of tScript & return after tHandlers
+   end repeat
+   create button "completion"
+   set the script of button "completion" to "constant kMaxHintLines = 3" & return & tHandlers
+   TestAssertIs "they compile", the result, empty
+
+   __MakeDistributed "put,command" & return & "oxtCopyFile,command,revCopyFile" & return & "oxtNew,command,xNew"
+   put revOpenDatabase("sqlite", sDistFolder & "/api.sqlite",,,,,,) into tConnection
+   dispatch function "ideAutocomplete_DocNames" to button "completion" with tConnection
+   put the result into tHandlers
+   TestAssert "the newer name is offered", "oxtCopyFile" & tab & "command" is among the lines of tHandlers
+   TestAssert "and the older one", "revCopyFile" & tab & "command" is among the lines of tHandlers
+   TestAssert "no other synonym", "xNew" is not in tHandlers
+   dispatch function "ideAutocomplete_DocSyntaxFrom" to button "completion" with tConnection, "revCopyFile", "command"
+   TestAssertIs "with the syntax", the result, "oxtCopyFile <file>"
+   dispatch function "ideAutocomplete_DocSyntaxFrom" to button "completion" with tConnection, "revNew", "command"
+   TestAssertIs "but not for what is no synonym", the result, empty
+   revCloseDatabase tConnection
+   delete button "completion"
+end TestAnOlderNameIsCompleted
 
 -- The first lookup with no cache copies the distributed file, and notes it,
 -- so it is not taken again
@@ -262,7 +312,7 @@ on TestBrokenDistributedFile
 end TestBrokenDistributedFile
 
 -- An uninstalled extension's entries leave the cache (ideDocsRemoveLibrary,
--- as revIDEExtensionUninstall calls it), and every other library's stay,
+-- as oxtIDEExtensionUninstall calls it), and every other library's stay,
 -- among them a library of the same name under another API
 on TestRemoveLibrary
    local tEntries
@@ -292,7 +342,7 @@ on TestRemoveLibraryOfADistributedName
    TestAssert "the distributed entry found", __FoundInAny("dgText") is 1
    __CloseCache
 
-   -- The extension's, as revIDEGetExtensionDocsData writes them
+   -- The extension's, as oxtIDEGetExtensionDocsData writes them
    __AddDocs sCacheFolder, "livecode_script", "Data Grid", "dgText,property" & return & "dgExtra,command"
    TestAssert "the extension's entry found", __FoundInAny("dgExtra") is 1
 

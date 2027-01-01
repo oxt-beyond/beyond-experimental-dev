@@ -21,7 +21,7 @@ on menuPick pWhich
     put the label of me into pWhich
  end if
  
-  put revLibraryStackName(pWhich) into tStackName
+  put oxtLibraryStackName(pWhich) into tStackName
   
   if the label of me is among the items of "Standard Images,MetaCard Compatible Icons,Cursors,-" or word 1 to 2 of the label of me is "This Stack"  then
     disable btn "Delete..."
@@ -63,7 +63,7 @@ on menuPick pWhich
   set the lineInc of sb 1 to 10
   set the pageInc of sb 1 to 10
   set the thumbPosition of sb 1 to 0
-  revUpdatePalette
+  oxtUpdatePalette
   disable btn "insert image into stack"
   disable btn "insert reference into stack"
   disable btn "delete...1"

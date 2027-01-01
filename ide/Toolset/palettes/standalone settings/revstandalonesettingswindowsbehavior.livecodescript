@@ -61,7 +61,7 @@ end preOpenCard
 
 private command initializeFonts
    repeat for each item tLabelFieldName in "Icon Label,Version Label,UAC Label"
-      revFontApplySystemStyle the long id of field tLabelFieldName of me, empty, "bold"
+      oxtFontApplySystemStyle the long id of field tLabelFieldName of me, empty, "bold"
    end repeat
 end initializeFonts
 
@@ -70,7 +70,7 @@ end initializeFonts
 # Adavanced Settings would be run, a new UUID would be generated.
 on checkUUId
    if getSetting("Windows,UUID") is empty then
-      setSetting "Windows,UUID", revSBGenerateUUID()
+      setSetting "Windows,UUID", oxtSBGenerateUUID()
    end if
 end checkUUId
 

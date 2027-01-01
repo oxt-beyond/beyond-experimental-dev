@@ -11,13 +11,13 @@ on selectionChanged pHilitedIndex, pPrevHilitedIndex
    put textDecode(tSelDataA["Col 2"] ) into tType
    put the cConnID of this card into tID --custom property
    put "SELECT entry_data FROM dictionary_data WHERE entry_name='"& tName &"' AND entry_type='"& tType &"' ;" into tSQL
-   put revQueryDatabase(tID,tSQL) into tRecordSet  --open database
-   put revDatabaseColumnNamed(tRecordSet,"entry_data","tArray") into tError  --tArray contains data, tError contains errors
+   put oxtQueryDatabase(tID,tSQL) into tRecordSet  --open database
+   put oxtDatabaseColumnNamed(tRecordSet,"entry_data","tArray") into tError  --tArray contains data, tError contains errors
    if tError <> empty then  --error
       answer "Sorry, there was a problem extracting data from the database." &cr& tError with "OK" titled "Error"
       exit to top
    end if
-   revCloseCursor tRecordSet  --close database
+   oxtCloseCursor tRecordSet  --close database
    put arrayDecode(tArray) into tArray  --array
    --put keys(tArray)  --keys of array tArray:
    --Display Name,Type,Summary,Syntax,Synonyms,Params,Example,Description,OS,Tags,Platforms,Value,References,Variants,Introduced

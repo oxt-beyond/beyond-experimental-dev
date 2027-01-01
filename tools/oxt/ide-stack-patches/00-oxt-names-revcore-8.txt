@@ -1,0 +1,83 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/revCore.8.livecode
+object: stack
+replace:
+|function ideColorGet pTag|
+|   local tEdition|
+|   put revLicenseType() into tEdition|
+|   |
+with:
+|function ideColorGet pTag|
+|   local tEdition|
+|   put oxtLicenseType() into tEdition|
+|   |
+replace:
+|## array printer|
+|on revPutArray pArray|
+|   |
+|   if (the keys of pArray) is empty then|
+|      put "not an array"|
+|      exit revPutArray|
+|   end if|
+|   |
+|   local pLevel, pCounter, pList|
+|   |
+|   put 0 into pLevel|
+|   put 0 into pCounter|
+|   put empty into pList|
+|   |
+|   put dumpArrayRecurse(pArray, pLevel, pCounter, pList) into pList|
+|   |
+|   put pList|
+|end revPutArray|
+with:
+|-- The names from before go on working|
+|alias "rev*" for "oxt*"|
+||
+|## array printer|
+|on oxtPutArray pArray|
+|   |
+|   if (the keys of pArray) is empty then|
+|      put "not an array"|
+|      exit oxtPutArray|
+|   end if|
+|   |
+|   local pLevel, pCounter, pList|
+|   |
+|   put 0 into pLevel|
+|   put 0 into pCounter|
+|   put empty into pList|
+|   |
+|   put dumpArrayRecurse(pArray, pLevel, pCounter, pList) into pList|
+|   |
+|   put pList|
+|end oxtPutArray|
+replace:
+|   local tPath, tEdition|
+|   put revLicenseType() into tEdition|
+with:
+|   local tPath, tEdition|
+|   put oxtLicenseType() into tEdition|
+replace:
+|function ideCoreEditionColour|
+|   local tEdition|
+|   put revLicenseType() into tEdition|
+|   |
+with:
+|function ideCoreEditionColour|
+|   local tEdition|
+|   put oxtLicenseType() into tEdition|
+|   |
+replace:
+|function ideCoreEditionHoverColour|
+|   local tEdition|
+|   put revLicenseType() into tEdition|
+|   |
+with:
+|function ideCoreEditionHoverColour|
+|   local tEdition|
+|   put oxtLicenseType() into tEdition|
+|   |

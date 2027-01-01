@@ -178,9 +178,9 @@ on redrawMainGroup
    set the vScroll of group "thumbgroup" to 0
    
    -- the refresh icon
-   -- OXT-Beyond: revIDEAppearanceIsDark, not the systemAppearance, which
+   -- OXT-Beyond: oxtIDEAppearanceIsDark, not the systemAppearance, which
    -- is always light on Linux: the icon was black on a dark theme's black
-   if revIDEAppearanceIsDark() then
+   if oxtIDEAppearanceIsDark() then
       set the icon of button "Refresh" of this card to 225202
    else
       set the icon of button "Refresh" of this card to 225203
@@ -191,7 +191,7 @@ end redrawMainGroup
    
 on updateRecentList
    local tRecentStacks, tRecentList
-   get revIDERecentStacks() 
+   get oxtIDERecentStacks() 
    put it into tRecentStacks
    local tStackInfo
    repeat with x = 1 to the number of elements in tRecentStacks

@@ -5,5 +5,5 @@ script "stack_revPreferencesGUI_button_id_1217"
 -- the script that runs, so change it there, not here.
 
 on menuPick pWhich
-  set the cABDoubleClick[revSelObjectType()] of stack "revPreferences" to pWhich
+  set the cABDoubleClick[oxtSelObjectType()] of stack "revPreferences" to pWhich
 end menuPick

@@ -14,10 +14,10 @@ end mouseRelease
 on menuPick pWhich
    local tObjects, tNames, tWarning
    global gREVStackName
-   put revSelControls() into tObjects
+   put oxtSelControls() into tObjects
    switch pWhich
       case "Property Inspector"
-         revIDEOpenInspectorForObjects tObjects
+         oxtIDEOpenInspectorForObjects tObjects
          break
       case "Edit Script"
          repeat for each line l in tObjects
@@ -49,7 +49,7 @@ on menuPick pWhich
          end if
          break
       case "Refresh"
-         revRefreshControls true, false
+         oxtRefreshControls true, false
          break
    end switch
 end menuPick

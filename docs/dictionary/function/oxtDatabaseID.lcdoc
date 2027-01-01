@@ -1,0 +1,76 @@
+Name: oxtDatabaseID
+
+Synonyms: revDatabaseID, revdb_cursorconnection
+
+Type: function
+
+Syntax: oxtDatabaseID(<recordSetID>)
+
+Summary:
+<return|Returns> the database ID of the <database> that opened a 
+<record set>.
+
+Associations: database library
+
+Introduced: 1.1
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtDatabaseID(weeklyOccupancy)
+
+Example:
+if oxtDatabaseID(currentCursor) is not field "DB ID" then
+  next repeat
+end if
+
+Parameters:
+recordSetID:
+The number returned by the oxtQueryDatabase function when the record set
+was created.
+
+Returns:
+The <oxtDatabaseID> <function> returns a positive <integer>.
+
+Description:
+Use the <oxtDatabaseID> <function> to find out which <database> a
+<record set> belongs to.
+
+The returned value is the same as the value returned by the
+<oxtOpenDatabase> <function> when the <database> was first opened.
+
+You can use the returned value to close a database after your stack is
+finished with it.
+
+>*Important:*  The <oxtDatabaseID> <function> is part of the 
+> <Database library>. To ensure that the <function> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure both the 
+> "Database" library checkbox and those of the database drivers you are 
+> using are checked.
+
+>*Note:* The word <oxtDatabaseID> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Changes:
+The oxtDatabaseID synonym was added in version 2.0.
+
+References: oxtCloseDatabase (command), function (control structure),
+oxtOpenDatabase (function), Standalone Application Settings (glossary),
+database (glossary), standalone application (glossary),
+record set (glossary), return (glossary),
+OpenXTalk custom library (glossary), integer (keyword),
+Database library (library)
+
+Tags: database
+

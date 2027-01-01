@@ -158,7 +158,7 @@ implementations. See below for more information about ODBC.
 The database commands and functions use the same syntax
 regardless of what type of database you are connecting to. You don't
 need to learn a separate database language for each type. Instead, when
-you first open a database with the **revOpenDatabase** function, you
+you first open a database with the **oxtOpenDatabase** function, you
 specify the type as one of the parameters so the engine knows what type of
 database it's dealing with. The Database library handles the details of
 each type behind the scenes for you.
@@ -287,7 +287,7 @@ database.
 You use the DSN to connect to the database via ODBC. The following
 example opens a connection to a database whose DSN is named "myDB":
 
-	get revOpenDatabase("ODBC","myDB",,"jones","pass")
+	get oxtOpenDatabase("ODBC","myDB",,"jones","pass")
 
 One of the advantages of setting up a DSN is that if you wish to change
 the location of the database, you only have to edit the DSN settings,

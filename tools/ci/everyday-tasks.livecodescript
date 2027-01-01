@@ -4763,7 +4763,7 @@ function edListing pFolder, pDepth
 end edListing
 
 -- The next build stops with an error when the builder reports the step
--- pStep: a front script on revStandaloneProgress, the command the
+-- pStep: a front script on oxtStandaloneProgress, the command the
 -- builder reports each of its steps with ("Copying resources...",
 -- "Saving stack files...", ..., "Preparing main stackfile...",
 -- "Attaching engine..."), which also notes every step reported
@@ -4778,7 +4778,7 @@ end edStopBuildAt
 -- pStopAt when one is named, or at its next step once the cEdStopBuild
 -- of this stack says why (edBuildSaid)
 command edWatchBuild pOn, pStopAt
-   local tDefault, tError, tStop
+   local tDefault, tError, tStop, tScript
    if there is a button "oxt_everyday_build" of stack "oxt_everyday" then
       try
          remove the script of button "oxt_everyday_build" of stack "oxt_everyday" from front
@@ -4794,12 +4794,15 @@ command edWatchBuild pOn, pStopAt
    set the defaultStack to "oxt_everyday"
    lock messages
    if there is not a button "oxt_everyday_build" then create invisible button "oxt_everyday_build"
-   set the script of button "oxt_everyday_build" to "on revStandaloneProgress pStep" & return & \
+   put "on oxtStandaloneProgress pStep" & return & \
          "   dispatch " & quote & "edBuildStep" & quote & " to stack " & quote & "oxt_everyday" & quote & " with pStep" & return & \
          tStop & \
          "   if the cEdStopBuild of stack " & quote & "oxt_everyday" & quote & " is not empty then throw the cEdStopBuild of stack " & quote & "oxt_everyday" & quote & return & \
-         "   pass revStandaloneProgress" & return & \
-         "end revStandaloneProgress"
+         "   pass oxtStandaloneProgress" & return & \
+         "end oxtStandaloneProgress" into tScript
+   -- (a release from before the new names has the one with "rev")
+   set the script of button "oxt_everyday_build" to tScript & return & \
+         replaceText(tScript, "oxtStandaloneProgress", "revStandaloneProgress")
    insert the script of button "oxt_everyday_build" into front
    unlock messages
    if there is a stack tDefault then set the defaultStack to tDefault
@@ -5126,7 +5129,7 @@ end edPrefsCheckbox
 
 -- the preference a checkbox of Preferences sets: a property of the stack
 -- revPreferences named in its script (set the cX of stack "revPreferences"
--- or revIDESetPreference "cX")
+-- or oxtIDESetPreference "cX")
 function edPrefOf pControl
    local tScript, tWord, tOffset
    put the script of pControl into tScript
@@ -5137,7 +5140,7 @@ function edPrefOf pControl
       put word -1 of line -1 of it into tWord
       if tWord begins with "c" then return tWord
    end if
-   put offset("revIDESetPreference" && quote, tScript) into tOffset
+   put offset("oxtIDESetPreference" && quote, tScript) into tOffset
    if tOffset > 0 then
       get char tOffset + 21 to tOffset + 80 of tScript
       return char 1 to offset(quote, it) - 1 of it

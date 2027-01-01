@@ -14,9 +14,9 @@ on mouseDown pButton
     unlock cursor
     if the platform is "MacOS" then
       put true into lDontDoSort 
-      revAudioclipsPopup
+      oxtAudioclipsPopup
     end if
-  else if revIsResizeWidget() then
+  else if oxtIsResizeWidget() then
     put true into lMoving
     put word 1 to -2 of the short name of the target into lTab
     put the cAudioclipTabs of me into tList
@@ -36,7 +36,7 @@ on mouseDown pButton
     delete the last line of lRightTabs
     
     put the right of btn lTab of me - the mouseH into lHOffset
-    put revColWidth(the htmltext of fld "audioclips", \
+    put oxtColWidth(the htmltext of fld "audioclips", \
         itemOffset(lTab,kTabs)) into lColWidth
   end if
 end mouseDown
@@ -59,7 +59,7 @@ on mouseMove x
     end repeat
     
     set the rect of btn lLastTab of me to tLeft, the top of btn lLastTab of me, \
-        revLastTabRight(the long id of fld "Audioclips"), \
+        oxtLastTabRight(the long id of fld "Audioclips"), \
         the bottom of btn lLastTab of me
     set the right of btn (lLastTab && "Resize") of me to the right of btn lLastTab of me
     set the hScrollBar of fld "Audioclips" to \
@@ -68,7 +68,7 @@ on mouseMove x
     put the hilitedLines of fld "Audioclips" into tHilitedLines
     unlock messages
     set the tabStops of fld "Audioclips" to \
-        revTabStops(lOffsetTabs, the long id of grp "Audioclip Tabs")
+        oxtTabStops(lOffsetTabs, the long id of grp "Audioclip Tabs")
     set the hilitedLines of fld "Audioclips" to tHilitedLines
     unlock screen
   end if
@@ -78,41 +78,44 @@ on mouseUp pButton
   local tSelAudioIDs, tTabNum
   global gREVAudioclips
   
-  revWidgetReleased
+  oxtWidgetReleased
   
   if the platform is not "MacOS" and pButton is 3 then 
-    revAudioclipsPopup
+    oxtAudioclipsPopup
   else
     if lDontDoSort then
       put false into lDontDoSort
-    else if not revIsResizeWidget() then
+    else if not oxtIsResizeWidget() then
       set the cursor to watch
       lock screen
-      put revSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs
+      put oxtSelAudioIDs(the hilitedLines of fld "Audioclips") into tSelAudioIDs
       put itemOffset(the short name of the target, kTabs) into tTabNum
       set the cHilitedButton["audioclips"] of stack "revPreferences" to tTabNum
       if tTabNum is 4 or (item tTabNum of gREVAudioclips is a number and tTabNum is not 2)
       then sort lines of gREVAudioclips numeric by item tTabNum of each
       else sort lines of gREVAudioclips text by item tTabNum of each
-      revUpdateAudioclips true, revAudioOffsets(tSelAudioIDs) 
+      oxtUpdateAudioclips true, oxtAudioOffsets(tSelAudioIDs) 
       unlock screen
     end if
   end if
 end mouseUp
 
 on mouseRelease
-  revWidgetReleased
+  oxtWidgetReleased
 end mouseRelease
 
 on mouseDoubleUp
-  revWidgetReleased
+  oxtWidgetReleased
 end mouseDoubleUp
 
-on revWidgetReleased
-  put false into lMoving
-end revWidgetReleased
+-- The names from before go on working
+alias "rev*" for "oxt*"
 
-function revIsResizeWidget
+on oxtWidgetReleased
+  put false into lMoving
+end oxtWidgetReleased
+
+function oxtIsResizeWidget
   local tTarget, tItem, tLastTab
   put the short name of the target into tTarget
   if word -1 of tTarget is not "Resize" then return false
@@ -120,10 +123,10 @@ function revIsResizeWidget
   put item tItem of kTabs into tLastTab
   if tLastTab is word 1 to -2 of tTarget then return false
   return true
-end revIsResizeWidget
+end oxtIsResizeWidget
 
 on mouseEnter
-  if revIsResizeWidget() then
+  if oxtIsResizeWidget() then
     set the cursor to 81
     lock cursor
   end if
@@ -153,7 +156,7 @@ setProp cAudioclipTabs pTabs
     set the rect of btn tLastOldTab of me to the topLeft btn tLastOldTab of me, \
         the left of btn tLastOldTab of me + \
         max((the cMinWidth of btn tLastOldTab of me + 6), \
-        revColWidth(the htmltext of fld "audioclips" of cd "Audioclips", \
+        oxtColWidth(the htmltext of fld "audioclips" of cd "Audioclips", \
         itemOffset(tLastOldTab,kTabs))), \
         the bottom of btn tLastOldTab of me
   end if
@@ -195,7 +198,7 @@ setProp cAudioclipTabs pTabs
   unlock messages
 end cAudioclipTabs
 
-on revAudioclipsPopup
+on oxtAudioclipsPopup
   local tText
   put btn "Audioclip tabs popup" into tText
   repeat with i = 1 to 3
@@ -205,4 +208,4 @@ on revAudioclipsPopup
   end repeat
   set the text of btn "Audioclip tabs popup" to tText
   popup btn "Audioclip tabs popup" at the clickLoc
-end revAudioclipsPopup
+end oxtAudioclipsPopup

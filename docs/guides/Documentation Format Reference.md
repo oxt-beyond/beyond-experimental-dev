@@ -426,7 +426,7 @@ pFile: The path to the .lcb file to extract docs from
 Returns (string): A string consisting of all the docs for the library, and the syntax and handlers present in the .lcb file
 
 Description:
-<revDocsGenerateDocsFileFromModularFile> is used when packaging a widget to create its API documentation.
+<oxtDocsGenerateDocsFileFromModularFile> is used when packaging a widget to create its API documentation.
 It generates the Library and Type elements from the declaration in the <pFile> (either widget or library), and extracts
 the comment block that precedes any initial declaration for use as the library-level Description element.
 It then extracts the comment blocks that precede syntax and handler definitions in <pFile>, and generates the
@@ -435,7 +435,7 @@ Name, Type, Syntax, and Associations elements for each entry, as well as the par
 Tags: Package building
 */
 
-function revDocsGenerateDocsFileFromModularFile pFile
+function oxtDocsGenerateDocsFileFromModularFile pFile
 ...
-end revDocsGenerateDocsFileFromModularFile
+end oxtDocsGenerateDocsFileFromModularFile
 ```

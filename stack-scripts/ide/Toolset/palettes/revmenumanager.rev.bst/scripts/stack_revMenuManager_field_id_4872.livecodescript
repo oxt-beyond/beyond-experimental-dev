@@ -12,7 +12,7 @@ on mouseDown
   --put the hilitedLine of me into tHilitedLine
   put word 2 of the mouseLine into tMouseLine
   set the cBroughtUpAnswerDialog of fld "Menu Name" to false
-  revCheckNameChanged
+  oxtCheckNameChanged
   lock screen
   set the hilitedLine of me to tMouseLine
   mouseUp  --TL 11/22, fix to reposition orange line smoothly
@@ -20,10 +20,13 @@ on mouseDown
   unlock screen
 end mouseDown
 
-on revCheckAndChangeMenuName
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtCheckAndChangeMenuName
   if the htmlText of fld "Menu Name" is not lMenuNameHtml
-  then send "revChangeMenuName" to fld "Menu Name"
-end revCheckAndChangeMenuName
+  then send "oxtChangeMenuName" to fld "Menu Name"
+end oxtCheckAndChangeMenuName
 
 on mouseUp
    local tHilitedLine, tScroll
@@ -32,7 +35,7 @@ on mouseUp
    lock screen
    put the hilitedLine of me into tHilitedLine
    put the scroll of me into tScroll
-   put revMenuLongID(line tHilitedLine of the cREVMenuButtonIds of this stack) into gREVActiveMenuButton
+   put oxtMenuLongID(line tHilitedLine of the cREVMenuButtonIds of this stack) into gREVActiveMenuButton
    --insertion widgets
    if tHilitedLine is not empty
    then set the top of grp "Menu Insert" to the item 2 of the selectedLoc of me + 6
@@ -60,7 +63,7 @@ on mouseUp
       disable btn "Edit Script"
       disable btn "Auto Script"
       put empty into fld "Menu Items"
-      revResetTriangles    
+      oxtResetTriangles    
    else
       --menus exist
       enable btn "Preview"
@@ -103,11 +106,11 @@ on mouseUp
          enable btn "Menu Mnemonic Letter"
       end if
       set the hilite of btn "Disable Menu" to the disabled of gREVActiveMenuButton
-      revGenerateItemsField
+      oxtGenerateItemsField
    end if
    
-   revInitialiseForNoItemSelection
-   revUpdateScrollbar
+   oxtInitialiseForNoItemSelection
+   oxtUpdateScrollbar
    set the thumbPosition of sb "Menu Items" to 0
    select line 1 of fld "Menu Items"  --TL 11/22, fix for no selection
    send "mouseUp" to fld "Menu Items"  --TL 11/22, fix to reposition orange line smoothly

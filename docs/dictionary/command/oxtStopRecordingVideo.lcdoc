@@ -1,0 +1,63 @@
+Name: oxtStopRecordingVideo
+
+Synonyms: revStopRecordingVideo
+
+Type: command
+
+Syntax: oxtStopRecordingVideo
+
+Summary:
+Stops a <video capture> that was started with the <oxtRecordVideo>
+<command>. 
+
+Associations: video library
+
+Introduced: 2.0
+
+OS: windows
+
+Platforms: desktop
+
+Security: disk, privacy
+
+Example:
+oxtStopRecordingVideo
+
+Example:
+if the mouseClick then oxtStopRecordingVideo
+
+Description:
+Use the <oxtStopRecordingVideo> <command> to stop recording video input
+to a <file>.
+
+The <oxtStopRecordingVideo> <command> stops a recording started with the
+<oxtRecordVideo> <command>. If no recording is in progress, this command
+has no effect.
+
+>*Important:*  The <oxtStopRecordingVideo> <command> is part of the 
+> <Video library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the
+> "Video Grabber" 
+> library checkbox is checked.
+
+>*Note:* The word <oxtStopRecordingVideo> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+Changes:
+Support for the "Video Grabber" library on Mac OS X ended in OpenXTalk
+9.0.
+
+References: oxtStopPreviewingVideo (command), oxtRecordVideo (command),
+stop recording (command), video capture (glossary),
+Standalone Application Settings (glossary), command (glossary),
+standalone application (glossary), OpenXTalk custom library (glossary),
+file (keyword), Video library (library)
+
+Tags: multimedia
+

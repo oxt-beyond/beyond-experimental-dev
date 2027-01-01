@@ -6,5 +6,5 @@ script "stack_revPreferencesGUI_button_id_1403"
 
 on mouseUp
    set the cUseAutoUpdates of stack "revPreferences" to the hilite of me
-   revUpdateAB
+   oxtUpdateAB
 end mouseUp

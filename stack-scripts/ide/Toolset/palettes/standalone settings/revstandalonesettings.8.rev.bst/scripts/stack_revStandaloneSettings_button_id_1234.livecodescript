@@ -8,11 +8,11 @@ on mouseUp
    local tReturn
    local filterstring,tIncludeList,tFiles,tType
    if the optionKey is not down then
-      get revAnswerFiles("stack", "Select a stack file to add:")
+      get oxtAnswerFiles("stack", "Select a stack file to add:")
       if it is empty then
          exit mouseUp
       end if
-      revIncludeStackFiles it
+      oxtIncludeStackFiles it
       exit mouseUp
    else
       answer folder "Select a folder to add from:"
@@ -26,5 +26,5 @@ on mouseUp
       delete char -1 of tIncludeList
       set the directory to tReturn
    end if
-   revIncludeStackFiles tIncludeList
+   oxtIncludeStackFiles tIncludeList
 end mouseUp

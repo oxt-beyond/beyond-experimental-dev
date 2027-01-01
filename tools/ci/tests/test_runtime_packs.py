@@ -16,7 +16,7 @@
 
 """Runtime packs (beyond-experimental): the standalone builders also find
 a target's runtime in the user's own folder,
-revEnvironmentUserRuntimePackPath() ("<user Runtime folder>/<version>"),
+oxtEnvironmentUserRuntimePackPath() ("<user Runtime folder>/<version>"),
 where the Components window will install the runtimes a Core download
 leaves out. Read as text here; the everyday IDE tasks' standalone-runtime-
 pack runs it in the real IDE (tools/ci/everyday-tasks.livecodescript).
@@ -65,7 +65,7 @@ def code(text):
 class PackFolder(unittest.TestCase):
 
     def setUp(self):
-        self.fn = handler(read(HOME), 'revEnvironmentUserRuntimePackPath')
+        self.fn = handler(read(HOME), 'oxtEnvironmentUserRuntimePackPath')
 
     def test_a_folder_of_the_user_runtime_folder_named_by_the_version(self):
         self.assertIn('put sToolsPath & "/.version" into tFile', self.fn)
@@ -98,16 +98,16 @@ class DesktopBuilder(unittest.TestCase):
         cls.lib = read(SBLIB)
 
     def test_engine_check_asks_the_old_folders_first(self):
-        fn = code(handler(self.lib, 'revEngineCheck'))
-        old = 'revSBEngineCheckIn(pEngine, revEnvironmentRuntimePath() & return & revEnvironmentUserRuntimePath())'
-        new = 'revSBEngineCheckIn(pEngine, revEnvironmentUserRuntimePackPath())'
+        fn = code(handler(self.lib, 'oxtEngineCheck'))
+        old = 'oxtSBEngineCheckIn(pEngine, oxtEnvironmentRuntimePath() & return & oxtEnvironmentUserRuntimePath())'
+        new = 'oxtSBEngineCheckIn(pEngine, oxtEnvironmentUserRuntimePackPath())'
         self.assertIn('if %s then\n      return true' % old, fn)
         self.assertIn('return %s' % new, fn)
         self.assertLess(fn.index(old), fn.index(new))
 
     def test_engine_check_in_is_the_old_check(self):
         # (its Mac cases answer from the first folder alone, as before)
-        fn = handler(self.lib, 'revSBEngineCheckIn')
+        fn = handler(self.lib, 'oxtSBEngineCheckIn')
         self.assertIn('return there is a directory (tPath & "/Mac OS X/x86-32/Standalone.app")', fn)
         self.assertIn('return there is a directory (tPath & "/Mac OS X/x64-ARM64/Standalone-blank.app")', fn)
         for rel in ('Windows/x86-32', 'Windows/x86-64', 'Linux/x86-32', 'Linux/x86-64', 'Linux/armv6-hf',
@@ -116,13 +116,13 @@ class DesktopBuilder(unittest.TestCase):
         self.assertIn('if there is a folder (tPath & "/Emscripten/js") then', fn)
 
     def test_the_program_folder_comes_first(self):
-        fn = code(handler(self.lib, 'revSBRuntimeRootFor'))
-        self.assertIn('put revEnvironmentRuntimePath() & return & revEnvironmentUserRuntimePackPath() into tRoots',
+        fn = code(handler(self.lib, 'oxtSBRuntimeRootFor'))
+        self.assertIn('put oxtEnvironmentRuntimePath() & return & oxtEnvironmentUserRuntimePackPath() into tRoots',
                       fn)
-        choose = code(handler(self.lib, 'revSBChooseRuntimeRoot'))
+        choose = code(handler(self.lib, 'oxtSBChooseRuntimeRoot'))
         # the first root whose target folder has a runtime, then the first
         # root that has the path at all, else line 1: the program's folder
-        runtime = choose.index('if revSBRuntimeIn(tRoot & slash & tTarget) then\n         return tRoot')
+        runtime = choose.index('if oxtSBRuntimeIn(tRoot & slash & tTarget) then\n         return tRoot')
         exists = choose.index('if there is a file tPath or there is a folder tPath then\n         return tRoot')
         self.assertLess(runtime, exists)
         self.assertIn('put item 1 to 2 of pRelPath into tTarget', choose)
@@ -133,12 +133,12 @@ class DesktopBuilder(unittest.TestCase):
         Standalone.app, Standalone-blank.app, the web engine's
         standalone-community-<version>.js; never the Support folder that
         every package keeps the Windows sample icons in."""
-        fn = code(handler(self.lib, 'revSBRuntimeIn'))
+        fn = code(handler(self.lib, 'oxtSBRuntimeIn'))
         self.assertIn('if there is not a folder pFolder then\n      return false', fn)
-        self.assertIn('revSBNamesHaveRuntime(files(pFolder) & return & folders(pFolder))', fn)
+        self.assertIn('oxtSBNamesHaveRuntime(files(pFolder) & return & folders(pFolder))', fn)
         self.assertIn('repeat for each line tSub in folders(pFolder)', fn)
         self.assertIn('if tSub is "." or tSub is ".." then', fn)
-        names = code(handler(self.lib, 'revSBNamesHaveRuntime'))
+        names = code(handler(self.lib, 'oxtSBNamesHaveRuntime'))
         self.assertIn('filter pNames with "Standalone*"', names)
         # what the filter takes, as the engine matches it (caseSensitive
         # false by default)
@@ -158,14 +158,14 @@ class DesktopBuilder(unittest.TestCase):
             self.assertIn('if revSBChooseRuntimeRoot("%s", tRoots) is not (tFolder & "/%s") then' % (rel, root), fn)
 
     def test_each_target_s_folder_is_the_one_its_engine_is_in(self):
-        """revSBEngineRuntimeFolder names, for each target, the folder of
-        the path revSBEnginePath answers; a target missing from one of
+        """oxtSBEngineRuntimeFolder names, for each target, the folder of
+        the path oxtSBEnginePath answers; a target missing from one of
         them would never be found in a pack."""
-        engine = handler(self.lib, 'revSBEnginePath')
-        installed = engine.split('if revEnvironmentIsInstalled() then', 1)[1].split('\n   else\n', 1)[0]
-        self.assertIn('put revSBRuntimeRootFor(revSBEngineRuntimeFolder(pPlatform)) into tRuntimePath', installed)
+        engine = handler(self.lib, 'oxtSBEnginePath')
+        installed = engine.split('if oxtEnvironmentIsInstalled() then', 1)[1].split('\n   else\n', 1)[0]
+        self.assertIn('put oxtSBRuntimeRootFor(oxtSBEngineRuntimeFolder(pPlatform)) into tRuntimePath', installed)
         paths = self.cases(installed, r'return tRuntimePath & "/([^"]+)"')
-        folders = self.cases(handler(self.lib, 'revSBEngineRuntimeFolder'), r'return "([^"]+)"')
+        folders = self.cases(handler(self.lib, 'oxtSBEngineRuntimeFolder'), r'return "([^"]+)"')
         self.assertEqual(sorted(paths), sorted(folders))
         self.assertGreaterEqual(len(paths), 11)
         for target, path in paths.items():
@@ -189,39 +189,39 @@ class DesktopBuilder(unittest.TestCase):
         return out
 
     def test_externals_and_drivers_lists_add_the_pack_only_when_it_is_used(self):
-        for name in ('revSBDesktopExternalsList', 'revSBMobileExternalsList', 'revSBDesktopDatabaseDriversList',
-                     'revSBMobileDatabaseDriversList'):
+        for name in ('oxtSBDesktopExternalsList', 'oxtSBMobileExternalsList', 'oxtSBDesktopDatabaseDriversList',
+                     'oxtSBMobileDatabaseDriversList'):
             fn = code(handler(self.lib, name))
-            user = fn.index('put revEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder')
-            pack = fn.index('if revSBRuntimeRootFor(tPlatformFolder) is not revEnvironmentRuntimePath() then')
+            user = fn.index('put oxtEnvironmentUserRuntimePath() & slash & tPlatformFolder into tTargetFolder')
+            pack = fn.index('if oxtSBRuntimeRootFor(tPlatformFolder) is not oxtEnvironmentRuntimePath() then')
             self.assertLess(user, pack, name)
 
     def test_the_desktop_builder_takes_its_runtime_folder_the_same_way(self):
-        fn = code(handler(read(DESKTOP), 'revStandalonePlatformDetails'))
-        self.assertIn('put revSBRuntimeRootFor(tArchFolder) & slash & tArchFolder into tRuntimeFolder', fn)
-        self.assertNotIn('put revEnvironmentRuntimePath() & slash & tArchFolder into tRuntimeFolder', fn)
+        fn = code(handler(read(DESKTOP), 'oxtStandalonePlatformDetails'))
+        self.assertIn('put oxtSBRuntimeRootFor(tArchFolder) & slash & tArchFolder into tRuntimeFolder', fn)
+        self.assertNotIn('put oxtEnvironmentRuntimePath() & slash & tArchFolder into tRuntimeFolder', fn)
 
 
     def test_the_windows_manifest_templates_are_the_runtime_s(self):
         # (a Core install has no Windows runtime of its own: the templates
         # are in the pack beside the runtime it adds)
-        fn = code(handler(read(DESKTOP), 'revSaveAsWindowsStandalone'))
-        self.assertIn('put revSBRuntimeRootFor("Windows/" & tRuntimeDir) into tManifestRoot', fn)
+        fn = code(handler(read(DESKTOP), 'oxtSaveAsWindowsStandalone'))
+        self.assertIn('put oxtSBRuntimeRootFor("Windows/" & tRuntimeDir) into tManifestRoot', fn)
         for name in ('w32-manifest-template.xml', 'w32-manifest-template-trustinfo.xml',
                      'w32-manifest-template-dpiaware.xml'):
             self.assertIn('put tManifestRoot & "/Windows/" & tRuntimeDir & "/%s"' % name, fn.replace('&  "', '& "'))
-            self.assertNotIn('revEnvironmentRuntimePath() & "/Windows/" & tRuntimeDir & "/%s"' % name,
+            self.assertNotIn('oxtEnvironmentRuntimePath() & "/Windows/" & tRuntimeDir & "/%s"' % name,
                              fn.replace('&  "', '& "'))
         # (an IDE run from the repository reads them where it always did)
-        self.assertRegex(fn, r'if revEnvironmentIsInstalled\(\) then\s+put revSBRuntimeRootFor\("Windows/" & tRuntimeDir\) into tManifestRoot\s+else\s+put revEnvironmentRuntimePath\(\) into tManifestRoot')
+        self.assertRegex(fn, r'if oxtEnvironmentIsInstalled\(\) then\s+put oxtSBRuntimeRootFor\("Windows/" & tRuntimeDir\) into tManifestRoot\s+else\s+put oxtEnvironmentRuntimePath\(\) into tManifestRoot')
 
 
 class AndroidAndWeb(unittest.TestCase):
 
     def test_android_takes_the_pack_last(self):
         fn = code(handler(read(ANDROID), 'revMobileRuntimeFolder'))
-        override = fn.index('revOverrideRuntimePath()')
-        user = fn.index('revEnvironmentUserRuntimePath() & slash & "Android" into tUserPath')
+        override = fn.index('oxtOverrideRuntimePath()')
+        user = fn.index('oxtEnvironmentUserRuntimePath() & slash & "Android" into tUserPath')
         pack = fn.index('put revMobileRuntimePackFolder() into tPackPath')
         self.assertLess(override, user)
         self.assertLess(user, pack)
@@ -230,27 +230,27 @@ class AndroidAndWeb(unittest.TestCase):
 
     def test_android_works_in_an_ide_from_before_packs(self):
         # tools/ci/android_check.py overlay runs these files in a released
-        # IDE, which has no revEnvironmentUserRuntimePackPath
+        # IDE, which has no oxtEnvironmentUserRuntimePackPath
         for path, name in ((ANDROID, 'revMobileRuntimePackFolder'), (DEPLOY_ANDROID, 'searchMobileRuntimeFolder')):
             fn = code(handler(read(path), name))
-            call = fn.index('revEnvironmentUserRuntimePackPath()')
+            call = fn.index('oxtEnvironmentUserRuntimePackPath()')
             self.assertGreater(call, fn.index('try'), name)
             self.assertLess(call, fn.index('catch tError'), name)
-            self.assertNotIn('revSBRuntimeRootFor', fn, name)
+            self.assertNotIn('oxtSBRuntimeRootFor', fn, name)
 
     def test_android_tools_search_the_pack_after_both_folders(self):
         fn = code(handler(read(DEPLOY_ANDROID), 'searchMobileRuntimeFolder'))
-        user = fn.index('revEnvironmentUserRuntimePath() & slash & "Android" & slash & pCommand')
-        system = fn.index('revEnvironmentRuntimePath() & slash & "Android" & slash & pCommand')
-        pack = fn.index('revEnvironmentUserRuntimePackPath()')
+        user = fn.index('oxtEnvironmentUserRuntimePath() & slash & "Android" & slash & pCommand')
+        system = fn.index('oxtEnvironmentRuntimePath() & slash & "Android" & slash & pCommand')
+        pack = fn.index('oxtEnvironmentUserRuntimePackPath()')
         self.assertLess(user, system)
         self.assertLess(system, pack)
 
     def test_web_takes_the_pack_last(self):
         fn = code(handler(read(WEB), 'getRuntimeFolder'))
-        user = fn.index('put revEnvironmentUserRuntimePath() into tUserPath')
-        pack = fn.index('return revSBRuntimeRootFor("Emscripten/js") & tRelFolder')
-        self.assertLess(fn.index('revOverrideRuntimePath()'), user)
+        user = fn.index('put oxtEnvironmentUserRuntimePath() into tUserPath')
+        pack = fn.index('return oxtSBRuntimeRootFor("Emscripten/js") & tRelFolder')
+        self.assertLess(fn.index('oxtOverrideRuntimePath()'), user)
         self.assertLess(user, pack)
 
 

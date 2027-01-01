@@ -139,8 +139,8 @@ dark appearance needs a dark color of its own behind it to be read on a page.
 > a PDF <file>. If a script has set the <printCommand> <property>, that
 > command gets the <file> instead of the printer.
 
-References: revPrintReport (command), answer page setup (command),
-mark (command), cancel printing (command), revBrowserPrint (command),
+References: oxtPrintReport (command), answer page setup (command),
+mark (command), cancel printing (command), oxtBrowserPrint (command),
 open printing (command), close printing (command), answer printer (command),
 reset printing (command), object (glossary), property (glossary),
 Windows (glossary), command (glossary), Mac OS (glossary), file (keyword),

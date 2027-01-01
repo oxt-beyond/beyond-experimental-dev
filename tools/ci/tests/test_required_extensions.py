@@ -20,9 +20,9 @@ inclusions" finds the tsNet and liburlHttp calls.
 Up to 0.2.8 a script library ticked in the Inclusions pane went into a
 standalone alone: the IDE kept no "requires" for a script library
 (revideextensionlibrary __revIDELCSExtensionLoad), so the builder's
-dependency order (revIDEExtensionsOrderByDependency) had nothing to add,
+dependency order (oxtIDEExtensionsOrderByDependency) had nothing to add,
 and the native code of an LCB library one required was looked for only
-among the ticked ones (revsblibrary revSBUpdateForDependencies). tsNetCompat
+among the ticked ones (revsblibrary oxtSBUpdateForDependencies). tsNetCompat
 ticked alone answered tsNetVersion() in the standalone, and every call into
 curlHelpers and the curlxt library failed there (neville, openxtalk.org,
 2026-12-08). And the search never found tsNetCompat, whose manifest named
@@ -67,7 +67,7 @@ class TheIDEKeepsWhatAScriptLibraryRequires(unittest.TestCase):
     def test_the_dependency_order_reads_that_property(self):
         ide = read('ide', 'Toolset', 'libraries', 'revideextensionlibrary.livecodescript')
         add = handler(ide, 'private command', '__extensionAddDependenciesToRequiresArray')
-        self.assertIn('revIDEExtensionProperty(pExtension, "requires")', add)
+        self.assertIn('oxtIDEExtensionProperty(pExtension, "requires")', add)
 
     def test_the_manifest_reader_gives_requires_as_an_array(self):
         # what pAdditionalInfoA["requires"] is: <requires name=...> elements
@@ -82,21 +82,21 @@ class TheBuilderIncludesWhatIsRequired(unittest.TestCase):
         cls.sb = read('ide-support', 'revsblibrary.livecodescript')
 
     def test_the_modules_and_libraries_come_in_dependency_order(self):
-        update = handler(self.sb, 'command', 'revSBUpdateSettingsForExtensions')
-        self.assertIn('revIDEExtensionsOrderByDependency(xSettingsA["extensions"])', update)
+        update = handler(self.sb, 'command', 'oxtSBUpdateSettingsForExtensions')
+        self.assertIn('oxtIDEExtensionsOrderByDependency(xSettingsA["extensions"])', update)
 
     def test_the_native_code_of_what_is_required_goes_in_too(self):
-        deps = handler(self.sb, 'command', 'revSBUpdateForDependencies')
+        deps = handler(self.sb, 'command', 'oxtSBUpdateForDependencies')
         loop = re.search(r'repeat for each line tExtension in (.*)\n', deps)
         self.assertIsNotNone(loop)
-        self.assertEqual(loop.group(1).strip(), 'revSBExtensionsWithRequired(xSettings["extensions"])')
+        self.assertEqual(loop.group(1).strip(), 'oxtSBExtensionsWithRequired(xSettings["extensions"])')
         body = deps[loop.end():]
-        self.assertLess(body.index('revSBUpdateExtensionCodeInclusions tExtension'), body.rindex('end repeat'))
+        self.assertLess(body.index('oxtSBUpdateExtensionCodeInclusions tExtension'), body.rindex('end repeat'))
 
     def test_the_chosen_ones_come_first_in_their_order_each_once(self):
-        f = handler(self.sb, 'function', 'revSBExtensionsWithRequired')
+        f = handler(self.sb, 'function', 'oxtSBExtensionsWithRequired')
         first = f.index('repeat for each line tExtension in pExtensions')
-        second = f.index('repeat for each line tExtension in revIDEExtensionsOrderByDependency(pExtensions)')
+        second = f.index('repeat for each line tExtension in oxtIDEExtensionsOrderByDependency(pExtensions)')
         self.assertLess(first, second)
         self.assertEqual(f.count('if tExtension is empty or tSeenA[tExtension] then next repeat'), 2)
 
@@ -137,12 +137,12 @@ class TheRemoteClientComesWithWhatItNeeds(unittest.TestCase):
         cache = handler(self.sb, 'private command', '__SBCacheSearchExtensions')
         self.assertLess(cache.index('put false into sSBSearchRemoteClient'),
                         cache.index('if tLibrary is kSBRemoteClientLibrary then put true into sSBSearchRemoteClient'))
-        check = handler(self.sb, 'private command', 'revCheckObject')
+        check = handler(self.sb, 'private command', 'oxtCheckObject')
         self.assertIn('if sSBSearchRemoteClient and not xWidgetKinds[kSBRemoteClientLibrary] then', check)
 
     def test_what_goes_in_with_it(self):
         deps = handler(self.sb, 'private command', '__InitialiseInclusionDependencies')
-        found = re.findall(r'revSBAddDependencyForInclusion "extensions", kSBRemoteClientLibrary, (.*)', deps)
+        found = re.findall(r'oxtSBAddDependencyForInclusion "extensions", kSBRemoteClientLibrary, (.*)', deps)
         self.assertEqual(found, ['"extensions", "com.livecode.library.jsoncodec"',
                                  '"scriptLibraries", "Internet", tDesktops',
                                  '"scriptLibraries", "SSL & Encryption", tDesktops'])

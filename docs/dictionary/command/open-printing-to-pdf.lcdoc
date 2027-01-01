@@ -78,7 +78,7 @@ make sure that the revpdfprinter library resides next to the engine
 executable. 
 
 References: answer page setup (command), cancel printing (command),
-revBrowserPrint (command), open printing (command),
+oxtBrowserPrint (command), open printing (command),
 print bookmark (command), print anchor (command),
 close printing (command), answer printer (command), print link (command),
 command (glossary), printTitle (property), printRowsFirst (property),

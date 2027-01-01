@@ -12,7 +12,7 @@ script "stack_com.livecode.pi.distribute_button_id_1005"
 
 on mouseUp
   local tObjectNames, tNumberOfObjects, tWidth, tStartX, tEndX, tCardName, tCardWidth, tLeftObj, tRightObj
-  revSaveLayout
+  oxtSaveLayout
   put the selectedObjects into tObjectNames
   put the number of lines in tObjectNames into tNumberOfObjects
   put 0 into tWidth

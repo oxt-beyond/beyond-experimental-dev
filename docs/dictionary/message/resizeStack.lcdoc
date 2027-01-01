@@ -75,7 +75,7 @@ true.)
 >*Known issue:* Currently errors in <moveStack> and <resizeStack> are
 > ignored, as this was causing a hang in the IDE.
 
-References: revChangeWindowSize (command), lock screen (command),
+References: oxtChangeWindowSize (command), lock screen (command),
 object (glossary), property (glossary), current card (glossary),
 stack window (glossary), handler (glossary), message (glossary),
 parameter (glossary), command (glossary), trap (glossary),

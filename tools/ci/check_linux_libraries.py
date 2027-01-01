@@ -76,7 +76,7 @@ USES = ('core', 'gui', 'browser')
 # (installed path glob, library, why) that ldd may report as not found
 KNOWN_UNRESOLVED = (
     ('Runtime/Linux/*/revbrowser-cefprocess', 'libcef.so',
-     'the copy at the runtime\'s root, which revCopyCEFResources (revsaveasstandalone) copies next to a '
+     'the copy at the runtime\'s root, which oxtCopyCEFResources (revsaveasstandalone) copies next to a '
      'standalone engine; revBrowser starts the one in Externals/CEF, next to libcef.so (its run path is '
      '$ORIGIN), and never this one'),
 )

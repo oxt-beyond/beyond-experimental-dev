@@ -6,3 +6,7 @@
 eeaa84eb39beb14edfbb26e4291fa1b2fad5d108
 # The engine's files and the Mac's classes too
 962f26a750baa446562e5d56db90801ee9080ec9
+# The handlers of the libraries that programs use
+916e1896b011ba500a81409415aec9139eb60653
+# The IDE's own handlers get their oxt names
+ebb04d25879b14199c1c4deaffdd04e07a89a894

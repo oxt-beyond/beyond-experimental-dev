@@ -341,7 +341,7 @@ class TheIDE(unittest.TestCase):
 
     def test_loaded_on_the_desktop(self):
         home = read('ide', 'Toolset', 'home.livecodescript')
-        m = re.search(r'if not revEnvironmentIsWeb\(\) then\s*\n\s*put return & "oxtComponents" after tLoadList', home)
+        m = re.search(r'if not oxtEnvironmentIsWeb\(\) then\s*\n\s*put return & "oxtComponents" after tLoadList', home)
         self.assertIsNotNone(m, 'home.livecodescript loads oxtComponents outside the web IDE')
         self.assertTrue(os.path.isfile(LIBRARY))
 
@@ -356,22 +356,22 @@ class TheIDE(unittest.TestCase):
     def test_not_in_the_web_ide(self):
         web = read('ide', 'Toolset', 'libraries', 'revwebidelibrary.livecodescript')
         self.assertIn('put "Extension Builder,Components..." into tLeaveOut', web)
-        self.assertIn('if revEnvironmentIsWeb() then', handler(read('ide', 'Toolset', 'libraries', 'oxtcomponents.livecodescript'),
+        self.assertIn('if oxtEnvironmentIsWeb() then', handler(read('ide', 'Toolset', 'libraries', 'oxtcomponents.livecodescript'),
                                                              'oxtComponentsShow'))
 
     def test_the_window(self):
         window = read('ide', 'Toolset', 'palettes', 'components', 'revcomponents.livecodescript')
         self.assertTrue(window.startswith('script "revComponents"'))
-        self.assertIn('command revComponentsShow pMode, pId, pSelect', window)
+        self.assertIn('command oxtComponentsShow pMode, pId, pSelect', window)
         show = handler(read('ide', 'Toolset', 'libraries', 'oxtcomponents.livecodescript'), 'oxtComponentsShow')
         self.assertIn('/palettes/components/revcomponents.livecodescript', show)
-        self.assertIn('dispatch "revComponentsShow" to stack tFile with pMode, pId, pSelect', show)
+        self.assertIn('dispatch "oxtComponentsShow" to stack tFile with pMode, pId, pSelect', show)
         # what it downloads is checked (oxtComponentsDownloadAndInstall,
         # which every install goes through), and a file is checked against
         # the list when it is at hand
         self.assertIn('oxtComponentsDownloadAndInstall tEntry, pVersion, pTarget',
                       handler(read('ide', 'Toolset', 'libraries', 'oxtcomponents.livecodescript'), 'cpInstallAll'))
-        body = handler(window, 'revComponentsInstallFromFile')
+        body = handler(window, 'oxtComponentsInstallFromFile')
         self.assertLess(body.index('oxtComponentsCheck('), body.index('oxtComponentsInstallFile'))
 
     def test_the_window_installs_all_that_are_ticked(self):
@@ -400,8 +400,8 @@ class TheIDE(unittest.TestCase):
         self.assertIn('cpTickHtml(sList[tIndex], tState)', handler(window, 'cpFillIndex'))
         self.assertIn('the clickH <', handler(window, 'mouseUp'))
         self.assertIn('pKey is 32', handler(window, 'rawKeyDown'))
-        for name in ('command revComponentsSelect pIds, pOn', 'function revComponentsSelected',
-                     'command revComponentsInstallSelected', 'command revComponentsRefresh'):
+        for name in ('command oxtComponentsSelect pIds, pOn', 'function oxtComponentsSelected',
+                     'command oxtComponentsInstallSelected', 'command oxtComponentsRefresh'):
             self.assertIn(name, window)
 
     def test_install_all_for_a_stack(self):
@@ -412,18 +412,18 @@ class TheIDE(unittest.TestCase):
         self.assertNotIn('oxtComponentsShow', check)
         install = handler(library, 'oxtComponentsInstallForStack')
         self.assertIn('/palettes/components/revcomponentsprogress.livecodescript', install)
-        self.assertLess(install.index('dispatch "revComponentsProgressOpen"'), install.index('oxtComponentsInstallAll('))
-        self.assertIn('dispatch "revComponentsProgressDone" to tWin', install)
+        self.assertLess(install.index('dispatch "oxtComponentsProgressOpen"'), install.index('oxtComponentsInstallAll('))
+        self.assertIn('dispatch "oxtComponentsProgressDone" to tWin', install)
         # (where its window cannot open, Tools > Components... opens with
         # them ticked)
         self.assertIn('oxtComponentsShow "extensions", item 1 of pIds, pIds', install)
-        self.assertIn('dispatch "revComponentsRefresh" to stack "revComponents"', install)
+        self.assertIn('dispatch "oxtComponentsRefresh" to stack "revComponents"', install)
         progress = read('ide', 'Toolset', 'palettes', 'components', 'revcomponentsprogress.livecodescript')
         self.assertTrue(progress.startswith('script "revComponentsProgress"'))
-        for name in ('command revComponentsProgressOpen pCount, pFor, pFeature',
+        for name in ('command oxtComponentsProgressOpen pCount, pFor, pFeature',
                      'on oxtComponentsStep pNumber, pCount, pTitle, pSize',
                      'on oxtComponentsProgress pBytes, pTotal',
-                     'command revComponentsProgressDone pOut, pProblem, pIds'):
+                     'command oxtComponentsProgressDone pOut, pProblem, pIds'):
             self.assertIn(name, progress)
         self.assertIn('oxtComponentsShow "extensions", item 1 of tFailed, tFailed', handler(progress, 'lkAction'))
         self.assertIn('revComponentsProgress', constant(read('ide', 'Toolset', 'palettes', 'menubar',
@@ -446,7 +446,7 @@ class TheIDE(unittest.TestCase):
         library = read('ide', 'Toolset', 'libraries', 'oxtcomponents.livecodescript')
         offer = handler(library, 'oxtComponentsOffer')
         self.assertLess(offer.index('put oxtComponentsMissing(pIds) into tMissing'),
-                        offer.index('revIDEKitDialog(tSpec, tChoice)'))
+                        offer.index('oxtIDEKitDialog(tSpec, tChoice)'))
         self.assertIn('oxtComponentsInstallForStack tMissing, pFeature, true', offer)
         # only what the catalog of a Core install names: nothing in a
         # full install
@@ -492,7 +492,7 @@ class TheIDE(unittest.TestCase):
         self.assertLess(load.index('if sOfferedSodium is not true and csSodiumLeftOut() then'),
                         load.index('put true into sOfferedSodium'))
         self.assertLess(load.index('oxtComponentsOffer "sodiumxt", "Community Stacks"'), load.index('put true into sBusy'))
-        self.assertIn('if csSodiumLeftOut() then', handler(community, 'revCommunityStacksVerify'))
+        self.assertIn('if csSodiumLeftOut() then', handler(community, 'oxtCommunityStacksVerify'))
 
         # each in a try: the web IDE and a full install have no such
         # library loaded, or nothing to offer
@@ -522,7 +522,7 @@ class TheIDE(unittest.TestCase):
         # the old words, for a file that is no component's (the everyday
         # task standalone-engine-missing builds with one)
         self.assertIn('return "Standalone: Ensure that you have not renamed the main OXT-Beyond executable file: "', body)
-        self.assertIn('if revOverrideRuntimePath() is empty then', body)
+        self.assertIn('if oxtOverrideRuntimePath() is empty then', body)
         self.assertEqual(builder.count('throw revSBNoEngineMessage(tEngineSourceFile)'), 3)
         self.assertNotIn('throw "Standalone: Ensure that you have not renamed', builder)
         everyday = read('tools', 'ci', 'everyday-tasks.livecodescript')
@@ -538,16 +538,16 @@ class TheIDE(unittest.TestCase):
         builder = read('ide-support', 'revsaveasstandalone.livecodescript')
         body = handler(builder, 'revSBMissingTargetWarning')
         self.assertIn('oxtComponentsRuntimeTitleFor(tFolder & slash & "Standalone")', body)
-        self.assertIn('revStandalonePlatformDetails(pTarget)', body)
-        self.assertIn('if revOverrideRuntimePath() is empty and revEnvironmentIsInstalled() then', body)
+        self.assertIn('oxtStandalonePlatformDetails(pTarget)', body)
+        self.assertIn('if oxtOverrideRuntimePath() is empty and oxtEnvironmentIsInstalled() then', body)
         self.assertIn('runtime is not installed. Tools > Components... adds it."', body)
         self.assertIn('return "Could not build for " & pTarget & " because required files are missing."', body)
-        self.assertLess(body.index('try'), body.index('revStandalonePlatformDetails(pTarget)'))
-        dirs = handler(builder, 'revOutputDirectories')
-        self.assertRegex(dirs, r'if not revDownloadEngine\(tTarget\) then\s+revStandaloneAddWarning revSBMissingTargetWarning\(tTarget\)')
+        self.assertLess(body.index('try'), body.index('oxtStandalonePlatformDetails(pTarget)'))
+        dirs = handler(builder, 'oxtOutputDirectories')
+        self.assertRegex(dirs, r'if not oxtDownloadEngine\(tTarget\) then\s+oxtStandaloneAddWarning revSBMissingTargetWarning\(tTarget\)')
         self.assertEqual(builder.count('because required files are missing.'), 1)
         # the folder it reads is the one the build would use
-        details = handler(builder, 'revStandalonePlatformDetails')
+        details = handler(builder, 'oxtStandalonePlatformDetails')
         self.assertIn('put tRuntimeFolder & slash & "Support" into tDetailsA["support_folder"]', details)
 
     def test_the_window_says_what_was_done_until_another_is_shown(self):

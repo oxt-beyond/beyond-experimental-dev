@@ -9,6 +9,6 @@ on mouseUp
    if the hilite of button 1 of me then
       buildForEnabled "ios"
    end if
-   revSetEdit
+   oxtSetEdit
    updateIosSettingState
 end mouseUp

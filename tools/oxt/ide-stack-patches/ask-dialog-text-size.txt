@@ -12,12 +12,12 @@
 #
 # What the stack and the three fields had of their own before (their text
 # sizes, and the height of the answer's field) is put back as the dialog
-# closes (revCleanUpAskDialog), so that a size a script gave them stays
+# closes (oxtCleanUpAskDialog), so that a size a script gave them stays
 # theirs, and a standalone that copies this stack from the IDE's memory
 # copies it as it was.
 #
 # Like the Answer dialog, the Ask dialog now moves into the working area of
-# its screen when part of it would be outside (revAskDialogOnScreen): the
+# its screen when part of it would be outside (oxtAskDialogOnScreen): the
 # engine centres it on the window it was asked from before preOpenStack
 # makes it as wide as its prompt, so a long prompt, or a large size, could
 # push its title bar or a side off the screen. A dialog that fits stays
@@ -33,12 +33,12 @@ replace:
 |   set the textFont of button "Cancel" to "usesystemfont"|
 |   set the textSize of button "Cancel" to 13|
 with:
-|   -- OXT-Beyond: 13, or the size chosen for the dialog (revAskDialogTextSize)|
+|   -- OXT-Beyond: 13, or the size chosen for the dialog (oxtAskDialogTextSize)|
 |   set the textFont of button "OK" to "usesystemfont"|
-|   set the textSize of button "OK" to revAskDialogButtonTextSize()|
+|   set the textSize of button "OK" to oxtAskDialogButtonTextSize()|
 |   set the textFont of button "Cancel" to "usesystemfont"|
-|   set the textSize of button "Cancel" to revAskDialogButtonTextSize()|
-|   revAskDialogFitButtons|
+|   set the textSize of button "Cancel" to oxtAskDialogButtonTextSize()|
+|   oxtAskDialogFitButtons|
 replace:
 |   end switch|
 |   |
@@ -54,7 +54,7 @@ with:
 |   end switch|
 |   |
 |   -- OXT-Beyond: the size of the dialog's words, when one is chosen|
-|   -- (revAskDialogTextSize): the prompt, the field the answer is typed in|
+|   -- (oxtAskDialogTextSize): the prompt, the field the answer is typed in|
 |   -- and the buttons take it, the field and the buttons grow taller for|
 |   -- it, and the dialog's least width grows with it. With none chosen the|
 |   -- dialog is as it was.|
@@ -62,11 +62,11 @@ with:
 |   put 1 into tScale|
 |   put 0 into tFieldExtra|
 |   put 0 into tButtonExtra|
-|   revAskDialogPlainText|
-|   put revAskDialogTextSize() into tTextSize|
+|   oxtAskDialogPlainText|
+|   put oxtAskDialogTextSize() into tTextSize|
 |   if tTextSize is not empty then|
 |      put max(1, tTextSize / max(1, the effective textSize of field 1)) into tScale|
-|      revAskDialogSizeText tTextSize, tScale|
+|      oxtAskDialogSizeText tTextSize, tScale|
 |      put the result into tFieldExtra|
 |      repeat with tButton = 3 to the number of btns|
 |         put round(the height of button tButton * tScale) - the height of button tButton into tButtonExtra|
@@ -99,22 +99,22 @@ with:
 |   set the dialogData to numToChar(0)|
 |   doresize|
 |   -- OXT-Beyond: the whole dialog on the screen|
-|   revAskDialogOnScreen|
+|   oxtAskDialogOnScreen|
 |end preOpenStack|
 replace:
-|on revCleanUpAskDialog|
+|on oxtCleanUpAskDialog|
 |  put empty into field 1|
 |  put empty into field 2|
 |  put empty into field 3|
-|end revCleanUpAskDialog|
+|end oxtCleanUpAskDialog|
 with:
-|on revCleanUpAskDialog|
+|on oxtCleanUpAskDialog|
 |  put empty into field 1|
 |  put empty into field 2|
 |  put empty into field 3|
-|  -- OXT-Beyond: the text sizes of their own back (revAskDialogSizeText)|
-|  revAskDialogPlainText|
-|end revCleanUpAskDialog|
+|  -- OXT-Beyond: the text sizes of their own back (oxtAskDialogSizeText)|
+|  oxtAskDialogPlainText|
+|end oxtCleanUpAskDialog|
 ||
 |-- OXT-Beyond: the text size chosen for the dialog, or empty for the|
 |-- platform's own (LittleNemo, openxtalk.org p=27667; richmond62, p=27632).|
@@ -122,7 +122,7 @@ with:
 |-- the IDE, where a script has chosen none, it is the size chosen in|
 |-- Preferences > Appearance (cDialogTextSize). A size is a whole number|
 |-- from 6 to 72; anything else is none.|
-|function revAskDialogTextSize|
+|function oxtAskDialogTextSize|
 |   local tSize|
 |   put the dialogTextSize of stack "Ask Dialog" into tSize|
 |   if tSize is empty and the environment is "development" and there is a stack "revPreferences" then|
@@ -130,26 +130,26 @@ with:
 |   end if|
 |   if tSize is an integer and tSize >= 6 and tSize <= 72 then return tSize + 0|
 |   return empty|
-|end revAskDialogTextSize|
+|end oxtAskDialogTextSize|
 ||
-|-- OXT-Beyond: the size revAskDialogSizeText gave the dialog, and what the|
+|-- OXT-Beyond: the size oxtAskDialogSizeText gave the dialog, and what the|
 |-- stack and its fields had of their own before, which is put back as the|
-|-- dialog closes (revAskDialogPlainText, from revCleanUpAskDialog), so that|
+|-- dialog closes (oxtAskDialogPlainText, from oxtCleanUpAskDialog), so that|
 |-- a size a script or the stack file gave them stays theirs, and a|
 |-- standalone that copies this stack copies it as it was.|
 |local sTextSize, sPlainText|
 ||
 |-- The size of the OK and Cancel buttons' words: 13, as it always was,|
 |-- or the size chosen|
-|function revAskDialogButtonTextSize|
+|function oxtAskDialogButtonTextSize|
 |   if sTextSize is empty then return 13|
 |   return sTextSize|
-|end revAskDialogButtonTextSize|
+|end oxtAskDialogButtonTextSize|
 ||
 |-- Gives the stack and its three fields the size chosen, and the field|
 |-- the answer is typed in a height as much larger (pScale); returns how|
 |-- many pixels taller that field is|
-|command revAskDialogSizeText pSize, pScale|
+|command oxtAskDialogSizeText pSize, pScale|
 |   local tCard, tExtra|
 |   put the long id of card 1 of stack "Ask Dialog" into tCard|
 |   if sPlainText is empty then|
@@ -169,9 +169,9 @@ with:
 |   put round(sPlainText["height"] * pScale) - sPlainText["height"] into tExtra|
 |   set the height of field 2 of tCard to sPlainText["height"] + tExtra|
 |   return tExtra|
-|end revAskDialogSizeText|
+|end oxtAskDialogSizeText|
 ||
-|command revAskDialogPlainText|
+|command oxtAskDialogPlainText|
 |   local tCard|
 |   put the long id of card 1 of stack "Ask Dialog" into tCard|
 |   if sPlainText is an array then|
@@ -185,31 +185,31 @@ with:
 |   end if|
 |   put empty into sPlainText|
 |   put empty into sTextSize|
-|end revAskDialogPlainText|
+|end oxtAskDialogPlainText|
 ||
 |-- The OK and Cancel buttons as wide as their words need at a chosen size,|
 |-- and no narrower than they were; with none chosen they are as they were|
-|command revAskDialogFitButtons|
+|command oxtAskDialogFitButtons|
 |   local tCard, tName|
-|   if sTextSize is empty then exit revAskDialogFitButtons|
+|   if sTextSize is empty then exit oxtAskDialogFitButtons|
 |   put the long id of card 1 of stack "Ask Dialog" into tCard|
 |   repeat for each item tName in "OK,Cancel"|
 |      set the width of button tName of tCard to max(sPlainText[tName], the formattedWidth of button tName of tCard + 24)|
 |   end repeat|
-|end revAskDialogFitButtons|
+|end oxtAskDialogFitButtons|
 ||
 |-- OXT-Beyond: moves the dialog into the working area of its screen when|
 |-- part of it, its title bar included, is outside it, as the Answer dialog|
-|-- does (revAnswerDialogOnScreen); one larger than the area goes to its top|
+|-- does (oxtAnswerDialogOnScreen); one larger than the area goes to its top|
 |-- left, and one that fits stays where it was. The engine centred the|
 |-- dialog on the stack it was asked from before preOpenStack sized it to|
 |-- its prompt (or to a larger text size), so it could grow past the screen.|
-|command revAskDialogOnScreen|
+|command oxtAskDialogOnScreen|
 |   local tArea, tRect, tFrame, tTitle, tEdge, tLeft, tTop|
 |   put line (the screen of stack "Ask Dialog") of the working screenRects into tArea|
 |   if the number of items of tArea is not 4 then put the working screenRect into tArea|
 |   -- An engine with no screen (no user interface) leaves it alone|
-|   if item 3 of tArea <= item 1 of tArea or item 4 of tArea <= item 2 of tArea then exit revAskDialogOnScreen|
+|   if item 3 of tArea <= item 1 of tArea or item 4 of tArea <= item 2 of tArea then exit oxtAskDialogOnScreen|
 |   put the rect of stack "Ask Dialog" into tRect|
 |   put the effective rect of stack "Ask Dialog" into tFrame|
 |   -- The window's frame: its title bar above the card, a border round it|
@@ -221,4 +221,4 @@ with:
 |   if tLeft is not item 1 of tRect or tTop is not item 2 of tRect then|
 |      set the topLeft of stack "Ask Dialog" to tLeft, tTop|
 |   end if|
-|end revAskDialogOnScreen|
+|end oxtAskDialogOnScreen|

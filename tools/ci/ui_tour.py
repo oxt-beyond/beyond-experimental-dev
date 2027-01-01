@@ -437,7 +437,7 @@ MAC_USER_FOLDERS = ('OXT-Beyond Experimental', 'OXT-Beyond')
 
 
 def mac_tools_log(lines=400):
-    """Log the IDE's own log of its last start-up (revInternal__Log in
+    """Log the IDE's own log of its last start-up (oxtInternal__Log in
     ide/Toolset/home.livecodescript), at most its last lines lines, the
     clock's time now beside it, and what macOS logged of the clock being
     set while the IDE ran: the engine's pending messages wait on the wall

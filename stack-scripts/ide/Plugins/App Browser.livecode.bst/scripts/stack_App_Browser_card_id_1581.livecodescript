@@ -6,29 +6,32 @@ script "stack_App_Browser_card_id_1581"
 
 constant kComma="######REVCOMMA#####", kTabs="Num,Videoclip,ID,Script Lines,Size"
 
-on revRefreshvideo pRetainSelection
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+on oxtRefreshvideo pRetainSelection
   local tSelvideoIDs
   global gREVStackName, gREVvideoclips
   lock screen
-  if the short name of this cd is not "videoclips" then exit revRefreshvideo
+  if the short name of this cd is not "videoclips" then exit oxtRefreshvideo
   if gREVStackName is empty then
     put empty into gREVvideoclips
     put empty into fld "videoclips"
   else
-    put revSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs
-    put revvideoclipList(gREVStackName) into gREVvideoclips
-    revUpdatevideoclips pRetainSelection,revvideoOffsets(tSelvideoIDs)
+    put oxtSelvideoIDs(the hilitedLines of fld "videoclips") into tSelvideoIDs
+    put oxtvideoclipList(gREVStackName) into gREVvideoclips
+    oxtUpdatevideoclips pRetainSelection,oxtvideoOffsets(tSelvideoIDs)
   end if
   unlock screen
-end revRefreshvideo
+end oxtRefreshvideo
 
-on revUpdatevideoclips pRetainSelection, pvideoOffsets
+on oxtUpdatevideoclips pRetainSelection, pvideoOffsets
   local tHScroll, tVScroll, tHtml
   global gREVvideoclips
   put the hScroll of fld "videoclips" into tHScroll
   put the vScroll of fld "videoclips" into tVScroll
-  put revvideoclipsField(gREVvideoclips) into tHtml
-  revSetHtml the long id of fld "videoclips", tHtml, \
+  put oxtvideoclipsField(gREVvideoclips) into tHtml
+  oxtSetHtml the long id of fld "videoclips", tHtml, \
       kTabs, the long id of grp "videoclip Tabs", the cVideoclipTabs of stack "revPreferences", \
       the left of btn "Num" of grp "videoclip Tabs"
   set the hScroll of fld "videoclips" to tHScroll
@@ -36,9 +39,9 @@ on revUpdatevideoclips pRetainSelection, pvideoOffsets
     set the hilitedLines of fld "videoclips" to pvideoOffsets
     set the vScroll of fld "videoclips" to tVScroll
   end if
-end revUpdatevideoclips
+end oxtUpdatevideoclips
   
-function revvideoclipList pStack
+function oxtvideoclipList pStack
   local tNumvideoclips, tvideoclips, tName, tTabNum
   put the num of videoclips in stack pStack into tNumvideoclips
   put empty into tvideoclips
@@ -63,9 +66,9 @@ function revvideoclipList pStack
   else sort lines of tvideoclips text by item tTabNum of each
   
   return tvideoclips
-end revvideoclipList
+end oxtvideoclipList
 
-function revvideoclipsField pvideoclips
+function oxtvideoclipsField pvideoclips
   local tvideoclips, tvideoclipTabs
   global gREVStackName
   put empty into tvideoclips
@@ -83,22 +86,22 @@ function revvideoclipsField pvideoclips
   replace comma with tab in tvideoclips
   replace kComma with comma in tvideoclips
   return tvideoclips
-end revvideoclipsField
+end oxtvideoclipsField
 
 on resizeStack
   local tHilitedLines, tTab
   put the hilitedLines of fld "videoclips" into tHilitedLines
-  revUpdateGeometry
+  oxtUpdateGeometry
   set the hilitedLines of fld "videoclips" to tHilitedLines
-  revSetVScrollbar the long id of fld "videoclips", the long id of grp "videoclip Tabs"
+  oxtSetVScrollbar the long id of fld "videoclips", the long id of grp "videoclip Tabs"
   put item (the last item of the cVideoclipTabs of stack "revPreferences") of kTabs into tTab
   set the rect of btn tTab of grp "videoclip Tabs" to the topLeft of btn tTab of grp "videoclip Tabs", \
-      revLastTabRight(the long id of fld "videoclips"), the bottom of btn tTab of grp "videoclip Tabs"
+      oxtLastTabRight(the long id of fld "videoclips"), the bottom of btn tTab of grp "videoclip Tabs"
   set the hScroll of grp "videoclip Tabs" to the hScroll of fld "videoclips"
-  revResizeBrowser
+  oxtResizeBrowser
 end resizeStack
 
-on revSetvideoclipsLeft
+on oxtSetvideoclipsLeft
   local tHilitedLine
   put the hilitedLine of fld "videoclips" into tHilitedLine
   set the rect of fld "videoclips" to the right of btn "Resize", \
@@ -107,9 +110,9 @@ on revSetvideoclipsLeft
   set the width of grp "videoclip Tabs" to the width of fld "videoclips"
   set the left of grp "videoclip Tabs" to the right of btn "Resize"
   set the left of fld "videoclip Info" to right of btn "Resize" - 1
-end revSetvideoclipsLeft
+end oxtSetvideoclipsLeft
 
-function revSelvideoClips
+function oxtSelvideoClips
   local tvideoclips, tLines, tNum
   global gREVStackName, gREVvideoclips
   put empty into tvideoclips
@@ -120,9 +123,9 @@ function revSelvideoClips
   end repeat
   delete last char of tvideoclips
   return tvideoclips
-end revSelvideoClips
+end oxtSelvideoClips
 
-function revSelvideoIDs pHilitedLines
+function oxtSelvideoIDs pHilitedLines
   local tSelvideoIDs
   global gREVvideoclips
   put empty into tSelvideoIDs
@@ -131,9 +134,9 @@ function revSelvideoIDs pHilitedLines
   end repeat
   delete last char of tSelvideoIDs
   return tSelvideoIDs
-end revSelvideoIDs
+end oxtSelvideoIDs
 
-function revvideoOffsets pIDs
+function oxtvideoOffsets pIDs
   local tvideoOffsets, tMatch
   global gREVvideoclips
   put empty into tvideoOffsets
@@ -143,4 +146,4 @@ function revvideoOffsets pIDs
   end repeat
   delete last char of tvideoOffsets
   return tvideoOffsets
-end revvideoOffsets
+end oxtvideoOffsets

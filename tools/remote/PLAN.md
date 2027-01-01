@@ -227,7 +227,7 @@ Known limits of phase 1, each taken up below:
    properties, and because a text line can be found in a file without
    opening it as a stack.
 2. **The Standalone Builder refuses** (built 2026-12-10:
-   `revSBServerOnlyScripts` in the builder's script, asked by
+   `oxtSBServerOnlyScripts` in the builder's script, asked by
    `revSaveAsStandalone` before anything is touched) to build a marked
    script into a standalone, and says which. It looks at the scripts
    of the stack and its substacks in memory, and reads the stack's own

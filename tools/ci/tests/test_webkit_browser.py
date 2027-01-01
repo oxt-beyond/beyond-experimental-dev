@@ -197,14 +197,14 @@ class Package(unittest.TestCase):
 class StandaloneBuilder(unittest.TestCase):
     def test_copies_the_helper_for_the_browser_widget_on_linux(self):
         script = read('ide-support', 'revsaveasstandalone.livecodescript')
-        body = script[script.index('private command revCopyCEFResources'):]
-        body = body[:body.index('end revCopyCEFResources')]
+        body = script[script.index('private command oxtCopyCEFResources'):]
+        body = body[:body.index('end oxtCopyCEFResources')]
         self.assertIn('if pCopyLibBrowserResources and pPlatform contains "Linux" then\n'
-                      '      revCopyWebKitHelper pPlatform, pStandalonePath', body)
-        helper = script[script.index('private command revCopyWebKitHelper'):]
-        helper = helper[:helper.index('end revCopyWebKitHelper')]
+                      '      oxtCopyWebKitHelper pPlatform, pStandalonePath', body)
+        helper = script[script.index('private command oxtCopyWebKitHelper'):]
+        helper = helper[:helper.index('end oxtCopyWebKitHelper')]
         # A runtime without the helper builds as before
-        self.assertIn('if there is not a file tHelper then\n      exit revCopyWebKitHelper', helper)
+        self.assertIn('if there is not a file tHelper then\n      exit oxtCopyWebKitHelper', helper)
 
 
 class Launcher(unittest.TestCase):

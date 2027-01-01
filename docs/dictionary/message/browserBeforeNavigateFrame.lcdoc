@@ -47,9 +47,9 @@ To prevent the navigation occuring, set the global variable
 <browserCancel> to true
 
 >*Note:* For general information on using the browser library, see the
-> notes in the <revBrowserOpen> <function> reference.
+> notes in the <oxtBrowserOpen> <function> reference.
 
-References: revBrowserOpen (function), function (glossary), browserCancel (glossary),
+References: oxtBrowserOpen (function), function (glossary), browserCancel (glossary),
 message (glossary), browserBeforeNavigate (message),
 browserDownloadRequest (message), browserNavigateCompleteFrame (message)
 

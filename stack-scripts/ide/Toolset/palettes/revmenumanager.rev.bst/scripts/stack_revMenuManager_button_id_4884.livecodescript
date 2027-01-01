@@ -7,7 +7,7 @@ script "stack_revMenuManager_button_id_4884"
 on mouseUp
   local tHilitedLine, tMnemonic
   global gREVActiveMenuButton
-  revCheckNameChanged
+  oxtCheckNameChanged
   put the hilitedLine of fld "Menu Buttons" into tHilitedLine
   lock screen
   set the hilitedLine of fld "Menu Buttons" to 0 --workaround bug #2878

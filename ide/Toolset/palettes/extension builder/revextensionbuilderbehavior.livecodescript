@@ -7,7 +7,7 @@
 local sLoadedExtension
 
 on preOpenStack
-   dispatch "setAsBehavior" to revIDEFrameBehavior() with the long id of this me
+   dispatch "setAsBehavior" to oxtIDEFrameBehavior() with the long id of this me
    
    ### Header
    generateExtensionFrame
@@ -15,7 +15,7 @@ on preOpenStack
    put "No API entries found" into field "message_api" of me
    put "No user guide found" into field "message_guide" of me
    
-   put revIDEGetPreference("extensionBuilderPlugin_lastSelected") into sLoadedExtension
+   put oxtIDEGetPreference("extensionBuilderPlugin_lastSelected") into sLoadedExtension
    
    populateExtensionList
    
@@ -25,11 +25,11 @@ on preOpenStack
    
    openExtension sLoadedExtension
    
-   revIDESubscribe "ideExtensionLog"
-   revIDESubscribe "ideExtensionStatusChanged"
-   revIDESubscribe "ideExtensionsChanged"
-   revIDESubscribe "idePreferenceChanged:cDeveloperExtensionsFolders"
-   revIDESubscribe "idePreferenceChanged:cDeveloperExtensionsActiveFolders"
+   oxtIDESubscribe "ideExtensionLog"
+   oxtIDESubscribe "ideExtensionStatusChanged"
+   oxtIDESubscribe "ideExtensionsChanged"
+   oxtIDESubscribe "idePreferenceChanged:cDeveloperExtensionsFolders"
+   oxtIDESubscribe "idePreferenceChanged:cDeveloperExtensionsActiveFolders"
 end preOpenStack
 
 private function FolderPathForMenu pFolder
@@ -49,7 +49,7 @@ command generateExtensionFrame
    clearFrameData
    
    local tFolders, tMenuItem, tOptions
-   put revIDEDeveloperExtensionsFolders() into tFolders
+   put oxtIDEDeveloperExtensionsFolders() into tFolders
    repeat for each line tLine in tFolders
       put FolderPathForMenu(tLine) into tMenuItem
       if tOptions is empty then
@@ -86,7 +86,7 @@ end idePreferenceChanged
 
 on closeStackRequest
    if there is folder sLoadedExtension then
-      revIDESetPreference "extensionBuilderPlugin_lastSelected", sLoadedExtension
+      oxtIDESetPreference "extensionBuilderPlugin_lastSelected", sLoadedExtension
    end if
    
    clearExtension
@@ -95,7 +95,7 @@ on closeStackRequest
 end closeStackRequest
 
 on closeStack
-   revIDEUnsubscribeAll
+   oxtIDEUnsubscribeAll
 end closeStack
 
 ##########################
@@ -129,7 +129,7 @@ on togglePreference pPreference, pValue
    switch pPreference
       case "cDeveloperExtensionsActiveFolders"
          local tCurrentPreferenceValue, tPreferencePosition, tLineOffset
-         put revIDEGetPreference("cDeveloperExtensionsActiveFolders") into tCurrentPreferenceValue
+         put oxtIDEGetPreference("cDeveloperExtensionsActiveFolders") into tCurrentPreferenceValue
          put lineOffset(pValue, tCurrentPreferenceValue) into tLineOffset
          if tLineOffset is not 0 then
             delete line tLineOffset of tCurrentPreferenceValue
@@ -140,7 +140,7 @@ on togglePreference pPreference, pValue
                put return & pValue after tCurrentPreferenceValue
             end if
          end if
-         revIDESetPreference "cDeveloperExtensionsActiveFolders", tCurrentPreferenceValue
+         oxtIDESetPreference "cDeveloperExtensionsActiveFolders", tCurrentPreferenceValue
          break
    end switch
 end togglePreference
@@ -149,7 +149,7 @@ on headerActionNewExtension
 end headerActionNewExtension
 
 on headerActionEditSource
-   revIDEDeveloperExtensionEditScript loadedExtensionGet()
+   oxtIDEDeveloperExtensionEditScript loadedExtensionGet()
 end headerActionEditSource
 
 on headerActionOpenExtension
@@ -167,27 +167,27 @@ on headerActionOpenExtension
 end headerActionOpenExtension
 
 on footerActionPackage
-   revIDEDeveloperExtensionBuildPackage loadedExtensionGet()
+   oxtIDEDeveloperExtensionBuildPackage loadedExtensionGet()
 end footerActionPackage
 
 on footerActionInstall
-   revIDEDeveloperExtensionInstall loadedExtensionGet()
+   oxtIDEDeveloperExtensionInstall loadedExtensionGet()
 end footerActionInstall
 
 on footerActionUninstall
-   revIDEDeveloperExtensionUninstall loadedExtensionGet()
+   oxtIDEDeveloperExtensionUninstall loadedExtensionGet()
 end footerActionUninstall
 
 on footerActionTest
-   revIDEDeveloperExtensionTest loadedExtensionGet()
+   oxtIDEDeveloperExtensionTest loadedExtensionGet()
 end footerActionTest
 
 on footerActionStopTesting
-   revIDEDeveloperExtensionStopTesting
+   oxtIDEDeveloperExtensionStopTesting
 end footerActionStopTesting
 
 on footerActionEditSource
-   revIDEDeveloperExtensionEditScript loadedExtensionGet()
+   oxtIDEDeveloperExtensionEditScript loadedExtensionGet()
 end footerActionEditSource
 
 on openExtension pPath
@@ -196,7 +196,7 @@ on openExtension pPath
    clearExtension
    
    lock screen
-   revIDEDeveloperExtensionOpen pPath
+   oxtIDEDeveloperExtensionOpen pPath
    
    lock messages
    local tExtensionData
@@ -222,7 +222,7 @@ end openExtension
 
 on updateExtension
    local tExtensionData
-   revIDEDeveloperExtensionOpen sLoadedExtension
+   oxtIDEDeveloperExtensionOpen sLoadedExtension
    put the result into tExtensionData
    displayExtensionData tExtensionData
 end updateExtension
@@ -249,7 +249,7 @@ end getDisplayName
 on populateExtensionList
    # Get a list of all the available extenions
    local tExtensionData
-   put revIDEDeveloperExtensions() into tExtensionData
+   put oxtIDEDeveloperExtensions() into tExtensionData
    
    # Prepare a label for the chooser. In the loop, if we find the loaded
    # extension we'll overwrite with the name of the loaded extension
@@ -327,13 +327,13 @@ private on displayExtensionData pData
    if there is a file pData["icon"] then 
       put URL ("binfile:" & pData["icon"]) into image "icon" of me
    else
-      put  URL ("binfile:" & revIDEDefaultExtensionIcon(pData["type"], false)) into image "icon" of me
+      put  URL ("binfile:" & oxtIDEDefaultExtensionIcon(pData["type"], false)) into image "icon" of me
    end if
    
    if there is a file pData["retina_icon"] then 
       put URL ("binfile:" & pData["retina_icon"]) into image "icon_retina" of me
    else
-      put URL ("binfile:" & revIDEDefaultExtensionIcon(pData["type"], true)) into image "icon_retina" of me
+      put URL ("binfile:" & oxtIDEDefaultExtensionIcon(pData["type"], true)) into image "icon_retina" of me
    end if
    
    local tHaveSvgIcon
@@ -483,15 +483,15 @@ end resizeStack
 
 on editDefaultScript
    local tTargetStack
-   revIDEDeveloperExtensionEditDefaultScript sLoadedExtension
+   oxtIDEDeveloperExtensionEditDefaultScript sLoadedExtension
    put the result into tTargetStack
    
-   revIDESubscribe "idePropertyChanged", tTargetStack
+   oxtIDESubscribe "idePropertyChanged", tTargetStack
 end editDefaultScript
 
 on idePropertyChanged
    local tNewScript
-   put revIDEDeveloperExtensionFetchDefaultScript(sLoadedExtension) into tNewScript
+   put oxtIDEDeveloperExtensionFetchDefaultScript(sLoadedExtension) into tNewScript
    if tNewScript is not field "defaultscript" of me then
       put tNewScript into field "defaultscript" of me
    end if
@@ -503,14 +503,14 @@ end ideExtensionsChanged
 
 on ideExtensionStatusChanged
    local tExtensionDataA
-   put revIDEDeveloperExtensionNoCompile(loadedExtensionGet()) \
+   put oxtIDEDeveloperExtensionNoCompile(loadedExtensionGet()) \
          into tExtensionDataA
    
    local tStatus
-   put revIDEExtensionProperty(tExtensionDataA["name"], "status") into tStatus
+   put oxtIDEExtensionProperty(tExtensionDataA["name"], "status") into tStatus
    
    if tStatus is "installed" then
-      if revIDEDeveloperExtensionCurrentlyTesting() then
+      if oxtIDEDeveloperExtensionCurrentlyTesting() then
          enableFrameItem "test"
          disableFrameItem "uninstall"
          enableFrameItem "stop testing"

@@ -54,6 +54,15 @@ What keeps its old name, because something outside of this source knows it:
   they bind to is found by its old name (toolchain/lc-compile/src/emit.cpp);
 - a line with MARK in it.
 
+The handlers of the libraries that programs use began with "rev", and begin
+with "oxt" now: revCopyFile is oxtCopyFile. old-handler-names.txt, beside this
+script, has the old names. In the scripts of the IDE and its libraries they
+are renamed where a handler is written and where it is called, and in the
+Dictionary and the guides.
+Text in quotation marks is left as it is. It can be a message that a program's
+own script takes by its old name ("send "revDatabaseError" to tObject"), and a
+handler answers to both names anyway.
+
 The old names of the functions that the engine offers to extensions go on
 working: engine/old-names.txt.
 """
@@ -87,6 +96,54 @@ LISTS = ('tools/ci/compiler-warnings-baseline.json', 'tools/ci/engine-links-base
 # Files that are about the names themselves, or have old ones for a reason
 LEFT = ('docs/development/engine-names.md', 'engine/old-names.txt', 'tools/ci/removed-exports.txt',
         'tools/ci/tests/test_engine_names.py', 'tools/rename_engine_names.py', 'util/old_names.py')
+
+# The scripts in which handlers get their new names: those that run in the
+# engine they come with. The tests go on calling the handlers by the old
+# names, and the extensions and plugins have to, because people install them in
+# earlier versions too
+SCRIPTS = ('ide/Toolset/', 'ide-support/')
+# But not those that go into standalones as they are, where the engine can be
+# an earlier one (oxtSBStandaloneLibraryFile in revsblibrary), and the parser
+# of the documentation, which an earlier engine runs too (tools/ci/build_docs.sh)
+OLD_SCRIPTS = ('ide/Toolset/palettes/revdatagridlibrary/', 'ide/Toolset/libraries/revinitialisationlibrary.livecodescript',
+               'ide-support/revhtml5urllibrary.livecodescript', 'ide-support/revdocsparser.livecodescript')
+# The Dictionary and the guides have the new names. An entry of the Dictionary
+# has the old one as a synonym
+DOCS = ('docs/dictionary/', 'docs/glossary/', 'docs/guides/', 'ide/Documentation/guides/')
+SYNONYMS = re.compile(r'^Synonyms:[^\n]*$', re.M)
+# The scripts in the IDE's stacks in the binary format, as their copies in text
+# have them (tools/oxt/stack-scripts.sh), and the patches that are made to them.
+# (The examples are programs, and so are what they save)
+STACK_SCRIPTS = tuple('stack-scripts/ide/' + folder for folder in (
+    'Toolset/', 'Plugins/', 'Documentation/rev/', 'Documentation/html_viewer/'))
+STACK_PATCHES = 'tools/oxt/ide-stack-patches/'
+# (the patches that gave the stacks these names)
+NAME_PATCHES = STACK_PATCHES + '00-oxt-names-'
+# Four stacks in a file format that the engine does not save: they are left
+# alone, and call handlers by the old names
+OLD_STACKS = tuple(folder + name for folder, names in (
+    ('stack-scripts/ide/Toolset/palettes/', ('revpagesetup.rev', 'inspector/editors/com.livecode.pi.customprops.livecode')),
+    ('stack-scripts/ide/Documentation/rev/', ('scripts.rev', 'Shortcut Reference.rev'))) for name in names)
+# Those that go into standalones, where the names of a library's handlers can be
+# the old ones: only what they have themselves is renamed
+STANDALONE_STACKS = re.compile(r'(revanswerdialog|revaskdialog)\.rev\b|/stack_revErrorReport')
+# The lists of the Property Inspector: which handlers get and set a property
+DEFINITIONS = 'ide/Toolset/resources/supporting_files/property_definitions/'
+# What the tools say about the IDE's handlers. (Their tests also look at stacks
+# in the binary format and at scripts with old names, and a plugin has those)
+MENTIONS = ('tools/', '.github/workflows/')
+NO_MENTIONS = ('tools/ci/tests/', STACK_PATCHES, 'tools/plugins/')
+# The handlers that programs use, and the IDE's own
+HANDLERS, IDE_HANDLERS = (os.path.join(os.path.dirname(os.path.abspath(__file__)), name)
+                          for name in ('old-handler-names.txt', 'old-ide-handler-names.txt'))
+# The IDE's own that are the name of a stack too, or that a stack in the
+# binary format or of a plugin can take as a message: in a text they stay
+OLD_TEXTS = frozenset(name.lower() for name in (
+    'revSaveAsEmscriptenStandalone', 'revScriptEditor', 'revStandaloneProgress', 'revStandaloneSettings',
+    'revHyperCardImportSummary', 'revHyperCardImageChooser', 'revUpdatePalette', 'revTimeMove', 'revInitialise',
+    # what the App Browser is sent, which can be a copy that somebody installed
+    'revAODeleteStack', 'revAppBrowserFinalise', 'revClearControlCache', 'revInitAppBrowser', 'revMainStackChanged',
+    'revNewStack', 'revRefreshControls', 'revRetainStacks', 'revSetVScrollbar', 'revUpdateCards'))
 
 KEEP = frozenset((
     # what an external exports (engine/src/externalv1.cpp), and what
@@ -137,6 +194,82 @@ PASTED = re.compile(r'(?<![A-Za-z0-9_])(k?|__|__k|_k)MC(?=\s*##)')
 PARTS = re.compile(r'/\*.*?\*/|//[^\n]*|\'(?:[^\'\\\n]|\\.)\'|"(?:[^"\\\n]|\\.)*"|[^"/\'\n]+|.', re.S)
 COMMENT = re.compile(r'(/\*.*?\*/|^[ \t]*(?:--|#|//)[^\n]*|[ \t](?:--|//) [^"\n]*$)', re.S | re.M)
 
+# The parts of a script: a comment, a text, a name and the rest. (A text ends
+# with its line)
+MESSAGE = re.compile(r'((?:^"|;) *)([A-Za-z_]\w*)')
+# What is before the name of a stack in a comment
+STACK = re.compile(r'(\b(sub)?stack |")"?$', re.I)
+SCRIPT = re.compile(r'/\*.*?\*/|(?:--|#|//)[^\n]*|"[^"\n]*"?|[A-Za-z_]\w*|[^A-Za-z_"#/-]+|.', re.S)
+
+
+def handlers(file):
+    """The handlers' old names in small letters, and the new names."""
+    with open(file, encoding='utf-8') as f:
+        return {name.lower(): 'oxt' + name[3:] for name in f.read().split('\n') if name and name[0] != '#'}
+
+
+def rename_script(text, new_names, in_texts=()):
+    """A script: the names of handlers in it, but for those in texts and for
+    a property that has the name of one ("the revProfile of this stack").
+    in_texts are the names that are renamed in a text as well, when it is a
+    message or a script: it begins with the name, or has it after a ";"."""
+    before = ''
+
+    def message(m):
+        name = m.group(2)
+        return m.group(1) + (new_names[name.lower()] if name.lower() in in_texts else name)
+
+    def part(m):
+        nonlocal before
+        s = m.group()
+        if s[0] == '"':
+            if before.lower() not in ('stack', 'script'):
+                s = MESSAGE.sub(message, s)
+            before = s
+            return s
+        if s[:2] in ('/*', '--', '//') or s[0] == '#':
+            return NAME.sub(lambda n: n.group() if n.group().lower() in OLD_TEXTS and STACK.search(s[:n.start()])
+                            else new_names.get(n.group().lower(), n.group()), s)
+        if s[0].isalpha() or s[0] == '_':
+            s = new_names.get(s.lower(), s) if before.lower() != 'the' else s
+            before = s
+        return s
+    return SCRIPT.sub(part, text)
+
+
+def rename_patch(text, new_names, in_texts=()):
+    """A patch of a stack in the binary format: the lines of scripts in it,
+    which are between bars, and what is said about it."""
+    lines, script = [], []
+
+    def end():
+        if script:
+            lines.extend('|%s|' % line for line in rename_script('\n'.join(script), new_names, in_texts).split('\n'))
+            script.clear()
+    for line in text.split('\n'):
+        if len(line) > 1 and line[0] == line[-1] == '|':
+            script.append(line[1:-1])
+            continue
+        end()
+        lines.append(NAME.sub(lambda n: new_names.get(n.group().lower(), n.group()), line) if line[:1] == '#' else line)
+    end()
+    return '\n'.join(lines)
+
+
+def rename_doc(text, new_names):
+    """A page of the documentation: the names of handlers in it, but for the
+    synonyms."""
+    synonyms = SYNONYMS.search(text)
+    parts = [text] if synonyms is None else [text[:synonyms.start()], synonyms.group(), text[synonyms.end():]]
+    parts[::2] = [NAME.sub(lambda n: new_names.get(n.group().lower(), n.group()), part) for part in parts[::2]]
+    return ''.join(parts)
+
+
+def rename_names(text, new_names):
+    """A text: the names of handlers in it, but for those of a stack too."""
+    return NAME.sub(lambda n: n.group() if n.group().lower() in OLD_TEXTS
+                    else new_names.get(n.group().lower(), n.group()), text)
+
 
 def new_name(name):
     """The name that the engine has for it now: the same if it keeps it."""
@@ -168,6 +301,10 @@ def rename_c(text):
     return ALIAS.sub('', PARTS.sub(part, text))
 
 
+NEW_IDE_HANDLERS = handlers(IDE_HANDLERS)
+NEW_HANDLERS = dict(NEW_IDE_HANDLERS, **handlers(HANDLERS))
+
+
 def by_line(change, text):
     """change(text), but for the lines that say they keep an old name."""
     if MARK not in text:
@@ -184,9 +321,39 @@ def by_line(change, text):
 def change_for(path):
     """What is done to the text of the file at the path in the repository,
     or None."""
-    if path in LEFT:
+    if path in LEFT or path.startswith(NAME_PATCHES):
         return None
     extension = os.path.splitext(path)[1]
+    if extension == '.livecodescript' and path.startswith(SCRIPTS) and not path.startswith(OLD_SCRIPTS):
+        return lambda text: rename_script(text, NEW_HANDLERS, NEW_IDE_HANDLERS.keys() - OLD_TEXTS)
+    if extension in ('.lcdoc', '.md') and path.startswith(DOCS):
+        return lambda text: rename_doc(text, NEW_HANDLERS)
+    if (path.startswith(STACK_SCRIPTS) and extension == '.livecodescript' and not path.startswith(OLD_STACKS)
+            or path.startswith(STACK_PATCHES)):
+        return lambda text: change_of_stack(path, text)
+    if path.startswith(DEFINITIONS):
+        return lambda text: rename_names(text, NEW_HANDLERS)
+    if path.startswith(MENTIONS) and extension in ('.py', '.md', '.yml') and not path.startswith(NO_MENTIONS):
+        return lambda text: rename_names((change_of_code(path, extension) or str)(text), NEW_IDE_HANDLERS)
+    return change_of_code(path, extension)
+
+
+def change_of_stack(path, text):
+    """The copy in text of a script in a stack, or a patch of one."""
+    change = rename_script
+    if path.startswith(STACK_PATCHES):
+        change = rename_patch
+        path = 'stack-scripts/ide/' + re.search('^file: *(.*)$', text, re.M).group(1)
+        if not path.startswith(STACK_SCRIPTS) or path.startswith(OLD_STACKS):
+            return text
+    # (The copy in text begins with what it is a copy of)
+    head, text = ('', text) if change is rename_patch else (text[:text.index('\n\n')], text[text.index('\n\n'):])
+    return head + change(text, NEW_IDE_HANDLERS if STANDALONE_STACKS.search(path) else NEW_HANDLERS,
+                  NEW_IDE_HANDLERS.keys() - OLD_TEXTS)
+
+
+def change_of_code(path, extension):
+    """The same, for the engine's own names."""
     if path.startswith('thirdparty/') and extension in ('.gyp', '.gypi'):
         return rename
     if path.startswith(tuple(folder + '/' for folder in ENGINE + CHECKS)):
@@ -214,6 +381,8 @@ def renamed_path(path):
     """The path that the file has now."""
     folder, name = os.path.split(path)
     stem = name.split('.')[0]
+    if path.startswith(DOCS) and name.endswith('.lcdoc') and stem.lower() in NEW_HANDLERS:
+        return '%s/%s.lcdoc' % (folder, NEW_HANDLERS[stem.lower()])
     new = FILES.get(stem) or new_name(stem)
     if change_for(path) is None or not path.startswith(tuple(f + '/' for f in ENGINE)) or new == stem:
         return path

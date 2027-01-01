@@ -43,14 +43,14 @@ command getDataArray
       
       put the long id of stack tLibrary into sDataA[tCount]["long id"]
       
-      put revIDEObjectScriptLines(the long name of stack tLibrary) into tScriptLines
+      put oxtIDEObjectScriptLines(the long name of stack tLibrary) into tScriptLines
       if tScriptLines is empty
       then put 0 into sDataA[tCount]["script lines"]
       else put tScriptLines into sDataA[tCount]["script lines"]
       
       if the behavior of stack tLibrary is empty
       then put "-" into sDataA[tCount]["behavior script lines"]
-      else put revIDEObjectScriptLines(the behavior of stack tLibrary) into sDataA[tCount]["behavior lines"]
+      else put oxtIDEObjectScriptLines(the behavior of stack tLibrary) into sDataA[tCount]["behavior lines"]
    end repeat
    
    if the stacksInUse is empty then 

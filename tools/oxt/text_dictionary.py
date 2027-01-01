@@ -535,7 +535,7 @@ def collect(data, extensions=None):
 # Dictionary on the web site (tools/pages/build_dictionary.py), in the data
 # folder that the IDE packages (and the web IDE's ide.zip with it): one
 # folder per API, named as the IDE names the APIs. The IDE reads only
-# api_<api> itself (revIDESpecialFolderPath "api"), so it never sees these,
+# api_<api> itself (oxtIDESpecialFolderPath "api"), so it never sees these,
 # and makes its own of the extensions it loads, as before.
 EXPORT_FOLDER = 'api_extensions'
 

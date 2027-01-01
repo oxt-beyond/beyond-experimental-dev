@@ -54,7 +54,7 @@ Executing an <idle> <handler> slows down other OpenXTalk actions, so
 >*Note:* If there is no <idle> <handler> anywhere in the <message path>,
 > no <idle> <message> is sent.
 
-References: revVideoGrabIdle (command), send (command), wait (command),
+References: oxtVideoGrabIdle (command), send (command), wait (command),
 object (glossary), current card (glossary), variable (glossary),
 handler (glossary), handle (glossary), execute (glossary),
 message (glossary), message path (glossary), command (glossary),

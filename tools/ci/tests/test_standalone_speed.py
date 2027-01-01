@@ -15,7 +15,7 @@
 # along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.
 
 """The standalone builder's batched shell commands (revsblibrary
-revSBBeginShellBatch), its search for inclusions (revCheckObject) and its
+oxtSBBeginShellBatch), its search for inclusions (oxtCheckObject) and its
 "Time taken" (revsaveasstandalone
 revStandaloneBuildDuration), and tools/ci/standalone_speed_check.py, which
 times a build for Mac Intel, Windows and Linux 64 in the real IDE and
@@ -194,7 +194,7 @@ class Library(unittest.TestCase):
         self.assertIn('if sSBBatching and __SBKnownLink(pSourceFile) is not empty then', copy)
         self.assertIn('put __readlink(pSourceFile) is not empty into tSourceFileIsLink', copy)
         # the slices are removed after the file's own commands, as before
-        self.assertLess(copy.index('__SBShell "chown"'), copy.index('revSBRemoveUnneededSlicesFromMacCode'))
+        self.assertLess(copy.index('__SBShell "chown"'), copy.index('oxtSBRemoveUnneededSlicesFromMacCode'))
 
     def test_a_command_run_alone_is_the_one_it_was(self):
         shell = handler(self.lib, '__SBShell')
@@ -202,24 +202,24 @@ class Library(unittest.TestCase):
         self.assertIn('if sSBBatching and not pNow and __SBPathBatchable(pPath) then', shell)
 
     def test_only_macos_and_linux_batch(self):
-        begin = handler(self.lib, 'revSBBeginShellBatch')
+        begin = handler(self.lib, 'oxtSBBeginShellBatch')
         self.assertIn('if the platform is not "macos" and the platform is not "Linux" then return false', begin)
 
     def test_every_chmod_runs_before_every_chown(self):
-        end = handler(self.lib, 'revSBEndShellBatch')
+        end = handler(self.lib, 'oxtSBEndShellBatch')
         self.assertIn('repeat for each item tPass in "chmod,chown"', end)
 
     def test_a_folder_copy_is_a_batch_and_ends_it(self):
         folder = handler(self.lib, '__revSBCopyFolder')
-        self.assertIn('put revSBBeginShellBatch(tSourceFiles) into tBatch', folder)
-        self.assertLess(folder.index('revSBBeginShellBatch'), folder.index('repeat for each line tResource in tResourceList\n         add 1'))
-        self.assertIn('if tBatch then\n      revSBEndShellBatch\n   end if', folder)
+        self.assertIn('put oxtSBBeginShellBatch(tSourceFiles) into tBatch', folder)
+        self.assertLess(folder.index('oxtSBBeginShellBatch'), folder.index('repeat for each line tResource in tResourceList\n         add 1'))
+        self.assertIn('if tBatch then\n      oxtSBEndShellBatch\n   end if', folder)
         self.assertNotRegex(folder, r'get shell\("chown')
 
     def test_the_cef_copies_are_batches(self):
-        cef = handler(read(SAVEAS), 'revCopyCEFResources')
-        self.assertEqual(cef.count('put revSBBeginShellBatch(tBatchFiles) into tBatch'), 2)
-        self.assertEqual(cef.count('if tBatch then revSBEndShellBatch'), 2)
+        cef = handler(read(SAVEAS), 'oxtCopyCEFResources')
+        self.assertEqual(cef.count('put oxtSBBeginShellBatch(tBatchFiles) into tBatch'), 2)
+        self.assertEqual(cef.count('if tBatch then oxtSBEndShellBatch'), 2)
 
     def test_unbatchable_paths(self):
         batchable = handler(self.lib, '__SBPathBatchable')
@@ -233,21 +233,21 @@ class Library(unittest.TestCase):
 
 
 class SearchForInclusions(unittest.TestCase):
-    """The search for inclusions (revSmartChecking, revCheckObject): the
+    """The search for inclusions (oxtSmartChecking, oxtCheckObject): the
     extensions asked for once a search, and only the libraries whose
     finding is kept searched for"""
 
     @classmethod
     def setUpClass(cls):
         cls.lib = read(SBLIB)
-        cls.smart = handler(cls.lib, 'revSmartChecking')
-        cls.check = handler(cls.lib, 'revCheckObject')
+        cls.smart = handler(cls.lib, 'oxtSmartChecking')
+        cls.check = handler(cls.lib, 'oxtCheckObject')
         cls.cache = handler(cls.lib, '__SBCacheSearchExtensions')
 
     def test_the_extensions_are_asked_for_once_a_search(self):
         self.assertIn('__SBCacheSearchExtensions', self.smart)
-        self.assertNotIn('revIDEExtensions(', self.check)
-        self.assertNotIn('revIDEExtensionLibraryHandlers(', self.check)
+        self.assertNotIn('oxtIDEExtensions(', self.check)
+        self.assertNotIn('oxtIDEExtensionLibraryHandlers(', self.check)
         # and given up at its end, and when it stops at a locked script
         self.assertGreaterEqual(self.smart.count('put false into sSBSearchCached'), 2)
 
@@ -270,7 +270,7 @@ class SearchForInclusions(unittest.TestCase):
 
     def test_the_other_libraries_finding_was_never_kept(self):
         # what lets them go unsearched: the extensions found by a search
-        # are the set revCheckObject keeps in xWidgetKinds (tExtensionIDs),
+        # are the set oxtCheckObject keeps in xWidgetKinds (tExtensionIDs),
         # written over xSettings["extensions"] once every object is read,
         # and only a library of kSBLibrariesKeptWhenFound goes into it
         loop = self.smart.index('repeat for each line tStackFile in pStackFilesList')
@@ -297,15 +297,15 @@ class ProgressOnTheMac(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.lib = read(SBLIB)
-        cls.update = handler(read(SETTINGS_BEHAVIOR), 'revUpdateStandaloneProgress')
-        cls.callback = handler(cls.lib, 'revStandaloneProgressCallback')
+        cls.update = handler(read(SETTINGS_BEHAVIOR), 'oxtUpdateStandaloneProgress')
+        cls.callback = handler(cls.lib, 'oxtStandaloneProgressCallback')
 
     def test_the_window_is_drawn_when_its_words_change_or_every_tenth_of_a_second(self):
         behavior = read(SETTINGS_BEHAVIOR)
         self.assertRegex(behavior, r'(?m)^constant kProgressRedrawMs = 100$')
         self.assertIn('if pMessage is sProgressShown and the milliseconds - sProgressShownAt < kProgressRedrawMs \\\n'
                       '         and the mode of stack "revStandaloneProgress" is not 0 then\n'
-                      '      exit revUpdateStandaloneProgress', self.update)
+                      '      exit oxtUpdateStandaloneProgress', self.update)
         # what it does when it draws is what it did
         for line in ('put pMessage into field 1 of stack "revStandaloneProgress"',
                      'modeless "revStandaloneProgress"', 'wait 0 ticks with messages'):
@@ -314,13 +314,13 @@ class ProgressOnTheMac(unittest.TestCase):
                         self.update.index('put the milliseconds into sProgressShownAt'))
         # (declared before the handler reads them)
         self.assertLess(behavior.index('local sProgressShown, sProgressShownAt'),
-                        behavior.index('on revUpdateStandaloneProgress'))
+                        behavior.index('on oxtUpdateStandaloneProgress'))
 
     def test_a_copy_handles_its_events_every_tenth_of_a_second(self):
         self.assertRegex(self.lib, r'(?m)^constant kSBProgressEventsMs = 100$')
         self.assertIn('if sSBProgressEventsAt is a number and the milliseconds - sSBProgressEventsAt '
-                      '< kSBProgressEventsMs then\n         exit revStandaloneProgressCallback', self.callback)
-        self.assertIn('if not revSBSuppressDialogs() then', self.callback)
+                      '< kSBProgressEventsMs then\n         exit oxtStandaloneProgressCallback', self.callback)
+        self.assertIn('if not oxtSBSuppressDialogs() then', self.callback)
 
     def test_a_batch_reads_a_folder_once_and_again_after_writing_into_it(self):
         copy = handler(self.lib, '__revSBCopyFile')
@@ -330,7 +330,7 @@ class ProgressOnTheMac(unittest.TestCase):
         self.assertLess(copy.index('write it to file pTargetFile'), forget)
         self.assertLess(forget, copy.index('__SBShell "chmod"'))
         # a new batch, and its end, forget every folder
-        for name in ('revSBBeginShellBatch', 'revSBEndShellBatch'):
+        for name in ('oxtSBBeginShellBatch', 'oxtSBEndShellBatch'):
             self.assertIn('put empty into sSBDetailedFilesA', handler(self.lib, name), name)
         cached = handler(self.lib, '__SBDetailedFiles')
         self.assertIn('set the caseSensitive to true', cached)
@@ -391,7 +391,7 @@ class ShellEquivalence(unittest.TestCase):
                 grouped.setdefault('chmod ' + mode, []).append('"%s/%s"' % (batch, rel))
             for cmd in alone:
                 self.sh(cmd)
-            # revSBEndShellBatch: one line for each mode, in one script
+            # oxtSBEndShellBatch: one line for each mode, in one script
             self.sh('\n'.join(key + ' ' + ' '.join(paths) for key, paths in grouped.items()) + '\n')
             for rel in self.MODES:
                 self.assertEqual(os.stat(os.path.join(one, rel)).st_mode,

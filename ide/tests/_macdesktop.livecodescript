@@ -16,15 +16,18 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
+-- (the windows in the binary format ask by the names from before)
+alias "rev*" for "oxt*"
+
 -- OXT-Beyond: a Mac for the tests of the IDE's windows. While this script is
 -- in the back, the library's commands that give a window what the system
 -- does not draw there do so as on macOS, whatever system the test runs on
 -- (see _darkdesktop.livecodescript, which stands in for a dark one).
 
-command revIDEPlainGroupFrames pWindow
-   dispatch "revIDEPlainGroupFrames" to stack "revIDELibrary" with pWindow, "MacOS"
-end revIDEPlainGroupFrames
+command oxtIDEPlainGroupFrames pWindow
+   dispatch "oxtIDEPlainGroupFrames" to stack "revIDELibrary" with pWindow, "MacOS"
+end oxtIDEPlainGroupFrames
 
-command revIDEPlainFieldFrames pWindow
-   dispatch "revIDEPlainFieldFrames" to stack "revIDELibrary" with pWindow, "MacOS"
-end revIDEPlainFieldFrames
+command oxtIDEPlainFieldFrames pWindow
+   dispatch "oxtIDEPlainFieldFrames" to stack "revIDELibrary" with pWindow, "MacOS"
+end oxtIDEPlainFieldFrames

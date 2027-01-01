@@ -1,5 +1,5 @@
 script "TestIDENamedColors"
--- OXT-Beyond: revIDENamedColorToRGB
+-- OXT-Beyond: oxtIDENamedColorToRGB
 -- (ide/Toolset/libraries/revidelibrary.8.livecodescript), which the
 -- Property Inspector's colour editor and the IDE's colour lists use, turns
 -- colour names into RGB by setting the templateGraphic's colorOverlay to
@@ -16,7 +16,7 @@ script "TestIDENamedColors"
 
 constant kStack = "TestIDENamedColorsStack"
 constant kLib = "TestIDENamedColorsLibrary"
-constant kHandlers = "__fetchNamesToColors,__fetchColorsToNames,revIDENamedColorToRGB,revIDERGBToNamedColor"
+constant kHandlers = "__fetchNamesToColors,__fetchColorsToNames,oxtIDENamedColorToRGB,oxtIDERGBToNamedColor"
 
 local sFolder, sSavedOverlay
 
@@ -95,14 +95,14 @@ end TestLibraryCopied
 
 on TestNamesGiveTheirRGB
    -- as before: the engine's value for each name
-   TestAssert "red", revIDENamedColorToRGB("red") is "255,0,0"
-   TestAssert "YellowGreen", revIDENamedColorToRGB("YellowGreen") is "154,205,50"
-   TestAssert "back to a name", revIDERGBToNamedColor("255,0,0") is among the lines of "red" & return & "Red"
+   TestAssert "red", oxtIDENamedColorToRGB("red") is "255,0,0"
+   TestAssert "YellowGreen", oxtIDENamedColorToRGB("YellowGreen") is "154,205,50"
+   TestAssert "back to a name", oxtIDERGBToNamedColor("255,0,0") is among the lines of "red" & return & "Red"
 end TestNamesGiveTheirRGB
 
 on TestTemplateLeftWithoutOverlay
    local tOverlay
-   get revIDENamedColorToRGB("blue")
+   get oxtIDENamedColorToRGB("blue")
    put the colorOverlay of the templateGraphic into tOverlay
    TestAssert "no overlay left on the templateGraphic", __OverlayKeys(tOverlay) is empty
    set the defaultStack to kStack
@@ -117,7 +117,7 @@ on TestTemplatesOwnOverlayKept
    set the colorOverlay["color"] of the templateGraphic to "200,10,20"
    set the colorOverlay["opacity"] of the templateGraphic to 77
    set the colorOverlay["blendMode"] of the templateGraphic to "multiply"
-   get revIDENamedColorToRGB("blue")
+   get oxtIDENamedColorToRGB("blue")
    put the colorOverlay of the templateGraphic into tOverlay
    TestAssert "its colour", tOverlay["color"] is "200,10,20"
    TestAssert "its opacity", tOverlay["opacity"] is 77

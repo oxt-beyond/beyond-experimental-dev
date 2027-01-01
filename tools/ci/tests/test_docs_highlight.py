@@ -19,8 +19,9 @@ oxt_highlight.js, loaded after highlight.pack.js by the Dictionary, the
 guides and the user guide builder): the body of a text is one string, the
 code after its closing quotes is code, and every example that has no text
 is coloured exactly as highlight.pack.js alone colours it (the whole of
-docs/dictionary and docs/guides, read both ways). Run under Node; skipped
-when there is no node.
+docs/dictionary and docs/guides, read both ways). A name that begins with
+oxt is coloured as the one that begins with rev, which is the one
+highlight.pack.js knows. Run under Node; skipped when there is no node.
 
   python3 -m unittest discover -s tools/ci/tests
 """
@@ -55,7 +56,9 @@ function load(withOurs) {
 var before = load(false), after = load(true);
 var texts = JSON.parse(fs.readFileSync(0, 'utf8'));
 var out = texts.map(function (t) {
-  return [before.highlight('livecode', t, true).value, after.highlight('livecode', t, true).value];
+  // highlight.pack.js gets the names it knows, and both results have them
+  function older(s) { return s.replace(/\boxt(?=[A-Z]|db_)/g, 'rev'); }
+  return [before.highlight('livecode', older(t), true).value, older(after.highlight('livecode', t, true).value)];
 });
 console.log(JSON.stringify(out));
 '''
@@ -111,6 +114,13 @@ class DocsHighlightTest(unittest.TestCase):
         for text, (before, after) in zip(texts, self.highlight(texts)):
             if before != after:
                 self.fail('coloured differently: %s' % text[:200])
+
+    def test_newer_names_are_coloured_as_the_older_ones(self):
+        code = ('oxtCopyFile tFrom, tTo\nput oxtXMLCreateTree(tText, true, true, false) into tTree\n'
+                'put the oxtAvailableHandlers of me\nput oxtdb_connections()\n')
+        before, after = self.highlight([code])[0]
+        self.assertIn('<span class="hljs-command">revCopyFile</span>', before)
+        self.assertEqual(before, after)
 
     def test_every_page_loads_it_after_the_pack(self):
         for page in PAGES:

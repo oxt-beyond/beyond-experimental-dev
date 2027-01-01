@@ -158,7 +158,7 @@ class OneFolderAndValue(unittest.TestCase):
         self.assertIn('return mapResPath("%s")' % FOLDER, script)
         self.assertIn('if pSettings["emscripten,fonts"] is "desktop" then\n         storeDesktopFonts tBuildZip',
                       script)
-        self.assertIn('revZipAddUncompressedItemWithFile pBuildZip, "boot/standalone/" & tFile', script)
+        self.assertIn('oxtZipAddUncompressedItemWithFile pBuildZip, "boot/standalone/" & tFile', script)
 
     def test_the_pane_sets_it(self):
         pane = read('ide', 'Toolset', 'palettes', 'standalone settings',

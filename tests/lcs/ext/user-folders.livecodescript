@@ -20,8 +20,8 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 -- starts, beside Extensions, when they are not there (asked for on the
 -- forum, openxtalk.org p=27979). It reads both; it never made them.
 --
--- The handlers are the home stack's own (revInternal__SetupUserFolders and
--- revInternal__EnsureFolder, in ide/Toolset/home.livecodescript), taken from
+-- The handlers are the home stack's own (oxtInternal__SetupUserFolders and
+-- oxtInternal__EnsureFolder, in ide/Toolset/home.livecodescript), taken from
 -- it as text into a stack of this test's, beside stand-ins for the folder
 -- the preferences name and the IDE's log, so this runs without the IDE and
 -- in a folder of its own.
@@ -34,10 +34,10 @@ on TestSetup
    local tHandlers, tStubs
    TestSkipIfNot "desktop"
    put url ("file:" & TestGetIDERepositoryPath() & "/Toolset/home.livecodescript") into sHome
-   put __Handler("private command revInternal__SetupUserFolders", "end revInternal__SetupUserFolders") & \
-         __Handler("private command revInternal__EnsureFolder", "end revInternal__EnsureFolder") & \
-         __Handler("function revEnvironmentUserPluginsPath", "end revEnvironmentUserPluginsPath") & \
-         __Handler("function revEnvironmentUserExternalsPath", "end revEnvironmentUserExternalsPath") \
+   put __Handler("private command oxtInternal__SetupUserFolders", "end oxtInternal__SetupUserFolders") & \
+         __Handler("private command oxtInternal__EnsureFolder", "end oxtInternal__EnsureFolder") & \
+         __Handler("function oxtEnvironmentUserPluginsPath", "end oxtEnvironmentUserPluginsPath") & \
+         __Handler("function oxtEnvironmentUserExternalsPath", "end oxtEnvironmentUserExternalsPath") \
          into tHandlers
 
    put specialFolderPath("temporary") & "/oxt-user-folders-" & the milliseconds into sFolder
@@ -45,13 +45,13 @@ on TestSetup
    create folder sFolder
 
    put "local sCustomizationPath, sIsWeb" & return & \
-         "command revInternal__Log" & return & "end revInternal__Log" & return & \
-         "function revEnvironmentIsWeb" & return & "return sIsWeb is true" & return & \
-         "end revEnvironmentIsWeb" & return & \
+         "command oxtInternal__Log" & return & "end oxtInternal__Log" & return & \
+         "function oxtEnvironmentIsWeb" & return & "return sIsWeb is true" & return & \
+         "end oxtEnvironmentIsWeb" & return & \
          "command testUserFolders pUserFolder, pIsWeb" & return & \
          "put pUserFolder into sCustomizationPath" & return & \
          "put pIsWeb into sIsWeb" & return & \
-         "revInternal__SetupUserFolders" & return & \
+         "oxtInternal__SetupUserFolders" & return & \
          "end testUserFolders" & return into tStubs
    create stack kStack
    set the script of stack kStack to tStubs & tHandlers
@@ -127,11 +127,11 @@ on TestTheIDEDoesItAsItStarts
    local tStartup
    put __Handler("on startup", "end startup") into tStartup
    TestAssert "startup makes the folders, after the externals", \
-         wordOffset("revInternal__SetupUserFolders", tStartup) > \
-         wordOffset("revInternal__SetupExternals", tStartup)
+         wordOffset("oxtInternal__SetupUserFolders", tStartup) > \
+         wordOffset("oxtInternal__SetupExternals", tStartup)
    TestAssert "and after the user folder is known", \
-         wordOffset("revInternal__SetupExternals", tStartup) > \
-         wordOffset("revInternal__SetupCustomizationPath", tStartup)
+         wordOffset("oxtInternal__SetupExternals", tStartup) > \
+         wordOffset("oxtInternal__SetupCustomizationPath", tStartup)
 end TestTheIDEDoesItAsItStarts
 
 --------------------------------------------------------------------------------

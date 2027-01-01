@@ -120,7 +120,7 @@ HyperCard stack by its first bytes, whatever its name: the stack itself
 (with its resource fork beside it as `Name.rsrc` or `._Name`, or in a
 zip's `__MACOSX` folder), a MacBinary or BinHex copy, or an AppleSingle
 file. It is imported once, with messages locked, its scripts are made to
-compile here (`revHyperCardFixScripts`) and it is given the HyperCard
+compile here (`oxtHyperCardFixScripts`) and it is given the HyperCard
 Library, and then it opens with its own messages. A Mac disk image (raw
 HFS, DiskCopy 4.2, or a CD image with an Apple partition map), given
 alone or in a folder or zip, lists its stacks to choose from; the one
@@ -138,7 +138,7 @@ no stand-ins. When it does, and it is one (the importer's mark,
 an XCMD of its own that it calls and nothing defines), the player says so
 and offers **Fix and Reopen**: the stack opens again with HyperCard's
 message order and its scripts fixed as the import fixes them now
-(`revHyperCardFixScripts`), only in memory; the file in the library is not
+(`oxtHyperCardFixScripts`), only in memory; the file in the library is not
 changed. A stack that plays without such an error is never changed.
 
 Its licences go with it, in `licenses/`: the GPL, the text of every

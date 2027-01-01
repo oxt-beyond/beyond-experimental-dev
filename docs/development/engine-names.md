@@ -21,16 +21,15 @@ same, and the machine code is.
 
 The state on 31 December 2026, for whoever goes on with it. The names from
 MetaCard (`MC`, `mc`) and Runtime Revolution (`rev`) go step by step, the
-engine first. Each step is a pull request of its own that also brings this
-page up to date.
+engine first. A pull request with a step in it brings this page up to date too.
 
 | Step | What gets a new name | State |
 | --- | --- | --- |
 | 1 | The names in the engine's code: `MCStack` | done ([#74](https://github.com/oxt-beyond/beyond-experimental-dev/pull/74)) |
 | 2 | The engine's source files, and the Mac's Objective-C classes | done ([#79](https://github.com/oxt-beyond/beyond-experimental-dev/pull/79)) |
 | 3 | The engine's own words in scripts: `the revAvailableHandlers` | done ([#79](https://github.com/oxt-beyond/beyond-experimental-dev/pull/79)) |
-| 4 | The commands and functions that programs use, of the IDE's libraries and of the externals: `revCopyFile`, `revOpenDatabase`. 513 names | written and tested on Linux; the next pull request |
-| 5 | The IDE's own handlers: `revIDEGetPreference`. 1,529 names, in its script files and in 34 of its windows in the binary format | written and tested on Linux; follows step 4 |
+| 4 | The commands and functions that programs use, of the IDE's libraries and of the externals: `revCopyFile`, `revOpenDatabase`. 513 names | done ([#90](https://github.com/oxt-beyond/beyond-experimental-dev/pull/90)) |
+| 5 | The IDE's own handlers: `revIDEGetPreference`. 1,529 names, in its script files and in 34 of its windows in the binary format | done ([#90](https://github.com/oxt-beyond/beyond-experimental-dev/pull/90)) |
 | 6 | Identifiers that begin with `com.livecode` or `com.runrev`: the kinds of the extensions, the Java classes of the Android engine | not started. It has to be decided first if they change at all, since stacks, installed extensions and apps have them stored |
 
 **It is in Experimental only.** OXT-Beyond's main branch has the old names.
@@ -44,11 +43,12 @@ decided that it moves there, not with a fix that is taken over.
   external can ask for their old names too ("What keeps its old name").
 - 3: both words are in the engine's table ("Words of the script language").
 - 4 and 5: a script can say that its handlers answer to a second name, with
-  the line `alias "rev*" for "oxt*"`, which is new in the engine with step 4.
-  Each library and each script of the IDE gets that line, and an external
-  has both names in its table. An engine from before has no such line, so a
-  library that the standalone builder puts into a standalone keeps its old
-  names in writing.
+  the line `alias "rev*" for "oxt*"`, which is new in the engine with step 4
+  ("Commands and functions of the libraries", "The IDE's own handlers"). Each
+  library and each script of the IDE gets that line, and an external has both
+  names in its table. An engine from before has no such line, so a library
+  that the standalone builder puts into a standalone keeps its old names in
+  writing.
 
 **Left alone in steps 4 and 5**, on purpose:
 
@@ -135,6 +135,92 @@ under the new word, and the old one is its synonym.
   fails if a word for a command or a function begins like that, which would
   take the name of a handler.
 
+## Commands and functions of the libraries
+
+The commands and functions that stacks use, and that the engine does not
+have itself, begin with `oxt` as well: `oxtCopyFile`, `oxtOpenDatabase`,
+`oxtXMLCreateTree`. They began with `rev`, and go on answering to those
+names. `tools/old-handler-names.txt` lists them by the old names.
+
+- **A library of the IDE** (`ide/Toolset/libraries`) has its handlers
+  written with the new names, and a line between them:
+
+  ```
+  alias "rev*" for "oxt*"
+  ```
+
+  With it, every public handler of that script whose name begins with
+  `oxt` has a second name that begins with `rev`, for a call, `send`,
+  `dispatch`, `getProp` and `setProp` (`OXTHandlerArray::addothernames` in
+  `engine/src/hndlrlst.cpp`). It is not a rule for all scripts: a stack
+  may have an `oxtCopyFile` of its own that calls `revCopyFile`, and with
+  such a rule it would call itself. An engine without the line leaves it
+  out, as every line there that declares nothing. The Dictionary describes
+  it (`alias`), because other libraries can use it.
+- **An external** (`revdb`, `revxml`, `revzip`, `revspeech`,
+  `revvideograbber`, `revbrowser`) has both names in its table.
+- **A library in a standalone** gets the old names back, and the line
+  `alias "oxt*" for "rev*"` (`oxtSBStandaloneLibraryFile` in
+  `ide-support/revsblibrary.livecodescript`): the standalone's engine can be
+  an earlier one that knows neither the line nor the new names, such as
+  LiveCode Community 9.6.3's for Android. So in the script of such a
+  library no word but the old name of a handler, renamed, may begin with
+  `oxt` and a capital letter (`tools/ci/tests/test_engine_names.py`).
+- **A name in quotation marks stays the old one** in the IDE's scripts,
+  `send "revUpdateGeometry" to tStack in 250 milliseconds`. It is what a
+  stack's own script may handle, and what others look for in the
+  `pendingMessages`.
+- **Scripts that an earlier engine runs** stay with the old names: the
+  extensions and plugins (people install them in other versions), the Data
+  Grid's, which go into standalones as they are, and the parser of the
+  documentation, which `tools/ci/build_docs.sh` runs in a released engine.
+- **The Dictionary** has one entry for both, under the new name. The old
+  one is its synonym, and finds it in the Dictionary, in the Script Editor
+  and in links.
+
+The script below renames in the IDE's scripts and the documentation too.
+
+## The IDE's own handlers
+
+The other handlers of the IDE begin with `oxt` as well, in its script files
+and in its stacks in the binary format, such as the App Browser:
+`revIDEGetPreference` is `oxtIDEGetPreference`, `revSBLibrary`'s
+`revSBUpdateSettingsForExtensions` is `oxtSBUpdateSettingsForExtensions`.
+`tools/old-ide-handler-names.txt` lists them by the old names. Each script
+that has some has the line `alias "rev*" for "oxt*"`, so a plugin that calls
+`revIDEGetPreference`, or sends a message by an old name to one of the IDE's
+stacks, does so as before.
+
+- **What a plugin gets keeps its name**: `revSelectedObjectChanged`,
+  `revSaveStackRequest` and the other messages that the plugin settings
+  offer. A plugin's own stack says by name which of them it wants, and has
+  handlers for them.
+- **In quotation marks** a name is renamed when it is what is sent
+  (`send "oxtMenubarBuildMenus" to me in 5 milliseconds`), but not when it is
+  the name of a stack too (`stack "revStandaloneSettings"`), nor when a stack
+  that somebody installed can be the one that takes it
+  (`OLD_TEXTS` in `tools/rename_engine_names.py`).
+- **These keep the old names**: `revInitialisationLibrary` and
+  `revhtml5urllibrary`, which go into standalones as they are; the examples,
+  which are programs; and four stacks in a file format that a save would
+  change (`OLD_STACKS` in the script). The IDE finds what those call by the
+  old names. The answer and the ask dialog go into standalones too, so they
+  call the libraries by the old names.
+- **The stacks in the binary format** got the names through the patches
+  `tools/oxt/ide-stack-patches/00-oxt-names-*.txt`. They come before the other
+  patches, which have the new names in what they look for and in what they
+  write. The script looks at the copies in text, `stack-scripts/`, to find a
+  name that is left: change the stack with a patch then, not the copy
+  ([tools/oxt/README.md](../../tools/oxt/README.md#binary-ide-stacks)).
+- **A new handler of the IDE** begins with `oxt`, or with `ide`, and one that
+  comes with a merge and begins with `rev` goes into the list; then run the
+  script. `tools/ci/tests/test_engine_names.py` fails until then.
+- **A check that runs this checkout's scripts in a release** may meet an IDE
+  or an engine that knows the old names only. The one of the Android builder
+  gives the builder the old names there (`tools/ci/android_check.py overlay`),
+  and what a check calls in the release's IDE it calls by the old name, which
+  both know.
+
 ## Merging source that has the old names
 
 OXT-Beyond's main branch has the old names, and so has a branch that was
@@ -159,6 +245,8 @@ A branch of your own from before the change gets the new names first:
 
 ```sh
 git show origin/main:tools/rename_engine_names.py > ../rename.py
+git show origin/main:tools/old-handler-names.txt > ../old-handler-names.txt
+git show origin/main:tools/old-ide-handler-names.txt > ../old-ide-handler-names.txt
 python3 ../rename.py .
 git commit -am "Give the engine's names their new form"
 python3 ../rename.py --merge origin/main .

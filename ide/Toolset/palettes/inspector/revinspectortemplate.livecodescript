@@ -5,29 +5,33 @@
 
 local sSelectedObjects, sObjectTypes
 local sInspectorLock
+
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on preOpenStack
    put false into sInspectorLock
-   put revIDESelectedObjects() into sSelectedObjects
+   put oxtIDESelectedObjects() into sSelectedObjects
    # Keep track of the object 'types' in case they are changed via PI
    put ideObjectTypesFromObjectList(sSelectedObjects) into sObjectTypes
-   revIDESubscribe "idePropertyChanged",sSelectedObjects
+   oxtIDESubscribe "idePropertyChanged",sSelectedObjects
    inspectorTitleUpdate
    inspectorSetLabelsPreference
    
    # Set the inspector behaviour
-   dispatch "setAsBehavior" to revIDEInspectorBehavior() with the long id of me
+   dispatch "setAsBehavior" to oxtIDEInspectorBehavior() with the long id of me
 end preOpenStack
 
 on openStack   
    lock screen
    
    # Register of IDE messages
-   revIDESubscribe "idePreferenceChanged:idePropertyInspector_labels"
+   oxtIDESubscribe "idePreferenceChanged:idePropertyInspector_labels"
    -- OXT-Beyond: a switch between light and dark (revInspectorBehavior)
-   revIDESubscribe "ideSystemAppearanceChanged"
+   oxtIDESubscribe "ideSystemAppearanceChanged"
    
    # Get a list of the properties and groups we'll be displaying
-   set the inspectorData of me to revIDEPropertiesInfo(sSelectedObjects)
+   set the inspectorData of me to oxtIDEPropertiesInfo(sSelectedObjects)
    unlock screen
    
    set the visible of me to true
@@ -36,8 +40,8 @@ end openStack
 
 on closeStack
    ## Unsubscribe from all messages
-   revIDEUnsubscribe "idePreferenceChanged:idePropertyInspector_labels"
-   revIDEUnsubscribe "ideSystemAppearanceChanged"
+   oxtIDEUnsubscribe "idePreferenceChanged:idePropertyInspector_labels"
+   oxtIDEUnsubscribe "ideSystemAppearanceChanged"
    
    inspectorClosePopups
    
@@ -102,7 +106,7 @@ setProp cSelectedObjects pSelectedObjects
    end if
    
    # Unsubscribe the the objects previously 
-   revIDEUnsubscribe "idePropertyChanged","",sSelectedObjects
+   oxtIDEUnsubscribe "idePropertyChanged","",sSelectedObjects
    
    lock screen
    
@@ -119,14 +123,14 @@ setProp cSelectedObjects pSelectedObjects
       exit cSelectedObjects
    end if
    
-   revIDESubscribe "idePropertyChanged", pSelectedObjects
+   oxtIDESubscribe "idePropertyChanged", pSelectedObjects
    
    # Get a list of the properties and groups we'll be displaying
-   set the inspectorData of me to revIDEPropertiesInfo(pSelectedObjects)
+   set the inspectorData of me to oxtIDEPropertiesInfo(pSelectedObjects)
    
    inspectorTitleUpdate
    
-   get pSelectedObjects is not revIDESelectedObjects()
+   get pSelectedObjects is not oxtIDESelectedObjects()
    put it into sInspectorLock
    toggleFrameItem "inspectorLock", it
    
@@ -193,7 +197,7 @@ on __IdePropertyChanged
    local tNewTypes
    put ideObjectTypesFromObjectList(sSelectedObjects) into tNewTypes
    if sObjectTypes is not tNewTypes then
-      set the inspectorData of me to revIDEPropertiesInfo(sSelectedObjects)
+      set the inspectorData of me to oxtIDEPropertiesInfo(sSelectedObjects)
       put tNewTypes into sObjectTypes
    else
       inspectorFill
@@ -224,7 +228,7 @@ on inspectorTreeMenuDisplay
    local tInspect
    put "Inspect" & cr into tInspect
    
-   put revIDEObjectSelectionMenu(tObjects, "") after tInspect
+   put oxtIDEObjectSelectionMenu(tObjects, "") after tInspect
    
    if the num of lines in tObjects = 1 then
       put the cREVGeneral["handlerList"] of tObjects into tHandlers
@@ -256,17 +260,17 @@ on menuPick pWhich
    local tFocusedObject, tObjects, tStack
    put the long id of the focusedObject into tFocusedObject
    if word 1 of tFocusedObject is "field" \
-         and revIDEStackOfObject(tFocusedObject) is the short name of this stack
+         and oxtIDEStackOfObject(tFocusedObject) is the short name of this stack
    then send "closeField" to tFocusedObject
    
    put sSelectedObjects into tObjects
    set the itemDel to "|"
    switch item 1 of pWhich
       case "Inspect"
-         revIDEInspectObjects the last item of pWhich
+         oxtIDEInspectObjects the last item of pWhich
          break
       case "Send Message"
-         revIDESendMessageToObject item 2 of pWhich, tObjects
+         oxtIDESendMessageToObject item 2 of pWhich, tObjects
          break
    end switch
 end menuPick
@@ -284,7 +288,7 @@ private on inspectorTitleUpdate
 end inspectorTitleUpdate
 
 on inspectorEditScript
-   revIDEEditScriptOfObjects sSelectedObjects
+   oxtIDEEditScriptOfObjects sSelectedObjects
 end inspectorEditScript
 
 #####################
@@ -293,15 +297,15 @@ end inspectorEditScript
 
 # Sent by an editor when a property value is being changed
 on editorValueChanged pProperty, pValue, pLockUpdates
-   revIDEPropertySet sSelectedObjects, pProperty, pValue
+   oxtIDEPropertySet sSelectedObjects, pProperty, pValue
 end editorValueChanged
 
 function editorStoredValue pProperty
-   return revIDEPropertyRetrieveStored(sSelectedObjects, pProperty)
+   return oxtIDEPropertyRetrieveStored(sSelectedObjects, pProperty)
 end editorStoredValue
 
 on editorStoreValue pProperty, pValue
-   revIDEPropertyStore sSelectedObjects, pProperty, pValue
+   oxtIDEPropertyStore sSelectedObjects, pProperty, pValue
 end editorStoreValue
 
 on idePreferenceChanged pPreference
@@ -315,23 +319,23 @@ end idePreferenceChanged
    
 command inspectorSetLabelsPreference
    local tValue
-   put revIDEGetPreference("idePropertyInspector_labels") into tValue
+   put oxtIDEGetPreference("idePropertyInspector_labels") into tValue
    global gRevLanguageNames
    put tValue into gRevLanguageNames
    set the cLanguageNames of cd 1 of stack "revPreferences" to tValue
 end inspectorSetLabelsPreference
 
 # Sent by the IDE when a property has changed
-on revIDEPropertyChanged
+on oxtIDEPropertyChanged
    # Get values for properties in given group
    
    # Set values for all editors
    
    # Layout
-end revIDEPropertyChanged
+end oxtIDEPropertyChanged
 
 getProp displayData
-   return revIDEPropertiesOfSection(sSelectedObjects, inspectorSectionGetName())
+   return oxtIDEPropertiesOfSection(sSelectedObjects, inspectorSectionGetName())
 end displayData
 
 getProp viewColumns [pSection]
@@ -343,7 +347,7 @@ getProp showSubSections [pSection]
 end showSubSections
 
 function inspectorSectionIcon pSection
-   return revIDEPropertySectionNameToIconName(pSection)
+   return oxtIDEPropertySectionNameToIconName(pSection)
 end inspectorSectionIcon
 
 # Add to header actions/preferences
@@ -357,7 +361,7 @@ on inspectorAddActions
 end inspectorAddActions
 
 on inspectorPropLabelsPrefChanged pPref, pValue
-   revIDESetPreference pPref, pValue
+   oxtIDESetPreference pPref, pValue
 end inspectorPropLabelsPrefChanged
 
 getProp showMultiPropLabels

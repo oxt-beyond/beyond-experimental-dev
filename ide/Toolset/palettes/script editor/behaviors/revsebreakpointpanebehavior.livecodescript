@@ -64,7 +64,7 @@ end update
 #    3. Watched variables, current object first, then sorted by object / line number
 private function getData
    local tObject
-   revSEGetCurrentObject
+   oxtSEGetCurrentObject
    put the result into tObject
  
    local tObjectBreakpoints
@@ -107,13 +107,13 @@ private function getObjectBreakpoints pObject
    end if
    
    local tBreakpoints
-   put revDebuggerListBreakpoints(tObject) into tBreakpoints
+   put oxtDebuggerListBreakpoints(tObject) into tBreakpoints
    
    local tStates
-   put revDebuggerListBreakpointStates(tObject) into tStates
+   put oxtDebuggerListBreakpointStates(tObject) into tStates
    
    local tConditions
-   put revDebuggerListBreakpointConditions(tObject) into tConditions
+   put oxtDebuggerListBreakpointConditions(tObject) into tConditions
    
    --sort tBreakpoints numeric by item -1 of each
    
@@ -129,7 +129,7 @@ private function getObjectBreakpoints pObject
       put line 3 of it into tMessage
       
       local tFormattedBreakpoint
-      put urlEncode("breakpoint" & return & line tLineNumber of tStates & return & revRuggedId(item 1 to -2 of tBreakpoint) & return & item -1 of tBreakpoint & return & empty & return & line tLineNumber of tConditions  & return & tMessage & return & tDisplayState) into tFormattedBreakpoint
+      put urlEncode("breakpoint" & return & line tLineNumber of tStates & return & oxtRuggedId(item 1 to -2 of tBreakpoint) & return & item -1 of tBreakpoint & return & empty & return & line tLineNumber of tConditions  & return & tMessage & return & tDisplayState) into tFormattedBreakpoint
       put tFormattedBreakpoint & return after tList
       add 1 to tLineNumber
    end repeat
@@ -145,12 +145,12 @@ private function getActiveBreakpoints pObject
    # We get a list of all the active breakpoints, then loop through them, and get the list of breakpoints
    # for each object in the list.
    local tActiveBreakpoints
-   put revDebuggerListActiveBreakpoints() into tActiveBreakpoints
+   put oxtDebuggerListActiveBreakpoints() into tActiveBreakpoints
    sort tActiveBreakpoints
    
    # These breakpoints are all active unless the debugger is disabled.
    local tState, tMessage
-   if revDebuggerEnabled() then
+   if oxtDebuggerEnabled() then
       put "active" into tState
       put empty into tMessage
    else
@@ -161,14 +161,14 @@ private function getActiveBreakpoints pObject
    
    local tFilteredBreakpoints
    repeat for each line tBreakpoint in tActiveBreakpoints
-      if pObject is not empty and revRuggedId(item 1 to -2 of tBreakpoint) is revRuggedId(pObject) then
+      if pObject is not empty and oxtRuggedId(item 1 to -2 of tBreakpoint) is oxtRuggedId(pObject) then
          next repeat
       end if
       
       # We know the breakpoint is active, however we don't know if it has a condition or not, use the debugger
       # library to work out if it does.
       local tBreakpoints, tConditions
-      put revDebuggerListBreakpoints(item 1 to -2 of tBreakpoint) into tBreakpoints
+      put oxtDebuggerListBreakpoints(item 1 to -2 of tBreakpoint) into tBreakpoints
       
       local tLineNumber
       set the wholeMatches to true
@@ -178,12 +178,12 @@ private function getActiveBreakpoints pObject
       if tLineNumber <> 0 then
          # This means the breakpoint is one we know about, rather than one that the user
          # has manually set. In this case we can check to see if it has a condition attached.
-         put revDebuggerListBreakpointConditions(item 1 to -2 of tBreakpoint) into tConditions
+         put oxtDebuggerListBreakpointConditions(item 1 to -2 of tBreakpoint) into tConditions
          
          put line tLineNumber of tConditions into tCondition
       end if
       
-      put urlEncode("breakpoint" & return & "active" & return & revRuggedId(item 1 to -2 of tBreakpoint) & return & item -1 of tBreakpoint & return & empty & return & tCondition & return & tMessage & return & tState) & return after tFilteredBreakpoints
+      put urlEncode("breakpoint" & return & "active" & return & oxtRuggedId(item 1 to -2 of tBreakpoint) & return & item -1 of tBreakpoint & return & empty & return & tCondition & return & tMessage & return & tState) & return after tFilteredBreakpoints
    end repeat
    delete the last char of tFilteredBreakpoints
    
@@ -198,8 +198,8 @@ private function getWatches pObject
    
    if pObject is not empty then
       # If there is an object specified put the watches specific to that object first.
-      put revDebuggerListWatches(pObject) into tObjectWatches
-      put revDebuggerListWatchStates(pObject) into tObjectWatchStates
+      put oxtDebuggerListWatches(pObject) into tObjectWatches
+      put oxtDebuggerListWatchStates(pObject) into tObjectWatchStates
    end if
    if tObjectWatches is not empty then
       put return after tObjectWatches
@@ -210,11 +210,11 @@ private function getWatches pObject
    end if
    
    # Add the global watches to the list, otherwise they'll disappear if inactive
-   put revDebuggerListWatches(empty) after tObjectWatches
-   put revDebuggerListWatchStates(empty) after tObjectWatchStates
+   put oxtDebuggerListWatches(empty) after tObjectWatches
+   put oxtDebuggerListWatchStates(empty) after tObjectWatchStates
    
    local tActiveWatches
-   put revDebuggerListActiveWatches() into tActiveWatches
+   put oxtDebuggerListActiveWatches() into tActiveWatches
    
    local tObjectId
    if pObject is not empty then
@@ -230,13 +230,13 @@ private function getWatches pObject
    local tFilteredActiveWatches
    repeat for each line tActiveWatch in tActiveWatches
       local tArray
-      put revDebuggerParseWatch(tActiveWatch) into tArray
+      put oxtDebuggerParseWatch(tActiveWatch) into tArray
       
       local tWatchAlreadyKnown
       put false into tWatchAlreadyKnown
       repeat for each line tObjectWatch in tObjectWatches
          local tObjectWatchArray
-         put revDebuggerParseWatch(tObjectWatch) into tObjectWatchArray
+         put oxtDebuggerParseWatch(tObjectWatch) into tObjectWatchArray
          
          # Do we want to allow multiple watches on the same variable but with different conditions??
          # Currently we don't do this...
@@ -257,11 +257,11 @@ private function getWatches pObject
    
    local tFormattedObjectWatches
    repeat for each line tWatch in tObjectWatches
-      put revDebuggerParseWatch(tWatch) into tArray
+      put oxtDebuggerParseWatch(tWatch) into tArray
       if tArray["object"] is empty then
          put urlEncode("watch" & return & line tLineNumber of tObjectWatchStates & return & "" & return & tArray["variable"] & return & tArray["handler"] & return & tArray["condition"] & return & empty & return & line tLineNumber of tObjectWatchStates) & return after tFormattedObjectWatches
       else
-         put urlEncode("watch" & return & line tLineNumber of tObjectWatchStates & return & revRuggedId(tArray["object"]) & return & tArray["variable"] & return & tArray["handler"] & return & tArray["condition"] & return & empty & return & line tLineNumber of tObjectWatchStates) & return after tFormattedObjectWatches
+         put urlEncode("watch" & return & line tLineNumber of tObjectWatchStates & return & oxtRuggedId(tArray["object"]) & return & tArray["variable"] & return & tArray["handler"] & return & tArray["condition"] & return & empty & return & line tLineNumber of tObjectWatchStates) & return after tFormattedObjectWatches
       end if
       
       add 1 to tLineNumber
@@ -270,11 +270,11 @@ private function getWatches pObject
    
    local tFormattedActiveWatches
    repeat for each line tWatch in tFilteredActiveWatches
-      put revDebuggerParseWatch(tWatch) into tArray
+      put oxtDebuggerParseWatch(tWatch) into tArray
       if tArray["object"] is empty then
          put urlEncode("watch" & return & "active" & return & "" & return & tArray["variable"] & return & tArray["handler"] & return & tArray["condition"] & return & empty & return & "active") & return after tFormattedActiveWatches
       else
-         put urlEncode("watch" & return & "active" & return & revRuggedId(tArray["object"]) & return & tArray["variable"] & return & tArray["handler"] & return & tArray["condition"] & return & empty & return & "active") & return after tFormattedActiveWatches
+         put urlEncode("watch" & return & "active" & return & oxtRuggedId(tArray["object"]) & return & tArray["variable"] & return & tArray["handler"] & return & tArray["condition"] & return & empty & return & "active") & return after tFormattedActiveWatches
       end if
    end repeat
    delete the last char of tFormattedActiveWatches
@@ -322,15 +322,15 @@ on mouseDoubleUp
    if tItem is not empty and the short name of the target is not "Enabled" then
       if the cType of tItem is "breakpoint" then
          local tObjects
-         revSEGetTargetObjects
+         oxtSEGetTargetObjects
          put the result into tObjects
          
          if the cObject of tItem is not among the lines of tObjects then
-            revSEAddTargetObject the cObject of tItem
-            revSESetCurrentObject the cObject of tItem
+            oxtSEAddTargetObject the cObject of tItem
+            oxtSESetCurrentObject the cObject of tItem
          end if
          
-         revSEGoExecutionPoint the cObject of tItem, the cLine of tItem, true
+         oxtSEGoExecutionPoint the cObject of tItem, the cLine of tItem, true
       end if
    end if
 end mouseDoubleUp
@@ -349,18 +349,18 @@ on mouseUp
    if tItem is not empty and the short name of the target is "Enabled" then
       if the cType of tItem is "breakpoint" then
          if the hilite of button "Enabled" of tItem then
-            revDebuggerActivateBreakpoint tObject, the cLine of tItem
+            oxtDebuggerActivateBreakpoint tObject, the cLine of tItem
          else
-            revDebuggerDeactivateBreakpoint tObject, the cLine of tItem
+            oxtDebuggerDeactivateBreakpoint tObject, the cLine of tItem
          end if
       else if the cType of tItem is "watch" then
          if the hilite of button "Enabled" of tItem then
-            revDebuggerActivateWatch tObject, the cHandler of tItem, the cVariable of tItem
+            oxtDebuggerActivateWatch tObject, the cHandler of tItem, the cVariable of tItem
          else
-            revDebuggerDeactivateWatch tObject, the cHandler of tItem, the cVariable of tItem
+            oxtDebuggerDeactivateWatch tObject, the cHandler of tItem, the cVariable of tItem
          end if
       end if
-      revSEUpdate false
+      oxtSEUpdate false
       exit mouseUp
    end if
    
@@ -394,8 +394,8 @@ private command ensureListObject
       set the cMutable of tObject to true
    end if
    -- OXT-Beyond: the pane's own colour; on macOS in the dark appearance the
-   -- list was a lighter grey than the pane (revIDEListGround)
-   set the backgroundColor of listObject() to revIDEListGround(the long id of stack (revTargetStack(the long id of me)))
+   -- list was a lighter grey than the pane (oxtIDEListGround)
+   set the backgroundColor of listObject() to oxtIDEListGround(the long id of stack (oxtTargetStack(the long id of me)))
 end ensureListObject
 
 # Parameters
@@ -414,7 +414,7 @@ private function resolveItem pObject
 end resolveItem
 
 private function itemTemplate
-   --return revRuggedId(long id of group "Breakpoint Template" of card "Templates")
+   --return oxtRuggedId(long id of group "Breakpoint Template" of card "Templates")
    return the long id of group "Breakpoint Template" of card "Templates" of this stack
 end itemTemplate
 
@@ -466,15 +466,15 @@ on menuPick pItemName
       case "Delete"
          if sSelectedItem is not empty then
             if the cType of sSelectedItem is "breakpoint" then
-               revDebuggerRemoveBreakpoint the cObject of sSelectedItem, the cLine of sSelectedItem
+               oxtDebuggerRemoveBreakpoint the cObject of sSelectedItem, the cLine of sSelectedItem
             else
-               revDebuggerRemoveWatch the cObject of sSelectedItem, the cHandler of sSelectedItem, the cVariable of sSelectedItem
+               oxtDebuggerRemoveWatch the cObject of sSelectedItem, the cHandler of sSelectedItem, the cVariable of sSelectedItem
             end if
          end if
       break
    end switch
    
-   revSEUpdate
+   oxtSEUpdate
 end menuPick
 
 private command updateContextMenu pTarget

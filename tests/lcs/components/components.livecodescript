@@ -47,39 +47,39 @@ on TestSetup
 
    -- The IDE's handlers the library calls: the folders of this test, and
    -- an Extension Manager that keeps what it installs in cInstalled
-   put "function revEnvironmentToolsPath" & return & "return the cTools of me" & return & "end revEnvironmentToolsPath" & return & \
-         "function revEnvironmentRuntimePath" & return & "return the cProgram of me" & return & "end revEnvironmentRuntimePath" & return & \
-         "function revEnvironmentUserRuntimePackPath" & return & "return the cRoot of me" & return & "end revEnvironmentUserRuntimePackPath" & return & \
-         "function revEnvironmentIsWeb" & return & "return false" & return & "end revEnvironmentIsWeb" & return & \
-         "function revIDESpecialFolderPath pWhat" & return & "if pWhat is `user extensions` then return the cUser of me" & return & \
+   put "function oxtEnvironmentToolsPath" & return & "return the cTools of me" & return & "end oxtEnvironmentToolsPath" & return & \
+         "function oxtEnvironmentRuntimePath" & return & "return the cProgram of me" & return & "end oxtEnvironmentRuntimePath" & return & \
+         "function oxtEnvironmentUserRuntimePackPath" & return & "return the cRoot of me" & return & "end oxtEnvironmentUserRuntimePackPath" & return & \
+         "function oxtEnvironmentIsWeb" & return & "return false" & return & "end oxtEnvironmentIsWeb" & return & \
+         "function oxtIDESpecialFolderPath pWhat" & return & "if pWhat is `user extensions` then return the cUser of me" & return & \
          "if pWhat is `Toolset` then return the cToolset of me" & return & \
-         "return empty" & return & "end revIDESpecialFolderPath" & return & \
-         "function revIDEExtensions" & return & "local tOut, tId" & return & \
+         "return empty" & return & "end oxtIDESpecialFolderPath" & return & \
+         "function oxtIDEExtensions" & return & "local tOut, tId" & return & \
          "repeat for each item tId in the cInstalled of me" & return & \
          "put `installed` into tOut[tId][`status`]" & return & \
          "put the cVersion[tId] of me into tOut[tId][`version`]" & return & \
          "put the cUser of me & `/` & tId into tOut[tId][`install_path`]" & return & \
-         "end repeat" & return & "return tOut" & return & "end revIDEExtensions" & return & \
-         "command revIDEExtensionInstall pFile" & return & "local tName" & return & \
-         "if there is no file pFile then exit revIDEExtensionInstall" & return & \
+         "end repeat" & return & "return tOut" & return & "end oxtIDEExtensions" & return & \
+         "command oxtIDEExtensionInstall pFile" & return & "local tName" & return & \
+         "if there is no file pFile then exit oxtIDEExtensionInstall" & return & \
          "set the itemDelimiter to `/`" & return & "put the last item of pFile into tName" & return & \
          "set the cLog of me to the cLog of me & tName & comma" & return & \
          "set the itemDelimiter to `.`" & return & "put item 1 to -2 of tName into tName" & return & \
          "set the cInstalled of me to the cInstalled of me & tName & comma" & return & \
-         "end revIDEExtensionInstall" & return & \
-         "command revIDEExtensionUninstall pId" & return & "local tAll" & return & \
+         "end oxtIDEExtensionInstall" & return & \
+         "command oxtIDEExtensionUninstall pId" & return & "local tAll" & return & \
          "put the cInstalled of me into tAll" & return & \
          "replace (comma & pId & comma) with comma in tAll" & return & \
          "if tAll begins with (pId & comma) then delete char 1 to (the number of chars of pId + 1) of tAll" & return & \
-         "set the cInstalled of me to tAll" & return & "end revIDEExtensionUninstall" & return & \
-         "function revIDEKitDialog pSpec, @rChoice" & return & \
+         "set the cInstalled of me to tAll" & return & "end oxtIDEExtensionUninstall" & return & \
+         "function oxtIDEKitDialog pSpec, @rChoice" & return & \
          "set the cAsked of me to the cAsked of me & pSpec[`heading`] & return" & return & \
          "set the cButtons of me to pSpec[`buttons`]" & return & \
          "set the cSub of me to pSpec[`subheading`]" & return & \
          "set the cText of me to pSpec[`text`]" & return & \
          "put `Not Now` into rChoice" & return & \
          "if the cAnswer of me is not empty then put the cAnswer of me into rChoice" & return & \
-         "return true" & return & "end revIDEKitDialog" & return & \
+         "return true" & return & "end oxtIDEKitDialog" & return & \
          "on oxtComponentsStep pNumber, pCount, pTitle, pSize" & return & \
          "set the cSteps of me to the cSteps of me & pNumber & `/` & pCount && pTitle & comma" & return & \
          "if the cReenter of me is true then" & return & \
@@ -869,17 +869,17 @@ private command __FakeProgressWindow
    create folder tFolder & "/palettes/components"
    put "set the cWindow of stack `" & kStub & "` to the cWindow of stack `" & kStub & "` & " into tLog
    put "script `revComponentsProgress`" & return & \
-         "command revComponentsProgressOpen pCount, pFor, pFeature" & return & \
+         "command oxtComponentsProgressOpen pCount, pFor, pFeature" & return & \
          tLog & "`open` && pCount && pFor & return" & return & \
          "if pFeature is true then" & return & tLog & "`for a part of the IDE` & return" & return & "end if" & return & \
-         "end revComponentsProgressOpen" & return & \
+         "end oxtComponentsProgressOpen" & return & \
          "on oxtComponentsStep pNumber, pCount, pTitle, pSize" & return & \
          tLog & "`step` && pNumber && pCount && pTitle & return" & return & \
          "end oxtComponentsStep" & return & \
          "on oxtComponentsProgress pBytes, pTotal" & return & "end oxtComponentsProgress" & return & \
-         "command revComponentsProgressDone pOut, pProblem, pIds" & return & \
+         "command oxtComponentsProgressDone pOut, pProblem, pIds" & return & \
          tLog & "`done` & tab & pOut[`installed`] & tab & pProblem & tab & pIds & return" & return & \
-         "end revComponentsProgressDone" & return into tScript
+         "end oxtComponentsProgressDone" & return into tScript
    replace "`" with quote in tScript
    put tScript into url ("binfile:" & tFolder & "/palettes/components/revcomponentsprogress.livecodescript")
    set the cToolset of stack kStub to tFolder

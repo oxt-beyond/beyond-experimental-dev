@@ -12,7 +12,7 @@ on mouseUp
   if the owner of tTarget is not me or the cAnswerDialog of fld "Menu Name" \
       or the cAnswerDialog of fld "Item Name" then exit mouseUp
   
-  revCheckNameChanged
+  oxtCheckNameChanged
   
   set the hilite of tTarget to (not the hilite of tTarget)
   put the scroll of fld "Menu Items" into tScroll
@@ -77,7 +77,7 @@ on mouseUp
   end if
    
   lock screen
-  revUpdateField tUnicode
+  oxtUpdateField tUnicode
    
   set the hilitedLines of fld "Menu Items" to tNewHilitedLines
   set the scroll of fld "Menu Items" to tScroll
@@ -86,13 +86,13 @@ on mouseUp
     set the cREVLine of grp "Item Insert" to tNumLines
     set the top of grp "Item Insert" to the formattedTop of line tNumLines of fld "Menu Items" + 7
   end if
-  revResetTriangles
-  revUpdateScrollbar
+  oxtResetTriangles
+  oxtUpdateScrollbar
   if tNewHilitedLines is empty 
-  then revInitialiseForNoItemSelection
+  then oxtInitialiseForNoItemSelection
   else
-    send "revSetEnabled" to fld "Menu Items"
-    send "revSetHilite" to fld "Menu Items"
+    send "oxtSetEnabled" to fld "Menu Items"
+    send "oxtSetHilite" to fld "Menu Items"
   end if
   unlock screen
 end mouseUp

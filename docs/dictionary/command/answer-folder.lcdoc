@@ -68,7 +68,7 @@ built-in <dialog box> is used instead of the operating system's
 Changes:
 The answer folder...as sheet form was introduced in version 2.0.
 
-References: answer file (command), revDeleteFolder (command),
+References: answer file (command), oxtDeleteFolder (command),
 result (function), files (function), property (glossary),
 return (glossary), variable (glossary), modal dialog box (glossary),
 export (glossary), file dialog box (glossary), folder (glossary),

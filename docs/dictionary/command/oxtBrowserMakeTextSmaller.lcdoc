@@ -1,0 +1,53 @@
+Name: oxtBrowserMakeTextSmaller
+
+Synonyms: revBrowserMakeTextSmaller, xbrowser_maketextsmaller
+
+Type: command
+
+Syntax: oxtBrowserMakeTextSmaller <instanceId>
+
+Syntax: XBrowser_MakeTextSmaller [<instanceId>]
+
+Summary:
+Makes the text smaller in the specified browser.
+
+Introduced: 2.8.1
+
+OS: mac, windows
+
+Platforms: desktop
+
+Security: network
+
+Example:
+oxtBrowserMakeTextSmaller tBrowserId
+
+Parameters:
+instanceId:
+The integer identifier of a browser object
+
+The result:
+The <oxtBrowserMakeTextSmaller> command puts empty into the result.
+
+Description:
+The <oxtBrowserMakeTextSmaller> command reduces the size of the text in
+the browser specified by the <instanceId>.
+
+>*Cross-platform note:*  On a Windows system, executing the
+> <oxtBrowserMakeTextSmaller> command is equivalent to decreasing the
+> text size via the View -&gt; Text Size menu in Internet Explorer. On
+> an OS X system it is equivalent to decreasing the text size by
+> clicking on View -&gt; Make Text Smaller
+
+>*Note:* For general information on using the browser library, see the
+> notes in the <oxtBrowserOpen> <function> reference.
+
+>*Note:* The word <oxtBrowserMakeTextSmaller> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, or another
+> xTalk engine, knows only the older one: use that in a script that has
+> to run there too.
+
+References: oxtBrowserMakeTextBigger (command),
+oxtBrowserOpen (function), function (glossary)
+

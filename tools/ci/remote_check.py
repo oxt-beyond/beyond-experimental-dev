@@ -204,7 +204,7 @@ engine (from --zip, a server zip of tools/oxt/package_server.py, or
              its fields read (remote-check/desk-test.livecodescript)
   guard      the Standalone Builder's refusal to build a script marked
              "-- beyond-remote: server-only" into a standalone
-             (revSBServerOnlyScripts of ide-support/
+             (oxtSBServerOnlyScripts of ide-support/
              revsaveasstandalone.livecodescript), with the builder's
              script as it is, run by the IDE's engine with -ui
              (remote-check/guard-test.livecodescript), when --ide-engine

@@ -1,0 +1,86 @@
+Name: oxtXMLSetAttribute
+
+Synonyms: revXMLSetAttribute
+
+Type: command
+
+Syntax: oxtXMLSetAttribute <treeID>, <node>, <attributeName>, <newValue>
+
+Summary:
+Creates an <attribute> of a <node>, or sets the value of an existing
+<attribute>. 
+
+Associations: xml library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk
+
+Example:
+oxtXMLSetAttribute 6,"/Vegetable/Tree/Cedar","height","tall"
+
+Example:
+oxtXMLSetAttribute thisTree,currNode,myString,field "Data"
+
+Parameters:
+treeID:
+The number returned by the oxtXMLCreateTree or oxtXMLCreateTreeFromFile
+function when you created the XML tree.
+
+node:
+The path to the node whose attribute will be set.
+
+attributeName (string):
+
+
+newValue (string):
+
+
+The result:
+If the <oxtXMLSetAttribute> <command> encounters an error, the <result>
+is set to an error message beginning with "xmlerr".
+
+Description:
+Use the <oxtXMLSetAttribute> <command> to create and change
+<attribute|attributes>. 
+
+If the <attributeName> is not already an <attribute> of the <node>, a
+new <attribute> with the specified name and value is created.
+
+If the attribute already exists, its value is set to the <newValue>.
+
+>*Tip:*  To put <Unicode> text into an <attribute>, first use the
+> <uniDecode> function to encode the text as UTF-8:
+
+    oxtXMLSetAttribute myTree,the nodeName of me, \
+          uniDecode(the unicodeText of it,"UTF8")
+
+
+>*Important:*  The <oxtXMLSetAttribute> <command> is part of the 
+> <XML library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure the "XML" 
+> checkbox is checked.
+
+>*Note:* The word <oxtXMLSetAttribute> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLAppend (command), oxtXMLAttributes (function),
+result (function), uniDecode (function), Unicode (glossary),
+node (glossary), Standalone Application Settings (glossary),
+standalone application (glossary), attribute (glossary),
+command (glossary), OpenXTalk custom library (glossary),
+XML library (library)
+
+Tags: text processing
+

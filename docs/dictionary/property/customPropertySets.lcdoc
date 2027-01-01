@@ -35,7 +35,7 @@ You can delete an object's custom property sets by setting the object's
 References: set (command), getProp (control structure),
 setProp (control structure), custom property (glossary),
 property (glossary), object (glossary), customPropertySet (property),
-revProfile (property), customKeys (property)
+oxtProfile (property), customKeys (property)
 
 Tags: properties
 

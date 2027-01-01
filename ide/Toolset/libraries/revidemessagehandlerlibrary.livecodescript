@@ -3,6 +3,9 @@
 -- (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
 -- Seth Morrow (2026); its Git history and CHANGELOG.md say what changed.
 
+-- (older scripts call the handlers by names that begin with "rev")
+alias "rev*" for "oxt*"
+
 on extensionInitialize
    if the target is not me then
       pass "extensionInitialize"
@@ -23,14 +26,14 @@ end extensionFinalize
 local sSelectingObjects
 on selectedObjectChanged
    if not sSelectingObjects and \
-         not revIDEObjectIsOnIDEStack(the long id of the target) then
+         not oxtIDEObjectIsOnIDEStack(the long id of the target) then
       send "ideMessageSend" &&  "ideSelectedObjectChanged" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass selectedObjectChanged
 end selectedObjectChanged
 
 on objectSelectionStarted
-   if not revIDEObjectIsOnIDEStack(the long id of the target) then
+   if not oxtIDEObjectIsOnIDEStack(the long id of the target) then
       put true into sSelectingObjects
       send "ideMessageSend" &&  "ideObjectSelectionStarted" to stack "revIDELibrary" in 0 milliseconds
    end if
@@ -38,7 +41,7 @@ on objectSelectionStarted
 end objectSelectionStarted
 
 on objectSelectionEnded
-   if not revIDEObjectIsOnIDEStack(the long id of the target) then
+   if not oxtIDEObjectIsOnIDEStack(the long id of the target) then
       put false into sSelectingObjects
       send "ideMessageSend" &&  "ideSelectedObjectChanged" to stack "revIDELibrary" in 0 milliseconds
    end if
@@ -48,7 +51,7 @@ end objectSelectionEnded
 on resizeControl
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideResizeControl,tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass resizeControl
@@ -57,7 +60,7 @@ end resizeControl
 on resumeStack
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideResumeStack","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass resumeStack
@@ -66,7 +69,7 @@ end resumeStack
 on newCard
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewCard","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newCard
@@ -75,7 +78,7 @@ end newCard
 on newStack
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewStack","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newStack
@@ -84,7 +87,7 @@ end newStack
 on newField
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewControl","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newField
@@ -93,7 +96,7 @@ end newField
 on newGraphic
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewControl","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newGraphic
@@ -102,7 +105,7 @@ end newGraphic
 on newGroup
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" && "ideNewControl","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newGroup
@@ -111,7 +114,7 @@ end newGroup
 on newImage
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewControl","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newImage
@@ -120,7 +123,7 @@ end newImage
 on newPlayer
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewControl","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newPlayer
@@ -129,7 +132,7 @@ end newPlayer
 on newScrollbar
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewControl","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newScrollbar
@@ -138,7 +141,7 @@ end newScrollbar
 on newButton
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewControl","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newButton
@@ -147,7 +150,7 @@ end newButton
 on newWidget
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideNewControl","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass newWidget
@@ -156,7 +159,7 @@ end newWidget
 on deleteButton
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" && "ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteButton
@@ -165,7 +168,7 @@ end deleteButton
 on deleteCard
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend" &&  "ideCardDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteCard
@@ -174,7 +177,7 @@ end deleteCard
 on deleteEPS
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteEPS
@@ -183,7 +186,7 @@ end deleteEPS
 on deleteField
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then   
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then   
       send "ideMessageSend ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds 
    end if
    pass deleteField
@@ -192,7 +195,7 @@ end deleteField
 on deleteGraphic
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteGraphic
@@ -201,7 +204,7 @@ end deleteGraphic
 on deleteGroup
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteGroup
@@ -210,7 +213,7 @@ end deleteGroup
 on deleteImage
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteImage
@@ -219,7 +222,7 @@ end deleteImage
 on deletePlayer
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then   
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then   
       send "ideMessageSend ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deletePlayer
@@ -228,7 +231,7 @@ end deletePlayer
 on deleteScrollbar
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteScrollbar
@@ -237,7 +240,7 @@ end deleteScrollbar
 on deleteWidget 
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then   
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then   
       send "ideMessageSend ideControlDeleted","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteWidget
@@ -247,7 +250,7 @@ on deleteStack
    local tLongID
    -- deleteStack is sent to the card, so the owner of the target is the stack
    put the long id of the owner of the target into tLongID
-   if not revIDEStackIsIDEStack(tLongID) then
+   if not oxtIDEStackIsIDEStack(tLongID) then
       send "ideMessageSend ideStackDeleted","tLongID" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass deleteStack
@@ -256,7 +259,7 @@ end deleteStack
 on libraryStack
    local tTarget
    put the long id of the target into tTarget
-   if revIDEObjectIsOnIDEStack(tTarget) then
+   if oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend ideLibraryStack","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass libraryStack
@@ -265,7 +268,7 @@ end libraryStack
 on releaseStack
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       send "ideMessageSend ideReleaseStack","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass releaseStack
@@ -274,7 +277,7 @@ end releaseStack
 on nameChanged pOldName, pNewName
    local tTarget, tParams
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then   
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then   
       put pOldName into tParams[1]
       put pNewName into tParams[2]
       put tTarget into tParams[3]
@@ -286,7 +289,7 @@ end nameChanged
 on openCard
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then   
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then   
       send "ideMessageSend" &&  "ideOpenCard","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass openCard
@@ -295,7 +298,7 @@ end openCard
 on openStack
    local tTarget
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then   
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then   
       send "ideMessageSend" &&  "ideOpenStack","tTarget" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass openStack
@@ -310,7 +313,7 @@ end newTool
 on mainstackChanged pOldMainstack, pNewMainStack
    local tTarget, tParams
    put the long id of the target into tTarget
-   if not revIDEStackIsIDEStack(tTarget) then
+   if not oxtIDEStackIsIDEStack(tTarget) then
       put pOldMainstack into tParams[1]
       put pNewMainStack into tParams[2]
       put tTarget into tParams[3]
@@ -320,14 +323,14 @@ on mainstackChanged pOldMainstack, pNewMainStack
 end mainstackChanged
 
 -- OXT-Beyond: the stacks a moveStack found under the menu bar while the
--- mouse was down, which revIDEStackBelowMenuBar moves once it is up
+-- mouse was down, which oxtIDEStackBelowMenuBar moves once it is up
 local sBelowMenuBarPending
 
 on moveStack pLeft, pTop
    local tMenuBar, tStack
    if the platform is "MacOS" then -- prevent stack getting stuck under menu bar
-      put revIDEPaletteToStackName("menubar") into tMenuBar
-      put revTargetStack() into tStack
+      put oxtIDEPaletteToStackName("menubar") into tMenuBar
+      put oxtTargetStack() into tStack
       -- OXT-Beyond: not the menu bar itself. Preferences can make it a
       -- window with a title bar, which is dragged, and its top is always
       -- above its own bottom, so a drag set it its height and 20 lower.
@@ -341,7 +344,7 @@ on moveStack pLeft, pTop
             if the mouse is down then
                if sBelowMenuBarPending[tStack] is not true then
                   put true into sBelowMenuBarPending[tStack]
-                  send "revIDEStackBelowMenuBar" && quote & tStack & quote to me in 100 milliseconds
+                  send "oxtIDEStackBelowMenuBar" && quote & tStack & quote to me in 100 milliseconds
                end if
             else
                set the top of stack tStack to the bottom of stack tMenuBar + 20
@@ -361,19 +364,19 @@ end moveStack
 -- OXT-Beyond: the stack pStack, which a moveStack found under the menu bar
 -- while the mouse was down (above), goes below it once the mouse is up, if
 -- it is still under it
-on revIDEStackBelowMenuBar pStack
+on oxtIDEStackBelowMenuBar pStack
    local tMenuBar
    if the mouse is down then
-      send "revIDEStackBelowMenuBar" && quote & pStack & quote to me in 100 milliseconds
-      exit revIDEStackBelowMenuBar
+      send "oxtIDEStackBelowMenuBar" && quote & pStack & quote to me in 100 milliseconds
+      exit oxtIDEStackBelowMenuBar
    end if
    delete variable sBelowMenuBarPending[pStack]
-   put revIDEPaletteToStackName("menubar") into tMenuBar
-   if there is not a stack pStack or there is not a stack tMenuBar then exit revIDEStackBelowMenuBar
+   put oxtIDEPaletteToStackName("menubar") into tMenuBar
+   if there is not a stack pStack or there is not a stack tMenuBar then exit oxtIDEStackBelowMenuBar
    if the top of stack pStack < the bottom of stack tMenuBar and the right of stack pStack < the right of stack tMenuBar + 5 then
       set the top of stack pStack to the bottom of stack tMenuBar + 20
    end if
-end revIDEStackBelowMenuBar
+end oxtIDEStackBelowMenuBar
 
 on moveControl
    # IDE to notify any objects subscribed to the ideControlMoved Message
@@ -386,7 +389,7 @@ end moveControl
 on mouseMove pX, pY
    local tTarget, tParams
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       put pX into tParams[1]
       put pY into tParams[2]
       put tTarget into tParams[3]
@@ -398,7 +401,7 @@ end mouseMove
 on mouseDown pButton
    local tTarget, tParams
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       put pButton into tParams[1]
       put tTarget into tParams[2]
       send "ideMessageSendWithParameters" &&  "ideMouseDown, tTarget, tParams" to stack "revIDELibrary" in 0 milliseconds
@@ -409,7 +412,7 @@ end mouseDown
 on mouseUp pButton
    local tTarget, tParams
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       put pButton into tParams[1]
       put tTarget into tParams[2]
       send "ideMessageSendWithParameters" &&  "ideMouseUp, tTarget, tParams" to stack "revIDELibrary" in 0 milliseconds
@@ -420,7 +423,7 @@ end mouseUp
 on mouseDoubleUp pButton
    local tTarget, tParams
    put the long id of the target into tTarget
-   if not revIDEObjectIsOnIDEStack(tTarget) then
+   if not oxtIDEObjectIsOnIDEStack(tTarget) then
       put pButton into tParams[1]
       put tTarget into tParams[2]
       send "ideMessageSendWithParameters" &&  "ideMouseDoubleUp, tTarget, tParams" to stack "revIDELibrary" in 0 milliseconds
@@ -433,7 +436,7 @@ on closeStackRequest
    local tLongID
    -- closeStackRequest is sent to the card, so the owner of the target is the stack
    put the long id of the owner of the target into tLongID
-   if not revIDEStackIsIDEStack(tLongID) then   
+   if not oxtIDEStackIsIDEStack(tLongID) then   
       send "ideMessageSendWithParameters" &&  "ideCloseStackRequest, tLongID, tLongID" to stack "revIDELibrary" in 0 milliseconds
    end if
    pass closeStackRequest
@@ -488,7 +491,7 @@ on systemAppearanceChanged
    -- (whatever goes wrong here, the IDE still passes the message on; the
    -- user's handler is queued before the IDE remakes its palettes)
    try
-      if revIDEObjectIsOnIDEStack(the long id of the target) then
+      if oxtIDEObjectIsOnIDEStack(the long id of the target) then
          put ideUserCardForSystemAppearance() into tCard
          if tCard is not empty then
             send "systemAppearanceChanged" to tCard in 0 milliseconds
@@ -500,12 +503,12 @@ on systemAppearanceChanged
    -- OXT-Beyond: the App Browser's names in a grey that reads on the
    -- window it now has
    try
-      revIDEAppBrowserAppearance
+      oxtIDEAppBrowserAppearance
    catch tError
    end try
    -- and the windows whose buttons have pictures for each appearance theirs
    try
-      revIDEIconsAppearanceChanged
+      oxtIDEIconsAppearanceChanged
    catch tError
    end try
    pass systemAppearanceChanged
@@ -516,7 +519,7 @@ end systemAppearanceChanged
 private function ideUserCardForSystemAppearance
    local tStack, tCard, tKind, tObject
    repeat for each line tStack in the openStacks
-      if revIDEStackNameIsIDEStack(tStack) or there is not a stack tStack then
+      if oxtIDEStackNameIsIDEStack(tStack) or there is not a stack tStack then
          next repeat
       end if
       put the long id of this card of stack tStack into tCard

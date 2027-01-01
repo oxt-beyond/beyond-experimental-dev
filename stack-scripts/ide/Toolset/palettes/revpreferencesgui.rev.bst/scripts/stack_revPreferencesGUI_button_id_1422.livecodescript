@@ -12,5 +12,5 @@ on mouseUp
       set the cGrid of stack "revPreferences" to false
       set the grid to false
    end if
-   revUpdateAB
+   oxtUpdateAB
 end mouseUp

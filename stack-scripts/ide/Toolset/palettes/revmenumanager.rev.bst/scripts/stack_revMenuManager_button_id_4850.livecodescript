@@ -5,7 +5,7 @@ script "stack_revMenuManager_button_id_4850"
 -- the script that runs, so change it there, not here.
 
 on mouseUp
-  revNewMenuItem
+  oxtNewMenuItem
 end mouseUp
 
 on mouseDoubleUp

@@ -1,0 +1,60 @@
+Name: oxtZipSetProgressCallback
+
+Synonyms: revZipSetProgressCallback
+
+Type: command
+
+Syntax: oxtZipSetProgressCallback [ <messageName>]
+
+Summary:
+Sets a progress callback for zip operations
+
+Introduced: 2.7.3
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtZipSetProgressCallback "myZipProgressHandler"
+
+Example:
+oxtZipSetProgressCallback
+
+Parameters:
+messageName:
+The name of the message that is sent when zip progress changes. If the
+oxtZipSetProgressCallback command is called without any parameters, then
+the progress callback will be disabled. The progress callback will be
+called with the following parameters:
+
+- pArchive: the name of the archive being processed
+
+- pItem: the name of the item being processed
+
+- pType: the operation type, either "packing" or "unpacking"
+
+- pItemProgress: the progress of the current item
+
+- pItemTotal: the total progress for the items
+
+- pGlobalProgress: the global progress
+
+- pGlobalTotal: the global total progress
+
+Description:
+Use the <oxtZipSetProgressCallback> command to get information about the
+progress of zip operations. The message specified will be sent to the
+current card whenever the status of a zip operation changes.
+
+>*Note:* The word <oxtZipSetProgressCallback> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Tags: text processing
+

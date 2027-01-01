@@ -49,7 +49,7 @@ on editorGenerate
       copy group "template" of stack tEditorType to me
       put it into tGroupLongID
       set the name of it to "editor" & x
-      set the behavior of stack tEditorBehavior to the long id of stack revIDEPaletteResourcePath("behaviors/revinspectoreditorbehavior.livecodescript", the long ID of stack "revInspector")
+      set the behavior of stack tEditorBehavior to the long id of stack oxtIDEPaletteResourcePath("behaviors/revinspectoreditorbehavior.livecodescript", the long ID of stack "revInspector")
       set the behavior of tGroupLongID to the long ID of stack tEditorBehavior
       unlock messages
       set the editorPropertyInfo of tGroupLongId to tPropertyInfo

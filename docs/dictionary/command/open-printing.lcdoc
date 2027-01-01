@@ -71,7 +71,7 @@ variable:
 > make sure you have selected 'revpdfprinter' in the inclusion options.
 
 References: cancel printing (command), print (command),
-close printing (command), revBrowserPrint (command),
+close printing (command), oxtBrowserPrint (command),
 answer printer (command), answer page setup (command),
 print job (glossary), command (glossary), card (keyword), card (object),
 printTitle (property), printRowsFirst (property)

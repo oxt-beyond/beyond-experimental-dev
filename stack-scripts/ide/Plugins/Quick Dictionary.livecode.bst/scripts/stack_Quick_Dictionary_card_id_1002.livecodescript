@@ -18,7 +18,7 @@ on openCard
    local tPath
    put specialFolderPath("engine") &"/Documentation/html_viewer/resources/data/api/api.sqlite" into tPath
    if the platform contains "mac" then replace "/MacOS/" with "/Tools/" in tPath -- allowances for MacOS here
-   set the cConnID of this card to revOpenDatabase("sqlite",tPath)  --sqlite db connection id > custom prop
+   set the cConnID of this card to oxtOpenDatabase("sqlite",tPath)  --sqlite db connection id > custom prop
    choose browse tool  --run mode arrow
    if the visible of fld "Cerca" then select text of fld "Cerca"  --insert cursor
    else select text of fld "Cerca2"  --insert cursor
@@ -59,7 +59,7 @@ on closeStack
    try
       if isNumber(tID) then  -- handle any DB closing connection errors (hopefully)
          set the cantmodify of this stack to true
-         revCloseDataBase(tID)
+         oxtCloseDatabase(tID)
          -- Handle any error
          if pError contains "Invalid connection ID" then
             -- Invalid connection ID error occurred

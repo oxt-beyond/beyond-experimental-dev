@@ -9,6 +9,6 @@ replace:
 with:
 |   set the label of btn "frameSize" to vPalLab|
 |   -- OXT-Beyond: the colour of Home and Learn|
-|   if there is a btn "lookAccent" then set the label of btn "lookAccent" to revIDELookAccent()|
+|   if there is a btn "lookAccent" then set the label of btn "lookAccent" to oxtIDELookAccent()|
 |   |
 |   -- update the appearance of the arrow tool icon|

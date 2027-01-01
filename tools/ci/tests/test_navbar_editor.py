@@ -232,7 +232,7 @@ class TheEditor(unittest.TestCase):
                       'navbarAppearance() is "dark")', init)
         appearance = handler(self.behavior, 'private function', 'navbarAppearance')
         self.assertIn('if the platform is not "Linux" then return the systemAppearance', appearance)
-        self.assertIn('put revIDEAppearanceIsDark() into tDark', appearance)
+        self.assertIn('put oxtIDEAppearanceIsDark() into tDark', appearance)
 
     def test_the_colour_is_the_labels_on_the_sheet(self):
         source = read('extensions', 'widgets', 'navbar', 'navbar.lcb')

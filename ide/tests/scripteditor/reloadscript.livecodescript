@@ -68,8 +68,8 @@ private command TestWaitForTheEditor
       if the milliseconds - tStart > 10000 then
          exit repeat
       end if
-      if not (the pendingMessages contains "revGoScriptEditor") and not (the pendingMessages contains "revSESetCurrentObject") \
-            and not (the pendingMessages contains "revSEDeleteSubstack") then
+      if not (the pendingMessages contains "oxtGoScriptEditor") and not (the pendingMessages contains "oxtSESetCurrentObject") \
+            and not (the pendingMessages contains "oxtSEDeleteSubstack") then
          exit repeat
       end if
    end repeat

@@ -72,17 +72,17 @@ on TestSetup
          "command logIt pWhat" & return & "put pWhat & return after sLog" & return & "end logIt" & return & \
          "function getLog" & return & "return sLog" & return & "end getLog" & return & \
          "command clearLog" & return & "put empty into sLog" & return & "end clearLog" & return & \
-         "command revSEGetCurrentObject" & return & "return the cObject of me" & return & "end revSEGetCurrentObject" & return & \
+         "command oxtSEGetCurrentObject" & return & "return the cObject of me" & return & "end oxtSEGetCurrentObject" & return & \
          "command compileScript pObject" & return & "logIt pObject" & return & "logIt 'compile'" & return & \
          "return the cErrors of me" & return & "end compileScript" & return & \
-         "function revTargetStack pObject" & return & "return the cStack of me" & return & "end revTargetStack" & return & \
-         "function revIDEStackIsEdited pStack" & return & "return the cEdited of me" & return & "end revIDEStackIsEdited" & return & \
+         "function oxtTargetStack pObject" & return & "return the cStack of me" & return & "end oxtTargetStack" & return & \
+         "function oxtIDEStackIsEdited pStack" & return & "return the cEdited of me" & return & "end oxtIDEStackIsEdited" & return & \
          "command actionApplyAndSave" & return & "logIt 'save'" & return & \
          "set the cEdited of me to the cSaveFails of me" & return & "end actionApplyAndSave" & return & \
          "function seGetObjectState pObject" & return & "return the cState of me" & return & "end seGetObjectState" & return & \
-         "command revSERemoveTargetObject pObject" & return & "logIt 'close ' & pObject" & return & \
-         "end revSERemoveTargetObject" & return & \
-         "command revSEGetTargetObjects" & return & "return 'another tab'" & return & "end revSEGetTargetObjects" & return & \
+         "command oxtSERemoveTargetObject pObject" & return & "logIt 'close ' & pObject" & return & \
+         "end oxtSERemoveTargetObject" & return & \
+         "command oxtSEGetTargetObjects" & return & "return 'another tab'" & return & "end oxtSEGetTargetObjects" & return & \
          "command seFinalize" & return & "logIt 'finalize'" & return & "end seFinalize" & return into tStandIns
    replace "'" with quote in tStandIns
    create button "action"

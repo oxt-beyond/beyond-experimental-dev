@@ -2,7 +2,7 @@
 # a global variable that was not declared to determine the fork name. Due to
 # this, the default "xtalk" was always used. Declare the global and name it
 # to match the correct naming convention.
-# The folder is the IDE's own then (revInternal__SetupPaths in
+# The folder is the IDE's own then (oxtInternal__SetupPaths in
 # home.livecodescript), in lower case on Linux as there. The favourites and
 # notes that were kept in the "xtalk" folder until now are copied to it the
 # first time, and stay where they were as well.

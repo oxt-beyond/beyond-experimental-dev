@@ -2240,6 +2240,27 @@ void revZipCancel(char *p_arguments[], int p_argument_count, char **r_result, Bo
 
 // SN-2014-11-17: [[ Bug 14032 ]] Update the appropriate functions to get UTF-8 parameters
 EXTERNAL_BEGIN_DECLARATIONS("revZip")
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipOpenArchive", revZipOpenArchive)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipCloseArchive", revZipCloseArchive)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipAddItemWithFile", revZipAddItemWithFile)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipAddUncompressedItemWithFile", revZipAddUncompressedItemWithFile)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipAddItemWithData", revZipAddItemWithData)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipAddUncompressedItemWithData", revZipAddUncompressedItemWithData)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtZipOpenArchives", revZipOpenArchives)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipExtractItemToVariable", revZipExtractItemToVariable)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipExtractItemToFile", revZipExtractItemToFile)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipReplaceItemWithFile", revZipReplaceItemWithFile)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipReplaceItemWithData", revZipReplaceItemWithData)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipRenameItem", revZipRenameItem)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipDeleteItem", revZipDeleteItem)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipSetItemAttributes", revZipSetItemAttributes)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtZipGetItemAttributes", revZipGetItemAttributes)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtZipEnumerateItems", revZipEnumerateItems)
+	EXTERNAL_DECLARE_FUNCTION_UTF8("oxtZipDescribeItem", revZipDescribeItem)
+	EXTERNAL_DECLARE_COMMAND_UTF8("oxtZipSetProgressCallback", revZipSetProgressCallback)
+	EXTERNAL_DECLARE_COMMAND("oxtZipCancel", revZipCancel)
+
+	// OXT-Beyond: the same by the names they had before, which go on working
 	EXTERNAL_DECLARE_COMMAND_UTF8("revZipOpenArchive", revZipOpenArchive)
 	EXTERNAL_DECLARE_COMMAND_UTF8("revZipCloseArchive", revZipCloseArchive)
 	EXTERNAL_DECLARE_COMMAND_UTF8("revZipAddItemWithFile", revZipAddItemWithFile)

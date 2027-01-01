@@ -63,5 +63,5 @@ textStyle
 textAlign							center					
 margins							4					
 lockLoc							false					
-width::revIDESetRectProperty			com.livecode.pi.dimension				82					
-height::revIDESetRectProperty			com.livecode.pi.dimension				23					
+width::oxtIDESetRectProperty			com.livecode.pi.dimension				82					
+height::oxtIDESetRectProperty			com.livecode.pi.dimension				23					

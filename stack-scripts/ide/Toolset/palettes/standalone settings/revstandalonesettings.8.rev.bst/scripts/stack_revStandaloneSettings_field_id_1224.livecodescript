@@ -21,6 +21,6 @@ on closeField
   put the hilitedStacks of field "stacks" into tStacks
   repeat for each line tStack in tStacks
     set the cRevStandaloneSettings["password"] of stack tStack to me
-    revSetEdit the mainstack of stack tStack
+    oxtSetEdit the mainstack of stack tStack
   end repeat
 end closeField

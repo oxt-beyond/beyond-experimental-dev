@@ -10,7 +10,7 @@ associated with a remote procedure call according to the <XML-RPC>
 protocol. An <XML-RPC document> contains either a request to execute, or a
 response to such an executed request.
 
->*Important:*  The <revXMLRPC_DeleteDocument> <command> is part of the
+>*Important:*  The <oxtXMLRPC_DeleteDocument> <command> is part of the
 > <XML-RPC library>. To ensure that the <command> works in a
 > <standalone application>, you must include this
 > <custom library|custom library> when you create your

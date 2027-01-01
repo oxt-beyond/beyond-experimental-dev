@@ -20,10 +20,10 @@ on mouseUp
    -- Tools palette shows or hides the tool (revtools)
    if the hilite of me is true then
       set the hilite of me to false
-      revIDESetPreference "cDisablePlayerTool", false -- enable player tool
+      oxtIDESetPreference "cDisablePlayerTool", false -- enable player tool
    else
       set the hilite of me to true
-      revIDESetPreference "cDisablePlayerTool", true -- disable player tool
+      oxtIDESetPreference "cDisablePlayerTool", true -- disable player tool
    end if
    
 end mouseUp
@@ -41,6 +41,6 @@ on tryEnablePlayer
    end if
    set the hilite of me to false
    -- OXT-Beyond: as the check box does it (mouseUp)
-   revIDESetPreference "cDisablePlayerTool", false -- enable player tool
+   oxtIDESetPreference "cDisablePlayerTool", false -- enable player tool
    
 end tryEnablePlayer

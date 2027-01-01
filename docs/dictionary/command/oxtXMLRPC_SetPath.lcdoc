@@ -1,0 +1,59 @@
+Name: oxtXMLRPC_SetPath
+
+Synonyms: revXMLRPC_SetPath
+
+Type: command
+
+Syntax: oxtXMLRPC_SetPath <XMLRPCdocumentID>, <filePath>
+
+Summary:
+Sets the path in an <XML-RPC document> structure.
+
+Associations: xml-rpc library
+
+Introduced: 2.5
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, process
+
+Example:
+oxtXMLRPC_SetMethod theRequest,"sample.elizabethanInsult"
+
+Parameters:
+XMLRPCdocumentID (integer):
+The number returned by the <oxtXMLRPC_CreateRequest> when you created the
+<XML-RPC> request.
+
+filePath (string):
+Usually a file path, which allows the host to determine which resource
+handles your request.
+
+
+The result (string):
+If the <oxtXMLRPC_SetPath> <command> encounters an error, the <result>
+is set to an error message beginning with "xmlerr" or "xmlrpcerr".
+
+Description:
+Use the <oxtXMLRPC_SetMethod> <command> to set the path of the resource
+to be called upon execution of an existing <XML-RPC document>.
+
+Where the <path> of the <XML-RPC document> tells the server which
+resource will handle the request, the method name tells that resource
+which method is being called specifically within that resource.
+
+>*Note:* The word <oxtXMLRPC_SetPath> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtXMLRPC_SetMethod (command), oxtXMLRPC_GetPath (function),
+result (function), oxtXMLRPC_CreateRequest (function),
+OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary),
+standalone application (glossary), command (glossary),
+XML-RPC document (glossary), XML-RPC library (library)

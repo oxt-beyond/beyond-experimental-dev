@@ -1,0 +1,55 @@
+Name: oxtZipAddItemWithFile
+
+Synonyms: revZipAddItemWithFile
+
+Type: command
+
+Syntax: oxtZipAddItemWithFile <archivePath>, <itemName>, <filePath>
+
+Summary:
+Adds a file to an open zip archive
+
+Introduced: 2.7.3
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtZipAddItemWithFile tArchive, "myZippedItem", "/myFolder/myZippedItem.rev"
+
+Example:
+oxtZipAddItemWithFile the cArchive of me, tFile, (tFolder & slash & tFile)
+
+Parameters:
+archivePath:
+The absolute path to the zip archive to add the file to.
+
+itemName:
+The unique name of the file in the zip archive. This could for example
+just be the file name.
+
+filePath:
+The absolute path to the file to add to the archive. If the
+oxtZipAddItemWithFile command encounters an error then the result will
+be set to an error code beginning with "ziperr", otherwise the result
+will be empty.
+
+Description:
+Use the <oxtZipAddItemWithFile> command to place a file from disk into a
+currently open zip archive. The archive must have first been opened with
+<oxtZipOpenArchive>. 
+
+>*Note:* The word <oxtZipAddItemWithFile> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+References: oxtZipOpenArchive (command), oxtZipAddItemWithData (command)
+
+Tags: text processing
+

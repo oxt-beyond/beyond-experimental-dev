@@ -23,10 +23,10 @@ on menuPick pWhich
     sort items of tControlTabs numeric
     set the cControlTabs of grp "control tabs" to tControlTabs
   end if
-  revUpdateControlsField true
+  oxtUpdateControlsField true
   put the cLastTab of grp "Control Tabs" into tTab
   set the rect of btn tTab of grp "Control Tabs" to the topLeft of btn tTab of grp "Control Tabs", \
-      revLastTabRight(the long id of fld "Controls"), \
+      oxtLastTabRight(the long id of fld "Controls"), \
       the bottom of btn tTab of grp "Control Tabs"
   unlock screen   
 end menuPick

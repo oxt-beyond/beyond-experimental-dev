@@ -1215,34 +1215,34 @@ class Standalone(unittest.TestCase):
     def test_ssl_and_encryption_puts_the_security_library_in_the_package(self):
         # the chain the build settings rely on: the builder converts the
         # inclusion to "android,include revsecurity" (revsblibrary's
-        # revSBInclusionToMobileKey through revSBConvertSettingsForPlatform),
+        # oxtSBInclusionToMobileKey through oxtSBConvertSettingsForPlatform),
         # which copies librevsecurity.so into the package; "Internet" is the
         # only library the Android builder takes out as built in
         sb = read('ide-support', 'revsblibrary.livecodescript')
-        key = sb[sb.index('function revSBInclusionToMobileKey'):sb.index('end revSBInclusionToMobileKey')]
+        key = sb[sb.index('function oxtSBInclusionToMobileKey'):sb.index('end oxtSBInclusionToMobileKey')]
         self.assertIn('case "SSL & Encryption"\n         put "revsecurity" into tToInclude', key)
         self.assertIn('return pPlatform & ",include" && tToInclude', key)
-        convert = sb[sb.index('command revSBConvertSettingsForPlatform'):sb.index('end revSBConvertSettingsForPlatform')]
+        convert = sb[sb.index('command oxtSBConvertSettingsForPlatform'):sb.index('end oxtSBConvertSettingsForPlatform')]
         self.assertIn('repeat for each line tLine in xSettings["scriptLibraries"]', convert)
-        self.assertIn('revSBInclusionToMobileKey(tLine, "external", pPlatform)', convert)
+        self.assertIn('oxtSBInclusionToMobileKey(tLine, "external", pPlatform)', convert)
         builtin = sb[sb.index('private command __InitialiseBuiltInInclusions'):
                      sb.index('end __InitialiseBuiltInInclusions')]
-        self.assertEqual(re.findall(r'revSBAddBuiltInInclusion "android", "scriptLibraries", "([^"]+)"', builtin),
+        self.assertEqual(re.findall(r'oxtSBAddBuiltInInclusion "android", "scriptLibraries", "([^"]+)"', builtin),
                          ['Internet'])
         builder = read('ide-support', 'revsaveasandroidstandalone.livecodescript')
         self.assertIn('if pSettings["android,include revsecurity"] then', builder)
-        self.assertLess(builder.index('revSBConvertSettingsForPlatform pSettings, "android"'),
+        self.assertLess(builder.index('oxtSBConvertSettingsForPlatform pSettings, "android"'),
                         builder.index('if pSettings["android,include revsecurity"] then'))
 
     def test_pdf_printer_puts_the_external_in_the_package(self):
         # as above: the builder converts the inclusion to "android,include
         # revpdfprinter", which copies librevpdfprinter.so into the package
         sb = read('ide-support', 'revsblibrary.livecodescript')
-        key = sb[sb.index('function revSBInclusionToMobileKey'):sb.index('end revSBInclusionToMobileKey')]
+        key = sb[sb.index('function oxtSBInclusionToMobileKey'):sb.index('end oxtSBInclusionToMobileKey')]
         self.assertIn('case "pdfPrinter"\n         put "revpdfprinter" into tToInclude', key)
-        convert = sb[sb.index('command revSBConvertSettingsForPlatform'):sb.index('end revSBConvertSettingsForPlatform')]
+        convert = sb[sb.index('command oxtSBConvertSettingsForPlatform'):sb.index('end oxtSBConvertSettingsForPlatform')]
         self.assertIn('if xSettings["pdfPrinter"] then\n'
-                      '      put "true" into xSettings[revSBInclusionToMobileKey("pdfPrinter", "", pPlatform)]', convert)
+                      '      put "true" into xSettings[oxtSBInclusionToMobileKey("pdfPrinter", "", pPlatform)]', convert)
         builder = read('ide-support', 'revsaveasandroidstandalone.livecodescript')
         externals = re.search(r'(?m)^constant kAndroidExternals = "([^"]*)"', builder).group(1)
         self.assertIn('revpdfprinter', externals.split())

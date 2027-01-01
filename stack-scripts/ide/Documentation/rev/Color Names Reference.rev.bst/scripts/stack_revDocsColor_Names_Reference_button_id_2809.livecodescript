@@ -4,16 +4,19 @@ script "stack_revDocsColor_Names_Reference_button_id_2809"
 -- Made from the stack by tools/oxt/stack-scripts.sh; the stack holds
 -- the script that runs, so change it there, not here.
 
-function revTargetStack pWhich
+-- The names from before go on working
+alias "rev*" for "oxt*"
+
+function oxtTargetStack pWhich
   if pWhich is not empty and there is a pWhich then put the long id of pWhich into tParse
   else put the long id of the target into tParse
   get wordOffset("stack",tParse)
   put word (it) to (it+1) of tParse into tStackName
   put the short name of tStackName into tStackName
   return tStackName
-end revTargetstack
+end oxtTargetStack
 
-on revGoURL pWhich
+on oxtGoURL pWhich
   put false into tNT
   if (the platform is "Win32") and (word 1 of the systemVersion is "Windows") then
     set the shellCommand to "command.com"
@@ -32,7 +35,7 @@ on revGoURL pWhich
   else
     get shell("netscape" && quote & pWhich & quote)
   end if
-end revGoURL
+end oxtGoURL
 
 
 getProp cREVGeneral[pWhichProp] pWhichProfile
@@ -45,7 +48,7 @@ getProp cREVGeneral[pWhichProp] pWhichProfile
     return the cREVGeneral[revUniqueID] of tTarget
   end if
   
-  if pWhichProp is not "profile" then if not gREVSuppressMessages or (gREVSuppressMessages and revOKTarget()) then pass cREVGeneral
+  if pWhichProp is not "profile" then if not gREVSuppressMessages or (gREVSuppressMessages and oxtOKTarget()) then pass cREVGeneral
   put the cREVGeneral["profile"] of tTarget into tProfile
   if tProfile is empty or tProfile is the cREVGeneral[masterName] of tTarget then put "Master" into tProfile
   return tProfile
@@ -59,18 +62,18 @@ setProp cREVGeneral[pWhichProp] pWhichProfile
     put the cREVGeneral[virtualWidth] of tTarget into tOriginalWidth
     set the cREVGeneral[virtualWidth] of tTarget to pWhichProfile
     put tOriginalWidth - pWhichProfile into tDifference
-    put the rect of stack revTargetStack() into tRect
+    put the rect of stack oxtTargetStack() into tRect
     put item 3 of tRect + tDifference into item 3 of tRect
-    set the rect of stack revtargetStack() to tRect
+    set the rect of stack oxtTargetStack() to tRect
     exit cREVGeneral
   end if
   if pWhichProp is "virtualHeight" then
     put the cREVGeneral[virtualHeight] of tTarget into tOriginalHeight
     set the cREVGeneral[virtualHeight] of tTarget to pWhichProfile
     put tOriginalHeight - pWhichProfile into tDifference
-    put the rect of stack revTargetStack() into tRect
+    put the rect of stack oxtTargetStack() into tRect
     put item 4 of tRect + tDifference into item 4 of tRect
-    set the rect of stack revtargetStack() to tRect
+    set the rect of stack oxtTargetStack() to tRect
     exit cREVGeneral
   end if
   --inline images next
@@ -183,7 +186,7 @@ setProp cREVGeneral[pWhichProp] pWhichProfile
   put the customPropertySet of tTarget into tReturnSet
   set the cREVGeometryCache[order] of this cd to empty
   if pWhichProfile is not empty and pWhichprofile is not "master" and pWhichProfile is not the cREVGeneral[masterName] of tTarget and pWhichProfile is not among the lines of the cREVGeneral[profileList] of tTarget then
-    if gREVAutoCreateProfiles then revNewProfile pWhichProfile, tTarget
+    if gREVAutoCreateProfiles then oxtNewProfile pWhichProfile, tTarget
     unlock screen
     unlock messages
     exit cREVGeneral

@@ -40,7 +40,7 @@ with an "id" attribute in the browser.
 > messages are turned on. To turn on advanced browser messages use the
 > following command:
 
-    revBrowserSet tInstanceId, "messages", "true"
+    oxtBrowserSet tInstanceId, "messages", "true"
 
 >*Note:* The <browserOver> message is supported on Windows and OS X
 > systems later than 10.4. On older OS X systems the message is not sent
@@ -53,9 +53,9 @@ mouse is over does not have an id, then the <elementId> parameter will
 be empty.
 
 >*Note:* For general information on using the browser library, see the
-> notes in the <revBrowserOpen> <function> reference.
+> notes in the <oxtBrowserOpen> <function> reference.
 
-References: revBrowserSet (command), revBrowserOpen (function),
+References: oxtBrowserSet (command), oxtBrowserOpen (function),
 function (glossary), browserClick (message),
 browserOut (message)
 

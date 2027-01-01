@@ -58,8 +58,8 @@ To find out which file an alias refers to, use the <aliasReference>
 > make sure the <alias|alias's> name ends with the <extension> ".lnk" to
 > ensure that it behaves properly when the user double-clicks it.
 
-References: revCopyFolder (command), create folder (command),
-revCopyFile (command), rename (command), revMoveFolder (command),
+References: oxtCopyFolder (command), create folder (command),
+oxtCopyFile (command), rename (command), oxtMoveFolder (command),
 function (control structure), aliasReference (function),
 symbolic link (glossary), shortcut (glossary), Windows (glossary),
 command (glossary), alias (glossary), extension (glossary),

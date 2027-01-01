@@ -1,0 +1,74 @@
+Name: oxtRollBackDatabase
+
+Synonyms: revRollBackDatabase
+
+Type: command
+
+Syntax: oxtRollBackDatabase <databaseID>
+
+Summary:
+Rolls back recent changes to a <database>.
+
+Associations: database library
+
+Introduced: 2.0
+
+OS: mac, windows, linux, android
+
+Platforms: desktop, server, mobile
+
+Security: disk, network
+
+Example:
+oxtRollBackDatabase monthlyExpenses
+
+Parameters:
+databaseID:
+The number returned by the oxtOpenDatabase function when the database
+was opened.
+
+The result:
+If the rollback is not successful, the result <function>
+<return|returns> an error message that begins with the <string>
+"revdberr". 
+
+Description:
+Use the <oxtRollBackDatabase> <command> to discard changes to a
+<database>. 
+
+>*Note:* Not all <database|databases> support the <oxtRollBackDatabase>
+> <command>. The <oxtRollBackDatabase> command is currently supported by
+> Oracle, PostgreSQL and SQLite databases only, on other databases, the
+> command will have no affect.
+
+>*Important:*  The <oxtRollBackDatabase> <command> is part of the 
+> <Database library>. To ensure that the <command> works in a 
+> <standalone application>, you must include this 
+> <OpenXTalk custom library|custom library> when you create your 
+> <standalone application|standalone>. In the Inclusions pane of the 
+> <Standalone Application Settings> window, make sure both the 
+> "Database" library checkbox and those of the database drivers you are 
+> using are checked.
+
+>*Note:* The word <oxtRollBackDatabase> was added in OXT-Beyond
+> 0.2.10-experimental.5. It is the newer name of the word that is its
+> synonym here, and both do the same. An earlier version, another xTalk
+> engine, and the 9.6.3 engine of an Android app that is not set to the
+> OXT-Beyond engine know only the older one: use that in a script that
+> has to run there too.
+
+Changes:
+Until OXT-Beyond 0.2.7-rc.6.10, <oxtRollBackDatabase> committed the
+changes on PostgreSQL, SQLite and ODBC connections instead of discarding
+them. It discards them now, as this entry has always said.
+
+References: revert (command), oxtCommitDatabase (command),
+oxtCloseDatabase (command), function (control structure),
+oxtdb_rollback (function), oxtdb_commit (function),
+OpenXTalk custom library (glossary),
+Standalone Application Settings (glossary), database (glossary),
+standalone application (glossary), return (glossary), command (glossary),
+string (keyword), Database library (library)
+
+Tags: database
+

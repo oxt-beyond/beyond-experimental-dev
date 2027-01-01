@@ -256,7 +256,7 @@ Changes:
   was added in version 8.0.0.
 
 
-References: revSetDatabaseDriverPath (command), files (function),
+References: oxtSetDatabaseDriverPath (command), files (function),
 folders (function), tempName (function), result (function),
 application (glossary), application bundle (glossary),
 case-insensitive (glossary), case-sensitive (glossary),

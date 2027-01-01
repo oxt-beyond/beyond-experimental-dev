@@ -1147,8 +1147,8 @@ _LCS_PUBLIC_HANDLER = re.compile(r'^[ \t]*(?:on|command|function)[ \t]+([A-Za-z_
 def lcs_found_by_handlers(e, script):
     """The handlers a script library's manifest names, so that the IDE's
     standalone builder finds the library in a stack that calls them
-    ("Search for required inclusions": revsblibrary revCheckObject, through
-    revIDEExtensionLibraryHandlers): every public handler of script (the
+    ("Search for required inclusions": revsblibrary oxtCheckObject, through
+    oxtIDEExtensionLibraryHandlers): every public handler of script (the
     library's bytes) whose name begins with e["found_by"], in the order the
     script defines them, each once. Empty when e has no "found_by"; an
     error when it has one that names no handler (a renamed library would

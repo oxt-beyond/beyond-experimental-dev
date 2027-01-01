@@ -16,6 +16,6 @@ on printAllFields
        & the htmlText of field thisField after collectedFields
   end repeat
   -- print the variable
-  revShowPrintDialog false, true
-  revPrintText collectedFields
+  oxtShowPrintDialog false, true
+  oxtPrintText collectedFields
 end printAllFields

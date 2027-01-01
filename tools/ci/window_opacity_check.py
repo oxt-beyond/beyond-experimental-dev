@@ -54,7 +54,7 @@ xprop: shown when there is none (opaque) and clear when it is near 0.
 0.2.8-dp.2's standalone engine on Linux left both set-twice and reopened
 at the opacity of blendLevel 99 (2026-11-21). The IDE probably escaped
 it on Linux, where its Message Box has the toplevel style
-(revInternal__InitialiseMessageBox) and so is not opened again in the
+(oxtInternal__InitialiseMessageBox) and so is not opened again in the
 palette window it was made as.
 
 Exit status 0 when every window was as expected, 1 when set-twice or

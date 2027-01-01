@@ -152,7 +152,7 @@ on editorUpdate
    if tValue is not empty and \
          the number of items in tValue < 3 then
       put true into sNamedColor
-      put revIDENamedColorToRGB(tValue) into tValue
+      put oxtIDENamedColorToRGB(tValue) into tValue
    else
       put false into sNamedColor
    end if 
@@ -187,7 +187,7 @@ on valueChanged
    local tColor, tNamedColor
    put item 1 to 3 of the swatchcolor of control 1 of me into tColor
    if sNamedColor then
-      put revIDERGBToNamedColor(tColor) into tNamedColor
+      put oxtIDERGBToNamedColor(tColor) into tNamedColor
    end if
    
    if tNamedColor is not empty then

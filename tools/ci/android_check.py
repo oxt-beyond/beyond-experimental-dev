@@ -39,7 +39,10 @@ symbolic links kept) and prints the folder to give --install, and with
 overlay puts this checkout's Android builder (OVERLAY) into an installed
 OXT-Beyond (a released one), over the files of the same names, so that the
 release's IDE runs the changed builder, and the comparison is of the
-builders alone, with the same engine and runtimes. --classes also puts a
+builders alone, with the same engine and runtimes. In a release from before
+the handlers' names that begin with "oxt" (docs/development/engine-names.md)
+the builder is put with the names from before, which are all that such an IDE
+knows. --classes also puts a
 Java layer (tools/ci/android_java.py build) in place of the release's
 Runtime/Android/Classes. --engine puts a runtime folder that
 tools/ci/build-android.sh wrote (the engine built here with a current NDK)
@@ -178,6 +181,7 @@ import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(1, os.path.dirname(HERE))
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 CHECK_SCRIPT = os.path.join(HERE, 'android-check.livecodescript')
@@ -185,6 +189,8 @@ CHECK_SCRIPT = os.path.join(HERE, 'android-check.livecodescript')
 OVERLAY = ('ide-support/revsaveasandroidstandalone.livecodescript',
            'ide-support/revdeploylibraryandroid.livecodescript',
            'ide/Toolset/palettes/standalone settings/revstandalonesettingsandroidbehavior.livecodescript')
+# The line with which the builder answers to its names from before too
+ALIAS_LINE = 'alias "rev*" for "oxt*"'
 LOG_NAME = 'android-check.txt'
 IDENTIFIER = 'org.openxtalk.check.androidprobe'
 # kRunColor and kSavedColor of android-check.livecodescript
@@ -1504,6 +1510,18 @@ def extract(args):
     return []
 
 
+def with_old_names(script):
+    """The script with the names that begin with "rev" for the handlers that
+    begin with "oxt" now: those of the IDE, its libraries and the externals
+    (tools/old-handler-names.txt, tools/old-ide-handler-names.txt)."""
+    import rename_engine_names as names
+    old = {}
+    for file in (names.HANDLERS, names.IDE_HANDLERS):
+        with open(file, encoding='utf-8') as f:
+            old.update(('oxt' + x[3:].lower(), x) for x in f.read().split('\n') if x and x[0] != '#')
+    return names.NAME.sub(lambda m: old.get(m.group().lower(), m.group()), script)
+
+
 def overlay(args):
     root = os.path.abspath(args.root)
     found = {}
@@ -1511,14 +1529,23 @@ def overlay(args):
         for n in names:
             found.setdefault(n, []).append(os.path.join(folder, n))
     problems = []
+    # Whether the release is from before the handlers' names that begin with
+    # "oxt": its libraries, externals and other scripts have the old ones only
+    old_ide = False
     for rel in OVERLAY:
         name = os.path.basename(rel)
         places = found.get(name, [])
         if len(places) != 1:
             problems.append('%s: %d files named %s, not one' % (root, len(places), name))
             continue
-        shutil.copyfile(os.path.join(REPO, *rel.split('/')), places[0])
-        log('%s -> %s' % (rel, os.path.relpath(places[0], root)))
+        with open(os.path.join(REPO, *rel.split('/')), encoding='utf-8', newline='') as f:
+            script = f.read()
+        if rel == OVERLAY[0]:
+            with open(places[0], 'rb') as f:
+                old_ide = ALIAS_LINE.encode() not in f.read()
+        with open(places[0], 'w', encoding='utf-8', newline='') as f:
+            f.write(with_old_names(script) if old_ide else script)
+        log('%s -> %s%s' % (rel, os.path.relpath(places[0], root), ', with the old names' if old_ide else ''))
     if args.classes or args.engine or args.beyond:
         places = [x for x in found.get(CLASSES[-1], [])
                   if tuple(os.path.normpath(x).split(os.sep)[-len(CLASSES):]) == CLASSES]

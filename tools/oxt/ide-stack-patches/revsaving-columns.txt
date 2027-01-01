@@ -16,12 +16,12 @@ with:
 |      put tab & l & cr after tSubTabbed|
 |   end repeat|
 replace:
-|   put revIDELocalise("Saving...") & cr & cr & "Stack:" & tab & tab & tStackName & cr into tOutput|
-|   put revIDELocalise("Main stack:") & tab & tab & tMainStack & cr after tOutput|
+|   put oxtIDELocalise("Saving...") & cr & cr & "Stack:" & tab & tab & tStackName & cr into tOutput|
+|   put oxtIDELocalise("Main stack:") & tab & tab & tMainStack & cr after tOutput|
 with:
-|   put revIDELocalise("Saving...") & cr & cr & "Stack:" & tab & tStackName & cr into tOutput|
-|   put revIDELocalise("Main stack:") & tab & tMainStack & cr after tOutput|
+|   put oxtIDELocalise("Saving...") & cr & cr & "Stack:" & tab & tStackName & cr into tOutput|
+|   put oxtIDELocalise("Main stack:") & tab & tMainStack & cr after tOutput|
 replace:
-|   put revIDELocalise("File name:") & tab & tab & the effective fileName of stack tStackName after tOutput|
+|   put oxtIDELocalise("File name:") & tab & tab & the effective fileName of stack tStackName after tOutput|
 with:
-|   put revIDELocalise("File name:") & tab & the effective fileName of stack tStackName after tOutput|
+|   put oxtIDELocalise("File name:") & tab & the effective fileName of stack tStackName after tOutput|

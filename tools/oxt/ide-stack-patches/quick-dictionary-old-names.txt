@@ -1,0 +1,26 @@
+# Quick Dictionary (Plugins): oxtCopyFile and the other commands and
+# functions of the IDE's libraries that began with "rev" are in the
+# Dictionary by the names they have now, oxtCopyFile, and the search looks
+# in the entries' names. A search for the older name finds them too.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Plugins/Quick Dictionary.livecode
+object: field "Cerca" of card 1
+replace:
+|   --filter output by library|
+with:
+|   -- OXT-Beyond: the commands of the libraries begin with oxt now, and a name from before finds them too|
+|   if temp begins with "rev" then|
+|      replace "entry_name LIKE '%" & temp & "%'" with "(entry_name LIKE '%" & temp & \|
+|            "%' OR entry_name LIKE '%oxt" & char 4 to -1 of temp & "%')" in tSQL|
+|   end if|
+|   -- filter output by library|
+object: field "Cerca2" of card 1
+replace:
+|   --filter output by library|
+with:
+|   -- OXT-Beyond: the commands of the libraries begin with oxt now, and a name from before finds them too|
+|   if temp begins with "rev" then|
+|      replace "entry_name LIKE '%" & temp & "%'" with "(entry_name LIKE '%" & temp & \|
+|            "%' OR entry_name LIKE '%oxt" & char 4 to -1 of temp & "%')" in tSQL|
+|   end if|
+|   -- filter output by library|

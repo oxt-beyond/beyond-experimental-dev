@@ -58,7 +58,7 @@ set the <width> to 1 instead.
 >*Note:* The current architecture uses 16-bit signed integers for all
 > co-ordinates, which means that the value range is -32768 to 32767.
 
-References: revChangeWindowSize (command), object (glossary),
+References: oxtChangeWindowSize (command), object (glossary),
 property (glossary), bit depth (glossary), Mac OS (glossary),
 stack window (glossary), OS X (glossary), card (keyword), image (keyword),
 stack (object), card (object), backSize (property), left (property),

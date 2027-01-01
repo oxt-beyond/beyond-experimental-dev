@@ -1,0 +1,14 @@
+# The names of handlers that began with "rev" begin with "oxt", as in the
+# IDE's script files (docs/development/engine-names.md). It comes first, so
+# that the other patches of the stack are written with the names of now.
+# Text lines are between bars, so that trailing blanks survive editors.
+file: Toolset/palettes/snippet viewer/revidesnippetviewer.livecode
+object: stack
+replace:
+|    revIDESnippetViewerResize|
+with:
+|    oxtIDESnippetViewerResize|
+replace:
+|   dispatch "setAsBehavior" to stack revIDEPaletteResourcePath("behaviors/revidesnippetviewerbehavior.livecodescript") with the long id of me|
+with:
+|   dispatch "setAsBehavior" to stack oxtIDEPaletteResourcePath("behaviors/revidesnippetviewerbehavior.livecodescript") with the long id of me|

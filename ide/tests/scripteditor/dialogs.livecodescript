@@ -63,9 +63,9 @@ end TestTeardown
 
 -- What stands in for a Script Editor: how many lines its script has
 private command __Caller
-   set the script of stack kStack to "on revSEGetLineCount" & return & "   return 12345" & return & \
-         "end revSEGetLineCount" & return & "on revSEGetSelectedHandler" & return & \
-         "   return empty" & return & "end revSEGetSelectedHandler"
+   set the script of stack kStack to "on oxtSEGetLineCount" & return & "   return 12345" & return & \
+         "end oxtSEGetLineCount" & return & "on oxtSEGetSelectedHandler" & return & \
+         "   return empty" & return & "end oxtSEGetSelectedHandler"
    set the cCaller of stack "revSEEditBreakpoint" to the long id of stack kStack
    set the cObject of stack "revSEEditBreakpoint" to the long id of stack kStack
 end __Caller
