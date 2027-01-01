@@ -148,7 +148,7 @@ bool OXTScreenDC::platform_getdisplays(bool p_effective, OXTDisplayList& x_displ
 	OXTRectangle t_viewport, t_workarea;
 
 	OXTAutoStringRef t_rect_string;
-	int2 t_left, t_top, t_right, t_bottom;
+	int2 t_left = 0, t_top = 0, t_right = 0, t_bottom = 0;
 
 	// The workarea is the rect of the screen
 	// not covered by any OS furniture, the viewport the whole area of the sreen.

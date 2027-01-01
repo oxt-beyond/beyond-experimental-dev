@@ -1380,7 +1380,9 @@ public class Engine extends View implements EngineApi
 
 	private String rectToString(int left, int top, int right, int bottom)
 	{
-		return String.format("%d,%d,%d,%d", left, top, right, bottom);
+		// OXT-Beyond: (not String.format, which writes a number as the phone's
+		// language does. The engine does not read Arabic digits, for one)
+		return left + "," + top + "," + right + "," + bottom;
 	}
 
 	private String rectToString(Rect t_rect)
@@ -4166,8 +4168,10 @@ public class Engine extends View implements EngineApi
         if (p_host_name == null || p_host_name . isEmpty() || p_cert_host_name == null || p_cert_host_name . isEmpty())
             return false;
 
-        p_host_name = p_host_name . toLowerCase();
-        p_cert_host_name = p_cert_host_name . toLowerCase();
+        // OXT-Beyond: (the same letters whatever the phone's language: the small
+        // letter of "I" is another one in Turkish)
+        p_host_name = p_host_name . toLowerCase(Locale.ROOT);
+        p_cert_host_name = p_cert_host_name . toLowerCase(Locale.ROOT);
         
         if (!p_cert_host_name . contains("*"))
             return p_host_name . equals(p_cert_host_name);

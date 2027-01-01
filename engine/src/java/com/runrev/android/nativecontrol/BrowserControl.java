@@ -562,7 +562,7 @@ class BrowserControl extends NativeControl
             t_tag = t_random.nextLong();
         
 		//        Log.i(TAG, "generated tag: " + t_tag);
-        String t_js = String.format("javascript:window.revjs.storeResult('%d', eval('%s'))", t_tag, escapeJSString(p_javascript));
+        String t_js = String.format("javascript:window.revjs.storeResult('%s', eval('%s'))", Long.toString(t_tag), escapeJSString(p_javascript));
 		//        Log.i(TAG, t_js);
         ((WebView)m_control_view).loadUrl(t_js);
         
