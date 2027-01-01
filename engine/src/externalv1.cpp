@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "currentstacks.h"
 #include "object.h"
 #include "oxtcontrol.h"
+#include "nomemory.h"
 #include "notify.h"
 #include "stack.h"
 #include "card.h"
@@ -421,10 +422,12 @@ static OXTExternalError number_to_real(double p_number, OXTExternalValueOptions 
 OXTExternalVariable::OXTExternalVariable(void)
 {
 	m_references = 1;
+	m_elements = nil;
 }
 
 OXTExternalVariable::~OXTExternalVariable(void)
 {
+	LetElementsGo();
 }
 
 uint32_t OXTExternalVariable::GetReferenceCount(void)
@@ -439,11 +442,36 @@ void OXTExternalVariable::Retain(void)
 
 void OXTExternalVariable::Release(void)
 {
-	m_references -= 1;
-	if (m_references > 0)
-		return;
-	
-	delete this;
+	// (An element can have one that it was looked up in, and so on. As that can go as deep as an
+	// array does, they are released one after the other)
+	OXTExternalVariable *t_variable;
+	t_variable = this;
+	while (t_variable != nil)
+	{
+		t_variable -> m_references -= 1;
+		if (t_variable -> m_references > 0)
+			return;
+		
+		OXTElementExternalVariable *t_element;
+		t_element = t_variable -> AsElement();
+		
+		OXTExternalVariable *t_next;
+		t_next = t_element != nil ? t_element -> Leave() : nil;
+		
+		delete t_variable;
+		t_variable = t_next;
+	}
+}
+
+OXTElementExternalVariable *OXTExternalVariable::AsElement(void)
+{
+	return nil;
+}
+
+void OXTExternalVariable::LetElementsGo(void)
+{
+	while (m_elements != nil)
+		m_elements -> LetGo();
 }
 
 Value_format OXTExternalVariable::GetFormat(void)
@@ -473,14 +501,17 @@ Value_format OXTExternalVariable::GetFormat(void)
 
 OXTExternalError OXTExternalVariable::Set(OXTExternalVariable *p_other)
 {
-	SetValueRef(p_other -> GetValueRef());
-	return kOXTExternalErrorNone;
+	return SetValue(p_other -> GetValueRef());
+}
+
+OXTExternalError OXTExternalVariable::SetValue(OXTValueRef p_value)
+{
+	return SetValueRef(p_value) ? kOXTExternalErrorNone : kOXTExternalErrorOutOfMemory;
 }
 
 OXTExternalError OXTExternalVariable::SetBoolean(bool p_value)
 {
-	SetValueRef(p_value ? kOXTTrue : kOXTFalse);
-	return kOXTExternalErrorNone;
+	return SetValue(p_value ? kOXTTrue : kOXTFalse);
 }
 
 OXTExternalError OXTExternalVariable::SetInteger(int32_t p_value)
@@ -488,8 +519,7 @@ OXTExternalError OXTExternalVariable::SetInteger(int32_t p_value)
 	OXTAutoNumberRef t_number;
 	if (!OXTNumberCreateWithInteger(p_value, &t_number))
 		return kOXTExternalErrorOutOfMemory;
-	SetValueRef(*t_number);
-	return kOXTExternalErrorNone;
+	return SetValue(*t_number);
 }
 
 OXTExternalError OXTExternalVariable::SetCardinal(uint32_t p_value)
@@ -497,8 +527,7 @@ OXTExternalError OXTExternalVariable::SetCardinal(uint32_t p_value)
 	OXTAutoNumberRef t_number;
 	if (!OXTNumberCreateWithUnsignedInteger(p_value, &t_number))
 		return kOXTExternalErrorOutOfMemory;
-	SetValueRef(*t_number);
-	return kOXTExternalErrorNone;
+	return SetValue(*t_number);
 }
 
 OXTExternalError OXTExternalVariable::SetReal(double p_value)
@@ -506,15 +535,13 @@ OXTExternalError OXTExternalVariable::SetReal(double p_value)
 	OXTAutoNumberRef t_number;
 	if (!OXTNumberCreateWithReal(p_value, &t_number))
 		return kOXTExternalErrorOutOfMemory;
-	SetValueRef(*t_number);
-	return kOXTExternalErrorNone;
+	return SetValue(*t_number);
 }
 
 // SN-2014-07-01 [[ ExternalsApiV6 ]] Update to use a stringRef
 OXTExternalError OXTExternalVariable::SetString(OXTStringRef p_value)
 {
-	SetValueRef(p_value);
-	return kOXTExternalErrorNone;
+	return SetValue(p_value);
 }
 
 OXTExternalError OXTExternalVariable::SetCString(const char *p_value)
@@ -522,8 +549,7 @@ OXTExternalError OXTExternalVariable::SetCString(const char *p_value)
 	OXTAutoStringRef t_string;
 	if (!OXTStringCreateWithCString(p_value, &t_string))
 		return kOXTExternalErrorOutOfMemory;
-	SetValueRef(*t_string);
-	return kOXTExternalErrorNone;
+	return SetValue(*t_string);
 }
 
 OXTExternalError OXTExternalVariable::Append(OXTExternalValueOptions p_options, OXTExternalVariable *p_value)
@@ -581,8 +607,7 @@ OXTExternalError OXTExternalVariable::AppendString(OXTExternalValueOptions p_opt
     if (!OXTStringCreateWithStrings(&t_new_value, *t_current_value, p_value))
 		return kOXTExternalErrorOutOfMemory;
 	
-	SetValueRef(*t_new_value);	
-	return t_error;
+	return SetValue(*t_new_value);
 }
 
 OXTExternalError OXTExternalVariable::AppendCString(OXTExternalValueOptions p_options, const char *p_value)
@@ -779,9 +804,31 @@ OXTValueRef OXTTransientExternalVariable::GetValueRef(void)
 	return *m_value;
 }
 
-void OXTTransientExternalVariable::SetValueRef(OXTValueRef p_value)
+bool OXTTransientExternalVariable::SetValueRef(OXTValueRef p_value)
 {
-	m_value . Reset(p_value);
+	OXTAutoValueRef t_value;
+	if (!OXTValueCopy(p_value, &t_value))
+		return false;
+	
+	LetElementsGo();
+	m_value . Reset(*t_value);
+	return true;
+}
+
+bool OXTTransientExternalVariable::GetArrayToChange(OXTArrayRef& r_array)
+{
+	OXTArrayRef t_array;
+	t_array = (OXTArrayRef)*m_value;
+	if (!OXTArrayIsMutable(t_array))
+	{
+		OXTAutoArrayRef t_own_array;
+		if (!OXTArrayMutableCopy(t_array, &t_own_array))
+			return false;
+		m_value . Reset(*t_own_array);
+	}
+	
+	r_array = (OXTArrayRef)*m_value;
+	return true;
 }
 
 //////////
@@ -793,6 +840,171 @@ OXTTemporaryExternalVariable::OXTTemporaryExternalVariable(OXTValueRef p_value)
 
 bool OXTTemporaryExternalVariable::IsTemporary(void)
 {
+	return true;
+}
+
+//////////
+
+// The array that a key of p_array has, to change it where it is, or nil if the key has none. An
+// array that others can have too has one of its own put in its place. False is for want of memory
+static bool OXTExternalArrayOfKeyToChange(OXTArrayRef p_array, bool p_case_sensitive, OXTNameRef p_key, OXTArrayRef& r_array)
+{
+	OXTValueRef t_value;
+	if (!OXTArrayFetchValue(p_array, p_case_sensitive, p_key, t_value) || !OXTValueIsArray(t_value))
+	{
+		r_array = nil;
+		return true;
+	}
+	
+	if (!OXTArrayIsMutable((OXTArrayRef)t_value))
+	{
+		OXTAutoArrayRef t_own_array;
+		if (!OXTArrayMutableCopy((OXTArrayRef)t_value, &t_own_array) ||
+			!OXTArrayStoreValue(p_array, p_case_sensitive, p_key, *t_own_array))
+			return false;
+		t_value = *t_own_array;
+	}
+	
+	// (The array that it is in keeps it)
+	r_array = (OXTArrayRef)t_value;
+	return true;
+}
+
+OXTElementExternalVariable::OXTElementExternalVariable(OXTExternalVariable *p_variable, bool p_case_sensitive, OXTNameRef p_key, OXTValueRef p_value)
+	: OXTTemporaryExternalVariable(p_value), m_variable(p_variable), m_case_sensitive(p_case_sensitive)
+{
+	m_key . Reset(p_key);
+	
+	m_next = p_variable -> m_elements;
+	if (m_next != nil)
+		m_next -> m_link = &m_next;
+	m_link = &p_variable -> m_elements;
+	p_variable -> m_elements = this;
+	
+	if (p_variable -> AsElement() != nil)
+		p_variable -> Retain();
+}
+
+OXTElementExternalVariable::~OXTElementExternalVariable(void)
+{
+	// (Who releases the last reference has taken it from there)
+	OXTAssert(m_variable == nil);
+}
+
+OXTElementExternalVariable *OXTElementExternalVariable::AsElement(void)
+{
+	return this;
+}
+
+OXTExternalVariable *OXTElementExternalVariable::Leave(void)
+{
+	if (m_variable == nil)
+		return nil;
+	
+	*m_link = m_next;
+	if (m_next != nil)
+		m_next -> m_link = m_link;
+	
+	OXTExternalVariable *t_held_variable;
+	t_held_variable = m_variable -> AsElement();
+	m_variable = nil;
+	return t_held_variable;
+}
+
+void OXTElementExternalVariable::LetGo(void)
+{
+	// (An array can be one that the variable goes on changing)
+	OXTAutoValueRef t_value;
+	if (!OXTValueCopy(*m_value, &t_value))
+	{
+		OXTNoMemoryTellScript();
+		t_value = kOXTEmptyString;
+	}
+	m_value . Reset(*t_value);
+	
+	OXTExternalVariable *t_variable;
+	t_variable = Leave();
+	if (t_variable != nil)
+		t_variable -> Release();
+}
+
+bool OXTElementExternalVariable::SetValueRef(OXTValueRef p_value)
+{
+	OXTAutoValueRef t_value;
+	if (!OXTValueCopy(p_value, &t_value))
+		return false;
+	
+	if (m_variable != nil)
+	{
+		OXTArrayRef t_array;
+		t_array = nil;
+		if (OXTValueIsArray(m_variable -> GetValueRef()) && !m_variable -> GetArrayToChange(t_array))
+			return false;
+		
+		OXTValueRef t_old_value;
+		if (t_array == nil || !OXTArrayFetchValue(t_array, m_case_sensitive, *m_key, t_old_value))
+			LetGo();
+		else if (!OXTArrayStoreValue(t_array, m_case_sensitive, *m_key, *t_value))
+			return false;
+	}
+	
+	LetElementsGo();
+	m_value . Reset(*t_value);
+	return true;
+}
+
+bool OXTElementExternalVariable::GetArrayToChange(OXTArrayRef& r_array)
+{
+	// The way up to the variable that is no element of another...
+	OXTAutoArray<OXTElementExternalVariable *> t_way;
+	OXTExternalVariable *t_variable;
+	t_variable = this;
+	for (;;)
+	{
+		OXTElementExternalVariable *t_element;
+		t_element = t_variable -> AsElement();
+		if (t_element == nil || t_element -> m_variable == nil)
+			break;
+		if (!t_way . Push(t_element))
+			return false;
+		t_variable = t_element -> m_variable;
+	}
+	
+	if (t_way . Size() == 0)
+		return OXTTemporaryExternalVariable::GetArrayToChange(r_array);
+	
+	OXTArrayRef t_array;
+	t_array = nil;
+	if (OXTValueIsArray(t_variable -> GetValueRef()) && !t_variable -> GetArrayToChange(t_array))
+		return false;
+	
+	// ... and from its array down again. The arrays on the way can be other ones than those that
+	// were looked up: a script can have changed them, or have them in another variable too
+	for (uindex_t i = t_way . Size(); i > 0; i--)
+	{
+		OXTElementExternalVariable *t_element;
+		t_element = t_way[i - 1];
+		
+		OXTArrayRef t_next_array;
+		t_next_array = nil;
+		if (t_array != nil &&
+			!OXTExternalArrayOfKeyToChange(t_array, t_element -> m_case_sensitive, *t_element -> m_key, t_next_array))
+			return false;
+		
+		if (t_next_array != nil)
+			t_element -> m_value . Reset(t_next_array);
+		else
+		{
+			t_element -> LetGo();
+			if (!OXTValueIsArray(*t_element -> m_value) ||
+				!t_element -> OXTTemporaryExternalVariable::GetArrayToChange(t_next_array))
+				return false;
+		}
+		
+		t_array = t_next_array;
+	}
+	
+	r_array = t_array;
 	return true;
 }
 
@@ -822,9 +1034,32 @@ OXTValueRef OXTReferenceExternalVariable::GetValueRef(void)
 	return m_container.get_valueref();
 }
 
-void OXTReferenceExternalVariable::SetValueRef(OXTValueRef p_value)
+bool OXTReferenceExternalVariable::SetValueRef(OXTValueRef p_value)
 {
-	m_container.set_valueref(p_value);
+	// (It can be the value of an element, which lets go of it)
+	OXTAutoValueRef t_value;
+	if (!OXTValueCopy(p_value, &t_value))
+		return false;
+	
+	LetElementsGo();
+	return m_container.set_valueref(*t_value);
+}
+
+bool OXTReferenceExternalVariable::GetArrayToChange(OXTArrayRef& r_array)
+{
+	OXTVariable *t_variable;
+	t_variable = m_container.getvar();
+	if (!t_variable -> converttomutablearray())
+		return false;
+	
+	OXTArrayRef t_array;
+	t_array = (OXTArrayRef)t_variable -> getvalueref();
+	for (OXTNameRef t_key : m_container.getpath())
+		if (!OXTExternalArrayOfKeyToChange(t_array, false, t_key, t_array))
+			return false;
+	
+	r_array = t_array;
+	return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -995,7 +1230,11 @@ Exec_stat OXTExternalV1::Handle(OXTObject *p_context, Handler_type p_type, uint3
         }
         else
         {
-            t_parameter_vars[i] = new (nothrow) OXTTransientExternalVariable(p_parameters->getvalueref_argument());
+            // (It can be an array that another external goes on changing)
+            OXTAutoValueRef t_value;
+            if (!OXTValueCopy(p_parameters->getvalueref_argument(), &t_value))
+                return ES_ERROR;
+            t_parameter_vars[i] = new (nothrow) OXTTransientExternalVariable(*t_value);
         }
         if (t_parameter_vars[i] == nil)
             return ES_ERROR;
@@ -1292,9 +1531,7 @@ OXTExternalError OXTExternalContextEvaluate(const char *p_expression, unsigned i
 			return kOXTExternalErrorExited;
 	}
 	
-	p_result -> SetValueRef(*t_value);
-	
-	return kOXTExternalErrorNone;
+	return p_result -> SetValue(*t_value);
 }
 
 // MW-2013-06-13: [[ ExternalsApiV5 ]] Implementation of context_execute method.
@@ -1406,9 +1643,7 @@ static OXTExternalError OXTExternalVariableClear(OXTExternalVariableRef var)
 	if (var == nil)
 		return kOXTExternalErrorNoVariable;
 
-	var -> SetValueRef(kOXTEmptyString);
-
-	return kOXTExternalErrorNone;
+	return var -> SetValue(kOXTEmptyString);
 }
 
 static OXTExternalError OXTExternalVariableExchange(OXTExternalVariableRef var_a, OXTExternalVariableRef var_b)
@@ -1416,10 +1651,19 @@ static OXTExternalError OXTExternalVariableExchange(OXTExternalVariableRef var_a
 	if (var_a == nil || var_b == nil)
 		return kOXTExternalErrorNoVariable;
 
-	OXTAutoValueRef t_a_value(var_a -> GetValueRef());
+	// (A value of each of its own, as one of the two can be in the other)
+	OXTAutoValueRef t_a_value, t_b_value;
+	if (!OXTValueCopy(var_a -> GetValueRef(), &t_a_value) || !OXTValueCopy(var_b -> GetValueRef(), &t_b_value))
+		return kOXTExternalErrorOutOfMemory;
+	
     // SN-2014-11-24: [[ Bug 14057 ]] Actually process the exchange
-	var_a -> SetValueRef(var_b -> GetValueRef());
-	var_b -> SetValueRef(*t_a_value);
+	if (!var_a -> SetValueRef(*t_b_value))
+		return kOXTExternalErrorOutOfMemory;
+	if (!var_b -> SetValueRef(*t_a_value))
+	{
+		OXTOrTellScript(var_a -> SetValueRef(*t_a_value));
+		return kOXTExternalErrorOutOfMemory;
+	}
 
 	return kOXTExternalErrorNone;
 }
@@ -1822,10 +2066,11 @@ static OXTExternalError OXTExternalVariableIterateKeys(OXTExternalVariableRef va
     // and return its value.
     if (OXTArrayIterate(t_array, t_iterator, t_key, t_array_value))
     {
+        // (The key is the one that it is, so its case is that of no other)
         OXTExternalVariableRef t_variable;
-        if (OXTExternalVariableCreate(&t_variable) != kOXTExternalErrorNone)
+        t_variable = new (nothrow) OXTElementExternalVariable(var, true, t_key, t_array_value);
+        if (t_variable == nil)
             return kOXTExternalErrorOutOfMemory;
-        t_variable -> SetValueRef(t_array_value);
         
         *r_value = t_variable;
         *(uintptr_t*)p_iterator = t_iterator;
@@ -1837,8 +2082,7 @@ static OXTExternalError OXTExternalVariableIterateKeys(OXTExternalVariableRef va
         switch(p_options & 0xff)
         {
             case kOXTExternalValueOptionAsVariable:
-                ((OXTExternalVariableRef)p_key) -> SetValueRef(t_key);
-                return kOXTExternalErrorNone;
+                return ((OXTExternalVariableRef)p_key) -> SetValue(t_key);
                 
             case kOXTExternalValueOptionAsBoolean:
                 return string_to_boolean(t_key_as_string, p_options, p_key);
@@ -1891,6 +2135,25 @@ static bool OXTExternalIsCaseSensitive(OXTExternalValueOptions p_options)
     }
 }
 
+// The name of a key that is given as a C string, or one in UTF-8. Externals give no other ones
+static OXTExternalError OXTExternalKeyToName(OXTExternalValueOptions p_options, void *p_key, OXTNewAutoNameRef& r_name)
+{
+    OXTStringEncoding t_encoding;
+    if ((p_options & 0xff) == kOXTExternalValueOptionAsCString)
+        t_encoding = kOXTStringEncodingNative;
+    else if ((p_options & 0xff) == kOXTExternalValueOptionAsUTF8CString)
+        t_encoding = kOXTStringEncodingUTF8;
+    else
+        return kOXTExternalErrorInvalidValueType;
+    
+    OXTAutoStringRef t_key_as_string;
+    if (!OXTStringCreateWithBytes(*(byte_t**)p_key, OXTCStringLength(*(char**)p_key), t_encoding, false, &t_key_as_string)
+            || !OXTNameCreate(*t_key_as_string, &r_name))
+        return kOXTExternalErrorOutOfMemory;
+    
+    return kOXTExternalErrorNone;
+}
+
 static OXTExternalError OXTExternalVariableRemoveKey(OXTExternalVariableRef var, OXTExternalValueOptions p_options, void *p_key)
 {
     
@@ -1904,31 +2167,28 @@ static OXTExternalError OXTExternalVariableRemoveKey(OXTExternalVariableRef var,
     if (t_value == nil)
         return kOXTExternalErrorNoValue;
     
-    OXTArrayRef t_array;
-    if (OXTValueIsArray(t_value))
-        t_array = (OXTArrayRef)t_value;
-    else
+    if (!OXTValueIsArray(t_value))
         return kOXTExternalErrorNotAnArray;
     
     OXTNewAutoNameRef t_name;
-    OXTStringEncoding t_encoding;
-    // Only accept the CString keys or UTF8CString
-    if ((p_options & 0xff) == kOXTExternalValueOptionAsCString)
-        t_encoding = kOXTStringEncodingNative;
-    else if ((p_options & 0xff) == kOXTExternalValueOptionAsUTF8CString)
-        t_encoding = kOXTStringEncodingUTF8;
-    else
-        return kOXTExternalErrorInvalidValueType;
+    OXTExternalError t_error;
+    t_error = OXTExternalKeyToName(p_options, p_key, t_name);
+    if (t_error != kOXTExternalErrorNone)
+        return t_error;
     
-    OXTAutoStringRef t_key_as_string;
-    if (!OXTStringCreateWithBytes(*(byte_t**)p_key, OXTCStringLength(*(char**)p_key), t_encoding, false, &t_key_as_string)
-            || !OXTNameCreate(*t_key_as_string, &t_name))
+    bool t_case_sensitive;
+    t_case_sensitive = OXTExternalIsCaseSensitive(p_options);
+    
+    // Where there is no such key there is nothing to take out
+    OXTValueRef t_old_value;
+    if (!OXTArrayFetchValue((OXTArrayRef)t_value, t_case_sensitive, *t_name, t_old_value))
+        return kOXTExternalErrorNone;
+    
+    OXTArrayRef t_array;
+    if (!var -> GetArrayToChange(t_array) || !OXTArrayRemoveValue(t_array, t_case_sensitive, *t_name))
         return kOXTExternalErrorOutOfMemory;
     
-    if (OXTArrayRemoveValue(t_array, OXTExternalIsCaseSensitive(p_options), *t_name))
-        return kOXTExternalErrorNone;
-    else
-        return kOXTExternalErrorFailed;
+    return kOXTExternalErrorNone;
 }
 
 static OXTExternalError OXTExternalVariableLookupKey(OXTExternalVariableRef var, OXTExternalValueOptions p_options, void *p_key, bool p_ensure, OXTExternalVariableRef *r_var)
@@ -1944,75 +2204,52 @@ static OXTExternalError OXTExternalVariableLookupKey(OXTExternalVariableRef var,
     if (t_value == nil)
         return kOXTExternalErrorNoValue;
     
-    OXTArrayRef t_fetched_array;
     if (!OXTValueIsArray(t_value))
     {
-        if (OXTValueIsEmpty(t_value))
-        {
-            if (p_ensure)
-            {
-                // Create a new array for this external variable, since empty
-                OXTAutoArrayRef t_array;
-                if (!OXTArrayCreateMutable(&t_array))
-                    return kOXTExternalErrorOutOfMemory;
-                var -> SetValueRef(*t_array);
-                
-                // Fetch the array (as it is done from if the value was an array)
-                t_fetched_array = (OXTArrayRef)var -> GetValueRef();
-            }
-            else
-            {
-                *r_var = nil;
-                return kOXTExternalErrorNone;
-            }
-        }
-        else
+        if (!OXTValueIsEmpty(t_value))
             return kOXTExternalErrorNotAnArray;
+        
+        if (!p_ensure)
+        {
+            *r_var = nil;
+            return kOXTExternalErrorNone;
+        }
     }
-    else
-        t_fetched_array = (OXTArrayRef)t_value;
-    
     
     OXTNewAutoNameRef t_name;
-    OXTStringEncoding t_encoding;
-    // Only accept the CString keys or UTF8CString
-    if ((p_options & 0xff) == kOXTExternalValueOptionAsCString)
-        t_encoding = kOXTStringEncodingNative;
-    else if ((p_options & 0xff) == kOXTExternalValueOptionAsUTF8CString)
-        t_encoding = kOXTStringEncodingUTF8;
-    else
-        return kOXTExternalErrorInvalidValueType;
-
-    OXTAutoStringRef t_key_as_string;
-    if (!OXTStringCreateWithBytes(*(byte_t**)p_key, OXTCStringLength(*(char**)p_key), t_encoding, false, &t_key_as_string)
-            || !OXTNameCreate(*t_key_as_string, &t_name))
-        return kOXTExternalErrorOutOfMemory;
+    OXTExternalError t_error;
+    t_error = OXTExternalKeyToName(p_options, p_key, t_name);
+    if (t_error != kOXTExternalErrorNone)
+        return t_error;
+    
+    bool t_case_sensitive;
+    t_case_sensitive = OXTExternalIsCaseSensitive(p_options);
     
     OXTValueRef t_fetched_value;
-    OXTExternalVariableRef t_var_ref;
+    if (!OXTValueIsArray(t_value) || !OXTArrayFetchValue((OXTArrayRef)t_value, t_case_sensitive, *t_name, t_fetched_value))
+    {
+        if (!p_ensure)
+        {
+            *r_var = nil;
+            return kOXTExternalErrorNone;
+        }
+        
+        // p_ensure forces the creation of an empty value for the key, in case the key didn't exist
+        // beforehand, and of an array for it
+        OXTArrayRef t_array;
+        if ((!OXTValueIsArray(t_value) && !var -> SetValueRef(kOXTEmptyArray))
+                || !var -> GetArrayToChange(t_array)
+                || !OXTArrayStoreValue(t_array, t_case_sensitive, *t_name, kOXTEmptyString))
+            return kOXTExternalErrorOutOfMemory;
+        t_fetched_value = kOXTEmptyString;
+    }
     
-    if (OXTExternalVariableCreate(&t_var_ref) != kOXTExternalErrorNone)
+    OXTExternalVariableRef t_element;
+    t_element = new (nothrow) OXTElementExternalVariable(var, t_case_sensitive, *t_name, t_fetched_value);
+    if (t_element == nil)
         return kOXTExternalErrorOutOfMemory;
     
-    if (OXTArrayFetchValue(t_fetched_array, OXTExternalIsCaseSensitive(p_options), *t_name, t_fetched_value))
-        t_var_ref -> SetValueRef(t_fetched_value);
-    else if (p_ensure)
-    {
-        // p_ensure forces the creation of an empty value for the key, in case the key didn't exist beforehand
-        if (!OXTArrayStoreValue(t_fetched_array, OXTExternalIsCaseSensitive(p_options), *t_name, kOXTEmptyString))
-        {
-            t_var_ref -> Release();
-            return kOXTExternalErrorOutOfMemory;
-        }
-        t_var_ref -> SetValueRef(kOXTEmptyString);
-    }
-    else
-    {
-        t_var_ref -> Release();
-        t_var_ref = nil;
-    }
-    
-    *r_var = t_var_ref;
+    *r_var = t_element;
     
     return kOXTExternalErrorNone;
 }
@@ -2268,11 +2505,12 @@ static OXTExternalError OXTExternalObjectSet(OXTExternalObjectRef p_object, unsi
 	else if (*t_key != nil && !OXTNameCreate(*t_key, &t_index))
 		return kOXTExternalErrorOutOfMemory;
 	
+	// Setting the property releases the value that it is given, and the external's variable goes on
+	// using its own, and goes on changing it if it is an array.
 	OXTExecValue t_value;
 	t_value . type = kOXTExecValueTypeValueRef;
-	// Setting the property releases the value that it is given, and this one
-	// belongs to the external's variable, which goes on using it.
-	t_value . valueref_value = OXTValueRetain(p_value -> GetValueRef());
+	if (!OXTValueCopy(p_value -> GetValueRef(), t_value . valueref_value))
+		return kOXTExternalErrorOutOfMemory;
 	
 	Exec_stat t_stat;
     t_stat = ES_NORMAL;
@@ -2368,9 +2606,7 @@ static OXTExternalError OXTExternalObjectGet(OXTExternalObjectRef p_object, unsi
 	if (t_ctxt . HasError())
 		return kOXTExternalErrorOutOfMemory;
 	
-	p_value -> SetValueRef(*t_value_ref);
-	
-	return kOXTExternalErrorNone;
+	return p_value -> SetValue(*t_value_ref);
 }
 
 static OXTExternalError OXTExternalObjectUpdate(OXTExternalObjectRef p_object, unsigned int p_options, void *p_region)
