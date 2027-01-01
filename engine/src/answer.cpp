@@ -363,7 +363,7 @@ void OXTAnswer::exec_ctxt(OXTExecContext& ctxt)
                 }
             }
             
-            /* UNCHECKED */ t_types.Extend(file.type_count);
+            OXTMust(t_types.Extend(file.type_count));
 			for (uindex_t i = 0; i < file.type_count; i++)
 			{
                 if (!ctxt . EvalOptionalExprAsNullableStringRef(file.types[i], EE_ANSWER_BADQUESTION, t_types[i]))
@@ -423,7 +423,7 @@ void OXTAnswer::exec_ctxt(OXTExecContext& ctxt)
             if (!ctxt . EvalOptionalExprAsNullableStringRef(notify.prompt, EE_ANSWER_BADRESPONSE, &t_prompt))
                 return;
 			            
-			/* UNCHECKED */ t_buttons.Extend(notify.button_count);
+			OXTMust(t_buttons.Extend(notify.button_count));
 			for (uindex_t i = 0; i < notify.button_count; i++)
 			{
                 if (!ctxt . EvalOptionalExprAsNullableStringRef(notify.buttons[i], EE_ANSWER_BADRESPONSE, t_buttons[i]))

@@ -260,7 +260,10 @@ bool OXTMemoryOutputStreamFinish(OXTStreamRef p_stream, void*& r_buffer, size_t&
 	__OXTMemoryOutputStream *self;
 	self = (__OXTMemoryOutputStream *)OXTStreamGetExtraBytesPtr(p_stream);
     
+    // (If it can't be made smaller it does as it is)
     r_buffer = realloc(self -> buffer, self -> length);
+    if (r_buffer == nil && self -> length != 0)
+        r_buffer = self -> buffer;
     r_size = self -> length;
     
     self -> buffer = nil;

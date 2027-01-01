@@ -1226,9 +1226,9 @@ void OXTParagraph::draw(OXTDC *dc, int2 x, int2 y, uint2 fixeda,
                 
                 OXTAutoStringRef t_stringref;
                 if (t_is_unicode)
-                    /* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)t_string, t_string_length, &t_stringref);
+                    OXTMust(OXTStringCreateWithChars((const unichar_t*)t_string, t_string_length, &t_stringref));
                 else
-                    /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)t_string, t_string_length, &t_stringref);
+                    OXTMust(OXTStringCreateWithNativeChars((const char_t*)t_string, t_string_length, &t_stringref));
                 
                 dc -> drawtext(t_current_x - getlistlabelwidth(), OXTRealToInteger<int2>(ceilf(t_current_y + ascent - 1)), *t_stringref, parent->getfontref(), false);
                 
@@ -2160,7 +2160,10 @@ void OXTBlock::setcolorfornormaltext(OXTDC* dc, const OXTColor* p_color)
     if (p_color != nil)
         dc->setforeground(*p_color);
     else if (flags & F_HAS_COLOR)
+    {
+        OXTAssert(atts != nil && atts -> color != nil);
         dc->setforeground(*atts -> color);
+    }
     else
         f->setforeground(dc, DI_PSEUDO_TEXT_COLOR, False, True);
 }
@@ -2213,7 +2216,10 @@ void OXTBlock::setcolorforselectedtext(OXTDC* dc, const OXTColor* p_color)
     if (p_color != nil)
         dc->setforeground(*p_color);
     else if (flags & F_HAS_COLOR)
+    {
+        OXTAssert(atts != nil && atts -> color != nil);
         dc->setforeground(*atts -> color);
+    }
     else if (!IsMacLF()) // TODO: if platform reverses selected text
         f->setforeground(dc, DI_PSEUDO_TEXT_COLOR_SEL_BACK, False, True, true);
     else

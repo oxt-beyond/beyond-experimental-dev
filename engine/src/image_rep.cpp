@@ -428,9 +428,10 @@ void OXTLoadableImageRep::UnlockBitmap(uindex_t p_index, OXTImageBitmap *p_bitma
 	OXTImageFreeFrames(m_bitmap_frames, m_frame_count);
 	m_bitmap_frames = nil;
 	
-	Release();
-
 	MoveRepToHead(this);
+
+	// (This share may be the last)
+	Release();
 }
 
 // MERG-2014-09-16: [[ ImageMetadata ]] Support for image metadata property
@@ -832,50 +833,59 @@ bool OXTImageRepGetReferenced(OXTStringRef p_filename, OXTImageRep *&r_rep)
 
 bool OXTImageRepGetResident(const void *p_data, uindex_t p_size, OXTImageRep *&r_rep)
 {
-	bool t_success = true;
-	
-	OXTCachedImageRep *t_rep = new (nothrow) OXTResidentImageRep(p_data, p_size);
-	
-	t_success = t_rep != nil;
-	if (t_success)
+	void *t_data = nil;
+	if (!OXTMemoryAllocateCopy(p_data, p_size, t_data))
+		return false;
+
+	OXTCachedImageRep *t_rep = new (nothrow) OXTResidentImageRep(t_data, p_size);
+	if (t_rep == nil)
 	{
-		OXTCachedImageRep::AddRep(t_rep);
-		r_rep = t_rep->Retain();
+		OXTMemoryDeallocate(t_data);
+		return false;
 	}
-	
-	return t_success;
+
+	OXTCachedImageRep::AddRep(t_rep);
+	r_rep = t_rep->Retain();
+
+	return true;
 }
 
 bool OXTImageRepGetVector(const void *p_data, uindex_t p_size, OXTImageRep *&r_rep)
 {
-	bool t_success = true;
-	
-	OXTCachedImageRep *t_rep = new (nothrow) OXTVectorImageRep(p_data, p_size);
-	
-	t_success = t_rep != nil;
-	if (t_success)
+	void *t_data = nil;
+	if (!OXTMemoryAllocateCopy(p_data, p_size, t_data))
+		return false;
+
+	OXTCachedImageRep *t_rep = new (nothrow) OXTVectorImageRep(t_data, p_size);
+	if (t_rep == nil)
 	{
-		OXTCachedImageRep::AddRep(t_rep);
-		r_rep = t_rep->Retain();
+		OXTMemoryDeallocate(t_data);
+		return false;
 	}
-	
-	return t_success;
+
+	OXTCachedImageRep::AddRep(t_rep);
+	r_rep = t_rep->Retain();
+
+	return true;
 }
 
 bool OXTImageRepGetCompressed(OXTImageCompressedBitmap *p_compressed, OXTImageRep *&r_rep)
 {
-	bool t_success = true;
-	
-	OXTCachedImageRep *t_rep = new (nothrow) OXTCompressedImageRep(p_compressed);
-	
-	t_success = t_rep != nil;
-	if (t_success)
+	OXTImageCompressedBitmap *t_compressed = nil;
+	if (!OXTImageCopyCompressedBitmap(p_compressed, t_compressed))
+		return false;
+
+	OXTCachedImageRep *t_rep = new (nothrow) OXTCompressedImageRep(t_compressed);
+	if (t_rep == nil)
 	{
-		OXTCachedImageRep::AddRep(t_rep);
-		r_rep = t_rep->Retain();
+		OXTImageFreeCompressedBitmap(t_compressed);
+		return false;
 	}
-	
-	return t_success;
+
+	OXTCachedImageRep::AddRep(t_rep);
+	r_rep = t_rep->Retain();
+
+	return true;
 }
 
 // IM-2013-11-05: [[ RefactorGraphics ]] Create new resampled image rep and add to the cache list

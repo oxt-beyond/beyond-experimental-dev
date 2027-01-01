@@ -1677,8 +1677,8 @@ bool OXTJavaPrivateGetJObjectClassName(OXTJavaObjectRef p_object, OXTStringRef &
 void* OXTJavaPrivateGetMethodId(OXTNameRef p_class_name, OXTStringRef p_method_name, OXTStringRef p_arguments, OXTStringRef p_return, int p_call_type)
 {
     OXTAutoStringRefAsCString t_method_cstring, t_return_cstring;
-    t_method_cstring . Lock(p_method_name);
-    t_return_cstring . Lock(p_return);
+    if (!t_method_cstring . Lock(p_method_name) || !t_return_cstring . Lock(p_return))
+        return nullptr;
     
     OXTJavaDoAttachCurrentThread();
     

@@ -720,108 +720,49 @@ uindex_t OXTTextChunkIterator_Delimited::ChunkOffset(OXTStringRef p_needle, uind
 
 OXTTextChunkIterator_ICU::OXTTextChunkIterator_ICU(OXTStringRef p_text, OXTChunkType p_chunk_type) : OXTTextChunkIterator(p_text, p_chunk_type)
 {
-    m_break_position = 0;
-    OXTBreakIteratorRef break_iterator;
-    break_iterator = nil;
-    
-    switch (p_chunk_type)
-    {
-        case kOXTChunkTypeSentence:
-        {
-            OXTRange t_range;
-            uindex_t t_end;
-            /* UNCHECKED */ OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, kOXTBreakIteratorTypeSentence, break_iterator);
-            /* UNCHECKED */ OXTLocaleBreakIteratorSetText(break_iterator, m_text);
-            t_range . length = 0;
-            t_range . offset = 0;
-            
-            while ((t_end = OXTLocaleBreakIteratorAdvance(break_iterator)) != kOXTLocaleBreakIteratorDone)
-            {
-                t_range . offset += t_range . length;
-                t_range . length = t_end - t_range . offset;
-                m_breaks . Push(t_range);
-            }
-        }
-            break;
-        case kOXTChunkTypeTrueWord:
-        {
-            OXTAutoArray<uindex_t> t_breaks;
-            /* UNCHECKED */ OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, kOXTBreakIteratorTypeWord, break_iterator);
-            /* UNCHECKED */ OXTLocaleBreakIteratorSetText(break_iterator, m_text);
-            OXTRange t_range = OXTRangeMake(0, 0);
-            
-            while (OXTLocaleWordBreakIteratorAdvance(m_text, break_iterator, t_range)
-                   && t_range . offset + t_range . length != kOXTLocaleBreakIteratorDone)
-            {
-                m_breaks . Push(t_range);
-            }
-        }
-            break;
-        default:
-            OXTUnreachable();
-    }
-    
-    if (break_iterator != nil)
-        OXTLocaleBreakIteratorRelease(break_iterator);
+    m_has_all_breaks = FindBreaks(m_text, 0);
 }
 
 OXTTextChunkIterator_ICU::OXTTextChunkIterator_ICU(OXTStringRef p_text, OXTChunkType p_chunk_type, OXTRange p_restriction) : OXTTextChunkIterator(p_text, p_chunk_type, p_restriction)
 {
-    m_break_position = 0;
-    OXTBreakIteratorRef break_iterator;
-    break_iterator = nil;
-    
-    switch (p_chunk_type)
-    {
-        case kOXTChunkTypeSentence:
-        {
-            OXTAutoStringRef t_substring;
-            OXTStringCopySubstring(m_text, p_restriction, &t_substring);
-            OXTRange t_range;
-            uindex_t t_end;
-            /* UNCHECKED */ OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, kOXTBreakIteratorTypeSentence, break_iterator);
-            /* UNCHECKED */ OXTLocaleBreakIteratorSetText(break_iterator, *t_substring);
-            // PM-2015-05-26: [[ Bug 15422 ]] Start with zero length to make sure the first trueWord is counted
-            t_range . length = 0;
-            t_range . offset = 0;
-            
-            // (OXT-Beyond: where a sentence ends counts from the start of the
-            // substring, too)
-            while ((t_end = OXTLocaleBreakIteratorAdvance(break_iterator)) != kOXTLocaleBreakIteratorDone)
-            {
-                t_range . offset += t_range . length;
-                t_range . length = t_end - t_range . offset;
-                m_breaks . Push(OXTRangeMake(t_range . offset + p_restriction . offset,
-                                            t_range . length));
-            }
-        }
-            break;
-        case kOXTChunkTypeTrueWord:
-        {
-            OXTAutoStringRef t_substring;
-            OXTStringCopySubstring(m_text, p_restriction, &t_substring);
-            OXTAutoArray<uindex_t> t_breaks;
-            /* UNCHECKED */ OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, kOXTBreakIteratorTypeWord, break_iterator);
-            /* UNCHECKED */ OXTLocaleBreakIteratorSetText(break_iterator, *t_substring);
-            OXTRange t_rel_range;
-            t_rel_range = OXTRangeMake(0, 0);
-
-            while (OXTLocaleWordBreakIteratorAdvance(*t_substring, break_iterator, t_rel_range)
-                   && t_rel_range . offset + t_rel_range . length != kOXTLocaleBreakIteratorDone)
-            {
-                m_breaks . Push(OXTRangeMake(t_rel_range . offset + p_restriction . offset,
-                                            t_rel_range . length));
-            }
-        }
-        break;
-        default:
-            OXTUnreachable();
-    }
-    
-    if (break_iterator != nil)
-        OXTLocaleBreakIteratorRelease(break_iterator);
-    
+    OXTAutoStringRef t_substring;
+    m_has_all_breaks = OXTStringCopySubstring(m_text, p_restriction, &t_substring) &&
+                       FindBreaks(*t_substring, p_restriction . offset);
 }
+
+// The chunks of p_text, which starts at p_offset of the iterator's text
+bool OXTTextChunkIterator_ICU::FindBreaks(OXTStringRef p_text, uindex_t p_offset)
+{
+    bool t_is_sentence = m_chunk_type == kOXTChunkTypeSentence;
+
+    OXTAutoCustomPointer<__OXTBreakIterator, OXTLocaleBreakIteratorRelease> t_breaks;
+    if (!OXTLocaleBreakIteratorCreate(kOXTLocaleBasic, t_is_sentence ? kOXTBreakIteratorTypeSentence : kOXTBreakIteratorTypeWord, &t_breaks) ||
+        !OXTLocaleBreakIteratorSetText(*t_breaks, p_text))
+        return false;
+
+    // PM-2015-05-26: [[ Bug 15422 ]] Start with zero length to make sure the first trueWord is counted
+    OXTRange t_range = OXTRangeMake(0, 0);
+    for (;;)
+    {
+        if (t_is_sentence)
+        {
+            uindex_t t_end = OXTLocaleBreakIteratorAdvance(*t_breaks);
+            if (t_end == kOXTLocaleBreakIteratorDone)
+                return true;
+            t_range . offset += t_range . length;
+            t_range . length = t_end - t_range . offset;
+        }
+        else if (!OXTLocaleWordBreakIteratorAdvance(p_text, *t_breaks, t_range) ||
+                 t_range . offset + t_range . length == kOXTLocaleBreakIteratorDone)
+            return true;
+
+        // (OXT-Beyond: where a sentence ends counts from the start of the
+        // substring, too)
+        if (!m_breaks . Push(OXTRangeMake(t_range . offset + p_offset, t_range . length)))
+            return false;
+    }
+}
+
 OXTTextChunkIterator_ICU::~OXTTextChunkIterator_ICU()
 {
 
@@ -899,15 +840,20 @@ OXTTextChunkIterator *OXTChunkCreateTextChunkIterator(OXTStringRef p_text, OXTRa
     p_chunk_type = OXTChunkTypeSimplify(p_text, p_chunk_type);
     
     OXTTextChunkIterator *t_iterator = nil;
+    OXTAutoPointer<OXTTextChunkIterator_ICU> t_icu_iterator;
     
     switch (p_chunk_type)
     {
         case kOXTChunkTypeSentence:
         case kOXTChunkTypeTrueWord:
             if (p_range != nil)
-                t_iterator = new (nothrow) OXTTextChunkIterator_ICU(p_text, p_chunk_type, *p_range);
+                t_icu_iterator = new (nothrow) OXTTextChunkIterator_ICU(p_text, p_chunk_type, *p_range);
             else
-                t_iterator = new (nothrow) OXTTextChunkIterator_ICU(p_text, p_chunk_type);
+                t_icu_iterator = new (nothrow) OXTTextChunkIterator_ICU(p_text, p_chunk_type);
+
+            // (There is none if there was no memory for all of its chunks)
+            if (t_icu_iterator && t_icu_iterator -> HasAllBreaks())
+                t_iterator = t_icu_iterator . Release();
             break;
         case kOXTChunkTypeLine:
         case kOXTChunkTypeItem:
@@ -958,6 +904,12 @@ OXTTextChunkIterator *OXTChunkCreateTextChunkIterator(OXTStringRef p_text, OXTRa
             break;
         default:
             OXTAssert(false);
+    }
+    
+    if (t_iterator == nil)
+    {
+        OXTErrorThrowOutOfMemory();
+        return nil;
     }
     
     t_iterator -> SetOptions(p_options);

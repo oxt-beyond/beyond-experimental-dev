@@ -629,7 +629,8 @@ public:
 	virtual bool iskeyed() { return true; }
 	virtual void securescript(OXTObject *) { }
 	virtual void unsecurescript(OXTObject *) { }
-    virtual void startparsingscript(OXTObject*, OXTDataRef&);
+    // (False if there is no memory for it. Then there is nothing to stop)
+    virtual bool startparsingscript(OXTObject*, OXTDataRef&);
     virtual void stopparsingscript(OXTObject*, OXTDataRef);
 	
 	Boolean islocked();

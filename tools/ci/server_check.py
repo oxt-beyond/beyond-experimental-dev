@@ -1640,6 +1640,48 @@ def run_broken_off_form(engine, www, results):
                     'exit %s, %s, stderr %r' % (r.returncode, r.describe(), r.stderr[:200]))
 
 
+# The parts of a form that a program of its own sends, and what a page has of them: (what, the
+# part's headers, the field that $_POST or $_FILES has, or none). The fields of a file are its
+# name, its size and its type
+ODD_UPLOADS = [
+    ('a file with no Content-Type', 'Content-Disposition: form-data; name="doc"; filename="x.txt"', 'x.txt,4,'),
+    ('a file with no name of a field',
+     'Content-Disposition: form-data; filename="x.txt"\r\nContent-Type: text/plain', ',,'),
+    ('a file that is no field of a form',
+     'Content-Disposition: file; filename="x.txt"\r\nContent-Type: text/plain', ',,'),
+    ('a name whose quotation mark is not closed', 'Content-Disposition: form-data; name="note', 'note:data'),
+    ('a name that ends in a backslash', 'Content-Disposition: form-data; name="note\\', 'note:data'),
+]
+
+ODD_UPLOAD_PAGE = ('<?lc\n'
+                   'put "file=" & $_FILES["doc"]["name"] & "," & $_FILES["doc"]["size"] & "," '
+                   '& $_FILES["doc"]["type"] & ";" & return\n'
+                   'put "note=" & the keys of $_POST & ":" & $_POST["note"] & ";" & return\n'
+                   'put "end=yes;" & return\n'
+                   '?>')
+
+
+def run_odd_uploads(engine, www, results):
+    """Forms with a part that no browser sends, but a program can. A file
+    with no Content-Type or no name ended the page's engine up to 0.2.10,
+    and a quotation mark that isn't closed had it read on behind the
+    header. LiveCode Community's source has the same lines."""
+    where = 'cgi odd uploads'
+    with open(os.path.join(www, 'oddupload.lc'), 'w', newline='\n') as f:
+        f.write(ODD_UPLOAD_PAGE)
+    for what, headers, wanted in ODD_UPLOADS:
+        body = ('--XyZ\r\n%s\r\n\r\ndata\r\n--XyZ--\r\n' % headers).encode()
+        try:
+            r = CgiTransport(engine, www).send(request('oddupload.lc', method='POST', body=body,
+                                                       content_type='multipart/form-data; boundary=XyZ'))
+        except (OSError, subprocess.SubprocessError) as e:
+            results.add(where, what, False, repr(e))
+            continue
+        field = 'note' if wanted.startswith('note') else 'file'
+        results.add(where, what, r.returncode == 0 and r.field('end') == 'yes' and r.field(field) == wanted,
+                    'exit %s, %s, stderr %r' % (r.returncode, r.describe(), r.stderr[:200]))
+
+
 def run_unescaped(engine, www, results):
     """A query and a cookie with characters that nobody escaped, as some
     programs send them. The page has them as it has the escaped ones, as
@@ -1865,6 +1907,7 @@ def main(argv=None):
         run_no_document_root(engine, www, results, p.family == 'windows')
         run_body_in_pieces(engine, www, results)
         run_broken_off_form(engine, www, results)
+        run_odd_uploads(engine, www, results)
         run_unescaped(engine, www, results)
         if args.memcheck != 'no':
             valgrind = shutil.which('valgrind') if p.family == 'linux' else None

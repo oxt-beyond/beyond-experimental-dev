@@ -1569,8 +1569,9 @@ inline void __OXTCRefMarkDelimitedChunkRangeForEval(OXTExecContext& ctxt,
     else if (p_first == 0)
         p_first = 1;
     
+    // (It always finds a range)
     OXTRange t_range;
-    OXTStringForwardDelimitedRegion((OXTStringRef)x_mark . text,
+    (void)OXTStringForwardDelimitedRegion((OXTStringRef)x_mark . text,
                                    OXTRangeMakeMinMax(x_mark . start, x_mark . finish),
                                    p_delimiter,
                                    OXTRangeMakeMinMax((uindex_t)(p_first - 1), (uindex_t)p_last),

@@ -354,7 +354,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_value_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -1199,7 +1199,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_size);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -1443,7 +1443,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_size);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 	
 	//////////
@@ -1581,7 +1581,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_char_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 
 	//////////
@@ -1675,7 +1675,7 @@ public:
 	void Shrink(uindex_t p_new_size)
 	{
 		OXTAssert(p_new_size <= m_byte_count);
-		Resize(p_new_size);
+		(void)Resize(p_new_size);
 	}
 	
 	//////////

@@ -49,8 +49,8 @@ public:
 	{
 		// (If it could not be worked out, the error is there too, and the operator
 		// adds its own to it.)
-		if (!ctxt . HasError())
-			OXTExecTypeCopy(m_value, r_value);
+		if (!ctxt . HasError() && !OXTExecTypeCopy(m_value, r_value))
+			ctxt . Throw();
 	}
 
 private:

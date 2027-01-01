@@ -44,6 +44,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "osspec.h"
 #include "uidc.h"
 #include "license.h"
+#include "nomemory.h"
 #include "debug.h"
 #include "param.h"
 #include "property.h"
@@ -652,7 +653,11 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                 if (!OXTDataMutableCopyAndRelease((OXTDataRef)p_var . mark . text, &t_data))
                     return;
                 
-                /* UNCHECKED */ OXTDataReplace(*t_data, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish), (OXTDataRef)p_value);
+                if (!OXTDataReplace(*t_data, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish), (OXTDataRef)p_value))
+                {
+                    ctxt . Throw();
+                    return;
+                }
                 p_var . variable -> set(ctxt, *t_data, kOXTVariableSetInto);
             }
             else
@@ -695,7 +700,11 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                 if (!OXTStringMutableCopyAndRelease((OXTStringRef)p_var . mark . text, &t_string))
                     return;
             
-                /* UNCHECKED */ OXTStringReplace(*t_string, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish), *t_value_string);
+                if (!OXTStringReplace(*t_string, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish), *t_value_string))
+                {
+                    ctxt . Throw();
+                    return;
+                }
                 p_var . variable -> set(ctxt, *t_string, kOXTVariableSetInto);
             }
             else
@@ -1116,9 +1125,14 @@ static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, O
                 t_exp_range = OXTRangeMakeMinMax(t_start_offset, t_offset);
 
                 OXTAutoStringRef t_expression;
-                /* UNCHECKED */ OXTStringCopySubstring(p_script, t_exp_range, &t_expression);
+                if (!OXTStringCopySubstring(p_script, t_exp_range, &t_expression))
+                {
+                    OXTNoMemoryTellScript();
+                    t_expression = kOXTEmptyString;
+                }
 
                 OXTParameter *newparam = new (nothrow) OXTParameter;
+                OXTMust(newparam != nullptr);
 
                 // MW-2011-08-11: [[ Bug 9668 ]] Make sure we copy 'pdata' if we use it, since
                 //   mptr (into which it points) only lasts as long as this method call.
@@ -1157,8 +1171,7 @@ static void OXTEngineSplitScriptIntoMessageAndParameters(OXTExecContext& ctxt, O
 	}
 	
     OXTAutoStringRef t_msg;
-    /* UNCHECKED */ OXTStringCopySubstring(p_script, t_msg_range, &t_msg);
-	/* UNCHECKED */ OXTNameCreate(*t_msg, r_message);
+    OXTMust(OXTStringCopySubstring(p_script, t_msg_range, &t_msg) && OXTNameCreate(*t_msg, r_message));
 	r_params = params;
 }
 
@@ -1221,7 +1234,7 @@ static void OXTEngineSendOrCall(OXTExecContext& ctxt, OXTStringRef p_script, OXT
         // the empty string.
         
         OXTAutoListRef t_param_list;
-        OXTListCreateMutable(',', &t_param_list);
+        OXTMust(OXTListCreateMutable(',', &t_param_list));
         OXTParameter *t_param_ptr;
         t_param_ptr = t_params;
         
@@ -1807,7 +1820,11 @@ void OXTEngineDoEvalUuid(OXTExecContext& ctxt, OXTStringRef p_namespace_id, OXTS
     OXTUuid t_namespace, t_uuid;
     // Attempt to convert it to a uuid.
     OXTAutoMallocPointer<char> t_namespace_id;
-    /* UNCHECKED */ OXTStringConvertToCString(p_namespace_id, &t_namespace_id);
+    if (!OXTStringConvertToCString(p_namespace_id, &t_namespace_id))
+    {
+        ctxt . Throw();
+        return;
+    }
     
     if (!OXTUuidFromCString(*t_namespace_id, t_namespace))
     {
@@ -1815,12 +1832,9 @@ void OXTEngineDoEvalUuid(OXTExecContext& ctxt, OXTStringRef p_namespace_id, OXTS
         return;
     }
     
-    if (p_is_md5)
-        OXTUuidGenerateMD5(t_namespace, p_name, t_uuid);
-    else
-        OXTUuidGenerateSHA1(t_namespace, p_name, t_uuid);
-    
-    if (OXTEngineUuidToStringRef(t_uuid, r_uuid))
+    if ((p_is_md5 ? OXTUuidGenerateMD5(t_namespace, p_name, t_uuid) :
+                    OXTUuidGenerateSHA1(t_namespace, p_name, t_uuid)) &&
+        OXTEngineUuidToStringRef(t_uuid, r_uuid))
         return;
     
     ctxt . Throw();

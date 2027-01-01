@@ -266,6 +266,7 @@
   "src/native-layer.cpp",
   "src/nativechars.cpp",
   "src/network-settings.cpp",
+  "src/nomemory.cpp",
   "src/notificationqueue.cpp",
   "src/notify.cpp",
   "src/numbertext.cpp",

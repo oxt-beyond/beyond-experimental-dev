@@ -320,18 +320,18 @@ void OXTPickExecPickOptionByIndex(OXTExecContext &ctxt, int p_chunk_type, OXTStr
         {
             t_success = OXTStringCopySubstring(p_option_lists[i], OXTRangeMakeMinMax(t_old_offset, t_new_offset), t_option);
             if (t_success)
-                t_options . Push(t_option);
+                OXTMust(t_options . Push(t_option));
             
             t_old_offset = t_new_offset + 1;
         }
         // Append the remaining part of the options
-        t_success = OXTStringCopySubstring(p_option_lists[i], OXTRangeMakeMinMax(t_old_offset, OXTStringGetLength(p_option_lists[i])), t_option);
+        t_success = t_success && OXTStringCopySubstring(p_option_lists[i], OXTRangeMakeMinMax(t_old_offset, OXTStringGetLength(p_option_lists[i])), t_option);
         if (t_success)
-            t_options . Push(t_option);
+            OXTMust(t_options . Push(t_option));
         
         t_options . Take(t_pick_list . options, t_pick_list . option_count);
         t_pick_list . initial = p_initial_indices[i];
-        t_pick_lists . Push(t_pick_list);
+        OXTMust(t_pick_lists . Push(t_pick_list));
     }
     
     bool t_cancelled;
@@ -364,8 +364,10 @@ void OXTPickExecPickOptionByIndex(OXTExecContext &ctxt, int p_chunk_type, OXTStr
                     t_success = OXTListAppend(*t_indices, *t_index);
             }
             OXTAutoStringRef t_string;
-			/* UNCHECKED */ OXTListCopyAsString(*t_indices, &t_string);
-            ctxt . SetTheResultToValue(*t_string);
+            if (t_success && OXTListCopyAsString(*t_indices, &t_string))
+                ctxt . SetTheResultToValue(*t_string);
+            else
+                ctxt . Throw();
         }
     }
     
@@ -427,7 +429,11 @@ void OXTPickExecPickPhotoAndResize(OXTExecContext& ctxt, intenum_t p_source, uin
     iptr -> attach(OP_CENTER, false);
     
     OXTAutoDataRef t_text;
-    OXTDataCreateWithBytes((const byte_t *)t_image_data, (uindex_t)t_image_data_size, &t_text);
+    if (!OXTDataCreateWithBytes((const byte_t *)t_image_data, (uindex_t)t_image_data_size, &t_text))
+    {
+        ctxt . Throw();
+        return;
+    }
     iptr -> SetText(ctxt, *t_text);
 }
 

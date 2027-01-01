@@ -56,6 +56,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "globals.h"
 #include "messagepath.h"
+#include "nomemory.h"
 
 // script flush <field chunk>
 // script configure classes tExpr
@@ -161,7 +162,14 @@ void OXTIdeState::SetCommentDelta(uint4 p_line, int1 p_delta)
 {
 	if (p_line > f_line_count)
 	{
-		f_line_properties = (int1 *)realloc(f_line_properties, sizeof(int1) * p_line);
+		int1 *t_properties;
+		t_properties = (int1 *)realloc(f_line_properties, sizeof(int1) * p_line);
+		if (t_properties == nullptr)
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
+		f_line_properties = t_properties;
 		memset(f_line_properties + f_line_count, 0, p_line - f_line_count);
 		f_line_count = p_line;
 	}
@@ -464,8 +472,8 @@ static uint1 commit_style(OXTColourizeStyle& p_style)
 
 	if (t_index == s_script_style_count && s_script_style_count < 256)
 	{
+		OXTMust(OXTMemoryReallocate(s_script_styles, sizeof(OXTColourizeStyle) * (s_script_style_count + 1), s_script_styles));
 		s_script_style_count += 1; 
-		s_script_styles = (OXTColourizeStyle *)realloc(s_script_styles, sizeof(OXTColourizeStyle) * s_script_style_count);
 		memset(&s_script_styles[t_index], 0, sizeof(OXTColourizeStyle));
 	}
 	else if (t_index == s_script_style_count)
@@ -505,8 +513,8 @@ void OXTIdeScriptConfigure::exec_ctxt(OXTExecContext &ctxt)
                 OXTNewAutoNameRef t_attr_key;
                 OXTAutoStringRef t_attr_value;
 
-                /* UNCHECKED */ OXTStringFormat(t_attr_key_string, "%s attributes", s_script_class_names[t_class]);
-                /* UNCHECKED */ OXTNameCreateAndRelease(t_attr_key_string, &t_attr_key);
+                OXTMust(OXTStringFormat(t_attr_key_string, "%s attributes", s_script_class_names[t_class]));
+                OXTMust(OXTNameCreateAndRelease(t_attr_key_string, &t_attr_key));
 
                 if (ctxt . CopyOptElementAsString(*t_settings, *t_attr_key, false, &t_attr_value))
                 {
@@ -519,8 +527,8 @@ void OXTIdeScriptConfigure::exec_ctxt(OXTExecContext &ctxt)
                 OXTNewAutoNameRef t_colour_key;
                 OXTAutoStringRef t_colour_value;
 
-                /* UNCHECKED */ OXTStringFormat(t_colour_key_string, "%s color", s_script_class_names[t_class]);
-                /* UNCHECKED */ OXTNameCreateAndRelease(t_colour_key_string, &t_colour_key);
+                OXTMust(OXTStringFormat(t_colour_key_string, "%s color", s_script_class_names[t_class]));
+                OXTMust(OXTNameCreateAndRelease(t_colour_key_string, &t_colour_key));
 
                 if (ctxt . CopyOptElementAsString(*t_settings, *t_colour_key, false, &t_colour_value))
                 {
@@ -558,8 +566,8 @@ void OXTIdeScriptConfigure::exec_ctxt(OXTExecContext &ctxt)
                 OXTNewAutoNameRef t_attr_key;
                 OXTAutoStringRef t_attr_value;
 
-                /* UNCHECKED */ OXTStringFormat(t_attr_key_string, "%s attributes", s_script_keywords[t_keyword]);
-                /* UNCHECKED */ OXTNameCreateAndRelease(t_attr_key_string, &t_attr_key);
+                OXTMust(OXTStringFormat(t_attr_key_string, "%s attributes", s_script_keywords[t_keyword]));
+                OXTMust(OXTNameCreateAndRelease(t_attr_key_string, &t_attr_key));
 
                 if (ctxt . CopyOptElementAsString(*t_settings, *t_attr_key, false, &t_attr_value))
                 {
@@ -575,8 +583,8 @@ void OXTIdeScriptConfigure::exec_ctxt(OXTExecContext &ctxt)
                 OXTNewAutoNameRef t_colour_key;
                 OXTAutoStringRef t_colour_value;
 
-                /* UNCHECKED */ OXTStringFormat(t_colour_key_string, "%s color", s_script_keywords[t_keyword]);
-                /* UNCHECKED */ OXTNameCreateAndRelease(t_colour_key_string, &t_colour_key);
+                OXTMust(OXTStringFormat(t_colour_key_string, "%s color", s_script_keywords[t_keyword]));
+                OXTMust(OXTNameCreateAndRelease(t_colour_key_string, &t_colour_key));
 
                 if (ctxt . CopyOptElementAsString(*t_settings, *t_colour_key, false, &t_colour_value))
                 {
@@ -1195,7 +1203,12 @@ static void tokenize_stringref_line(OXTStringRef p_string, uint4 p_in_nesting, u
     if (OXTStringCanBeNative(p_string))
     {
         OXTAutoStringRefAsCString t_cstring;
-        t_cstring . Lock(p_string);
+        if (!OXTOrTellScript(t_cstring . Lock(p_string)))
+        {
+            r_min_nesting = p_in_nesting;
+            r_out_nesting = p_in_nesting;
+            return;
+        }
         
         tokenize((unsigned char*) *t_cstring, t_length, p_in_nesting, r_out_nesting, r_min_nesting, p_callback, p_context);
         return;
@@ -1871,7 +1884,7 @@ void OXTIdeScriptDescribe::exec_ctxt(OXTExecContext &ctxt)
     t_status = true;
 
     OXTAutoListRef t_return_list;
-    OXTListCreateMutable('\n', &t_return_list);
+    OXTMust(OXTListCreateMutable('\n', &t_return_list));
 
 	switch(f_type)
 	{
@@ -1892,7 +1905,7 @@ void OXTIdeScriptDescribe::exec_ctxt(OXTExecContext &ctxt)
     if (t_status)
     {
         OXTAutoStringRef t_string;
-        OXTListCopyAsString(*t_return_list, &t_string);
+        OXTMust(OXTListCopyAsString(*t_return_list, &t_string));
         ctxt . SetTheResultToValue(*t_string);
     }
     else
@@ -2023,7 +2036,7 @@ void OXTIdeScriptTokenize::exec_ctxt(OXTExecContext& ctxt)
         OXTScriptPoint sp(ctxt, *t_script);
         OXTAutoListRef t_output_list;
 
-        OXTListCreateMutable('\t', &t_output_list);
+        OXTMust(OXTListCreateMutable('\t', &t_output_list));
 
         // This flag will be set if the last thing we output was a newline
         bool t_first_on_line;
@@ -2045,7 +2058,7 @@ void OXTIdeScriptTokenize::exec_ctxt(OXTExecContext& ctxt)
             Symbol_type t_type;
 
             OXTAutoStringRef t_token_value;
-            OXTStringCreateMutable(0, &t_token_value);
+            OXTMust(OXTStringCreateMutable(0, &t_token_value));
 
             // Fetch the next token - and return an error in the result if
             // its lexically malformed.
@@ -2071,7 +2084,7 @@ void OXTIdeScriptTokenize::exec_ctxt(OXTExecContext& ctxt)
                 // Output a line break but only if we aren't already first on
                 // the line
                 if (!t_first_on_line)
-                    OXTStringAppendChar(*t_token_value, '\n');
+                    OXTOrTellScript(OXTStringAppendChar(*t_token_value, '\n'));
 
                 // Set the first on line flag to stop a tab being output before
                 // the next token
@@ -2084,7 +2097,13 @@ void OXTIdeScriptTokenize::exec_ctxt(OXTExecContext& ctxt)
             // to adjust so we get the quotes back.
             OXTAutoStringRef t_token;
             if (t_type == ST_LIT)
-                OXTStringFormat(&t_token, "\"%@\"", sp . gettoken_stringref());
+            {
+                if (!OXTStringFormat(&t_token, "\"%@\"", sp . gettoken_stringref()))
+                {
+                    ctxt . Throw();
+                    return;
+                }
+            }
             else
                 t_token = sp . gettoken_stringref();
 
@@ -2127,21 +2146,19 @@ void OXTIdeScriptTokenize::exec_ctxt(OXTExecContext& ctxt)
             // If we don't want location info, just concatenate the token. Otherwise
             // output line and row first.
             if (!m_with_location)
-                OXTStringAppend(*t_token_value, *t_token);
+                OXTOrTellScript(OXTStringAppend(*t_token_value, *t_token));
             else
-            {
-                OXTStringAppendFormat(*t_token_value, "%u,%u %@", sp . getline(), sp . getpos(), *t_token);
-            }
+                OXTOrTellScript(OXTStringAppendFormat(*t_token_value, "%u,%u %@", sp . getline(), sp . getpos(), *t_token));
 
             // We are no longer the first on the line
             t_first_on_line = false;
-            OXTListAppend(*t_output_list, *t_token_value);
+            OXTOrTellScript(OXTListAppend(*t_output_list, *t_token_value));
         }
 
         // We have our output, so now set the chunk back to it
         OXTAutoStringRef t_list_as_string;
-        /* UNCHECKED */ OXTListCopyAsString(*t_output_list, &t_list_as_string);
-        t_success = m_script -> set(ctxt, PT_INTO, *t_list_as_string);
+        t_success = OXTListCopyAsString(*t_output_list, &t_list_as_string) &&
+                    m_script -> set(ctxt, PT_INTO, *t_list_as_string);
     }
 
     if (!t_success)
@@ -2564,7 +2581,7 @@ struct OXTIdeFilterControlsVisitor: public OXTObjectVisitor
         : m_ctxt(ctxt), m_property(p_property), m_operator(p_operator)
     {
         m_pattern = OXTValueRetain(p_pattern);
-        OXTListCreateMutable('\n', m_value);
+        OXTMust(OXTListCreateMutable('\n', m_value));
     }
 
     ~OXTIdeFilterControlsVisitor()
@@ -2600,7 +2617,7 @@ struct OXTIdeFilterControlsVisitor: public OXTObjectVisitor
                         t_pos++;
                     }
                 }
-                OXTNumberCreateWithUnsignedInteger(t_count, (OXTNumberRef&)&t_left_value);
+                OXTMust(OXTNumberCreateWithUnsignedInteger(t_count, (OXTNumberRef&)&t_left_value));
             }
             break;
             case kOXTIdeFilterPropertyName:
@@ -2616,7 +2633,7 @@ struct OXTIdeFilterControlsVisitor: public OXTObjectVisitor
                     t_left_value = kOXTFalse;
                 break;
             case kOXTIdeFilterPropertyType:
-                OXTStringCreateWithNativeChars((char_t*)p_object -> gettypestring(), OXTCStringLength(p_object -> gettypestring()), (OXTStringRef&)&t_left_value);
+                OXTMust(OXTStringCreateWithNativeChars((char_t*)p_object -> gettypestring(), OXTCStringLength(p_object -> gettypestring()), (OXTStringRef&)&t_left_value));
                 break;
 			case kOXTIdeFilterPropertyNone:
 				break;
@@ -2684,7 +2701,7 @@ struct OXTIdeFilterControlsVisitor: public OXTObjectVisitor
         }
 
         if (t_accept)
-            OXTListAppendFormat(m_value, "%d,%d", p_object -> getid(), m_card_id);
+            OXTOrTellScript(OXTListAppendFormat(m_value, "%d,%d", p_object -> getid(), m_card_id));
 
         return true;
 	}

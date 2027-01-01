@@ -112,7 +112,8 @@ bool OXTFiltersUrlEncode(OXTStringRef p_source, bool p_use_utf8, OXTStringRef& r
             }
             while (*sptr);
         }
-        buffer . Shrink(dptr - buffer . Chars());
+        if (t_success)
+            buffer . Shrink(dptr - buffer . Chars());
     }
 
     OXTMemoryDeleteArray(t_chars);

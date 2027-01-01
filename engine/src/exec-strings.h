@@ -117,7 +117,8 @@ void OXTStringsExecFilterExpression(OXTExecContext& ctxt, OXTStringRef p_source,
 void OXTStringsEvalIsAscii(OXTExecContext& ctxt, OXTValueRef p_string, bool& r_result);
 void OXTStringsEvalIsNotAscii(OXTExecContext& ctxt, OXTValueRef p_string, bool& r_result);
 
-void OXTStringsExecSort(OXTExecContext& ctxt, Sort_type p_dir, Sort_type p_form, OXTStringRef *p_strings_array, uindex_t p_count, OXTExpression *p_by, OXTStringRef*& r_sorted_array, uindex_t& r_sorted_count);
+// (False if there is no memory for it)
+bool OXTStringsExecSort(OXTExecContext& ctxt, Sort_type p_dir, Sort_type p_form, OXTStringRef *p_strings_array, uindex_t p_count, OXTExpression *p_by, OXTStringRef*& r_sorted_array, uindex_t& r_sorted_count);
 
 // The lines or items of a text in order. The first one says whether it could; the second one says
 // so in the script's error

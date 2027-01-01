@@ -33,6 +33,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #ifdef _SERVER
 #include "srvoutput.h"
 #include "srvscript.h"
+#include "nomemory.h"
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -230,7 +231,7 @@ void OXTServerExecPutMarkupUnicode(OXTExecContext& ctxt, OXTDataRef p_value)
 void OXTServerExecPutCookie(OXTExecContext& ctxt, OXTStringRef p_name, OXTStringRef p_value, uinteger_t p_expires, OXTStringRef p_path, OXTStringRef p_domain, bool p_is_secure, bool p_http_only)
 {
 #ifdef _SERVER
-	OXTServerSetCookie(p_name, p_value, p_expires, p_path, p_domain, p_is_secure, p_http_only);
+	OXTOrTellIfNoMemory(OXTServerSetCookie(p_name, p_value, p_expires, p_path, p_domain, p_is_secure, p_http_only));
 #endif
 }
 

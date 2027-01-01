@@ -38,6 +38,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "flst.h"
 
 #include "graphics_util.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -399,7 +400,11 @@ void OXTFontBreakText(OXTFontRef p_font, OXTStringRef p_text, OXTRange p_range, 
             t_range = OXTRangeMake(t_offset, t_break_point);
 
         OXTAutoStringRef t_temp;
-        /* UNCHECKED */ OXTFontTextCopyPiece(p_text, t_range, p_rtl, p_measure, &t_temp);
+        if (!OXTFontTextCopyPiece(p_text, t_range, p_rtl, p_measure, &t_temp))
+        {
+            OXTNoMemoryTellScript();
+            return;
+        }
         p_callback(p_font, *t_temp, OXTRangeMake(0, OXTStringGetLength(*t_temp)), p_callback_data);
         
         // Explicitly show breaking points
@@ -592,8 +597,10 @@ void OXTFontDrawTextSubstring(OXTGContextRef p_gcontext, coord_t x, coord_t y, O
         // AL-2014-08-20: [[ Bug 13186 ]] Ensure strings which skip go through the breaking algorithm
         //  don't get permanently converted to UTF-16 when drawn
         OXTAutoStringRef t_temp;
-        /* UNCHECKED */ OXTStringMutableCopy(p_text, &t_temp);
-        OXTFontDrawTextCallback(p_font, *t_temp, p_range, &ctxt);
+        if (OXTStringMutableCopy(p_text, &t_temp))
+            OXTFontDrawTextCallback(p_font, *t_temp, p_range, &ctxt);
+        else
+            OXTNoMemoryTellScript();
     }
 }
 
@@ -796,7 +803,10 @@ Exec_stat OXTF_parsetextatts(Properties which, OXTStringRef data,
 			//   fontname.
 			uindex_t t_offset;
 			if (OXTStringFirstIndexOfChar(data, ',', 0, kOXTCompareExact, t_offset))
-				/* UNCHECKED */ OXTStringCopySubstring(data, OXTRangeMakeMinMax(t_offset + 1, OXTStringGetLength(data)), fname);
+			{
+				if (!OXTStringCopySubstring(data, OXTRangeMakeMinMax(t_offset + 1, OXTStringGetLength(data)), fname))
+					return ES_ERROR;
+			}
 			else
 				fname = OXTValueRetain(data);
 		}
@@ -847,7 +857,8 @@ Exec_stat OXTF_parsetextatts(Properties which, OXTStringRef data,
                         t_end_pos = t_comma;
                     
                     OXTAutoStringRef tdata;
-                    /* UNCHECKED */ OXTStringCopySubstring(data, OXTRangeMakeMinMax(t_start_pos, t_end_pos), &tdata);
+                    if (!OXTStringCopySubstring(data, OXTRangeMakeMinMax(t_start_pos, t_end_pos), &tdata))
+                        return ES_ERROR;
                     t_end_pos++;
                     if (OXTF_setweightstring(style, *tdata))
 						continue;
@@ -933,14 +944,14 @@ Exec_stat OXTF_unparsetextatts(Properties which, uint4 flags, OXTStringRef name,
 	case P_TEXT_HEIGHT:
         {
         OXTAutoNumberRef t_height;
-        /* UNCHECKED */ OXTNumberCreateWithUnsignedInteger(height, &t_height);
+        OXTMust(OXTNumberCreateWithUnsignedInteger(height, &t_height));
         r_result = OXTValueRetain(*t_height);
 		break;
         }
 	case P_TEXT_SIZE:
         {
         OXTAutoNumberRef t_size;
-        /* UNCHECKED */ OXTNumberCreateWithUnsignedInteger(size, &t_size);
+        OXTMust(OXTNumberCreateWithUnsignedInteger(size, &t_size));
             r_result = OXTValueRetain(*t_size);
 		break;
         }
@@ -955,26 +966,26 @@ Exec_stat OXTF_unparsetextatts(Properties which, uint4 flags, OXTStringRef name,
 			if (r_result != nil)
                 OXTValueRelease(r_result);
             OXTAutoListRef t_list;
-            /* UNCHECKED */ OXTListCreateMutable(',', &t_list);
+            OXTMust(OXTListCreateMutable(',', &t_list));
 			if (OXTF_getweightint(style) != OXTFW_MEDIUM)
-                OXTListAppendCString(*t_list, OXTF_getweightstring(style));
+                OXTMust(OXTListAppendCString(*t_list, OXTF_getweightstring(style)));
 			if (style & FA_ITALIC || style & FA_OBLIQUE)
-                OXTListAppendCString(*t_list, OXTF_getslantlongstring(style));
+                OXTMust(OXTListAppendCString(*t_list, OXTF_getslantlongstring(style)));
 			if (style & FA_BOX)
-                OXTListAppendCString(*t_list, OXTboxstring);
+                OXTMust(OXTListAppendCString(*t_list, OXTboxstring));
 			if (style & FA_3D_BOX)
-                OXTListAppendCString(*t_list, OXTthreedboxstring);
+                OXTMust(OXTListAppendCString(*t_list, OXTthreedboxstring));
 			if (style & FA_UNDERLINE)
-                OXTListAppendCString(*t_list, OXTunderlinestring);
+                OXTMust(OXTListAppendCString(*t_list, OXTunderlinestring));
 			if (style & FA_STRIKEOUT)
-                OXTListAppendCString(*t_list, OXTstrikeoutstring);
+                OXTMust(OXTListAppendCString(*t_list, OXTstrikeoutstring));
 			if (style & FA_LINK)
-                OXTListAppendCString(*t_list, OXTlinkstring);
+                OXTMust(OXTListAppendCString(*t_list, OXTlinkstring));
 			if (OXTF_getexpandint(style) != FE_NORMAL)
-                OXTListAppendCString(*t_list, OXTF_getexpandstring(style));
+                OXTMust(OXTListAppendCString(*t_list, OXTF_getexpandstring(style)));
             
             OXTAutoStringRef t_string;
-            /* UNCHECKED */ OXTListCopyAsString(*t_list, &t_string);
+            OXTMust(OXTListCopyAsString(*t_list, &t_string));
             r_result = OXTValueRetain(*t_string);
 		}
 		break;

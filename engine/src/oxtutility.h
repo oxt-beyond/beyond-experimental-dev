@@ -164,9 +164,12 @@ void OXTU_break_string(const OXTString &s, OXTString *&ptrs, uint2 &nptrs, Boole
 ////////////////////////////////////////////////////////////////////////////////
 
 #ifndef _DEBUG_MEMORY
-// Makes an array (new[]) of nsize elements out of one of osize, or out of none
+// Makes an array (new[]) of nsize elements out of one of osize, or out of none. Without memory
+// for it the program ends (OXTMust): what can get large is for OXTU_tryrealloc.
 void OXTU_realloc(char **data, uint4 osize, uint4 nsize, uint4 csize);
 #endif
+// The same, but false if there is no memory for it: then the old array is still there
+bool OXTU_tryrealloc(char **data, uint4 osize, uint4 nsize, uint4 csize);
 
 // The system's isnan and isfinite, which are macros in the headers of some
 bool OXTS_isnan(double p_number);

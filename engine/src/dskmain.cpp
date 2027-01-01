@@ -66,12 +66,12 @@ static uint2 nvars;
 static void create_var(OXTStringRef p_var)
 {
 	OXTAutoStringRef t_vname;
-	/* UNCHECKED */ OXTStringFormat(&t_vname, "$%d", nvars++);
+	OXTMust(OXTStringFormat(&t_vname, "$%d", nvars++));
 	
 	OXTVariable *tvar;
 	OXTNewAutoNameRef t_name;
-	/* UNCHECKED */ OXTNameCreate(*t_vname, &t_name);
-	/* UNCHECKED */ OXTVariable::ensureglobal(*t_name, tvar);
+	OXTMust(OXTNameCreate(*t_vname, &t_name));
+	OXTMust(OXTVariable::ensureglobal(*t_name, tvar));
 	tvar->setvalueref(p_var);
 
 	OXTStartupAddStack(p_var);
@@ -80,7 +80,7 @@ static void create_var(OXTStringRef p_var)
 static void create_var(uint4 p_v)
 {
 	OXTVariable *tvar;
-	/* UNCHECKED */ OXTVariable::ensureglobal(OXTNAME("$#"), tvar);
+	OXTMust(OXTVariable::ensureglobal(OXTNAME("$#"), tvar));
 	tvar->setnvalue(p_v);
 }
 
@@ -130,7 +130,7 @@ void X_get_startup_error(OXTStringRef& r_reason, bool& r_is_told)
 	r_is_told = s_told_startup_error != nullptr;
 	if (r_is_told)
 	{
-		/* UNCHECKED */ OXTStringCreateWithCString(s_told_startup_error, r_reason);
+		OXTMust(OXTStringCreateWithCString(s_told_startup_error, r_reason));
 		return;
 	}
 
@@ -196,8 +196,8 @@ bool X_init(const X_init_options& p_options)
 	// Make sure certain things are already created before OXTS_init. This is
 	// required right now because the Windows OXTS_init uses OXTS_query_registry
 	// which needs these things.
-	/* UNCHECKED */ OXTErrorsInitialize();
-	/* UNCHECKED */ OXTScriptResultInitialize();
+	OXTMust(OXTErrorsInitialize());
+	OXTMust(OXTScriptResultInitialize());
 #endif
 
 #ifdef _WINDOWS_DESKTOP
@@ -222,7 +222,7 @@ bool X_init(const X_init_options& p_options)
     if (!OXTStringsInitialize())
         return false;
 		
-	OXTSCommandLineSetName (argv[0]);
+	(void)OXTSCommandLineSetName (argv[0]);
 
 	if (OXTModeIsExecutableFirstArgument())
 		create_var(argv[0]);
@@ -230,7 +230,7 @@ bool X_init(const X_init_options& p_options)
 	/* This list will be used to set the argument list returned by
 	 * OXTSCommandLineGetArguments(). */
 	OXTAutoProperListRef t_arguments;
-	/* UNCHECKED */ OXTProperListCreateMutable (&t_arguments);
+	OXTMust(OXTProperListCreateMutable (&t_arguments));
 
 	for (int i = 1; i < argc; i++)
 	{
@@ -239,7 +239,7 @@ bool X_init(const X_init_options& p_options)
 		{
 			if (++i >= argc || OXTStringGetCharAtIndex(argv[i], 0) == '-')
 				return tell_startup_error("bad display name");
-            /* UNCHECKED */ OXTStringConvertToCString(argv[i], t_screen_options.display_name);
+            OXTMust(OXTStringConvertToCString(argv[i], t_screen_options.display_name));
 			continue;
 		}
 		
@@ -345,10 +345,10 @@ bool X_init(const X_init_options& p_options)
 		}
 		
 		create_var(argv[i]);
-		/* UNCHECKED */ OXTProperListPushElementOntoBack (*t_arguments, argv[i]);
+		OXTMust(OXTProperListPushElementOntoBack (*t_arguments, argv[i]));
 	}
 	create_var(nvars);
-	/* UNCHECKED */ OXTSCommandLineSetArguments (*t_arguments);
+	OXTMust(OXTSCommandLineSetArguments (*t_arguments));
 
 	if (!X_open(argc, argv, envp))
 		return false;

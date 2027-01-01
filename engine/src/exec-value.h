@@ -108,7 +108,8 @@ bool OXTExecTypeIsNumber(OXTExecValueType p_type);
 // false means only that the number is not immediately to hand, not that the
 // value could not be converted to one.
 bool OXTExecTypeFetchKnownNumber(const OXTExecValue& p_value, real64_t& r_number);
-void OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest);
+// False if there is no memory for the copy: then r_dest is nothing
+[[nodiscard]] bool OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest);
 
 // Defined for convenience in exec-interface-field-chunk.cpp
 // where the template system needs only one parameter

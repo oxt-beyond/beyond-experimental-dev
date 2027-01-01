@@ -151,7 +151,7 @@ void OutputWriteXmlS(const char *p_left, const char *p_string, const char *p_rig
 	}
 	else
 	{
-		/* UNCHECKED */ abort();
+		abort();
 	}
 }
 

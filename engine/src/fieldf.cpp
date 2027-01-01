@@ -1630,7 +1630,7 @@ void OXTField::typetext(OXTStringRef newtext)
 		unselect(False, True);
 	
 	OXTAutoStringRef t_remaining;
-	/* UNCHECKED */ OXTStringCreateMutable(0, &t_remaining);
+	OXTMust(OXTStringCreateMutable(0, &t_remaining));
 	if (OXTStringGetLength(newtext) < MAX_PASTE_MESSAGES)
 	{
 		uindex_t t_index = 0;
@@ -1639,11 +1639,11 @@ void OXTField::typetext(OXTStringRef newtext)
 		{
 			// Send the next character in the buffer as a key down event
 			OXTAutoStringRef t_string;
-			/* UNCHECKED */ OXTStringCopySubstring(newtext, OXTRangeMake(t_index, 1), &t_string);
+			OXTMust(OXTStringCopySubstring(newtext, OXTRangeMake(t_index, 1), &t_string));
 			if (message_with_valueref_args(OXTM_key_down, *t_string) != ES_NORMAL)
 			{
 				// Nothing responded to the key; keep it as text
-				/* UNCHECKED */ OXTStringAppendChar(*t_remaining, OXTStringGetCharAtIndex(newtext, t_index));
+				OXTMust(OXTStringAppendChar(*t_remaining, OXTStringGetCharAtIndex(newtext, t_index)));
 			}
 			
 			// Key up event then move on

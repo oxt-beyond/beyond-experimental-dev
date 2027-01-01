@@ -336,7 +336,7 @@ const OXTDisplayList& OXTUIDC::getdisplays(bool p_effective)
 	
 	if (m_displays . get_count() == 0)
 	{
-		/* UNCHECKED */ platform_getdisplays(p_effective, m_displays);
+		(void)platform_getdisplays(p_effective, m_displays);
 		m_displays_effective = p_effective;
 	}
 	
@@ -346,7 +346,7 @@ const OXTDisplayList& OXTUIDC::getdisplays(bool p_effective)
 void OXTUIDC::updatedisplayinfo(bool &r_changed)
 {
 	OXTDisplayList t_displays;
-	/* UNCHECKED */ platform_getdisplays(m_displays_effective, t_displays);
+	(void)platform_getdisplays(m_displays_effective, t_displays);
 
 	r_changed = t_displays != m_displays;
 	m_displays = std::move(t_displays);

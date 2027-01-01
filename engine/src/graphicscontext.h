@@ -28,8 +28,6 @@ class OXTGraphicsContext : public OXTContext
 {
 public:
 	OXTGraphicsContext(OXTGContextRef p_context);
-	OXTGraphicsContext(uint32_t p_width, uint32_t p_height, bool p_alpha);
-	OXTGraphicsContext(uint32_t p_width, uint32_t p_height, uint32_t p_stride, void *p_pixels, bool p_alpha);
 	~OXTGraphicsContext();
 	
 	void begin(bool p_group);

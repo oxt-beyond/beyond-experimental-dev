@@ -1896,12 +1896,14 @@ OXTPlatformControlPart OXTStack::getcontrolsubpart()
 
 //////////
 
-void OXTStack::startparsingscript(OXTObject *p_object, OXTDataRef& r_data)
+bool OXTStack::startparsingscript(OXTObject *p_object, OXTDataRef& r_data)
 {
     unichar_t *t_unicode_string;
     uint32_t t_length;
-    /* UNCHECKED */ OXTStringConvertToUnicode(p_object->_getscript(), t_unicode_string, t_length);
-    /* UNCHECKED */ OXTDataCreateWithBytesAndRelease((byte_t *)t_unicode_string, (t_length + 1) * 2, r_data);
+    if (!OXTStringConvertToUnicode(p_object->_getscript(), t_unicode_string, t_length))
+        return false;
+    OXTMust(OXTDataCreateWithBytesAndRelease((byte_t *)t_unicode_string, (t_length + 1) * 2, r_data));
+    return true;
 }
 
 void OXTStack::stopparsingscript(OXTObject *p_object, OXTDataRef p_data)

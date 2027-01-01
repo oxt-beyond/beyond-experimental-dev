@@ -139,7 +139,8 @@ bool OXTLinuxProcesses::Shell(OXTStringRef p_filename, OXTDataRef& r_data, int& 
     IO_cleanprocesses();
 
     OXTAutoStringRefAsSysString t_shellcmd_sys;
-    /* UNCHECKED */ t_shellcmd_sys.Lock(OXTFilesProcessSettings() . shell_command);
+    if (!t_shellcmd_sys.Lock(OXTFilesProcessSettings() . shell_command))
+        return false;
 
     const char *t_arguments[] = { *t_shellcmd_sys, "-s", NULL };
     OXTUnixProgram t_shell;
@@ -310,8 +311,10 @@ static bool start_program(OXTNameRef p_name, OXTStringRef p_doc, OXTUnixPipe *x_
 
     if (p_doc != NULL && OXTStringGetNativeCharAtIndex(p_doc, 0) != '\0')
     {
+        // (the same for what it is to open)
         OXTAutoStringRefAsSysString t_doc_sys;
-        /* UNCHECKED */ t_doc_sys.Lock(p_doc);
+        if (!t_doc_sys.Lock(p_doc))
+            return OXTUnixStartProgramWithPipes(t_program, x_input, x_output, r_pid);
 
         const char *t_arguments[] = { *t_name_sys, *t_doc_sys, NULL };
         t_program.path = t_arguments[0];
@@ -319,10 +322,11 @@ static bool start_program(OXTNameRef p_name, OXTStringRef p_doc, OXTUnixPipe *x_
         return OXTUnixStartProgramWithPipes(t_program, x_input, x_output, r_pid);
     }
 
-    OXTAutoPointer<char[]> t_line = strclone(*t_name_sys);
+    OXTAutoCustomPointer<char, OXTCStringFree> t_line;
     char **t_arguments;
     uint32_t t_count;
-    if (!OXTUnixSplitCommandLine(*t_line, t_arguments, t_count))
+    if (!OXTCStringClone(*t_name_sys, &t_line) ||
+        !OXTUnixSplitCommandLine(*t_line, t_arguments, t_count))
         return false;
     t_program.path = t_arguments[0];
     t_program.arguments = t_arguments;

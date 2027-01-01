@@ -29,7 +29,8 @@ void OXTUrlResultFinalize(void);
 void OXTUrlResultClear(void);
 bool OXTUrlResultSet(OXTValueRef p_value);
 // What comes of it piece by piece
-void OXTUrlResultAppend(OXTStringRef p_text);
+// False if there is no memory for it
+bool OXTUrlResultAppend(OXTStringRef p_text);
 
 // Not the caller's
 OXTValueRef OXTUrlResultGet(void);

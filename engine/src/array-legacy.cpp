@@ -515,7 +515,7 @@ IO_stat OXTArraySaveToHandleLegacy(OXTArrayRef self, IO_handle p_stream)
 	array_info_context_t t_info;
 	t_info . is_large = false;
 	t_info . non_array_count = 0;
-	OXTArrayApply(self, get_array_info, &t_info);
+	(void)OXTArrayApply(self, get_array_info, &t_info);
 
 	uint32_t t_writable_nfilled;
 	t_writable_nfilled = t_info . non_array_count;
@@ -576,7 +576,8 @@ static bool save_array_to_stream(void *p_context, OXTArrayRef p_array, OXTNameRe
 		break;
     case kOXTValueTypeCodeData:
         t_type = VF_STRING;
-        OXTStringDecode((OXTDataRef)p_value, kOXTStringEncodingNative, false, &t_string_buffer);
+        if (!OXTStringDecode((OXTDataRef)p_value, kOXTStringEncodingNative, false, &t_string_buffer))
+            return false;
         t_str_value = *t_string_buffer;
         break;
 	case kOXTValueTypeCodeNumber:

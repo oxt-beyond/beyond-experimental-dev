@@ -330,7 +330,11 @@ IO_stat OXTObjectInputStream::ReadTranslatedStringRef(OXTStringRef &r_value)
         char_t *t_chars;
         uindex_t t_char_count;
         
-        OXTStringConvertToNative(t_read, t_chars, t_char_count);
+        if (!OXTStringConvertToNative(t_read, t_chars, t_char_count))
+        {
+            OXTValueRelease(t_read);
+            return IO_ERROR;
+        }
 
         IO_translate_text((char *)t_chars, t_char_count);
         
@@ -513,7 +517,8 @@ IO_stat OXTObjectOutputStream::WriteStringRefNew(OXTStringRef p_value, bool p_su
 		uint32_t t_length;
 		t_length = OXTStringGetLength(p_value);
 		OXTAutoMallocPointer<char> t_value;
-		/* UNCHECKED */ OXTStringConvertToCString(p_value, &t_value);
+		if (!OXTStringConvertToCString(p_value, &t_value))
+			return IO_ERROR;
 		t_stat = Write(*t_value, t_length + 1);
 		return t_stat;
 	}
@@ -600,7 +605,8 @@ uint32_t OXTObjectOutputStream::MeasureStringRefNew(OXTStringRef p_string, bool 
     if (p_supports_unicode)
     {
         OXTAutoStringRefAsUTF8String t_utf8_string;
-        /* UNCHECKED */ t_utf8_string . Lock(p_string);
+        // (Only names and such are measured)
+        OXTMust(t_utf8_string . Lock(p_string));
         
         // We write first the size (uint32_t) and then the UTF-8 string.
         return 4 + t_utf8_string . Size();

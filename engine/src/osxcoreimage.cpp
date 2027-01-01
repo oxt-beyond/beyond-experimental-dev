@@ -105,16 +105,15 @@ bool OXTCoreImageEffectBegin(const char *p_name, OXTGImageRef p_source_a, OXTGIm
 		switch(t_type)
 		{
 			case REI_VISUALEFFECT_PARAMETER_TYPE_NUMBER:
-                /* UNCHECKED */ OXTStringToDouble(t_argument -> value, t_parameters -> entries[t_index] . value . number);
+                // (one that isn't a number is 0)
+                if (!OXTStringToDouble(t_argument -> value, t_parameters -> entries[t_index] . value . number))
+                    t_parameters -> entries[t_index] . value . number = 0;
 			break;
 			
 			case REI_VISUALEFFECT_PARAMETER_TYPE_STRING:
-            {
-                char *t_value;
-                /* UNCHECKED */ OXTStringConvertToCString(t_argument -> value, t_value);
-				t_parameters -> entries[t_index] . value . string = t_value;
-                delete t_value;
-            }
+                // (no Core Image effect has a parameter that is text, and
+                // coreimage_visualeffect_begin sets none)
+                t_parameters -> entries[t_index] . value . string = nullptr;
 			break;
 			
 			case REI_VISUALEFFECT_PARAMETER_TYPE_COLOUR:
@@ -161,6 +160,11 @@ bool OXTCoreImageEffectBegin(const char *p_name, OXTGImageRef p_source_a, OXTGIm
 					
 					double *t_new_vector;
 					t_new_vector = (double *)malloc(sizeof(double) * t_count);
+					if (t_new_vector == nullptr)
+					{
+						t_success = false;
+						break;
+					}
 					for(unsigned int t_coeff = 0; t_coeff < t_count; ++t_coeff)
 						t_new_vector[t_coeff] = t_vector[t_coeff];
 						
@@ -174,16 +178,20 @@ bool OXTCoreImageEffectBegin(const char *p_name, OXTGImageRef p_source_a, OXTGIm
 				if (OXTStringBeginsWith(t_argument -> value, OXTSTR("id "), kOXTStringOptionCompareCaseless))
                 {
                     OXTAutoStringRef t_id;
-                    /* UNCHECKED */ OXTStringCopySubstring(t_argument -> value, OXTRangeMakeMinMax(3, OXTStringGetLength(t_argument -> value)), &t_id); 
                     integer_t t_int;
-                    /* UNCHECKED */ OXTStringToInteger(*t_id, t_int);
-					t_image = (OXTImage *)(OXTDefaultStackGet() -> getobjid(CT_IMAGE, t_int));
+                    if (OXTStringCopySubstring(t_argument -> value, OXTRangeMakeMinMax(3, OXTStringGetLength(t_argument -> value)), &t_id) &&
+                        OXTStringToInteger(*t_id, t_int))
+                        t_image = (OXTImage *)(OXTDefaultStackGet() -> getobjid(CT_IMAGE, t_int));
+                    else
+                        t_image = nullptr;
                 }
 				else
                 {
                     OXTNewAutoNameRef t_value;
-                    /* UNCHECKED */ OXTNameCreate(t_argument -> value, &t_value);
-					t_image = (OXTImage *)(OXTDefaultStackGet() -> getobjname(CT_IMAGE, *t_value));
+                    if (OXTNameCreate(t_argument -> value, &t_value))
+                        t_image = (OXTImage *)(OXTDefaultStackGet() -> getobjname(CT_IMAGE, *t_value));
+                    else
+                        t_image = nullptr;
                 }
 				if (t_image != NULL)
 				{
@@ -228,6 +236,8 @@ bool OXTCoreImageEffectBegin(const char *p_name, OXTGImageRef p_source_a, OXTGIm
 		for(unsigned int t_arg = 0; t_arg < t_index; ++t_arg)
 			if (t_parameters -> entries[t_arg] . type == REI_VISUALEFFECT_PARAMETER_TYPE_IMAGE)
 				free(t_parameters -> entries[t_arg] . value . image . data);
+			else if (t_parameters -> entries[t_arg] . type == REI_VISUALEFFECT_PARAMETER_TYPE_VECTOR)
+				free(t_parameters -> entries[t_arg] . value . vector . coefficients);
 	}
 	else
 	{

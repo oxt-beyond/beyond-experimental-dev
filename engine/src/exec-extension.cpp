@@ -81,13 +81,13 @@ static void __rebuild_library_handler_list(void)
     if (OXTextensionshandlermap != nil)
         OXTValueRelease(OXTextensionshandlermap);
     
-    OXTArrayCreateMutable(OXTextensionshandlermap);
+    OXTMust(OXTArrayCreateMutable(OXTextensionshandlermap));
     
     for(OXTLoadedExtension *t_ext = OXTextensions; t_ext != nil; t_ext = t_ext -> next)
         if (OXTScriptIsModuleALibrary(t_ext -> module))
         {
             OXTAutoProperListRef t_handlers;
-            OXTScriptListHandlerNamesOfModule(t_ext -> module, &t_handlers);
+            OXTMust(OXTScriptListHandlerNamesOfModule(t_ext -> module, &t_handlers));
             for(uindex_t i = 0; i < OXTProperListGetLength(*t_handlers); i++)
             {
                 OXTNameRef t_name;
@@ -98,8 +98,8 @@ static void __rebuild_library_handler_list(void)
                     continue;
                 
                 OXTAutoValueRef t_ptr;
-                OXTForeignValueCreate(kOXTPointerTypeInfo, &t_ext, (OXTForeignValueRef&)t_ptr);
-                OXTArrayStoreValue(OXTextensionshandlermap, false, t_name, *t_ptr);
+                OXTMust(OXTForeignValueCreate(kOXTPointerTypeInfo, &t_ext, (OXTForeignValueRef&)t_ptr) &&
+                        OXTArrayStoreValue(OXTextensionshandlermap, false, t_name, *t_ptr));
             }
         }
 }
@@ -208,7 +208,7 @@ void OXTEngineAddExtensionsFromModulesArray(OXTAutoScriptModuleRefArray& p_modul
         OXTAutoStringRef t_message;
         /* It's probably okay not to check this; failures will be
          * dealt with by the following OXTErrorCatch(). */
-        /*UNCHECKED*/ OXTStringFormat(&t_message,
+        (void)OXTStringFormat(&t_message,
                                      "failed to load modules: support modules' names did not begin with '%@'",
                                      OXTScriptGetNameOfModule(t_main));
         

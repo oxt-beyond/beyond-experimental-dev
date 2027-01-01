@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics.h"
 #include "graphics_util.h"
 #include "graphicscontext.h"
+#include "nomemory.h"
 
 #include <algorithm>
 
@@ -211,7 +212,7 @@ void OXTMetaContext::setprintmode(void)
 void OXTMetaContext::save()
 {
 	if (m_saved_stack_index + 1 > m_saved_stack_size)
-		/* UNCHECKED */ OXTMemoryResizeArray(m_saved_stack_size + 1, m_saved_stack, m_saved_stack_size);
+		OXTMust(OXTMemoryResizeArray(m_saved_stack_size + 1, m_saved_stack, m_saved_stack_size));
 	m_saved_stack[m_saved_stack_index++] = {f_clip, f_fill_foreground};
 
 	// What is set from here on is another fill, so that this one stays as it is
@@ -899,10 +900,13 @@ static bool mark_indirect(OXTContext *p_context, OXTMark *p_mark, OXTMark *p_upt
 					p_context -> setbackground(p_mark -> text . background -> colour);
                 
                 OXTAutoStringRef t_string;
-                if (p_mark -> text . unicode_override)
-                    /* UNCHECKED */ OXTStringCreateWithChars((const unichar_t*)p_mark -> text . data, p_mark -> text . length, &t_string);
-                else
-                    /* UNCHECKED */ OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_string);
+                if (p_mark -> text . unicode_override ?
+                    !OXTStringCreateWithChars((const unichar_t*)p_mark -> text . data, p_mark -> text . length, &t_string) :
+                    !OXTStringCreateWithNativeChars((const char_t*)p_mark -> text . data, p_mark -> text . length, &t_string))
+                {
+                    OXTNoMemoryTellScript();
+                    break;
+                }
                 
                 p_context -> drawtext(p_mark -> text . position . x, p_mark -> text . position . y, *t_string, p_mark -> text . font, p_mark -> text . background != NULL,
                                       p_mark -> text . can_break ? kOXTDrawTextBreak : kOXTDrawTextNoBreak, p_mark -> text . right_to_left ? kOXTDrawTextDirectionRTL : kOXTDrawTextDirectionLTR);

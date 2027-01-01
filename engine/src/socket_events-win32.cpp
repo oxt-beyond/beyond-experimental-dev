@@ -220,7 +220,7 @@ static void ask_sockets(uindex_t p_first, OXTAutoArray<ReadySocket>& x_ready)
 			t_socket.events |= kOXTSocketEventException;
 		// (a sender that a listener has heard has the listener's descriptor)
 		if ((t_socket.events & OXTsockets[i]->eventswanted()) != 0)
-			/* UNCHECKED */ x_ready.Push(t_socket);
+			OXTMust(x_ready.Push(t_socket));
 	}
 }
 

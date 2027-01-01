@@ -775,7 +775,7 @@ void OXTWidgetBase::PlaceWidget(OXTWidgetRef p_child, OXTWidgetRef p_other_widge
             return;
         
         uindex_t t_current_offset;
-        OXTProperListFirstIndexOfElement(m_children, p_child, 0, t_current_offset);
+        (void)OXTProperListFirstIndexOfElement(m_children, p_child, 0, t_current_offset);
         if (!OXTProperListRemoveElement(m_children, t_current_offset))
             return;
         

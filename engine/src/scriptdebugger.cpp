@@ -26,6 +26,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "parsedef.h"
 
 #include "actions.h"
+#include "nomemory.h"
 #include "oxterror.h"
 #include "scriptflow.h"
 #include "statemnt.h"
@@ -105,7 +106,7 @@ Exec_stat OXTB_retrystatement(OXTExecContext &ctxt, OXTStatement *p_statement, u
 		   OXTB_retry(ctxt, p_statement -> getline(), p_statement -> getpos(), id, p_own_try))
 	{
 		p_statement -> exec_ctxt(ctxt);
-		t_stat = ctxt . GetExecStat();
+		t_stat = OXTNoMemoryAfterStatement(ctxt, ctxt . GetExecStat());
 		ctxt . IgnoreLastError();
 
 		OXTActionsRunAfterStatement();

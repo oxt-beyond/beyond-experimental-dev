@@ -46,6 +46,23 @@
 			'test/test_values_compared.cpp',
             'test/test_system-file.cpp',
             'test/test_system-library.cpp',
+			'test/test_without_memory.cpp',
+		],
+
+		'conditions':
+		[
+			[
+				# The linker of Linux can send the calls of malloc to the test, which then
+				# lets one of them fail (test/test_without_memory.cpp). Elsewhere the test is empty
+				'OS == "linux"',
+				{
+					'module_test_defines': [ 'OXT_TEST_WITHOUT_MEMORY', ],
+					'module_test_ldflags':
+					[
+						'-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free',
+					],
+				},
+			],
 		],
 	},
 
@@ -136,6 +153,7 @@
 				'src/foundation-list.cpp',
 				'src/foundation-locale.cpp',
 				'src/foundation-math.cpp',
+				'src/foundation-memory.cpp',
 				'src/foundation-name.cpp',
 				'src/foundation-number.cpp',
 				'src/foundation-pickle.cpp',

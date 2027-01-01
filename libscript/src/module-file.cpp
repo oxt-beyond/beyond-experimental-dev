@@ -28,13 +28,13 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 extern "C" OXT_DLLEXPORT_DEF void
 OXTFileExecGetContents (OXTStringRef p_path, OXTDataRef & r_data)
 {
-	/* UNCHECKED */ OXTSFileGetContents (p_path, r_data);
+	(void)OXTSFileGetContents (p_path, r_data);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void
 OXTFileExecSetContents (OXTDataRef p_contents, OXTStringRef p_path)
 {
-	/* UNCHECKED */ OXTSFileSetContents (p_path, p_contents);
+	(void)OXTSFileSetContents (p_path, p_contents);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -42,26 +42,26 @@ OXTFileExecSetContents (OXTDataRef p_contents, OXTStringRef p_path)
 extern "C" OXT_DLLEXPORT_DEF void
 OXTFileExecDeleteFile (OXTStringRef p_path)
 {
-	/* UNCHECKED */ OXTSFileDelete (p_path);
+	(void)OXTSFileDelete (p_path);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void
 OXTFileExecCreateDirectory (OXTStringRef p_path)
 {
-	/* UNCHECKED */ OXTSFileCreateDirectory (p_path);
+	(void)OXTSFileCreateDirectory (p_path);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void
 OXTFileExecDeleteDirectory (OXTStringRef p_path)
 {
-	/* UNCHECKED */ OXTSFileDeleteDirectory (p_path);
+	(void)OXTSFileDeleteDirectory (p_path);
 }
 
 extern "C" OXT_DLLEXPORT_DEF void
 OXTFileExecGetDirectoryEntries (OXTStringRef p_path,
                                OXTProperListRef & r_entries)
 {
-	/* UNCHECKED */ OXTSFileGetDirectoryEntries (p_path, r_entries);
+	(void)OXTSFileGetDirectoryEntries (p_path, r_entries);
 }
 
 ////////////////////////////////////////////////////////////////

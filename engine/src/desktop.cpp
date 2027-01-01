@@ -296,7 +296,7 @@ void OXTPlatformHandleViewFocusSwitched(OXTPlatformWindowRef p_window, uint32_t 
 	{
 		OXTControl *t_control;
         OXTAutoStringRef t_id;
-        /* UNCHECKED */ OXTStringFormat(&t_id, "%d", p_view_id);
+        OXTMust(OXTStringFormat(&t_id, "%d", p_view_id));
         
 		t_control = t_stack -> getcard() -> getchild(CT_ID, *t_id, CT_LAYER, CT_UNDEFINED);
 		if (t_control != nil)

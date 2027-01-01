@@ -39,6 +39,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "graphics.h"
 #include "graphics_util.h"
 #include "font.h"
+#include "nomemory.h"
 
 #include "pathprivate.h"
 
@@ -194,24 +195,6 @@ void OXTGraphicsContext::init(OXTGContextRef p_context)
 OXTGraphicsContext::OXTGraphicsContext(OXTGContextRef p_context)
 {
 	init(p_context);
-}
-
-OXTGraphicsContext::OXTGraphicsContext(uint32_t p_width, uint32_t p_height, bool p_alpha)
-{
-	OXTGContextRef t_context;
-	/* UNCHECKED */ OXTGContextCreate(p_width, p_height, p_alpha, t_context);
-
-	init(t_context);
-	OXTGContextRelease(t_context);
-}
-
-OXTGraphicsContext::OXTGraphicsContext(uint32_t p_width, uint32_t p_height, uint32_t p_stride, void *p_pixels, bool p_alpha)
-{
-	OXTGContextRef t_context;
-	/* UNCHECKED */ OXTGContextCreateWithPixels(p_width, p_height, p_stride, p_pixels, p_alpha, t_context);
-
-	init(t_context);
-	OXTGContextRelease(t_context);
 }
 
 OXTGraphicsContext::~OXTGraphicsContext()
@@ -583,8 +566,8 @@ void OXTGraphicsContext::setdashes(uint16_t p_offset, const uint8_t *p_dashes, u
 	
 	if (p_length > 0)
 	{
-		m_dash_count = p_length;
-		/* UNCHECKED */ OXTMemoryNewArray(m_dash_count, m_dash_lengths);
+		// (Without memory for them it is a line that has none)
+		OXTOrTellScript(OXTMemoryNewArray(p_length, m_dash_lengths, m_dash_count));
 		for (uint32_t i = 0; i < m_dash_count; i++)
 		{
 			// MM-2014-01-21: [[ Bug 11695 ]] Fudge a dash length of 0 to 0.01 - was used previoulsy as start/end cap.
@@ -618,8 +601,8 @@ void OXTGraphicsContext::setfillstyle(uint2 style, OXTPatternRef p, int2 x, int2
 		{
 			t_transform = OXTGAffineTransformPreTranslate(t_transform, x, y);
 			// IM-2014-05-21: [[ HiResPatterns ]] Use the pattern filter value
-			OXTGImageFilter t_filter;
-			/* UNCHECKED */ OXTPatternGetFilter(p, t_filter);
+			OXTGImageFilter t_filter = kOXTGImageFilterNone;
+			OXTPatternGetFilter(p, t_filter);
 			
 			// MM-2014-01-27: [[ UpdateImageFilters ]] Updated to use new libgraphics image filter types (was nearest).
 			OXTGContextSetFillPattern(m_gcontext, t_image, t_transform, t_filter);
@@ -777,10 +760,13 @@ void OXTGraphicsContext::setgradient(OXTGradientFill *p_gradient)
 				break;
 		}
 		
-		/* UNCHECKED */ OXTAutoPointer<OXTGFloat[]> t_stops =
-			new OXTGFloat[p_gradient->ramp_length]();
-		/* UNCHECKED */ OXTAutoPointer<OXTGColor[]> t_colors =
-			new OXTGColor[p_gradient->ramp_length]();
+		OXTAutoArray<OXTGFloat> t_stops;
+		OXTAutoArray<OXTGColor> t_colors;
+		if (!t_stops . New(p_gradient -> ramp_length) || !t_colors . New(p_gradient -> ramp_length))
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
 		for (uint32_t i = 0; i < p_gradient -> ramp_length; i++)
 		{
 			t_stops[i] = (OXTGFloat) p_gradient -> ramp[i] . offset / STOP_INT_MAX;
@@ -795,8 +781,8 @@ void OXTGraphicsContext::setgradient(OXTGradientFill *p_gradient)
 		t_transform . tx = p_gradient -> origin . x;
 		t_transform . ty = p_gradient -> origin . y;
 
-		OXTGContextSetFillGradient(m_gcontext, t_function, t_stops.Get(), t_colors.Get(), p_gradient -> ramp_length, p_gradient -> mirror, p_gradient -> wrap, p_gradient -> repeat, t_transform, t_filter);
-		OXTGContextSetStrokeGradient(m_gcontext, t_function, t_stops.Get(), t_colors.Get(), p_gradient -> ramp_length, p_gradient -> mirror, p_gradient -> wrap, p_gradient -> repeat, t_transform, t_filter);
+		OXTGContextSetFillGradient(m_gcontext, t_function, t_stops.Ptr(), t_colors.Ptr(), p_gradient -> ramp_length, p_gradient -> mirror, p_gradient -> wrap, p_gradient -> repeat, t_transform, t_filter);
+		OXTGContextSetStrokeGradient(m_gcontext, t_function, t_stops.Ptr(), t_colors.Ptr(), p_gradient -> ramp_length, p_gradient -> mirror, p_gradient -> wrap, p_gradient -> repeat, t_transform, t_filter);
 	}
 }
 
@@ -1003,16 +989,20 @@ void OXTGraphicsContext::drawlines(OXTPoint *points, uint2 npoints, bool p_close
 	else
 	{	
 		// MM-2013-11-14: [[ Bug 11457 ]] Adjust lines and polygons to make sure antialiased lines don't draw across pixels.	
-		/* UNCHECKED */ OXTAutoPointer<OXTGPoint[]> t_points =
-			new OXTGPoint[npoints]();
+		OXTAutoArray<OXTGPoint> t_points;
+		if (!t_points . New(npoints))
+		{
+			OXTNoMemoryTellScript();
+			return;
+		}
 		for (uint32_t i = 0; i < npoints; i++)
 			t_points[i] = OXTPointToOXTGPoint(points[i], 0.5f);
 		
 		OXTGContextBeginPath(m_gcontext);
 		if (p_closed)
-			OXTGContextAddPolygon(m_gcontext, t_points.Get(), npoints);
+			OXTGContextAddPolygon(m_gcontext, t_points.Ptr(), npoints);
 		else
-			OXTGContextAddPolyline(m_gcontext, t_points.Get(), npoints);
+			OXTGContextAddPolyline(m_gcontext, t_points.Ptr(), npoints);
 		OXTGContextStroke(m_gcontext);
 	}
 }
@@ -1021,13 +1011,17 @@ void OXTGraphicsContext::fillpolygon(OXTPoint *points, uint2 npoints)
 {
 	// MM-2013-11-26: [[ Bug 11501 ]] Adjust lines and polygons to make sure antialiased lines don't draw across pixels.
 	//  Here the adjust is 0.25 - not the same path as draw lines but appears to solve the issue where the fill interfers with the stroke.
-	/* UNCHECKED */ OXTAutoPointer<OXTGPoint[]> t_points =
-		new OXTGPoint[npoints]();
+	OXTAutoArray<OXTGPoint> t_points;
+	if (!t_points . New(npoints))
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
 	for (uint32_t i = 0; i < npoints; i++)
 		t_points[i] = OXTPointToOXTGPoint(points[i], 0.25f);
 	
 	OXTGContextBeginPath(m_gcontext);
-	OXTGContextAddPolygon(m_gcontext, t_points.Get(), npoints);
+	OXTGContextAddPolygon(m_gcontext, t_points.Ptr(), npoints);
 	OXTGContextFill(m_gcontext);
 }
 

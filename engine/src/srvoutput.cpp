@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "srvoutput.h"
 #include "srvsession.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -485,6 +486,14 @@ void OXTServerPutHeader(OXTStringRef s, bool p_new)
 	if (!OXTU_strchr(t_loc, t_loc_len, ':', False))
 		return;
 	
+	char *t_header;
+	t_header = strdup(OXTStringGetCString(s));
+	if (t_header == nullptr)
+	{
+		OXTNoMemoryTellScript();
+		return;
+	}
+
 	// Loop through to see if we are replacing one (we replace the last)
 	uint32_t i;
 	if (p_new)
@@ -498,14 +507,22 @@ void OXTServerPutHeader(OXTStringRef s, bool p_new)
 	
 	if (i == 0)
 	{
-		s_headers = (char **)realloc(s_headers, sizeof(char *) * (s_header_count + 1));
+		char **t_headers;
+		t_headers = (char **)realloc(s_headers, sizeof(char *) * (s_header_count + 1));
+		if (t_headers == nullptr)
+		{
+			free(t_header);
+			OXTNoMemoryTellScript();
+			return;
+		}
+		s_headers = t_headers;
 		s_header_count += 1;
 		i = s_header_count;
 	}
 	else
 		free(s_headers[i - 1]);
 	
-	s_headers[i - 1] = strdup(OXTStringGetCString(s));
+	s_headers[i - 1] = t_header;
 }
 
 uint32_t OXTServerGetHeaderCount(void)
@@ -558,6 +575,23 @@ bool OXTServerSetCookie(OXTStringRef p_name, OXTStringRef p_value, uint32_t p_ex
                 !(OXTStringIsEmpty(p_domain) && OXTStringIsEqualToCString(p_domain, s_cookies[t_index].domain, kOXTCompareExact)))
 				break;
 		}
+	}
+	
+	// OXT-Beyond: all of it is there before the cookie is, or is another
+	OXTAutoMallocPointer<char> t_name, t_value, t_cookie_path, t_cookie_domain;
+	if (t_success)
+	{
+		t_name = strdup(OXTStringIsEmpty(p_name) ? "" : OXTStringGetCString(p_name));
+		t_value = strdup(OXTStringIsEmpty(p_value) ? "" : OXTStringGetCString(*t_encoded));
+		t_cookie_path = strdup(OXTStringIsEmpty(p_path) ? "" : OXTStringGetCString(p_path));
+		t_cookie_domain = strdup(OXTStringIsEmpty(p_domain) ? "" : OXTStringGetCString(p_domain));
+		t_success = t_name && t_value && t_cookie_path && t_cookie_domain;
+		if (!t_success)
+			(void)OXTErrorThrowOutOfMemory();
+	}
+	
+	if (t_success)
+	{
 		if (t_index == s_cookie_count)
 			t_success = OXTMemoryResizeArray(s_cookie_count + 1, s_cookies, s_cookie_count);
 		else
@@ -572,10 +606,10 @@ bool OXTServerSetCookie(OXTStringRef p_name, OXTStringRef p_value, uint32_t p_ex
 	
 	if (t_success)
 	{
-        s_cookies[t_index].name = OXTStringIsEmpty(p_name) ? strdup("") : strdup(OXTStringGetCString(p_name));
-		s_cookies[t_index].value = OXTStringIsEmpty(p_value) ? strdup("") :strdup(OXTStringGetCString(*t_encoded));
-        s_cookies[t_index].path = OXTStringIsEmpty(p_path) ? strdup("") : strdup(OXTStringGetCString(p_path));
-        s_cookies[t_index].domain = OXTStringIsEmpty(p_domain) ? strdup("") : strdup(OXTStringGetCString(p_domain));
+		s_cookies[t_index].name = t_name.Release();
+		s_cookies[t_index].value = t_value.Release();
+		s_cookies[t_index].path = t_cookie_path.Release();
+		s_cookies[t_index].domain = t_cookie_domain.Release();
 
 		s_cookies[t_index].expires = p_expires;
 		s_cookies[t_index].secure = p_secure;

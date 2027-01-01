@@ -389,6 +389,35 @@ static void _OXTGPathArcTo(OXTGPathRef self, OXTGPathArcBeginStyle p_begin, cons
 
 ////////////////////////////////////////////////////////////////////////////////
 
+static size_t OXTGPathGetSize(const SkPath& p_path)
+{
+	return size_t(OXTMax(p_path . countPoints(), p_path . countVerbs()));
+}
+
+// True if the path can be changed, and there is memory for as many more points and verbs as given.
+// (Skia ends the program when it has none.)
+static bool OXTGPathMakeRoom(OXTGPathRef self, size_t p_count)
+{
+	if (!self -> is_mutable)
+		return false;
+	
+	size_t t_size = OXTGPathGetSize(*self -> path);
+	size_t t_needed = t_size + p_count;
+	if (t_needed <= kOXTGPathSmallSize || t_needed <= self -> room)
+		return true;
+	
+	// (Skia doubles the memory of a path too)
+	size_t t_room = OXTMax(t_needed, t_size * 2);
+	if (t_room > size_t(INT32_MAX) || !OXTGHasMemoryFor(t_room * kOXTGPathBytesPerPoint))
+		return false;
+	
+	self -> path -> incReserve(int(t_room - t_size));
+	self -> room = t_room;
+	return true;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
 void OXTGPathAddRectangle(OXTGPathRef self, OXTGRectangle p_bounds)
 {	
 	if (!OXTGPathIsValid(self))
@@ -398,7 +427,7 @@ void OXTGPathAddRectangle(OXTGPathRef self, OXTGRectangle p_bounds)
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 5);
 	
 	if (t_success)
 	{
@@ -419,7 +448,7 @@ void OXTGPathAddRoundedRectangle(OXTGPathRef self, OXTGRectangle p_bounds, OXTGS
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 16);
 	
 	if (t_success)
 	{
@@ -440,7 +469,7 @@ void OXTGPathAddEllipse(OXTGPathRef self, OXTGPoint p_center, OXTGSize p_radii, 
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 32);
 	
 	if (t_success)
 	{
@@ -472,7 +501,7 @@ void OXTGPathAddArc(OXTGPathRef self, OXTGPoint p_center, OXTGSize p_radii, OXTG
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 32);
 	
 	if (t_success)
 	{
@@ -503,7 +532,7 @@ void OXTGPathAddSegment(OXTGPathRef self, OXTGPoint p_center, OXTGSize p_radii, 
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 32);
 	
 	if (t_success)
 	{		
@@ -537,7 +566,7 @@ void OXTGPathAddSector(OXTGPathRef self, OXTGPoint p_center, OXTGSize p_radii, O
 	t_success = true;	
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 32);
 	
 	if (t_success)
 	{
@@ -573,7 +602,7 @@ void OXTGPathAddLine(OXTGPathRef self, OXTGPoint p_start, OXTGPoint p_finish)
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 2);
 	
 	if (t_success)
 	{
@@ -593,7 +622,7 @@ void OXTGPathAddPolygon(OXTGPathRef self, const OXTGPoint *p_points, uindex_t p_
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, size_t(p_arity) + 1);
 	
 	SkPoint *t_points = NULL;
 	if (t_success)
@@ -620,7 +649,7 @@ void OXTGPathAddPolyline(OXTGPathRef self, const OXTGPoint *p_points, uindex_t p
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, size_t(p_arity) + 1);
 	
 	SkPoint *t_points = NULL;
 	if (t_success)
@@ -647,7 +676,7 @@ void OXTGPathAddPath(OXTGPathRef self, OXTGPathRef p_path_to_add)
 	t_success = true;	
 	
 	if (t_success)
-		t_success = self -> is_mutable && OXTGPathIsValid(p_path_to_add);
+		t_success = OXTGPathIsValid(p_path_to_add) && OXTGPathMakeRoom(self, OXTGPathGetSize(*p_path_to_add -> path));
 	
 	if (t_success)
 		self -> path -> addPath(*p_path_to_add -> path);
@@ -666,7 +695,7 @@ void OXTGPathMoveTo(OXTGPathRef self, OXTGPoint p_end_point)
 	t_success = true;	
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 1);
 	
 	if (t_success)
 		self -> path -> moveTo(OXTGPointToSkPoint(p_end_point));
@@ -676,11 +705,14 @@ void OXTGPathMoveTo(OXTGPathRef self, OXTGPoint p_end_point)
 
 void OXTGPathLineTo(OXTGPathRef self, OXTGPoint p_end_point)
 {
+	if (!OXTGPathIsValid(self))
+		return;
+	
 	bool t_success;
 	t_success = true;	
 	
 	if (t_success)
-		t_success = OXTGPathIsValid(self) && self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 2);
 	
 	if (t_success)
 		self -> path -> lineTo(OXTGPointToSkPoint(p_end_point));	
@@ -697,7 +729,7 @@ void OXTGPathQuadraticTo(OXTGPathRef self, OXTGPoint p_control_point, OXTGPoint 
 	t_success = true;	
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 3);
 	
 	if (t_success)
 		self -> path -> quadTo(OXTGPointToSkPoint(p_control_point), OXTGPointToSkPoint(p_end_point));	
@@ -714,7 +746,7 @@ void OXTGPathCubicTo(OXTGPathRef self, OXTGPoint p_first_control_point, OXTGPoin
 	t_success = true;	
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 4);
 	
 	if (t_success)
 		self -> path -> cubicTo(OXTGPointToSkPoint(p_first_control_point), OXTGPointToSkPoint(p_second_control_point), OXTGPointToSkPoint(p_end_point));	
@@ -1011,7 +1043,7 @@ void OXTGPathArcTo(OXTGPathRef self, OXTGSize p_radii, OXTGFloat p_rotation, boo
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 32);
 	
 	if (t_success)
 		_OXTGPathEllipticArc(self, p_radii, p_rotation * M_PI / 180, p_large_arc, p_sweep, p_end_point);
@@ -1028,7 +1060,7 @@ void OXTGPathArcToBestFit(OXTGPathRef self, OXTGSize p_radii, OXTGFloat p_rotati
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 32);
 	
 	if (t_success)
 		_OXTGPathEllipticArc(self, p_radii, p_rotation * M_PI / 180, p_end_point);
@@ -1045,7 +1077,7 @@ void OXTGPathArcToTangent(OXTGPathRef self, const OXTGPoint &p_tangent, const OX
 	t_success = true;
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 2);
 	
 	if (t_success)
 	{
@@ -1089,7 +1121,7 @@ void OXTGPathCloseSubpath(OXTGPathRef self)
 	t_success = true;	
 	
 	if (t_success)
-		t_success = self -> is_mutable;
+		t_success = OXTGPathMakeRoom(self, 1);
 	
 	if (t_success)
 		self -> path -> close();

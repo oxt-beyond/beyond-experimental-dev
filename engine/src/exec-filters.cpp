@@ -34,6 +34,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec-strings.h"
 
 #include "foundation-filters.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -181,7 +182,8 @@ static bool OXTU_gettemplate(OXTStringRef format, uindex_t &x_offset, unichar_t 
             // No ending curly brace: error
             return false;
         
-        /* UNCHECKED */ OXTStringCopySubstring(format, OXTRangeMakeMinMax(x_offset, t_brace_end), &t_encoding_string);
+        if (!OXTStringCopySubstring(format, OXTRangeMakeMinMax(x_offset, t_brace_end), &t_encoding_string))
+            return false;
         
         x_offset = t_brace_end + 1;
         
@@ -603,7 +605,13 @@ void OXTFiltersEvalBinaryDecode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
                     }
                 }
                 
-                OXTStringCreateWithBytes(t_data_ptr + offset, t_size, t_encoding, false, (OXTStringRef&)r_results[t_index]);
+                // (An encoding that the system doesn't have leaves the variable as it is)
+                if (!OXTStringCreateWithBytes(t_data_ptr + offset, t_size, t_encoding, false, (OXTStringRef&)r_results[t_index]) &&
+                    OXTNoMemoryIsWhy())
+                {
+                    ctxt . Throw();
+                    return;
+                }
                                 
                 done++;
                 offset += count;
@@ -978,7 +986,11 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
             {
                 OXTAutoStringRef t_param;
                 
-                ctxt . ForceToString(t_value, &t_param);
+                if (!ctxt . ForceToString(t_value, &t_param))
+                {
+                    ctxt . Throw();
+                    return;
+                }
                 
                 if (count == BINARY_ALL)
                 {
@@ -1010,11 +1022,9 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
                         OXTAutoStringRef t_char_substring;
                         OXTAutoDataRef t_encoded_char;
                         OXTRange t_cu_range;
-                        OXTStringMapIndices(*t_param, kOXTCharChunkTypeGrapheme, OXTRangeMake(t_char_pos, 1), t_cu_range);
-                        
-                        OXTStringCopySubstring(*t_param, t_cu_range, &t_char_substring);
-                        
-                        if (!OXTStringEncode(*t_char_substring, t_encoding, false, &t_encoded_char))
+                        if (!OXTStringMapIndices(*t_param, kOXTCharChunkTypeGrapheme, OXTRangeMake(t_char_pos, 1), t_cu_range) ||
+                            !OXTStringCopySubstring(*t_param, t_cu_range, &t_char_substring) ||
+                            !OXTStringEncode(*t_char_substring, t_encoding, false, &t_encoded_char))
                         {
                             ctxt.LegacyThrow(EE_BINARYE_BADFORMAT, t_value);
                             return;
@@ -1057,11 +1067,16 @@ void OXTFiltersEvalBinaryEncode(OXTExecContext& ctxt, OXTStringRef p_format, OXT
                             
                             // In case the last space would have overfitted the byte amount
                             if (t_byte_pos != count)
-                                t_buffer . Extend((uindex_t)(t_buffer . ByteCount() + count));
+                                t_success = t_buffer . Extend((uindex_t)(t_buffer . ByteCount() + count));
                         }
                         else
                             // Pad the remaining bytes needed with NULL
-                            t_buffer.Extend((uindex_t)(t_buffer . ByteCount() + count));
+                            t_success = t_buffer.Extend((uindex_t)(t_buffer . ByteCount() + count));
+                        if (!t_success)
+                        {
+                            ctxt . Throw();
+                            return;
+                        }
                     }
                 }
                 break;

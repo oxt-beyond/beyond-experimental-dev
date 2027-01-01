@@ -45,6 +45,7 @@
 
 #include "foundation.h"
 #include "foundation-system.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -826,8 +827,7 @@ bool OXTS_resolvepath(OXTStringRef p_path, OXTStringRef& r_resolved)
     if (!OXTS_pathfromnative(*t_native_resolved, &t_std_resolved))
         return false;
     
-    OXTU_fix_path(*t_std_resolved, r_resolved);
-    return true;
+    return OXTU_fix_path(*t_std_resolved, r_resolved);
 }
 
 bool OXTS_pathtonative(OXTStringRef p_livecode_path, OXTStringRef& r_native_path)
@@ -1202,7 +1202,7 @@ OXTSWholeFileOutcome OXTS_readbinaryfile(OXTStringRef p_filename, OXTDataRef& r_
     if (t_success)
     {
 		t_buffer . Shrink(t_size);
-        t_success = t_buffer.CreateData(r_data);
+        t_success = t_buffer.CreateDataAndRelease(r_data);
     }
     
 	t_file -> Close();
@@ -1215,27 +1215,23 @@ OXTSWholeFileOutcome OXTS_readbinaryfile(OXTStringRef p_filename, OXTDataRef& r_
 
 OXTSWholeFileOutcome OXTS_writetextfile(OXTStringRef p_filename, OXTStringRef p_string, OXTStringLineEndingStyle p_line_endings)
 {
+    // convert the line endings before writing, and the string to a binary string.
+    // (Without memory for that the file keeps what it has: opening it empties it)
+    OXTAutoStringRef t_converted;
+    OXTAutoDataRef t_data;
+    if (!OXTStringNormalizeLineEndings(p_string, 
+                                      p_line_endings, 
+                                      false, 
+                                      &t_converted, 
+                                      nullptr) ||
+        !OXTStringEncode(*t_converted, kOXTStringEncodingNative, false, &t_data))
+        return kOXTSWholeFileNotWritten;
+    
 	IO_handle t_file;
 	OXTSWholeFileOutcome t_outcome;
 	t_outcome = OXTS_openwholefile(p_filename, kOXTOpenFileModeWrite, t_file);
 	if (t_outcome != kOXTSWholeFileDone)
 		return t_outcome;
-    
-    bool t_success;
-    t_success = true;
-    
-    // convert the line endings before writing
-    OXTAutoStringRef t_converted;
-    if (t_success)
-        t_success = OXTStringNormalizeLineEndings(p_string, 
-                                                 p_line_endings, 
-                                                 false, 
-                                                 &t_converted, 
-                                                 nullptr);
-    
-    // Need to convert the string to a binary string
-    OXTAutoDataRef t_data;
-    /* UNCHECKED */ OXTStringEncode(*t_converted, kOXTStringEncodingNative, false, &t_data);
     
 	if (!t_file -> Write(OXTDataGetBytePtr(*t_data), OXTDataGetLength(*t_data)) ||
 			OXTS_endwriting(t_file) != IO_NORMAL)
@@ -1404,7 +1400,7 @@ bool OXTS_shell(OXTStringRef p_command, OXTStringRef& r_output, int& r_exit_code
     
     // MW-2013-08-07: [[ Bug 11089 ]] The OXTSystem::Shell() call returns binary data,
 	//   so since uses of OXTS_runcmd() expect text, we need to do EOL conversion.
-    if (!OXTS_shelltext(OXTDataGetBytePtr(*t_data), OXTDataGetLength(*t_data), r_output))
+    if (!OXTOrTellScript(OXTS_shelltext(OXTDataGetBytePtr(*t_data), OXTDataGetLength(*t_data), r_output)))
         r_output = OXTValueRetain(kOXTEmptyString);
     
     return true;

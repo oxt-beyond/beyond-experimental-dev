@@ -765,6 +765,7 @@ using std::nothrow;
 //  NARROWING CONVERSIONS
 //
 
+#include <atomic>
 #include <utility>
 #include <type_traits>
 #include <limits>
@@ -1188,6 +1189,56 @@ template <typename T> void inline OXTMemoryReinit(T& p_object)
 // kind (the pools of values, the engine's frames) keeps none when this is
 // true.
 bool OXTMemoryIsWatched(void);
+
+////////////////////////////////////////////////////////////////////////////////
+//
+//  WHEN THERE IS NO MEMORY LEFT
+//
+//  (docs/development/memory-and-failures.md says more)
+//
+//  A function that needs memory returns false, or nil, if there is none for it. Who calls
+//  it looks at that, in one of these ways:
+//
+//  * It does something about it. That is what a block of any size takes that depends on
+//    what a script or a file holds: more can be asked for than there is.
+//
+//        if (!OXTStringMutableCopy(p_text, &t_text))
+//            return false;
+//
+//  * It is something small, and can fail for no other reason. Then there is nothing
+//    that could be done about it, and the program ends with a message there, not
+//    somewhere else with a crash.
+//
+//        OXTMust(OXTStringCreateMutable(0, &t_text));
+//
+//    That hardly ever happens: a small block that there is no memory for gets it from a
+//    reserve, and a script is told of the shortage after its statement (the engine's
+//    nomemory.h).
+
+// A block of up to this many bytes is a small one, and gets memory from the reserve
+static const size_t kOXTMemorySmallBlock = 65536;
+
+// There is no memory left and the program can't go on without it: it ends, with a message
+extern "C" { [[noreturn]] OXT_DLLEXPORT void OXTMemoryNoneLeft(void); }
+
+// For what has to be there, is small, and can only fail for want of memory
+inline void OXTMust(bool p_is_done)
+{
+	if (!p_is_done)
+		OXTMemoryNoneLeft();
+}
+
+// Whether there was no memory for something since the last time that OXTMemoryRecover
+// found all well
+extern std::atomic<bool> __OXTMemoryHasFailed;
+inline bool OXTMemoryHasFailed(void)
+{
+	return __OXTMemoryHasFailed.load(std::memory_order_relaxed);
+}
+
+// Puts a reserve back in the place of one that is used up. False if there is still no
+// memory for that
+bool OXTMemoryRecover(void);
 
 extern "C" {
 
@@ -3337,6 +3388,9 @@ OXT_DLLEXPORT void OXTErrorReset(void);
 // Returns true if there is an error pending on the current thread.
 OXT_DLLEXPORT bool OXTErrorIsPending(void);
 
+// Returns true if the pending error is that there was no memory (OXTErrorThrowOutOfMemory).
+OXT_DLLEXPORT bool OXTErrorIsOutOfMemoryPending(void);
+
 // Returns any pending error (on the current thread) without clearing it.
 OXT_DLLEXPORT OXTErrorRef OXTErrorPeek(void);
 
@@ -3356,6 +3410,15 @@ OXT_DLLEXPORT bool OXTErrorThrowGeneric(OXTStringRef message);
     
 // Throw a generic runtime error with formatted message.
 OXT_DLLEXPORT bool OXTErrorThrowGenericWithMessage(OXTStringRef message, ...);
+
+// For the last step of a function that LiveCode Builder code calls, and that has no result to say
+// how it went. Who calls it looks for a pending error before anything else, so there has to be one
+// if the step failed. Want of memory has left its own.
+inline void OXTOrThrow(bool p_is_done)
+{
+	if (!p_is_done && !OXTErrorIsPending())
+		OXTErrorThrowGeneric(nil);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 //

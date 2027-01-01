@@ -378,6 +378,7 @@ lcs: core/field/found-in-unopened-stack: TestFoundLineInAFieldThatIsNotOpen  # 9
 lcs: core/field/found-in-unopened-stack: TestFoundLineOfTheFirstAndLastLines  # 9.6.3 crashes: the foundLine of a field whose stack was never opened; fixed in OXT-Beyond's engine (#771)
 lcs: core/field/html-list-types: TestHtmlNumbersOfCharacters  # 9.6.3 reads "&#;" as a character of number 0; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/html-list-types: TestHtmlTypesOfLists  # 9.6.3 reads the list types "A" and "I" as "a" and "i"; fixed in OXT-Beyond's engine (January 2027)
+lcs: core/field/htmlText: TestAttributesWithoutAValue  # 9.6.3 crashes: an attribute without a value in a field's htmlText; fixed in OXT-Beyond's engine (#873)
 lcs: core/field/htmlText: TestEmojiInAStyledRun  # 9.6.3 writes an emoji as two halves in the htmlText when its style does not begin at the paragraph's start; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/htmlText: TestEmojiInTwoHalves  # 9.6.3 writes an emoji as two halves in the htmlText when its style does not begin at the paragraph's start; fixed in OXT-Beyond's engine (December 2026)
 ? lcs: core/field/interactive-mutation: TestReplaceStyledTextWithFocus  # 9.6.3 reads the text of a field from memory that it has given back, which can crash it; fixed in OXT-Beyond's engine (December 2026)
@@ -479,6 +480,7 @@ lcs: core/field/rtf-round-trips: TestRtfSpaceInsideOfABorder  # 9.6.3 does not k
 lcs: core/field/rtfText: TestRtfBytesThatAreNoCharacter  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/field/rtfText: TestRtfDataOfAnyLength  # 9.6.3's engine hangs on an RTF text with \bin0; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfInCodePages  # 9.6.3 reads RTF in any code page as Windows 1252 on Android; fixed in OXT-Beyond's engine (January 2027)
+? lcs: core/field/rtfText: TestRtfOfASkippedListLine  # 9.6.3 takes what happens to be in memory for the style of a skipped line's label; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/field/rtfText: TestRtfOfComplexScripts  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/rtfText: TestRtfOfComplexScriptsWithStyles  # 9.6.3 writes no font and size for the characters of complex scripts into RTF; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/field/scrollbar-drag: TestScrollbarDragChangesTheText  # 9.6.3 stops when a scrollbarDrag handler deletes, closes or leaves what scrolls; fixed in OXT-Beyond's engine (December 2026)
@@ -784,6 +786,7 @@ lcs: core/interface/hypercard-import: TestHyperCardImportSoundHeaders
 lcs: core/interface/hypercard-import: TestHyperCardImportStack
 lcs: core/interface/hypercard-import: TestHyperCardImportStyledText
 lcs: core/interface/hypercard-import: TestHyperCardImportVersion1
+lcs: core/interface/hypercard-import: TestHyperCardImportVeryLongScript  # 9.6.3 cannot compile this file's script, as for the tests above
 lcs: core/interface/hypercard-import: TestHyperCardImportedButtonsAreSaved  # 9.6.3 cannot compile this file's script, as for the tests above
 lcs: core/interface/hypercard-pictures: TestHyperCardPictureBitmaps
 lcs: core/interface/hypercard-pictures: TestHyperCardPictureColours

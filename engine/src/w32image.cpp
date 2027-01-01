@@ -197,7 +197,8 @@ void OXTImage::converttodragimage(OXTDataRef& r_output)
 	if (!lockbitmap(t_bitmap, true))
 		return;
 
-	/* UNCHECKED */ OXTImageBitmapToDragImage(t_bitmap, r_output);
+	// (What is dragged has no picture then)
+	OXTImageBitmapToDragImage(t_bitmap, r_output);
 
 	unlockbitmap(t_bitmap);
 }

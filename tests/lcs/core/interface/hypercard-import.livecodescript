@@ -1060,6 +1060,29 @@ on TestHyperCardImportDamagedStacks
    TestAssert "a picture too big is logged", "BMAP id 3701 is too big to convert" is in tLog["BitmapTooBig"]
 end TestHyperCardImportDamagedStacks
 
+on TestHyperCardImportVeryLongScript
+   -- HyperCard keeps a script under 32 KB, but the file says how long it is. One
+   -- of more than 65,535 characters was written past the end of its memory.
+   local tFolder, tFile, tStack, tLine, tText, tExpected
+   put _NewFolder("hypercard-long-script") into tFolder
+   put "TestVeryLongScript.stack" into tFile
+   repeat with tLine = 1 to 2200
+      put "-- line" && tLine && "of a long script of a stack" & numToByte(13) after tText
+   end repeat
+   put URL ("binfile:" & TestGetInputFile("hypercard/TestStackScript.stack")) into tStack
+   -- Its first block is the stack's: 1,536 bytes, and the script with a NUL. The next starts at 2048
+   put binaryEncode("N", 1536 + length(tText) + 2) & byte 5 to 1536 of tStack & textEncode(tText, "native") & \
+         binaryEncode("n", 0) & byte 2049 to -1 of tStack into URL ("binfile:" & tFolder & tFile)
+
+   get _ImportPath(tFolder & tFile)
+   put tText into tExpected
+   replace numToByte(13) with return in tExpected
+   TestAssert "the script is long enough", length(tText) > 65535 + 4096
+   TestAssert "all of it is there", the script of stack tFile is tExpected
+   _Close tFile
+   _DeleteFolder tFolder
+end TestHyperCardImportVeryLongScript
+
 on TestHyperCardImportPictureTooBigForMemory
    -- BitmapTooBigForMemory.stack (hypercard/damaged/README.md) has a picture
    -- of 60,448 x 5,790 pixels. Its bitmap takes 1.4 GB, and with too little

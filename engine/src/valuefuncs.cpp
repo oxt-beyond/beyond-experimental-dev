@@ -211,7 +211,7 @@ void OXTFormat::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 	for (OXTParameter *p = t_params; p != nil; p = p->getnext())
 		t_value_count++;
 
-	/* UNCHECKED */ t_values.New(t_value_count);
+	OXTMust(t_values.New(t_value_count));
 	for (uindex_t i = 0; i < t_value_count; i++)
 	{
 		if (!t_params->eval(ctxt, t_values[i]))
@@ -293,7 +293,7 @@ void OXTMatch::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
         t_result_count++;
     
     OXTAutoStringRefArray t_results;
-    /* UNCHECKED */ t_results.New(t_result_count);
+    OXTMust(t_results.New(t_result_count));
     
     if (chunk)
         OXTStringsEvalMatchChunk(ctxt, *t_source, *t_pattern, *t_results, t_result_count, r_value . bool_value);
@@ -316,7 +316,7 @@ void OXTMatch::eval_ctxt(OXTExecContext &ctxt, OXTExecValue &r_value)
 			return;
 		}
 		
-        /* UNCHECKED */ t_container.set_valueref(t_results[i]);
+        t_container.set_valueref(t_results[i]);
         
         t_result_params = t_result_params->getnext();
     }

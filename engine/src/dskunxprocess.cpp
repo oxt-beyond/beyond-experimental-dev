@@ -14,8 +14,11 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
+#include "prefix.h"
+
 #include "dskunxprocess.h"
 #include "unixthread.h"
+#include "nomemory.h"
 
 #include <errno.h>
 #include <poll.h>
@@ -222,7 +225,10 @@ OXTUnixOutput::Result OXTUnixOutput::Read(int p_fd)
 	const size_t kChunk = 65536;
 	char *t_room = MakeRoom(kChunk);
 	if (t_room == nullptr)
+	{
+		OXTNoMemoryTellScript();
 		return kTooMuch;
+	}
 
 	ssize_t t_read = read(p_fd, t_room, kChunk);
 	if (t_read > 0)

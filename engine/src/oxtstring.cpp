@@ -890,7 +890,7 @@ void X_initialize_names(void)
 {
     for(size_t i = 0; i < sizeof(kInitialNames) / sizeof(kInitialNames[0]); i++)
     {
-        OXTNameCreateWithNativeChars((const char_t*)kInitialNames[i].cstring, OXTCStringLength(kInitialNames[i].cstring), *kInitialNames[i].name_var);
+        OXTMust(OXTNameCreateWithNativeChars((const char_t*)kInitialNames[i].cstring, OXTCStringLength(kInitialNames[i].cstring), *kInitialNames[i].name_var));
     }
 }
 

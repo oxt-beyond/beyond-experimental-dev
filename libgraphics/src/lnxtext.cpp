@@ -774,6 +774,10 @@ void OXTGContextDrawPlatformText(OXTGContextRef self, const unichar_t *p_text, u
 	
 	if (!OXTGContextIsValid(self))
 		return;	
+
+	// (What is painted with nothing isn't seen)
+	if (self -> state -> fill_paint == nullptr)
+		return;
 	
 	lnx_pango_follow_font_config();
 

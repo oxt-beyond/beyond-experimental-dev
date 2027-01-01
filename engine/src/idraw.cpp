@@ -43,6 +43,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "context.h"
 #include "graphicscontext.h"
 #include "graphics_util.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -51,17 +52,10 @@ void OXTImage::getcurrentcolor(OXTGPaintRef& r_paint)
     OXTColor t_color;
     OXTPatternRef t_pattern = nil;
     int2 x, y;
+    r_paint = nullptr;
     if (getforecolor(DI_BACK, false, false, t_color, t_pattern, x, y, CONTEXT_TYPE_SCREEN, this, false))
     {
-        OXTGPaintCreateWithSolidColor(t_color.red / 65535.0f, t_color.green / 65535.0f, t_color.blue / 65535.0f, 1.0f, r_paint);
-    }
-    else if (t_pattern != nullptr)
-    {
-        r_paint = nullptr;
-    }
-    else
-    {
-        r_paint = nullptr;
+        (void)OXTGPaintCreateWithSolidColor(t_color.red / 65535.0f, t_color.green / 65535.0f, t_color.blue / 65535.0f, 1.0f, r_paint);
     }
 }
 
@@ -302,7 +296,8 @@ void OXTImage::drawme(OXTDC *dc, int2 sx, int2 sy, uint2 sw, uint2 sh, int2 dx, 
 					//   Script runs on the main thread, as the redraw that
 					//   gets here does (its tile threads are joined before it
 					//   returns), so no set of either can race this read.
-					/* UNCHECKED */ getplaybackframeduration(currentframe, t_frame_duration);
+					//   (A frame that has none is shown for no time)
+					getplaybackframeduration(currentframe, t_frame_duration);
 					
 					m_animate_posted = true;
 					OXTscreen->addtimer(this, OXTM_internal, t_frame_duration);
@@ -567,28 +562,34 @@ void OXTImage::magredrawrect(OXTContext *dest_context, const OXTRectangle &drect
 	OXTRectangle t_mr;
 	t_mr = OXTU_offset_rect(magrect, rect.x, rect.y);
 
+	uint2 linewidth = magrect.width * kMagnification;
 	OXTImageBitmap *t_magimage = nil;
-	/* UNCHECKED */ OXTImageBitmapCreate(magrect.width, magrect.height, t_magimage);
+	OXTImageBitmap *t_line = nil;
+	if (!OXTImageBitmapCreate(magrect.width, magrect.height, t_magimage) ||
+	    !OXTImageBitmapCreate(linewidth, kMagnification, t_line))
+	{
+		// (Nothing is seen in the magnifier until it is drawn again)
+		OXTNoMemoryTellScript();
+		OXTImageFreeBitmap(t_magimage);
+		return;
+	}
 
 	OXTGContextRef t_context = nil;
-	/* UNCHECKED */ OXTGContextCreateWithPixels(t_magimage->width, t_magimage->height, t_magimage->stride, t_magimage->data, true, t_context);
+	OXTMust(OXTGContextCreateWithPixels(t_magimage->width, t_magimage->height, t_magimage->stride, t_magimage->data, true, t_context));
 	// IM-2014-04-22: [[ Bug 12239 ]] Previous offset calculation was wrong.
 	// We can use the calculated redraw rect to get the correct offset.
 	OXTGContextTranslateCTM(t_context, -t_mr.x, -t_mr.y);
 	OXTGContextClipToRect(t_context, OXTRectangleToOXTGRectangle(t_mr));
 
 	OXTContext *t_gfxcontext = nil;
-	/* UNCHECKED */ t_gfxcontext = new (nothrow) OXTGraphicsContext(t_context);
+	t_gfxcontext = new (nothrow) OXTGraphicsContext(t_context);
+	OXTMust(t_gfxcontext != nil);
 
 	OXTImageGetHost()->DrawCard(getstack()->getcurcard(), t_gfxcontext, t_mr);
 	
 	delete t_gfxcontext;
 	OXTGContextRelease(t_context);
 
-	uint2 linewidth = magrect.width * kMagnification;
-	OXTImageBitmap *t_line = nil;
-	/* UNCHECKED */ OXTImageBitmapCreate(linewidth, kMagnification, t_line);
-	
 	uint2 dy = drect.y / kMagnification * kMagnification;
 	uint2 sbytes = t_magimage->stride;
 	uint4 yoffset = dy / kMagnification * sbytes;
@@ -613,7 +614,7 @@ void OXTImage::magredrawrect(OXTContext *dest_context, const OXTRectangle &drect
 		OXTGImageRef t_line_img;
 		t_line_img = nil;
 		
-		/* UNCHECKED */ OXTGImageCreateWithRasterNoCopy(OXTImageBitmapGetOXTGRaster(t_line, true), t_line_img);
+		OXTMust(OXTGImageCreateWithRasterNoCopy(OXTImageBitmapGetOXTGRaster(t_line, true), t_line_img));
 		
 		// Render the scanline into the destination context.
 		OXTImageDescriptor t_image;

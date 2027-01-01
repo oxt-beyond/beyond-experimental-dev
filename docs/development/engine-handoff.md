@@ -127,13 +127,20 @@ average, from opened to merged.
   and `async.cpp`; those of `sysdefs.h` stay, as it is the place for them.
 * **What nothing uses** is gone: 210 functions and the files that had nothing else in them.
 
-### 3. Memory and failures (about 8, one part of the engine at a time)
+### 3. Memory and failures (about 3, one part of the engine at a time)
 
-* Each piece of memory gets one owner that gives it back by itself. Who owns what is
-  written down before a part is changed.
-* The 1,829 `UNCHECKED` calls are sorted first. Most only fail when the computer has no
-  memory left, and need one answer for all of them. The others can fail for a reason that
-  a stack can cause, and get handled.
+* The answer is there, and so is the page that says who owns what: [Memory: who owns it, and
+  what happens when there is none](memory-and-failures.md). A large block that can't be had
+  fails the statement with an error that the script can catch, and a small one comes from
+  memory that the engine keeps back. `nomemory.h` has what the engine's code needs for it.
+* The core of the engine is done: libfoundation, fields, files and the network, pictures and
+  the canvas, and all the rest that is not one system's or a window's. Some 2,050 calls were
+  noted as `UNCHECKED`, about 940 are left. `python3 tools/ci/unchecked_calls.py count` says
+  how many, and CI fails if a pull request adds one.
+* What is left is one pull request each for the files that talk to the system, for printing,
+  players, externals and the builders, and for stacks, windows and buttons.
+* `new (nothrow) T[n]` has no note where nobody looks at the result. Wherever a script, a file
+  or the network sets the size, it needs a look too.
 
 ### 4. Old system calls (about 3)
 

@@ -215,6 +215,8 @@ char *strndup(const char *s, size_t n)
 {
 	char *r;
 	r = (char *)malloc(n + 1);
+	if (r == nullptr)
+		return nullptr;
 	strncpy(r, s, n);
 	r[n] = '\0';
 	return r;

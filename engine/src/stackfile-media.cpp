@@ -250,7 +250,8 @@ IO_stat OXTImage::save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_
 
 	recompress();
 	// OXT-Beyond: pixels held uncompressed are saved compressed, as ever.
-	if (!ensurecompressed())
+	// (Without memory to compress what was painted there is nothing to save it as)
+	if (isediting() || !ensurecompressed())
 		return IO_ERROR;
 	if ((stat = IO_write_uint1(OT_IMAGE, stream)) != IO_NORMAL)
 		return stat;

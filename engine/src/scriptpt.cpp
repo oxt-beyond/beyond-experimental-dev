@@ -40,6 +40,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 #include "engine-settings.h"
 #include "callstack.h"
+#include "nomemory.h"
 
 #define LOWERED_PAD 64
 
@@ -146,11 +147,18 @@ OXTScriptPoint::OXTScriptPoint(OXTObject *o, OXTHandlerlist *hl, OXTDataRef s)
 	token_nameref = OXTValueRetain(kOXTEmptyName);
 }
 
-OXTScriptPoint::OXTScriptPoint(OXTObject *o, OXTHandlerlist *hl, OXTStringRef s)
+// Without memory for it there is nothing to read here, and the script gets the error 1
+void OXTScriptPoint::takescript(OXTStringRef p_script)
 {
     unichar_t *t_unicode_string;
-    /* UNCHECKED */ OXTStringConvertToUnicode(s, t_unicode_string, length);
-    /* UNCHECKED */ OXTDataCreateWithBytesAndRelease((byte_t *)t_unicode_string, (length + 1) * 2, utf16_script);
+    if (!OXTOrTellScript(OXTStringConvertToUnicode(p_script, t_unicode_string, length)))
+        OXTMust(OXTStringConvertToUnicode(kOXTEmptyString, t_unicode_string, length));
+    OXTMust(OXTDataCreateWithBytesAndRelease((byte_t *)t_unicode_string, (length + 1) * 2, utf16_script));
+}
+
+OXTScriptPoint::OXTScriptPoint(OXTObject *o, OXTHandlerlist *hl, OXTStringRef s)
+{
+    takescript(s);
     
     curobj = o;
     curhlist = hl;
@@ -230,9 +238,7 @@ OXTScriptPoint::OXTScriptPoint(OXTExecContext &ctxt)
 
 OXTScriptPoint::OXTScriptPoint(OXTExecContext &ctxt, OXTStringRef p_string)
 {
-    unichar_t *t_unicode_string;
-	/* UNCHECKED */ OXTStringConvertToUnicode(p_string, t_unicode_string, length);
-	/* UNCHECKED */ OXTDataCreateWithBytesAndRelease((byte_t *)t_unicode_string, (length + 1) * 2, utf16_script);
+    takescript(p_string);
     
     curobj = ctxt . GetObject();
     curhlist = ctxt . GetHandlerList();
@@ -260,9 +266,7 @@ OXTScriptPoint::OXTScriptPoint(OXTExecContext &ctxt, OXTStringRef p_string)
 
 OXTScriptPoint::OXTScriptPoint(OXTStringRef p_string)
 {
-    unichar_t *t_unicode_string;
-	/* UNCHECKED */ OXTStringConvertToUnicode(p_string, t_unicode_string, length);
-	/* UNCHECKED */ OXTDataCreateWithBytesAndRelease((byte_t *)t_unicode_string, (length + 1) * 2, utf16_script);
+    takescript(p_string);
     
 	curobj = NULL;
 	curhlist = NULL;
@@ -360,8 +364,13 @@ OXTNameRef OXTScriptPoint::gettoken_nameref(void)
         if (m_text_value != nil)
             t_string_token = m_text_value;
         else
-            /* UNCHECKED */ OXTStringCreateWithBytes((const byte_t *)token . getstring(), (token . getlength() * 2), kOXTStringEncodingUTF16, false, &t_string_token);
-        /* UNCHECKED */ OXTNameCreate(*t_string_token, token_nameref);
+            (void)OXTStringCreateWithBytes((const byte_t *)token . getstring(), (token . getlength() * 2), kOXTStringEncodingUTF16, false, &t_string_token);
+        // (A word of a script can be as long as its writer likes, and a text in quotes is one)
+        if (*t_string_token == nil || !OXTNameCreate(*t_string_token, token_nameref))
+        {
+            OXTNoMemoryTellScript();
+            token_nameref = OXTValueRetain(kOXTEmptyName);
+        }
     }
 	return token_nameref;
 }
@@ -1136,7 +1145,8 @@ Parse_stat OXTScriptPoint::lookup(Script_point t, const LT *&dlt)
 		uint2 low = 0;
 		int4 cond;
         OXTAutoStringRefAsCString t_token;
-        t_token . Lock(gettoken_stringref());
+        if (!OXTOrTellScript(t_token . Lock(gettoken_stringref())))
+            return PS_NO_MATCH;
         const char *token_cstring = *t_token;
         
 		while (low < high)
@@ -1205,7 +1215,8 @@ bool OXTScriptPoint::lookupconstantintable(int& r_position)
     int cond;
     
     OXTAutoStringRefAsCString t_token;
-    t_token . Lock(gettoken_stringref());
+    if (!OXTOrTellScript(t_token . Lock(gettoken_stringref())))
+        return false;
     const char *token_cstring = *t_token;
     while (low < high)
     {
@@ -1283,23 +1294,23 @@ Parse_stat OXTScriptPoint::lookupconstant(OXTExpression **dest)
     switch (constant_table[t_position].type)
     {
         case kCValueTypeReal:
-            /* UNCHECKED */ OXTNumberCreateWithReal(constant_table[t_position].real,
-                                                   reinterpret_cast<OXTNumberRef&>(t_constant_value));
+            OXTMust(OXTNumberCreateWithReal(constant_table[t_position].real,
+                                            reinterpret_cast<OXTNumberRef&>(t_constant_value)));
             break;
         case kCValueTypeInteger:
-            /* UNCHECKED */ OXTNumberCreateWithInteger(constant_table[t_position].integer,
-                                                      reinterpret_cast<OXTNumberRef&>(t_constant_value));
+            OXTMust(OXTNumberCreateWithInteger(constant_table[t_position].integer,
+                                               reinterpret_cast<OXTNumberRef&>(t_constant_value)));
             break;
         case kCValueTypeString:
-            /* UNCHECKED */ OXTNameCreateWithNativeChars(reinterpret_cast<const char_t *>(constant_table[t_position].string),
-                                                        OXTCStringLength(constant_table[t_position].string),
-                                                        reinterpret_cast<OXTNameRef&>(t_constant_value));
+            OXTMust(OXTNameCreateWithNativeChars(reinterpret_cast<const char_t *>(constant_table[t_position].string),
+                                                 OXTCStringLength(constant_table[t_position].string),
+                                                 reinterpret_cast<OXTNameRef&>(t_constant_value)));
             break;
         case kCValueTypeNull:
             // Create a nameref that contains an explicit nul character
-            /* UNCHECKED */ OXTNameCreateWithNativeChars(reinterpret_cast<const char_t *>("\0"),
-                                                        1,
-                                                        reinterpret_cast<OXTNameRef&>(t_constant_value));
+            OXTMust(OXTNameCreateWithNativeChars(reinterpret_cast<const char_t *>("\0"),
+                                                 1,
+                                                 reinterpret_cast<OXTNameRef&>(t_constant_value)));
             break;
         case kCValueTypeEmpty:
             t_constant_value = OXTValueRetain(kOXTEmptyString);
@@ -1311,14 +1322,14 @@ Parse_stat OXTScriptPoint::lookupconstant(OXTExpression **dest)
             t_constant_value = OXTValueRetain(kOXTFalse);
             break;
         case kCValueTypeInfinity:
-            /* UNCHECKED */ OXTNumberCreateWithReal(HUGE_VAL,
-                                                   reinterpret_cast<OXTNumberRef&>(t_constant_value));
+            OXTMust(OXTNumberCreateWithReal(HUGE_VAL,
+                                            reinterpret_cast<OXTNumberRef&>(t_constant_value)));
             break;
         default:
             OXTUnreachableReturn(PS_NO_MATCH);
     }
     OXTAutoValueRef t_unique_value;
-    /* UNCHECKED */ OXTValueInterAndRelease(t_constant_value, &t_unique_value);
+    OXTMust(OXTValueInterAndRelease(t_constant_value, &t_unique_value));
     *dest = new (nothrow) OXTLiteral(*t_unique_value);
     
     return PS_NORMAL;

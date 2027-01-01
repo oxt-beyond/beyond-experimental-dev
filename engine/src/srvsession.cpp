@@ -571,7 +571,7 @@ bool OXTSessionCloseSession(OXTSession *p_session, bool p_update)
 		if (t_success)
 		{
 			OXTAutoStringRef t_session_id;
-			/* UNCHECKED */ OXTStringCreateWithCString(p_session->id, &t_session_id);
+			OXTMust(OXTStringCreateWithCString(p_session->id, &t_session_id));
 			if (!OXTSessionFindMatchingSession(t_index, *t_session_id, t_index_session))
 			{
 				t_success = OXTSessionIndexAddSession(t_index, p_session);
@@ -653,7 +653,7 @@ bool OXTSessionStart(OXTStringRef p_session_id, bool p_known_only, OXTSessionRef
 		if (t_success)
 		{
 			OXTAutoStringRef t_session_id_str;
-			/* UNCHECKED */ OXTStringCreateWithCString(t_session->id, &t_session_id_str);
+			OXTMust(OXTStringCreateWithCString(t_session->id, &t_session_id_str));
 			t_success = OXTServerSetSessionCookie(*t_session_name, *t_session_id_str, 0);
 		}
 		
@@ -739,7 +739,7 @@ bool OXTSessionExpireSession(OXTStringRef p_id)
 bool OXTSessionExpireCookie()
 {
 	OXTAutoStringRef t_session_name;
-	/* UNCHECKED */ OXTS_get_session_name(&t_session_name);
+	OXTMust(OXTS_get_session_name(&t_session_name));
 	
 	return OXTServerSetSessionCookie(*t_session_name, OXTSTR("EXPIRE"), OXTS_time() - 60 * 60 * 24);
 }
@@ -772,7 +772,9 @@ bool OXTSessionCleanup(void)
             // left alone
             if (!OXTSessionNameIsFileName(t_index->session[i]->filename))
                 t_deleted = true;
-            else if (OXTStringFormat(&t_full_path_string, "%@/%s", t_index->save_path, t_index->session[i]->filename)  && OXTS_exists(*t_full_path_string, True))
+            else if (!OXTStringFormat(&t_full_path_string, "%@/%s", t_index->save_path, t_index->session[i]->filename))
+                break;
+            else if (OXTS_exists(*t_full_path_string, True))
 			{
 				t_file = OXTsystem->OpenFile(*t_full_path_string, kOXTOpenFileModeRead, false);
 				if (t_file != NULL)
@@ -836,8 +838,10 @@ bool OXTSessionGenerateID(OXTStringRef &r_id)
 	time(&t_time);
 	
 	OXTAutoDataRef t_randombytes;
-    
-	/* UNCHECKED */ OXTSRandomData (64, &t_randombytes);
+
+	// (without them the id could be guessed: there is no session then)
+	if (!OXTSRandomData (64, &t_randombytes))
+		return false;
 	
 	md5_state_t t_state;
 	md5_byte_t t_digest[16];

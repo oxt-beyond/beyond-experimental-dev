@@ -623,6 +623,25 @@ SkBlendMode OXTGBlendModeToSkBlendMode(OXTGBlendMode p_mode)
 
 ////////////////////////////////////////////////////////////////////////////////
 
+uint8_t *OXTGMaskAllocImage(size_t p_size)
+{
+	void *t_image = sk_malloc_flags(SkAlign4(p_size) + 4, 0);
+	OXTGMadeWithMemory(t_image != nullptr);
+	return static_cast<uint8_t *>(t_image);
+}
+
+bool OXTGHasMemoryFor(size_t p_size)
+{
+	if (p_size <= kOXTMemorySmallBlock)
+		return true;
+	
+	void *t_block;
+	if (!OXTMemoryAllocate(p_size, t_block))
+		return false;
+	OXTMemoryDeallocate(t_block);
+	return true;
+}
+
 bool OXTGRasterToSkBitmap(const OXTGRaster& p_raster, OXTGPixelOwnershipType p_ownership, SkBitmap& r_bitmap)
 {
 	bool t_success;
@@ -679,7 +698,7 @@ bool OXTGRasterToSkBitmap(const OXTGRaster& p_raster, OXTGPixelOwnershipType p_o
             }
 				
 			case kOXTGPixelOwnershipTypeCopy:
-				t_success = r_bitmap.tryAllocPixels(t_info);
+				t_success = OXTGMadeWithMemory(r_bitmap.tryAllocPixels(t_info));
 				break;
 		}
 	}

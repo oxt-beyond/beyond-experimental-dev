@@ -41,6 +41,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "exec.h"
 
 #include "context.h"
+#include "nomemory.h"
 
 // The tooltip's color, where the system's theme gives none
 #define TOOLTIP_BACKGROUND_COLOR OXTSTR("255,255,207")
@@ -190,7 +191,7 @@ void OXTTooltip::opentip()
     // Get the font for the tooltip
     if (!OXTPlatformGetControlThemePropFont(getcontroltype(), getcontrolsubpart(), getcontrolstate(), kOXTPlatformThemePropertyTextFont, m_font))
     {
-        /* UNCHECKED */ OXTFontCreate(OXTNAME(TOOLTIP_TEXT_FONT), OXTFontStyleFromTextStyle(FA_DEFAULT_STYLE), TOOLTIP_TEXT_SIZE, m_font);
+        OXTMust(OXTFontCreate(OXTNAME(TOOLTIP_TEXT_FONT), OXTFontStyleFromTextStyle(FA_DEFAULT_STYLE), TOOLTIP_TEXT_SIZE, m_font));
     }
     
 	rect.width = 0;
@@ -205,13 +206,16 @@ void OXTTooltip::opentip()
 
 	// Split the tooltip into lines in order to measure its bounding box
 	OXTAutoArrayRef lines;
-	/* UNCHECKED */ OXTStringSplit(tip, OXTSTR("\n"), nil, kOXTCompareExact, &lines);
-	uindex_t nlines = OXTArrayGetCount(*lines);
+	uindex_t nlines = 0;
+	if (OXTStringSplit(tip, OXTSTR("\n"), nil, kOXTCompareExact, &lines))
+		nlines = OXTArrayGetCount(*lines);
+	else
+		OXTNoMemoryTellScript();
 	for (uindex_t i = 0; i < nlines; i++)
 	{
 		OXTStringRef t_line = nil;
 		OXTValueRef t_lineval = nil;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(*lines, i + 1, t_lineval);
+		(void)OXTArrayFetchValueAtIndex(*lines, i + 1, t_lineval);
 		t_line = (OXTStringRef)t_lineval;
         // MM-2014-04-16: [[ Bug 11964 ]] Pass through the transform of the stack to make sure the measurment is correct for scaled text.
         rect.width = OXTU_max(OXTFontMeasureText(m_font, t_line, getstack() -> getdevicetransform()) + 8, rect.width);
@@ -284,13 +288,16 @@ void OXTTooltip::render(OXTContext *dc, const OXTRectangle &dirty)
 	// Split the tooltip into lines in order to measure its bounding box
 	int t_y = 0;
 	OXTAutoArrayRef lines;
-	/* UNCHECKED */ OXTStringSplit(tip, OXTSTR("\n"), nil, kOXTCompareExact, &lines);
-	uindex_t nlines = OXTArrayGetCount(*lines);
+	uindex_t nlines = 0;
+	if (OXTStringSplit(tip, OXTSTR("\n"), nil, kOXTCompareExact, &lines))
+		nlines = OXTArrayGetCount(*lines);
+	else
+		OXTNoMemoryTellScript();
 	for (uindex_t i = 0; i < nlines; i++)
 	{
 		OXTStringRef t_line = nil;
 		OXTValueRef t_lineval = nil;
-		/* UNCHECKED */ OXTArrayFetchValueAtIndex(*lines, i + 1, t_lineval);
+		(void)OXTArrayFetchValueAtIndex(*lines, i + 1, t_lineval);
 		t_line = (OXTStringRef)t_lineval;
         
         drawdirectionaltext(dc, 4, t_y + t_fheight, t_line, m_font);
