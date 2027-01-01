@@ -65,8 +65,11 @@ class TheTheme(unittest.TestCase):
 
     def setUp(self):
         self.theme = read('engine', 'src', 'mac-theme.mm')
-        self.colour = between(self.theme, 'bool OXTPlatformGetControlThemePropColor(',
-                              '\nbool OXTPlatformGetControlThemePropFont(')
+        self.colour = between(self.theme, 'static bool OXTMacThemeGetColor(',
+                              '\nbool OXTPlatformGetControlThemePropColor(')
+        # (the engine's own function only gives that one a pool)
+        self.assertIn('return OXTMacThemeGetColor(p_type, p_part, p_state, p_which, r_color);',
+                      between(self.theme, '\nbool OXTPlatformGetControlThemePropColor(', '\n}\n'))
 
     def test_every_colour_is_resolved_in_the_apps_appearance(self):
         resolve = between(self.theme, 'static NSColor *OXTMacThemeResolveColor(', '\n}\n')
