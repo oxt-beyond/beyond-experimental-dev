@@ -170,6 +170,13 @@ other part. The number is that of the script tests and the IDE's tests together,
 ["What the tests run"](../../BUILDING.md#what-the-tests-run) says. With the C++ tests counted too it is
 81.7%. The databases and the windows of a web page get their tests with the stages.
 
+### Beside the stages: old faults that the tests found
+
+The tests for more of the engine showed faults that are older than this work. Those of RTF, of
+HTML lists, of server pages and of the script editor's colours are repaired, each with a test
+that fails on the released engine. One is open: the metadata of a line is not in a field's
+`rtfText`. It follows the work on the memory of fields (stage 3), which changes the same code.
+
 ## What stays as it is, on purpose
 
 * **Old behavior that stacks rely on.** Six old faults change what scripts get when they

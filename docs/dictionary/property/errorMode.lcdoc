@@ -37,6 +37,17 @@ The <errorMode> property allows you to specify where to log or how to
 handle error messages that are not handled by a custom
 <scriptExecutionError> handler
 
+An error that a script makes with <throw>, and that no <try> catches, is
+handled in the same way. When the <errorMode> is "inline", the visitors of a
+page therefore see the text that was thrown, as they see the errors of the
+engine. To keep both from them, set the <errorMode> to "stderr" (or to
+"quiet"), or write a <scriptExecutionError> handler.
+
+Changes:
+In earlier versions a text that was thrown was only written to <stderr>, and
+the page ended in an open 'pre' block. It is still written there too.
+
 References: stderr (keyword), stdout (keyword),
-scriptExecutionError (message)
+scriptExecutionError (message), throw (control structure),
+try (control structure)
 
