@@ -1031,6 +1031,11 @@ public:
     {
         return m_ptr[x];
     }
+
+    const T& operator [] (size_t x) const
+    {
+        return m_ptr[x];
+    }
 	
 private:
 	T *m_ptr = nullptr;

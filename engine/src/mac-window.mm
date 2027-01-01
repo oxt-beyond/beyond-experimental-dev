@@ -949,9 +949,9 @@ void OXTMacPlatformWindowWindowMoved(NSWindow *self, OXTPlatformWindowRef p_wind
 	OXTGRegionRef t_update_region;
 	t_update_region = nil;
 	
-	/* UNCHECKED */ OXTGRegionCreate(t_update_region);
+	OXTMust(OXTGRegionCreate(t_update_region));
 	for(NSInteger i = 0; i < t_update_rect_count; i++)
-		/* UNCHECKED */ OXTGRegionAddRect(t_update_region, OXTRectangleToOXTGIntegerRectangle([self mapNSRectToOXTRectangle: t_update_rects[i]]));
+		OXTGRegionAddRect(t_update_region, OXTRectangleToOXTGIntegerRectangle([self mapNSRectToOXTRectangle: t_update_rects[i]]));
 
 	//////////
     

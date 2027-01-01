@@ -122,6 +122,7 @@ public:
 
 	// virtual functions from OXTControl
 	IO_stat load(IO_handle stream, uint32_t version);
+	void leaveoutmissingscrollbars(void);
 	IO_stat extendedload(OXTObjectInputStream& p_stream, uint32_t version, uint4 p_length);
 	IO_stat save(IO_handle stream, uint4 p_part, bool p_force_ext, uint32_t p_version);
 	IO_stat extendedsave(OXTObjectOutputStream& p_stream, uint4 p_part, uint32_t p_version);

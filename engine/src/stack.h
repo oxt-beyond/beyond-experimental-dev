@@ -30,6 +30,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "uidc.h"
 #endif
 
+#include "region.h"
 #include "tilecache.h"
 
 #include <memory>
@@ -47,12 +48,24 @@ typedef struct
 }
 Fontcache;
 
-typedef struct
+// A line of a stack's stackFiles
+struct OXTStackfile
 {
-	OXTStringRef stackname;
-	OXTStringRef filename;
-}
-OXTStackfile;
+	OXTAutoStringRef stackname;
+	OXTAutoStringRef filename;
+};
+
+// How the links of a stack look, when it has that of its own. A colour that was given without a
+// name has nil there.
+struct OXTStackLinks: public Linkatts
+{
+	OXTStackLinks(void): Linkatts() {}
+	OXTStackLinks(const Linkatts& p_links);
+	OXTStackLinks(const OXTStackLinks& p_links): OXTStackLinks(static_cast<const Linkatts&>(p_links)) {}
+	~OXTStackLinks(void);
+
+	OXTStackLinks& operator = (const OXTStackLinks&) = delete;
+};
 
 // The letter that is underlined in the name of a button
 struct Mnemonic
@@ -198,12 +211,12 @@ protected:
 	Window_mode mode;
 	Window_position wposition;
 	Object_pos walignment;
-	Mnemonic *mnemonics;
-	OXTButton **needs;
+	OXTAutoArray<Mnemonic> mnemonics;
+	OXTAutoArray<OXTButton *> needs;
 
 	// These fields are now UTF8
-	OXTStringRef title;
-	OXTStringRef titlestring;
+	OXTAutoStringRef title;
+	OXTAutoStringRef titlestring;
 	
 	uint4 iconid;
 	uint4 windowshapeid;
@@ -213,18 +226,16 @@ protected:
 	uint2 maxheight;
 	uint2 decorations;
 	uint2 nfuncs;
-	uint2 nmnemonics;
 	int2 lasty;
-	uint2 nneeds;
-	uint2 nstackfiles;
 	int2 menuy;
 	uint2 menuheight;
 	uint1 scrollmode;
-	OXTStackfile *stackfiles;
-	Linkatts *linkatts;
-	OXTStringRef externalfiles;
-	OXTStringRef filename;
-	OXTNameRef _menubar;
+	OXTAutoPointer<OXTStackfile[]> stackfiles;
+	uindex_t nstackfiles;
+	OXTAutoPointer<OXTStackLinks> linkatts;
+	OXTAutoStringRef externalfiles;
+	OXTAutoStringRef filename;
+	OXTNewAutoNameRef _menubar;
 	void (*idlefunc)();
 	
 	uint4 f_extended_state;
@@ -232,14 +243,14 @@ protected:
 	// IM-2014-07-23: [[ Bug 12930 ]] The stack whose window is parent to this stack
 	OXTStackHandle m_parent_stack;
 	
-	OXTExternalHandlerList *m_externals;
+	OXTAutoPointer<OXTExternalHandlerList> m_externals;
 
 	// MW-2011-09-12: [[ MacScroll ]] The current y-scroll setting of the stack.
 	int32_t m_scroll;
 	
 	// MW-2011-09-13: [[ Effects ]] The temporary snapshot of a rect of the
 	//  window.
-	OXTGImageRef m_snapshot;
+	OXTAutoCustomPointer<__OXTGImage, OXTGImageRelease> m_snapshot;
 	
 	static OXTPropertyInfo kProperties[];
 	static OXTObjectPropertyTable kPropertyTable;
@@ -293,7 +304,7 @@ protected:
 	
 	// MW-2011-08-19: [[ Redraw ]] The region of the view that needs to be
 	//   drawn to the screen on the next update.
-	OXTRegionRef m_view_update_region;
+	OXTAutoCustomPointer<__OXTRegion, OXTRegionDestroy> m_view_update_region;
 	
 	// IM-2014-01-07: [[ StackScale ]] the drawing scale of the stack
 	// IM-2014-01-16: [[ StackScale ]] Move stack scale factor to view abstraction
@@ -321,7 +332,7 @@ protected:
 	bool m_purge_fonts;
     
     // MERG-2015-10-11: [[ DocumentFilename ]] The filename the stack represnts
-    OXTStringRef m_document_filename;
+    OXTAutoStringRef m_document_filename;
     
     virtual OXTPlatformControlType getcontroltype();
     virtual OXTPlatformControlPart getcontrolsubpart();
@@ -677,8 +688,8 @@ public:
 	Window getparentwindow();
 	Window getwindowalways();
 	// What its title bar was last given
-	OXTStringRef getwindowtitle(void) const { return titlestring; }
-	OXTStringRef getdocumentfilename(void) const { return m_document_filename; }
+	OXTStringRef getwindowtitle(void) const { return *titlestring; }
+	OXTStringRef getdocumentfilename(void) const { return *m_document_filename; }
 
 	// What the system does for its window goes through this
 	OXTStackWindow& getstackwindow(void) { return *m_window; }
@@ -788,8 +799,8 @@ public:
 	Exec_stat waitwhilemodal(void);
 
 	bool getstackfiles(OXTStringRef& r_sf);
-	bool stringtostackfiles(OXTStringRef d, OXTStackfile **sf, uint2 &nf);
-	void setstackfiles(OXTStringRef);
+	// False when there is no memory for them: the stack keeps those that it had
+	bool setstackfiles(OXTStringRef);
 	void getstackfile(OXTStringRef p_name, OXTStringRef &r_name);
 	void setfilename(OXTStringRef f);
 
@@ -856,10 +867,11 @@ public:
 	void flip(uint2 count);
 	bool sort(OXTExecContext &ctxt, Sort_type dir, Sort_type form,
 	               OXTExpression *by, Boolean marked);
-	void breakstring(OXTStringRef, OXTStringRef*& dest, uindex_t &nstrings,
+	// False when there is no memory for them
+	bool breakstring(OXTStringRef, OXTAutoStringRefArray& r_strings,
 	                 Find_mode fmode);
-	Boolean findone(OXTExecContext &ctxt, Find_mode mode, OXTStringRef *strings,
-	                uint2 nstrings, OXTChunk *field, Boolean firstcard);
+	Boolean findone(OXTExecContext &ctxt, Find_mode mode, OXTAutoStringRefArray& strings,
+	                OXTChunk *field, Boolean firstcard);
 	void find(OXTExecContext &ctxt, Find_mode mode, OXTStringRef, OXTChunk *field);
 	void markfind(OXTExecContext &ctxt, Find_mode mode, OXTStringRef,
 	              OXTChunk *, Boolean mark);
@@ -872,12 +884,12 @@ public:
 	}
 	OXTStringRef getfilename(void)
 	{
-		return filename;
+		return *filename;
 	}
 	OXTStringRef gettitletext(void)
 	{
-		if (!OXTStringIsEmpty(title))
-			return title;
+		if (!OXTStringIsEmpty(*title))
+			return *title;
 		return OXTNameGetString(getname());
 	}
 	OXTControl *getcontrols()
@@ -904,11 +916,11 @@ public:
 
 	bool hasmenubar(void)
 	{
-		return !OXTNameIsEmpty(_menubar);
+		return !OXTNameIsEmpty(*_menubar);
 	}
 	OXTNameRef getmenubar(void)
 	{
-		return _menubar;
+		return *_menubar;
 	}
 
 	// Whether a card is the one that is there only while a group is edited
@@ -985,7 +997,8 @@ public:
     // MW-2014-09-30: [[ ScriptOnlyStack ]] Set the stack as a 'script stack'. The script for
     //   the stack is taken from ep.
     bool isscriptonly(void) const { return m_is_script_only; }
-    void setasscriptonly(OXTStringRef p_script);
+    // False when there is no memory for the script
+    bool setasscriptonly(OXTStringRef p_script);
     
     // BWM-2017-08-16: [[ Bug 17810 ]] Get/set line endings for imported script-only-stack.
     OXTStringLineEndingStyle getlineencodingstyle(void) const
@@ -1015,7 +1028,7 @@ public:
 
 	OXTExternalHandlerList *getexternalhandlers(void)
 	{
-		return m_externals;
+		return *m_externals;
 	}
 
 	void purgefonts();
