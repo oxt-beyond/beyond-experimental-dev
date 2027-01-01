@@ -84,103 +84,55 @@ class OXTBrowserJavaConverter
 public:
 	OXTBrowserJavaConverter(JNIEnv *p_env) : m_env(p_env)
 	{
-		m_boolean_class = nil;
-		m_boolean_value_method = nil;
-
-		m_integer_class = nil;
-		m_integer_value_method = nil;
-
-		m_double_class = nil;
-		m_double_value_method = nil;
-
-		m_string_class = nil;
-		
-		m_jsonarray_class = nil;
-		m_jsonarray_length_method = nil;
-		m_jsonarray_get_method = nil;
-		
-		m_jsonobject_class = nil;
-		m_jsonobject_names_method = nil;
-		m_jsonobject_get_method = nil;
 	}
 	
-	~OXTBrowserJavaConverter()
+	// Finds the classes and functions of Java's that the others use. False if there is no memory for
+	// them
+	bool Init()
 	{
+		return InitClass("java/lang/Boolean", m_boolean_class) &&
+			InitMethod(m_boolean_class, "booleanValue", "()Z", m_boolean_value_method) &&
+			InitClass("java/lang/Integer", m_integer_class) &&
+			InitMethod(m_integer_class, "intValue", "()I", m_integer_value_method) &&
+			InitClass("java/lang/Double", m_double_class) &&
+			InitMethod(m_double_class, "doubleValue", "()D", m_double_value_method) &&
+			InitClass("java/lang/String", m_string_class) &&
+			InitClass("org/json/JSONArray", m_jsonarray_class) &&
+			InitMethod(m_jsonarray_class, "length", "()I", m_jsonarray_length_method) &&
+			InitMethod(m_jsonarray_class, "get", "(I)Ljava/lang/Object;", m_jsonarray_get_method) &&
+			InitClass("org/json/JSONObject", m_jsonobject_class) &&
+			InitMethod(m_jsonobject_class, "names", "()Lorg/json/JSONArray;", m_jsonobject_names_method) &&
+			InitMethod(m_jsonobject_class, "get", "(Ljava/lang/String;)Ljava/lang/Object;", m_jsonobject_get_method);
 	}
 	
 	bool IsBoolean(jobject p_obj)
 	{
-		if (!InitBoolean())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_boolean_class);
 	}
 	
 	bool IsInteger(jobject p_obj)
 	{
-		if (!InitInteger())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_integer_class);
 	}
 	
 	bool IsDouble(jobject p_obj)
 	{
-		if (!InitDouble())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_double_class);
 	}
 	
 	bool IsString(jobject p_obj)
 	{
-		if (!InitString())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_string_class);
 	}
 	
 	bool IsJSONArray(jobject p_obj)
 	{
-		if (!InitJSONArray())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_jsonarray_class);
 	}
 	
 	bool IsJSONObject(jobject p_obj)
 	{
-		if (!InitJSONObject())
-			return false;
-		
 		return m_env->IsInstanceOf(p_obj, m_jsonobject_class);
-	}
-	
-	bool GetBooleanValue(jobject p_obj, bool &r_value)
-	{
-		if (!InitBoolean())
-			return false;
-		
-		r_value = m_env->CallBooleanMethod(p_obj, m_boolean_value_method);
-		return true;
-	}
-	
-	bool GetIntegerValue(jobject p_obj, int &r_value)
-	{
-		if (!InitInteger())
-			return false;
-		
-		r_value = m_env->CallIntMethod(p_obj, m_integer_value_method);
-		return true;
-	}
-	
-	bool GetDoubleValue(jobject p_obj, double &r_value)
-	{
-		if (!InitDouble())
-			return false;
-		
-		r_value = m_env->CallDoubleMethod(p_obj, m_double_value_method);
-		return true;
 	}
 	
 	bool GetStringValue(jstring p_string, char *&r_string)
@@ -196,26 +148,20 @@ public:
 		if (IsBoolean(p_obj))
 		{
 			bool t_val;
-			t_success = GetBooleanValue(p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetBoolean(r_value, t_val);
+			t_val = m_env->CallBooleanMethod(p_obj, m_boolean_value_method);
+			t_success = HasNoError() && OXTBrowserValueSetBoolean(r_value, t_val);
 		}
 		else if (IsInteger(p_obj))
 		{
-			int t_val;
-			t_success = GetIntegerValue(p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetInteger(r_value, t_val);
+			int32_t t_val;
+			t_val = m_env->CallIntMethod(p_obj, m_integer_value_method);
+			t_success = HasNoError() && OXTBrowserValueSetInteger(r_value, t_val);
 		}
 		else if (IsDouble(p_obj))
 		{
 			double t_val;
-			t_success = GetDoubleValue(p_obj, t_val);
-			
-			if (t_success)
-				t_success = OXTBrowserValueSetDouble(r_value, t_val);
+			t_val = m_env->CallDoubleMethod(p_obj, m_double_value_method);
+			t_success = HasNoError() && OXTBrowserValueSetDouble(r_value, t_val);
 		}
 		else if (IsString(p_obj))
 		{
@@ -246,27 +192,18 @@ public:
 	
 	bool GetJSONArrayLength(jobject p_array, uint32_t &r_length)
 	{
-		if (!InitJSONArray())
-			return false;
-		
 		r_length = m_env->CallIntMethod(p_array, m_jsonarray_length_method);
-		return true;
+		return HasNoError();
 	}
 	
 	bool GetJSONArrayElement(jobject p_array, uint32_t p_index, jobject &r_element)
 	{
-		if (!InitJSONArray())
-			return false;
-		
 		r_element = m_env->CallObjectMethod(p_array, m_jsonarray_get_method, (int)p_index);
-		return true;
+		return HasNoError();
 	}
 	
 	bool GetJSONArrayValue(jobject p_array, OXTBrowserListRef &r_list)
 	{
-		if (!InitJSONArray())
-			return  false;
-		
 		bool t_success;
 		t_success = true;
 		
@@ -306,27 +243,18 @@ public:
 	
 	bool GetJSONObjectNames(jobject p_object, jobject &r_names_array)
 	{
-		if (!InitJSONObject())
-			return false;
-		
 		r_names_array = m_env->CallObjectMethod(p_object, m_jsonobject_names_method);
-		return true;
+		return HasNoError();
 	}
 	
 	bool GetJSONObjectElement(jobject p_object, jstring p_key, jobject &r_element)
 	{
-		if (!InitJSONObject())
-			return false;
-		
 		r_element = m_env->CallObjectMethod(p_object, m_jsonobject_get_method, p_key);
-		return true;
+		return HasNoError();
 	}
 	
 	bool GetJSONObjectValue(jobject p_object, OXTBrowserDictionaryRef &r_dict)
 	{
-		if (!InitJSONObject())
-			return true;
-		
 		bool t_success;
 		t_success = true;
 		
@@ -390,103 +318,23 @@ public:
 private:
 	bool InitClass(const char *p_class, jclass &r_class)
 	{
-		if (m_env == nil)
-			return false;
-
-		jclass t_class;
-		t_class = nil;
-		
-		t_class = m_env->FindClass(p_class);
-		if (t_class == nil)
-			return false;
-		
-		r_class = t_class;
-		return true;
+		r_class = m_env->FindClass(p_class);
+		return HasNoError();
 	}
 	
 	bool InitMethod(jclass p_class, const char *p_method, const char *p_signature, jmethodID &r_method)
 	{
-		if (m_env == nil || p_class == nil)
-			return false;
-
-		jmethodID t_method;
-		t_method = nil;
-		
-		t_method = m_env->GetMethodID(p_class, p_method, p_signature);
-		if (t_method == nil)
-			return false;
-		
-		r_method = t_method;
-		return true;
+		r_method = m_env->GetMethodID(p_class, p_method, p_signature);
+		return HasNoError();
 	}
 	
-	bool InitBoolean()
+	// Java has an error of its own pending where it had no memory for what it was to give
+	bool HasNoError()
 	{
-		if (m_boolean_class == nil && !InitClass("java/lang/Boolean", m_boolean_class))
-			return false;
-		
-		if (m_boolean_value_method == nil && !InitMethod(m_boolean_class, "booleanValue", "()Z", m_boolean_value_method))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitInteger()
-	{
-		if (m_integer_class == nil && !InitClass("java/lang/Integer", m_integer_class))
-			return false;
-		
-		if (m_integer_value_method == nil && !InitMethod(m_integer_class, "intValue", "()I", m_integer_value_method))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitDouble()
-	{
-		if (m_double_class == nil && !InitClass("java/lang/Double", m_double_class))
-			return false;
-		
-		if (m_double_value_method == nil && !InitMethod(m_double_class, "doubleValue", "()D", m_double_value_method))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitString()
-	{
-		if (m_string_class == nil && !InitClass("java/lang/String", m_string_class))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitJSONArray()
-	{
-		if (m_jsonarray_class == nil && !InitClass("org/json/JSONArray", m_jsonarray_class))
-			return false;
-		
-		if (m_jsonarray_length_method == nil && !InitMethod(m_jsonarray_class, "length", "()I", m_jsonarray_length_method))
-			return false;
-		
-		if (m_jsonarray_get_method == nil && !InitMethod(m_jsonarray_class, "get", "(I)Ljava/lang/Object;", m_jsonarray_get_method))
-			return false;
-		
-		return true;
-	}
-	
-	bool InitJSONObject()
-	{
-		if (m_jsonobject_class == nil && !InitClass("org/json/JSONObject", m_jsonobject_class))
-			return false;
-		
-		if (m_jsonobject_names_method == nil && !InitMethod(m_jsonobject_class, "names", "()Lorg/json/JSONArray;", m_jsonobject_names_method))
-			return false;
-		
-		if (m_jsonobject_get_method == nil && !InitMethod(m_jsonobject_class, "get", "(Ljava/lang/String;)Ljava/lang/Object;", m_jsonobject_get_method))
-			return false;
-		
-		return true;
+		if (!m_env->ExceptionCheck())
+			return true;
+		m_env->ExceptionClear();
+		return false;
 	}
 	
 	jclass m_boolean_class;
@@ -515,7 +363,7 @@ bool OXTBrowserJavaJSONArrayToOXTBrowserList(JNIEnv *env, jobject p_array, OXTBr
 {
 	OXTBrowserJavaConverter t_converter(env);
 	
-	return t_converter.GetJSONArrayValue(p_array, r_list);
+	return t_converter.Init() && t_converter.GetJSONArrayValue(p_array, r_list);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
