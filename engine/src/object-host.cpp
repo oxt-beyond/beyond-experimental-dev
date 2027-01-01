@@ -24,7 +24,6 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 #include "aclip.h"
 #include "button.h"
 #include "card.h"
-#include "cdata.h"
 #include "chunk.h"
 #include "cpalette.h"
 #include "eps.h"
@@ -163,11 +162,6 @@ public:
 	void UpdateMenubar(OXTStack *p_stack) override
 	{
 		p_stack -> updatemenubar();
-	}
-
-	void CardGetsId(OXTStack *p_stack, uint4 p_from, uint4 p_to) override
-	{
-		OXTCdataSetCard(p_stack, p_from, p_to);
 	}
 };
 

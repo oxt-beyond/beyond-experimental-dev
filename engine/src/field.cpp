@@ -143,8 +143,8 @@ void OXTField::givebackfound(OXTField *p_field)
 OXTField::OXTField()
 {
 	flags |= F_FIXED_HEIGHT | F_TRAVERSAL_ON;
-	fdata = oldfdata = scrolls = NULL;
-	oldparagraphs = paragraphs = NULL;
+	fdata = scrolls = NULL;
+	paragraphs = NULL;
 	curparagraph = focusedparagraph = NULL;
 	textx = texty = 0;
 	textheight = textwidth = 0;
@@ -176,8 +176,8 @@ OXTField::OXTField()
 
 OXTField::OXTField(const OXTField &fref) : OXTControl(fref)
 {
-	fdata = oldfdata = scrolls = NULL;
-	oldparagraphs = paragraphs = NULL;
+	fdata = scrolls = NULL;
+	paragraphs = NULL;
 	curparagraph = focusedparagraph = NULL;
 	textx = texty = 0;
 	textheight = textwidth = 0;
@@ -329,11 +329,14 @@ bool OXTField::visit_children(OXTObjectVisitorOptions p_options, uint32_t p_part
 			//   1) it is shared and its id is 0
 			//   2) the requested part is non-zero and the fdata's id matches it
 			//   3) the requested part is zero.
+			// OXT-Beyond: (it was asked of the first one of them each time. So the
+			//   text of a card that wasn't shown, or one that was made shared later,
+			//   was copied or saved without its fonts, sizes and styles)
 			bool t_include;
 			if (getflag(F_SHARED_TEXT))
-				t_include = fdata -> getid() == 0;
+				t_include = t_fdata -> getid() == 0;
 			else if (p_part != 0)
-				t_include = fdata -> getid() == p_part;
+				t_include = t_fdata -> getid() == p_part;
 			else
 				t_include = true;
 
@@ -355,7 +358,7 @@ bool OXTField::visit_children(OXTObjectVisitorOptions p_options, uint32_t p_part
 
 			t_fdata = t_fdata -> next();
 		}
-		while(t_fdata != fdata);
+		while(t_continue && t_fdata != fdata);
 	}
 
 	return t_continue;
@@ -377,10 +380,15 @@ void OXTField::open()
 		hscrollbar->open();
 	if (vscrollbar != NULL && !getstate(CS_FOREIGN_VSCROLLBAR))
 		vscrollbar->open();
+	// The text of the card that the stack leaves, which stays open until that closes
+	OXTParagraph *t_left_text = NULL;
+	uint4 t_left_card = 0;
 	if (opened > 1)
 	{
-		oldparagraphs = paragraphs;
-		oldfdata = fdata;
+		t_left_text = paragraphs;
+		t_left_card = fdata->getid();
+		if (paragraphs != NULL)
+			fdata->setparagraphs(paragraphs);
 		if (vscrollbar != NULL)
 		{
 			OXTCdata *scrollptr = getcarddata(scrolls, fdata->getid(), False);
@@ -398,10 +406,7 @@ void OXTField::open()
 		}
 	}
 	else
-	{
-		oldparagraphs = NULL;
 		setsbrects();
-	}
 	paragraphs = NULL;
 
 	uint4 parentid;
@@ -412,9 +417,10 @@ void OXTField::open()
 	OXTCdata *foundptr = getcarddata(fdata, parentid, True);
 	paragraphs = foundptr->getparagraphs();
 	foundptr->totop(fdata);
-	if (paragraphs == oldparagraphs)
-		oldparagraphs = NULL;
-	else
+	m_has_left_text = t_left_text != NULL && t_left_text != paragraphs;
+	if (m_has_left_text)
+		m_other_texts.push_back(t_left_card);
+	if (paragraphs != t_left_text)
 	{
 		openparagraphs();
 		do_recompute(false);
@@ -434,16 +440,10 @@ void OXTField::open()
 void OXTField::close()
 {
 	OXTControl::close();
-	if (oldparagraphs != NULL)
+	if (m_has_left_text)
 		OXTUndoForgetObject(this);
 	if (opened)
-	{
-		if (oldparagraphs != NULL)
-		{
-			closeparagraphs(oldparagraphs);
-			oldfdata->setparagraphs(oldparagraphs);
-		}
-	}
+		closeothertext();
 	else
 	{
 		// MW-2007-12-18: [[ Bug 5497 ]] If a field is not truly closed, then we
@@ -1756,7 +1756,11 @@ void OXTField::replacedata(OXTCdata *&data, uint4 newid)
 		}
 		newid = 0;
 	}
-	if (opened)
+	closetextof(newid);
+	// (A handler of the card's may have gone to another one, whose text it shows then)
+	OXTCdata *t_shown = fdata;
+	bool t_is_shown = opened && (fdata == NULL || fdata->getid() == newid);
+	if (t_is_shown)
 	{
 		closeparagraphs(paragraphs);
 		curparagraph = focusedparagraph = NULL;
@@ -1769,7 +1773,9 @@ void OXTField::replacedata(OXTCdata *&data, uint4 newid)
 	                (data);
 	fptr->setid(newid);
 	fptr->insertto(fdata);
-	if (opened)
+	if (opened && !t_is_shown)
+		t_shown->totop(fdata);
+	if (t_is_shown)
 	{
 		paragraphs = fdata->getparagraphs();
 		openparagraphs();
@@ -1816,6 +1822,16 @@ void OXTField::resetfontindex(OXTStack *oldstack)
 
 	if (fdata != NULL)
 	{
+		// OXT-Beyond: (the first one is for the card that was shown last. When the
+		//   text was made shared later, and the field not shown since, that is not
+		//   the shared one, and the copy was empty)
+		if (flags & F_SHARED_TEXT)
+		{
+			OXTCdata *t_shared = getcarddata(fdata, 0, False);
+			if (t_shared != NULL)
+				t_shared->totop(fdata);
+		}
+
 		OXTCdata *fptr = fdata;
 		OXTCdata *tptr = fptr->remove(fptr);
 		
@@ -1849,7 +1865,7 @@ void OXTField::resetfontindex(OXTStack *oldstack)
 Exec_stat OXTField::hscroll(int4 offset, Boolean doredraw)
 {
 	int4 oldx = textx;
-	textx += offset;
+	textx = OXTU_wrapped_sum(textx, offset);
 	OXTRectangle drect = getfrect();
 	if (!borderwidth)
 	{
@@ -1906,7 +1922,7 @@ Exec_stat OXTField::hscroll(int4 offset, Boolean doredraw)
 Exec_stat OXTField::vscroll(int4 offset, Boolean doredraw)
 {
 	int4 oldy = texty;
-	texty += offset;
+	texty = OXTU_wrapped_sum(texty, offset);
 	OXTRectangle drect = getfrect();
 	if (!borderwidth)
 	{
@@ -1993,12 +2009,12 @@ void OXTField::readscrollbars()
 	if (flags & F_HSCROLLBAR || getstate(CS_FOREIGN_HSCROLLBAR))
 	{
 		hscrollbar->getthumb(pos);
-		hscroll(OXTRealToInteger<int4>(pos) - textx, True);
+		hscroll(OXTU_wrapped_difference(OXTRealToInteger<int4>(pos), textx), True);
 	}
 	if (flags & F_VSCROLLBAR || getstate(CS_FOREIGN_VSCROLLBAR))
 	{
 		vscrollbar->getthumb(pos);
-		vscroll(OXTRealToInteger<int4>(pos) - texty, True);
+		vscroll(OXTU_wrapped_difference(OXTRealToInteger<int4>(pos), texty), True);
 	}
 	replacecursor(False, True);
 }

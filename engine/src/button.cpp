@@ -460,7 +460,7 @@ void OXTButton::close()
 	{
 		if (icons != NULL && icons->curicon != NULL)
 		{
-			icons->curicon->closeshown(false);
+			icons->curicon->closeicon();
 			icons->curicon = NULL;
 		}
 		
@@ -1281,7 +1281,10 @@ Boolean OXTButton::mdown(uint2 which)
 		{
 			if (findmenu())
 			{
-				openmenu(True);
+				// (None opens at the press of a script's "drag" while the mouse is in none of the
+				// windows: nothing would close it again, and its button and stack could not be deleted)
+				if (OXTInputGetMouseStack() != nil)
+					openmenu(True);
 				clicktime = OXTInputGetEventTime();
 			}
 		}
@@ -3335,7 +3338,7 @@ void OXTButton::reseticon()
 	{
 		if (icons->curicon != NULL)
 		{
-			icons->curicon->closeshown(false);
+			icons->curicon->closeicon();
 			icons->curicon = NULL;
 		}
 		// MW-2009-02-02: [[ Improved image search ]]

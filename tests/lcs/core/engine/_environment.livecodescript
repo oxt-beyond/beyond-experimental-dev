@@ -16,8 +16,8 @@ for more details.
 You should have received a copy of the GNU General Public License
 along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 
--- Says what it was given in the environment, for TestInherited in
--- environment.livecodescript
+-- Says what it was given in the environment, for TestInherited and
+-- TestNamesThatAreNone in environment.livecodescript
 on startup
    local tNames
    put the globals into tNames
@@ -26,6 +26,8 @@ on startup
          ("$OXT_TEST_INHERITED_EMPTY" is among the items of tNames) & return & \
          $OXT_TEST_INHERITED_EQUALS & return & \
          "[" & $OXT_TEST_INHERITED_NOT & "]," && \
-         ("$OXT_TEST_INHERITED_NOT" is among the items of tNames) & return to stdout
+         ("$OXT_TEST_INHERITED_NOT" is among the items of tNames) & return & \
+         ("$OXT_TEST_NAME" is among the items of tNames) & comma & ("$OXT-TEST-NAME" is among the items of tNames) & comma & \
+         ("$1OXT" is among the items of tNames) & return to stdout
    quit 0
 end startup

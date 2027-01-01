@@ -644,8 +644,6 @@ bool OXTField::setparagraphs(OXTParagraph *newpgptr, uint4 parid, findex_t p_sta
 		closeparagraphs(pgptr);
 	if (pgptr == paragraphs)
 		paragraphs = NULL;
-	if (pgptr == oldparagraphs)
-        oldparagraphs = NULL;
 
     // Save the current paragraphs and switch to the one to be processed
     t_old_pgptr = paragraphs;

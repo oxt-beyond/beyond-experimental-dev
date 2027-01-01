@@ -539,6 +539,10 @@ void OXTStringsAddChunks(OXTExecContext& ctxt, Chunk_term p_chunk_type, int64_t 
         return;
     }
     
+    // (The items that a new line needs go in right behind the new lines)
+    if (x_text . changed == 0)
+        x_text . added = x_text . finish;
+    x_text . behind = OXTStringGetLength((OXTStringRef)x_text . text) - x_text . finish;
     OXTValueAssign(x_text . text, (OXTValueRef)*t_string);
     
     // SN-2014-09-03: [[ Bug 13314 ]] The line delimiter might be more than 1 character-long

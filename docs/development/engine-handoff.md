@@ -244,7 +244,8 @@ A new statement of that kind needs one too.
 
 The arrow keys, by chars and by words, now follow the text as it is seen, through Hebrew and
 Arabic, cells and lines (`fmovefocus_visual` and `MoveAsSeen` in `paragraf.cpp`). Where two
-places in the text are seen at one point, a key keeps the one that it went to (`keepfocus`).
+places in the text are seen at one point, a key keeps the one that it went to (`keepfocus`),
+and the next press goes on to another point.
 Two things were looked at and stay: a stack can't be deleted while one of its groups is edited
 and says so with an error, and a scrollbar's thumb that is let go outside of it says `mouseUp`.
 To the keys by words, the word that the insertion point is in, or at, is the next one and the

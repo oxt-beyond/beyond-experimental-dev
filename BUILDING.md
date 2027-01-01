@@ -2222,7 +2222,12 @@ where `<runtime>` is the runtimes asset's `Runtime/Android` folder.
   makes into Java (`OXTAndroid*Call` with its signature letters, and
   `GetMethodID`) finds its method with that signature in the jar or in
   Android's classes (`KNOWN_CALLS` names the calls that never found one,
-  in 9.6.3's jar too); every LCB binding to `com.runrev` classes; every
+  in 9.6.3's jar too), and so does every call that 9.6.3's engine makes
+  ([`tools/ci/android-calls-9.6.3.txt`](tools/ci/android-calls-9.6.3.txt)
+  lists them), because a release runs that engine with the same jar: a
+  method that it calls keeps its name and its signature, and what only this
+  tree's engine needs is a method of its own; every LCB binding to
+  `com.runrev` classes; every
   class the builder and the manifest name (bar a class the builder looks
   for in the jar before it names it, as it does `RelaunchActivity`, which
   a jar without it is said to lack and no more; `--every-named` asks for

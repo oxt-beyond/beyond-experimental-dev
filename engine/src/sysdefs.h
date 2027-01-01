@@ -1368,6 +1368,8 @@ struct OXTMarkedText
     uint32_t start = 0, finish = 0;
     // SN-2014-09-03: [[ Bug 13314 ]] OXTMarkedText::changed updated to store the number of chars appended
     uindex_t changed = 0;
+    // Where those went in, and how many chars there are behind them
+    uindex_t added = 0, behind = 0;
 };
 
 struct OXTObjectChunkPtr

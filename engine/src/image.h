@@ -459,12 +459,18 @@ public:
 	virtual void open();
 	virtual void close();
 
-	// Closes the image for what shows it in another place: a button as its icon, or a field
-	// in its text. What is being done to the picture with the paint tools goes on as long as
-	// something else has the image open, or when it is opened again at once. (A field does
-	// that with each image of a text that it lays out anew, which can be because the painting
-	// has just begun)
+	// Closes the image for a field that shows it in its text. What is being done to the picture
+	// with the paint tools goes on as long as something else has the image open, or when it is
+	// opened again at once. (A field does that with each image of a text that it lays out anew,
+	// which can be because the painting has just begun.)
+	//
+	// (Virtual, as what opens it is: so a field doesn't need the file of the images)
 	virtual void closeshown(bool p_opened_again);
+
+	// The same for a button that had it as its icon. What was done to the picture and is over,
+	// such as a flip, is compressed then, as by anything else that closes the image: so its
+	// paintCompression says at once what it is compressed as
+	void closeicon();
 
 	virtual Boolean mfocus(int2 x, int2 y);
 	virtual Boolean mdown(uint2 which);
@@ -648,6 +654,7 @@ public:
 	bool decompressbrush(OXTGImageRef &r_brush);
 	void openimage();
 	void closeimage();
+	void releasepictures();
 	void prepareimage();
 	void reopen(bool p_newfile, bool p_lock_size = false);
 	// in iimport.cc

@@ -1983,9 +1983,16 @@ public class Engine extends View implements EngineApi
         return m_network_module.postURL(p_id, p_url, p_headers, p_post_data);
 	}
 
+	// (LiveCode's engine calls this one. For it a put is over when all is sent)
 	public boolean putURL(int p_id, String p_url, String p_headers, byte[] p_send_data)
 	{
         return m_network_module.putURL(p_id, p_url, p_headers, p_send_data);
+	}
+
+	// OXT-Beyond: the same, but it is over when the server has answered, and what that refuses is an error
+	public boolean putURLAndWait(int p_id, String p_url, String p_headers, byte[] p_send_data)
+	{
+        return m_network_module.putURL(p_id, p_url, p_headers, p_send_data, true);
 	}
 
     public void onUrlDidStart(int p_id)
@@ -2032,7 +2039,14 @@ public class Engine extends View implements EngineApi
 
 	////////
 
+	// (LiveCode's engine calls this one, and does not ask)
 	public void launchUrl(String p_url)
+	{
+		tryLaunchUrl(p_url);
+	}
+
+	// OXT-Beyond: false if no app opens it
+	public boolean tryLaunchUrl(String p_url)
 	{
 		String t_type = null;
         Uri t_uri;
@@ -2058,6 +2072,9 @@ public class Engine extends View implements EngineApi
             // for sharing files with other apps. They need to be replaced with "content://" URI and
             // use a FileProvider instead
             t_uri = FileProvider.getProvider(getContext()).addPath(t_path, t_path, t_type, false, ParcelFileDescriptor.MODE_READ_ONLY);
+            // OXT-Beyond: (a file that there is not has no address)
+            if (t_uri == null)
+                return false;
 		}
         else
         {
@@ -2072,7 +2089,17 @@ public class Engine extends View implements EngineApi
 			t_view_intent.setData(t_uri);
         
         t_view_intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-		((LiveCodeActivity)getContext()).startActivityForResult(t_view_intent, LAUNCHURL_RESULT);
+		try
+		{
+			((LiveCodeActivity)getContext()).startActivityForResult(t_view_intent, LAUNCHURL_RESULT);
+		}
+		// (Or there is one, which this app may not start)
+		catch (RuntimeException e)
+		{
+			Log.w(TAG, "no app opens " + p_url, e);
+			return false;
+		}
+		return true;
 	}
 
 	public void onLaunchUrlResult(int resultCode, Intent data)

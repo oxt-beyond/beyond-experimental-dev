@@ -90,9 +90,6 @@ public:
 	int mark = 0;
 	int menubars = 0;
 	OXTStack *menubar_of = nil;
-	OXTStack *card_of = nil;
-	uint4 card_from = 0;
-	uint4 card_to = 0;
 
 	bool FindObject(OXTExecContext& ctxt, OXTStringRef p_text, OXTObject*& r_object) override
 	{
@@ -144,13 +141,6 @@ public:
 	{
 		menubars += 1;
 		menubar_of = p_stack;
-	}
-
-	void CardGetsId(OXTStack *p_stack, uint4 p_from, uint4 p_to) override
-	{
-		card_of = p_stack;
-		card_from = p_from;
-		card_to = p_to;
 	}
 };
 
@@ -288,28 +278,6 @@ TEST_F(object_host, only_a_control_goes_to_a_layer)
 
 	// (and that one while its card is open)
 	EXPECT_FALSE(static_cast<OXTObject *>(m_button) -> setlayer(t_card, 1));
-}
-
-TEST_F(object_host, a_card_that_gets_another_id_says_so)
-{
-	// (no script is told of it)
-	OXTMessagesLocked t_locked;
-	OXTCard *t_card = m_stack -> getcards();
-	uint32_t t_from = t_card -> getid();
-	OXTExecContext ctxt(t_card, nil, nil);
-	t_card -> SetId(ctxt, t_from + 5000);
-	EXPECT_FALSE(ctxt . HasError());
-	EXPECT_EQ(t_from + 5000, t_card -> getid());
-	EXPECT_EQ(m_stack, m_host . card_of);
-	EXPECT_EQ(t_from, m_host . card_from);
-	EXPECT_EQ(t_from + 5000, m_host . card_to);
-
-	// (Nothing is kept with the id of a control)
-	m_host . card_of = nil;
-	m_button -> SetId(ctxt, t_from + 5001);
-	EXPECT_FALSE(ctxt . HasError());
-	EXPECT_EQ(t_from + 5001, m_button -> getid());
-	EXPECT_EQ(nullptr, m_host . card_of);
 }
 
 TEST_F(object_host, an_object_that_is_read_is_of_the_kind_that_its_mark_says)

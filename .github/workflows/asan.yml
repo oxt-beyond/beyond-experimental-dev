@@ -86,7 +86,7 @@
 #   - on a pull request that changes this file or what it starts beside the
 #     tests (asan_reports.py, fuzz_script.py and its test, random_programs.py
 #     and its parts), to show that it still builds and runs: with damaged
-#     scripts and random programs for two or three minutes, not 15 and 25.
+#     scripts and random programs for two to four minutes, not 15 and 35.
 #
 # The build and the run need these, each for a reason the engine gives:
 #
@@ -449,7 +449,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # (twice the time for the language: it has far more to try)
+      # (Twice the time for the language, which has far more to try. What changes objects
+      # runs without windows and with them)
       - name: Random programs for the engine
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         timeout-minutes: 70
@@ -458,14 +459,16 @@ jobs:
           OTHER_MINUTES: ${{ github.event_name == 'pull_request' && '0.5' || '5' }}
         run: |
           status=0
-          for kind in language behaviors files pictures; do
-            case $kind in
-            language) minutes=$LANGUAGE_MINUTES ;;
-            *) minutes=$OTHER_MINUTES ;;
-            esac
-            python3 tools/ci/random_programs.py linux-"$ARCH"-bin/standalone-community --kind "$kind" \
-              --minutes "$minutes" --jobs 4 --out "$RUNNER_TEMP/random-findings/$kind" || status=1
-          done
+          programs() {
+            python3 tools/ci/random_programs.py linux-"$ARCH"-bin/standalone-community --jobs 4 \
+              --out "$RUNNER_TEMP/random-findings/$1" --minutes "$2" --kind "${@:3}" || status=1
+          }
+          programs language "$LANGUAGE_MINUTES" language
+          programs behaviors "$OTHER_MINUTES" behaviors
+          programs files "$OTHER_MINUTES" files
+          programs pictures "$OTHER_MINUTES" pictures
+          programs objects "$OTHER_MINUTES" objects
+          programs windows "$OTHER_MINUTES" objects --xvfb
           exit "$status"
 
       - name: Upload the random programs that were found

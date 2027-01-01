@@ -1701,7 +1701,10 @@ void OXTInterfaceExecPlaceGroupOnCard(OXTExecContext& ctxt, OXTObject *p_group, 
 	// MW-2011-08-09: [[ Groups ]] Make sure the group is marked as shared.
 	p_group->setflag(True, F_GROUP_SHARED);
 
-	p_target->newcontrol((OXTControl *)p_group, True);
+	// (A group that is being edited, and one around it, cannot be among what is in it,
+	// where it was only until the editing ended)
+	if (!p_group->getstack()->isingroup(p_target, p_group))
+		p_target->newcontrol((OXTControl *)p_group, True);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1834,6 +1837,14 @@ void OXTInterfaceExecGroupControls(OXTExecContext& ctxt, OXTObjectPtr *p_control
             ctxt . LegacyThrow(EE_GROUP_DIFFERENTPARENT);
             return;
         }
+
+        // (The new group comes to what is in the group that is edited, which can't be in that one, nor
+        // can a group around it)
+        if (cptr -> gettype() == CT_GROUP && cptr -> getstack() -> isingroup(cptr -> getcard(p_controls[i] . part_id), cptr))
+        {
+            ctxt . LegacyThrow(EE_GROUP_NOTGROUPABLE);
+            return;
+        }
     }
     
     // If we made it this far, the controls are ok to group.
@@ -1841,8 +1852,10 @@ void OXTInterfaceExecGroupControls(OXTExecContext& ctxt, OXTObjectPtr *p_control
     {
         cptr = (OXTControl *)p_controls[i] . object;
         t_card = cptr->getcard(p_controls[i] . part_id);
-        // (One that was named before is there already)
-        if (!t_card -> removecontrol(cptr, False, True))
+        // (One that was named before is there already. While a group is edited, the card that shows
+        // it has the id of the card that it is on, which what is not in the group comes from)
+        if (!t_card -> removecontrol(cptr, False, True) &&
+            !static_cast<OXTCard *>(t_required_parent) -> removecontrol(cptr, False, True))
             continue;
         cptr -> getstack() -> removecontrol(cptr);
         cptr -> appendto(controls);
@@ -3272,6 +3285,9 @@ void OXTInterfaceExecClone(OXTExecContext& ctxt, OXTObject *p_target, OXTStringR
 		{
 			OXTCard *t_card = (OXTCard *)p_target;
 			t_card->getstack()->leaveedit();
+			// OXT-Beyond: (the clone goes to the default stack. Among the card that is there
+			// while a group is edited it was lost, and its stack with it)
+			OXTDefaultStackGet()->leaveedit();
 			t_object = t_card->clone(True, True);
 		}
 		break;
@@ -3342,7 +3358,9 @@ void OXTInterfaceExecPutIntoField(OXTExecContext& ctxt, OXTStringRef p_string, i
     
     // If we forced new delimiters, then reset the text of the field
     // SN-2014-09-03: [[ Bug 13314 ]] OXTMarkedText::changed updated to store the number of chars appended
-    if (p_chunk . mark . changed != 0)
+    // (A chunk that is not there, as the last item of a line that had to be added, is at the
+    // start of the text. What is put into it goes there, and nothing is added)
+    if (p_chunk . mark . changed != 0 && p_chunk . mark . start >= p_chunk . mark . changed)
     {
         findex_t t_added_start;
         t_added_start = p_chunk.mark.start - p_chunk.mark.changed;

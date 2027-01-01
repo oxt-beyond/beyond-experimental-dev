@@ -122,3 +122,18 @@ on TestLinesOfErrors
       TestAssert "nothing of the page runs then," && tName, tPage begins with "<pre>|file"
    end repeat
 end TestLinesOfErrors
+
+-- what is before a script in its line counts, be it seen in the page or not
+on TestColumnsOfErrors
+   local tBefore
+   repeat for each item tBefore in "a ,<!-- a -->,a <!-- a --> b ,a <? b ,<!-- <?lc put 1 ?> --> ,a < b > c <? ?> "
+      TestAssertIs "behind '" & tBefore & "'", ColumnOfError(tBefore) - ColumnOfError(empty), length(tBefore)
+   end repeat
+end TestColumnsOfErrors
+
+private function ColumnOfError pBefore
+   local tPage, tColumn
+   put PageOf("one|" & pBefore & "<?lc put foo of bar of 3 ?>|", numToChar(10)) into tPage
+   get matchText(tPage, "row 2, col ([0-9]+): script", tColumn)
+   return tColumn
+end ColumnOfError
