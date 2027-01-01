@@ -162,6 +162,31 @@ on TestFramesThatAreReadAgain
    TestAssertIs "how long the frames of now are shown", _Durations(), "100,100,100,100,100"
 end TestFramesThatAreReadAgain
 
+-- An image that is shown in another size, and in the best quality, has its pixels made from those
+-- of its picture. With no room in memory each of them goes when the other ones come
+on TestPixelsInAnotherSizeWithNoRoomInMemory
+   local tPixels, tShown
+   _Start
+   put the imageCacheLimit into sLimit
+   set the text of image "shown" to base64Decode(kLarge)
+   set the resizeQuality of image "shown" to "best"
+   set the width of image "shown" to 50
+   set the height of image "shown" to 40
+   put _Pixels() into tPixels
+   TestAssertIs "the pixels in another size", the number of bytes of tPixels, 50 * 40 * 5
+
+   set the imageCacheLimit to 0
+   export snapshot from image "shown" to tShown as PNG
+   TestAssert "are the same with no room for them, once it is drawn", _Pixels() is tPixels
+   TestAssert "and again", _Pixels() is tPixels
+   set the width of image "shown" to 25
+   set the height of image "shown" to 20
+   put the imageData of image "shown" into tPixels
+   TestAssertIs "those in a third size", the number of bytes of tPixels, 25 * 20 * 4
+   set the imageCacheLimit to sLimit
+   TestAssert "are the same with room for them", the imageData of image "shown" is tPixels
+end TestPixelsInAnotherSizeWithNoRoomInMemory
+
 -- The resident memory of this engine, in KB, as Linux tells it
 private function _Resident
    local tStatus
