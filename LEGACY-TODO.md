@@ -145,7 +145,7 @@ Workarounds their authors were not happy with. 30 notes, by part of the reposito
 - [engine/src/fonttext-desktop.cpp:48](engine/src/fonttext-desktop.cpp#L48) `This is a really ugly hack to get LTR/RTL overrides working correctly -`
 - [engine/src/fonttext-freetype.cpp:34](engine/src/fonttext-freetype.cpp#L34) `Another ugly hack - this time, to avoid incoming strings being coerced`
 - [engine/src/fonttext-win32.cpp:39](engine/src/fonttext-win32.cpp#L39) `Another ugly hack - this time, to avoid incoming strings being coerced`
-- [engine/src/line.h:53](engine/src/line.h#L53) `Dirty hack`
+- [engine/src/line.h:56](engine/src/line.h#L56) `Dirty hack`
 - [engine/src/mac-dialog.mm:428](engine/src/mac-dialog.mm#L428) `MW-2014-07-25: [[ Bug 12250 ]] Hack to find tableview inside the savepanel so we can force`
 - [engine/src/mac-dialog.mm:449](engine/src/mac-dialog.mm#L449) `MW-2014-07-25: [[ Bug 12250 ]] Use the hack from:`
 - [engine/src/paragraf.h:201](engine/src/paragraf.h#L201) `Dirty hack until we have a proper styled text object...`
@@ -274,8 +274,8 @@ Work left for later. 398 notes, by part of the repository:
 - [engine/src/fieldh.cpp:520](engine/src/fieldh.cpp#L520) `TODO: the kOXTFieldExportEvent{Unicode,Native}Run constants should be merged`
 - [engine/src/fieldrtf.cpp:612](engine/src/fieldrtf.cpp#L612) `TODO: paragraph metadata roundtrip - this clause breaks things at the moment :(`
 - [engine/src/fields.cpp:336](engine/src/fields.cpp#L336) `TODO: this will become useful again for surrogate pairs`
-- [engine/src/fieldtext-painting.cpp:1449](engine/src/fieldtext-painting.cpp#L1449) `TODO: vertical alignment`
-- [engine/src/fieldtext-painting.cpp:2235](engine/src/fieldtext-painting.cpp#L2235) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
+- [engine/src/fieldtext-painting.cpp:1455](engine/src/fieldtext-painting.cpp#L1455) `TODO: vertical alignment`
+- [engine/src/fieldtext-painting.cpp:2241](engine/src/fieldtext-painting.cpp#L2241) `else if (!IsMacLF()) // TODO: if platform reverses selected text`
 - [engine/src/fieldtext-places.cpp:891](engine/src/fieldtext-places.cpp#L891) `into its middle (inherited from LiveCode, whose TODO this was).`
 - [engine/src/graphicscontext.cpp:543](engine/src/graphicscontext.cpp#L543) `TODO`
 - [engine/src/ibmp.cpp:2256](engine/src/ibmp.cpp#L2256) `TODO - color parsing code is incomplete - ignores the key type`
@@ -378,9 +378,9 @@ Work left for later. 398 notes, by part of the repository:
 - [engine/src/object.h:1592](engine/src/object.h#L1592) `TODO[C++11] OXTObjectPartHandle& operator=(OXTObjectPartHandle&&) = default;`
 - [engine/src/oxtio.cpp:288](engine/src/oxtio.cpp#L288) `TODO[2017-02-06] Refactor so that this doesn't allocate any`
 - [engine/src/paragraf.cpp:1115](engine/src/paragraf.cpp#L1115) `TODO: truncation if the paragraph would be too long`
-- [engine/src/paragraf.cpp:1361](engine/src/paragraf.cpp#L1361) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.cpp:1372](engine/src/paragraf.cpp#L1372) `TODO: is this necessary with the ICU break iterator?`
-- [engine/src/paragraf.h:933](engine/src/paragraf.h#L933) `TODO: this should probably return a StringRef or a codepoint...`
+- [engine/src/paragraf.cpp:1362](engine/src/paragraf.cpp#L1362) `TODO: is this necessary with the ICU break iterator?`
+- [engine/src/paragraf.cpp:1373](engine/src/paragraf.cpp#L1373) `TODO: is this necessary with the ICU break iterator?`
+- [engine/src/paragraf.h:937](engine/src/paragraf.h#L937) `TODO: this should probably return a StringRef or a codepoint...`
 - [engine/src/pattern.cpp:134](engine/src/pattern.cpp#L134) `TODO - determine if source rep is opaque`
 - [engine/src/platform.h:35](engine/src/platform.h#L35) `COCOA-TODO: Remove external declaration.`
 - [engine/src/platform.h:461](engine/src/platform.h#L461) `COCOA-TODO: Do these key codes need to be mapped?`
