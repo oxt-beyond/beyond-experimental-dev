@@ -1312,7 +1312,7 @@ void OXTParagraph::formatliststyleindex(uint32_t p_list_style, uint32_t p_index,
 {
 	if (p_list_style == kOXTParagraphListStyleNumeric)
 	{
-		sprintf(r_index_buffer, "%d.", p_index);
+		snprintf(r_index_buffer, PG_MAX_INDEX_SIZE, "%d.", p_index);
 		r_string = r_index_buffer;
 	}
 	else if (p_list_style == kOXTParagraphListStyleLowerCase || p_list_style == kOXTParagraphListStyleUpperCase)
@@ -1619,6 +1619,11 @@ OXTBlock::WordEnd OXTBlock::followword(coord_t p_max_width, findex_t& x_break_in
 	if (m_size != 0 && parent -> TextIsWordBreak(parent -> GetCodepointAtIndex(m_index)))
 		return kWordEnded;
 
+	// An Arabic letter before a mark can be narrower once the next one joins it, so
+	// a text that is a little too wide may fit with what comes behind it
+	coord_t t_too_wide;
+	t_too_wide = p_max_width + 2 * (OXTFontGetAscent(m_font) + OXTFontGetDescent(m_font));
+
 	findex_t t_index, t_end;
 	t_index = m_index;
 	t_end = m_index + m_size;
@@ -1631,11 +1636,14 @@ OXTBlock::WordEnd OXTBlock::followword(coord_t p_max_width, findex_t& x_break_in
 		{
 			coord_t t_width;
 			t_width = OXTFontMeasureTextSubstringFloat(m_font, parent -> GetInternalStringRef(), OXTRangeMakeMinMax(m_index, t_index), parent -> getparent() -> getstack() -> getdevicetransform());
-			if (t_width > p_max_width)
+			if (t_width > t_too_wide)
 				return kWordTooWide;
 
-			x_break_index = t_index;
-			x_found = true;
+			if (t_width <= p_max_width)
+			{
+				x_break_index = t_index;
+				x_found = true;
+			}
 		}
 
 		// As fit has it: what stands behind the last character of the block is

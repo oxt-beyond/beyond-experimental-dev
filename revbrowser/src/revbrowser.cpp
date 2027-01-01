@@ -834,7 +834,7 @@ void commonBrowserOpen(bool p_is_xbrowser, bool p_is_cef_browser, char *args[], 
 		if (t_browser != NULL)
 		{
 			s_browsers . Add(t_browser, p_is_xbrowser);
-			sprintf(inID, "%i", s_browsers . GetActiveInstanceId());
+			snprintf(inID, sizeof(inID), "%i", s_browsers . GetActiveInstanceId());
 			result = istrdup(inID);
 			CB_CreateInstance(s_browsers . GetActiveInstanceId());
 
@@ -1590,7 +1590,7 @@ void XBrowserGetProp(char *args[], int nargs, char **retstring, Bool *pass, Bool
 		if (strcasecmp(args[0], "instance") == 0)
 		{
 			char minst[255];
-			sprintf(minst, "%i", s_browsers . GetActiveInstanceId());
+			snprintf(minst, sizeof(minst), "%i", s_browsers . GetActiveInstanceId());
 			*retstring = istrdup(minst);
 			*error = False;
 			*pass = False;

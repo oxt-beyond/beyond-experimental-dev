@@ -80,6 +80,15 @@ static bool folder_path_from_initial_path(OXTStringRef p_path, OXTStringRef &r_f
 
 ////////////////////////////////////////////////////////////////////////////////
 
+@interface OXTOpenSaveDialogDelegate: NSObject
+
+- (void)panelDidEnd:(id)printDialog returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo;
+
+@end
+
+
+////////////////////////////////////////////////////////////////////////////////
+
 struct OXTMacPlatformDialogNest
 {
 	OXTMacPlatformDialogNest *next;
@@ -90,7 +99,50 @@ struct OXTMacPlatformDialogNest
 
 ////////////////////////////////////////////////////////////////////////////////
 
+@implementation OXTOpenSaveDialogDelegate
+
+- (void)panelDidEnd:(id)printDialog returnCode:(NSInteger)returnCode contextInfo:(void *)contextInfo
+{
+	OXTMacPlatformDialogNest *t_nest;
+	t_nest = (OXTMacPlatformDialogNest *)contextInfo;
+	
+	if (returnCode == NSModalResponseOK)
+		t_nest -> result = kOXTPlatformDialogResultSuccess;
+	else
+		t_nest -> result = kOXTPlatformDialogResultCancel;
+}
+
+@end
+
+////////////////////////////////////////////////////////////////////////////////
+
 static OXTMacPlatformDialogNest *s_dialog_nesting = nil;
+static OXTOpenSaveDialogDelegate *s_dialog_delegate = nil;
+
+// OXT-Beyond: a save panel has its folder and its name from these older calls.
+// They show the name as the Finder does, without its suffix where the user has
+// those hidden and with a "/" for a ":", and -setNameFieldStringValue:, which
+// Apple has in their place, shows every name as it is.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static NSModalResponse run_save_panel(NSSavePanel *p_panel, NSString *p_folder, NSString *p_name)
+{
+	return [p_panel runModalForDirectory: p_folder file: p_name];
+}
+
+static void begin_save_sheet(NSSavePanel *p_panel, NSString *p_folder, NSString *p_name, NSWindow *p_window, OXTMacPlatformDialogNest *p_nest)
+{
+	if (s_dialog_delegate == nil)
+		s_dialog_delegate = [[OXTOpenSaveDialogDelegate alloc] init];
+	
+	[p_panel beginSheetForDirectory: p_folder
+							   file: p_name
+					 modalForWindow: p_window
+					  modalDelegate: s_dialog_delegate
+					 didEndSelector: @selector(panelDidEnd:returnCode:contextInfo:)
+						contextInfo: p_nest];
+}
+#pragma clang diagnostic pop
 
 static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSavePanel *p_panel, OXTStringRef p_folder, OXTStringRef p_file)
 {
@@ -103,20 +155,27 @@ static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSa
 	
 	/////////
 	
-	// (Without a folder the panel opens at the one it had last. A path that
-	// begins with /private loses that here, and the file's path then has none
-	// either: so it was with the older call)
+	NSString *t_initial_folder;
+	t_initial_folder = nil;
 	if (p_folder != nil)
-		[p_panel setDirectoryURL: [NSURL fileURLWithPath: [OXTStringConvertToAutoreleasedNSString(p_folder) stringByStandardizingPath] isDirectory: YES]];
+		t_initial_folder = OXTStringConvertToAutoreleasedNSString(p_folder);
 	
+	NSString *t_initial_file;
+	t_initial_file = nil;
 	if (p_file != nil)
-		[p_panel setNameFieldStringValue: OXTStringConvertToAutoreleasedNSString(p_file)];
+		t_initial_file = OXTStringConvertToAutoreleasedNSString(p_file);
+	
+	// (Without a folder a panel opens at the one it had last)
+	bool t_is_save_panel;
+	t_is_save_panel = ![p_panel isKindOfClass: [NSOpenPanel class]];
+	if (!t_is_save_panel && t_initial_folder != nil)
+		[p_panel setDirectoryURL: [NSURL fileURLWithPath: t_initial_folder isDirectory: YES]];
 	
 	if (p_owner == nil)
 	{
 		t_nest -> owner = nil;
 		
-		if ([p_panel runModal] == NSModalResponseOK)
+		if ((t_is_save_panel ? run_save_panel(p_panel, t_initial_folder, t_initial_file) : [p_panel runModal]) == NSModalResponseOK)
 			t_nest -> result = kOXTPlatformDialogResultSuccess;
 		else
 			t_nest -> result = kOXTPlatformDialogResultCancel;
@@ -125,6 +184,8 @@ static void OXTMacPlatformBeginOpenSaveDialog(OXTPlatformWindowRef p_owner, NSSa
 		//   its close animation, so the window under the pointer is ours again.
 		[p_panel orderOut: nil];
 	}
+	else if (t_is_save_panel)
+		begin_save_sheet(p_panel, t_initial_folder, t_initial_file, ((OXTMacPlatformWindow *)p_owner) -> GetHandle(), t_nest);
 	else
 	{
 		[p_panel beginSheetModalForWindow: ((OXTMacPlatformWindow *)p_owner) -> GetHandle() completionHandler: ^(NSModalResponse p_response) {
@@ -304,7 +365,7 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 
 - (OXTStringRef)currentType;
 
-- (BOOL)panel:(id)sender shouldShowFilename:(NSString *)filename;
+- (BOOL)panel:(id)sender shouldEnableURL:(NSURL *)url;
 
 @end
 
@@ -426,8 +487,11 @@ static bool hfs_code_to_string(unsigned long p_code, char *r_string)
 }
 
 // MM-2012-02-28: [[BUG 10003]] Make sure we filter out files appropriately
-- (BOOL)panel:(id)sender shouldShowFilename:(NSString *)filename
+- (BOOL)panel:(id)sender shouldEnableURL:(NSURL *)url
 {
+	NSString *filename;
+	filename = [url path];
+	
 	// No filters to filter against
 	if (m_filters == nil || (m_filter->extension_count == 0 && m_filter->filetypes_count == 0))
 		return YES;

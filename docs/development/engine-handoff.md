@@ -69,11 +69,7 @@ pull requests that are in it as merged.
 | [103](https://github.com/oxt-beyond/beyond-experimental-dev/pull/103) | The fault finder's results outside `engine/`: 99 of the 101 are gone | In 108 |
 | [105](https://github.com/oxt-beyond/beyond-experimental-dev/pull/105) | The engine is as fast as Experimental 4: two places that had become slower are not any more | In 108 |
 | [106](https://github.com/oxt-beyond/beyond-experimental-dev/pull/106) | A run of everything under the sanitizer for undefined behavior, and what it found | In 108 |
-| [107](https://github.com/oxt-beyond/beyond-experimental-dev/pull/107) | Stage 3: one answer for when no memory is left, in libfoundation, fields, files and the network, pictures and the canvas, and the rest of the engine's core. It has the fault finder's results in those files in it too | 108 |
-| Not open yet | Stage 3: memory and failures in the files that talk to the system, and in printing, players, externals and the builders | 108 and 107 |
-| Not open yet | Stage 3: memory and failures in stacks, windows and buttons | 108 and 107 |
-| Written, not open yet | Stage 4: the Mac's names of today for about 100 constants, and about 60 more old calls | 108 |
-| Not open yet | Stage 5: the longest functions | 108 |
+| [107](https://github.com/oxt-beyond/beyond-experimental-dev/pull/107), with what follows it, in a second joint pull request | **All that is left of the stages below.** Stage 3: memory and failures in libfoundation (107), the values and scripts, fields, the files that talk to the system, printing, players, externals and the builders, and stacks, windows and buttons. Stage 4: the Mac's names of today for about 100 constants, and about 60 more old calls. Stage 5: the longest functions. Beside them the fault finder's results in `engine/`, a second set of tests and more faults that the tests found | 108. The parts are put together and tested on top of it while it has its checks, and go in right after it |
 | After the next release | GTK 3 as Linux's default. It is decided: one release after the next. The next one's update check has to know both file names first, and does | That release |
 
 The pull requests that went in before these are 79 (the engine's files have OXT names), 82

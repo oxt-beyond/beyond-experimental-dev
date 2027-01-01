@@ -1162,7 +1162,7 @@ bool OXTNativeCharsFormatV(char_t*& r_string, uindex_t& r_size, const char *p_fo
 	if (!OXTMemoryAllocate((size_t)(t_count + 1), t_new_string))
 		return false;
     
-	vsprintf((char *)t_new_string, p_format, p_args);
+	vsnprintf((char *)t_new_string, (size_t)t_count + 1, p_format, p_args);
     
 	r_size = (uindex_t)t_count;
 	r_string = t_new_string;

@@ -335,7 +335,7 @@ static void set_result_to_last_error(void)
 	int t_error = WSAGetLastError();
 	OXTS_seterrno(t_error);
 	char buffer[17 + I4L];
-	sprintf(buffer, "Error %d on socket", t_error);
+	snprintf(buffer, sizeof(buffer), "Error %d on socket", t_error);
 	OXTsockets.GetScriptHost()->SetResult(buffer);
 }
 #endif

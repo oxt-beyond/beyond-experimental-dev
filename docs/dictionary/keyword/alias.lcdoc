@@ -64,6 +64,9 @@ A handler that is written with the second name comes first: the line
 does nothing for that one. It does nothing for a <private> handler
 either, which only its own script can call.
 
+The <oxtAvailableHandlers> has the names that the handlers are written
+with, and the <oxtScriptDescription> the second ones too.
+
 >*Note:* The line was added in OXT-Beyond 0.2.10-experimental.5. An
 > earlier version, or another xTalk engine, leaves it out without an
 > error, so there the handlers have only the names they are written
@@ -72,4 +75,5 @@ either, which only its own script can call.
 References: dispatch (command), send (command), handler (glossary),
 param (function), params (function), private (keyword),
 getProp (control structure), setProp (control structure),
-command (glossary)
+command (glossary), oxtAvailableHandlers (property),
+oxtScriptDescription (property)

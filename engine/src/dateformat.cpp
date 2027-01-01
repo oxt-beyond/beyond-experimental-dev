@@ -611,6 +611,32 @@ bool OXTDateTimeIsValid(const OXTDateTime& p_datetime)
 			p_datetime . second >= 0 && p_datetime . second <= 59;
 }
 
+int64_t OXTDateTimeToSeconds(const OXTDateTime& p_datetime)
+{
+	int64_t t_months = (int64_t)p_datetime . year * 12 + ((int64_t)p_datetime . month - 1);
+	int64_t t_year = OXTCalendar::FloorDiv(t_months, 12);
+	int64_t t_month = t_months - t_year * 12 + 1;
+	int64_t t_days = OXTCalendar::DaysFromCivil(t_year, t_month, p_datetime . day);
+	return t_days * 86400 + (int64_t)p_datetime . hour * 3600 + (int64_t)p_datetime . minute * 60 + p_datetime . second;
+}
+
+void OXTDateTimeFromSeconds(int64_t p_seconds, OXTDateTime& r_datetime)
+{
+	int64_t t_days = OXTCalendar::FloorDiv(p_seconds, 86400);
+	int4 t_time = (int4)(p_seconds - t_days * 86400);
+	int64_t t_year;
+	int t_month, t_day;
+	OXTCalendar::CivilFromDays(t_days, t_year, t_month, t_day);
+
+	r_datetime . year = (int4)t_year;
+	r_datetime . month = t_month;
+	r_datetime . day = t_day;
+	r_datetime . hour = t_time / 3600;
+	r_datetime . minute = t_time / 60 % 60;
+	r_datetime . second = t_time % 60;
+	r_datetime . bias = 0;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 // The code for so many of a letter: "" if there is none, and nil if the letter stands for

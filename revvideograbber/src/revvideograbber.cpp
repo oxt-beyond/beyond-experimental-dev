@@ -326,9 +326,10 @@ void *getWindowId(char *p_stack_or_window_reference)
 	// resolve it as a stack reference using EvalExp.
 	
 	const char t_expression_template[] = "the windowId of stack \0";
+	size_t t_size = strlen(t_expression_template) + strlen(p_stack_or_window_reference) + 3;
 	char *t_expression;
-	t_expression = (char *)malloc(strlen(t_expression_template) + strlen(p_stack_or_window_reference) + 3);
-	sprintf(t_expression, "%s\"%s\"\0", t_expression_template, p_stack_or_window_reference);
+	t_expression = (char *)malloc(t_size);
+	snprintf(t_expression, t_size, "%s\"%s\"", t_expression_template, p_stack_or_window_reference);
 	
 	int t_success;
 	t_success = 0;
@@ -359,9 +360,10 @@ void *getWindowId(char *p_stack_or_window_reference)
 	// If p_stack_or_window_reference is not an integer, but is not empty or NULL then we attempt to
 	// resolve it as a stack reference using EvalExp.
 	const char t_expression_template[] = "the windowId of stack \0";
+	size_t t_size = strlen(t_expression_template) + strlen(p_stack_or_window_reference) + 3;
 	char *t_expression;
-	t_expression = (char *)malloc(strlen(t_expression_template) + strlen(p_stack_or_window_reference) + 3);
-	sprintf(t_expression, "%s\"%s\"\0", t_expression_template, p_stack_or_window_reference);
+	t_expression = (char *)malloc(t_size);
+	snprintf(t_expression, t_size, "%s\"%s\"", t_expression_template, p_stack_or_window_reference);
 	
 	int t_success;
 	t_success = 0;
@@ -795,7 +797,7 @@ void REVVideoGrabber(VideoGrabberKeyword whichkeyword,
 				Bool capaudio = gvideograbber->GetAudioCapture();
 				gvideograbber->getAudioFormat(&channels,&bits,&frequency);
 				result = (char *)malloc(255);
-				sprintf(result,"%s,%d,%d,%d", capaudio == True? "TRUE": "FALSE", channels, bits, frequency);
+				snprintf(result, 255, "%s,%d,%d,%d", capaudio == True? "TRUE": "FALSE", channels, bits, frequency);
 			}
 	
 		break;
@@ -815,7 +817,7 @@ void REVVideoGrabber(VideoGrabberKeyword whichkeyword,
 			if (gvideograbber)
 				gvideograbber->GetFrameRate(&framerate);
 			result = (char *)malloc(32);
-			sprintf(result,"%f",framerate);
+			snprintf(result, 32, "%f", framerate);
 		}
 		break;
 		case VIDEOGRABBER_GETFRAMESIZE:
@@ -826,7 +828,7 @@ void REVVideoGrabber(VideoGrabberKeyword whichkeyword,
 			if (gvideograbber)
 				gvideograbber->GetFrameSize(&fwidth,&fheight);
 			result = (char *)malloc(60);
-			sprintf(result,"%d,%d",fwidth,fheight);
+			snprintf(result, 60, "%d,%d", fwidth, fheight);
 		}
 		break;
 		case VIDEOGRABBER_SETCOLORSPACE:
