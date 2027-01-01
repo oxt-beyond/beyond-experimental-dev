@@ -464,7 +464,7 @@ public:
 	// something else has the image open, or when it is opened again at once. (A field does
 	// that with each image of a text that it lays out anew, which can be because the painting
 	// has just begun)
-	void closeshown(bool p_opened_again);
+	virtual void closeshown(bool p_opened_again);
 
 	virtual Boolean mfocus(int2 x, int2 y);
 	virtual Boolean mdown(uint2 which);
