@@ -1723,8 +1723,7 @@ void OXTStop::exec_ctxt(OXTExecContext &ctxt)
             }
             else if (target != NULL)
 			{
-				if (!target->getobj(ctxt, optr, parid, True)
-				        || optr->gettype() != CT_STACK)
+				if (optr->gettype() != CT_STACK)
 				{
                     ctxt . LegacyThrow(EE_STOP_BADTARGET);
                     return;

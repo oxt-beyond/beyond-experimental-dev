@@ -469,7 +469,8 @@ TEST_F(printed_drawing, rectangles)
 		"fill from 0,0 to 1,0 to 1,1 to 0,1 close; #0000ff",
 		"fill from 5,5 to 7,5 to 7,8 to 5,8 close; #0000ff",
 		"fill from 4,5 to 20,5 to 20,19 to 4,19 close; #0000ff",
-		"stroke from 4.5,5.5 to 19.5,5.5 to 19.5,18.5 to 4.5,18.5 close; #0000ff; 4 butt miter 10",
+		// (its line is 4 wide, and reaches the edges of the 20 by 18)
+		"stroke from 4,5 to 20,5 to 20,19 to 4,19 close; #0000ff; 4 butt miter 10",
 		"stroke from 2.5,3.5 to 21.5,3.5; #0000ff; 1 butt miter 10",
 		"stroke from 2.5,3.5 to 2.5,22.5; #0000ff; 1 butt miter 10",
 		"stroke; #0000ff; 1 butt miter 10",
@@ -497,6 +498,8 @@ TEST_F(printed_drawing, round_shapes)
 	{
 		p_card . fillroundrect(OXTRectangleMake(0, 0, 20, 20), 20, false);
 		p_card . drawroundrect(OXTRectangleMake(0, 0, 21, 21), 10, false);
+		// (the corners of this one are 7.5)
+		p_card . drawroundrect(OXTRectangleMake(0, 0, 31, 31), 15, false);
 		p_card . fillarc(OXTRectangleMake(0, 0, 20, 10), 0, 360, false);
 		p_card . fillarc(OXTRectangleMake(0, 0, 20, 10), 90, 90, false);
 		p_card . drawarc(OXTRectangleMake(0, 0, 21, 11), 0, 360, false);
@@ -512,21 +515,23 @@ TEST_F(printed_drawing, round_shapes)
 	}), Lines({
 		"fill from 10,0 curve 15.5,0 20,4.5 20,10 to 20,10 curve 20,15.5 15.5,20 10,20 to 10,20 curve 4.5,20 0,15.5 0,10 to 0,10 curve 0,4.5 4.5,0 10,0 close; #000000",
 		"stroke from 15.5,0.5 curve 18,0.5 20.5,3 20.5,5.5 to 20.5,15.5 curve 20.5,18 18,20.5 15.5,20.5 to 5.5,20.5 curve 3,20.5 0.5,18 0.5,15.5 to 0.5,5.5 curve 0.5,3 3,0.5 5.5,0.5 close; #000000; 1 butt miter 10",
+		"stroke from 23,0.5 curve 27,0.5 30.5,4 30.5,8 to 30.5,23 curve 30.5,27 27,30.5 23,30.5 to 8,30.5 curve 4,30.5 0.5,27 0.5,23 to 0.5,8 curve 0.5,4 4,0.5 8,0.5 close; #000000; 1 butt miter 10",
 		"fill from 20,5 curve 20,2.5 15.5,0 10,0 curve 4.5,0 0,2 0,4.5 curve 0,7 4,10 9.5,10 curve 15,10 20,7.5 20,5 to 10,5 close; #000000",
 		"fill from 10,0 curve 4.5,0 0,2 0,4.5 to 10,5 close; #000000",
 		"stroke from 20.5,5.5 curve 20.5,3 16,0.5 10.5,0.5 curve 5,0 0.5,2.5 0.5,5 curve 0,7.5 4.5,10.5 10,10.5 curve 15.5,10.5 20.5,8 20.5,5.5 close; #000000; 1 butt miter 10",
 		"stroke from 10.5,0.5 curve 5,0 0.5,2.5 0.5,5; #000000; 1 butt miter 10",
 		"stroke from 10.5,0.5 curve 5,0 0.5,2.5 0.5,5 to 10.5,5.5 close; #000000; 1 butt miter 10",
 		"fill from 12,2 curve 17.5,2 22,6.5 22,12 to 22,12 curve 22,17.5 17.5,22 12,22 to 12,22 curve 6.5,22 2,17.5 2,12 to 2,12 curve 2,6.5 6.5,2 12,2 close; #000000",
-		"stroke from 12.5,2.5 curve 18,2.5 22.5,7 22.5,12.5 to 22.5,12.5 curve 22.5,18 18,22.5 12.5,22.5 to 12.5,22.5 curve 7,22.5 2.5,18 2.5,12.5 to 2.5,12.5 curve 2.5,7 7,2.5 12.5,2.5 close; #000000; 4 butt bevel",
+		"stroke from 13,2 curve 18.5,2 23,6.5 23,12 to 23,13 curve 23,18.5 18.5,23 13,23 to 12,23 curve 6.5,23 2,18.5 2,13 to 2,12 curve 2,6.5 6.5,2 12,2 close; #000000; 4 butt bevel",
 		"fill from 12,2 curve 6.5,1.5 2,4 2,6.5 to 12,7 close; #000000",
-		"stroke from 12.5,2.5 curve 7,2.5 2.5,4.5 2.5,7; #000000; 4 butt bevel",
-		"stroke from 12.5,2.5 curve 7,2.5 2.5,4.5 2.5,7 to 12.5,7.5 close; #000000; 4 butt bevel",
+		"stroke from 12.5,2 curve 7,1.5 2,4 2,7; #000000; 4 butt bevel",
+		"stroke from 12.5,2 curve 7,1.5 2,4 2,7 to 12.5,7.5 close; #000000; 4 butt bevel",
 	}));
 }
 
 // There is nothing inside of a border that is thicker than the shape (its width went below
-// nothing, and came out as 65,530 or so)
+// nothing, and came out as 65,530 or so). The border of a rectangle is a line then, where the
+// screen has it, and there is nothing to be seen of an oval, as on the screen
 TEST_F(printed_drawing, shapes_thinner_than_their_border)
 {
 	EXPECT_EQ(printed([](OXTContext& p_card)
@@ -534,17 +539,32 @@ TEST_F(printed_drawing, shapes_thinner_than_their_border)
 		p_card . setlineatts(8, LineSolid, CapButt, JoinMiter);
 		p_card . fillrect(OXTRectangleMake(2, 3, 5, 20), true);
 		p_card . drawrect(OXTRectangleMake(2, 3, 20, 5), true);
+		p_card . drawrect(OXTRectangleMake(2, 3, 8, 20), true);
+		p_card . drawrect(OXTRectangleMake(2, 3, 7, 8), true);
 		p_card . fillroundrect(OXTRectangleMake(2, 3, 5, 20), 4, true);
 		p_card . drawroundrect(OXTRectangleMake(2, 3, 20, 5), 4, true);
 		p_card . fillarc(OXTRectangleMake(2, 3, 5, 20), 0, 360, true);
 		p_card . drawarc(OXTRectangleMake(2, 3, 20, 5), 90, 90, true);
+		p_card . drawarc(OXTRectangleMake(2, 3, 20, 8), 0, 360, true);
+		p_card . setlineatts(5, LineSolid, CapButt, JoinMiter);
+		p_card . fillrect(OXTRectangleMake(2, 3, 20, 5), true);
+		p_card . drawrect(OXTRectangleMake(2, 3, 20, 5), true);
+		p_card . drawrect(OXTRectangleMake(2, 3, 3, 20), true);
+		p_card . drawarc(OXTRectangleMake(2, 3, 20, 5), 0, 360, true);
 	}), Lines({
 		"fill; #000000",
+		"stroke from 6,7 to 18,7; #000000; 8 butt miter 10",
+		"stroke from 6,7 to 6,19; #000000; 8 butt miter 10",
 		"stroke; #000000; 8 butt miter 10",
 		"fill; #000000",
-		"stroke; #000000; 8 butt miter 10",
+		"stroke from 6,7 to 18,7; #000000; 8 butt miter 10",
 		"fill; #000000",
 		"stroke; #000000; 8 butt miter 10",
+		"stroke; #000000; 8 butt miter 10",
+		"fill; #000000",
+		"stroke from 4.5,5.5 to 19.5,5.5; #000000; 5 butt miter 10",
+		"stroke from 4.5,5.5 to 4.5,20.5; #000000; 5 butt miter 10",
+		"stroke; #000000; 5 butt miter 10",
 	}));
 }
 

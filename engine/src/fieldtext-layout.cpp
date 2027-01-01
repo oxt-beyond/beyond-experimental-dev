@@ -1312,7 +1312,7 @@ void OXTParagraph::formatliststyleindex(uint32_t p_list_style, uint32_t p_index,
 {
 	if (p_list_style == kOXTParagraphListStyleNumeric)
 	{
-		sprintf(r_index_buffer, "%d.", p_index);
+		snprintf(r_index_buffer, PG_MAX_INDEX_SIZE, "%d.", p_index);
 		r_string = r_index_buffer;
 	}
 	else if (p_list_style == kOXTParagraphListStyleLowerCase || p_list_style == kOXTParagraphListStyleUpperCase)

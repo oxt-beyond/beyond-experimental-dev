@@ -732,6 +732,10 @@ void OXTMacOSXPrinter::SetDerivedProperties(void)
 		t_ppd_file = osx_cfstring_to_cstring(CFURLCopyFileSystemPath(t_ppd_url, kCFURLPOSIXPathStyle), true);
 		if (t_ppd_file != NULL)
 		{
+			// (CUPS has called these functions old since 2012. What it has now asks the
+			// printer, which may be off, and not the file that macOS keeps of it.)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 			ppd_file_t *t_ppd;
 			t_ppd = ppdOpenFile(t_ppd_file);
 			if (t_ppd != NULL)
@@ -759,6 +763,7 @@ void OXTMacOSXPrinter::SetDerivedProperties(void)
 				
 				ppdClose(t_ppd);
 			}
+#pragma clang diagnostic pop
 			free(t_ppd_file);
 		}
 		CFRelease(t_ppd_url);

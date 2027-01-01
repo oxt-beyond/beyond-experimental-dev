@@ -438,7 +438,7 @@ static OXTStringRef EmittedBuiltinAdd(NameRef p_symbol_name, uindex_t p_type_ind
     }
     
     char t_ordinal_str[32];
-    sprintf(t_ordinal_str, "%u", t_builtin->ordinal);
+    snprintf(t_ordinal_str, sizeof(t_ordinal_str), "%u", t_builtin->ordinal);
     t_builtin->ordinal_stringref = to_mcstringref((intptr_t)t_ordinal_str);
     
     s_emitted_builtins = t_builtin;

@@ -583,6 +583,49 @@ static void remove_idle_callback(guint p_id)
 }
  
 
+#ifndef _LINUX_GTK3
+// (a GtkCallback)
+static void find_field_with_text(GtkWidget *p_widget, gpointer x_field)
+{
+	GtkWidget *&x_found = *static_cast<GtkWidget **>(x_field);
+	if (x_found != NULL)
+		return;
+	if (GTK_IS_ENTRY(p_widget) && *gtk_entry_get_text(GTK_ENTRY(p_widget)) != '\0')
+		x_found = p_widget;
+	else if (GTK_IS_CONTAINER(p_widget))
+		gtk_container_forall(GTK_CONTAINER(p_widget), find_field_with_text, x_field);
+}
+
+// The path that was typed into a dialog that gives none, nil where there is none. While GTK 2 shows the
+// files used last, as in the first dialog of a program, what is typed goes to its field for names, which is
+// hidden then. Return and "Open" look whether there is such a file and close the dialog, and then GTK
+// forgets it
+static OXTStringRef copy_typed_filename(GtkWidget *p_dialog)
+{
+	GtkWidget *t_field = NULL;
+	find_field_with_text(p_dialog, &t_field);
+	if (t_field == NULL)
+		return nil;
+
+	// (GTK closes the dialog for no other ones: nothing says which folder they are in)
+	const char *t_text = gtk_entry_get_text(GTK_ENTRY(t_field));
+	if (*t_text != '/' && *t_text != '~')
+		return nil;
+
+	// (It adds a "/" to the name of a folder as it is typed, and gives none at the end)
+	size_t t_length = strlen(t_text);
+	while (t_length > 1 && t_text[t_length - 1] == '/')
+		t_length--;
+
+	OXTAutoStringRef t_typed, t_path;
+	if (!OXTStringCreateWithBytes((const byte_t *)t_text, t_length, kOXTStringEncodingUTF8, false, &t_typed))
+		return nil;
+	if (*t_text == '/')
+		return t_typed.Take();
+	return OXTS_resolvepath(*t_typed, &t_path) ? t_path.Take() : nil;
+}
+#endif
+
 void run_dialog(GtkWidget *dialog, OXTStringRef &r_value)
 {
 	// TODO : This needs to be changed to a proper callback function : gdk_event_handler_set()
@@ -619,18 +662,27 @@ void run_dialog(GtkWidget *dialog, OXTStringRef &r_value)
 				g_free(t_iter -> data);
 				t_iter = t_iter -> next ;
 			}
+			bool t_has_files = t_filename_list != NULL;
 			g_slist_free(t_filename_list);
 
-            /* UNCHECKED */ OXTListCopyAsString(*t_filenames, &t_filename);
+			if (t_has_files)
+				/* UNCHECKED */ OXTListCopyAsString(*t_filenames, &t_filename);
 		}
 		else
         {
             gchar *t_cstr_filename;
             t_cstr_filename = gtk_file_chooser_get_filename (GTK_FILE_CHOOSER (dialog));
-            /* UNCHECKED */ OXTStringCreateWithSysString((char*)t_cstr_filename, &t_filename);
+			if (t_cstr_filename != NULL)
+				/* UNCHECKED */ OXTStringCreateWithSysString((char*)t_cstr_filename, &t_filename);
             g_free(t_cstr_filename);
 		}
 
+#ifndef _LINUX_GTK3
+		if (*t_filename == nil)
+			t_filename.Give(copy_typed_filename(dialog));
+#endif
+
+		// OXT-Beyond: (with no name it is the same as Cancel. It was an empty one, and no "Cancel")
         if (*t_filename != nil)
             r_value = OXTValueRetain(*t_filename);
 	}

@@ -157,7 +157,7 @@ static inline bool OXTServerOutputMapUnicodeCluster(const unichar_t *p_chars, ui
 static void OXTServerOutputCharEntity(uint32_t p_codepoint, char *p_output, uint32_t& x_output_count)
 {
 	char t_entity[16];
-	sprintf(t_entity, "&#%u;", p_codepoint);
+	snprintf(t_entity, sizeof(t_entity), "&#%u;", p_codepoint);
 	memcpy(p_output + x_output_count, t_entity, strlen(t_entity));
 	x_output_count += OXTCStringLength(t_entity);
 }

@@ -72,7 +72,7 @@ OXTRawClipboard* OXTRawClipboard::CreateSystemSelectionClipboard()
 
 OXTRawClipboard* OXTRawClipboard::CreateSystemDragboard()
 {
-    return new OXTMacRawClipboard([NSPasteboard pasteboardWithName:NSDragPboard]);
+    return new OXTMacRawClipboard([NSPasteboard pasteboardWithName:NSPasteboardNameDrag]);
 }
 
 
@@ -680,7 +680,7 @@ bool OXTMacPasteboardConvertTIFFToPNG(OXTDataRef p_in_data, OXTDataRef& r_out_da
 	[t_data release];
 	
 	NSData *t_out_data;
-	t_out_data = [t_rep representationUsingType: NSPNGFileType properties: @{}];
+	t_out_data = [t_rep representationUsingType: NSBitmapImageFileTypePNG properties: @{}];
 	[t_rep release];
 
     bool t_success = true;

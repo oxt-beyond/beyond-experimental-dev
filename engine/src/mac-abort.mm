@@ -262,12 +262,12 @@ bool OXTPlatformGetAbortKeyPressed(void)
     //   recently, then tickle the event queue so that we suppress the SPOD.
 	if (!s_abort_key_checked && OXTMacPlatformIsEventCheckingEnabled())
 	{
-		NSDisableScreenUpdates();
+		OXTMacDisableScreenUpdates();
 		[NSApp nextEventMatchingMask: 0
 						   untilDate: nil
 							  inMode: NSEventTrackingRunLoopMode
 							 dequeue: NO];
-		NSEnableScreenUpdates();
+		OXTMacEnableScreenUpdates();
 		s_abort_key_checked = true;
 	}
 	

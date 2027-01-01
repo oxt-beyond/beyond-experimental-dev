@@ -524,21 +524,24 @@ class Compare(unittest.TestCase):
         # (test_the_user_is_asked_for_the_local_network) and the calls that
         # Android has others for now (test_outdated_calls), and
         # 0.2.10-experimental.1's in the last four alone.
-        # 0.2.10-experimental.4's has all but the last
+        # 0.2.10-experimental.4's has all but the last. None has a service
+        # that is started again at once (test_android_service.py)
         self.assertEqual(aj.EXPECTED[RUNTIMES_029_CLASSES], dict(
             aj.FILES_FROM_PAGES, **aj.BREAK_WAIT, **aj.WINDOW_SIZES, **aj.NEWER_CALLS, **aj.WINDOW_SIZES_KEEP_OUT,
             **aj.WINDOW_SIZES_EDGE_TO_EDGE, **aj.KEPT_SHAPE, **aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE,
             **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP,
-            **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY))
+            **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY))
         self.assertEqual(aj.EXPECTED[RUNTIMES_0210_E1_CLASSES], dict(
             aj.WINDOW_SIZES, **aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES,
             **aj.WINDOW_SIZES_KEEP_OUT, **aj.WINDOW_SIZES_EDGE_TO_EDGE, **aj.KEPT_SHAPE,
             **aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE, **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS,
-            **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP, **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY))
+            **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP, **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE,
+            **aj.SOUND_GOES_ON_ACTIVITY))
         made = 'code com/runrev/android/Engine.<init>:(Landroid/content/Context;)V'
+        ends = 'code com/runrev/android/Engine.handleFinishService:(Landroid/content/Context;)V'
         self.assertEqual(aj.EXPECTED[RUNTIMES_0210_E4_CLASSES], dict(
-            aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES,
-            **{made: 'it has a FrameLayout, as m_view_layout'}))
+            aj.NEWER_CALLS, **aj.NEWER_CALLS_SINCE_FILES_FROM_PAGES, **aj.SERVICE_STARTS_AGAIN,
+            **{made: 'it has a FrameLayout, as m_view_layout', ends: aj.SERVICE_STARTS_AGAIN_ON_FINISH}))
         java = os.path.join(REPO, 'engine', 'src', 'java', 'com', 'runrev', 'android')
         with open(os.path.join(java, 'nativecontrol', 'BrowserControl.java')) as f:
             browser = f.read()
@@ -589,7 +592,8 @@ class Compare(unittest.TestCase):
             | set(aj.BREAK_WAIT) | set(aj.WINDOW_SIZES) | set(aj.NEWER_CALLS) | set(aj.WINDOW_SIZES_KEEP_OUT)
             | set(aj.WINDOW_SIZES_EDGE_TO_EDGE) | set(aj.KEPT_SHAPE) | set(aj.KEPT_SHAPE_SINCE_EDGE_TO_EDGE)
             | set(aj.LOCAL_NETWORK) | set(aj.LOCAL_NETWORK_SINCE_PERMISSIONS) | set(aj.CAMERA_READS)
-            | set(aj.SERVICE_WITHOUT_APP) | set(aj.SOUND_GOES_ON_SERVICE) | set(aj.SOUND_GOES_ON_ACTIVITY))
+            | set(aj.SERVICE_WITHOUT_APP) | set(aj.SERVICE_STARTS_AGAIN) | set(aj.SOUND_GOES_ON_SERVICE)
+            | set(aj.SOUND_GOES_ON_ACTIVITY))
         for key, reason in aj.PERMISSION_EXISTS.items():
             self.assertEqual(aj.EXPECTED[dp1][key], reason)
         # dp.2's (the runtimes asset pinned now) differs from dp.1's only by
@@ -2260,7 +2264,7 @@ class OneSystem(unittest.TestCase):
                               **aj.KEYBOARD_BY_INSETS, **aj.FILES_FROM_PAGES, **aj.WINDOW_SIZES, **aj.NEWER_CALLS,
                               **aj.WINDOW_SIZES_KEEP_OUT, **aj.KEPT_SHAPE, **aj.LOCAL_NETWORK,
                               **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS, **aj.SERVICE_WITHOUT_APP,
-                              **aj.SOUND_GOES_ON_SERVICE, **{
+                              **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE, **{
                              'code com/runrev/android/LiveCodeActivity.keepOutOfSystemBars:()V':
                                  aj.KEYBOARD_BY_INSETS_KEEP_OUT,
                              'code com/runrev/android/LiveCodeActivity.onDestroy:()V':
@@ -2356,7 +2360,8 @@ class OneSystem(unittest.TestCase):
                          dict(aj.FINISH_DRAWING, **aj.EDGE_TO_EDGE, **aj.PERMISSION_EXISTS, **aj.KEYBOARD_BY_INSETS,
                               **aj.FILES_FROM_PAGES, **aj.WINDOW_SIZES, **aj.NEWER_CALLS, **aj.WINDOW_SIZES_KEEP_OUT,
                               **aj.KEPT_SHAPE, **aj.LOCAL_NETWORK, **aj.LOCAL_NETWORK_SINCE_PERMISSIONS, **aj.CAMERA_READS,
-                              **aj.SERVICE_WITHOUT_APP, **aj.SOUND_GOES_ON_SERVICE, **aj.SOUND_GOES_ON_ACTIVITY, **{
+                              **aj.SERVICE_WITHOUT_APP, **aj.SERVICE_STARTS_AGAIN, **aj.SOUND_GOES_ON_SERVICE,
+                              **aj.SOUND_GOES_ON_ACTIVITY, **{
                              'code com/runrev/android/LiveCodeActivity.keepOutOfSystemBars:()V':
                                  aj.KEYBOARD_BY_INSETS_KEEP_OUT,
                              'code com/runrev/android/LiveCodeActivity.onDestroy:()V':

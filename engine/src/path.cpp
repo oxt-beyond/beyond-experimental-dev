@@ -305,7 +305,9 @@ OXTPath *OXTPath::create_rectangle(const OXTRectangle& rect, bool adjust)
 // Top-Left Quadrant:
 //     (-R, 0), (-R, -h), (-h, -R), (0, -R)
 //
-OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 radius, bool adjust)
+// (p_corner is the size of a corner in halves, as everything here is: a radius of 15 halves
+// is one of 7.5)
+OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 p_corner, bool adjust)
 {
 	static Meta::static_ptr_t<OXTPath> s_round_rectangle_cache;
 	OXTPath *t_round_rectangle;
@@ -316,7 +318,7 @@ OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 radiu
 	if (adjust && (rect . width <= 1 || rect . height <= 1))
 		return create_empty();
 
-	if (radius == 0)
+	if (p_corner == 0)
 		return create_rectangle(rect, adjust);
 
 	t_round_rectangle = s_round_rectangle_cache;
@@ -335,8 +337,8 @@ OXTPath *OXTPath::create_rounded_rectangle(const OXTRectangle& rect, uint2 radiu
 		x += 1, y += 1, aw -= 2, ah -= 2;
 
 	int4 hr, vr;
-	hr = OXTU_min(aw / 2, radius * 2);
-	vr = OXTU_min(ah / 2, radius * 2);
+	hr = OXTU_min(aw / 2, (int4)p_corner);
+	vr = OXTU_min(ah / 2, (int4)p_corner);
 
 	int4 h, v;
 	h = aw - hr * 2;

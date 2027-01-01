@@ -244,7 +244,10 @@ static bool OXTStringContainsCString(OXTStringRef p_haystack,
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static bool export_html_lookup_entity(uint32_t p_codepoint, char *r_buffer)
+// The longest way to write a character is as a number, "&#1114111;"
+enum { kExportHtmlCharSize = 16 };
+
+static bool export_html_lookup_entity(uint32_t p_codepoint, char r_buffer[kExportHtmlCharSize])
 {
 	uint4 t_low, t_high;
 	t_low = 0;
@@ -263,7 +266,7 @@ static bool export_html_lookup_entity(uint32_t p_codepoint, char *r_buffer)
 			t_low = t_mid + 1;
 		else
 		{
-			sprintf(r_buffer, "&%s;", s_export_html_unicode_entities[t_mid] . entity);
+			snprintf(r_buffer, kExportHtmlCharSize, "&%s;", s_export_html_unicode_entities[t_mid] . entity);
 			return true;
 		}
 	}
@@ -271,7 +274,7 @@ static bool export_html_lookup_entity(uint32_t p_codepoint, char *r_buffer)
 	return false;
 }
 
-static void export_html_emit_char(char *p_output, uint32_t p_char, export_html_escape_type_t p_escape)
+static void export_html_emit_char(char p_output[kExportHtmlCharSize], uint32_t p_char, export_html_escape_type_t p_escape)
 {
 	if (p_char < 0x00A0)
 	{
@@ -288,12 +291,12 @@ static void export_html_emit_char(char *p_output, uint32_t p_char, export_html_e
 		else if (p_char >= 0x20 && p_char < 0x7f)
 			p_output[0] = p_char, p_output[1] = '\0';
 		else
-			sprintf(p_output, "&#%d;", p_char);
+			snprintf(p_output, kExportHtmlCharSize, "&#%d;", p_char);
 	}
 	else if (p_char < 0x0100)
-		sprintf(p_output, "&%s;", s_export_html_native_entities[p_char - 0x00A0]);
+		snprintf(p_output, kExportHtmlCharSize, "&%s;", s_export_html_native_entities[p_char - 0x00A0]);
 	else if (p_char < 0x0152 || p_char > 0x2666 || !export_html_lookup_entity(p_char, p_output))
-		sprintf(p_output, "&#%d;", p_char);
+		snprintf(p_output, kExportHtmlCharSize, "&#%d;", p_char);
 }
 
 static void export_html_emit_unicode_text(OXTTextWriter& p_buffer, OXTStringRef p_input, OXTRange p_range, export_html_escape_type_t p_escape)
@@ -326,7 +329,7 @@ static void export_html_emit_unicode_text(OXTTextWriter& p_buffer, OXTStringRef 
 			}
 		}
 		
-		char t_output[16];
+		char t_output[kExportHtmlCharSize];
 		export_html_emit_char(t_output, t_codepoint, p_escape);
 		p_buffer.Append(t_output);
 		
@@ -427,7 +430,7 @@ static const char *export_html_hexcolor(uint32_t p_pixel)
 	static char s_color[8];
 	uint8_t r, g, b, a;
 	OXTGPixelUnpackNative(p_pixel, r, g, b, a);
-	sprintf(s_color, "#%2.2X%2.2X%2.2X", r, g, b);
+	snprintf(s_color, sizeof(s_color), "#%2.2X%2.2X%2.2X", r, g, b);
 	
 	return s_color;
 }

@@ -1388,7 +1388,11 @@ static void OXTInterfaceExecChangeChunkOfButton(OXTExecContext& ctxt, OXTObjectC
 	{
 		if (t_is(start, '('))
 			start++;
-		if (p_value)
+		// OXT-Beyond: only behind "!" is it a mark, and not the second letter of
+		//   the item's own words ("one" became "oce", and "screen" "snreen")
+		if (!t_is(start, '!'))
+			;
+		else if (p_value)
 		{
 			if (t_is(start + 1, 'n'))
 		        t_success = OXTStringReplace(t_value, OXTRangeMake(start + 1, 1), OXTSTR("c")), t_changed = true;

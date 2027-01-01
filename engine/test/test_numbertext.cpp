@@ -27,17 +27,17 @@ along with OXT-Beyond.  If not see <http://www.gnu.org/licenses/>.  */
 // Every number here is also formatted the way it always was, by sprintf and
 // OXTU_strip, and the two texts must be the same.
 
-static void reference_r8tos(char *d, real8 n, uint2 fw, uint2 trailing, uint2 force)
+static void reference_r8tos(char d[R8L], real8 n, uint2 fw, uint2 trailing, uint2 force)
 {
     if (n < 0.0 && n >= -OXT_EPSILON)
         n = 0.0;
     if (OXTS_isfinite(n))
     {
-        sprintf(d, "%0*.*f", fw, trailing, n);
+        snprintf(d, R8L, "%0*.*f", fw, trailing, n);
         OXTU_strip(d, trailing, force);
     }
     else
-        sprintf(d, "%f", n);
+        snprintf(d, R8L, "%f", n);
     if (*d == '-')
     {
         bool t_is_zero = true;

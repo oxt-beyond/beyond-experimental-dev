@@ -628,6 +628,37 @@ void OXTEngineExecPutOutputUnicode(OXTExecContext& ctxt, OXTDataRef p_value)
 		ctxt . LegacyThrow(EE_PUT_CANTSETINTO);
 }
 
+// The element of an array that a chunk is a part of, where its keys have been worked out, or nil
+// where the variable itself says where. (The variable is looked up again: a function since can have
+// replaced the script whose variable it was)
+static OXTContainer *OXTEngineGetElementOfVariable(OXTExecContext& ctxt, const OXTVariableChunkPtr& p_var)
+{
+	if (p_var . element != nil)
+		p_var . variable -> refetch(ctxt, *p_var . element);
+	return p_var . element;
+}
+
+// The whole text of a variable or an element, with the new part in it
+static void OXTEngineSetTextOfVariable(OXTExecContext& ctxt, const OXTVariableChunkPtr& p_var, OXTValueRef p_text)
+{
+	OXTContainer *t_element = OXTEngineGetElementOfVariable(ctxt, p_var);
+	if (t_element != nil)
+		t_element -> set(ctxt, p_text, kOXTVariableSetInto);
+	else
+		p_var . variable -> set(ctxt, p_text, kOXTVariableSetInto);
+}
+
+// The new part alone
+static void OXTEngineReplaceTextOfVariable(OXTExecContext& ctxt, const OXTVariableChunkPtr& p_var, OXTValueRef p_text)
+{
+	OXTRange t_range = OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish);
+	OXTContainer *t_element = OXTEngineGetElementOfVariable(ctxt, p_var);
+	if (t_element != nil)
+		t_element -> replace(ctxt, p_text, t_range);
+	else
+		p_var . variable -> replace(ctxt, p_text, t_range);
+}
+
 void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int p_where, OXTVariableChunkPtr p_var)
 {	
 	p_var . variable -> clearuql();
@@ -666,7 +697,7 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                     ctxt . Throw();
                     return;
                 }
-                p_var . variable -> set(ctxt, *t_data, kOXTVariableSetInto);
+                OXTEngineSetTextOfVariable(ctxt, p_var, *t_data);
             }
             else
             {
@@ -674,7 +705,7 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                 //  can take advantage of the fact that z has only one reference. Otherwise it requires a copy
                 OXTValueRelease(p_var . mark . text);
                 
-                p_var . variable -> replace(ctxt, (OXTDataRef)p_value, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish));
+                OXTEngineReplaceTextOfVariable(ctxt, p_var, p_value);
             }
         }
         else
@@ -713,7 +744,7 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                     ctxt . Throw();
                     return;
                 }
-                p_var . variable -> set(ctxt, *t_string, kOXTVariableSetInto);
+                OXTEngineSetTextOfVariable(ctxt, p_var, *t_string);
             }
             else
             {
@@ -721,7 +752,7 @@ void OXTEngineExecPutIntoVariable(OXTExecContext& ctxt, OXTValueRef p_value, int
                 //  can take advantage of the fact that z has only one reference. Otherwise it requires a copy
                 OXTValueRelease(p_var . mark . text);
                 
-                p_var . variable -> replace(ctxt, *t_value_string, OXTRangeMakeMinMax(p_var . mark . start, p_var . mark . finish));
+                OXTEngineReplaceTextOfVariable(ctxt, p_var, *t_value_string);
             }
         }
 	}
@@ -948,7 +979,12 @@ void OXTEngineExecDeleteVariableChunks(OXTExecContext& ctxt, OXTVariableChunkPtr
             p_chunks[i] . variable -> set(ctxt, *t_string, kOXTVariableSetInto);
         } */
         // SN-2014-04-11 [[ FasterVariables ]] Deletiong of the content of a variable is now done without copying
-        p_chunks[i] . variable -> deleterange(ctxt, OXTRangeMakeMinMax(p_chunks[i] . mark . start, p_chunks[i] . mark . finish));
+        OXTRange t_range = OXTRangeMakeMinMax(p_chunks[i] . mark . start, p_chunks[i] . mark . finish);
+        OXTContainer *t_element = OXTEngineGetElementOfVariable(ctxt, p_chunks[i]);
+        if (t_element != nil)
+            t_element -> deleterange(ctxt, t_range);
+        else
+            p_chunks[i] . variable -> deleterange(ctxt, t_range);
 	}
 }
 
@@ -1773,7 +1809,7 @@ void OXTEngineEvalErrorObjectAsObject(OXTExecContext& ctxt, OXTObjectPtr& r_obje
     ctxt . LegacyThrow(EE_CHUNK_NOTARGET);
 }
 
-void OXTEngineMarkVariable(OXTExecContext& ctxt, OXTVarref *p_variable, bool p_data, OXTMarkedText& r_mark)
+void OXTEngineMarkVariable(OXTExecContext& ctxt, OXTExpression *p_variable, bool p_data, OXTMarkedText& r_mark)
 {
     if (p_variable == nil)
 	{

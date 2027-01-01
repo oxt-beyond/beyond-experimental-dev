@@ -200,8 +200,12 @@ private handler bgaudioStartup(in pAudio as String)
 		variable tCallbacks as Array
 		put bgaudioOnStart into tCallbacks["onStart"]
 		put bgaudioOnFinish into tCallbacks["onFinish"]
-		put _JNI_EngineServiceListener(tCallbacks) into mListener
-		_JNI_EngineStartService(_JNI_EngineGet(), mListener)
+		-- OXT-Beyond: Android 8 and newer refuse the service while the app is not
+		-- on the screen, which is an error here. The next audio needs a new one.
+		variable tListener as JObject
+		put _JNI_EngineServiceListener(tCallbacks) into tListener
+		_JNI_EngineStartService(_JNI_EngineGet(), tListener)
+		put tListener into mListener
 	end if
 end handler
 

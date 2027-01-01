@@ -46,7 +46,8 @@ It holds these as well:
 - A `read` that comes before the connection is there waits for it. Up to 0.2.9 it
   could close the connection on Windows and macOS.
 - The sslCertificates: one that is not there is an error, for a read that waits
-  too, and a folder gives the certificates that are in it.
+  too, a folder gives the certificates that are in it, and there can be any
+  number of lines.
 
 Needs the openssl command.
 Exit status 0 when every check passed, 1 otherwise; under GitHub Actions a
@@ -112,6 +113,8 @@ EXPECTED = (
     Expected('CERTIFICATES-NO-SUCH-FILE/FIRST', '', '^Error loading CA file and/or directory .*none.pem$', 'error'),
     Expected('CERTIFICATES-FOLDER/FIRST', 'ONE.', old='unable to get local issuer certificate'),
     Expected('CERTIFICATES-FOLDER-WITHOUT-THE-ONE/FIRST', '', 'issuer certificate', 'error'),
+    Expected('CERTIFICATES-LIST/FIRST', 'ONE.'),
+    Expected('CERTIFICATES-LONG-LIST/FIRST', 'ONE.', old='the engine ended'),
 )
 # How much of a processor the engine may use while it waits for a server that
 # says nothing
@@ -328,6 +331,7 @@ def make_folders(work, certificates):
     folder = os.path.join(work, 'trusted')
     os.makedirs(os.path.join(folder, 'certificates'))
     os.makedirs(os.path.join(folder, 'others'))
+    os.makedirs(os.path.join(folder, 'nothing'))
     shutil.copy(certificates.path('ca.pem'), os.path.join(folder, 'ca.pem'))
     # With the certificate: a key, which has such a name as well, and more
     shutil.copy(certificates.path('ca.pem'), os.path.join(folder, 'certificates', 'The One.PEM'))

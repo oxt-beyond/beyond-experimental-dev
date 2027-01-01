@@ -19,6 +19,11 @@
    Seth Morrow (2026) and Tom Perry (2026); its Git history and CHANGELOG.md
    say what changed. */
 
+// OXT-Beyond: all that there is of WebView is what Apple wants nobody to use any
+// more. What it has in its place, WKWebView, runs the page in another process and
+// answers a script later, so a browser made with it would be another one.
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
 #import <Foundation/Foundation.h>
 #import <WebKit/WebKit.h>
 #import <WebKit/WebFrameLoadDelegate.h>
@@ -44,7 +49,13 @@ static bool OXTNSObjectConvertWebScriptObject(id p_obj, OXTBrowserValue &r_value
 
 ////////////////////////////////////////////////////////////////////////////////
 
-bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_value, OXTBrowserValue &r_value);
+// What a page gives a handler of a script can have itself in it, and then it has no end: each
+// element of a page does, as what it is in has it. This is how many objects there can be one in
+// the other.
+enum { kOXTJSMostLevels = 1000 };
+
+// (p_levels is how many there can be in this one)
+bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_value, uint32_t p_levels, OXTBrowserValue &r_value);
 JSContextRef OXTGetCurrentJSContext();
 
 bool OXTWebScriptObjectToBrowserValue(WebScriptObject *p_obj, OXTBrowserValue &r_value)
@@ -55,7 +66,7 @@ bool OXTWebScriptObjectToBrowserValue(WebScriptObject *p_obj, OXTBrowserValue &r
 	JSObjectRef t_js_obj;
 	t_js_obj = [p_obj JSObject];
 	
-	return OXTJSObjectToBrowserValue(t_context, t_js_obj, r_value);
+	return OXTJSObjectToBrowserValue(t_context, t_js_obj, kOXTJSMostLevels - 1, r_value);
 }
 
 bool OXTJSBooleanToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBrowserValue &r_value)
@@ -98,7 +109,7 @@ bool OXTJSStringToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBr
 	return t_success && OXTBrowserValueSetUTF8String(r_value, *t_utf8_string);
 }
 
-bool OXTJSValueToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBrowserValue &r_value)
+bool OXTJSValueToBrowserValue(JSContextRef p_context, JSValueRef p_value, uint32_t p_levels, OXTBrowserValue &r_value)
 {
 	switch (JSValueGetType(p_context, p_value))
 	{
@@ -119,7 +130,8 @@ bool OXTJSValueToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBro
 			return OXTJSStringToBrowserValue(p_context, p_value, r_value);
 			
 		case kJSTypeObject:
-			return OXTJSObjectToBrowserValue(p_context, (JSObjectRef)p_value, r_value);
+			return p_levels > 0 &&
+				OXTJSObjectToBrowserValue(p_context, (JSObjectRef)p_value, p_levels - 1, r_value);
 			
 		case kJSTypeSymbol:
 			// Symbols are not supported, treat as undefined
@@ -134,7 +146,7 @@ bool OXTJSValueToBrowserValue(JSContextRef p_context, JSValueRef p_value, OXTBro
 	return false;
 }
 
-bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, OXTBrowserValue &r_value)
+bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, uint32_t p_levels, OXTBrowserValue &r_value)
 {
 	bool t_success;
 	t_success = true;
@@ -170,7 +182,7 @@ bool OXTJSObjectToBrowserValue(JSContextRef p_context, JSObjectRef p_object, OXT
 		OXTBrowserAutoString t_utf8_name;
 		OXTBrowserAutoValue t_value;
 		t_success = OXTJSStringToUTF8String(t_name, t_utf8_name) &&
-			OXTJSValueToBrowserValue(p_context, t_js_value, t_value) &&
+			OXTJSValueToBrowserValue(p_context, t_js_value, p_levels, t_value) &&
 			OXTBrowserDictionarySetValue(*t_dict, *t_utf8_name, t_value);
 	}
 	
@@ -589,8 +601,8 @@ JSContextRef OXTGetCurrentJSContext()
 {
 	if ([m_js_handlers containsObject: name])
 	{
-		// (Without a list, because one of them is nothing that a script can have or because there is no
-		// memory for it, the browser widget says that it can't read them)
+		// (Without a list, because one of them is nothing that a script can have or has itself in it, or
+		// because there is no memory for it, the browser widget says that it can't read them)
 		OXTBrowserAutoList t_args;
 		if (!OXTNSArrayToBrowserList(arguments, &t_args, OXTNSObjectConvertWebScriptObject))
 			&t_args = nil;
@@ -1184,7 +1196,7 @@ bool OXTWebViewBrowser::Init(void)
     NSInteger t_result = [t_dialog runModal];
     
     // If the user didn't cancel it, get the selection
-    if (t_result == NSFileHandlingPanelOKButton)
+    if (t_result == NSModalResponseOK)
     {
         NSMutableArray *t_paths = [[[NSMutableArray alloc] init] autorelease];
         for(NSURL *t_url in [t_dialog URLs])

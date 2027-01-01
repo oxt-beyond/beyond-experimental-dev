@@ -16,7 +16,8 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 
 /* Modified from LiveCode Community. This copy, OpenXTalk-Beyond's
    (https://github.com/SethMorrowSoftware/OpenXTalk-Beyond), has changes by
-   Seth Morrow (2027); its Git history and CHANGELOG.md say what changed. */
+   Seth Morrow (2026-2027); its Git history and CHANGELOG.md say what
+   changed. */
 
 #ifndef __LARGE_BUFFER__
 #define __LARGE_BUFFER__

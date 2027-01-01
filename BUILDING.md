@@ -4415,7 +4415,7 @@ one. [`test_linux_gtk3_workflow.py`](tools/ci/tests/test_linux_gtk3_workflow.py)
 holds the two together: a check that is added to one, or changed, must be
 in the other as well, or the test must say why it is not.
 [`test_linux_gtk3.py`](tools/ci/tests/test_linux_gtk3.py) checks what each
-build is made of. These six look at what depends on the GTK; both
+build is made of. These seven look at what depends on the GTK; both
 workflows run them, and each takes the `standalone-community` of either
 build:
 
@@ -4426,6 +4426,7 @@ python3 tools/ci/drag_drop_check.py --engine linux-x86_64-gtk3-bin/standalone-co
   --other linux-x86_64-bin/standalone-community
 python3 tools/ci/term_check.py --engine linux-x86_64-gtk3-bin/standalone-community
 python3 tools/ci/gnome_check.py --engine linux-x86_64-gtk3-bin/standalone-community
+python3 tools/ci/input_method_check.py --engine linux-x86_64-gtk3-bin/standalone-community
 python3 tools/ci/drawing_diff.py check --other-theme --old linux-x86_64-bin/standalone-community \
   --new linux-x86_64-gtk3-bin/standalone-community --out /tmp/drawing
 ```
@@ -4443,13 +4444,17 @@ screen and apart from the desktop that it is started on, with the engine in
 it and a program for Wayland beside it: the accents that are typed, what is
 copied and dragged from each to the other, a dialog, a menu, where the keyboard
 is when a web page that had it goes, whether a movie is seen, and what is left on
-the clipboard when the app has quit. The last compares what the two draw, print
+the clipboard when the app has quit. The sixth types Korean, Hindi and Ethiopic
+with IBus into fields whose handlers take longer than the next key, over the bus
+of the session and over the display. The last compares what the two draw, print
 to a PDF and measure: with `--other-theme` a picture and a PDF may differ
 where the theme draws, and nowhere else. They need Xvfb, xdotool, openbox and
 ImageMagick, and `gnome_check.py` needs `gnome-shell`,
 `gnome-settings-daemon`, `ibus`, `python3-gi`, `gir1.2-gtk-3.0`,
 `gstreamer1.0-plugins-good`, `gstreamer1.0-x` and IBus's part for the engine's
-GTK (`ibus-gtk3`, or `ibus-gtk` for the GTK 2 build). It takes the browser widget
+GTK (`ibus-gtk3`, or `ibus-gtk` for the GTK 2 build), which
+`input_method_check.py` needs as well, with `ibus-hangul`, `ibus-m17n` and
+`m17n-db`. `gnome_check.py` takes the browser widget
 from the build folder or the package that the engine is in, with CEF, or else
 `libwebkit2gtk-4.1-0`.
 

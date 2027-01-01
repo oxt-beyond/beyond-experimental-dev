@@ -1179,9 +1179,11 @@ void OXTFilter::exec_ctxt(OXTExecContext &ctxt)
     OXTAutoValueRef t_source;
     OXTAutoStringRef t_pattern;
     
+    OXTSamePlace t_same;
     if (container != NULL)
     {
-        if (!ctxt . EvalExprAsValueRef(container, EE_FILTER_CANTGET, &t_source))
+        if (!t_same . Begin(ctxt, container) ||
+            !ctxt . EvalExprAsValueRef(container, EE_FILTER_CANTGET, &t_source))
             return;
     }
     else

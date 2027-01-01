@@ -1381,6 +1381,8 @@ struct OXTObjectChunkPtr
 struct OXTVariableChunkPtr
 {
 	OXTVarref *variable;
+	// OXT-Beyond: the element of the variable, where its keys have been worked out, or nil
+	OXTContainer *element;
 	Chunk_term chunk;
     OXTMarkedText mark;
 };

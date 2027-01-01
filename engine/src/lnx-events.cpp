@@ -93,7 +93,7 @@ static bool focus_window_is_ours(GdkDisplay *p_display, x11::Window p_window)
         t_window = t_parent;
     }
     gdk_flush();
-    gdk_error_trap_pop();
+    OXTLinuxForgetTrappedErrors();
     
     return t_ours;
 }
@@ -143,6 +143,23 @@ Boolean OXTScreenDC::handle(Boolean& r_abort)
         EnqueueGdkEvents();
         if (pendingevents == NULL)
             break;
+        
+        // OXT-Beyond: What an input method said has its turn among them
+        m_im_had_key = pendingevents->had_by_input_method;
+        if (pendingevents->said != nullptr &&
+            (pendingevents->event->type == GDK_NOTHING || IME_GetField() != nil))
+        {
+            std::unique_ptr<OXTLinuxInputText> t_said = std::move(pendingevents->said);
+            delete pendingevents->remove(pendingevents);
+            if (t_said->composing)
+                IME_Compose(*t_said->text, t_said->caret);
+            else
+            {
+                IME_Insert(*t_said->text);
+                t_handled = true;
+            }
+            continue;
+        }
         
         // Get the next event from the queue. Note that GDK requires these to be
         // disposed of after handling
@@ -382,8 +399,15 @@ void OXTScreenDC::HandleKey(GdkEventKey& p_event, Boolean& x_abort)
     
     // Let the IME have the key event first. No further processing of the event if
     // the IME ate it
-    if (OXTField::getactive() != nil && m_im_context != nil && gtk_im_context_filter_keypress(m_im_context, &p_event))
-        return;
+    if (!m_im_had_key)
+    {
+        bool t_was_asked = m_im_is_asked;
+        m_im_is_asked = true;
+        bool t_taken = IME_FilterKey(p_event, false);
+        m_im_is_asked = t_was_asked;
+        if (t_taken)
+            return;
+    }
     
     // Convert the key event into a Unicode character
     codepoint_t t_codepoint = gdk_keyval_to_unicode(p_event.keyval);
@@ -625,7 +649,7 @@ void OXTScreenDC::HandleButtonPress(const GdkEventButton& p_event)
             gdk_error_trap_push();
             x11::XSetInputFocus(t_xdisplay, x11::gdk_x11_drawable_get_xid(t_mousestack->getwindow()), RevertToParent, p_event.time);
             gdk_flush();
-            gdk_error_trap_pop();
+            OXTLinuxForgetTrappedErrors();
         }
     }
     
