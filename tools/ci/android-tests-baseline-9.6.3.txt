@@ -202,6 +202,7 @@ lcs: core/engine/handler-aliases: TestAlongTheMessagePath  # 9.6.3 has no alias 
 lcs: core/engine/handler-aliases: TestOldNamesInABehavior  # 9.6.3 has no alias line, which is new in OXT-Beyond
 lcs: core/engine/handler-aliases: TestOldNamesOfPropertyHandlers  # 9.6.3 has no alias line, which is new in OXT-Beyond
 lcs: core/engine/handler-aliases: TestOneNameForOneHandler  # 9.6.3 has no alias line, which is new in OXT-Beyond
+lcs: core/engine/handler-aliases: TestTheDescriptionOfTheScript  # 9.6.3 has no alias line, which is new in OXT-Beyond
 lcs: core/engine/handler-aliases: TestTheLineAfterTheHandlers  # 9.6.3 has no alias line, which is new in OXT-Beyond
 lcs: core/engine/handler-aliases: TestTheOldNameInItsOwnScript  # 9.6.3 has no alias line, which is new in OXT-Beyond
 lcs: core/engine/handler-aliases: TestTheOldNameOfACommand  # 9.6.3 has no alias line, which is new in OXT-Beyond
@@ -921,6 +922,7 @@ lcs: core/interface/mouse-messages: TestHandlersOfMouseMove  # 9.6.3 stops when 
 lcs: core/interface/mouse-messages: TestHandlersOfMouseUp  # 9.6.3 stops when the handler of a mouse message deletes, groups or leaves what the mouse is over; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/number-properties: TestObjectPropertiesThatAreNoNumber  # 9.6.3's first error for a property that is a number, set to none (453), is there or not by what was in memory; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/number-properties: TestTextPropertiesThatAreNoNumber  # 9.6.3's first error for a property that is a number, set to none (453), is there or not by what was in memory; fixed in OXT-Beyond's engine (December 2026)
+- lcs: core/interface/numbers-that-do-not-fit: TestFields  # 9.6.3 stops the app with a number in a field or a line that does not fit; fixed in OXT-Beyond's engine (January 2027)
 - lcs: core/interface/objects-by-place: TestUnicodePutIntoAField  # 9.6.3 frees the text twice, and crashes; fixed in OXT-Beyond's engine (December 2026)
 lcs: core/interface/paint-tools: TestPaintDrawsWithThePencil  # 9.6.3 paints no dot for a click with the pencil, and leaves out the last of its line; fixed in OXT-Beyond's engine (January 2027)
 lcs: core/interface/paint-tools: TestPaintErasesWithAPattern  # 9.6.3 erases with the right button only with the brush; fixed in OXT-Beyond's engine (January 2027)
@@ -1245,6 +1247,7 @@ lcs: extensions/libraries/remoteplayer: TestRemotePlayerOpensAnApplication  # 9.
 lcs: standalonebuilder/library-names: TestTheLibraryOfAStandaloneHasTheOldNames  # 9.6.3 has no alias line, so a library answers to its old names only
 lcs: webplayer/nova-rescue: TestTheScreensFitAPhoneOnItsSide
 lcs: webplayer/puzzle-almanac: TestTheScreensFitAPhoneOnItsSide
+lcs: xtalkassistant/build: TestAllowanceKnowsTheOtherNamesOfHandlers  # 9.6.3 has no alias line, which is new in OXT-Beyond
 lcs: xtalkassistant/build: TestUndoANewStack
 ? lcs: xtalkassistant/core: TestAskKeepsTheKeyToItself # 9.6.3's engine can leave a request to a server in the same app standing: in run 52038019775 the first of three had not come after 10 seconds, and the app stopped right after it (OXT-Beyond's engine answered it in the same run)
 ? lcs: xtalkassistant/core: TestAskLocalNamedCopyIsLeftLoaded # 9.6.3's engine can lose its socket thread's wake-up, and a request to a server in the same app then stands still until the wait ends (fixed in OXT-Beyond's: Engine.breakWait)
