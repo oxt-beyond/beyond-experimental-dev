@@ -1094,31 +1094,70 @@ enum { OXT_CONCAT(__OXTSA_,__LINE__) = sizeof(__OXTStaticAssert<expr>) }
 // file, and then the processor's answer is what comes of it: Intel's gives the smallest
 // integer, which here is no text at all, and the others the nearest (or 0 for what is no
 // number), which is all of the text. Scripts were written with either, so this gives what
-// the processor always gave.
+// each system always gave, also where the processor has no instruction for it, and it was
+// the compiler that chose (test_core.cpp in libfoundation/test compares it with the cast).
 //
 
-template <typename Integer> inline Integer OXTRealToInteger(real64_t p_real)
+// An integer that the processor knows
+template <typename Word> inline Word __OXTRealToWord(real64_t p_real)
 {
-	static_assert(std::is_integral<Integer>::value, "this gives integers only");
-
-	// (A processor knows none of less than 32 bits. A smaller one gets the last of them.)
-	typedef typename std::conditional<(sizeof(Integer) < sizeof(int32_t)), int32_t, Integer>::type Word;
 	const Word t_least = (std::numeric_limits<Word>::min)(), t_most = (std::numeric_limits<Word>::max)();
 
 	// (The most that there is can have more bits than a real number. The one after it has one.)
 	if (p_real >= (real64_t)t_least && p_real < 2.0 * (real64_t)(t_most / 2 + 1))
-		return (Integer)(Word)p_real;
+		return (Word)p_real;
 
-#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
-	// Without a sign it is made in 64 bits that have one
-	if constexpr (std::is_unsigned<Word>::value)
-		return p_real >= 18446744073709551616.0 ? 0 : (Integer)OXTRealToInteger<int64_t>(p_real);
+#if defined(__i386__) || defined(__X86_64__)
+	if constexpr (std::is_signed<Word>::value)
+		return t_least;
+#if defined(__i386__) && defined(__clang__)
+	// (Android: without a sign it is made of two integers of as many bits that have one)
+	else if constexpr (sizeof(Word) == sizeof(int32_t))
+		return p_real < 0.0 && p_real > -2147483649.0 ? (Word)(int32_t)p_real : t_most / 2 + 1;
+	else if (!(p_real < 18446744073709551616.0))
+		return 0;
+#elif defined(__GNUC__) && !defined(__clang__)
+	// (Linux)
+	else if (p_real >= 18446744073709551616.0)
+		return 0;
+#endif
+	// Without a sign it has the last bits of one of 64 bits, which has one
 	else
-		return (Integer)t_least;
+		return (Word)__OXTRealToWord<int64_t>(p_real);
 #else
+#if defined(__ARM__)
+	// (Old Android phones: 64 bits are made without a sign, which comes last)
+	if constexpr (std::is_same<Word, int64_t>::value)
+	{
+		const uint64_t t_size = __OXTRealToWord<uint64_t>(p_real < 0.0 ? -p_real : p_real);
+		return (Word)(p_real < 0.0 ? 0 - t_size : t_size);
+	}
+#endif
 	if (p_real != p_real)
 		return 0;
-	return (Integer)(p_real < 0.0 ? t_least : t_most);
+	return p_real < 0.0 ? t_least : t_most;
+#endif
+}
+
+template <typename Integer, typename Real> inline Integer OXTRealToInteger(Real p_real)
+{
+	static_assert(std::is_integral<Integer>::value && std::is_floating_point<Real>::value, "this makes integers of real numbers");
+
+#if defined(__i386__) && defined(__GNUC__) && !defined(__SSE2_MATH__)
+	// 32-bit Linux still casts. An older part of the processor does this there, which counts
+	// with more bits than a number is kept in: what is done in between can make 14 of what
+	// was 15. (Its answer is the smallest integer, also of those of 16 bits.)
+	return (Integer)p_real;
+#else
+	// A smaller integer has the last bits of one that the processor knows. Linux on ARM, old
+	// Android phones and the web make one without a sign as easily as one that has it.
+#if defined(__i386__) || defined(__X86_64__) || (defined(__ARM64__) && defined(__clang__))
+	typedef int32_t Known;
+#else
+	typedef typename std::conditional<std::is_signed<Integer>::value, int32_t, uint32_t>::type Known;
+#endif
+	typedef typename std::conditional<(sizeof(Integer) < sizeof(int32_t)), Known, Integer>::type Word;
+	return (Integer)__OXTRealToWord<Word>(p_real);
 #endif
 }
 

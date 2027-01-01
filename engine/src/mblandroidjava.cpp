@@ -758,6 +758,9 @@ bool OXTJavaByteArrayToDataRef(JNIEnv *env, jbyteArray p_byte_array, OXTDataRef&
     jbyte *t_bytes = nil;
     uint32_t t_length = 0;
     
+    // OXT-Beyond: no array is no data. The caller went on with whatever was in its variable.
+    r_data = nil;
+    
     if (p_byte_array != nil)
         t_bytes = env -> GetByteArrayElements(p_byte_array, nil);
     
