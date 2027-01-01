@@ -171,6 +171,10 @@ public:
 	bool awaitsanswer() const;
 	void handleevents(uint32_t p_events);
 
+	// (In socket_list.cpp.) It has ended and nothing is left to read of it, so it goes the
+	// next time that somebody looks (IO_cleansockets)
+	bool isover() const;
+
 	// Tells Windows what to send messages about
 	void setselect();
 	void setselect(uint2 sflags);
