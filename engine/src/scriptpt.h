@@ -336,8 +336,8 @@ public:
 	// (an expression in an expression, a "try" in a "try"). Then the error is added too.
 	OXT_CALL_STACK_MARKED bool istoodeep(void)
 	{
-		OXTCallStackMark t_here;
-		return istoodeep(&t_here);
+		OXT_CALL_STACK_MARK(t_here);
+		return istoodeep(t_here);
 	}
 	bool istoodeep(void *p_here);
 	

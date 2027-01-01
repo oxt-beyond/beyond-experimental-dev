@@ -860,9 +860,16 @@ bool OXTExecContext::CopyOptElementAsArray(OXTArrayRef p_array, OXTNameRef p_key
 
 ////////////////////////////////////////////////////////////////////////////////
 
+// OXT-Beyond: What these functions evaluate is a part of something: the parameter of a function,
+//   the index of an element, what is in parentheses. It can have such a part too, and so on: each
+//   takes more of the stack, abs(abs(abs(... So each asks whether there is room for its own.
+
 bool OXTExecContext::EvaluateExpression(OXTExpression *p_expr, Exec_errors p_error, OXTExecValue& r_result)
 {
 	OXTAssert(p_expr != nil);
+	
+	if (OXTExecIsTooDeep(*this))
+		return false;
 	
 	p_expr -> eval_ctxt(*this, r_result);
 	
@@ -975,6 +982,9 @@ static bool EvalExprAs(OXTExecContext* self, OXTExpression *p_expr, Exec_errors 
 {
 	OXTAssert(p_expr != nil);
 	
+	if (OXTExecIsTooDeep(*self))
+		return false;
+	
 	p_expr -> eval(*self, r_value);
 	
 	if (!self->HasError())
@@ -989,6 +999,9 @@ template <typename T>
 static bool EvalExprAsStrictNumber(OXTExecContext* self, OXTExpression *p_expr, Exec_errors p_error, OXTExecValueType p_type, T& r_value)
 {
 	OXTAssert(p_expr != nil);
+	
+	if (OXTExecIsTooDeep(*self))
+		return false;
 	
     OXTExecValue t_value;
 	
@@ -1020,6 +1033,9 @@ template <typename T>
 static bool EvalExprAsNumber(OXTExecContext* self, OXTExpression *p_expr, Exec_errors p_error, OXTExecValueType p_type, T& r_value)
 {
 	OXTAssert(p_expr != nil);
+	
+	if (OXTExecIsTooDeep(*self))
+		return false;
 	
     OXTExecValue t_value;
     
@@ -1126,6 +1142,9 @@ bool OXTExecContext::EvalExprAsDouble(OXTExpression *p_expr, Exec_errors p_error
 bool OXTExecContext::EvalExprAsNonStrictBool(OXTExpression *p_expr, Exec_errors p_error, bool& r_value)
 {
     OXTAssert(p_expr != nil);
+
+    if (OXTExecIsTooDeep(*this))
+        return false;
 
     // OXT-Beyond: the compile step's fast paths (variable.h, OXTfastpaths).
     //   The code below asks for the expression as text, which is
@@ -1967,14 +1986,6 @@ void OXTExecTypeRelease(OXTExecValue &self)
     }
     self . type = kOXTExecValueTypeNone;
     self . valueref_value = nil;
-}
-
-bool OXTExecIsTooDeep(OXTExecContext& ctxt, void *p_here)
-{
-    if (!OXTCallStackIsNearlyFull(p_here))
-        return false;
-    ctxt . LegacyThrow(EE_RECURSION_LIMIT);
-    return true;
 }
 
 bool OXTExecTypeCopy(const OXTExecValue &self, OXTExecValue &r_dest)

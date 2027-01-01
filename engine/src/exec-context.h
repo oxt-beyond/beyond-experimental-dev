@@ -670,28 +670,18 @@ private:
 };
 
 // OXT-Beyond: Whether there is no room on the stack to go on to one more thing in a thing (an
-//   array in an array, an expression in parentheses in another). Then the error is thrown too.
-bool OXTExecIsTooDeep(OXTExecContext& ctxt, void *p_here);
+//   array in an array, a call in the parameter of a call). Then the error is thrown too. That
+//   there was room to read a script says nothing about it: it is run where others have called
+//   it, and which takes more of the stack, to read a thing or to run it, is not the same with
+//   each compiler. (EvalExprAs... and EvaluateExpression ask it for each expression.)
 OXT_CALL_STACK_MARKED bool OXTExecIsTooDeep(OXTExecContext& ctxt)
 {
-	OXTCallStackMark t_here;
-	return OXTExecIsTooDeep(ctxt, &t_here);
+	OXT_CALL_STACK_MARK(t_here);
+	if (!OXTCallStackIsNearlyFull(t_here))
+		return false;
+	ctxt . LegacyThrow(EE_RECURSION_LIMIT);
+	return true;
 }
-
-// The same for what takes more of the stack only in a page than it took to read it there, and
-// is so frequent that nothing is asked elsewhere: an element in an index, a call in a parameter
-#if defined(__EMSCRIPTEN__)
-OXT_CALL_STACK_MARKED bool OXTExecIsTooDeepInAPage(OXTExecContext& ctxt)
-{
-	OXTCallStackMark t_here;
-	return OXTExecIsTooDeep(ctxt, &t_here);
-}
-#else
-inline bool OXTExecIsTooDeepInAPage(OXTExecContext& ctxt)
-{
-	return false;
-}
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 

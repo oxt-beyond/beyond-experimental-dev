@@ -75,18 +75,47 @@ private:
 // thing in a thing (an array in an array) has to stop there, whatever the recursionLimit
 // is. It is false where the system does not say where the stack ends, and in another
 // thread, which has a stack of its own.
-bool OXTCallStackIsNearlyFull(void *p_here);
+//
+// A running script asks it for each expression. So there is nothing to call for it, and it
+// is one comparison (but in a page, where the browser's stack can be full before the other).
 
-// What a function that asks this for its caller has as its variable. In a page it is in
-// the frame of the caller, and has a size: what is taken of the browser's stack is
-// estimated from what is taken of the C stack (em-callstack.cpp), and there are functions
-// that keep hundreds of bytes on the one and next to nothing on the other.
+// (The lowest address that the stack has, or nil when that is not known)
+extern const char *g_call_stack_end;
+
+inline bool OXTCallStackEndIsNear(void *p_here)
+{
+	// (What there is to be for the functions that the one which stops calls, and those
+	// that made it stop. What is on another stack, below this one or above it, is further
+	// away. And when the end is nil, everything is.)
+	const uintptr_t kLeftForTheRest = 131072;
+	return reinterpret_cast<uintptr_t>(p_here) - reinterpret_cast<uintptr_t>(g_call_stack_end) < kLeftForTheRest;
+}
+
+#if defined(__EMSCRIPTEN__)
+bool OXTCallStackIsNearlyFull(void *p_here);
+#else
+inline bool OXTCallStackIsNearlyFull(void *p_here)
+{
+	return OXTCallStackEndIsNear(p_here);
+}
+#endif
+
+// A function that asks this for its caller is OXT_CALL_STACK_MARKED, and
+// OXT_CALL_STACK_MARK(t_here) gives it t_here. In a page that is a variable in the frame
+// of the caller, and has a size: what is taken of the browser's stack is estimated from
+// what is taken of the C stack (em-callstack.cpp), and there are functions that keep
+// hundreds of bytes on the one and next to nothing on the other. Elsewhere it is no
+// variable if the compiler has something else. (One that guards the stack does so in each
+// function that gives away the address of a variable, which takes longer than to compare.)
 #if defined(__EMSCRIPTEN__)
 #define OXT_CALL_STACK_MARKED inline __attribute__((always_inline))
-struct OXTCallStackMark { char bytes[64]; };
+#define OXT_CALL_STACK_MARK(x_here) char x_here##_mark[64]; void *x_here = x_here##_mark
+#elif defined(__GNUC__)
+#define OXT_CALL_STACK_MARKED inline
+#define OXT_CALL_STACK_MARK(x_here) void *x_here = __builtin_frame_address(0)
 #else
-#define OXT_CALL_STACK_MARKED inline ATTRIBUTE_NOINLINE
-struct OXTCallStackMark { char bytes[1]; };
+#define OXT_CALL_STACK_MARKED inline
+#define OXT_CALL_STACK_MARK(x_here) char x_here##_mark; void *x_here = &x_here##_mark
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////
