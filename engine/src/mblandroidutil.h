@@ -43,6 +43,12 @@ void OXTAndroidBreakWait();
 //
 bool OXTAndroidWaitForAnswer(bool p_dispatch, double p_seconds = 60.0);
 
+// Whether the engine has started and has not closed yet. Android goes on telling things for a moment
+// after that: the activity goes later than the engine when a script quits, and its process can stay
+// when Android has destroyed it. Nobody is there then for the finger that is still on the screen, for
+// the keyboard that goes, for a sensor or a notification, and all that they use has been given back.
+bool OXTAndroidEngineIsOpen(void);
+
 // The engine has finished, and nobody is told any more of the URLs that are still on their way
 // (mblandroidurl.cpp). What was kept for them goes.
 void OXTAndroidForgetUrls(void);

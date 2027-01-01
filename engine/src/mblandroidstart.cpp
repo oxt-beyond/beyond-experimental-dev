@@ -138,6 +138,8 @@ static void *mobile_main(void *arg)
 		return (void *)1;
 	}
 
+	OXTAndroidEngineSetOpen(true);
+
 	OXTLog("Calling mode initialize");
 
 	// Load device-specific configuration
@@ -183,6 +185,7 @@ static void *mobile_main(void *arg)
 
 	OXTLog("Calling X_close");
 	X_close();
+	OXTAndroidEngineSetOpen(false);
 	OXTAndroidForgetUrls();
 
 	// IM-2013-05-01: [[ BZ 10586 ]] signal java ui thread

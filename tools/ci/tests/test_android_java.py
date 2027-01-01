@@ -2855,6 +2855,40 @@ class OneSystem(unittest.TestCase):
             for key, reason in aj.CAMERA_READS.items():
                 self.assertEqual(entries[key], reason, (sha, key))
 
+    def test_what_the_phone_says_after_the_engine_has_closed(self):
+        # After "quit" the app is there for a moment still, and Android goes
+        # on telling it of a finger on the screen, of the keyboard that goes,
+        # of a sensor. What the engine had is released by then. So what
+        # Android's thread calls asks first, where it uses any of it
+        uses = re.compile(r'\b(OXTscreen|OXTDefaultStackGet|OXTEventQueue\w+|OXTPurchase\w+|OXTNotificationPost\w+|'
+                          r'co_yield_to_engine\w*)\b')
+        unasked = {
+            # starts the engine
+            'Engine_doCreate',
+            # the surface goes whether the engine is there or not
+            # (doSurfaceDestroyedCallback asks before it uses a stack)
+            'OpenGLView_doSurfaceDestroyed',
+            # for the script that waits for the movie, and none runs any more
+            'Engine_doMovieTouched',
+        }
+        engine = os.path.join('engine', 'src')
+        seen = 0
+        for name in sorted(os.listdir(os.path.join(REPO, engine))):
+            if not re.fullmatch(r'mblandroid\w*\.cpp', name):
+                continue
+            code = re.sub(r'(?s)/\*.*?\*/|//[^\n]*', '', read(engine, name))
+            for native, body in re.findall(
+                    r'(?s)JNIEXPORT\s[^;{]*?\bJava_com_runrev_android_(\w+)\s*\([^)]*\)\s*{\n(.*?)\n}', code):
+                seen += 1
+                if not uses.search(body) or native in unasked:
+                    continue
+                # (no control is left by then whose view the phone could mean)
+                self.assertRegex(body, r'OXTAndroidEngineIsOpen\(\)|OXTAndroidControl::FindByView\(', (name, native))
+        self.assertGreater(seen, 90)
+        start = read(engine, 'mblandroidstart.cpp')
+        self.assertLess(start.index('OXTAndroidEngineSetOpen(true);'), start.index('\tX_close();'))
+        self.assertLess(start.index('\tX_close();'), start.index('OXTAndroidEngineSetOpen(false);'))
+
     def test_the_app_s_service_without_its_app(self):
         # Android starts the service again by itself once the app's process has
         # ended, and ends it by itself some time after the app has left the

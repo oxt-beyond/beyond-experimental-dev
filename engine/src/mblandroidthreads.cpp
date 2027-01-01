@@ -90,6 +90,9 @@ static bool s_engine_running = false;
 // which doDestroy waits for
 static bool s_engine_left = false;
 
+// Whether it has started and not closed yet (OXTAndroidEngineIsOpen)
+static bool s_engine_open = false;
+
 ////////////////////////////////////////////////////////////////////////////////
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) __attribute__((visibility("default")));
@@ -177,6 +180,11 @@ static void invalidate_region(OXTGRegionRef p_region)
 
 void co_yield_to_engine(void)
 {
+	// (Nobody gives this thread its turn back when the engine's thread has finished. The surface of an
+	// OpenGL view can go later than that)
+	if (s_engine_left)
+		return;
+
 	co_yield(s_android_engine_thread);
 
 	// Service callbacks while we have them.
@@ -265,6 +273,7 @@ bool OXTAndroidThreadsBegin(JNIEnv *env, jobject activity, jobject container, jo
 	// Make sure the engine isn't running
 	s_engine_running = false;
 	s_engine_left = false;
+	s_engine_open = false;
 
 	// The android ui thread is this one
 	OXTMemoryReinit(s_android_ui_thread);
@@ -434,6 +443,16 @@ void OXTAndroidEngineThreadEnd(void)
 bool OXTAndroidEngineIsRunning(void)
 {
 	return s_engine_running;
+}
+
+void OXTAndroidEngineSetOpen(bool p_open)
+{
+	s_engine_open = p_open;
+}
+
+bool OXTAndroidEngineIsOpen(void)
+{
+	return s_engine_open;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

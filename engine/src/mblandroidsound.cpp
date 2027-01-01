@@ -239,7 +239,8 @@ JNIEXPORT void JNICALL Java_com_runrev_android_SoundModule_doSoundFinishedOnChan
 {
 	OXTAutoStringRef t_channel;
 	OXTAutoStringRef t_sound;
-	if (!OXTJavaStringToStringRef(env, channel, &t_channel) ||
+	if (!OXTAndroidEngineIsOpen() ||
+		!OXTJavaStringToStringRef(env, channel, &t_channel) ||
 		!OXTJavaStringToStringRef(env, sound, &t_sound))
 		return;
 	
@@ -268,7 +269,8 @@ extern "C" JNIEXPORT void JNICALL Java_com_runrev_android_SoundModule_doSoundSto
 JNIEXPORT void JNICALL Java_com_runrev_android_SoundModule_doSoundStopped(JNIEnv *env, jobject object)
 {
 	//OXTLog("doSoundStopped", nil);
-	OXTValueAssign(s_sound_file, kOXTEmptyString);
+	if (OXTAndroidEngineIsOpen())
+		OXTValueAssign(s_sound_file, kOXTEmptyString);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
