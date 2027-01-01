@@ -160,7 +160,7 @@ void OXTImage::addneed(OXTObject *p_object)
 
 void OXTImage::notifyneeds(bool p_deleting)
 {
-	if (m_needs == nil)
+	if (m_needs == nil || !m_tells_needs)
 		return;
 
 	// (A field that lays its text out anew can scroll. A handler of that can delete the

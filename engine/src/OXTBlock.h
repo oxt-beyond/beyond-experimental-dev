@@ -100,7 +100,8 @@ public:
 
 	// MW-2012-02-14: [[ FontRefs ]] To open a block, we need the parent's fontref.
 	void open(OXTFontRef parent_font);
-	void close();
+	// (Its paragraph opens it again at once when it is laid out anew)
+	void close(bool p_opened_again = false);
 
 	// MW-2012-02-14: [[ FontRefs ]] Compute a concrete font for the block using the given
 	//   parent font.
@@ -204,7 +205,7 @@ public:
 	void freeatts();
 	void freerefs();
 	void openimage();
-	void closeimage();
+	void closeimage(bool p_opened_again = false);
 
 	// MW-2012-05-04: [[ Values ]] linkText / imageSource / metaData are now uniqued
 	//   strings.

@@ -937,6 +937,62 @@ on TestImageEditingOnAnotherCard
 end TestImageEditingOnAnotherCard
 
 ----------------------------------------------------------------
+-- An image that a field shows in its text too. The text closes its images when it
+-- is laid out anew, as it is when one of them changes, and that ended the editing
+-- that had just begun. (The engine went on with a picture that was not there any
+-- more, and could end)
+
+private command _ShowInText
+   create field "Text"
+   set the rect of field "Text" to 120,110,340,190
+   set the text of field "Text" to "a picture"
+   set the imageSource of char 2 of field "Text" to the id of image "Paper" of card 1
+end _ShowInText
+
+on TestImageEditingShownInAField
+   _Prepare
+   _ShowInText
+   _Draw "Paper"
+   TestAssertIs "an image that a field shows can be painted on", _Map("Paper"), kDrawn
+   choose select tool
+   drag from 10,10 to 60,60
+   TestAssertIs "a part of it can be selected", the short name of the selectedImage, "Paper"
+   flip vertical
+   TestAssertIs "   and flipped", _Map("Paper"), "........../........../........../........../..FF....../........../........../........../........../.........."
+   put "the " before field "Text"
+   TestAssertIs "   and stays selected when the text changes", the short name of the selectedImage, "Paper"
+   type numToChar(8)
+   TestAssertIs "   and deleted", char 1 to 28 of _Map("Paper"), "........../.-----..../.-----"
+   undo
+   choose browse tool
+   TestAssertIs "   and the field shows it still", the imageSource of char 6 of field "Text", the id of image "Paper"
+end TestImageEditingShownInAField
+
+on TestImageEditingShownInAFieldOfAnotherCard
+   local tPaper, tWas
+   _Prepare
+   _Draw "Paper"
+   create card
+   _ShowInText
+   flip image "Paper" of card 1 vertical
+   rotate image "Paper" of card 1 by 180
+   go card 1
+   TestAssertIs "a picture on another card that a field shows can be turned", _Map("Paper"), "........../........../......FF../........../........../........../........../........../........../.........."
+
+   put the paintCompression into tWas
+   set the paintCompression to "none"
+   put the imageData of image "Other" into tPaper
+   go card 2
+   set the imageData of image "Paper" of card 1 to tPaper
+   put "the " before field "Text"
+   delete char 6 of field "Text"
+   put "a" after field "Text"
+   set the paintCompression to tWas
+   go card 1
+   TestAssertIs "   and given other image data", _Map("Paper"), kWhite
+end TestImageEditingShownInAFieldOfAnotherCard
+
+----------------------------------------------------------------
 -- An image without a size, which is what the image tool makes of a drag to the
 -- left or up. (The engine stood still when it was given alphaData)
 

@@ -124,6 +124,7 @@ OXTImage::OXTImage()
 	m_locked_bitmap = nil;
 
 	m_needs = nil;
+	m_tells_needs = true;
 
 	filename = OXTValueRetain(kOXTEmptyString);
 
@@ -159,6 +160,7 @@ OXTImage::OXTImage(const OXTImage &iref) : OXTControl(iref)
 	m_locked_image = nil;
 	m_locked_bitmap = nil;
 	m_needs = nil;
+	m_tells_needs = true;
     
 	// OXT-Beyond: (before setbitmap looks at it: it asked for whatever frame the
 	//   memory had held before)
@@ -307,6 +309,28 @@ void OXTImage::close()
 	
 	if (opened == 1 && m_image_opened)
 		closeimage();
+	OXTControl::close();
+}
+
+void OXTImage::closeshown(bool p_opened_again)
+{
+	if (opened == 1 && !p_opened_again)
+	{
+		// (Nothing else shows it, so there is nobody to tell of what becomes of its picture:
+		// the field that closes it would lay its text out in the middle of that)
+		m_tells_needs = false;
+		close();
+		m_tells_needs = true;
+		return;
+	}
+
+	// (When it is opened again it takes the size of its picture, which can be a new one)
+	if (opened == 1 && m_image_opened)
+	{
+		OXTscreen->cancelmessageobject(this, OXTM_internal);
+		m_image_opened--;
+	}
+
 	OXTControl::close();
 }
 

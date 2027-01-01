@@ -341,6 +341,8 @@ private:
 	bool m_flip_y : 1;
 
 	OXTImageNeed *m_needs;
+	// (Whether they are told when the image changes)
+	bool m_tells_needs;
 	
 	uint32_t m_current_width;
 	uint32_t m_current_height;
@@ -438,6 +440,14 @@ public:
     
 	virtual void open();
 	virtual void close();
+
+	// Closes the image for what shows it in another place: a button as its icon, or a field
+	// in its text. What is being done to the picture with the paint tools goes on as long as
+	// something else has the image open, or when it is opened again at once. (A field does
+	// that with each image of a text that it lays out anew, which can be because the painting
+	// has just begun)
+	void closeshown(bool p_opened_again);
+
 	virtual Boolean mfocus(int2 x, int2 y);
 	virtual Boolean mdown(uint2 which);
 	virtual Boolean mup(uint2 which, bool p_release);
