@@ -218,9 +218,11 @@ static int32_t pixels_to_twips(int32_t p_pixels)
 }
 
 // Convert pixels to half points.
+// OXT-Beyond: rounded up. A size of 13 pixels is 9.75 points. It was written as 9.5, which is
+// 12 pixels when it is read again, so that text of an odd size got smaller each time.
 static int32_t pixels_to_half_points(int32_t p_pixels)
 {
-	return (p_pixels * 144) / EXPORT_RTF_PLATFORM_DPI;
+	return (p_pixels * 144 + EXPORT_RTF_PLATFORM_DPI - 1) / EXPORT_RTF_PLATFORM_DPI;
 }
 
 // Fetch the depth of an encoded list style.
@@ -618,12 +620,14 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
 			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "}\n");
 		}
 		
+		// Fetch the char rtf styles that are inherited (for listtext labels).
+		// OXT-Beyond: (also if there is no list: a line of the style "skip" has such a label
+		// then too, and it got what was in memory)
+		export_rtf_fetch_char_style(ctxt, ctxt . parent_style, p_event_data . character_style);
+
 		// Output the list table.
 		if (ctxt . lists . count() > 0)
 		{
-			// Fetch the char rtf styles that are inherited (for listtext labels).
-			export_rtf_fetch_char_style(ctxt, ctxt . parent_style, p_event_data . character_style);
-			
 			/* UNCHECKED */ OXTStringAppendFormat(ctxt.m_text, "{\\*\\listtable");
 			for(uint32_t i = 0; i < ctxt . lists . count(); i++)
 			{
@@ -853,7 +857,9 @@ static bool export_rtf_emit_paragraphs(void *p_context, OXTFieldExportEventType 
         // with all of them synchronised.
         // That may not be the most efficient way, but that allows styles to
         // overlap without any friction.
+        // OXT-Beyond: (a link and a name with the same text, side by side, are two)
         if (t_new_style . link_text != ctxt . styles[ctxt . style_index] . link_text
+                || (t_new_style . link_text != nil && t_new_style . link_on != ctxt . styles[ctxt . style_index] . link_on)
                 || t_new_style . metadata != ctxt . styles[ctxt . style_index] . metadata
                 || t_new_style . background_color_index != ctxt . styles[ctxt . style_index] . background_color_index)
             close_open_styles(ctxt);
