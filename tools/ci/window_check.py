@@ -412,11 +412,32 @@ def scenarios(kind):
          (['outside 900,650', 'look'] if kind.startswith('linux') else after(['close ' + DIALOG]))),
     ]
     if kind == 'web':
-        # (the title bar is the engine's own there. The press on it ends the popup, which closes
-        # the stack, and came then to a window that was no more on the screen: it took the keyboard)
-        out.append(('a popup that is a palette by now, and a user closes it', opened('Main') + make('Third') + [
-            'later popup %s at 250,200' % THIRD, 'do close ' + THIRD, 'do palette ' + THIRD, 'look', 'close Third', 'look',
-            'key a', 'look', 'do delete ' + THIRD, 'key b', 'look']))
+        button = ('do set the defaultStack to "Third"\ncreate button "Inside"\n'
+                  'set the rect of button "Inside" to 20,10,180,50\nset the script of button "Inside" to "on mouseUp" & '
+                  'return & "windowCheckSay the short name of me && the clickLoc" & return & "end mouseUp"\n'
+                  'set the defaultStack to "Exchange"')
+        out += [
+            # (nobody can grab the pointer in a browser. A click in the popup came as one beside it)
+            ('a popup with a button, and a user clicks that', opened('Main', 'Other') + make('Third') + [
+                button, 'later dispatch "windowCheckPopup" to card 1 of %s with "Third", "50,100"' % MAIN, 'look',
+                'click Third 100,30', 'look', 'click Other 250,150', 'look']),
+            # (it got what the user did in every other stack from then on)
+            ('a popup of a stack itself, and a user clicks in another', opened('Main', 'Other') + make('Third') + [
+                'later dispatch "windowCheckPopup" to %s with "Third", "50,100"' % MAIN, 'look',
+                'click Other 250,150', 'look', 'click Other 250,150', 'look', 'key a', 'look']),
+            # (the title bar is the engine's own there. The press on it ended the popup that was
+            # closed already, and the palette closed by that)
+            ('a popup that is a palette by now, and a user closes it', opened('Main') + make('Third') + [
+                'later popup %s at 250,200' % THIRD, 'do close ' + THIRD, 'do palette ' + THIRD, 'look', 'close Third',
+                'look', 'key a', 'look', 'do delete ' + THIRD, 'key b', 'look']),
+            # (the press came to a window that was no more on the screen then, and that took the
+            # keyboard)
+            ('a user presses the title bar of a stack that closes with the popup', opened('Main', 'Other') + make('Third') + [
+                'do set the script of %s to "on closeStack" & return & "close stack" && quote & "Main" & quote & return & '
+                '"end closeStack"' % THIRD,
+                'later dispatch "windowCheckPopup" to card 1 of %s with "Third", "50,100"' % OTHER, 'look',
+                'drag Main 1,1', 'look', 'key a', 'look']),
+        ]
 
     # What a user does with the mouse, and a taskbar
     out += [
