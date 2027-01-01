@@ -24,7 +24,8 @@ handlers are, in the order in which it was said.
 Here the browser's whole file is built with a Java that is made up, which
 watches over what is asked of it: that each thread asks with what is its own,
 that nothing is asked while an error is pending, and that what was borrowed
-is given back. The queue to the engine is the real one (notificationqueue.cpp).
+is given back. Up to Android 7 an app ends that has 512 things borrowed at
+once. The queue to the engine is the real one (notificationqueue.cpp).
 
     python3 -m unittest discover -s tools/ci/tests -p 'test_browser_android.py'
 """
@@ -87,6 +88,7 @@ struct JNIEnv
 	std::thread::id thread = std::this_thread::get_id();
 	std::string error;
 	std::set<jobject> borrowed;
+	size_t most_borrowed = 0;
 
 	~JNIEnv();
 
@@ -145,6 +147,14 @@ static void expect(const std::string& p_what, const std::string& p_found, const 
 static void expect(const std::string& p_what, long p_found, long p_expected)
 {
 	expect(p_what, std::to_string(p_found), std::to_string(p_expected));
+}
+
+static std::string repeated(const char *p_text, int p_times)
+{
+	std::string t_all;
+	for (int i = 0; i < p_times; i++)
+		t_all += p_text;
+	return t_all;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -220,6 +230,8 @@ jobject JNIEnv::Lend(Java p_object)
 {
 	jobject t_object = new Borrowed{p_object, this};
 	borrowed.insert(t_object);
+	if (borrowed.size() > most_borrowed)
+		most_borrowed = borrowed.size();
 	return t_object;
 }
 
@@ -240,7 +252,7 @@ jmethodID JNIEnv::GetMethodID(jclass p_class, const char *p_name, const char *p_
 {
 	Ask("GetMethodID", p_class);
 	static const char *const s_methods[] = {
-		"java/lang/Boolean.booleanValue()Z", "java/lang/Integer.intValue()I", "java/lang/Double.doubleValue()D",
+		"java/lang/Boolean.booleanValue()Z", "java/lang/Integer.intValue()I", "java/lang/Double.doubleValue()D", "java/lang/Number.doubleValue()D",
 		"org/json/JSONArray.length()I", "org/json/JSONArray.get(I)Ljava/lang/Object;",
 		"org/json/JSONObject.names()Lorg/json/JSONArray;", "org/json/JSONObject.get(Ljava/lang/String;)Ljava/lang/Object;",
 	};
@@ -573,6 +585,8 @@ static jstring lend(const char *p_text)
 static std::string java_calls(jobject p_view, std::function<void(jobject p_this)> p_call)
 {
 	p_call(env().Lend(p_view->object));
+	if (env().most_borrowed > 512)
+		wrong("Java", "has more than 512 things borrowed by one thread");
 	for (jobject t_object : env().borrowed)
 		delete t_object;
 	env().borrowed.clear();
@@ -619,6 +633,13 @@ static Java list(std::vector<Java> p_values)
 	return t;
 }
 static Java object(std::vector<std::pair<std::string, Java>> p_items) { Java t = of_kind(JavaObject::kObject); t->items = p_items; return t; }
+
+static Java nested(bool p_is_list, int p_levels, Java p_last)
+{
+	for (int i = 0; i < p_levels; i++)
+		p_last = p_is_list ? list({p_last}) : object({{"v", p_last}});
+	return p_last;
+}
 
 static int s_made_at_start = 0;
 
@@ -674,9 +695,18 @@ int main()
 	expect("values of each kind", given({number(-7), number(1.5), t_true, of_kind(JavaObject::kBoolean), text("x"), of_kind(JavaObject::kNull),
 			list({number(3), text("b"), of_kind(JavaObject::kNull)}), object({{"a", number(1)}, {"b", list({t_true})}, {"c", object({{"d", number(2)}})}})}),
 		"[-7,1.500000,true,false,'x',,[3,'b',],{a:1,b:[true],c:{d:2}}]");
-	expect("whole numbers", given({number(0), number(2147483647.0), number(-2147483648.0)}), "[0,2147483647,-2147483648]");
+	expect("whole numbers", given({number(0), number(2147483647.0), number(-2147483648.0), number(2147483648.0), number(4294967296.0), number(-2147483649.0), number(9007199254740991.0)}),
+		"[0,2147483647,-2147483648,2147483648.000000,4294967296.000000,-2147483649.000000,9007199254740991.000000]");
 	expect("a list and an object with nothing in them", given({list({}), object({})}), "[[],{}]");
 
+	std::string t_too_deep = "java/lang/IllegalArgumentException: A script can't have lists and objects more than 198 deep";
+	expect("198 lists, one in the other", given({nested(true, 198, number(1))}), "[" + repeated("[", 198) + "1" + repeated("]", 198) + "]");
+	expect("198 objects", given({nested(false, 198, number(1))}), "[" + repeated("{v:", 198) + "1" + repeated("}", 198) + "]");
+	expect("199 lists", given({nested(true, 199, number(1))}), t_too_deep);
+	expect("199 objects", given({nested(false, 199, number(1))}), t_too_deep);
+	expect("2000 objects", given({number(1), nested(false, 2000, number(1))}), t_too_deep);
+	expect("198 twice, side by side", given({nested(true, 198, number(1)), nested(false, 198, number(1))}),
+		"[" + repeated("[", 198) + "1" + repeated("]", 198) + "," + repeated("{v:", 198) + "1" + repeated("}", 198) + "]");
 	expect("how often a script was told that there is no memory", s_script_told, 0);
 	nothing_left("after the values");
 

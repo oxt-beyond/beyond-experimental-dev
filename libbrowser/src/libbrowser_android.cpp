@@ -83,7 +83,11 @@ bool OXTBrowserJavaStringToUtf8String(JNIEnv* env, jstring p_java_string, char *
 class OXTBrowserJavaConverter
 {
 public:
-	OXTBrowserJavaConverter(JNIEnv *p_env) : m_env(p_env)
+	// How many lists and objects of a page there can be one in the other, as with CEF. (Up to Android 7
+	// Java ends the app that has 512 of its objects at hand, and each of these takes two)
+	enum { kMostLevels = 198 };
+	
+	OXTBrowserJavaConverter(JNIEnv *p_env) : m_env(p_env), m_is_too_deep(false)
 	{
 	}
 	
@@ -95,7 +99,8 @@ public:
 			InitMethod(m_boolean_class, "booleanValue", "()Z", m_boolean_value_method) &&
 			InitClass("java/lang/Integer", m_integer_class) &&
 			InitMethod(m_integer_class, "intValue", "()I", m_integer_value_method) &&
-			InitClass("java/lang/Double", m_double_class) &&
+			// (A whole number that an Integer can't hold is a Long)
+			InitClass("java/lang/Number", m_double_class) &&
 			InitMethod(m_double_class, "doubleValue", "()D", m_double_value_method) &&
 			InitClass("java/lang/String", m_string_class) &&
 			InitClass("org/json/JSONArray", m_jsonarray_class) &&
@@ -141,7 +146,14 @@ public:
 		return OXTBrowserJavaStringToUtf8String(m_env, p_string, r_string);
 	}
 	
-	bool GetBrowserValue(jobject p_obj, OXTBrowserValue &r_value)
+	// Whether a value was not converted as there is too much in it, one in the other
+	bool IsTooDeep() const
+	{
+		return m_is_too_deep;
+	}
+	
+	// (p_levels is how many lists and objects there can be in it, one in the other)
+	bool GetBrowserValue(jobject p_obj, uint32_t p_levels, OXTBrowserValue &r_value)
 	{
 		bool t_success;
 		t_success = true;
@@ -173,13 +185,15 @@ public:
 		else if (IsJSONArray(p_obj))
 		{
 			OXTBrowserAutoList t_val;
-			t_success = GetJSONArrayValue(p_obj, &t_val) &&
+			t_success = HasLevels(p_levels) &&
+				GetJSONArrayValue(p_obj, p_levels - 1, &t_val) &&
 				OXTBrowserValueSetList(r_value, *t_val);
 		}
 		else if (IsJSONObject(p_obj))
 		{
 			OXTBrowserAutoDictionary t_val;
-			t_success = GetJSONObjectValue(p_obj, &t_val) &&
+			t_success = HasLevels(p_levels) &&
+				GetJSONObjectValue(p_obj, p_levels - 1, &t_val) &&
 				OXTBrowserValueSetDictionary(r_value, *t_val);
 		}
 		else
@@ -203,7 +217,7 @@ public:
 		return HasNoError();
 	}
 	
-	bool GetJSONArrayValue(jobject p_array, OXTBrowserListRef &r_list)
+	bool GetJSONArrayValue(jobject p_array, uint32_t p_levels, OXTBrowserListRef &r_list)
 	{
 		bool t_success;
 		t_success = true;
@@ -227,7 +241,7 @@ public:
 			t_success = GetJSONArrayElement(p_array, i, t_obj);
 			
 			if (t_success)
-				t_success = GetBrowserValue(t_obj, t_value);
+				t_success = GetBrowserValue(t_obj, p_levels, t_value);
 			
 			if (t_success)
 				t_success = OXTBrowserListSetValue(*t_list, i, t_value);
@@ -254,7 +268,7 @@ public:
 		return HasNoError();
 	}
 	
-	bool GetJSONObjectValue(jobject p_object, OXTBrowserDictionaryRef &r_dict)
+	bool GetJSONObjectValue(jobject p_object, uint32_t p_levels, OXTBrowserDictionaryRef &r_dict)
 	{
 		bool t_success;
 		t_success = true;
@@ -294,14 +308,15 @@ public:
 			if (t_success)
 				t_success = GetJSONObjectElement(p_object, t_key, t_obj);
 			
+			// (Before the value, which can have more of them in it)
+			if (t_key != nil)
+				m_env->DeleteLocalRef(t_key);
+			
 			if (t_success)
-				t_success = GetBrowserValue(t_obj, t_value);
+				t_success = GetBrowserValue(t_obj, p_levels, t_value);
 			
 			if (t_success)
 				t_success = OXTBrowserDictionarySetValue(*t_dict, *t_key_string, t_value);
-			
-			if (t_key != nil)
-				m_env->DeleteLocalRef(t_key);
 			
 			if (t_obj != nil)
 				m_env->DeleteLocalRef(t_obj);
@@ -317,6 +332,13 @@ public:
 	}
 	
 private:
+	bool HasLevels(uint32_t p_levels)
+	{
+		if (p_levels == 0)
+			m_is_too_deep = true;
+		return p_levels > 0;
+	}
+	
 	bool InitClass(const char *p_class, jclass &r_class)
 	{
 		r_class = m_env->FindClass(p_class);
@@ -358,14 +380,8 @@ private:
 	jmethodID m_jsonobject_get_method;
 	
 	JNIEnv *m_env;
+	bool m_is_too_deep;
 };
-
-bool OXTBrowserJavaJSONArrayToOXTBrowserList(JNIEnv *env, jobject p_array, OXTBrowserListRef &r_list)
-{
-	OXTBrowserJavaConverter t_converter(env);
-	
-	return t_converter.Init() && t_converter.GetJSONArrayValue(p_array, r_list);
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -841,6 +857,21 @@ static bool OXTAndroidBrowserGetText(JNIEnv *env, jstring p_text, OXTBrowserAuto
 	return OXTBrowserOrTellNoMemory(OXTBrowserJavaStringToUtf8String(env, p_text, &r_text));
 }
 
+// (False as well for what is too deep for a script. That is an error in the page, where it called the
+// handler, as it is with CEF)
+static bool OXTAndroidBrowserGetList(JNIEnv *env, jobject p_array, OXTBrowserAutoList &r_list)
+{
+	OXTBrowserJavaConverter t_converter(env);
+	if (t_converter.Init() && t_converter.GetJSONArrayValue(p_array, OXTBrowserJavaConverter::kMostLevels, &r_list))
+		return true;
+	
+	if (!t_converter.IsTooDeep())
+		OXTBrowserTellNoMemory();
+	else if (jclass t_error = env->FindClass("java/lang/IllegalArgumentException"))
+		env->ThrowNew(t_error, "A script can't have lists and objects more than 198 deep");
+	return false;
+}
+
 // (False as well before there is a page, and for the page that the browser makes for an HTML text)
 static bool OXTAndroidBrowserPageEventCreate(JNIEnv *env, jobject p_view, jstring p_url, OXTAndroidBrowserAutoEvent &r_event)
 {
@@ -882,7 +913,7 @@ JNIEXPORT void JNICALL Java_com_runrev_android_libraries_LibBrowserWebView_doCal
 	OXTAndroidBrowserAutoEvent t_event;
 	if (OXTAndroidBrowserEventCreate(env, object, t_event) &&
 		OXTAndroidBrowserGetText(env, handler, t_event->handler) &&
-		OXTBrowserOrTellNoMemory(OXTBrowserJavaJSONArrayToOXTBrowserList(env, args, &t_event->params)))
+		OXTAndroidBrowserGetList(env, args, t_event->params))
 		OXTAndroidBrowserEventSend(t_event, [](OXTAndroidWebViewBrowser *p_browser, OXTAndroidBrowserEvent &x_event) {
 			p_browser->OnJavaScriptCall(*x_event.handler, *x_event.params);
 		});
