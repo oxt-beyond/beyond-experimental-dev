@@ -134,6 +134,7 @@ public:
 	real8 getpresspage(void) const;
 	uint2 barthickness(const OXTRectangle& p_bar) const;
 	bool isgone(void) const;
+	bool ispressed(void) const;
 	void getthumb(real8 &pos);
 	void setthumb(real8 pos, real8 size, real8 linc, real8 ev);
 	void movethumb(real8 pos);
