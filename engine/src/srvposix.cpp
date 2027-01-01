@@ -69,17 +69,19 @@ bool OXTS_get_temporary_folder(OXTStringRef &r_temp_folder)
 {
 	bool t_success = true;
 
+	// OXT-Beyond: one that is empty says no folder either. There was none at all then,
+	// and the engine ended when it needed one.
 	OXTAutoStringRef t_tmpdir_string;
-    if (!OXTS_getenv(OXTSTR("TMPDIR"), &t_tmpdir_string))
-        t_tmpdir_string = OXTSTR("/tmp");
-
-    if (!OXTStringIsEmpty(*t_tmpdir_string))
-    {
-        if (OXTStringGetNativeCharAtIndex(*t_tmpdir_string, OXTStringGetLength(*t_tmpdir_string) - 1) == '/')
-            t_success = OXTStringCopySubstring(*t_tmpdir_string, OXTRangeMake(0, OXTStringGetLength(*t_tmpdir_string) - 1), r_temp_folder);
-		else
-            t_success = OXTStringCopy(*t_tmpdir_string, r_temp_folder);
+	if (!OXTS_getenv(OXTSTR("TMPDIR"), &t_tmpdir_string) || OXTStringIsEmpty(*t_tmpdir_string))
+	{
+		t_tmpdir_string . Reset();
+		t_tmpdir_string = OXTSTR("/tmp");
 	}
+
+	if (OXTStringGetNativeCharAtIndex(*t_tmpdir_string, OXTStringGetLength(*t_tmpdir_string) - 1) == '/')
+		t_success = OXTStringCopySubstring(*t_tmpdir_string, OXTRangeMake(0, OXTStringGetLength(*t_tmpdir_string) - 1), r_temp_folder);
+	else
+		t_success = OXTStringCopy(*t_tmpdir_string, r_temp_folder);
 
 	return t_success;
 }
@@ -100,8 +102,10 @@ bool OXTS_create_temporary_file(OXTStringRef p_path, OXTStringRef p_prefix, IO_h
     if (!OXTStringCreateWithCString(*t_temp_file, r_name))
         return false;
 
-    r_file = OXTsystem->OpenFd(t_fd, kOXTOpenFileModeWrite);
-	return true;
+    // OXT-Beyond: to be read too. A request of more than 64 KB is kept in such a file, and
+    // could not be read a second time: a page that took $_POST_RAW had no $_FILES.
+    r_file = OXTsystem->OpenFd(t_fd, kOXTOpenFileModeUpdate);
+	return r_file != nil;
 }
 
 bool OXTSystemLockFile(IO_handle p_file, bool p_shared, bool p_wait)

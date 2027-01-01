@@ -249,6 +249,8 @@ private:
 	bool ReadFromCache(void *p_buffer, uint32_t p_offset, uint32_t p_length, uint32_t &r_read);
 	bool ReadFromStream(void *p_buffer, uint32_t p_length, uint32_t &r_read);
 	bool AppendToCache(void *p_buffer, uint32_t p_length, uint32_t &r_written);
+	void MoveToFile(void);
+	bool PlaceFile(uint32_t p_offset, bool p_to_write);
 	
 	static const uint32_t m_buffer_limit = 64 * 1024;
 	static const uint32_t m_min_read = 1024;
@@ -256,8 +258,15 @@ private:
     IO_handle m_source_stream;
 	uint32_t m_cache_length;
 	void *m_cache_buffer;
+	uint32_t m_cache_capacity;
 	IO_handle m_cache_file;
 	OXTStringRef m_cache_filename;
+
+	// Where the file is, and what was done to it last
+	uint32_t m_file_offset;
+	bool m_file_written;
+	// Whether it was tried to have one
+	bool m_file_tried;
 };
 
 OXTStreamCache::OXTStreamCache(IO_handle p_source_stream)
@@ -265,8 +274,12 @@ OXTStreamCache::OXTStreamCache(IO_handle p_source_stream)
 	m_source_stream = p_source_stream;
 	m_cache_length = 0;
 	m_cache_buffer = NULL;
+	m_cache_capacity = 0;
 	m_cache_file = NULL;
 	m_cache_filename = NULL;
+	m_file_offset = 0;
+	m_file_written = false;
+	m_file_tried = false;
 }
 
 OXTStreamCache::~OXTStreamCache()
@@ -275,6 +288,7 @@ OXTStreamCache::~OXTStreamCache()
 		OXTS_close(m_cache_file);
 	if (m_cache_buffer)
 		OXTMemoryDeallocate(m_cache_buffer);
+	OXTValueRelease(m_cache_filename);
 }
 
 bool OXTStreamCache::Read(void *p_buffer, uint32_t p_offset, uint32_t p_length, uint32_t &r_read)
@@ -324,13 +338,14 @@ bool OXTStreamCache::ReadFromCache(void *p_buffer, uint32_t p_offset, uint32_t p
 		bool t_success = true;
 		
 		
-		t_success = (IO_NORMAL == OXTS_seek_set(m_cache_file, p_offset));
+		t_success = PlaceFile(p_offset, false);
 		if (t_success)
 			t_success = (IO_ERROR != OXTS_readall(p_buffer, p_length, m_cache_file, p_length));
 		
 		if (t_success)
 		{
 			r_read = p_length;
+			m_file_offset = p_offset + p_length;
 		}
 		
 		return t_success;
@@ -361,38 +376,80 @@ bool OXTStreamCache::AppendToCache(void *p_buffer, uint32_t p_length, uint32_t &
 {
     bool t_success = true;
 	
-	if (m_cache_length + p_length > m_buffer_limit)
+	if (p_length > UINT32_MAX - m_cache_length)
+		return false;
+
+	if (m_cache_length + p_length > m_buffer_limit && !m_file_tried)
 	{
-		if (m_cache_file == NULL)
-		{
-			t_success = OXTMultiPartCreateTempFile(cgi_get_upload_temp_dir(), m_cache_file, m_cache_filename);
-			if (t_success && m_cache_buffer != NULL)
-				t_success = (IO_NORMAL == OXTS_write(m_cache_buffer, 1, m_cache_length, m_cache_file));
-			
-			OXTMemoryDeallocate(m_cache_buffer);
-			m_cache_buffer = NULL;
-		}
-		
+		m_file_tried = true;
+		MoveToFile();
+	}
+
+	if (m_cache_file != NULL)
+	{
+		t_success = PlaceFile(m_cache_length, true) && IO_NORMAL == OXTS_write(p_buffer, 1, p_length, m_cache_file);
 		if (t_success)
-			t_success = (IO_NORMAL == OXTS_write(p_buffer, 1, p_length, m_cache_file));
-		
-		m_cache_length += p_length;
-		r_written = p_length;
+			m_file_offset += p_length;
 	}
 	else
 	{
-		if (m_cache_buffer == NULL)
-			t_success = OXTMemoryAllocate(m_buffer_limit, m_cache_buffer);
-		if (t_success)
+		if (m_cache_length + p_length > m_cache_capacity)
 		{
-			OXTMemoryCopy((uint8_t*)m_cache_buffer + m_cache_length, p_buffer, p_length);
-			m_cache_length += p_length;
-			
-			r_written = p_length;
+			uint32_t t_capacity;
+			t_capacity = OXTMax(m_cache_length + p_length, m_cache_capacity > UINT32_MAX / 2 ? UINT32_MAX : OXTMax(m_cache_capacity * 2, m_buffer_limit));
+			t_success = OXTMemoryReallocate(m_cache_buffer, t_capacity, m_cache_buffer);
+			if (t_success)
+				m_cache_capacity = t_capacity;
 		}
+		if (t_success)
+			OXTMemoryCopy((uint8_t*)m_cache_buffer + m_cache_length, p_buffer, p_length);
+	}
+
+	if (t_success)
+	{
+		m_cache_length += p_length;
+		r_written = p_length;
 	}
 
 	return t_success;
+}
+
+// OXT-Beyond: what is in the buffer goes to a file. When that can not be, as in a folder
+// that is not there or on a disk that is full, the buffer grows instead: the engine ended
+// then.
+void OXTStreamCache::MoveToFile(void)
+{
+	if (!OXTMultiPartCreateTempFile(cgi_get_upload_temp_dir(), m_cache_file, m_cache_filename))
+	{
+		m_cache_file = NULL;
+		return;
+	}
+
+	if (m_cache_buffer != NULL && OXTS_write(m_cache_buffer, 1, m_cache_length, m_cache_file) != IO_NORMAL)
+	{
+		OXTS_close(m_cache_file);
+		m_cache_file = NULL;
+		return;
+	}
+
+	OXTMemoryDeallocate(m_cache_buffer);
+	m_cache_buffer = NULL;
+	m_cache_capacity = 0;
+	m_file_offset = m_cache_length;
+	m_file_written = true;
+}
+
+// OXT-Beyond: a file is placed anew only when it is elsewhere, or between a read and a
+// write: a form is read byte by byte.
+bool OXTStreamCache::PlaceFile(uint32_t p_offset, bool p_to_write)
+{
+	if (m_file_offset == p_offset && m_file_written == p_to_write)
+		return true;
+	if (OXTS_seek_set(m_cache_file, p_offset) != IO_NORMAL)
+		return false;
+	m_file_offset = p_offset;
+	m_file_written = p_to_write;
+	return true;
 }
 
 bool OXTStreamCache::Ensure(uint32_t p_offset)
@@ -1065,7 +1122,9 @@ static bool cgi_compute_post_raw_var(void *p_context, OXTVariable *p_var)
 		// macOS one read waits for the whole body, as before. A read that
 		// finds nothing yet waits a moment before the next; the end of
 		// the input ends the loop.
-		while (t_offset < t_length && t_stdin->Read(t_data + t_offset, t_length - t_offset, t_read))
+		// A length there is no memory for (a negative one is four billion) is no
+		// body either.
+		while (t_data != nil && t_offset < t_length && t_stdin->Read(t_data + t_offset, t_length - t_offset, t_read))
 		{
 			/* read until length satisfied */
 			t_offset += t_read;
@@ -1346,16 +1405,19 @@ static bool cgi_multipart_header_callback(void *p_context, OXTMultiPartHeader *p
 	}
 	else
 	{
+		// OXT-Beyond: a part without a name is passed over, as one that is not
+		// form data is. A file without one ended the engine when its body had
+		// been read, and a field without one took all other fields with it.
+		if (t_context->name == NULL)
+			t_context->disposition = kOXTDispositionUnknown;
+
 		if (cgi_context_is_form_data(t_context))
-        {
-            t_success = t_context->name != NULL;
+		{
+			// Allocate storage for the data
+			OXTAutoDataRef t_data;
+			t_success = OXTDataCreateMutable(0, &t_data);
 			if (t_success)
-			{
-				// Allocate storage for the data
-				OXTAutoDataRef t_data;
-				t_success = OXTDataCreateMutable(0, &t_data);
 				OXTValueAssign(t_context->data, *t_data);
-			}
 		}
 		else if (cgi_context_is_file(t_context))
 		{
@@ -1446,8 +1508,12 @@ static bool cgi_multipart_body_callback(void *p_context, const char *p_data, uin
             OXTNumberCreateWithUnsignedInteger(t_context->file_size, &t_size);
 
             OXTArrayStoreValue(*t_file_array, false, OXTNAME("name"), t_context->file_name);
-            OXTArrayStoreValue(*t_file_array, false, OXTNAME("type"), t_context->type);
-            OXTArrayStoreValue(*t_file_array, false, OXTNAME("filename"), t_context->temp_name);
+            // OXT-Beyond: a file need not say what type it is (RFC 7578, 4.4), and has
+            // no temporary file when that could not be made: both are empty then. No
+            // value at all ended the engine, so that one upload without a
+            // Content-Type line, as many programs send, gave no page.
+            OXTArrayStoreValue(*t_file_array, false, OXTNAME("type"), t_context->type != nil ? t_context->type : kOXTEmptyString);
+            OXTArrayStoreValue(*t_file_array, false, OXTNAME("filename"), t_context->temp_name != nil ? t_context->temp_name : kOXTEmptyString);
             OXTArrayStoreValue(*t_file_array, false, OXTNAME("size"), *t_size);
 
             if (t_context->file_status != kOXTFileStatusOK
@@ -1843,7 +1909,6 @@ static bool cgi_send_cookies(void)
     bool t_success = true;
 
     char *t_cookie_header = NULL;
-    OXTExecContext ctxt;
 	
 	for (uint32_t i = 0; t_success && i < OXTServerGetCookieCount(); i++)
 	{
@@ -1852,14 +1917,19 @@ static bool cgi_send_cookies(void)
 		
 		if (t_success && t_cookie.expires != 0)
 		{
-			OXTAutoNumberRef t_num;
-			OXTAutoStringRef t_string;
-			/* UNCHECKED */ OXTNumberCreateWithInteger(t_cookie.expires, &t_num);
-			t_success = OXTD_convert(ctxt, *t_num, CF_SECONDS, CF_UNDEFINED, CF_INTERNET_DATE, CF_UNDEFINED, &t_string);
+			// OXT-Beyond: the time is that of Greenwich, in the form of RFC 6265 (4.1.1).
+			// It was that of the computer with its time zone behind it, which a browser
+			// does not look at (5.1.1): a cookie for an hour from a computer in New York
+			// had ended before it came. And a time from 2038 on was one in 1901.
+			static const char *s_days[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+			static const char *s_months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+			OXTDateTime t_date;
+			t_success = OXTS_secondstodatetime(t_cookie.expires, t_date);
 			if (t_success)
-			{
-				t_success = OXTCStringAppendFormat(t_cookie_header, "; Expires=%s", OXTStringGetCString(*t_string));
-			}
+				// (1 January 1970 was a Thursday)
+				t_success = OXTCStringAppendFormat(t_cookie_header, "; Expires=%s, %02d %s %04d %02d:%02d:%02d GMT",
+												  s_days[(t_cookie.expires / 86400 + 4) % 7], t_date . day, s_months[t_date . month - 1], t_date . year,
+												  t_date . hour, t_date . minute, t_date . second);
 		}
 		
 		// OXT-Beyond: an empty path or domain is no attribute. A cookie put

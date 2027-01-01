@@ -54,8 +54,8 @@ private function Quoted pText
    return "'" & pText & "'"
 end Quoted
 
--- The answer to a request for a page with the script pScript: its "text" without the headers, and
--- what the engine wrote to the "log". pRequest has what the web server puts into the environment,
+-- The answer to a request for a page with the script pScript: its "headers", its "text", and what the
+-- engine wrote to the "log". pRequest has what the web server puts into the environment,
 -- and the "body" of the request.
 private function AnswerOf pScript, pRequest
    local tCommand, tKey, tOut, tAnswer
@@ -77,10 +77,17 @@ private function AnswerOf pScript, pRequest
    get shell("env" && tCommand && Quoted(sServer) && "<" && Quoted(sFolder & "/body") && ">" && Quoted(sFolder & "/out") \
          && "2>" && Quoted(sFolder & "/log"))
    put url ("binfile:" & sFolder & "/out") into tOut
+   put char 1 to offset(return & return, tOut) of tOut into tAnswer["headers"]
    put char offset(return & return, tOut) + 2 to -1 of tOut into tAnswer["text"]
    put url ("binfile:" & sFolder & "/log") into tAnswer["log"]
    return tAnswer
 end AnswerOf
+
+private function TextOf pScript, pRequest
+   local tAnswer
+   put AnswerOf(pScript, pRequest) into tAnswer
+   return tAnswer["text"]
+end TextOf
 
 -- A script that puts each name and value of pVariable, in the order of the names
 private function FieldsOf pVariable
@@ -93,10 +100,10 @@ private function FieldsOf pVariable
 end FieldsOf
 
 private command CheckFields pWhat, pVariable, pRequest, pExpected
-   local tAnswer
-   put AnswerOf(FieldsOf(pVariable), pRequest) into tAnswer
-   replace quote with "=" in tAnswer["text"]
-   TestAssertIs pWhat, tAnswer["text"], pExpected
+   local tText
+   put TextOf(FieldsOf(pVariable), pRequest) into tText
+   replace quote with "=" in tText
+   TestAssertIs pWhat, tText, pExpected
 end CheckFields
 
 -- A name without "=" is a field with no value, and the next one is another
@@ -173,3 +180,115 @@ on TestServerErrorsEndTheirPart
    TestAssert "an error", tAnswer["text"] begins with "<pre>" & return & "file &quot;" & sFolder & "/page.lc&quot;" & return & "  row 2, "
    TestAssert "the end of that", tAnswer["text"] ends with return & "</pre>" & return
 end TestServerErrorsEndTheirPart
+
+-- A form of several parts as a browser sends it. Each element of pParts has the lines of the header of
+-- a part, an empty line, and its text.
+private function FormOf pParts
+   local tForm, tPart, tText
+   repeat with tPart = 1 to the number of elements of pParts
+      put pParts[tPart] into tText
+      replace return with numToByte(13) & numToByte(10) in tText
+      replace "'" with quote in tText
+      put "--XX" & numToByte(13) & numToByte(10) & tText & numToByte(13) & numToByte(10) after tForm
+   end repeat
+   return tForm & "--XX--" & numToByte(13) & numToByte(10)
+end FormOf
+
+-- Each file of a form, with its text, and the field "a"
+private function FilesAndA pRequest
+   local tScript, tPart
+   put "repeat for each key tKey in $_FILES" & return & "put tKey & slash" & return into tScript
+   repeat for each item tPart in "name,type,size,error"
+      put "put $_FILES[tKey][" & quote & tPart & quote & "] & slash" & return after tScript
+   end repeat
+   put "put url (" & quote & "binfile:" & quote & " & $_FILES[tKey][" & quote & "filename" & quote & "]) & slash" & return & \
+         "end repeat" & return & "put $_POST[" & quote & "a" & quote & "]" after tScript
+   return TextOf(tScript, pRequest)
+end FilesAndA
+
+-- A file need not say what its type is, and programs that are no browser often do not. One without a
+-- name is passed over, as a field without one is.
+on TestServerFilesWithoutATypeOrAName
+   local tRequest, tParts
+   put "multipart/form-data; boundary=XX" into tRequest["CONTENT_TYPE"]
+   put "Content-Disposition: form-data; name='a'" & return & return & "one" into tParts[1]
+   put "Content-Disposition: form-data; name='f'; filename='x.txt'" & return & "Content-Type: text/plain" & return & return & "text" into tParts[2]
+   put FormOf(tParts) into tRequest["body"]
+   TestAssertIs "a file with a type", FilesAndA(tRequest), "f/x.txt/text/plain/4//text/one"
+   put "Content-Disposition: form-data; name='f'; filename='x.txt'" & return & return & "text" into tParts[2]
+   put FormOf(tParts) into tRequest["body"]
+   TestAssertIs "one without", FilesAndA(tRequest), "f/x.txt//4//text/one"
+   put "Content-Disposition: form-data; filename='y.txt'" & return & return & "no name" into tParts[3]
+   put "Content-Disposition: form-data" & return & return & "no name either" into tParts[4]
+   put FormOf(tParts) into tRequest["body"]
+   TestAssertIs "parts without a name", FilesAndA(tRequest), "f/x.txt//4//text/one"
+
+   -- (there is no folder for the files then, so there is no file either)
+   put "Content-Disposition: form-data; name='f'; filename='x.txt'" & return & return & "text" into tParts[3]
+   delete variable tParts[4]
+   put FormOf(tParts) into tRequest["body"]
+   put sFolder & "/none" into tRequest["TMPDIR"]
+   TestAssertIs "no folder for two files", FilesAndA(tRequest), "f/x.txt//0/no upload folder//one"
+end TestServerFilesWithoutATypeOrAName
+
+-- What the header of a part says behind its name can have mistakes
+on TestServerHeadersOfParts
+   local tRequest, tParts
+   put "multipart/form-data; boundary=XX;" into tRequest["CONTENT_TYPE"]
+   put "Content-Disposition: form-data; name='a';" & return & return & "one" into tParts[1]
+   put FormOf(tParts) into tRequest["body"]
+   CheckFields "a semicolon at the end", "$_POST", tRequest, "a=one/1"
+   put "Content-Disposition: form-data; other; name='a'" & return & return & "one" into tParts[1]
+   put FormOf(tParts) into tRequest["body"]
+   CheckFields "a word without a value", "$_POST", tRequest, "a=one/1"
+   put "Content-Disposition: form-data; name='a'; other" & return & return & "one" into tParts[1]
+   put FormOf(tParts) into tRequest["body"]
+   CheckFields "one at the end", "$_POST", tRequest, "a=one/1"
+   put "Content-Disposition: form-data; name='a" & return & return & "one" into tParts[1]
+   put FormOf(tParts) into tRequest["body"]
+   CheckFields "a name whose quotes have no end", "$_POST", tRequest, "0"
+   put "Content-Disposition: form-data; name='a\" & return & return & "one" into tParts[1]
+   put FormOf(tParts) into tRequest["body"]
+   CheckFields "a backslash at the end of that", "$_POST", tRequest, "0"
+end TestServerHeadersOfParts
+
+-- A request of more than 64 KB is kept in a file when it has been read once. It can be read again,
+-- and where there is no folder for that file it stays in memory.
+on TestServerLargeRequests
+   local tRequest, tParts, tText, tScript, tFolder
+   repeat with tText = 1 to 20000
+      put tText & comma after tParts[1]
+   end repeat
+   put the number of bytes of tParts[1] into tText
+   put "Content-Disposition: form-data; name='a'" & return & return before tParts[1]
+   put "Content-Disposition: form-data; name='b'" & return & return & "two" into tParts[2]
+   put "multipart/form-data; boundary=XX" into tRequest["CONTENT_TYPE"]
+   put FormOf(tParts) into tRequest["body"]
+   repeat for each item tFolder in "the folder,none"
+      if tFolder is "none" then
+         put sFolder & "/none" into tRequest["TMPDIR"]
+      end if
+      put "put the number of bytes of $_POST[" & quote & "a" & quote & "] & slash & $_POST[" & quote & "b" & quote & "] & slash" into tScript
+      TestAssertIs "the fields, then all," && tFolder, TextOf(tScript & return & "put md5Digest($_POST_RAW)", tRequest), \
+            tText & "/two/" & md5Digest(tRequest["body"])
+      TestAssertIs "all, then the fields," && tFolder, TextOf("put md5Digest($_POST_RAW)" & return & tScript, tRequest), \
+            md5Digest(tRequest["body"]) & tText & "/two/"
+   end repeat
+end TestServerLargeRequests
+
+-- A browser takes the time of a cookie for that of Greenwich, whatever stands behind it (RFC 6265,
+-- 5.1.1), so it is that, wherever the server is
+on TestServerCookiesThatEnd
+   local tRequest, tAnswer, tZone
+   repeat for each item tZone in "UTC,America/New_York,Asia/Kolkata"
+      put tZone into tRequest["TZ"]
+      put AnswerOf("put cookie" && quote & "a" & quote && "with 1 until 1000000000" & return & \
+            "put cookie" && quote & "b" & quote && "with 2 until 2147483648" & return & \
+            "put cookie" && quote & "c" & quote && "with 3" & return & "put 1", tRequest) into tAnswer
+      TestAssert "one of 2001, in" && tZone, line lineOffset("a=1", tAnswer["headers"]) of tAnswer["headers"] is \
+            "Set-Cookie: a=1; Expires=Sun, 09 Sep 2001 01:46:40 GMT"
+      TestAssert "one of 2038, in" && tZone, line lineOffset("b=2", tAnswer["headers"]) of tAnswer["headers"] is \
+            "Set-Cookie: b=2; Expires=Tue, 19 Jan 2038 03:14:08 GMT"
+      TestAssert "one without an end, in" && tZone, line lineOffset("c=3", tAnswer["headers"]) of tAnswer["headers"] is "Set-Cookie: c=3"
+   end repeat
+end TestServerCookiesThatEnd
