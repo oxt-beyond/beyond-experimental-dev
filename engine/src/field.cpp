@@ -466,6 +466,15 @@ void OXTField::close()
 			foundlength = 0;
 			foundfield = nil;
 		}
+		// OXT-Beyond: and the insertion point (removecursor does nothing in a field
+		//   that is closed already, as one that is deleted is). The next field made
+		//   could be at the address of a deleted one, and then it was drawn with the
+		//   insertion point where the old one had it.
+		if (cursorfield == this)
+		{
+			cursoron = False;
+			cursorfield = NULL;
+		}
 		if (paragraphs != NULL)
 		{
 			closeparagraphs(paragraphs);

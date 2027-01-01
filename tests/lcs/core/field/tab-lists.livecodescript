@@ -231,6 +231,8 @@ on TestGridLinesEndWhereNoneFollow
    set the opaque of tField to true
    set the backgroundColor of tField to "white"
    set the borderColor of tField to "black"
+   -- (no insertion point, which would be one more dark column)
+   set the traversalOn of tField to false
    set the text of tField to space & return & space
    -- the field's own tab stops are drawn below its text, and a line's own beside the line
    repeat for each item tPlace in "field,line"

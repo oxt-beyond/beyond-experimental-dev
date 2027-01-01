@@ -1166,6 +1166,48 @@ on TestHalfACaret
    TestAssert "nothing is drawn above the line of the caret", tShown is tWithout
 end TestHalfACaret
 
+private function _PlainField pName, pWhere
+   do "create field pName" && pWhere
+   set the rect of field pName to 20, 210, 120, 240
+   set the showBorder of field pName to false
+   set the margins of field pName to 11
+   set the opaque of field pName to true
+   set the backgroundColor of field pName to "white"
+   return the long id of field pName
+end _PlainField
+
+-- The insertion point goes with its field. A field that was made where a deleted one had been
+-- in memory was drawn with the insertion point that this one had shown.
+on TestTheCaretGoesWithItsField
+   local tWhat, tPlain, tCaret, tShown, tFields, tDrawn
+   TestSkipIfNot "ui"
+   _ShowField
+   put _Picture(_PlainField("Plain", empty)) into tPlain
+   repeat for each item tWhat in "field,group"
+      if tWhat is "group" then
+         create group "Caret"
+         put _PlainField("Caret", "in group" && quote & "Caret" & quote) into tCaret
+      else
+         put _PlainField("Caret", empty) into tCaret
+      end if
+      set the text of tCaret to "          "
+      select after char 7 of tCaret
+      put _Picture(tCaret) is not tPlain into tShown
+      TestDiagnostic "the insertion point is shown:" && tShown
+      if tWhat is "group" then delete group "Caret"
+      else delete tCaret
+
+      put 0 into tDrawn
+      repeat with tNumber = 1 to 12
+         if _Picture(_PlainField("New" && tNumber, empty)) is not tPlain then add 1 to tDrawn
+      end repeat
+      TestAssertIs "new fields that are drawn with the insertion point of the deleted" && tWhat, tDrawn, 0
+      repeat with tNumber = 1 to 12
+         delete field ("New" && tNumber)
+      end repeat
+   end repeat
+end TestTheCaretGoesWithItsField
+
 -- The pixels of some rows of the window, within the field's border
 private function _Rows pPicture, pFrom, pTo
    local tPixels
