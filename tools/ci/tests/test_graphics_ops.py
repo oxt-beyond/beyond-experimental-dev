@@ -38,7 +38,8 @@ changes (built there without the checks, which would have stopped it) by
 (<folder>: libgraphics/, libfoundation/include/ and thirdparty/libskia/
 of that commit, from git archive). Where that library did not finish,
 the entry is "fails", and the pixels are held to thirdparty/
-graphics.fixed instead, written from this one by
+graphics.fixed instead, and so are those that it drew wrong (REPAIRED).
+They are written from this one by
 
   python3 tools/ci/tests/test_graphics_ops.py --pin-fixed
 
@@ -303,6 +304,17 @@ def draw(program, mode, data, work, timeout=120):
 ON_OTHER_PROCESSORS = {'calls 065': ('valid 7ff0f828',)}
 
 
+# Ordinary drawing that the library of before drew wrong, and why. Nothing
+# else of it may change, so a case is only put here with its reason
+REPAIRED = {name: 'a shadow or a glow on a canvas that is turned by an eighth: its size there was none, '
+                  'so there was no blur' for name in ('calls 005', 'calls 027', 'calls 052', 'calls 080', 'calls 204')}
+
+
+def wanted_answers(expected, fixed):
+    """{name: the pixels that a pinned case has to have}"""
+    return {name: fixed[name] if answer == 'fails' or name in REPAIRED else answer for name, answer in expected.items()}
+
+
 def pinned_cases():
     """[(name, mode, data)] of the ordinary drawing whose pixels are
     held: made from the name alone."""
@@ -346,9 +358,9 @@ def pin_fixed():
     try:
         program = build_graphics(work, REPO)
         expected = json.loads(libraries.read(os.path.join(FIXTURES, 'graphics.expected')))
-        failed = [case for case in pinned_cases() if expected[case[0]] == 'fails']
+        other = [case for case in pinned_cases() if expected[case[0]] == 'fails' or case[0] in REPAIRED]
         libraries.write_json(os.path.join(FIXTURES, 'graphics.fixed'),
-                             checksums(program, work, failed + fault_cases()))
+                             checksums(program, work, other + fault_cases()))
     finally:
         shutil.rmtree(work)
 
@@ -413,7 +425,10 @@ class Sources(unittest.TestCase):
         names = [name for name, _, _ in pinned_cases()]
         self.assertEqual(sorted(expected), sorted(names))
         failed = sorted(name for name in names if expected[name] == 'fails')
-        self.assertEqual(sorted(fixed), sorted(failed + list(FAULTS)))
+        self.assertEqual(sorted(fixed), sorted(failed + list(REPAIRED) + list(FAULTS)))
+        for name in REPAIRED:
+            self.assertRegex(expected[name], r'^valid [0-9a-f]{8}$', name)
+            self.assertNotEqual(expected[name], fixed[name], name)
         # nearly all of the ordinary drawing finished before, and drew
         self.assertLess(len(failed), 12)
         drawn = [name for name in names if not expected[name].endswith(' 76efddc5') and expected[name] != 'fails']
@@ -473,10 +488,8 @@ class Compiled(unittest.TestCase):
 
     def test_the_pixels_are_the_same(self):
         actual = checksums(self.program, self.work, pinned_cases())
-        for name in sorted(self.expected):
+        for name, wanted in sorted(wanted_answers(self.expected, self.fixed).items()):
             with self.subTest(case=name):
-                wanted = self.expected[name]
-                wanted = self.fixed[name] if wanted == 'fails' else wanted
                 if actual[name] != wanted:
                     self.assertIn(actual[name], ON_OTHER_PROCESSORS.get(name, ()), 'not ' + wanted)
 
