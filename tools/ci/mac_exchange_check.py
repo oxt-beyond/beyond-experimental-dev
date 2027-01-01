@@ -140,6 +140,12 @@ class MacTest(Test):
         x, y = where.split(',')
         return int(left) + int(x), int(top) + int(y)
 
+    def after_a_hang(self):
+        """(Once in some hundred runs on GitHub's Macs the other program said nothing at all for
+        forty seconds. It says its first word by itself, whatever the engine does.) The button of
+        the mouse may be down since then."""
+        self.ask('mouse', '700,300:up')
+
     def drags(self, how, where, actions, *forms):
         """What another program says that drags this onto a place of the window"""
         return self.drags_to(how, self.place(where), actions, *forms)
@@ -403,7 +409,9 @@ def dragged_across(t):
 @check('a window that is closed by what is dragged across it')
 def closes_itself(t):
     for message in ('dragEnter', 'dragMove', 'dragDrop'):
-        t.do('create stack "Closing"\nset the rect of stack "Closing" to 100,450,400,550\n'
+        # (There is one already when the check is made once more)
+        t.do('if there is a stack "Closing" then delete stack "Closing"\n'
+             'create stack "Closing"\nset the rect of stack "Closing" to 100,450,400,550\n'
              'set the script of stack "Closing" to "on %s" & return & "set the dragAction to copy" & return & '
              '"close this stack" & return & "end %s"%s\n'
              'go stack "Closing"' % (message, message, '' if message != 'dragDrop' else

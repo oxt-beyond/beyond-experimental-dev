@@ -203,6 +203,45 @@ class Runs(unittest.TestCase):
             self.assertEqual(other.wait_for('DONE'), 'DONE 5')
             self.assertEqual(other.lines(), ['READY', 'DONE 5'])
 
+    def hangs(self, times, after_a_hang):
+        """The results of a check whose other program says nothing when it is started the first
+        times, and what is written beside them"""
+        def waits(t):
+            with t.other() as other:
+                other.wait_for('READY', 20 if t.others > times else 0.3)
+
+        test = StandIn()
+        # (this one ends as soon as nobody listens any more)
+        test.other_command = lambda: [sys.executable, '-c', 'import sys; %s; sys.stdin.read()'
+                                      % ('print("READY", flush=True)' if test.others > times else 'pass')]
+        test.after_a_hang = after_a_hang
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            results = list(ce.run(test, [('waits', waits)]))
+        return results[0], out.getvalue()
+
+    def test_another_program_that_hangs_before_its_first_word(self):
+        done = []
+        said = 'waits: the other program hangs: it has said nothing in 0.3 seconds'
+        note = 'NOTE ' + said + '. It is made once more.\n'
+        self.assertEqual(self.hangs(1, lambda: done.append('this')), ((True, 'PASS waits'), note))
+        self.assertEqual(done, ['this'])
+        # Once is enough, and only where the engine is never the reason
+        self.assertEqual(self.hangs(2, lambda: done.append('that')), ((False, 'FAIL ' + said), note))
+        self.assertEqual(done, ['this', 'that'])
+        self.assertEqual(self.hangs(1, None), ((False, 'FAIL ' + said), ''))
+
+    def test_one_that_has_ended_or_has_said_something_does_not_hang(self):
+        test = StandIn()
+        self.addCleanup(test.close)
+        for does, word, seconds in (('pass', None, 20), ('print("FAILED", flush=True); sys.stdin.read()', 'FAILED', 0.1)):
+            test.other_command = lambda: [sys.executable, '-c', 'import sys; ' + does]
+            with test.other() as other:
+                if word:
+                    other.wait_for(word)
+                with self.assertRaisesRegex(ce.Wrong, 'never said READY but') as raised:
+                    other.wait_for('READY', seconds)
+            self.assertNotIsInstance(raised.exception, ce.Silent)
+
     def test_a_file_that_something_else_has_open(self):
         refused = [PermissionError(), PermissionError()]
 
@@ -313,6 +352,11 @@ class DragsOnAMac(unittest.TestCase):
     def test_what_is_only_dragged_across(self):
         lines = self.test.drags_to('over', (10, 20), 'copy', mec.UTF8 + '=other')
         self.assertEqual(lines, ['READY', 'THERE', 'FINISHED 1'])
+
+    def test_the_mouse_is_let_go_after_a_hang(self):
+        self.test.write('peer.py', b'import sys\nprint(" ".join(sys.argv[1:]))')
+        self.test.after_a_hang()
+        self.assertEqual(self.test.read('other1').split(), [b'mouse', b'700,300:up'])
 
     def test_a_program_that_never_gets_there(self):
         self.test.write('peer.py', b'print("READY")\nprint("FAILED dragging")')

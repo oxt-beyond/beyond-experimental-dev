@@ -171,6 +171,14 @@ bool OXTPlatformGetControlThemePropInteger(OXTPlatformControlType p_type, OXTPla
     return t_found;
 }
 
+// The appearance that the system's colours are taken in: the app's, or the light one. The
+// server's engine has no app, and so no appearance, and every colour was black there.
+static NSAppearance *OXTMacThemeGetColorAppearance(bool p_light)
+{
+    NSAppearance *t_appearance = p_light ? nil : [NSApp effectiveAppearance];
+    return t_appearance != nil ? t_appearance : [NSAppearance appearanceNamed: NSAppearanceNameAqua];
+}
+
 // OXT-Beyond: [NSColor windowBackgroundColor] as a plain RGB colour, as the
 // app's appearance (light or dark) shows it, or nil. It is a dynamic colour,
 // which a conversion outside a drawing appearance may not resolve, so it is
@@ -180,7 +188,7 @@ static NSColor *OXTMacResolveWindowBackgroundColor(void)
     __block NSColor *t_resolved = nil;
     if (@available(macOS 11.0, *))
     {
-        [[NSApp effectiveAppearance] performAsCurrentDrawingAppearance:^{
+        [OXTMacThemeGetColorAppearance(false) performAsCurrentDrawingAppearance:^{
             t_resolved = [[[NSColor windowBackgroundColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]] retain];
         }];
         [t_resolved autorelease];
@@ -231,8 +239,7 @@ static NSColor *OXTMacThemeResolveColor(NSColor *p_color, bool p_light)
     __block NSColor *t_resolved = nil;
     if (@available(macOS 11.0, *))
     {
-        NSAppearance *t_appearance = p_light ? [NSAppearance appearanceNamed: NSAppearanceNameAqua] : [NSApp effectiveAppearance];
-        [t_appearance performAsCurrentDrawingAppearance:^{
+        [OXTMacThemeGetColorAppearance(p_light) performAsCurrentDrawingAppearance:^{
             t_resolved = [[p_color colorUsingColorSpaceName: NSCalibratedRGBColorSpace] retain];
         }];
         [t_resolved autorelease];
