@@ -1,7 +1,7 @@
 # For this branch only, not for main: the engine tests that need windows, run
 # with windows on Windows, which the builds do with Xvfb on Linux alone. By the
-# engine of the second joint state and by the last test version's (2): those that
-# failed, with all that they said.
+# engine of the second joint state and by the last test version's (3): those that
+# failed, with the mouse of the computer at other places.
 name: Windows, tests with windows
 
 on:
@@ -20,12 +20,12 @@ env:
 
 jobs:
   tests:
-    name: With windows ${{ matrix.arch }} ${{ matrix.part }}
+    name: With windows ${{ matrix.arch }}, mouse ${{ matrix.mouse }}
     strategy:
       fail-fast: false
       matrix:
         arch: [x86_64]
-        part: [0]
+        mouse: ['0 0', '50 50', '100 50', '30 30']
     runs-on: windows-2022
     timeout-minutes: 60
     defaults:
@@ -33,9 +33,10 @@ jobs:
         shell: pwsh
     env:
       ARCH: ${{ matrix.arch }}
-      PART: ${{ matrix.part }}
+      PART: '0'
+      MOUSE: ${{ matrix.mouse }}
       PARTS: '1'
-      ONLY: 'field-keys|canvas-drawing|menu-messages|pointer-tool-handlers|effective-sizes'
+      ONLY: 'menu-messages|pointer-tool-handlers|deletion-in-messages|menus-and-handlers'
     steps:
       - uses: actions/checkout@v7
       - name: The engines
@@ -53,4 +54,4 @@ jobs:
           Get-ChildItem $old | Select-Object -First 60 Name | Format-Wide -Column 4 | Out-String | Write-Host
           "old=$old" >> $env:GITHUB_ENV
       - name: Tests with windows
-        run: python tools/ci/hidden-desktop/ui_tests.py "new=$env:new" "old=$env:old"
+        run: python tools/ci/hidden-desktop/ui_tests.py "new=$env:new"

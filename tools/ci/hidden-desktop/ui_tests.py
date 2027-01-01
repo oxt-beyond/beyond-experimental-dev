@@ -23,6 +23,15 @@ names = names[part::parts]
 print('%d files: %s' % (len(names), ' '.join(names)), flush=True)
 pattern = '^lcs: (' + '|'.join(re.escape(n).replace('\\/', '/') for n in names) + '): '
 
+if os.environ.get('MOUSE') and os.name == 'nt':
+    # where the mouse of this computer is meanwhile: "x y" in parts of a hundred of the screen
+    import ctypes
+    user = ctypes.windll.user32
+    user.SetProcessDPIAware()
+    w, h = user.GetSystemMetrics(0), user.GetSystemMetrics(1)
+    x, y = (int(v) for v in os.environ['MOUSE'].split())
+    print('mouse: %s, screen %d x %d' % (user.SetCursorPos(x * (w - 1) // 100, y * (h - 1) // 100), w, h), flush=True)
+
 os.makedirs('logs', exist_ok=True)
 found = {}
 for named in sys.argv[1:]:
