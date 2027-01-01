@@ -239,8 +239,14 @@ void OXTParseMenuString(OXTStringRef p_string, IParseMenuCallback *p_callback, u
 	uindex_t t_nlines = 0;
 	if (OXTStringSplit(p_string, kOXTLineEndString, nil, kOXTStringOptionCompareExact, &t_lines))
 		t_nlines = OXTArrayGetCount(*t_lines);
-	else
+
+	// A menu is made in one go: of each line a button with its name and its label, and of each submenu,
+	// which has a line more, a stack with a card. Without the memory for all of it there is none.
+	if (*t_lines == nil || !OXTMemoryHasRoomFor(t_nlines * size_t(3072) + OXTStringGetLength(p_string) * size_t(2 * sizeof(unichar_t))))
+	{
 		OXTNoMemoryTellScript();
+		t_nlines = 0;
+	}
 	bool t_hastags = false;
 	
 	p_callback->Start();

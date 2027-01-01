@@ -599,9 +599,10 @@ class LibBrowserWebView extends WebView
 	{
 		Intent intent;
 		// perform generic parsing of the URI to turn it into an Intent.
+		// OXT-Beyond: (a number in it that is none is not a syntax error to Android)
 		try {
 			intent = Intent.parseUri(p_url, Intent.URI_INTENT_SCHEME);
-		} catch (URISyntaxException ex) {
+		} catch (URISyntaxException | RuntimeException ex) {
 			Log.w("Browser", "Bad URI " + p_url + ": " + ex.getMessage());
 			return false;
 		}
@@ -613,8 +614,14 @@ class LibBrowserWebView extends WebView
 		
 		// sanitize the Intent, ensuring web pages can not bypass browser
 		// security (only access to BROWSABLE activities).
+		// OXT-Beyond: and its selector, as Android's own browser does
 		intent.addCategory(Intent.CATEGORY_BROWSABLE);
 		intent.setComponent(null);
+		Intent selector = intent.getSelector();
+		if (selector != null) {
+			selector.addCategory(Intent.CATEGORY_BROWSABLE);
+			selector.setComponent(null);
+		}
 		
 		if (ACCEPTED_URI_SCHEMA.matcher(p_url).matches())
 			return false;
@@ -623,9 +630,10 @@ class LibBrowserWebView extends WebView
 			if (((Activity)p_context).startActivityIfNeeded(intent, -1)) {
 				return true;
 			}
-		} catch (ActivityNotFoundException ex) {
+		} catch (RuntimeException ex) {
 			// ignore the error. If no application can handle the URL,
 			// eg about:blank, assume the browser can handle it.
+			// OXT-Beyond: also when this app may not start it, which ended the app
 		}
 		
 		return false;
@@ -633,44 +641,47 @@ class LibBrowserWebView extends WebView
 	
     public static String escapeJSString(String p_string)
     {
-        String t_result = "";
-        for (char t_char : p_string.toCharArray())
+        StringBuilder t_result = new StringBuilder(p_string.length() + 16);
+        for (int i = 0; i < p_string.length(); i++)
         {
+            char t_char = p_string.charAt(i);
             switch (t_char)
             {
                 case '\'':
                 case '\"':
                 case '\\':
-                    t_result += "\\" + t_char;
+                    t_result.append('\\').append(t_char);
                     break;
                     
                 case '\n':
-                    t_result += "\\n";
+                    t_result.append("\\n");
                     break;
                     
                 case '\r':
-                    t_result += "\\r";
+                    t_result.append("\\r");
                     break;
                     
+                // OXT-Beyond: (each of these three was a return: a tab in a
+                // text or after a // was an error)
                 case '\t':
-                    t_result += "\\r";
+                    t_result.append("\\t");
                     break;
                     
                 case '\b':
-                    t_result += "\\r";
+                    t_result.append("\\b");
                     break;
                     
                 case '\f':
-                    t_result += "\\r";
+                    t_result.append("\\f");
                     break;
                     
                 default:
-                    t_result += t_char;
+                    t_result.append(t_char);
                     break;
             }
         }
         
-        return t_result;
+        return t_result.toString();
     }
     
 	/* NATIVE METHODS */

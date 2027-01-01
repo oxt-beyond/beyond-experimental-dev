@@ -90,8 +90,9 @@ static void freerecord(const OXTUndoRecord& p_record)
 	switch (t_state -> type)
 	{
 	case UT_DELETE:
-		// Only the record had it
-		delete p_record . object;
+		// Only the record had it. It goes as any other that is deleted: what frees the
+		// record can be a handler of a message that it, or a control in it, is being sent
+		p_record . object -> scheduledelete();
 		break;
 	case UT_DELETE_TEXT:
 	case UT_REPLACE_TEXT:

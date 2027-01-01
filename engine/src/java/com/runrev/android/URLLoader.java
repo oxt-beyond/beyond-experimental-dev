@@ -74,7 +74,7 @@ abstract class URLLoader implements Runnable
 		{
 			String t_user_info = m_url.getUserInfo();
 			if (t_user_info != null)
-				m_connection.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(t_user_info.getBytes(), Base64.DEFAULT));
+				m_connection.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(t_user_info.getBytes(), Base64.NO_WRAP));
 		}		
 	}
 	
@@ -213,7 +213,11 @@ abstract class URLLoader implements Runnable
                     t_uploaded_bytes += t_to_write;
                     onURLUploadData(t_uploaded_bytes);
                 }
+				t_url_output.close();
 			}
+			// OXT-Beyond: a put of nothing makes an empty file
+			else if (!m_connection.getDoInput())
+				m_connection.getOutputStream().close();
 
             boolean t_http_status_error = false;
             int t_http_status_code = 0;
@@ -241,6 +245,9 @@ abstract class URLLoader implements Runnable
                     t_url_input = ((HttpURLConnection)m_connection).getErrorStream();
                 else
                     t_url_input = m_connection.getInputStream();
+                // OXT-Beyond: (an error can come without a page)
+                if (t_url_input == null)
+                    t_url_input = new ByteArrayInputStream(new byte[0]);
                 
                 // This is the next point in the buffer to read data into. It starts at
                 // zero.
@@ -293,6 +300,18 @@ abstract class URLLoader implements Runnable
                 else
                     onURLComplete();
             }
+            else
+            {
+                // OXT-Beyond: nothing was sent of an empty put, so that nobody has heard yet that
+                // it is there. (The script waited for it for ever)
+                if (m_upload_data == null)
+                {
+                    if (t_http_status_error)
+                        onURLError();
+                    else
+                        onURLUploadData(0);
+                }
+            }
 		}
 		catch (SocketTimeoutException e)
 		{
@@ -300,14 +319,19 @@ abstract class URLLoader implements Runnable
 			onURLError();
             LocalNetwork.explain(m_url.getHost());
 		}
-		catch (IOException e)
+		// OXT-Beyond: and not only an IOException. In an app without the permission INTERNET it is a
+		// SecurityException, which nobody heard of, and the script waited for ever
+		catch (Exception e)
 		{
 			m_err_string = e.toString();
 			onURLError();
 		}
-		catch (Exception e)
+		finally
 		{
-			// This is IllegalMonitorException and InterruptedException...
+			// OXT-Beyond: gives back what the connection holds, when nothing more is read from it.
+			// (One that was read to its end is kept by Android for the next request to the server)
+			if (m_is_http && (m_err_string != null || !m_connection.getDoInput()))
+				((HttpURLConnection)m_connection).disconnect();
 		}
 	}
 	

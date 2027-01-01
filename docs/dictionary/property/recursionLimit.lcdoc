@@ -50,6 +50,10 @@ the more quickly a buggy routine will cause an execution error.
 > than the stackLimit will see it downwardly adjusted to the maximum
 > current size allowed.
 
+>*Note:* On other systems the recursionLimit can be more than there is of
+> that stack, which is 8 MB for most programs. Handlers are then stopped
+> shortly before it is full, with the same execution error.
+
 >*Note:* On the web, handlers also use a stack of the browser's, and may
 > fill it before they reach the recursionLimit. They are then stopped
 > with the same execution error. How deep they can go depends on the

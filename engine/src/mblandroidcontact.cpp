@@ -62,16 +62,25 @@ static OXTAndroidContactStatus s_contact_status = kOXTAndroidContactWaiting;
 static int32_t s_contact_selected = 0;
 static OXTStringRef s_contacts_selected = nil;
 
+// Waits for what the user does in the app that has the contacts (p_asked: whether Java has asked for
+// it). Gives the contact that comes from there, or 0, as it does when this app goes first
+static int32_t wait_for_contact(bool p_asked)
+{
+    while (s_contact_status == kOXTAndroidContactWaiting)
+        if (!p_asked || !OXTAndroidWaitForAnswer(false))
+            return 0;
+
+    return s_contact_selected;
+}
+
 extern bool OXTAndroidCheckRuntimePermission(OXTStringRef p_permission);
 bool OXTSystemPickContact(int32_t& r_result)
 {
     OXTLog("OXTSystemPickContact");
     
-    OXTAndroidEngineRemoteCall("pickContact", "i", &r_result);
     s_contact_status = kOXTAndroidContactWaiting;
-    while (s_contact_status == kOXTAndroidContactWaiting)
-        OXTscreen->wait(60.0, False, True);
-    r_result = s_contact_selected;
+    bool t_asked = OXTAndroidEngineRemoteCall("pickContact", "i", &r_result);
+    r_result = wait_for_contact(t_asked);
     return true;
 }
 
@@ -92,11 +101,9 @@ void OXTAndroidPickContactCanceled(int32_t p_contact_id)
 bool OXTSystemShowContact(int32_t p_contact_id, int32_t& r_result)
 {
     OXTLog("OXTSystemShowContact: %d", p_contact_id);
-    OXTAndroidEngineRemoteCall("showContact", "ii", &r_result, p_contact_id);
     s_contact_status = kOXTAndroidContactWaiting;
-    while (s_contact_status == kOXTAndroidContactWaiting)
-       OXTscreen->wait(60.0, False, True);
-    r_result = s_contact_selected;
+    bool t_asked = OXTAndroidEngineRemoteCall("showContact", "ii", &r_result, p_contact_id);
+    r_result = wait_for_contact(t_asked);
     return true;
 }
 
@@ -117,11 +124,9 @@ void OXTAndroidShowContactCanceled(int32_t p_contact_id)
 bool OXTSystemCreateContact(int32_t& r_result)
 {
     OXTLog("OXTSystemCreateContact");
-    OXTAndroidEngineRemoteCall("createContact", "i", &r_result);
     s_contact_status = kOXTAndroidContactWaiting;
-    while (s_contact_status == kOXTAndroidContactWaiting)
-        OXTscreen->wait(60.0, False, True);
-    r_result = s_contact_selected;
+    bool t_asked = OXTAndroidEngineRemoteCall("createContact", "i", &r_result);
+    r_result = wait_for_contact(t_asked);
     return true;
 }
 
@@ -174,10 +179,9 @@ bool OXTSystemUpdateContact(OXTArrayRef p_contact,
 	if (t_success)
 	{
 		s_contact_status = kOXTAndroidContactWaiting;
-		OXTAndroidEngineRemoteCall("updateContact", "vmxxx", nil, t_map, p_title, p_message, p_alternate_name);
-		while (s_contact_status == kOXTAndroidContactWaiting)
-			OXTscreen->wait(60.0, False, True);
-		r_result = s_contact_selected;
+		bool t_asked = OXTAndroidEngineRemoteCall("updateContact", "vmxxx", nil, t_map, p_title, p_message, p_alternate_name);
+		OXTJavaFreeMap(OXTJavaGetThreadEnv(), t_map);
+		r_result = wait_for_contact(t_asked);
 		return true;
 	}
 
@@ -244,6 +248,7 @@ bool OXTSystemAddContact(OXTArrayRef p_contact, int32_t &r_result)
 	if (t_success)
 	{
 		OXTAndroidEngineRemoteCall("addContact", "im", &r_result, t_map);
+		OXTJavaFreeMap(OXTJavaGetThreadEnv(), t_map);
 		return true;
 	}
 	return false;
@@ -255,8 +260,10 @@ bool OXTSystemFindContact(OXTStringRef p_contact_name, OXTStringRef& r_result)
     if (!(OXTAndroidCheckRuntimePermission(OXTSTR("android.permission.READ_CONTACTS"))))
         return false;
     
+    // (Java says which they are before it returns, or does not get that far)
+    OXTValueAssign(s_contacts_selected, kOXTEmptyString);
     OXTAndroidEngineRemoteCall("findContact", "vx", nil, p_contact_name);
-    r_result = OXTValueRetain(s_contacts_selected != nil ? s_contacts_selected : kOXTEmptyString);
+    r_result = OXTValueRetain(s_contacts_selected);
     return true;
 }
 

@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "segment.h"
 
 #include "exec-interface.h"
+#include "nomemory.h"
 
 
 // Default OXTBlock constructor - makes a block with everything initialized
@@ -152,11 +153,11 @@ void OXTBlock::open(OXTFontRef p_parent_font)
 	width = 0;
 }
 
-void OXTBlock::close()
+void OXTBlock::close(bool p_opened_again)
 {
 	if (opened == 0 || --opened != 0)
 		return;
-	closeimage();
+	closeimage(p_opened_again);
 
 	// MW-2012-02-14: [[ FontRefs ]] Unmap the font for the block.
 	unmapfont();
@@ -669,8 +670,9 @@ void OXTBlock::openimage()
 		else
 		{
 			OXTNewAutoNameRef t_name;
-			OXTMust(OXTNameCreate(atts->imagesource, &t_name));
-			atts->image = static_cast<OXTImage *>(OXTObjectGetHost() -> FindImage(t_field->getstack(), *t_name));
+			atts->image = NULL;
+			if (OXTOrTellScript(OXTNameCreate(atts->imagesource, &t_name)))
+				atts->image = static_cast<OXTImage *>(OXTObjectGetHost() -> FindImage(t_field->getstack(), *t_name));
 		}
 
 		if (atts->image != NULL)
@@ -684,11 +686,11 @@ void OXTBlock::openimage()
 	}
 }
 
-void OXTBlock::closeimage()
+void OXTBlock::closeimage(bool p_opened_again)
 {
 	if (flags & F_HAS_IMAGE && atts->image != NULL)
 	{
-		atts->image->close();
+		atts->image->closeshown(p_opened_again);
 		//atts->image->removeneed(this);
 	}
 }

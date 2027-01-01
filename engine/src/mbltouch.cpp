@@ -76,6 +76,13 @@ static void OXTTouchHandle(OXTStack *p_stack, OXTEventTouchPhase p_phase, uint32
 	OXTPoint t_touch_loc;
 	t_touch_loc = p_stack->view_viewtostackloc(OXTPointMake(x, y));
 
+    /* OXT-Beyond: when the widget that has the fingers is deleted, those that
+     * are still down are nobody's, and this one is the first again. (The app
+     * stopped here: the touch or the widget that it was asked for was gone) */
+    if (p_phase == kOXTEventTouchPhaseBegan && s_touches_for_widget &&
+        (s_touches == nil || !(s_touches -> target).IsValid()))
+        OXTTouchForgetAll();
+
     /* If true, then the event should be passed to the widget event manager
      * first. If the touches are already grabbed by a widget then the event
      * must be passed to the widget event manager. */
@@ -194,6 +201,8 @@ void OXTTouchForgetAll(void)
 		
 		delete t_touch;
 	}
+
+	s_touches_for_widget = false;
 }
 
 void OXTTouchDispatchEvent(OXTEvent *p_event)

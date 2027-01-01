@@ -334,12 +334,11 @@ public:
 	
 	// OXT-Beyond: Whether there is no room on the stack to read one more thing in a thing
 	// (an expression in an expression, a "try" in a "try"). Then the error is added too.
-	OXT_CALL_STACK_MARKED bool istoodeep(void)
+	OXT_ASKS_FOR_ITS_CALLER bool istoodeep(void)
 	{
-		OXTCallStackMark t_here;
-		return istoodeep(&t_here);
+		return OXTCallStackIsNearlyFullHere() && errortoodeep();
 	}
-	bool istoodeep(void *p_here);
+	bool errortoodeep(void);
 	
 	// Search for an existing variable in scope, returning an error if it
 	// doesn't exist.

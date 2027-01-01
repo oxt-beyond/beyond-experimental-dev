@@ -38,15 +38,26 @@ void OXTCallStackInitialize(void);
 // run on another, which is a new one when the stackLimit changes.)
 void OXTCallStackBegin(void *p_here);
 
+// It begins here now, and is most often the one that it was: the main loop says this at
+// each message. The system is asked where it ends only when it is another one. (That takes
+// longer than all the rest of a message: on Linux the system reads a file of a few
+// hundred lines for it.)
+void OXTCallStackBeginAgain(void *p_here);
+
 // How many bytes of it are taken
 uint32_t OXTCallStackGetTaken(void *p_here);
 
-// Whether handlers call each other as deep as they may already
+// Whether handlers call each other as deep as they may already: to the recursionLimit, or,
+// when that is more than there is, until the stack is nearly full
 bool OXTHandlersAreTooDeep(void *p_here);
 
 #if defined(__EMSCRIPTEN__)
-// (in a page, the browser's stack can be full before that: em-callstack.cpp)
-bool OXTEmscriptenIsCallStackFull(uint32_t p_taken, bool p_in_a_handler);
+// (in a page, the browser's stack can be full before that: em-callstack.cpp. What was found
+// to be left of it lasts until the C stack has grown by g_call_stack_can_grow bytes from
+// where it was, g_call_stack_grows_from)
+bool OXTEmscriptenIsCallStackFull(const void *p_here, bool p_in_a_handler);
+extern uintptr_t g_call_stack_grows_from;
+extern uint32_t g_call_stack_can_grow;
 #endif
 
 // The recursionLimit, in bytes. It is never set to so little that no handler could
@@ -54,8 +65,8 @@ bool OXTEmscriptenIsCallStackFull(uint32_t p_taken, bool p_in_a_handler);
 uint32_t OXTCallStackGetRecursionLimit(void);
 void OXTCallStackSetRecursionLimit(uint32_t p_limit, void *p_here);
 
-// While there is one of these, handlers can call each other as deep as they like: for
-// a message of the debugger, or of an external
+// While there is one of these, handlers can call each other as deep as there is room for:
+// for a message of the debugger, or of an external
 class OXTNoRecursionLimit
 {
 public:
@@ -77,16 +88,54 @@ private:
 // thread, which has a stack of its own.
 bool OXTCallStackIsNearlyFull(void *p_here);
 
-// What a function that asks this for its caller has as its variable. In a page it is in
-// the frame of the caller, and has a size: what is taken of the browser's stack is
-// estimated from what is taken of the C stack (em-callstack.cpp), and there are functions
-// that keep hundreds of bytes on the one and next to nothing on the other.
+// The same for the function that asks, where nothing but the thread that runs scripts
+// comes. A running script asks it for each expression. So there is nothing to call for it
+// while there is room, and it is one comparison.
+//
+// (What asks it for its own caller is OXT_ASKS_FOR_ITS_CALLER: in a page it has to be a
+// part of that one.)
 #if defined(__EMSCRIPTEN__)
-#define OXT_CALL_STACK_MARKED inline __attribute__((always_inline))
-struct OXTCallStackMark { char bytes[64]; };
+#define OXT_ASKS_FOR_ITS_CALLER inline __attribute__((always_inline))
+
+OXT_ASKS_FOR_ITS_CALLER bool OXTCallStackIsNearlyFullHere(void)
+{
+	// (This is in the frame of the function that asks, and it has a size: what is taken of
+	// the browser's stack is estimated from what is taken of the C stack, and there are
+	// functions that keep hundreds of bytes on the one and next to nothing on the other:
+	// em-callstack.cpp)
+	char t_here[64];
+	// (When less is taken than there was, this is a very large number, and the function
+	// below notes that)
+	if (g_call_stack_grows_from - reinterpret_cast<uintptr_t>(t_here) < g_call_stack_can_grow)
+		return false;
+	return OXTCallStackIsNearlyFull(t_here);
+}
 #else
-#define OXT_CALL_STACK_MARKED inline ATTRIBUTE_NOINLINE
-struct OXTCallStackMark { char bytes[1]; };
+#define OXT_ASKS_FOR_ITS_CALLER inline
+
+// (Where the last 128 KB of the stack begin, or less of a small one, or nil when it is not
+// known where it ends)
+#if defined(__GNUC__)
+__attribute__((visibility("hidden")))
+#endif
+extern const char *g_call_stack_last_part;
+
+OXT_ASKS_FOR_ITS_CALLER bool OXTCallStackIsNearlyFullHere(void)
+{
+	// (Not the address of a variable, if the compiler has something else: one that guards
+	// the stack does so in each function that gives that away, and it takes longer than to
+	// compare. And GCC needs a register of the caller's for its frame address, but none for
+	// the place where the frame begins.)
+#if defined(__GNUC__) && !defined(__clang__)
+	const void *t_here = __builtin_dwarf_cfa();
+#elif defined(__GNUC__)
+	const void *t_here = __builtin_frame_address(0);
+#else
+	char t_variable;
+	const void *t_here = &t_variable;
+#endif
+	return reinterpret_cast<uintptr_t>(t_here) < reinterpret_cast<uintptr_t>(g_call_stack_last_part);
+}
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////

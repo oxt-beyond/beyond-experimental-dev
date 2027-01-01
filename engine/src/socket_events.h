@@ -40,6 +40,9 @@ HWND OXTWindowsGetSocketWindow(void);
 // An engine without windows has this in its place. It is set when there is something for one of
 // the sockets, and ends the sleep of such an engine (OXTWindowsWait, dskw32wait.h).
 HANDLE OXTWindowsGetSocketEvent(void);
+
+// Which of the two it is: the server engine never has windows.
+bool OXTWindowsSocketsHaveWindow(void);
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////

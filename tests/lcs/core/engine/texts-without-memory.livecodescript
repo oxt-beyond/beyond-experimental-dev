@@ -43,7 +43,7 @@ on TestLongTextsWithoutMemory
       exit TestLongTextsWithoutMemory
    end if
    delete file tLog
-   repeat for each word tStep in "joined changed upper replaced filtered split combined sorted chunk bytes charToNum format merge encoded base64 compressed property parameter shell clipboardText clipboardHtml script"
+   repeat for each word tStep in "joined changed upper replaced filtered split combined sorted numbers matched chunk bytes byteNumbers charToNum format merge encoded arrays base64 compressed encrypted random property properties keys propertySets parameter sent message shell clipboardText clipboardHtml done script"
       filter lines of tText with (tStep & ":*") into tLine
       TestAssertIs tStep, tLine, tStep & ": 1 true true"
    end repeat

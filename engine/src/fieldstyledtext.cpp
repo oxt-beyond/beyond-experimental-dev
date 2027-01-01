@@ -460,6 +460,9 @@ bool OXTField::parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef
 	if (OXTStringIsEmpty(p_string))
         return true;
 
+	if (!OXTMemoryHasRoom())
+		return false;
+
     OXTExecContext ctxt(nil, nil, nil);
 
 	// Create a block for the text we wish to append
@@ -508,8 +511,8 @@ bool OXTField::parsestyledtextappendblock(OXTParagraph *p_paragraph, OXTArrayRef
 			t_comma = OXTStringGetLength(*t_font);
 
 		OXTAutoStringRef t_name;
-		OXTMust(OXTStringCopySubstring(*t_font, OXTRangeMake(0, t_comma), &t_name));
-        t_block -> SetTextFont(ctxt, *t_name);
+		if (OXTOrTellScript(OXTStringCopySubstring(*t_font, OXTRangeMake(0, t_comma), &t_name)))
+			t_block -> SetTextFont(ctxt, *t_name);
 	}
 	
 	// Set textsize
@@ -650,6 +653,10 @@ bool OXTField::parsestyledtextblock(OXTArrayRef p_block_value, OXTParagraph*& x_
 	t_text_length = OXTStringGetLength(*t_temp);
 	while(t_start_index < t_text_length)
 	{
+		// (Each line is a paragraph)
+		if (!OXTMemoryHasRoom())
+			return false;
+
 		bool t_add_paragraph;
 		uindex_t t_text_initial_start_index;
 		uindex_t t_text_end_index;
@@ -697,6 +704,9 @@ bool OXTField::parsestyledtextarray(OXTArrayRef p_styled_text, bool p_paragraph_
 			t_open . Pop(t_done);
 			continue;
 		}
+
+		if (!OXTMemoryHasRoom())
+			return false;
 
 		// Lookup the index - this shouldn't ever fail as its a sequence
 		// but just continue gracefully if it does.

@@ -67,6 +67,8 @@ public:
 	{
 		return OXTStringIsEmpty(*buffer);
 	}
+	// Whether its first line is that there was no memory
+	bool saysnomemory(void) const;
 	// OXT-Beyond: whether this error is as clear() leaves it, its location
 	// and whether it was thrown included (OXTNewSyntaxRetry)
 	bool isclear()

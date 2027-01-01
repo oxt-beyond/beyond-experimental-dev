@@ -37,6 +37,16 @@ itself. A folder set up for LiveCode Community's server zip can take
 these files in its place.
 
 
+On Linux: two libraries
+-----------------------
+
+The engine needs FreeType and Fontconfig, which a small server or a
+container may not have: the engine then says "error while loading
+shared libraries". The packages are libfreetype6 and libfontconfig1 on
+Debian, Ubuntu and openSUSE, and freetype and fontconfig on Fedora and
+the systems of Red Hat's kind.
+
+
 On macOS: take the quarantine off the whole folder
 --------------------------------------------------
 
@@ -179,12 +189,15 @@ Before putting it on the internet
   a new ID. Before 0.2.8 such an ID could name a file outside the
   session folder on Windows.
 - Each request starts the engine anew; there is no FastCGI mode.
-- HTTPS (url "https://...") and the database drivers' encrypted
-  connections use OpenSSL 3, which needs TLS 1.2 or later. From 0.2.8
-  the MySQL driver is built on MariaDB Connector/C 3.4 and the
-  PostgreSQL driver on libpq 17 (THIRD-PARTY-NOTICES.md), which log in
-  to current servers; before, the MySQL driver's encrypted connections
-  spoke TLS 1.0 only.
+- HTTPS (url "https://...") trusts the servers that the system trusts,
+  or only those whose certificates, or whose authority's, are in the
+  files that the sslCertificates name, if they name any (on macOS always
+  those of the system).
+- HTTPS and the database drivers' encrypted connections use OpenSSL 3,
+  which needs TLS 1.2 or later. From 0.2.8 the MySQL driver is built on
+  MariaDB Connector/C 3.4 and the PostgreSQL driver on libpq 17
+  (THIRD-PARTY-NOTICES.md), which log in to current servers; before,
+  the MySQL driver's encrypted connections spoke TLS 1.0 only.
 
 
 Differences from LiveCode Community 9.6.3's server

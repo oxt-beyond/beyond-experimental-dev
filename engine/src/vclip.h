@@ -50,6 +50,7 @@ public:
 	// virtual functions from OXTObject
 	virtual ~OXTVideoClip();
 	virtual Chunk_term gettype() const;
+	virtual size_t getsizeofcopy(size_t& x_largest);
 	virtual const char *gettypestring();
 
 	virtual Boolean del(bool p_check_flag);

@@ -1019,8 +1019,9 @@ uindex_t OXTLocaleBreakIteratorNext(OXTBreakIteratorRef p_iter, uindex_t p_count
 {
     OXTAssert(p_iter != nil);
     
+    // (A count without a sign that is made one with a sign would go backwards)
     int32_t t_result;
-    t_result = p_iter->m_icu_iter.next(p_count);
+    t_result = p_iter->m_icu_iter.next((int32_t)OXTMin(p_count, (uindex_t)INT32_MAX));
     return (t_result == icu::BreakIterator::DONE) ? kOXTLocaleBreakIteratorDone : t_result;
 }
 
