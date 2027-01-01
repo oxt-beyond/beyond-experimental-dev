@@ -662,6 +662,14 @@ OXTControl *OXTGraphic::clone(Boolean attach, Object_pos p, bool invisible)
 	return newgraphic;
 }
 
+size_t OXTGraphic::getsizeofcopy(size_t& x_largest)
+{
+	// (One that is shown has its points a second time, where they are on its card)
+	size_t t_size_of_points = nrealpoints * sizeof(OXTPoint);
+	x_largest = OXTMax(x_largest, t_size_of_points);
+	return OXTControl::getsizeofcopy(x_largest) + 2 * t_size_of_points + nmarkerpoints * sizeof(OXTPoint);
+}
+
 Boolean OXTGraphic::maskrect(const OXTRectangle &srect)
 {
 	if (!(flags & F_VISIBLE || showinvisible()))

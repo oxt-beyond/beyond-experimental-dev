@@ -45,6 +45,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "segment.h"
 
 #include "exec-interface.h"
+#include "nomemory.h"
 
 
 // Default OXTBlock constructor - makes a block with everything initialized
@@ -669,8 +670,9 @@ void OXTBlock::openimage()
 		else
 		{
 			OXTNewAutoNameRef t_name;
-			OXTMust(OXTNameCreate(atts->imagesource, &t_name));
-			atts->image = static_cast<OXTImage *>(OXTObjectGetHost() -> FindImage(t_field->getstack(), *t_name));
+			atts->image = NULL;
+			if (OXTOrTellScript(OXTNameCreate(atts->imagesource, &t_name)))
+				atts->image = static_cast<OXTImage *>(OXTObjectGetHost() -> FindImage(t_field->getstack(), *t_name));
 		}
 
 		if (atts->image != NULL)

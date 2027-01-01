@@ -275,6 +275,11 @@ static void import_md_emit_plain(import_md_t& ctxt,
 {
     if (len == 0)
         return;
+    // (A line can have any number of these)
+    if (!OXTMemoryHasRoom())
+        ctxt.has_failed = true;
+    if (ctxt.has_failed)
+        return;
     if (ctxt.need_paragraph)
     {
         ctxt.field->importparagraph(ctxt.paragraphs, ctxt.has_para_style ? &ctxt.para_style : nil);
@@ -591,6 +596,8 @@ OXTParagraph *OXTField::importmarkdowntext(OXTStringRef p_text)
     // ── Line-by-line block parser ────────────────────────────────────────────
     while (line < end || (line == end && !ctxt.need_paragraph))
     {
+        if (!OXTMemoryHasRoom())
+            ctxt.has_failed = true;
         if (line >= end || ctxt.has_failed)
             break;
 

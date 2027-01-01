@@ -42,6 +42,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "param.h"
 
 #include "exec.h"
+#include "nomemory.h"
 #include "engine-host.h"
 #include "network-settings.h"
 #include "urlresult.h"
@@ -712,6 +713,9 @@ void OXTNetworkExecReadFromSocketUntil(OXTExecContext& ctxt, OXTNameRef p_socket
 
 void OXTNetworkExecWriteToSocket(OXTExecContext& ctxt, OXTNameRef p_socket, OXTStringRef p_data, OXTNameRef p_message)
 {
+	if (!OXTNoMemoryEnsureValueIsWhole(ctxt))
+		return;
+
 	uindex_t t_index;
 	if (IO_findsocket(p_socket, t_index))
 	{
@@ -726,6 +730,9 @@ void OXTNetworkExecWriteToSocket(OXTExecContext& ctxt, OXTNameRef p_socket, OXTS
 
 void OXTNetworkExecPutIntoUrl(OXTExecContext& ctxt, OXTValueRef p_value, int p_where, OXTUrlChunkPtr p_chunk)
 {
+	if (!OXTNoMemoryEnsureValueIsWhole(ctxt))
+		return;
+
 	OXTAutoValueRef t_new_value;
 	if (p_chunk . chunk == CT_UNDEFINED)
 	{
@@ -737,7 +744,7 @@ void OXTNetworkExecPutIntoUrl(OXTExecContext& ctxt, OXTValueRef p_value, int p_w
 			// (What can't be read is not there, and the result says why. But without memory for
 			// it, or with an error in a getURL handler, the URL keeps what it has)
 			OXTU_geturl(ctxt, p_chunk.url, &t_old_data);
-			if (ctxt . HasError())
+			if (ctxt . HasError() || !OXTNoMemoryEnsureValueIsWhole(ctxt))
 				return;
             
 			bool t_is_made;

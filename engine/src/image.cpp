@@ -1609,6 +1609,9 @@ bool OXTImage::lockbitmap(bool p_premultiplied, bool p_update_transform, const O
             OXTGContextPlaybackRectOfDrawing(t_context, OXTMakeSpan((const byte_t*)t_data, t_data_size), OXTGRectangleMake(0, 0, t_width, t_height), OXTGRectangleMake(0, 0, t_width, t_height), t_current_color);
             
             OXTGPaintRelease(t_current_color);
+            
+            // (A picture that has less than there is to see is none)
+            t_success = !OXTNoMemoryIsWhy();
         }
         
         OXTGContextRelease(t_context);
@@ -1845,6 +1848,7 @@ void OXTImage::getgeometry(uint32_t &r_pixwidth, uint32_t &r_pixheight)
 	if (getsourcegeometry(r_pixwidth, r_pixheight))
 		return;
 
+	OXTOrTellIfNoMemory(false);
 	r_pixwidth = rect.width;
 	r_pixheight = rect.height;
 }

@@ -64,7 +64,7 @@ void OXTNoMemoryForget(void)
 		OXTErrorReset();
 }
 
-bool OXTNoMemoryIsToBeTold(Exec_stat p_stat, bool p_has_said_why)
+bool OXTNoMemoryIsToBeTold(Exec_stat p_stat, OXTNoMemoryReason p_said)
 {
 	// libfoundation has noted an error of its own. Who wanted it has taken it by now, and the next
 	// one who looks for an error there would believe that it is theirs.
@@ -78,8 +78,14 @@ bool OXTNoMemoryIsToBeTold(Exec_stat p_stat, bool p_has_said_why)
 	// What failed has often no more to say than that it did (OXTExecContext::Throw), and this is
 	// why. An error that is there already is the script's own.
 	bool t_is_error = p_stat == ES_ERROR;
-	if (t_is_error && p_has_said_why)
+	if (t_is_error && p_said != OXTNoMemoryReason::kNone)
+	{
+		// (If this is what it says, the script knows. What it does about that, after its "catch",
+		// isn't to end with the same error.)
+		if (p_said == OXTNoMemoryReason::kNoMemory)
+			s_has_been_told = t_is_short;
 		return false;
+	}
 
 	// (That there is little left can wait for the next statement when this one ends the handler or
 	// leaves a loop.)

@@ -126,6 +126,13 @@ OXTParagraph::OXTParagraph(const OXTParagraph &pref) : OXTDLlist(pref)
 			tbptr->appendto(blocks);
 			tbptr->setparent(this);
 			bptr = bptr->next();
+
+			// (If there is no memory for more of them, this one has the rest of the text)
+			if (bptr != pref.blocks && !OXTOrTellScript(OXTMemoryHasRoom()))
+			{
+				tbptr->SetRange(tbptr->GetOffset(), (findex_t)OXTStringGetLength(*m_text) - tbptr->GetOffset());
+				break;
+			}
 		}
 		while (bptr != pref.blocks);
 	}
@@ -155,8 +162,9 @@ OXTParagraph::OXTParagraph(const OXTParagraph &pref) : OXTDLlist(pref)
 
 OXTParagraph *OXTParagraph::Copy(const OXTParagraph& p_paragraph)
 {
+	uint32_t t_left_out = OXTNoMemoryGetCount();
 	OXTParagraph *t_copy = new (nothrow) OXTParagraph(p_paragraph);
-	if (OXTStringGetLength(*t_copy->m_text) == OXTStringGetLength(*p_paragraph.m_text))
+	if (OXTNoMemoryGetCount() == t_left_out)
 		return t_copy;
 	
 	delete t_copy;
@@ -382,7 +390,7 @@ void OXTParagraph::resolvetextdirections()
     uindex_t i = 0;
     uindex_t t_length = t_levels . Size();
     
-    while (i < t_length)
+    while (i < t_length && OXTOrTellScript(OXTMemoryHasRoom()))
     {
         // Scan forward for the next change in direction level
         uint8_t t_cur_level;
@@ -807,10 +815,24 @@ bool OXTParagraph::split(findex_t p_position)
 
 	if (!OXTStringIsEmpty(*m_text))
 	{
-        OXTRange t_range = OXTRangeMakeMinMax(p_position, OXTStringGetLength(*m_text));
+		// The shorter part is copied, and the longer one keeps the block that the text is in. (It was
+		// the second part always. When many lines were put before a long text, it was copied for each
+		// of them, and each kept a block with room for all of it.)
+		OXTRange t_first = OXTRangeMake(0, p_position);
+		OXTRange t_second = OXTRangeMakeMinMax(p_position, OXTStringGetLength(*m_text));
+		bool t_is_first_shorter = t_first . length < t_second . length;
 		pgptr->m_text.Reset();
-		if (!OXTStringMutableCopySubstring(*m_text, t_range, &pgptr->m_text) ||
-			!OXTStringSubstring(*m_text, OXTRangeMake(0, p_position)))
+		if (OXTStringMutableCopySubstring(*m_text, t_is_first_shorter ? t_first : t_second, &pgptr->m_text) &&
+			OXTStringSubstring(*m_text, t_is_first_shorter ? t_second : t_first))
+		{
+			if (t_is_first_shorter)
+			{
+				OXTStringRef t_text = m_text.Take();
+				m_text.Give(pgptr->m_text.Take());
+				pgptr->m_text.Give(t_text);
+			}
+		}
+		else
 		{
 			// Without the memory for it the text stays here, and the next paragraph
 			// has none
@@ -1152,7 +1174,8 @@ Boolean OXTParagraph::finsertnew(OXTStringRef p_string)
 	uindex_t t_length;
 	t_length = OXTStringGetLength(p_string);
 	findex_t t_index = 0;
-	while((uindex_t)t_index < t_length)
+	// (Whoever has much to insert has asked for the memory before, and this is never why it ends)
+	while((uindex_t)t_index < t_length && OXTOrTellScript(OXTMemoryHasRoom()))
 	{
 		findex_t t_nextpara;
 		if (TextFindNextParagraph(p_string, t_index, t_nextpara))
@@ -1846,6 +1869,7 @@ int2 OXTParagraph::setfocus(int4 x, int4 y, uint2 fixedheight,
 	int4 ty;
 	ty = computetopmargin();
 
+	ensurelines();
 	OXTLine *lptr = lines;
 	int32_t theight;
 	theight = lptr->GetHeightInParagraph(fixedheight);
@@ -2205,7 +2229,7 @@ void OXTParagraph::sethilite(Boolean newstate)
 	else
 		state &= ~PS_HILITED;
 	startindex = endindex = PARAGRAPH_MAX_LEN;
-	if (state != oldstate)
+	if (state != oldstate && lines != NULL)
 		lines->makedirty();
 }
 

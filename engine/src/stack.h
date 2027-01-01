@@ -722,6 +722,7 @@ public:
 
 	void kfocusset(OXTControl *target);
 	OXTStack *clone();
+	virtual size_t getsizeofcopy(size_t& x_largest);
 	void compact();
 	Boolean checkid(uint4 cardid, uint4 controlid);
 	IO_stat saveas(const OXTStringRef, uint32_t p_version = UINT32_MAX);

@@ -31,6 +31,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "objptr.h"
 #include "stack.h"
 #include "util.h"
+#include "nomemory.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -438,6 +439,9 @@ OXTControl *OXTCard::getchild(Chunk_term etype, OXTStringRef p_expression,
 		}
 		else
 		{
+			OXTNewAutoNameRef t_name;
+			if (!OXTOrTellScript(OXTNameCreate(p_expression, &t_name)))
+				return NULL;
 			do
 			{
 				OXTControl *foundobj = NULL;
@@ -450,8 +454,6 @@ OXTControl *OXTCard::getchild(Chunk_term etype, OXTStringRef p_expression,
 				{
 					if (!optr->getref()->getopened())
 						optr->getref()->setparent(this);
-					OXTNewAutoNameRef t_name;
-					OXTMust(OXTNameCreate(p_expression, &t_name));
 					foundobj = optr->getref()->findname(otype, *t_name);
 				}
 				if (foundobj != NULL)

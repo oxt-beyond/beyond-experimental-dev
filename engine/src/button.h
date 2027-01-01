@@ -239,6 +239,7 @@ public:
 	virtual bool savesasunicode(uint32_t p_version);
 
 	virtual OXTControl *clone(Boolean attach, Object_pos p, bool invisible);
+	virtual size_t getsizeofcopy(size_t& x_largest);
 	virtual OXTControl *findnum(Chunk_term type, uint2 &num);
     virtual OXTControl *findname(Chunk_term type, OXTNameRef p_name);
 	virtual Boolean count(Chunk_term type, OXTObject *stop, uint2 &num);

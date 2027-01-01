@@ -45,7 +45,7 @@ void OXTSocket::setselect(uint2 sflags)
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static void tell_of_found_sockets(void);
+static bool tell_of_found_sockets(void);
 
 // (It is there until the engine has ended, however it does: the thread may still
 // be running then.)
@@ -68,9 +68,9 @@ static void handle_found_sockets(void *p_context)
 }
 
 // On the watcher's thread
-static void tell_of_found_sockets(void)
+static bool tell_of_found_sockets(void)
 {
-	OXTNotifyPush(handle_found_sockets, nullptr, false, false);
+	return OXTNotifyPush(handle_found_sockets, nullptr, false, false);
 }
 
 bool OXTSocketsUpdateWatch(void)

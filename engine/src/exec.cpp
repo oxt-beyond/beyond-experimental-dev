@@ -1327,11 +1327,23 @@ void OXTExecContext::LegacyThrow(Exec_errors p_error, uint32_t p_hint)
 
 Exec_stat OXTNoMemoryDoTell(OXTExecContext& ctxt, Exec_stat p_stat)
 {
-	if (!OXTNoMemoryIsToBeTold(p_stat, !OXTeerror -> isempty()))
+	OXTNoMemoryReason t_said = OXTNoMemoryReason::kNone;
+	if (!OXTeerror -> isempty())
+		t_said = OXTeerror -> saysnomemory() ? OXTNoMemoryReason::kNoMemory : OXTNoMemoryReason::kOther;
+	if (!OXTNoMemoryIsToBeTold(p_stat, t_said))
 		return p_stat;
 
 	ctxt . LegacyThrow(EE_NO_MEMORY);
 	return ES_ERROR;
+}
+
+bool OXTNoMemoryEnsureValueIsWhole(OXTExecContext& ctxt)
+{
+	if (!OXTNoMemoryIsWhy())
+		return true;
+
+	ctxt . Throw();
+	return false;
 }
 
 bool OXTExecContext::EnsureObjectsAreThere(const std::vector<OXTObjectHandle>& p_objects, Exec_errors p_error)

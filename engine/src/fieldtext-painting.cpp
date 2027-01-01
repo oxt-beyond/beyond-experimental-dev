@@ -553,7 +553,7 @@ void OXTField::drawrect(OXTDC *dc, const OXTRectangle &dirty)
             
             // Single-line fields look better when centred slightly differently
             bool t_single_line;
-            t_single_line = paragraphs->next() == paragraphs && t_pg->getlines()->next() == t_pg->getlines();
+            t_single_line = paragraphs->next() == paragraphs && t_pg->getlines() != nil && t_pg->getlines()->next() == t_pg->getlines();
             if (t_single_line)
             {
                 t_totalpgheight -= paragraphs->getlines()->GetLeading();

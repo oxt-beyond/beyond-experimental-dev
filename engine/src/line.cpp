@@ -32,6 +32,7 @@ along with LiveCode.  If not see <http://www.gnu.org/licenses/>.  */
 #include "line.h"
 #include "context.h"
 #include "uidc.h"
+#include "nomemory.h"
 
 #include "foundation-bidi.h"
 
@@ -414,7 +415,9 @@ void OXTLine::SegmentLine()
         uindex_t t_offset;
         // AL-2014-08-21: [[ Bug 13247 ]] Don't repeatedly search to the end of the paragraph to find tab chars.
         //  The search should only be in the range of the block.
-        if (OXTStringFirstIndexOfCharInRange(parent->GetInternalStringRef(), '\t', OXTRangeMake(bptr -> GetOffset(), bptr -> GetLength()), kOXTStringOptionCompareExact, t_offset))
+        // (If there is no memory for more segments, the last one has the rest of the line)
+        if (OXTStringFirstIndexOfCharInRange(parent->GetInternalStringRef(), '\t', OXTRangeMake(bptr -> GetOffset(), bptr -> GetLength()), kOXTStringOptionCompareExact, t_offset) &&
+            OXTOrTellScript(OXTMemoryHasRoom()))
         {
             // Split the block at the tab unless it would create an empty block
             // FG-2014-10-31: [[ Bugfix 13887 ]]

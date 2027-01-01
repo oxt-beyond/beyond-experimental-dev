@@ -576,6 +576,7 @@ void OXTSocket::readsome()
 	if (datagram)
 	{
 		int l = 0;
+		// (Only on Windows is it all of this that is written)
 		unsigned long t_available = 0;
 		OXTS_socket_ioctl(fd, FIONREAD, t_available);
 		// (That can be all that waits. A datagram is never longer than this.)
